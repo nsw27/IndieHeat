@@ -14,8 +14,8 @@ const BACKSTAGE_ARCS = {
       title:'The trailer is on its way',
       prompt:'The crew texts at breakfast. The trailer will be there in twenty minutes. You’d put the morning aside to let your back settle.',
       options:[
-        { label:'Get up and help unload as promised', text:'You’re the first person at the back gate. The crew remember who turned up when they sort out the next call sheet.', e:{bod:-5,rp:1}, rel:2 },
-        { label:'Say you can’t make it and keep the twenty', text:'They carry the boards in short-handed. Your mate gets the next message about a spare booking. You hear about it after.', e:{rp:-2}, rel:-3 }
+        { label:'Get up and help unload as promised', text:'You’re the first person at the back gate. The crew remember who turned up when they sort out the next call sheet.', e:{bod:-5,rp:1}, rel:2, reply:'crew-return' },
+        { label:'Say you can’t make it and keep the twenty', text:'They carry the boards in short-handed. Your mate gets the next message about a spare booking. You hear about it after.', e:{rp:-2}, rel:-3, reply:'crew-hold' }
       ]
     }
   },
@@ -34,7 +34,7 @@ const BACKSTAGE_ARCS = {
       prompt:'The page cut your line over footage of another wrestler missing a catch. It looks like you’re calling him unsafe. They’ll take it down if you give back the twenty-five.',
       options:[
         { label:'Return the twenty-five and ask them to pull it', text:'The post goes down. The wrestler messages “cheers” before the page even replies to you.', e:{mon:-25,rp:1}, rel:-1 },
-        { label:'Put your own correction up', text:'You post what the line was actually about. The wrestler shares it. The booker asks why they had to find out in the comments.', e:{rp:1}, rel:-3 },
+        { label:'Put your own correction up', text:'You post what the line was actually about. The wrestler shares it. The booker asks why they had to find out in the comments.', e:{rp:1}, rel:-3, reply:'clip-hold' },
         { label:'Keep the money and let it blow over', text:'The page leaves it up. At the next show, two people check where your phone is before they’ll talk about the match.', e:{rp:-3} }
       ]
     }
@@ -52,8 +52,8 @@ const BACKSTAGE_ARCS = {
       title:'Dazza saw the poster',
       prompt:'Dazza sends you his original booking message. He’s already taken the shift off work. The booker told him moving up was your idea.',
       options:[
-        { label:'Back Dazza and give him the spot back', text:'Dazza gets his slot. The booker says he’ll call you when there’s something else and stops replying.', e:{rp:-2}, rel:-2, peer:'trusted' },
-        { label:'Keep the spot and forward the booker’s offer', text:'Dazza sees who moved the card. He still knows you took the spot. Next time you work him, he’s going to remember it.', e:{rp:-2}, peer:'bumped' }
+        { label:'Back Dazza and give him the spot back', text:'Dazza gets his slot. The booker says he’ll call you when there’s something else and stops replying.', e:{rp:-2}, rel:-2, peer:'trusted', reply:'slot-hold' },
+        { label:'Keep the spot and forward the booker’s offer', text:'Dazza sees who moved the card. He still knows you took the spot. Next time you work him, he’s going to remember it.', e:{rp:-2}, peer:'bumped', reply:'slot-rematch' }
       ]
     }
   },
@@ -70,9 +70,20 @@ const BACKSTAGE_ARCS = {
       title:'The door count is short',
       prompt:'You sold a few to people from work. The promoter texts that the poster is already printed. They want twenty dollars for the unsold tickets or an answer right now.',
       options:[
-        { label:'Pay the twenty and keep the booking', text:'Your name stays up. Between the tickets and fuel, you’ll need the door to do well just to come out even.', e:{mon:-20}, rel:1 },
-        { label:'Return the tickets and challenge the demand', text:'You show them the original message. They take the tickets and call someone else for the spot.', e:{rp:-1}, rel:-3 }
+        { label:'Pay the twenty and keep the booking', text:'Your name stays up. Between the tickets and fuel, you’ll need the door to do well just to come out even.', e:{mon:-20}, rel:1, reply:'ticket-return' },
+        { label:'Return the tickets and challenge the demand', text:'You show them the original message. They take the tickets and call someone else for the spot.', e:{rp:-1}, rel:-3, reply:'ticket-hold' }
       ]
     }
   }
+};
+
+/* The next booking board honours these deals before filling the rest of the card. */
+const BOOKING_REPLIES = {
+  'crew-return': { arc:'tow', offer:'The crew asked for you after you helped unload. They can put up to eight dollars toward fuel.', fuelCredit:8 },
+  'crew-hold': { arc:'tow', notice:'The crew gave this month’s spare slot away after you missed the trailer.' },
+  'clip-hold': { arc:'clip', notice:'The booker has taken you off this month’s list after you posted the correction.' },
+  'slot-hold': { arc:'slot', notice:'The booker filled your date when you gave Dazza his spot back.' },
+  'slot-rematch': { arc:'slot', offer:'The booker put you across from Dazza Blaze. He’s seen both versions of the run sheet.', opponent:'Dazza Blaze' },
+  'ticket-return': { arc:'tickets', offer:'The door crew counted the twenty. Your name stayed on the poster.' },
+  'ticket-hold': { arc:'tickets', notice:'The booker pulled this month’s offer when you returned the tickets.' }
 };

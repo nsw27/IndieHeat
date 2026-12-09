@@ -271,6 +271,12 @@
   .booking-board .offer.sel { background: linear-gradient(125deg, #62402b, #302321); border-color: #d7a07b; }
   .booking-board .offer.clash { border-top-color: #5c4b50; }
   .booking-board .offer .st { padding-top: 5px; border-top: 1px dashed #b9a29a46; }
+  .booking-board .offer.return-offer { border-top-color: #9ebe97; }
+  .offer.return-offer .st { color: #c0ddaf; }
+  .booking-notices { list-style: none; display: grid; gap: 4px; padding: 7px 9px; font-size: 11px; line-height: 1.4;
+    background: #301e21; color: #ecd9d0; border-left: 2px solid #d69174; border-radius: 4px; }
+  .booking-notices strong { color: #ffccb4; }
+  .booking-board .boardmsg:empty { display: none; }
   .board-summary { display: flex; align-items: center; gap: 7px 13px; flex-wrap: wrap; }
   #boardFuel { font-size: 11px; color: #f4c5a0; }
   .booking-board .offer .of { font-size: 12px; line-height: 1.3; }
@@ -1317,7 +1323,7 @@ function endingFor(s){
 const $ = id => document.getElementById(id);
 function freshState(){
   return { name:'Bushido', mon:220, bod:75, rp:10, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], stageSeen:-1,
-           known:{}, rel:{}, owed:{}, peers:{}, backstage:{ seen:{}, pending:[] }, q:null, qi:0, qctx:null, res:null, mode:null, mo:null, monthN:0, last:{}, payLog:[] };
+           known:{}, rel:{}, owed:{}, peers:{}, bookingReplies:{}, backstage:{ seen:{}, pending:[] }, q:null, qi:0, qctx:null, res:null, mode:null, mo:null, monthN:0, last:{}, payLog:[] };
 }
 let s = freshState();
 const FAST = /[?&]fast\b/.test(location.search);   // test hook: instant text
@@ -1931,31 +1937,57 @@ function promoterPay(v, won, vague, forced, approach) {
 /* ---------- Monthly booking board ---------- */
 function openMonth(){
   s.monthN++;
-  const stage = curStage();
-  s.mo = { n:s.monthN, stage, offers:genOffers(stage), picked:[], cal:[0,1,2,3].map(() => ({ gap:null, show:null })), wk:-1, played:0, intro:s.monthN === 1 ? T.board1 : pick('board', T.board) };
+  const stage = curStage(), { offers, notices } = genOffers(stage);
+  s.mo = { n:s.monthN, stage, offers, notices, picked:[], cal:[0,1,2,3].map(() => ({ gap:null, show:null })), wk:-1, played:0, intro:s.monthN === 1 ? T.board1 : pick('board', T.board) };
   s.mode = 'board';
 }
+function offerLabel(v) {
+  const venue = VENUES[v];
+  const vague = venue.name !== venue.vague && !s.known[v];
+  return { name:vague ? venue.vague : venue.name, vague };
+}
+function offerFare(o) {
+  return Math.max(0, VENUES[o.v].fuel - (BOOKING_REPLIES[o.reply]?.fuelCredit || 0));
+}
 function genOffers(stage){
-  const pool = Object.keys(VENUES).filter(k => { const V = VENUES[k];
-    if (!V.stages || stage < V.stages[0] || stage > V.stages[1]) return false;
-    if ((V.minRep || 0) > s.rp + 5) return false;
-    if (k === 'widebay' && s.f.walked) return false;
-    if (k === 'av' && s.f.clean) return false;
-    return true; });
+  const chosen = [], notices = [], pool = [];
+  for (const v of Object.keys(SHOW_CARDS)) {
+    const venue = VENUES[v];
+    if (stage < venue.stages[0]) continue;
+    const active = stage <= venue.stages[1] && !(v === 'widebay' && s.f.walked) && !(v === 'av' && s.f.clean);
+    const key = s.bookingReplies[v], reply = BOOKING_REPLIES[key];
+    if (!reply) {
+      if (active && (venue.minRep || 0) <= s.rp + 5) pool.push(v);
+      continue;
+    }
+    delete s.bookingReplies[v];
+    if (active && reply.offer) chosen.push({v, reply:key});
+    else if (active || reply.offer) notices.push({v, reply:key, closed:!active, name:offerLabel(v).name});
+  }
   let n = s.rp < 15 ? 3 : s.rp < 35 ? 4 : s.rp < 60 ? 5 : 6;
   if (s.f.idleLast) n = Math.max(2, n - 1);
-  const wt = k => { let w = Math.max(0.18, (VENUES[k].w || 1) + (s.rel[k] || 0) * 0.4); if (k === 'tntInter' && stage >= 5 && !s.f.tnt) w *= 0.3; if (s.owed[k]) w *= 0.8; return w; };
-  const chosen = [], avail = pool.slice();
+  const weight = v => {
+    let w = Math.max(0.18, (VENUES[v].w || 1) + (s.rel[v] || 0) * 0.4);
+    if (v === 'tntInter' && stage >= 5 && !s.f.tnt) w *= 0.3;
+    if (s.owed[v]) w *= 0.8;
+    return w;
+  };
   while (chosen.length < n && pool.length) {
-    const src = avail.length ? avail : pool, tot = src.reduce((a, k) => a + wt(k), 0);
-    let r = Math.random() * tot, k = src[src.length - 1];
-    for (const x of src) { if ((r -= wt(x)) < 0) { k = x; break; } }
-    chosen.push(k); const i = avail.indexOf(k); if (i >= 0) avail.splice(i, 1);
+    const weights = pool.map(weight);
+    let draw = Math.random() * weights.reduce((a, w) => a + w, 0);
+    let i = weights.findIndex(w => (draw -= w) < 0);
+    if (i < 0) i = pool.length - 1;
+    chosen.push({v:pool.splice(i, 1)[0]});
   }
-  const weeks = [0,1,2,3].sort(() => Math.random() - 0.5);
-  const offers = chosen.map((k, i) => { const V = VENUES[k], vague = V.name !== V.vague && !s.known[k];
-    return { id:'o' + i, v:k, w:i < 4 ? weeks[i] : ri(0, 3), name:vague ? V.vague : V.name, vague, flav:V.flav }; });
-  return offers.sort((a, b) => a.w - b.w);
+  const weeks = [0,1,2,3];
+  for (let i = weeks.length - 1; i > 0; i--) {
+    const j = ri(0, i);
+    [weeks[i], weeks[j]] = [weeks[j], weeks[i]];
+  }
+  const offers = chosen.map(({v, reply}, i) => ({
+    id:'o' + i, v, w:i < 4 ? weeks[i] : ri(0,3), ...offerLabel(v), flav:VENUES[v].flav, reply
+  }));
+  return { offers:offers.sort((a,b) => a.w - b.w), notices };
 }
 function renderBoard(){
   const mo = s.mo;
@@ -1972,18 +2004,36 @@ function renderBoard(){
   mo.offers.forEach(o => {
     const b = document.createElement('button'); b.className = 'offer'; b.dataset.id = o.id; b.type = 'button';
     b.innerHTML = '<span class="ow"></span><span class="on"></span><span class="of"></span><span class="st"></span>';
-    b.querySelector('.ow').textContent = WEEKW[o.w] + ' weekend · $' + VENUES[o.v].fuel + ' fuel';
+    const reply = BOOKING_REPLIES[o.reply], fare = offerFare(o);
+    if (reply) b.classList.add('return-offer');
+    const fuel = fare === 0 ? 'Fuel covered' : '$' + fare + ' fuel';
+    b.querySelector('.ow').textContent = WEEKW[o.w] + ' weekend · ' + fuel;
     b.querySelector('.on').textContent = o.name;
-    b.querySelector('.of').textContent = o.flav;
+    b.querySelector('.of').textContent = reply?.offer || o.flav;
     b.onclick = () => toggleOffer(o.id);
     grid.appendChild(b);
   });
   const msg = document.createElement('div'); msg.className = 'boardmsg'; msg.id = 'boardMsg';
   const btn = document.createElement('button'); btn.id = 'lockBtn'; btn.textContent = 'Lock In the Month'; btn.onclick = lockMonth;
   const row = document.createElement('div'); row.className = 'row'; row.appendChild(btn);
-  box.append(head, grid, msg, row);
+  box.append(head, grid);
+  if (mo.notices?.length) {
+    const notices = document.createElement('ul');
+    notices.className = 'booking-notices';
+    for (const note of mo.notices) {
+      const item = document.createElement('li'), venue = document.createElement('strong');
+      venue.textContent = note.name + '. ';
+      const text = note.closed ? 'That return date fell through when the show came off the calendar.' : BOOKING_REPLIES[note.reply].notice;
+      item.append(venue, text);
+      notices.append(item);
+    }
+    stopTyping();
+    $('skiphint').classList.remove('show');
+    $('nextInd').classList.remove('show');
+    dl.replaceChildren(notices);
+  } else typeText(dl, mo.intro);
+  box.append(msg, row);
   updateBoardUI();
-  typeText(dl, mo.intro);
   save();
 }
 function updateBoardUI(){
@@ -1993,14 +2043,14 @@ function updateBoardUI(){
     const o = mo.offers.find(x => x.id === b.dataset.id), sel = mo.picked.includes(o.id), clash = !sel && pickedWeeks.includes(o.w);
     b.classList.toggle('sel', sel); b.classList.toggle('clash', clash);
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
-    b.querySelector('.st').textContent = sel ? 'Booked' : clash ? 'Clashes with a booking' : 'Open';
+    b.querySelector('.st').textContent = sel ? 'Booked' : clash ? 'Clashes with a booking' : o.reply ? 'Return offer' : 'Open';
   });
   const sl = $('slots');
   if (sl) sl.innerHTML = 'Slots ' + Array.from({ length:SLOTS }, (_, i) => `<span class="pip${i < mo.picked.length ? ' on' : ''}"></span>`).join('');
   const cost = $('boardFuel');
   if (cost) {
-    const total = mo.offers.reduce((sum, o) => sum + (mo.picked.includes(o.id) ? VENUES[o.v].fuel : 0), 0);
-    cost.textContent = total ? 'Booked fuel $' + total : '';
+    const total = mo.offers.reduce((sum, o) => sum + (mo.picked.includes(o.id) ? offerFare(o) : 0), 0);
+    cost.textContent = mo.picked.length ? 'Booked fuel $' + total : '';
   }
   const lb = $('lockBtn'); if (lb) lb.textContent = mo.picked.length ? 'Lock In the Month' : 'Take No Bookings';
   renderCal();
@@ -2184,16 +2234,18 @@ function genShow(w){
   const mo = s.mo, o = mo.offers.find(x => x.id === mo.cal[w].show), V = VENUES[o.v];
   const house = SHOW_CARDS[o.v];
   const ctx = { loc:o.name, place:WEEKW[w] + ' weekend · Saturday', bg:o.vague ? 'backstage' : house.bg || V.bg };
-  const opp = pick('opp', OPPS), history = s.peers[opp] || null;
+  const opp = BOOKING_REPLIES[o.reply]?.opponent || pick('opp', OPPS);
+  const history = s.peers[opp] || null;
   const bg = house.bg || (!o.vague && ['awf','bcw'].includes(o.v) ? V.bg : 'show');
   const bout = makeBout({
     opp, caller:OPP_CALLERS[opp], finish:house.production !== 'local' && Math.random() < winChance() ? 'win' : 'loss',
     venue:o.v, vague:o.vague, w, ctx:{ ...ctx, bg }, overbooked:mo.played >= 2
   });
+  bout.reply = o.reply;
   bout.b.ring = V.ring;
   bout.b.production = house.production;
   bout.b.trust = history === 'burned' ? 0 : history === 'bumped' ? 1 : history === 'trusted' ? 3 : 2;
-  return [{ t:'call', w, ctx, bout, history, fare:V.fuel }];
+  return [{ t:'call', w, ctx, bout, history, fare:offerFare(o) }];
 }
 
 function opponentFace(b){
@@ -2203,7 +2255,7 @@ function opponentFace(b){
 
 function renderShowCall(it){
   const { opp, b } = it.bout;
-  const canDrive = s.mon >= it.fare;
+  const canDrive = it.fare === 0 || s.mon >= it.fare;
   setLeft('d');
   setRight(opponentFace(b), ['burned','bumped'].includes(it.history) ? 'a' : it.history === 'trusted' ? 'h' : 'n', opp, 'Tonight’s opponent');
   $('speaker').className = 'speaker';
@@ -2384,6 +2436,10 @@ function finishBout(it, result) {
   else if (rep < 0) text = 'The bell goes. The argument makes it through the curtain before you do.';
   else if (rep >= 3) text = 'You can still hear the front row from behind the curtain. Someone on the next match leans out to see what happened.';
   else text = 'The ring announcer is already calling the next match by the time you get off the apron.';
+  if (it.reply === 'slot-rematch' && !result.changedFinish && b.trust >= 3 && won === (b.finish === 'win')) {
+    s.peers[it.opp] = 'trusted';
+    text += ' Dazza waits for you behind the curtain and puts his hand out. “That’s how I wanted to work it.”';
+  }
   const feedback = houseFeedback(it, result);
   if (feedback) text += ' ' + feedback.text;
   if (it.overbooked) text += ' ' + T.overbook;
@@ -2463,6 +2519,7 @@ function renderBackstage(it) {
         s.backstage.pending = s.backstage.pending.filter(deal => deal.arc !== it.arc);
         if (option.rel) s.rel[it.v] = Math.max(-4, (s.rel[it.v] || 0) + option.rel);
         if (option.peer) s.peers['Dazza Blaze'] = option.peer;
+        if (option.reply) s.bookingReplies[it.v] = option.reply;
       } else {
         s.backstage.seen[it.arc] = true;
         if (option.follow) s.backstage.pending.push({ arc:it.arc, v:it.v, due:s.monthN * 4 + it.w + 1 });
@@ -2522,10 +2579,15 @@ function save(){
 }
 function clearSave(){ try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
 const okWho = w => w === 'narr' || w === 'you' || !!CAST[w];
+function validBookingReply(v, reply) {
+  return Object.hasOwn(BOOKING_REPLIES, reply)
+    && Object.hasOwn(SHOW_CARDS, v) && BOOKING_REPLIES[reply].arc === SHOW_CARDS[v].arc;
+}
 function validBout(it) {
   const b = it.b;
   return typeof it.opp === 'string' && it.ctx && b && Object.hasOwn(BOUT_CALLERS, b.caller)
     && (b.drill ? it.venue == null : Object.hasOwn(VENUES, it.venue))
+    && (it.reply == null || (validBookingReply(it.venue, it.reply) && !!BOOKING_REPLIES[it.reply].offer))
     && (b.ring == null || Object.hasOwn(BOUT_RINGS, b.ring))
     && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production)
     && ['win','loss'].includes(b.finish) && Number.isInteger(b.phase) && b.phase >= 0 && b.phase <= 3
@@ -2543,6 +2605,8 @@ function validState(x){
   if (!x.log.every(l => l && Number.isInteger(l.stage) && STAGES[l.stage] && typeof l.t === 'string')) return false;
   if (x.peers != null && (Array.isArray(x.peers) || typeof x.peers !== 'object'
     || !Object.entries(x.peers).every(([opp, note]) => Object.hasOwn(OPP_CALLERS, opp) && ['trusted','burned','bumped'].includes(note)))) return false;
+  if (x.bookingReplies !== undefined && (!x.bookingReplies || typeof x.bookingReplies !== 'object'
+    || Array.isArray(x.bookingReplies) || !Object.entries(x.bookingReplies).every(([v, reply]) => validBookingReply(v, reply)))) return false;
   if (x.backstage !== undefined) {
     if (!x.backstage || typeof x.backstage !== 'object') return false;
     const { seen, pending } = x.backstage;
@@ -2557,7 +2621,11 @@ function validState(x){
   if (x.mode) {
     const m = x.mo;
     if (!m || !Array.isArray(m.offers) || !Array.isArray(m.picked) || !Array.isArray(m.cal) || m.cal.length !== 4) return false;
-    if (!m.offers.every(o => o && VENUES[o.v] && typeof o.name === 'string' && o.w >= 0 && o.w < 4)) return false;
+    if (!m.offers.every(o => o && Object.hasOwn(SHOW_CARDS, o.v) && typeof o.name === 'string' && o.w >= 0 && o.w < 4
+      && (o.reply == null || (validBookingReply(o.v, o.reply) && !!BOOKING_REPLIES[o.reply].offer)))) return false;
+    if (m.notices !== undefined && (!Array.isArray(m.notices) || !m.notices.every(note => note
+      && validBookingReply(note.v, note.reply) && typeof note.name === 'string'
+      && (note.closed === true || !!BOOKING_REPLIES[note.reply].notice)))) return false;
     if (!m.picked.every(id => m.offers.some(o => o.id === id))) return false;
     if (!m.cal.every(c => c && (c.show == null || m.offers.some(o => o.id === c.show)))) return false;
     if (x.mode === 'month' && !x.q) return false;
@@ -2567,7 +2635,8 @@ function validState(x){
     const okItem = i => i && ((i.t === 'line' && okWho(i.who) && typeof i.txt === 'string') || (i.t === 'res' && typeof i.txt === 'string' && typeof i.head === 'string')
       || ((i.t === 'gap' || i.t === 'ot' || i.t === 'show') && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && !!x.mo) || (i.t === 'monthEnd' && !!x.mo) || (i.t === 'bout' && validBout(i))
       || (i.t === 'call' && !!x.mo && i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && i.bout
-        && validBout(i.bout) && Object.hasOwn(OPP_CALLERS, i.bout.opp) && i.fare === VENUES[i.bout.venue]?.fuel)
+        && validBout(i.bout) && Object.hasOwn(SHOW_CARDS, i.bout.venue) && Object.hasOwn(OPP_CALLERS, i.bout.opp)
+        && i.fare === offerFare({ v:i.bout.venue, reply:i.bout.reply }))
       || (i.t === 'backstage' && !!x.mo && i.ctx && SHOW_CARDS[i.v]?.arc === i.arc
         && Object.hasOwn(BACKSTAGE_ARCS, i.arc) && (i.callback
           ? x.backstage?.pending.some(deal => deal.arc === i.arc && deal.v === i.v)
