@@ -1305,13 +1305,15 @@ function endingFor(s){
   const ranShow = s.f.showPath !== false && !s.f.cancelledShow;
   const ownShow = ranShow && s.ow >= 32 && s.rp >= 55;
   const extra = [];
+  const unpaid = Object.keys(s.owed).reduce((total, v) => total + payBalance(v, s), 0);
+  if (unpaid) extra.push(`There’s still $${unpaid} in unpaid envelopes on your list.`);
   if (s.mon < 0 && ((ranShow && s.ow >= 32) || s.rp >= 75)) extra.push(`You’re $${-s.mon} in the hole for all of it. The day job is still paying for the wrestling.`);
   if (s.bod <= 38 && ownShow) extra.push(`Your body is keeping its own score. Some mornings the stairs win.`);
   const tail = (extra.length ? '\n\n' + extra.join(' ') : '') + '\n\n' + line;
   if (s.bod <= 38 && !ownShow) return { title:'The Body Keeps Score', kick:'Ending · Worn down', text:`You made it through on tape, ice and stubbornness. The doctor keeps using the word ‘cumulative’. The business never asked how you were, only whether the spot was still filled. Now you’re finally asking.` + tail };
   if (ownShow) return { title:'Your Own Show', kick:'Ending · Promoter', text:`The next date is already pencilled in. Wrestlers message you first now, and they ask about the card, not the politics. You pay people. You give them their matches. You check the ring before anyone changes. It isn’t big. It’s yours.` + tail };
   if (ranShow && s.ow >= 32) return { title:'Running on Spite', kick:'Ending · Outsider promoter', text:`You built it anyway. Not everyone trusts you, and some of the rooms you walked out of will never have you back, but the card is clean and the door is yours. It’s a small crowd. It’s an honest one.` + tail };
-  if (s.mon < 0) return { title:'Paying to Play', kick:'Ending · In the red', text:`Every booking cost more than it paid. The name got around, and the bank account went the other way. You still love it. The day job is still paying for it. Something will have to give, and soon.\n\n${line}` };
+  if (s.mon < 0) return { title:'Paying to Play', kick:'Ending · In the red', text:`Every booking cost more than it paid. The name got around, and the bank account went the other way. You still love it. The day job is still paying for it. Something will have to give, and soon.` + tail };
   if (s.rp >= 75) return { title:'Name on the Poster', kick:'Ending · Main-eventer', text:`People know the name now. Promoters book you off it, put it at the top of the poster, and sometimes still hand you a tray of sausages. You never ran the show. You made every show you were on better.` + tail };
   return { title:'Still on the Card', kick:'Ending · Working', text:`You’re still here. Still driving, still lifting, still taking the bookings that come. It isn’t the story you pictured from the folding chairs in Penrith. But you’re in the ring, and most people who wanted it never got that far.` + tail };
 }
@@ -1793,7 +1795,6 @@ const T = {
   env:   { any:['Here you go. Good stuff tonight.', 'There’s yours. Don’t spend it all at once.', 'Sorry it’s not more. Door was soft.'],
            tnt:['Here. You earned that one. Don’t tell the others.'], pwife:['There you go, love. Take a sausage on the way out too.'],
            av:['There. And remember who looks after you.'], johnny:['Mate. Least I can do.'] },
-  envOwed:{ any:['Didn’t forget you this time. Here.'], tnt:['Told you I’d sort you.'], av:['See? I always look after my people.'], pwife:['Here, love. With an apology from the boys.'], johnny:['Square now, yeah?'] },
   food:  { any:['No cash tonight, but grab a plate. There’s heaps.', 'Door was dead. Take some of the leftovers, yeah?'],
            pwife:['Can’t do cash this week. Take a tray of sausages, they’ll only go in the bin.'], tnt:['Nothing in the tin, mate. Pizza’s still warm though.'],
            av:['Cash is tied up. There’s food in the green room. Help yourself.'], johnny:['I’m skint. You can have the rest of the chips.'] },
@@ -1840,7 +1841,7 @@ const ACTS = [
   { k:'rest',  t:'Rest up',                     d:'Ice packs, the couch, and nothing on the calendar.' },
   { k:'promo', t:'Film a promo in the garage',  d:'Phone propped on a paint tin. Third take’s the one.' },
 ];
-const GAPNAME = { work:'Day job', gym:'Gym', rest:'Rest', promo:'Promo', ot:'Overtime' };
+const GAPNAME = { work:'Day job', gym:'Gym', rest:'Rest', promo:'Promo', ot:'Overtime', collect:'Chased pay' };
 
 /* ---------- Beat builders ---------- */
 const L = (who, txt, mood, extra) => Object.assign({ t:'line', who, txt, mood }, extra || {});
@@ -1853,21 +1854,34 @@ function promoterOf(v, vague){
 }
 function winChance(){ return Math.max(0.25, Math.min(0.75, 0.3 + s.rp / 200 - (s.bod < 40 ? 0.1 : 0))); }
 
-/* Pay odds: venue base, nudged by rep, how often you've worked for them, a win, and any debt they owe you */
-function payOdds(v, won){
+const PROMISED_PAY = 35;
+function payBalance(v, state = s) {
+  const balance = state.owed[v];
+  return balance === true ? PROMISED_PAY : balance || 0;
+}
+function backPayAtShow(v, out, approach) {
+  const balance = payBalance(v);
+  if (!balance || approach === 'tonight') return 0;
+  if (out === 'env' && approach === 'public') return balance;
+  if (approach === 'crew' && (s.rel[v] || 0) >= 4) return out === 'env' ? balance : Math.min(10, balance);
+  return out === 'env' ? Math.min(15, balance) : 0;
+}
+
+/* Pay odds: venue base, nudged by rep, goodwill, the result, and arrears. */
+function payOdds(v, won, approach){
   const V = VENUES[v] || VENUES.stranger, o = Object.assign({}, V.odds);
   o.env += Math.min(0.1, Math.max(0, s.rp) / 600);
   o.env += Math.max(-0.1, Math.min(0.1, (s.rel[v] || 0) * 0.025));
   if (won) o.env += 0.05;
-  if (s.owed[v]) { o.env += 0.2; o.owed *= 0.5; }
+  if (approach !== 'tonight' && payBalance(v)) { o.env += 0.2; o.owed *= 0.5; }
   const recent = s.payLog.slice(-2);
   if (recent.length === 2 && recent.every(k => k === 'owed' || k === 'wave')) { o.env += 0.1; o.food += 0.1; }   // keep it varied
   return o;
 }
 function rollPay(v, won, approach){
-  const o = payOdds(v, won);
+  const o = payOdds(v, won, approach);
   if (approach === 'crew') { o.env += 0.16; o.wave *= 0.6; }
-  if (approach === 'public') { o.env += s.owed[v] ? 0.26 : 0.16; o.wave += 0.08; o.food *= 0.6; }
+  if (approach === 'public') { o.env += payBalance(v) ? 0.26 : 0.16; o.wave += 0.08; o.food *= 0.6; }
   const keys = ['env','food','owed','wave'], tot = keys.reduce((a, k) => a + o[k], 0);
   let r = Math.random() * tot;
   for (const k of keys) { if ((r -= o[k]) < 0) return k; }
@@ -1902,20 +1916,21 @@ function promoterPay(v, won, vague, forced, approach) {
   const B = [], P = promoterOf(v, vague);
   const pool = o => o[P.who] && Math.random() < 0.6 ? o[P.who] : o.any;
   const out = forced || rollPay(v, won, approach);
+  const oldPay = backPayAtShow(v, out, approach);
   if (approach === 'crew') {
     B.push(R({ speaker:'Pack-down', head:'Last out', txt:'You take the boards down. Once the last chair goes on the trolley, the promoter waves you over.', e:{ bod:-2 }, mood:'tired' }));
-  } else if (approach === 'public' && out !== 'env') {
+  } else if (approach === 'public' && out !== 'env' && !oldPay) {
     B.push(R({ speaker:'Backstage', head:'Everyone heard', txt:'The other wrestlers stop talking. The promoter waits until they all find something else to do, then answers you.', e:{ rp:-2 }, mood:'a' }));
   }
   s.payLog.push(out); if (s.payLog.length > 8) s.payLog.shift();
-  s.rel[v] = (s.rel[v] || 0) + (approach === 'crew' ? 2 : 1);
+  const goodwill = approach === 'public' ? -1 : approach === 'crew' ? 2 : 1;
+  s.rel[v] = Math.max(-4, (s.rel[v] || 0) + goodwill);
   const pl = txt => L(P.who, txt, 'n', { nm:P.nm, role:P.role });
   if (out === 'env') {
     const amt = 5 * ri(6, 10);   // $30–50
-    B.push(pl(pick('pEnv', s.owed[v] ? pool(T.envOwed) : pool(T.env))));
+    B.push(pl(pick('pEnv', pool(T.env))));
     B.push(R({ kind:'env', speaker:'Pay', head:'An envelope', txt:fillT(pick('envT', T.envTxt), { amt:'$' + amt }), e:{ mon:amt }, mood:'h', accent:'#5fe08a' }));
     B.push(L('you', pick('rEnv', T.rEnv), 'h'));
-    delete s.owed[v];
   } else if (out === 'food') {
     B.push(pl(pick('pFood', pool(T.food))));
     B.push(R({ kind:'food', speaker:'Pay', head:'Leftover food', txt:pick('foodT', T.foodTxt), e:{}, chips:'<span class="chip flat">No cash · a feed</span>', mood:'n' }));
@@ -1923,13 +1938,21 @@ function promoterPay(v, won, vague, forced, approach) {
   } else if (out === 'owed') {
     B.push(pl(pick('pOwed', pool(T.owed))));
     B.push(L('narr', pick('owedA', T.owedAfter), null, { slow:true, lm:'s' }));
-    B.push(R({ kind:'owed', speaker:'Pay', head:'Nothing tonight', txt:pick('owedT', T.owedTxt), e:{}, chips:'<span class="chip flat">No cash · a promise</span>', mood:'s', slow:true, accent:'#8f8480' }));
+    B.push(R({ kind:'owed', speaker:'Pay', head:'Nothing tonight',
+      txt:pick('owedT', T.owedTxt) + ' You write down $' + PROMISED_PAY + ' for this show.',
+      e:{}, debt:{v, change:PROMISED_PAY}, chips:'<span class="chip flat">No cash · a promise</span>', mood:'s', slow:true, accent:'#8f8480' }));
     B.push(L('you', pick('rOwed', T.rOwed), 's'));
-    s.owed[v] = true;
   } else {
     B.push(L('narr', fillT(pick('wave', T.wave), { p:P.p, P:capF(P.p) }), null, { slow:true, lm:'s' }));
     B.push(R({ kind:'wave', speaker:'Pay', head:'Nothing', txt:pick('waveT', T.waveTxt), e:{}, chips:'<span class="chip flat">No cash</span>', mood:'s', slow:true, accent:'#8f8480' }));
     B.push(L('you', pick('rWave', T.rWave), 'a'));
+  }
+  if (oldPay) {
+    const remaining = payBalance(v) - oldPay + (out === 'owed' ? PROMISED_PAY : 0);
+    B.push(R({ kind:'env', speaker:'Back pay', head:'Money from an earlier show',
+      txt:'The promoter counts out another $' + oldPay + ' for the outstanding envelope. ' +
+        (remaining ? '$' + remaining + ' is still outstanding.' : 'That clears the balance.'),
+      e:{mon:oldPay}, debt:{v, change:-oldPay}, mood:'h', accent:'#5fe08a' }));
   }
   return B;
 }
@@ -1969,7 +1992,7 @@ function genOffers(stage){
   const weight = v => {
     let w = Math.max(0.18, (VENUES[v].w || 1) + (s.rel[v] || 0) * 0.4);
     if (v === 'tntInter' && stage >= 5 && !s.f.tnt) w *= 0.3;
-    if (s.owed[v]) w *= 0.8;
+    if (payBalance(v)) w *= 0.8;
     return w;
   };
   while (chosen.length < n && pool.length) {
@@ -2043,7 +2066,9 @@ function updateBoardUI(){
     const o = mo.offers.find(x => x.id === b.dataset.id), sel = mo.picked.includes(o.id), clash = !sel && pickedWeeks.includes(o.w);
     b.classList.toggle('sel', sel); b.classList.toggle('clash', clash);
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
-    b.querySelector('.st').textContent = sel ? 'Booked' : clash ? 'Clashes with a booking' : o.reply ? 'Return offer' : 'Open';
+    const status = sel ? 'Booked' : clash ? 'Weekend clash' : o.reply ? 'Return offer' : 'Open';
+    const balance = payBalance(o.v);
+    b.querySelector('.st').textContent = status + (balance ? ' · $' + balance + ' owed' : '');
   });
   const sl = $('slots');
   if (sl) sl.innerHTML = 'Slots ' + Array.from({ length:SLOTS }, (_, i) => `<span class="pip${i < mo.picked.length ? ' on' : ''}"></span>`).join('');
@@ -2136,6 +2161,7 @@ function renderQ(){
   else if (it.t === 'call') renderShowCall(it);
   else if (it.t === 'bout') renderBout(it);
   else if (it.t === 'pay') renderPayChoice(it);
+  else if (it.t === 'collect') renderDebtCollection(it);
   else if (it.t === 'backstage') renderBackstage(it);
   save();
 }
@@ -2145,6 +2171,11 @@ function renderQRes(it){
   if (!it.done) {
     const old = { mon:s.mon, bod:s.bod, rp:s.rp, ow:s.ow }, e = it.e || {};
     STAT_KEYS.forEach(k => { if (e[k]) s[k] += e[k]; });
+    if (it.debt) {
+      const {v, change} = it.debt, next = Math.max(0, payBalance(v) + change);
+      if (next) s.owed[v] = next;
+      else delete s.owed[v];
+    }
     s.bod = Math.max(0, Math.min(100, s.bod));
     it.real = {}; STAT_KEYS.forEach(k => { if (s[k] !== old[k]) it.real[k] = s[k] - old[k]; });
     it.done = true; fresh = true;
@@ -2182,19 +2213,87 @@ function renderGap(it){
   const box = $('choices'); box.innerHTML = '';
   const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = 'How do you spend the weeknights?';
   const grid = document.createElement('div'); grid.className = 'acts'; grid.id = 'acts';
-  ACTS.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act'; b.dataset.k = a.k;
+  const creditor = Object.keys(s.owed).find(v => payBalance(v));
+  const acts = creditor ? [...ACTS, { k:'collect', t:'Chase an unpaid envelope',
+    d:creditorLabel(creditor) + ' · $' + payBalance(creditor) + ' outstanding' }] : ACTS;
+  acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act'; b.dataset.k = a.k;
     b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = a.t; b.querySelector('span').textContent = a.d;
-    b.onclick = () => doGap(it, a.k); grid.appendChild(b); });
+    b.onclick = () => doGap(it, a.k, creditor); grid.appendChild(b); });
   box.append(lab, grid);
   typeText(dl, cell.show ? 'Weeknights before a Saturday show. How do you spend them?' : 'Nothing booked this weekend. How do you spend the week?');
 }
-function doGap(it, k){
+function doGap(it, k, creditor){
   if (busy || s.q[s.qi] !== it) return;
-  busy = true; stopTyping();
+  stopTyping();
+  if (k === 'collect') {
+    s.q[s.qi] = { t:'collect', v:creditor, w:it.w, ctx:weekCtx(it.w, 'An unpaid envelope', 'home') };
+    return renderQ();
+  }
+  busy = true;
   s.mo.cal[it.w].gap = k;
   s.q.splice(s.qi, 1, ...genGap(k, it.w));
   busy = false; renderQ();
 }
+function creditorLabel(v){
+  return VENUES[v].stages ? offerLabel(v).name : promoterOf(v, false).nm;
+}
+function renderDebtCollection(it){
+  const {v, w, ctx} = it, balance = payBalance(v);
+  const goodwill = s.rel[v] || 0;
+  const settlement = Math.min(balance, Math.ceil(balance / 10) * 5);
+  const creditors = Object.keys(s.owed).filter(venue => payBalance(venue));
+  const next = creditors.length > 1 ? creditors[(creditors.indexOf(v) + 1) % creditors.length] : null;
+  hideRight(); setLeft('d');
+  $('speaker').textContent = 'Your phone';
+  $('speaker').className = 'speaker';
+  $('beat').textContent = 'Following up on pay';
+  setAccent('#bd7950');
+  const dl = $('dialogue'), box = $('choices');
+  box.replaceChildren();
+  dl.className = 'dialogue';
+  const greeting = goodwill >= 3 ? 'They remember the envelope.' : goodwill > 0 ? 'They say the door was soft.' : 'They leave the first two messages on read.';
+  typeText(dl, creditorLabel(v) + ' · $' + balance + ' outstanding. ' + greeting +
+    ' The offer on the table is $' + settlement + ' today to call it square.');
+  for (const [approach, label] of [
+    ['settle', 'Take the transfer and close the tab'],
+    ['full', 'Ask them to honour the whole amount'],
+    ...(next ? [['other', 'Follow up with another promoter']] : []),
+    ['back', 'Put the phone down and plan the week']
+  ]) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'choice-btn';
+    btn.textContent = label;
+    btn.onclick = () => {
+      if (!btn.isConnected || s.q[s.qi] !== it) return;
+      stopTyping();
+      if (approach === 'other') {
+        s.q[s.qi] = {...it, v:next};
+      } else if (approach === 'back') {
+        s.q[s.qi] = {t:'gap', w};
+      } else {
+        const settled = approach === 'settle';
+        const received = settled ? settlement : goodwill >= 3 ? balance : goodwill > 0 ? Math.min(10, balance) : 0;
+        const outstanding = settled ? 0 : balance - received;
+        const text = settled
+          ? 'The transfer comes through. You close the tab and put the phone away.'
+          : !received ? 'A thumbs-up turns up under your message. There’s no transfer and the full amount is still outstanding.'
+          : outstanding ? 'They send what they can. You still have $' + outstanding + ' down against the show.'
+          : 'The whole amount comes through. The booker’s last reply is just “paid”.';
+        if (!settled) s.rel[v] = Math.max(-4, goodwill - 2);
+        s.mo.cal[w].gap = 'collect';
+        s.mo.cal[w].collected = received > 0;
+        s.log.push({stage:curStage(), loc:creditorLabel(v), t:label});
+        s.q[s.qi] = R({kind:received ? 'env' : 'collect', speaker:'Back pay', head:received ? 'A transfer lands' : 'Still waiting',
+          txt:text, e:{mon:received}, debt:{v, change:outstanding - balance}, w, ctx, mood:received ? 'h' : 's'});
+      }
+      renderQ();
+      $('choices').querySelector('button')?.focus({preventScroll:true});
+    };
+    box.append(btn);
+  }
+}
+
 function genGap(k, w){
   if (k === 'work') {
     const amt = 5 * ri(10, 14);   // $50–70
@@ -2469,13 +2568,15 @@ function renderPayChoice(it) {
   const dialogue = $('dialogue'), choices = $('choices');
   dialogue.className = 'dialogue';
   choices.replaceChildren();
-  typeText(dialogue, s.owed[it.v]
-    ? 'Same promoter. Still owes you for last time. Part of the card is standing around waiting for their money.'
+  const balance = payBalance(it.v);
+  typeText(dialogue, balance
+    ? 'The promoter still owes you $' + balance + ' from earlier shows. Tonight’s pay is separate.'
     : SHOW_CARDS[it.v]?.pay || 'You spot the promoter with the cash tin. A couple of wrestlers are hovering.');
   for (const [approach, label] of [
-    ['quiet', 'Catch the promoter alone'],
+    ['quiet', balance ? 'Ask about both envelopes in private' : 'Catch the promoter alone'],
     ['crew', 'Stay for pack-down and ask afterwards'],
-    ['public', s.owed[it.v] ? 'Ask about the missing envelope in front of everyone' : 'Ask what everyone is getting paid']
+    ['public', balance ? 'Ask about the missing pay in front of everyone' : 'Ask what everyone is getting paid'],
+    ...(balance ? [['tonight', 'Ask for tonight’s envelope and leave the old tab alone']] : [])
   ]) {
     const button = document.createElement('button');
     button.className = 'choice-btn';
@@ -2536,9 +2637,9 @@ function renderBackstage(it) {
 }
 
 function genMonthEnd(){
-  const mo = s.mo, shows = mo.played, worked = mo.cal.filter(c => c.gap === 'work' || c.gap === 'ot').length;
+  const mo = s.mo, shows = mo.played, hadIncome = mo.cal.some(c => c.gap === 'work' || c.gap === 'ot' || c.collected);
   const e = { mon:-BILLS }; let txt = pick('bills', T.bills);
-  if (!shows) { e.rp = -2; txt += ' ' + pick('idle', T.idle); if (!worked) { e.mon -= 20; txt += ' ' + T.broke; } }
+  if (!shows) { e.rp = -2; txt += ' ' + pick('idle', T.idle); if (!hadIncome) { e.mon -= 20; txt += ' ' + T.broke; } }
   s.f.idleLast = !shows;
   const ctx = { loc:'End of the Month', place:'Month ' + NUMW[(mo.n - 1) % 12], bg:'home' };
   return [R({ kind:'bills', speaker:'End of the Month', head:'The bills', txt, e, mood:shows ? 'n' : 's', wEnd:true, ctx }), L('narr', pick('monthDone', T.monthDone), null, { wEnd:true, ctx })];
@@ -2615,7 +2716,10 @@ function validState(x){
       || !Array.isArray(pending) || !pending.every(deal => deal && seen[deal.arc] === true
         && SHOW_CARDS[deal.v]?.arc === deal.arc && Number.isInteger(deal.due))) return false;
   }
-  for (const k of ['known','rel','owed','last']) if (x[k] != null && typeof x[k] !== 'object') return false;
+  if (x.owed !== undefined && (!x.owed || typeof x.owed !== 'object' || Array.isArray(x.owed)
+    || !Object.entries(x.owed).every(([v, amount]) => Object.hasOwn(VENUES, v)
+      && (typeof amount === 'boolean' || (Number.isSafeInteger(amount) && amount >= 0))))) return false;
+  for (const k of ['known','rel','last']) if (x[k] != null && typeof x[k] !== 'object') return false;
   if (x.res != null && (typeof x.res !== 'object' || typeof x.res.txt !== 'string' || typeof x.res.head !== 'string')) return false;
   if (x.mode != null && x.mode !== 'board' && x.mode !== 'month') return false;
   if (x.mode) {
@@ -2632,7 +2736,8 @@ function validState(x){
   }
   if (x.q != null) {
     if (!Array.isArray(x.q) || !Number.isInteger(x.qi) || x.qi < 0 || x.qi > x.q.length) return false;
-    const okItem = i => i && ((i.t === 'line' && okWho(i.who) && typeof i.txt === 'string') || (i.t === 'res' && typeof i.txt === 'string' && typeof i.head === 'string')
+    const okItem = i => i && ((i.t === 'line' && okWho(i.who) && typeof i.txt === 'string') || (i.t === 'res' && typeof i.txt === 'string' && typeof i.head === 'string'
+      && (i.debt == null || (Object.hasOwn(VENUES, i.debt.v) && Number.isSafeInteger(i.debt.change))))
       || ((i.t === 'gap' || i.t === 'ot' || i.t === 'show') && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && !!x.mo) || (i.t === 'monthEnd' && !!x.mo) || (i.t === 'bout' && validBout(i))
       || (i.t === 'call' && !!x.mo && i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && i.bout
         && validBout(i.bout) && Object.hasOwn(SHOW_CARDS, i.bout.venue) && Object.hasOwn(OPP_CALLERS, i.bout.opp)
@@ -2641,6 +2746,8 @@ function validState(x){
         && Object.hasOwn(BACKSTAGE_ARCS, i.arc) && (i.callback
           ? x.backstage?.pending.some(deal => deal.arc === i.arc && deal.v === i.v)
           : Number.isInteger(i.w) && i.w >= 0 && i.w < 4))
+      || (i.t === 'collect' && !!x.mo && i.ctx && Object.hasOwn(VENUES, i.v) && !!x.owed?.[i.v]
+        && Number.isInteger(i.w) && i.w >= 0 && i.w < 4)
       || (i.t === 'pay' && Object.hasOwn(VENUES, i.v) && typeof i.won === 'boolean' && !!i.ctx));
     if (!x.q.every(okItem)) return false;
   }
