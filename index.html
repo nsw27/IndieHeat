@@ -1736,25 +1736,25 @@ const SHOW_CARDS = {
   pcyc: { production:'curfew', theme:'club', arc:'tickets',
     call:'The junior basketball draw goes up on the wall as they finish the tape. They need everybody off the court on time.',
     pay:'The line for the canteen has cleared. The promoter has the door takings next to the unsold team raffle tickets.' },
-  backyard: { production:'community', theme:'yard', arc:'tow', bg:'yard',
+  backyard: { production:'community', lateArc:'rookie', theme:'yard', arc:'tow', bg:'yard',
     call:'The raffle is the draw tonight. The organiser wants something the kids can follow while the sausages come off the grill.',
     pay:'The organiser is past the barbecue with the raffle tin open. Some of the card are already taking leftover rolls home.' },
-  stranger: { production:'curfew', theme:'hall', arc:'tickets',
+  stranger: { production:'curfew', lateArc:'runningOrder', theme:'hall', arc:'tickets',
     call:'There’s one show licence pinned up by the door and a finish time underlined twice. The booker asks you to keep the match short.',
     pay:'The promoter’s bag is zipped and resting against the door. You can still catch them before the keys change hands.' },
   tntInter: { production:'walkup', theme:'convention', arc:'clip',
     call:'Your crowd is mostly people on their way between stalls. You’ve got an opening to give them a reason to stop.',
     pay:'The stalls around the ring have started packing. The booker is by the service exit signing the floor staff out.' },
-  bcw: { production:'local', theme:'shed', arc:'slot',
+  bcw: { production:'local', lateArc:'rookie', theme:'shed', arc:'slot',
     call:'Your opponent’s mates have the front rows. The booker wants you to make the local look like the hardest bloke in town.',
     pay:'The owners are counting the door in the same corner they keep the belts. A couple of trainees are already taking the ring down.' },
-  av: { production:'camera', theme:'camera', arc:'clip',
+  av: { production:'camera', lateArc:'runningOrder', theme:'camera', arc:'clip',
     call:'One corner has lights. The other has a pillar between it and the camera. The booker wants the comeback on the side he can sell.',
     pay:'The camera cases are open beside the cash tin. The promoter is talking about what he can cut into a trailer.' },
-  country: { production:'local', theme:'hall', arc:'tow',
+  country: { production:'local', lateArc:'runningOrder', theme:'hall', arc:'tow',
     call:'Your opponent’s footy club took most of the seats. The promoter wants somebody brave enough to wind them up.',
     pay:'The promoter has moved the cash tin to the kitchen. The woman washing up asks you how far you’ve got to drive.' },
-  widebay: { production:'community', theme:'coast', arc:'slot',
+  widebay: { production:'community', lateArc:'rookie', theme:'coast', arc:'slot',
     call:'The front row is mostly families the booker knows by name. Give them a match with a finish they can follow.',
     pay:'People are still asking for photos by the exit. The booker is at the door, saying goodnight to families out by the ramp.' }
 };
@@ -1762,9 +1762,9 @@ const PNAME = { tnt:'Crimson Star', pwife:'the promoter’s wife', av:'AV', john
 const OPP_CALLERS = {
   'Kid Venom':'showboat', 'Rocco Steel':'bully', 'The Big Fella':'bully', 'Mister Clean':'veteran',
   'Brayden “The Bull” Hart':'bully', 'Lucky Lachlan':'showboat', 'The Accountant':'veteran',
-  'Shane Danger':'showboat', 'Tex Wilde':'veteran', 'Dazza Blaze':'showboat'
+  'Shane Danger':'showboat', 'Tex Wilde':'veteran', 'Dazza Blaze':'showboat', 'Nate Vale':'veteran'
 };
-const OPPS = Object.keys(OPP_CALLERS);
+const OPPS = Object.keys(OPP_CALLERS).filter(opp => opp !== 'Nate Vale');
 
 /* ---------- Text pools ---------- */
 const T = {
@@ -1895,7 +1895,8 @@ function genPost(cfg){
 function postBeats(v, won, opp, cfg, vague, ctx){
   const B = [], c = { opp, Opp:capF(opp) };
   c.p = promoterOf(v, vague).p; c.P = capF(c.p);
-  if (cfg.quiet) B.push(L('narr', pick('quiet', T.quiet), null, { lm:'s' }));
+  if (cfg.draw) B.push(L('narr', 'The ring announcer calls the draw. You and your opponent get a hand each raised while the people along the ropes ask for another minute.', null, { lm:'n' }));
+  else if (cfg.quiet) B.push(L('narr', pick('quiet', T.quiet), null, { lm:'s' }));
   else if (won) {
     B.push(Math.random() < 0.5 ? L('narr', fillT(pick('winC', T.winCeleb), c), null, { lm:'h' }) : L('you', fillT(pick('winP', T.winPromo), c), 'h'));
     B.push(L('narr', fillT(pick('oppL', T.oppLose), c)));
@@ -2329,45 +2330,82 @@ function doOT(it, k){
 }
 
 /* A booked show: make the call, work the match, then chase the envelope. */
+function chooseMatchFormat(house, offer){
+  const agreed = BOOKING_REPLIES[offer.reply]?.format;
+  if (agreed) {
+    s.last.boutFormat = agreed;
+    return agreed;
+  }
+  if (curStage() < 4 || offer.reply === 'slot-rematch') return null;
+  const formats = ['classic','timed'];
+  if (!['camera','walkup'].includes(house.production)) formats.push('sprint');
+  if (house.production !== 'curfew') formats.push('feature');
+  const fresh = formats.filter(format => format !== s.last.boutFormat);
+  const format = fresh[ri(0, fresh.length - 1)];
+  s.last.boutFormat = format;
+  return format === 'classic' ? null : format;
+}
+
 function genShow(w){
   const mo = s.mo, o = mo.offers.find(x => x.id === mo.cal[w].show), V = VENUES[o.v];
   const house = SHOW_CARDS[o.v];
   const ctx = { loc:o.name, place:WEEKW[w] + ' weekend · Saturday', bg:o.vague ? 'backstage' : house.bg || V.bg };
-  const opp = BOOKING_REPLIES[o.reply]?.opponent || pick('opp', OPPS);
+  const reply = BOOKING_REPLIES[o.reply], format = chooseMatchFormat(house, o);
+  const opponents = s.peers['Nate Vale'] === 'trusted' ? [...OPPS, 'Nate Vale'] : OPPS;
+  const opp = reply?.opponent || pick('opp', opponents);
+  const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
+  const bookedWin = !rookie && house.production !== 'local' && format !== 'timed' && Math.random() < winChance();
   const bg = house.bg || (!o.vague && ['awf','bcw'].includes(o.v) ? V.bg : 'show');
   const bout = makeBout({
-    opp, caller:OPP_CALLERS[opp], finish:house.production !== 'local' && Math.random() < winChance() ? 'win' : 'loss',
+    opp, caller:OPP_CALLERS[opp], finish:format === 'timed' ? 'draw' : bookedWin ? 'win' : 'loss',
     venue:o.v, vague:o.vague, w, ctx:{ ...ctx, bg }, overbooked:mo.played >= 2
   });
   bout.reply = o.reply;
   bout.b.ring = V.ring;
   bout.b.production = house.production;
-  bout.b.trust = history === 'burned' ? 0 : history === 'bumped' ? 1 : history === 'trusted' ? 3 : 2;
+  bout.b.format = format;
+  bout.b.rookie = rookie;
+  bout.b.rehearsed = !!reply?.coached;
+  bout.b.trust = rookie ? (reply.coached ? 3 : 1)
+    : history === 'burned' ? 0 : history === 'bumped' ? 1 : history === 'trusted' ? 3 : 2;
   return [{ t:'call', w, ctx, bout, history, fare:offerFare(o) }];
 }
 
-function opponentFace(b){
-  if (b.drill) return 'opp';
+function opponentFace(b, opp){
+  if (b.drill || opp === 'Nate Vale') return 'opp';
   return b.caller === 'veteran' ? 'vet' : b.caller === 'bully' ? 'heavy' : 'opp';
+}
+
+function boutLabel(b){
+  if (b.drill) return 'Practice';
+  const finish = b.finish === 'draw' ? 'Draw booked' : b.finish === 'win' ? 'Your pin is booked' : 'Their pin is booked';
+  const format = BOUT_FORMATS[b.format];
+  return format ? format.label + ' · ' + finish : finish;
 }
 
 function renderShowCall(it){
   const { opp, b } = it.bout;
   const canDrive = it.fare === 0 || s.mon >= it.fare;
   setLeft('d');
-  setRight(opponentFace(b), ['burned','bumped'].includes(it.history) ? 'a' : it.history === 'trusted' ? 'h' : 'n', opp, 'Tonight’s opponent');
+  setRight(opponentFace(b, opp), ['burned','bumped'].includes(it.history) ? 'a' : it.history === 'trusted' ? 'h' : 'n', opp, 'Tonight’s opponent');
   $('speaker').className = 'speaker';
   $('speaker').textContent = canDrive ? 'Before the bell' : 'Getting to the show';
-  $('beat').textContent = b.finish === 'win' ? 'Your pin is booked' : 'Their pin is booked';
+  $('beat').textContent = boutLabel(b);
   setAccent('#cb895e');
   const history = it.history === 'burned' ? ' He remembers you changing the finish last time.' :
     it.history === 'bumped' ? ' He asks if anybody else’s name was in your slot before you got here.' :
     it.history === 'trusted' ? ' He nods. “Last one was good. Let’s do it again.”' : '';
   const house = b.production && SHOW_CARDS[it.bout.venue];
+  const houseCall = b.format === 'sprint' && b.production === 'camera'
+    ? 'The booker wants the opening exchange in the lit corner. There’s no time to set up a second shot.'
+    : house ? house.call : BOUT_RINGS[b.ring];
+  const note = b.rookie
+    ? (b.rehearsed ? ' Nate squeezes your wrist the way you rehearsed it.' : ' Nate asks you to call the near fall when he’s ready.')
+    : BOUT_FORMATS[b.format] ? ' ' + BOUT_FORMATS[b.format].call : '';
   const message = canDrive
-    ? opp + ' is across from you tonight.' + history + ' ' + (house ? house.call : BOUT_RINGS[b.ring])
-      + (house && ['soft','tight'].includes(b.ring) ? ' ' + BOUT_RINGS[b.ring] : '')
+    ? opp + ' is across from you tonight.' + history + ' ' + houseCall
+      + (house && ['soft','tight'].includes(b.ring) ? ' ' + BOUT_RINGS[b.ring] : '') + note
     : 'You’re booked across from ' + opp + ', but you’re short of the $' + it.fare + ' for fuel. The ring crew has room in the van if you can help unload.';
   const options = canDrive ? [
     ['talk', 'Walk through the match together'],
@@ -2430,15 +2468,14 @@ function renderBout(it, animate = false) {
   const b = it.b, last = b.last;
   $('skiphint').classList.remove('show');
   $('nextInd').classList.remove('show');
-  const finish = b.finish === 'win' ? 'Your pin is booked' : 'Their pin is booked';
-  $('beat').textContent = b.drill ? 'Practice' : finish;
+  $('beat').textContent = boutLabel(b);
   $('speaker').textContent = BOUT_PHASES[b.phase];
   $('speaker').className = 'speaker';
   setAccent('#ac494b');
   const playerHit = last && ['bump','pin-loss'].includes(last.motion);
   const opponentHit = last && ['strike','slam','pin-win'].includes(last.motion);
   setLeft(playerHit ? 'hurt' : b.wind <= 2 ? 'tired' : 'd');
-  setRight(opponentFace(b), opponentHit ? 'hurt' : 'a', it.opp, b.drill ? 'Practice partner' : 'Tonight’s opponent');
+  setRight(opponentFace(b, it.opp), opponentHit ? 'hurt' : 'a', it.opp, b.drill ? 'Practice partner' : 'Tonight’s opponent');
   const art = $('boutArt');
   art.dataset.house = b.production ? SHOW_CARDS[it.venue].theme : 'club';
   art.dataset.momentum = b.heat >= 4 ? 'loud' : 'quiet';
@@ -2498,7 +2535,7 @@ function advanceBout(it) {
   const b = it.b, { result } = b.last;
   if (result) s.q.splice(s.qi, 1, ...finishBout(it, result));
   else {
-    b.phase = b.drill ? 3 : b.phase + 1;
+    b.phase = nextBoutPhase(b);
     b.last = null;
   }
   save();
@@ -2514,7 +2551,9 @@ function houseFeedback(it, result) {
   else if (b.production === 'community') kept = b.wear < 3;
   else kept = !!b.delivered;
   kept = kept && !result.changedFinish;
-  const [positive, negative] = {
+  const [positive, negative] = b.production === 'camera' && b.format === 'sprint'
+    ? ['The operator caught the opening exchange cleanly. He gives you a thumbs-up from the floor.', 'The operator missed the opening exchange. He has the count and little else.']
+    : {
     curfew:['The timekeeper points at the clock and gives you a thumbs-up. The next pair are already at the curtain.', 'The booker gets an earful from the caretaker while the next bout waits by the curtain.'],
     camera:['The operator got both faces and the whole comeback. He gives you a thumbs-up from the floor.', 'The operator says the only clean footage is the final count. The booker asks where the comeback went.'],
     local:['The home crowd goes up for their guy. His mates are still arguing about you in the car park.', 'The crowd came to get behind their guy. The booker wanted you to give them more reason to.'],
@@ -2526,7 +2565,7 @@ function houseFeedback(it, result) {
 }
 
 function finishBout(it, result) {
-  const { b, ctx, w } = it, { won, rep } = result;
+  const { b, ctx, w } = it, { won, draw, rep } = result;
   const wear = (b.drill ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0);
   let text;
   if (b.drill) text = b.trust >= 2
@@ -2539,22 +2578,34 @@ function finishBout(it, result) {
     s.peers[it.opp] = 'trusted';
     text += ' Dazza waits for you behind the curtain and puts his hand out. “That’s how I wanted to work it.”';
   }
+  if (b.rookie) {
+    if (b.gaveNearFall && !result.changedFinish && !won) {
+      s.peers[it.opp] = 'trusted';
+      text += ' Nate’s still asking whether the crowd bought his near fall. He finally believes it when somebody outside asks for a rematch.';
+    } else {
+      text += ' Nate checks the clip on someone’s phone, looking for the stretch where he was supposed to have you in trouble.';
+    }
+  }
   const feedback = houseFeedback(it, result);
   if (feedback) text += ' ' + feedback.text;
   if (it.overbooked) text += ' ' + T.overbook;
   const recap = R({ kind:'match', speaker:b.drill ? 'Training' : 'After the bell',
-    head:b.drill ? 'Drill complete' : won ? 'Win by pinfall' : 'Loss by pinfall', txt:text,
+    head:b.drill ? 'Drill complete' : draw ? 'Time-limit draw' : won ? 'Win by pinfall' : 'Loss by pinfall', txt:text,
     e:{ bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rep + (feedback?.rep || 0) }, w, ctx,
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.drill) return [recap];
   if (Object.hasOwn(OPP_CALLERS, it.opp)) {
     if (result.changedFinish) s.peers[it.opp] = 'burned';
-    else if (rep >= 4) s.peers[it.opp] = 'trusted';
+    else if (!b.rookie && rep >= 4) s.peers[it.opp] = 'trusted';
   }
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   const backstage = { ...ctx, bg:'backstage' };
-  const beats = postBeats(it.venue, won, it.opp, { ask:true, opponentFace:opponentFace(b) }, it.vague, backstage);
-  const arc = b.production && SHOW_CARDS[it.venue].arc;
+  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, opponentFace:opponentFace(b, it.opp) }, it.vague, backstage);
+  const house = b.production && SHOW_CARDS[it.venue];
+  const stage = curStage();
+  const late = stage >= 4 && stage < 7 && !s.bookingReplies[it.venue]
+    && !s.backstage.pending.some(deal => deal.v === it.venue);
+  const arc = house && (s.backstage.seen[house.arc] && late ? house.lateArc : house.arc);
   if (arc && !s.backstage.seen[arc]) beats.push({ t:'backstage', arc, v:it.venue, vague:it.vague, ctx:backstage });
   return [recap, ...beats.map(beat => ({ ...beat, w, look:'wrestler' }))];
 }
@@ -2680,9 +2731,13 @@ function save(){
 }
 function clearSave(){ try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
 const okWho = w => w === 'narr' || w === 'you' || !!CAST[w];
+function venueHasArc(v, arc) {
+  const house = SHOW_CARDS[v];
+  return !!house && (house.arc === arc || house.lateArc === arc);
+}
 function validBookingReply(v, reply) {
   return Object.hasOwn(BOOKING_REPLIES, reply)
-    && Object.hasOwn(SHOW_CARDS, v) && BOOKING_REPLIES[reply].arc === SHOW_CARDS[v].arc;
+    && venueHasArc(v, BOOKING_REPLIES[reply].arc);
 }
 function validBout(it) {
   const b = it.b;
@@ -2691,10 +2746,12 @@ function validBout(it) {
     && (it.reply == null || (validBookingReply(it.venue, it.reply) && !!BOOKING_REPLIES[it.reply].offer))
     && (b.ring == null || Object.hasOwn(BOUT_RINGS, b.ring))
     && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production)
-    && ['win','loss'].includes(b.finish) && Number.isInteger(b.phase) && b.phase >= 0 && b.phase <= 3
-    && [['heat',6],['wind',6],['trust',4],['wear',9]].every(([k, max]) => Number.isInteger(b[k]) && b[k] >= 0 && b[k] <= max)
+    && (b.format == null || (!b.drill && Object.hasOwn(BOUT_FORMATS, b.format)))
+    && (b.format === 'timed' ? b.finish === 'draw' : ['win','loss'].includes(b.finish))
+    && Number.isInteger(b.phase) && b.phase >= 0 && b.phase <= (b.format === 'feature' ? 4 : 3)
+    && [['heat',6],['wind',6],['trust',4],['wear',12]].every(([k, max]) => Number.isInteger(b[k]) && b[k] >= 0 && b[k] <= max)
     && (b.last == null || (typeof b.last.text === 'string'
-      && (b.phase < 3 ? b.last.result === null : typeof b.last.result?.won === 'boolean' && Number.isInteger(b.last.result.rep))));
+      && (b.phase !== 3 ? b.last.result === null : typeof b.last.result?.won === 'boolean' && Number.isInteger(b.last.result.rep))));
 }
 function validState(x){
   if (!x || typeof x !== 'object' || typeof x.name !== 'string') return false;
@@ -2714,7 +2771,7 @@ function validState(x){
     if (!seen || typeof seen !== 'object' || Array.isArray(seen)
       || !Object.keys(seen).every(arc => Object.hasOwn(BACKSTAGE_ARCS, arc) && seen[arc] === true)
       || !Array.isArray(pending) || !pending.every(deal => deal && seen[deal.arc] === true
-        && SHOW_CARDS[deal.v]?.arc === deal.arc && Number.isInteger(deal.due))) return false;
+        && venueHasArc(deal.v, deal.arc) && Number.isInteger(deal.due))) return false;
   }
   if (x.owed !== undefined && (!x.owed || typeof x.owed !== 'object' || Array.isArray(x.owed)
     || !Object.entries(x.owed).every(([v, amount]) => Object.hasOwn(VENUES, v)
@@ -2742,7 +2799,7 @@ function validState(x){
       || (i.t === 'call' && !!x.mo && i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && i.bout
         && validBout(i.bout) && Object.hasOwn(SHOW_CARDS, i.bout.venue) && Object.hasOwn(OPP_CALLERS, i.bout.opp)
         && i.fare === offerFare({ v:i.bout.venue, reply:i.bout.reply }))
-      || (i.t === 'backstage' && !!x.mo && i.ctx && SHOW_CARDS[i.v]?.arc === i.arc
+      || (i.t === 'backstage' && !!x.mo && i.ctx && venueHasArc(i.v, i.arc)
         && Object.hasOwn(BACKSTAGE_ARCS, i.arc) && (i.callback
           ? x.backstage?.pending.some(deal => deal.arc === i.arc && deal.v === i.v)
           : Number.isInteger(i.w) && i.w >= 0 && i.w < 4))

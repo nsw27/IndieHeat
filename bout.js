@@ -18,8 +18,19 @@ const BOUT_CALLERS = {
   }
 };
 
-const BOUT_PHASES = ['Opening lockup', 'Under pressure', 'The comeback', 'The finish'];
+const BOUT_PHASES = ['Opening lockup', 'Under pressure', 'The comeback', 'The finish', 'One more near fall'];
+const BOUT_FORMATS = {
+  sprint: { label:'Short slot', call:'There’s time for an opening and a finish. Whatever you want the crowd to remember needs to happen straight away.' },
+  feature: { label:'Featured bout', call:'The booker has left room for a near fall before the finish. You can use the time or bring it home if either of you is spent.' },
+  timed: { label:'Time limit', call:'The booker has called for a draw at the time limit. The bell ends it wherever you are in the count.' }
+};
 const boutLimit = (n, max) => Math.max(0, Math.min(n, max));
+
+function nextBoutPhase(b) {
+  if (b.drill || b.format === 'sprint' || b.phase === 4) return 3;
+  if (b.format === 'feature' && b.phase === 2 && b.last?.move !== 'wrap') return 4;
+  return b.phase + 1;
+}
 
 const BOUT_RINGS = {
   standard: 'The mat looks sound. The first row is close enough to hear everything.',
@@ -59,11 +70,14 @@ function prepareBout(b, approach) {
 
 function boutCue(b) {
   if (b.phase === 0 && b.production === 'local') return 'The room knows him from his Saturday job. His corner is already heckling you. You can give them somebody to boo.';
+  if (b.phase === 0 && b.format === 'sprint' && b.production === 'camera') return 'The camera is on the lit corner and the ref wants the finish after one exchange. The operator points at the mark he wants you to hit.';
+  if (b.phase === 0 && b.format === 'sprint') return 'The ref taps his wrist before the bell. You have room for one opening exchange before he’ll ask for the finish.';
   if (b.phase === 0 && b.ring === 'cold') return 'People at the back are still walking past. The front row are waiting for someone to tell them who to get behind.';
   if (b.phase === 0) return 'The bell goes. You have a few seconds to show the front row who they should get behind.';
   if (b.phase === 1 && b.ring === 'tight' && b.caller === 'bully') return b.checked
     ? 'He crowds you into the corner again. You know which rope the ref can see. Your hand is just in reach.'
     : 'He crowds you into the corner. The rope’s high and his body blocks the ref’s view. He points down at the mat for you to take the bump.';
+  if (b.phase === 1 && b.rookie) return 'Nate stops to put his feet in the right place. He’s waiting for you to give him the opening for his first proper bump.';
   if (b.phase === 1) return BOUT_CALLERS[b.caller].cue;
   if (b.phase === 2) {
     if (b.production === 'curfew') return 'The timekeeper holds up one finger, then points at the door. The venue wants the finish now.';
@@ -73,6 +87,12 @@ function boutCue(b) {
     if (b.heat < 3) return 'They’re watching, but nobody’s making noise yet. He holds out a wrist and waits for your call.';
     return 'People are stomping the floor. He leaves a gap for your comeback.';
   }
+  if (b.phase === 4) {
+    if (b.wind < 2 || !b.trust) return 'You can see him looking towards the ref. You’re both a step late. There’s time to call the finish early if you need it.';
+    if (b.rookie) return 'Nate starts to reach for a cover and looks up to check with you. You can give him a believable two count before you take it home.';
+    return 'The front row is leaning in. Your opponent raises two fingers to check whether you still want the near fall.';
+  }
+  if (b.format === 'timed') return 'The timekeeper reaches for the hammer. The ref holds up an open hand. You’ve both got seconds before the bell.';
   if (b.drill) return 'Crimson Star slaps the apron. “Bring it home.” Your partner starts to set his feet for the finish.';
   if (!b.trust) return 'The ref says “go home.” Your opponent won’t meet your eye. His grip tightens.';
   return b.finish === 'win'
@@ -84,7 +104,9 @@ function boutOptions(b) {
   if (b.phase === 0) return [
     ['lock', 'Lock up and work the hold'],
     ['rush', 'Go straight to the dropkick'],
-    b.production === 'local' ? ['heel', 'Give his corner a reason to boo'] : ['play', 'Give the front row a moment']
+    b.production === 'local' ? ['heel', 'Give his corner a reason to boo'] :
+      b.production === 'camera' && b.format === 'sprint' ? ['frame-open', 'Work the opening into the lit corner'] :
+      ['play', 'Give the front row a moment']
   ];
   if (b.phase === 1) return [
     ['sell', 'Take the bump and sell it'],
@@ -97,6 +119,16 @@ function boutOptions(b) {
     b.production === 'curfew' ? ['wrap', 'Signal the ref to bring it home'] :
       b.production === 'camera' ? ['frame', 'Take the comeback towards the camera'] :
       ['breath', 'Take a knee and let the crowd come to you']
+  ];
+  if (b.phase === 4) return [
+    ['give-two', b.rookie ? 'Give Nate a close two count' : 'Let him get a close two count'],
+    ['take-two', 'Take the near fall for yourself'],
+    ['go-home', 'Wave it off and call for the finish']
+  ];
+  if (b.format === 'timed') return [
+    ['bell', 'Work to the bell as booked'],
+    ['last-pin', 'Try to steal the pin before the bell'],
+    ['safe-bell', 'Call for a clean break and let time run']
   ];
   return [
     ['booked', b.finish === 'win' ? 'Take the agreed cover' : 'Give him the agreed pin'],
@@ -120,6 +152,12 @@ function wrestleBeat(b, move) {
       b.heat += 2; b.wind--;
       b.delivered = true;
       text = 'You tell his corner they can carry him back to the car. His mates start the chant for him. The rest of the room picks it up.';
+    } else if (move === 'frame-open') {
+      b.wind--;
+      b.heat += 2;
+      b.delivered = true;
+      motion = 'strike';
+      text = 'You take the first exchange across the light. The operator stays with both of you, then the ref walks into frame to call for the finish.';
     } else {
       b.heat += b.caller === 'showboat' || b.ring === 'cold' ? 2 : 0;
       b.wind++;
@@ -188,6 +226,43 @@ function wrestleBeat(b, move) {
         text = 'You get your breath. A few people clap once, then somebody starts talking about where they’re parking.';
       }
     }
+  } else if (b.phase === 4) {
+    if (move === 'go-home') {
+      b.wind++; b.heat--;
+      text = 'You wave the ref across and take a breath while he passes the message. A few people sit back down.';
+    } else if (b.wind >= (move === 'give-two' ? 2 : 3) && b.trust > 0) {
+      b.wind -= move === 'give-two' ? 2 : 3;
+      b.heat += move === 'give-two' ? 2 : 3;
+      if (move === 'give-two') {
+        b.trust++;
+        b.gaveNearFall = true;
+        motion = 'bump';
+        text = 'He hooks the leg. You wait until the second count has landed before you turn a shoulder. Someone at the front swears the ref was slow.';
+      } else {
+        motion = 'strike';
+        text = 'You fold him up. The third slap gets halfway down before his shoulder comes up. Two people have already started shouting that you won.';
+      }
+    } else {
+      b.wind--; b.wear += 2; b.trust--; motion = 'bump';
+      text = 'The cover comes a beat early. You knock knees trying to get into place and the ref tells both of you to take it home.';
+    }
+  } else if (b.format === 'timed') {
+    const triedPin = move === 'last-pin';
+    const won = triedPin && b.wind >= 2 && b.trust >= 2 && b.heat >= 3;
+    const safe = move === 'safe-bell' || (!triedPin && (!b.wind || !b.trust));
+    const rep = triedPin ? -2 : safe ? 2 : b.heat >= 4 ? 4 : 3;
+    if (triedPin && !won) b.wear++;
+    if (!triedPin && !safe) {
+      if (b.wind === 1) b.wear++;
+      b.wind--;
+    }
+    if (b.production === 'curfew' && !triedPin) b.delivered = true;
+    motion = won ? 'pin-win' : 'lock';
+    text = won ? 'The ref’s hand hits three just before the bell. Your opponent looks straight at the booker. That wasn’t the call.' :
+      triedPin ? 'The bell interrupts the count. He rolls out and asks why you tried to change the finish.' :
+      safe ? 'You get a clean break. The bell goes while you’re both upright and the ref calls it a draw.' :
+      'You both scramble for a cover. The bell cuts it off before either of you can get three. The front row wants another minute.';
+    result = { won, draw:!won, rep, changedFinish:triedPin };
   } else {
     let won = b.finish === 'win', rep = b.heat === 6 ? 4 : b.heat >= 4 ? 3 : b.heat >= 2 ? 2 : 1;
     if (move === 'steal') {
@@ -214,11 +289,12 @@ function wrestleBeat(b, move) {
     }
     motion = won ? 'pin-win' : 'pin-loss';
     result = { won, rep };
+    if (b.format === 'sprint' && b.production === 'curfew' && move !== 'steal') b.delivered = true;
   }
   b.heat = boutLimit(b.heat, 6);
   b.wind = boutLimit(b.wind, 6);
   b.trust = boutLimit(b.trust, 4);
-  b.last = { text, motion, result, heatBefore, windBefore };
+  b.last = { text, motion, result, heatBefore, windBefore, move };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }

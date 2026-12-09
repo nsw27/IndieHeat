@@ -57,6 +57,43 @@ const BACKSTAGE_ARCS = {
       ]
     }
   },
+  rookie: {
+    offer: {
+      title:'Someone’s first proper match',
+      prompt:'The booker wants you to work with Nate Vale next time. He can do the holds in training. He’s never heard a room go dead while he’s trying to remember his next spot.',
+      options:[
+        { label:'Tell Nate you’ll work with him', text:'Nate asks who calls the match. You say you’ll work that out before doors.', e:{}, follow:true },
+        { label:'Ask the booker to find someone else', text:'Nate puts his gear back in the bag. The booker says he’ll ring around.', e:{} }
+      ]
+    },
+    callback: {
+      title:'Nate wants a run-through',
+      prompt:'Nate’s asked for your night off to practise the near fall. The booker’s happy to put him over as long as there’s something in the match for the kids to believe.',
+      options:[
+        { label:'Give up the night off and rehearse it', text:'You work the near fall until Nate stops looking for the ref before the kick-out. He’ll know your signal on the night.', e:{bod:-3}, reply:'rookie-rehearsed' },
+        { label:'Have him meet you before doors', text:'Nate has the finish in a text. The two of you will have to call the rest with people watching.', e:{}, reply:'rookie-live' }
+      ]
+    }
+  },
+  runningOrder: {
+    offer: {
+      title:'The main event wants more time',
+      prompt:'The booker can guarantee you a slot on the next card if you help get the running order under control. The main event has asked for six extra minutes again.',
+      options:[
+        { label:'Say you can work to the running order', text:'The booker pencils you in and says the exact time depends on what the main event sends through.', e:{}, follow:true },
+        { label:'Wait for a slot with room to work', text:'The booker leaves your name off the draft. The main event gets its extra minutes either way.', e:{} }
+      ]
+    },
+    callback: {
+      title:'How much time do you need?',
+      prompt:'The running order came back. The booker can fit a short sprint or a fixed time-limit draw further up the card. Either way, the timekeeper will have a word before you go out.',
+      options:[
+        { label:'Take the short sprint', text:'The booker marks the slot for an opening and a finish. There’s no space for a comeback in between.', e:{}, reply:'run-sprint' },
+        { label:'Offer the time-limit draw', text:'The timekeeper gets the length in writing. You’ll be working right up to the bell.', e:{}, reply:'run-timed' },
+        { label:'Give the slot back', text:'The booker crosses you off this month’s running order and starts ringing around.', e:{}, reply:'run-hold' }
+      ]
+    }
+  },
   tickets: {
     offer: {
       title:'Put your name on the tickets',
@@ -85,5 +122,10 @@ const BOOKING_REPLIES = {
   'slot-hold': { arc:'slot', notice:'The booker filled your date when you gave Dazza his spot back.' },
   'slot-rematch': { arc:'slot', offer:'The booker put you across from Dazza Blaze. He’s seen both versions of the run sheet.', opponent:'Dazza Blaze' },
   'ticket-return': { arc:'tickets', offer:'The door crew counted the twenty. Your name stayed on the poster.' },
-  'ticket-hold': { arc:'tickets', notice:'The booker pulled this month’s offer when you returned the tickets.' }
+  'ticket-hold': { arc:'tickets', notice:'The booker pulled this month’s offer when you returned the tickets.' },
+  'rookie-rehearsed': { arc:'rookie', offer:'Nate Vale’s first proper match. He’s ready to call the near fall you rehearsed.', opponent:'Nate Vale', format:'feature', coached:true },
+  'rookie-live': { arc:'rookie', offer:'Nate Vale’s first proper match. He knows the finish and is waiting to hear the rest.', opponent:'Nate Vale', format:'feature' },
+  'run-sprint': { arc:'runningOrder', offer:'The booker has reserved a short slot before the main event.', format:'sprint' },
+  'run-timed': { arc:'runningOrder', offer:'The booker has reserved a fixed time-limit draw.', format:'timed' },
+  'run-hold': { arc:'runningOrder', notice:'The booker filled the slot after you gave it back.' }
 };
