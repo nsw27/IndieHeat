@@ -1,23 +1,20 @@
 # Indie Heat
 
-Indie wrestling drama game. Play as a wrestler dealing with petty backstage politics, difficult opponents, and the slow grind toward maybe running your own shows.
+An indie wrestling career game about putting a match together, getting paid and deciding which calls are worth the price.
 
-## Current Status
-Early playable prototype. Temporary portraits (replace anytime).
+## Play in a browser
 
-## Run as PC App
+Open `index.html` from a checkout. Keep `bout.js` and the `assets` directory beside it. Continue resumes the last decision or payoff.
+
+The training drill introduces listening to your opponent. On show night, read their cues, watch the crowd and save enough stamina for the finish. Backstage, decide how to approach the promoter about your envelope.
+
+## Run as a desktop app
+
 ```bash
 npm install
 npm start
 ```
 
-## Run in Browser
-Just open `index.html`.
+## Portraits
 
-## Art
-Drop new portraits into `/assets/` with these names:
-- player_neutral.jpg / player_happy.jpg / player_angry.jpg / player_sad.jpg / player_taunt.jpg
-- opp_neutral.jpg / opp_angry.jpg / opp_taunt.jpg
-- locker.jpg / ring.jpg
-
-More scenes, characters, and systems coming. Feedback and real-life indie stories welcome.
+`PLAYER_ART` and `CAST_ART` in `index.html` map contexts and moods to PNGs under `assets/`. Characters awaiting supplied art use the existing drawn portraits.
