@@ -113,6 +113,15 @@ function boutCue(b) {
 }
 
 function boutOptions(b) {
+  const options = baseBoutOptions(b);
+  if (b.prep?.drilled && b.phase === (b.format === 'sprint' ? 0 : 2)) {
+    options.push(['trained', b.tag ? 'Use the tag drill to clear the corner' :
+      b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you drilled']);
+  }
+  return options;
+}
+
+function baseBoutOptions(b) {
   if (b.tag) return tagOptions(b);
   if (b.phase === 0) return [
     ['lock', 'Lock up and work the hold'],
@@ -152,9 +161,25 @@ function boutOptions(b) {
 
 function wrestleBeat(b, move) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
-  const heatBefore = b.heat, windBefore = b.wind;
+  const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear;
   let text, motion = 'lock', result = null;
-  if (b.tag) ({text, motion, result} = workTag(b, move));
+  if (move === 'trained') {
+    b.prep.drilled = false;
+    if (b.tag) {
+      b.tag.lane = true;
+      ({text, motion, result} = workTag(b, 'pair-hot'));
+      text = 'You make room for the tag exactly as you drilled it. ' + text;
+    } else {
+      b.heat++;
+      b.trust++;
+      motion = 'strike';
+      if (b.format === 'sprint' && b.production === 'camera') b.delivered = true;
+      text = b.format === 'sprint'
+        ? (b.production === 'camera' ? 'You hit the opening sequence in the lit corner. The camera gets it, and you still have your breath.'
+          : 'You hit the opening sequence clean and get through it with your breath intact.')
+        : 'You recognise the hold from training. The escape gets you to your feet without having to lift anybody.';
+    }
+  } else if (b.tag) ({text, motion, result} = workTag(b, move));
   else if (b.phase === 0) {
     if (move === 'lock') {
       b.heat++; b.trust++;
@@ -304,6 +329,11 @@ function wrestleBeat(b, move) {
     motion = won ? 'pin-win' : 'pin-loss';
     result = { won, rep };
     if (b.format === 'sprint' && b.production === 'curfew' && move !== 'steal') b.delivered = true;
+  }
+  if (b.prep?.rested && b.wear > wearBefore) {
+    b.prep.rested = false;
+    b.wear--;
+    text += ' The rest paid off. You shake it off without carrying the whole knock into tomorrow.';
   }
   b.heat = boutLimit(b.heat, 6);
   b.wind = boutLimit(b.wind, 6);

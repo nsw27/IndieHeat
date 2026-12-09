@@ -328,6 +328,7 @@
   .bout-art[data-legal="you"] .tag-johnny, .bout-art[data-legal="johnny"] .tag-you {
     opacity: .68; transform: translate(-102px, -4px) scale(.72);
   }
+  .prep-status { font-size: 11px; color: #b8db9f; letter-spacing: .3px; }
   .tag-status { font-size: 11px; color: #a9d9e8; letter-spacing: .3px; }
   .bout-crowd { fill: var(--audience); transition: opacity .35s; }
   .crowd-hand { stroke: var(--audience); opacity: 0; transition: opacity .2s; }
@@ -547,6 +548,7 @@
               <rect x="247" y="84" width="6" height="24" rx="2" fill="#ded2cd" opacity=".45"/>
             </svg>
             <div class="tag-status" id="tagStatus" hidden></div>
+            <div class="prep-status" id="prepStatus" hidden></div>
             <div class="bout-meters">
               <label class="bout-meter"><span>Crowd <b id="boutCrowdLabel"></b></span><meter id="boutHeat" min="0" max="6"></meter></label>
               <label class="bout-meter"><span><span id="boutWindTitle">Stamina</span> <b id="boutWindLabel"></b></span><meter id="boutWind" min="0" max="6"></meter></label>
@@ -1837,7 +1839,7 @@ const T = {
   otAsk:    ['The manager leans out of the office. ‘Anyone want to stay back? Next week’s roster is a mess too.’'],
   otTxt:    ['You stay back. The building gets quiet and the hours get long.', 'Overtime. Your feet stop feeling like feet somewhere around ten.'],
   home:     ['Not tonight. I’ve got a body to look after.', 'Home. Couch. Ice pack.'],
-  gym:      ['You hit the weights, then the bike, then the wall.', 'Leg day. You walk down stairs sideways for two days.'],
+  gym:      ['You drill the escape until you can call it with the ring full and the lights in your eyes.', 'You run the short sequence at half speed, then with a partner trying to keep you in the corner.'],
   rest:     ['You sleep in, ice the knee, and watch old matches on your phone.', 'Nothing. Glorious, guilty nothing.'],
   promo:    ['Third take’s the one. You post it, and a few people from the last show share it.', 'The garage echo makes you sound tougher than you are. You keep it.'],
   eaten:    ['Overtime ate this week. Work, sleep, work. The gym bag never leaves the car.'],
@@ -1850,9 +1852,9 @@ const T = {
 };
 const ACTS = [
   { k:'work',  t:'Clock in at work',            d:'A shift at the day job. Same faces, same fluorescent lights.' },
-  { k:'gym',   t:'Hit the gym',                 d:'Weights, the bike, and the bloke who never re-racks anything.' },
-  { k:'rest',  t:'Rest up',                     d:'Ice packs, the couch, and nothing on the calendar.' },
-  { k:'promo', t:'Film a promo in the garage',  d:'Phone propped on a paint tin. Third take’s the one.' },
+  { k:'gym',   t:'Train at the wrestling gym',  d:'Rehearse an exchange you can use on the next card.' },
+  { k:'rest',  t:'Rest up',                     d:'Recover and take some of the strain out of the first rough spot.' },
+  { k:'promo', t:'Film a promo in the garage',  d:'Build your rep and give the next crowd a reason to listen.' },
 ];
 const GAPNAME = { work:'Day job', gym:'Gym', rest:'Rest', promo:'Promo', ot:'Overtime', collect:'Chased pay' };
 
@@ -2238,14 +2240,26 @@ function renderGap(it){
   const box = $('choices'); box.innerHTML = '';
   const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = 'How do you spend the weeknights?';
   const grid = document.createElement('div'); grid.className = 'acts'; grid.id = 'acts';
+  const next = s.mo.cal.findIndex((week, w) => w >= it.w && week.show && !week.missed);
+  const carried = matchPrepFor(s.mo.cal, it.w);
+  const details = next < 0
+    ? { gym:'Work on your conditioning between cards.', rest:'Recover before the next month.', promo:'Keep your name in circulation.' }
+    : {
+      gym:carried.drilled ? 'Your exchange is ready. Extra drilling builds fitness.' : null,
+      rest:carried.rested ? 'You’ve already rested for the card. Another night helps your body recover.' : null,
+      promo:carried.promo ? 'The next crowd has seen your promo. Another keeps your name circulating.' : null
+    };
   const creditor = Object.keys(s.owed).find(v => payBalance(v));
   const acts = creditor ? [...ACTS, { k:'collect', t:'Chase an unpaid envelope',
     d:creditorLabel(creditor) + ' · $' + payBalance(creditor) + ' outstanding' }] : ACTS;
   acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act'; b.dataset.k = a.k;
-    b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = a.t; b.querySelector('span').textContent = a.d;
+    b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = a.t; b.querySelector('span').textContent = details[a.k] || a.d;
     b.onclick = () => doGap(it, a.k, creditor); grid.appendChild(b); });
   box.append(lab, grid);
-  typeText(dl, cell.show ? 'Weeknights before a Saturday show. How do you spend them?' : 'Nothing booked this weekend. How do you spend the week?');
+  const prompt = next === it.w ? 'You’re booked this Saturday. This week’s prep goes into that match.'
+    : next >= 0 ? 'Prep carries into your ' + WEEKW[next].toLowerCase() + ' weekend booking.'
+    : 'There’s no show left this month. How do you spend the weeknights?';
+  typeText(dl, prompt);
 }
 function doGap(it, k, creditor){
   if (busy || s.q[s.qi] !== it) return;
@@ -2326,7 +2340,7 @@ function genGap(k, w){
     if (w < 3 && !s.mo.cal[w + 1].gap) B.push({ t:'ot', w, ctx:weekCtx(w, 'The Day Job', 'street') });
     return B;
   }
-  const map = { gym:['Gym', 'Hit the gym', 'gym', { bod:ri(3, 5), mon:-10 }, 'd', 'hall'], rest:['Rest', 'Rested up', 'rest', { bod:ri(5, 7) }, 'n', 'home'], promo:['Promo', 'Filmed a promo', 'promo', { rp:2 }, 'h', 'home'] }[k];
+  const map = { gym:['Gym', 'Drilled the exchange', 'gym', { bod:ri(3, 5), mon:-10 }, 'd', 'hall'], rest:['Rest', 'Rested up', 'rest', { bod:ri(5, 7) }, 'n', 'home'], promo:['Promo', 'Filmed a promo', 'promo', { rp:2 }, 'h', 'home'] }[k];
   return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]), e:map[3], mood:map[4], w, ctx:weekCtx(w, 'Your Week', map[5]) })];
 }
 function renderOT(it){
@@ -2374,6 +2388,14 @@ function isJohnnyTagBooking(offer) {
   return !offer.reply && offer.v === 'widebay' && s.tagTeam.active && story[s.scene].loc === 'The Locals';
 }
 
+function matchPrepFor(cal, week) {
+  let first = week;
+  // A show you actually worked closes the window. Missed bookings leave the prep available.
+  while (first > 0 && (!cal[first - 1].show || cal[first - 1].missed)) first--;
+  const activities = new Set(cal.slice(first, week + 1).map(cell => cell.gap));
+  return { drilled:activities.has('gym'), rested:activities.has('rest'), promo:activities.has('promo') };
+}
+
 function genShow(w){
   const mo = s.mo, o = mo.offers.find(x => x.id === mo.cal[w].show), V = VENUES[o.v];
   const house = SHOW_CARDS[o.v];
@@ -2400,6 +2422,12 @@ function genShow(w){
   bout.b.trust = rookie ? (reply.coached ? 3 : 1)
     : history === 'burned' ? 0 : history === 'bumped' ? 1 : history === 'trusted' ? 3 : 2;
   if (tag) startTag(bout.b, s.tagTeam.sync, s.tagTeam.plan);
+  const prep = matchPrepFor(mo.cal, w);
+  if (prep.drilled || prep.rested || prep.promo) {
+    bout.b.prep = prep;
+    if (prep.rested) bout.b.wind = boutLimit(bout.b.wind + 1, 6);
+    if (prep.promo) bout.b.heat = 1;
+  }
   return [{ t:'call', w, ctx, bout, history, fare:offerFare(o) }];
 }
 
@@ -2519,6 +2547,13 @@ function renderBout(it, animate = false) {
     const fresh = b.tag.wind >= 4 ? 'fresh' : b.tag.wind < 2 ? 'spent' : 'tiring';
     tagStatus.textContent = (johnny ? 'Johnny legal' : 'You’re legal') + ' · Johnny ' + fresh + ' · ' + sync;
   }
+  const prepStatus = $('prepStatus');
+  const prepLabels = [];
+  if (b.prep?.drilled) prepLabels.push('Training drill ready');
+  if (b.prep?.rested) prepLabels.push('Fresh legs');
+  if (b.prep?.promo) prepLabels.push('Promo brought people in');
+  prepStatus.hidden = prepLabels.length === 0;
+  prepStatus.textContent = prepLabels.join(' · ');
   $('boutWindTitle').textContent = b.tag ? 'Your stamina' : 'Stamina';
   art.dataset.house = SHOW_CARDS[it.venue]?.theme || 'club';
   art.dataset.momentum = b.heat >= 4 ? 'loud' : 'quiet';
@@ -2836,6 +2871,7 @@ function validBout(it) {
     && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production)
     && (b.format == null || (!b.drill && Object.hasOwn(BOUT_FORMATS, b.format)))
     && (b.format === 'tag' ? validTag(b.tag) : b.tag == null)
+    && (b.prep == null || ['drilled','rested','promo'].every(k => typeof b.prep[k] === 'boolean'))
     && (b.format === 'timed' ? b.finish === 'draw' : ['win','loss'].includes(b.finish))
     && Number.isInteger(b.phase) && b.phase >= 0 && b.phase <= (b.format === 'feature' ? 4 : 3)
     && [['heat',6],['wind',6],['trust',4],['wear',12]].every(([k, max]) => Number.isInteger(b[k]) && b[k] >= 0 && b[k] <= max)
