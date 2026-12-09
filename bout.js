@@ -58,6 +58,7 @@ function prepareBout(b, approach) {
 }
 
 function boutCue(b) {
+  if (b.phase === 0 && b.production === 'local') return 'The room knows him from his Saturday job. His corner is already heckling you. You can give them somebody to boo.';
   if (b.phase === 0 && b.ring === 'cold') return 'People at the back are still walking past. The front row are waiting for someone to tell them who to get behind.';
   if (b.phase === 0) return 'The bell goes. You have a few seconds to show the front row who they should get behind.';
   if (b.phase === 1 && b.ring === 'tight' && b.caller === 'bully') return b.checked
@@ -65,6 +66,8 @@ function boutCue(b) {
     : 'He crowds you into the corner. The rope’s high and his body blocks the ref’s view. He points down at the mat for you to take the bump.';
   if (b.phase === 1) return BOUT_CALLERS[b.caller].cue;
   if (b.phase === 2) {
+    if (b.production === 'curfew') return 'The timekeeper holds up one finger, then points at the door. The venue wants the finish now.';
+    if (b.production === 'camera') return 'The camera operator has the corner shot lined up. Your opponent checks over his shoulder to see if you’ll take them towards it.';
     if (b.ring === 'soft' && !b.checked) return 'He offers to go up for the slam, but the canvas sinks under your lead boot. You can still take the wrist and stay on your feet.';
     if (b.wind < 3) return 'You can get to your feet, but your legs feel heavy. He gives you space to call the comeback.';
     if (b.heat < 3) return 'They’re watching, but nobody’s making noise yet. He holds out a wrist and waits for your call.';
@@ -81,7 +84,7 @@ function boutOptions(b) {
   if (b.phase === 0) return [
     ['lock', 'Lock up and work the hold'],
     ['rush', 'Go straight to the dropkick'],
-    ['play', 'Give the front row a moment']
+    b.production === 'local' ? ['heel', 'Give his corner a reason to boo'] : ['play', 'Give the front row a moment']
   ];
   if (b.phase === 1) return [
     ['sell', 'Take the bump and sell it'],
@@ -91,7 +94,9 @@ function boutOptions(b) {
   if (b.phase === 2) return [
     ['slam', 'Call the big slam'],
     ['flash', 'Take the wrist and chain a quick comeback'],
-    ['breath', 'Take a knee and let the crowd come to you']
+    b.production === 'curfew' ? ['wrap', 'Signal the ref to bring it home'] :
+      b.production === 'camera' ? ['frame', 'Take the comeback towards the camera'] :
+      ['breath', 'Take a knee and let the crowd come to you']
   ];
   return [
     ['booked', b.finish === 'win' ? 'Take the agreed cover' : 'Give him the agreed pin'],
@@ -111,6 +116,10 @@ function wrestleBeat(b, move) {
     } else if (move === 'rush') {
       b.heat += 2; b.wind -= 2; motion = 'strike';
       text = 'The dropkick takes him off his feet. The front row barks. You’ve spent your biggest surprise inside thirty seconds.';
+    } else if (move === 'heel') {
+      b.heat += 2; b.wind--;
+      b.delivered = true;
+      text = 'You tell his corner they can carry him back to the car. His mates start the chant for him. The rest of the room picks it up.';
     } else {
       b.heat += b.caller === 'showboat' || b.ring === 'cold' ? 2 : 0;
       b.wind++;
@@ -143,7 +152,19 @@ function wrestleBeat(b, move) {
         : 'He sees you coming and takes you straight back down. On the way past he says, “Listen.”';
     }
   } else if (b.phase === 2) {
-    if (move === 'slam' && b.ring === 'soft' && !b.checked) {
+    if (move === 'wrap') {
+      b.wind++;
+      b.delivered = true;
+      text = 'You catch the ref’s eye and give the signal. The ref crosses between you and gets your opponent headed straight for the finish.';
+    } else if (move === 'frame') {
+      if (b.wind >= 2 && b.trust > 0) {
+        b.wind -= 2; b.heat += 2; b.delivered = true; motion = 'strike';
+        text = 'He follows you a step across the ring. The comeback lands against the lit corner with both faces in shot.';
+      } else {
+        b.wind--; motion = 'bump';
+        text = 'You point him towards the camera, but he’s already moving. The operator gets the back of a turnbuckle and most of your stumble.';
+      }
+    } else if (move === 'slam' && b.ring === 'soft' && !b.checked) {
       b.wind -= 2; b.heat--; b.wear += 3; motion = 'bump';
       text = 'The mat gives in the corner. He gets his boots down and you take a knee. A hot comeback turns into a quiet reset.';
     } else if (move === 'slam' && b.wind >= 3 && b.trust > 0) {

@@ -6,7 +6,7 @@ An indie wrestling career game about putting a match together, getting paid and 
 
 Open the standalone `IndieHeat.html` in a browser. From a source checkout, open `index.html` with `bout.js` and the `assets` directory beside it. Continue resumes the last decision or payoff.
 
-The training drill introduces listening to your opponent. On show night, agree on a plan or check the ring, then read their cues and save enough stamina for the finish. Backstage, decide how to approach the promoter about your envelope. Keep an eye on fuel costs when taking bookings.
+Work the match the room needs. A caretaker might need the ring down before curfew, a camera operator might need the comeback in a lit corner, or a home crowd might need somebody to boo. Check fuel costs before you book. A backstage offer can change your cash or reputation today and come back as a different decision next week.
 
 ## Play on Windows
 

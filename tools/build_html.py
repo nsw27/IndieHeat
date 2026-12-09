@@ -27,16 +27,17 @@ def portrait_data():
 
 def build(output):
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    bout = (ROOT / "bout.js").read_text(encoding="utf-8")
     html = "\n".join(line for line in html.split("\n")
                      if not line.strip().startswith("@import url('https://fonts.googleapis.com/"))
-    script_tag = '<script src="bout.js"></script>'
-    if html.count(script_tag) != 1:
-        raise ValueError("Expected one bout script in index.html")
-    if "</script" in bout.lower():
-        raise ValueError("Bout script contains an unescaped HTML script terminator")
     portraits = json.dumps(portrait_data(), ensure_ascii=False).replace("<", r"\u003c")
-    html = html.replace(script_tag, f"<script>\nconst OFFLINE_ART = {portraits};\n{bout}\n</script>")
+    for filename in ("bout.js", "backstage.js"):
+        script = (ROOT / filename).read_text(encoding="utf-8")
+        script_tag = f'<script src="{filename}"></script>'
+        if html.count(script_tag) != 1 or "</script" in script.lower():
+            raise ValueError(f"Cannot inline {filename} in index.html")
+        if filename == "bout.js":
+            script = f"const OFFLINE_ART = {portraits};\n{script}"
+        html = html.replace(script_tag, f"<script>\n{script}\n</script>")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(html, encoding="utf-8")
 
