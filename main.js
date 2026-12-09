@@ -1,5 +1,4 @@
 const { app, BrowserWindow } = require('electron');
-const path = require('path');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -9,7 +8,7 @@ function createWindow() {
     title: "Indie Heat",
     backgroundColor: '#0a0a0a'
   });
-  win.loadFile('index.html');
+  win.loadFile(app.isPackaged ? 'IndieHeat.html' : 'index.html');
   win.setMenuBarVisibility(false);
 }
 

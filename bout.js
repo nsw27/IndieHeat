@@ -21,6 +21,13 @@ const BOUT_CALLERS = {
 const BOUT_PHASES = ['Opening lockup', 'Under pressure', 'The comeback', 'The finish'];
 const boutLimit = (n, max) => Math.max(0, Math.min(n, max));
 
+const BOUT_RINGS = {
+  standard: 'The mat looks sound. The first row is close enough to hear everything.',
+  soft: 'One corner dips when the crew walks across it.',
+  tight: 'The bottom rope sits high and the gap to the chairs is tight.',
+  cold: 'The crowd has drifted over from the other stalls. Half of them are still deciding whether to stay.'
+};
+
 function startBout({ body, finish, caller, drill = false, agreed = true }) {
   return {
     phase: drill ? 1 : 0, heat: 0, wind: body >= 75 ? 6 : body >= 45 ? 5 : 4,
@@ -28,10 +35,37 @@ function startBout({ body, finish, caller, drill = false, agreed = true }) {
   };
 }
 
+function prepareBout(b, approach) {
+  if (approach === 'talk') {
+    b.trust = boutLimit(b.trust + 1, 4);
+    b.rehearsed = true;
+    return 'You settle who calls the comeback and walk through the finish. He squeezes your wrist once to show you the signal.';
+  }
+  if (approach === 'check' || approach === 'lift') {
+    b.checked = true;
+    if (approach === 'lift') b.wind = boutLimit(b.wind - 1, 6);
+    const note = {
+      standard: 'The middle is firm enough for the big spot. You press a boot against the boards and find where the seams are.',
+      soft: 'You walk the mat and find a firm spot on the opposite side. You show him where to take the lift.',
+      tight: 'The ref shows you where he can see a hand on the ropes. You check the reach yourself.',
+      cold: 'You watch the opener. The crowd leans in when a wrestler gives them someone to chant for.'
+    }[b.ring];
+    return approach === 'lift' ? 'You get there in the crew van and help unload. ' + note : note;
+  }
+  b.heat = boutLimit(b.heat + 2, 6);
+  b.wind = boutLimit(b.wind - 1, 6);
+  return 'You work the aisle on the way out until one row starts a chant and the next one joins in. You’re already breathing harder when the bell goes.';
+}
+
 function boutCue(b) {
+  if (b.phase === 0 && b.ring === 'cold') return 'People at the back are still walking past. The front row are waiting for someone to tell them who to get behind.';
   if (b.phase === 0) return 'The bell goes. You have a few seconds to show the front row who they should get behind.';
+  if (b.phase === 1 && b.ring === 'tight' && b.caller === 'bully') return b.checked
+    ? 'He crowds you into the corner again. You know which rope the ref can see. Your hand is just in reach.'
+    : 'He crowds you into the corner. The rope’s high and his body blocks the ref’s view. He points down at the mat for you to take the bump.';
   if (b.phase === 1) return BOUT_CALLERS[b.caller].cue;
   if (b.phase === 2) {
+    if (b.ring === 'soft' && !b.checked) return 'He offers to go up for the slam, but the canvas sinks under your lead boot. You can still take the wrist and stay on your feet.';
     if (b.wind < 3) return 'You can get to your feet, but your legs feel heavy. He gives you space to call the comeback.';
     if (b.heat < 3) return 'They’re watching, but nobody’s making noise yet. He holds out a wrist and waits for your call.';
     return 'People are stomping the floor. He leaves a gap for your comeback.';
@@ -78,20 +112,29 @@ function wrestleBeat(b, move) {
       b.heat += 2; b.wind -= 2; motion = 'strike';
       text = 'The dropkick takes him off his feet. The front row barks. You’ve spent your biggest surprise inside thirty seconds.';
     } else {
-      b.heat += b.caller === 'showboat' ? 2 : 0;
+      b.heat += b.caller === 'showboat' || b.ring === 'cold' ? 2 : 0;
       b.wind++;
       text = b.caller === 'showboat'
         ? 'You get the kids pointing at him. He points right back and argues with a seven-year-old.'
-        : 'You cup an ear. A bloke near the door takes the opportunity to order another sausage.';
+        : b.ring === 'cold'
+          ? 'You pick out the loudest kid and get him chanting. The people behind him stop walking.'
+          : 'You cup an ear. A bloke near the door takes the opportunity to order another sausage.';
     }
   } else if (b.phase === 1) {
-    if (move === BOUT_CALLERS[b.caller].best) {
+    if (move === 'ropes' && b.ring === 'tight' && !b.checked) {
+      b.wind--; b.wear++; motion = 'bump';
+      text = 'You reach for the rope. He’s between you and the ref, who never sees your hand. You have to take the bump anyway.';
+    } else if (move === 'sell' && b.ring === 'tight' && b.caller === 'bully' && !b.checked) {
+      b.heat++; b.trust++; b.wear++; motion = 'bump';
+      text = 'You go down on the first shot. The ref gets between you and the next one, and the front row lets him hear about it.';
+    } else if (move === BOUT_CALLERS[b.caller].best) {
       b.heat += 2; b.trust++; b.wind += move === 'cutoff' ? -1 : 1;
       b.wear += move === 'sell' ? 1 : 0;
       motion = move === 'sell' ? 'bump' : move === 'cutoff' ? 'strike' : 'lock';
       text = BOUT_CALLERS[b.caller].payoff;
     } else if (move === 'ropes') {
-      b.heat--; b.wind++;
+      if (!b.checked) b.heat--;
+      b.wind++;
       text = 'The ref gets the break. Your opponent backs off. So does the crowd.';
     } else {
       b.wind--; b.trust--; b.wear += 2; motion = 'bump';
@@ -100,9 +143,14 @@ function wrestleBeat(b, move) {
         : 'He sees you coming and takes you straight back down. On the way past he says, “Listen.”';
     }
   } else if (b.phase === 2) {
-    if (move === 'slam' && b.wind >= 3 && b.trust > 0) {
+    if (move === 'slam' && b.ring === 'soft' && !b.checked) {
+      b.wind -= 2; b.heat--; b.wear += 3; motion = 'bump';
+      text = 'The mat gives in the corner. He gets his boots down and you take a knee. A hot comeback turns into a quiet reset.';
+    } else if (move === 'slam' && b.wind >= 3 && b.trust > 0) {
       b.wind -= 3; b.heat += 3; b.wear++; motion = 'slam';
-      text = 'He gives you his weight. You turn him over clean and the chairs scrape back all at once.';
+      text = b.ring === 'soft'
+        ? 'You walk him over to the firm side you marked. He gives you his weight, and the room hears the boards.'
+        : 'He gives you his weight. You turn him over clean and the chairs scrape back all at once.';
     } else if (move === 'slam') {
       b.wind -= 2; b.heat--; b.trust--; b.wear += 3; motion = 'bump';
       text = 'You get him halfway up. He feels it going and drops to his feet. You take the awkward landing.';
@@ -134,7 +182,7 @@ function wrestleBeat(b, move) {
       text = won
         ? 'You call a short cradle. He takes it. The ref counts three before anyone has to lift anybody.'
         : 'You call a short finish and let him fold you into a cradle. You’ll be able to walk into work on Monday.';
-    } else if (b.wind === 0 || !b.trust) {
+    } else if ((b.wind === 0 && !b.rehearsed) || !b.trust) {
       won = false; rep = 1; b.wear += 2;
       text = 'You’re half a beat out of sync. He waves off the planned spot, puts you on your back and gets the count. It looks a lot less graceful from the front row.';
     } else {
@@ -150,5 +198,6 @@ function wrestleBeat(b, move) {
   b.wind = boutLimit(b.wind, 6);
   b.trust = boutLimit(b.trust, 4);
   b.last = { text, motion, result, heatBefore, windBefore };
+  if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }

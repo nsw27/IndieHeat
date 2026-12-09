@@ -1212,7 +1212,7 @@ function endingFor(s){
 const $ = id => document.getElementById(id);
 function freshState(){
   return { name:'Bushido', mon:220, bod:75, rp:10, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], stageSeen:-1,
-           known:{}, rel:{}, owed:{}, q:null, qi:0, qctx:null, res:null, mode:null, mo:null, monthN:0, last:{}, payLog:[] };
+           known:{}, rel:{}, owed:{}, peers:{}, q:null, qi:0, qctx:null, res:null, mode:null, mo:null, monthN:0, last:{}, payLog:[] };
 }
 let s = freshState();
 const FAST = /[?&]fast\b/.test(location.search);   // test hook: instant text
@@ -1316,7 +1316,7 @@ function paintCard(side, who, mood, nm, role, hurt){
       const art = new Image();
       art.alt = '';
       art.onerror = () => { if (art.parentNode === el) el.innerHTML = portraitSVG(c, mood, hurt); };
-      art.src = path;
+      art.src = typeof OFFLINE_ART === 'undefined' ? path : OFFLINE_ART[path] || path;
       el.replaceChildren(art);
     } else {
       el.innerHTML = portraitSVG(c, mood, hurt);
@@ -1585,20 +1585,25 @@ function curStage(){ return story[Math.min(s.scene, story.length - 1)].stage; }
 
 /* ---------- Venues. Real names are only used once the story has introduced them. ---------- */
 const VENUES = {
-  awf:       { name:'An AWF show at the hall', vague:'A hall show out west', flav:'Folding chairs, a card table on the door, and a crowd that knows every regular by name.', bg:'hall', who:'tnt', stages:[2,3], odds:{env:.4, food:.15, owed:.2, wave:.15} },
-  pcyc:      { name:'Saturday night at the PCYC', vague:'A youth-club show on a Saturday', flav:'Basketball lines under the ring, a canteen, and a lot of kids up way past bedtime.', bg:'show', who:'promo', stages:[2,3], odds:{env:.35, food:.15, owed:.2, wave:.2} },
-  backyard:  { name:'A backyard fundraiser', vague:'A backyard fundraiser', flav:'Somebody’s cousin’s ring on somebody’s uncle’s lawn. A raffle. A sausage sizzle.', bg:'street', who:'promo', nm:'The Organiser', role:'Running the raffle', stages:[2,7], w:.7, odds:{env:.15, food:.45, owed:.15, wave:.2} },
-  stranger:  { name:'A promoter you haven’t met', vague:'A promoter you haven’t met', flav:'A message out of nowhere. Says he’s heard good things. Doesn’t say from who.', bg:'backstage', who:'promo', nm:'The New Promoter', role:'First time working for him', stages:[2,7], w:.7, odds:{env:.25, food:.1, owed:.25, wave:.35} },
-  tntInter:  { name:'Crimson Star’s interstate convention date', vague:'An interstate convention date', flav:'A long drive, a convention floor, and people in costume who have never seen a match live.', bg:'show', who:'tnt', stages:[3,6], minRep:12, odds:{env:.4, food:.1, owed:.25, wave:.15} },
-  bcw:       { name:'A BCW show in the shed', vague:'A shed show out west', flav:'Corrugated iron, a barbecue out the side, and a crowd that likes it loud.', bg:'shed', who:'pwife', stages:[4,7], odds:{env:.15, food:.5, owed:.15, wave:.15} },
-  av:        { name:'One of AV’s function-room shows', vague:'A function-room show that films everything', flav:'Carpet, round tables, a bar at the back, and a camera on every corner.', bg:'show', who:'av', stages:[4,7], minRep:18, odds:{env:.3, food:.1, owed:.35, wave:.2} },
-  country:   { name:'The country show out west', vague:'A country hall, a long drive away', flav:'Hours of highway, a hall that smells like floor polish, and a crowd from three towns.', bg:'shed', who:'promo', nm:'The Country Promoter', role:'Runs the hall show', stages:[4,7], odds:{env:.3, food:.25, owed:.2, wave:.15} },
-  widebay:   { name:'A Wide Bay card up the coast', vague:'A coastal show up north', flav:'Salt air, a packed hall, and a promoter who actually counts the chairs.', bg:'bay', who:'promo', nm:'The Coast Promoter', role:'Runs the coast shows', stages:[6,7], minRep:20, odds:{env:.4, food:.25, owed:.15, wave:.1} },
+  awf:       { name:'An AWF show at the hall', vague:'A hall show out west', flav:'Folding chairs, a card table on the door, and a crowd that knows every regular by name.', bg:'hall', who:'tnt', fuel:12, ring:'standard', stages:[2,3], odds:{env:.4, food:.15, owed:.2, wave:.15} },
+  pcyc:      { name:'Saturday night at the PCYC', vague:'A youth-club show on a Saturday', flav:'Basketball lines under the ring, a canteen, and a lot of kids up way past bedtime.', bg:'show', who:'promo', fuel:8, ring:'standard', stages:[2,3], odds:{env:.35, food:.15, owed:.2, wave:.2} },
+  backyard:  { name:'A backyard fundraiser', vague:'A backyard fundraiser', flav:'Somebody’s cousin’s ring on somebody’s uncle’s lawn. A raffle. A sausage sizzle.', bg:'street', who:'promo', nm:'The Organiser', role:'Running the raffle', fuel:6, ring:'soft', stages:[2,7], w:.7, odds:{env:.15, food:.45, owed:.15, wave:.2} },
+  stranger:  { name:'A promoter you haven’t met', vague:'A promoter you haven’t met', flav:'A message out of nowhere. Says he’s heard good things. Doesn’t say from who.', bg:'backstage', who:'promo', nm:'The New Promoter', role:'First time working for him', fuel:16, ring:'tight', stages:[2,7], w:.7, odds:{env:.25, food:.1, owed:.25, wave:.35} },
+  tntInter:  { name:'Crimson Star’s interstate convention date', vague:'An interstate convention date', flav:'A long drive, a convention floor, and people in costume who have never seen a match live.', bg:'show', who:'tnt', fuel:65, ring:'cold', stages:[3,6], minRep:12, odds:{env:.4, food:.1, owed:.25, wave:.15} },
+  bcw:       { name:'A BCW show in the shed', vague:'A shed show out west', flav:'Corrugated iron, a barbecue out the side, and a crowd that likes it loud.', bg:'shed', who:'pwife', fuel:12, ring:'tight', stages:[4,7], odds:{env:.15, food:.5, owed:.15, wave:.15} },
+  av:        { name:'One of AV’s function-room shows', vague:'A function-room show that films everything', flav:'Carpet, round tables, a bar at the back, and a camera on every corner.', bg:'show', who:'av', fuel:14, ring:'tight', stages:[4,7], minRep:18, odds:{env:.3, food:.1, owed:.35, wave:.2} },
+  country:   { name:'The country show out west', vague:'A country hall, a long drive away', flav:'Hours of highway, a hall that smells like floor polish, and a crowd from three towns.', bg:'shed', who:'promo', nm:'The Country Promoter', role:'Runs the hall show', fuel:35, ring:'soft', stages:[4,7], odds:{env:.3, food:.25, owed:.2, wave:.15} },
+  widebay:   { name:'A Wide Bay card up the coast', vague:'A coastal show up north', flav:'Salt air, a packed hall, and a promoter who actually counts the chairs.', bg:'bay', who:'promo', nm:'The Coast Promoter', role:'Runs the coast shows', fuel:28, ring:'standard', stages:[6,7], minRep:20, odds:{env:.4, food:.25, owed:.15, wave:.1} },
   interstate:{ name:'', who:'promo', nm:'The Interstate Promoter', role:'Runs the card', odds:{env:.3, food:.15, owed:.25, wave:.2} },
   johnny:    { name:'', who:'johnny', role:'Running his own show', odds:{env:.5, food:.1, owed:.2, wave:.1} },
 };
 const PNAME = { tnt:'Crimson Star', pwife:'the promoter’s wife', av:'AV', johnny:'Johnny' };
-const OPPS = ['Kid Venom', 'Rocco Steel', 'The Big Fella', 'Mister Clean', 'Brayden “The Bull” Hart', 'Lucky Lachlan', 'The Accountant', 'Shane Danger', 'Tex Wilde', 'Dazza Blaze'];
+const OPP_CALLERS = {
+  'Kid Venom':'showboat', 'Rocco Steel':'bully', 'The Big Fella':'bully', 'Mister Clean':'veteran',
+  'Brayden “The Bull” Hart':'bully', 'Lucky Lachlan':'showboat', 'The Accountant':'veteran',
+  'Shane Danger':'showboat', 'Tex Wilde':'veteran', 'Dazza Blaze':'showboat'
+};
+const OPPS = Object.keys(OPP_CALLERS);
 
 /* ---------- Text pools ---------- */
 const T = {
@@ -1647,11 +1652,6 @@ const T = {
   rFood:    ['Dinner’s sorted. Rent isn’t.', 'Can’t pay the power bill with party pies.', 'Well. I won’t starve tonight.'],
   rOwed:    ['Next show. Sure.', 'Add it to the tab.', 'I’ve heard “next show” more than I’ve heard my own name.'],
   rWave:    ['Right. Cool. Good chat.', 'Drove all that way for a wave.', 'Don’t think about it. Just drive home.'],
-  arrive:   ['You get there early. The ring’s half up and the crew is arguing about which way the ropes go.',
-             'Car park’s already filling. Someone’s selling raffle tickets at the door.',
-             'The dressing room is a storeroom with a mirror. You tape your wrists between mop buckets.',
-             'Music check, ring check, a quick chat about the finish. Doors open in twenty minutes.'],
-  vs:       ['Tonight it’s you against {opp}.', 'You’re booked against {opp}. You’ve seen the tape. Good hands, bad cardio.', '{Opp} tonight. He shakes your hand like he means it.'],
   overbook: 'Too many shows, not enough weeks. Your body is running on fumes.',
   shift:    ['Eight hours of beeping scanners and one customer who asked for your manager twice.',
              'Forklift, pallets, repeat. Your back files a complaint by smoko.',
@@ -1817,7 +1817,7 @@ function renderBoard(){
   mo.offers.forEach(o => {
     const b = document.createElement('button'); b.className = 'offer'; b.dataset.id = o.id; b.type = 'button';
     b.innerHTML = '<span class="ow"></span><span class="on"></span><span class="of"></span><span class="st"></span>';
-    b.querySelector('.ow').textContent = WEEKW[o.w] + ' weekend';
+    b.querySelector('.ow').textContent = WEEKW[o.w] + ' weekend · $' + VENUES[o.v].fuel + ' fuel';
     b.querySelector('.on').textContent = o.name;
     b.querySelector('.of').textContent = o.flav;
     b.onclick = () => toggleOffer(o.id);
@@ -1888,12 +1888,12 @@ function renderCal(){
   const showName = w => { const id = board ? mo.picked.find(pid => mo.offers.find(x => x.id === pid).w === w) : mo.cal[w].show; const o = id && mo.offers.find(x => x.id === id); return o ? o.name : null; };
   let h = `<h4>This month · Month ${NUMW[(mo.n - 1) % 12]}</h4>`;
   for (let w = 0; w < 4; w++) {
-    const g = mo.cal[w].gap, sn = showName(w);
+    const g = mo.cal[w].gap, sn = !mo.cal[w].missed && showName(w);
     const cls = 'wk' + (!board && mo.wk === w ? ' now' : '') + (!board && w < mo.wk ? ' done' : '');
     h += `<div class="${cls}" id="calw${w}"><b>${WEEKW[w]}</b><span class="${g ? '' : 'free'}">${g ? GAPNAME[g] : 'Weeknights open'}</span><span class="${sn ? 'show' : 'free'}" data-show="1"></span></div>`;
   }
   el.innerHTML = h;
-  for (let w = 0; w < 4; w++) el.querySelector(`#calw${w} [data-show]`).textContent = showName(w) || 'Free weekend';
+  for (let w = 0; w < 4; w++) el.querySelector(`#calw${w} [data-show]`).textContent = mo.cal[w].missed ? 'Pulled out' : showName(w) || 'Free weekend';
 }
 
 /* ---------- Queue rendering ---------- */
@@ -1914,6 +1914,7 @@ function renderQ(){
   else if (it.t === 'res') renderQRes(it);
   else if (it.t === 'gap') { if (renderGap(it) === 'redo') return renderQ(); }
   else if (it.t === 'ot') renderOT(it);
+  else if (it.t === 'call') renderShowCall(it);
   else if (it.t === 'bout') renderBout(it);
   else if (it.t === 'pay') renderPayChoice(it);
   save();
@@ -2008,18 +2009,78 @@ function doOT(it, k){
   busy = false; renderQ();
 }
 
-/* A booked show: arrive, the match, then the post-match pay scene */
+/* A booked show: make the call, work the match, then chase the envelope. */
 function genShow(w){
   const mo = s.mo, o = mo.offers.find(x => x.id === mo.cal[w].show), V = VENUES[o.v];
-  mo.played++;
   const ctx = { loc:o.name, place:WEEKW[w] + ' weekend · Saturday', bg:o.vague ? 'backstage' : V.bg };
-  const opp = pick('opp', OPPS), c = { opp, Opp:capF(opp) };
-  const B = [L('narr', pick('arrive', T.arrive), null, { w, ctx, lm:'n' }), L('narr', fillT(pick('vs', T.vs), c), null, { w, ctx })];
-  const caller = pick('caller', Object.keys(BOUT_CALLERS));
-  const bookedWin = Math.random() < winChance();
-  B.push(makeBout({ opp, caller, finish:bookedWin ? 'win' : 'loss', venue:o.v, vague:o.vague,
-    w, ctx:{ ...ctx, bg:'show' }, overbooked:mo.played >= 3 }));
-  return B;
+  const opp = pick('opp', OPPS), history = s.peers[opp] || null;
+  const bout = makeBout({
+    opp, caller:OPP_CALLERS[opp], finish:Math.random() < winChance() ? 'win' : 'loss',
+    venue:o.v, vague:o.vague, w, ctx:{ ...ctx, bg:'show' }, overbooked:mo.played >= 2
+  });
+  bout.b.ring = V.ring;
+  bout.b.trust = history === 'burned' ? 0 : history === 'trusted' ? 3 : 2;
+  return [{ t:'call', w, ctx, bout, history, fare:V.fuel }];
+}
+
+function renderShowCall(it){
+  const { opp, b } = it.bout;
+  const canDrive = s.mon >= it.fare;
+  setLeft('d');
+  setRight(b.caller === 'veteran' ? 'vet' : 'opp', it.history === 'burned' ? 'a' : it.history === 'trusted' ? 'h' : 'n', opp, 'Tonight’s opponent');
+  $('speaker').className = 'speaker';
+  $('speaker').textContent = canDrive ? 'Before the bell' : 'Getting to the show';
+  $('beat').textContent = b.finish === 'win' ? 'Your pin is booked' : 'Their pin is booked';
+  setAccent('#cb895e');
+  const history = it.history === 'burned' ? ' He remembers you changing the finish last time.' :
+    it.history === 'trusted' ? ' He nods. “Last one was good. Let’s do it again.”' : '';
+  const message = canDrive
+    ? opp + ' is across from you tonight.' + history + ' ' + BOUT_RINGS[b.ring]
+    : 'You’re booked across from ' + opp + ', but you’re short of the $' + it.fare + ' for fuel. The ring crew has room in the van if you can help unload.';
+  const options = canDrive ? [
+    ['talk', 'Walk through the match together'],
+    ['check', 'Check the ring and watch the opener'],
+    ['fire', 'Work the aisle before the bell']
+  ] : [
+    ['lift', 'Ride with the ring crew and help unload'],
+    ['pull', 'Call the promoter and pull out']
+  ];
+  const dl = $('dialogue'), box = $('choices');
+  dl.className = 'dialogue';
+  box.replaceChildren();
+  for (const [approach, label] of options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'choice-btn';
+    btn.textContent = label;
+    btn.onclick = () => {
+      if (!btn.isConnected || s.q[s.qi] !== it) return;
+      stopTyping();
+      takeShowCall(it, approach);
+    };
+    box.append(btn);
+  }
+  typeText(dl, message);
+}
+
+function takeShowCall(it, approach){
+  const { bout, ctx, w } = it;
+  const payoff = { speaker:'Before the bell', w, ctx };
+  if (approach === 'pull') {
+    s.mo.cal[w].missed = true;
+    s.log.push({ stage:curStage(), loc:ctx.loc, t:'Pulled out before doors' });
+    s.q.splice(s.qi, 1, R({ ...payoff, speaker:'Booking', head:'Off the card',
+      txt:'The promoter says “righto” and hangs up. Later you see a different name in the same place on the poster.', e:{ rp:-2 }, mood:'s' }));
+  } else {
+    s.mo.played++;
+    const lift = approach === 'lift';
+    const txt = prepareBout(bout.b, approach);
+    s.q.splice(s.qi, 1, R({ ...payoff, head:lift ? 'A seat in the van' : 'Ready for the bell',
+      txt, e:lift ? { bod:-2 } : { mon:-it.fare }, look:'wrestler',
+      mood:lift ? 'tired' : 'd' }), bout);
+  }
+  renderQ();
+  $('choices').querySelector('button')?.focus({ preventScroll:true });
 }
 
 function makeBout({ opp, caller, finish, drill = false, agreed = true, venue, vague = false, w, ctx, overbooked = false }) {
@@ -2126,6 +2187,10 @@ function finishBout(it, result) {
     e:{ bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rep }, w, ctx,
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.drill) return [recap];
+  if (Object.hasOwn(OPP_CALLERS, it.opp)) {
+    if (result.changedFinish) s.peers[it.opp] = 'burned';
+    else if (rep >= 4) s.peers[it.opp] = 'trusted';
+  }
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   const backstage = { ...ctx, bg:'backstage' };
   return [recap, ...postBeats(it.venue, won, it.opp, { ask:true }, it.vague, backstage).map(beat => ({ ...beat, w, look:'wrestler' }))];
@@ -2164,7 +2229,7 @@ function renderPayChoice(it) {
 }
 
 function genMonthEnd(){
-  const mo = s.mo, shows = mo.cal.filter(c => c.show).length, worked = mo.cal.filter(c => c.gap === 'work' || c.gap === 'ot').length;
+  const mo = s.mo, shows = mo.played, worked = mo.cal.filter(c => c.gap === 'work' || c.gap === 'ot').length;
   const e = { mon:-BILLS }; let txt = pick('bills', T.bills);
   if (!shows) { e.rp = -2; txt += ' ' + pick('idle', T.idle); if (!worked) { e.mon -= 20; txt += ' ' + T.broke; } }
   s.f.idleLast = !shows;
@@ -2211,6 +2276,7 @@ function validBout(it) {
   const b = it.b;
   return typeof it.opp === 'string' && it.ctx && b && Object.hasOwn(BOUT_CALLERS, b.caller)
     && (b.drill ? it.venue == null : Object.hasOwn(VENUES, it.venue))
+    && (b.ring == null || Object.hasOwn(BOUT_RINGS, b.ring))
     && ['win','loss'].includes(b.finish) && Number.isInteger(b.phase) && b.phase >= 0 && b.phase <= 3
     && [['heat',6],['wind',6],['trust',4],['wear',9]].every(([k, max]) => Number.isInteger(b[k]) && b[k] >= 0 && b[k] <= max)
     && (b.last == null || (typeof b.last.text === 'string'
@@ -2224,6 +2290,8 @@ function validState(x){
   if (!Number.isInteger(x.stageSeen) || x.stageSeen < -1 || x.stageSeen >= STAGES.length) return false;
   if (!x.f || typeof x.f !== 'object' || !Array.isArray(x.log)) return false;
   if (!x.log.every(l => l && Number.isInteger(l.stage) && STAGES[l.stage] && typeof l.t === 'string')) return false;
+  if (x.peers != null && (Array.isArray(x.peers) || typeof x.peers !== 'object'
+    || !Object.entries(x.peers).every(([opp, note]) => Object.hasOwn(OPP_CALLERS, opp) && ['trusted','burned'].includes(note)))) return false;
   for (const k of ['known','rel','owed','last']) if (x[k] != null && typeof x[k] !== 'object') return false;
   if (x.res != null && (typeof x.res !== 'object' || typeof x.res.txt !== 'string' || typeof x.res.head !== 'string')) return false;
   if (x.mode != null && x.mode !== 'board' && x.mode !== 'month') return false;
@@ -2239,6 +2307,8 @@ function validState(x){
     if (!Array.isArray(x.q) || !Number.isInteger(x.qi) || x.qi < 0 || x.qi > x.q.length) return false;
     const okItem = i => i && ((i.t === 'line' && okWho(i.who) && typeof i.txt === 'string') || (i.t === 'res' && typeof i.txt === 'string' && typeof i.head === 'string')
       || ((i.t === 'gap' || i.t === 'ot' || i.t === 'show') && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && !!x.mo) || (i.t === 'monthEnd' && !!x.mo) || (i.t === 'bout' && validBout(i))
+      || (i.t === 'call' && !!x.mo && i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && i.bout
+        && validBout(i.bout) && Object.hasOwn(OPP_CALLERS, i.bout.opp) && i.fare === VENUES[i.bout.venue]?.fuel)
       || (i.t === 'pay' && Object.hasOwn(VENUES, i.v) && typeof i.won === 'boolean' && !!i.ctx));
     if (!x.q.every(okItem)) return false;
   }
