@@ -20,96 +20,108 @@
   .stat span { color: #ff4d4d; font-weight: 500; }
   .location { opacity: 0.45; font-size: 10.8px; letter-spacing: 0.3px; text-transform: uppercase; margin-left: auto; }
   .title-screen { justify-content: center; align-items: center; text-align: center; }
-  .gimmick-row { display: flex; gap: 10px; justify-content: center; margin: 14px 0; }
-  .gimmick { background: #0c0c0c; border: 1px solid #262626; padding: 14px; width: 170px; text-align: center; cursor: pointer; border-radius: 3px; }
-  .gimmick:hover, .gimmick.sel { border-color: #ff2a2a; }
-  .gimmick h3 { font-family: 'Oswald', sans-serif; font-size: 16px; margin-bottom: 3px; }
+  input[type="text"] { background: #111; border: 1px solid #333; color: #eee; padding: 12px 14px; font-size: 16px; width: 260px; border-radius: 3px; margin: 10px 0; font-family: inherit; }
+  .looks { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 16px 0; }
+  .look { width: 110px; cursor: pointer; text-align: center; }
+  .look img { width: 100%; height: 140px; object-fit: cover; border-radius: 4px; border: 2px solid #333; }
+  .look.sel img { border-color: #ff2a2a; }
+  .look p { font-size: 12px; margin-top: 4px; opacity: 0.7; }
 </style>
 </head>
 <body>
 <div id="game">
   <div id="title" class="screen active title-screen">
     <h1>INDIE HEAT</h1>
-    <p class="tagline">Ten hours for eight minutes. Gear, travel, gym, recovery. Most of it comes out of your pocket.</p>
-    <button onclick="toGimmick()" style="font-size:15.5px; padding:13px 34px;">Start</button>
+    <p class="tagline">Ten hours for eight minutes.</p>
+    <button onclick="toCreate()" style="font-size:15.5px; padding:13px 34px;">Start</button>
   </div>
-  <div id="gimmick" class="screen" style="justify-content:center;align-items:center;">
-    <h2 style="font-family:Oswald,sans-serif;color:#ff2a2a;margin-bottom:4px;">Name</h2>
-    <div class="gimmick-row">
-      <div class="gimmick" onclick="choose('bushido')"><h3>BUSHIDO</h3><p style="font-size:12.5px;opacity:0.7;">Needs gear that looks like you care.</p></div>
-      <div class="gimmick" onclick="choose('merc')"><h3>THE MERC</h3><p style="font-size:12.5px;opacity:0.7;">Mask helps. Still needs to not look cheap.</p></div>
-    </div>
+
+  <div id="create" class="screen" style="justify-content:center; align-items:center;">
+    <h2 style="font-family:Oswald,sans-serif; color:#ff2a2a; margin-bottom:8px;">Your Name</h2>
+    <input type="text" id="nameInput" placeholder="Ring name" maxlength="20" value="Bushido">
+    <h3 style="margin:18px 0 8px; font-size:15px; opacity:0.8;">Look</h3>
+    <div class="looks" id="looks"></div>
+    <button onclick="confirmCreate()" style="margin-top:10px;">Continue</button>
   </div>
+
   <div id="play" class="screen">
     <div class="stats">
+      <div class="stat" id="playerNameStat">—</div>
       <div class="stat">$<span id="money">380</span></div>
       <div class="stat">Gear <span id="gear">2</span></div>
       <div class="stat">Body <span id="body">70</span></div>
       <div class="stat">Rep <span id="rep">18</span></div>
-      <div class="stat">Own <span id="own">8</span></div>
       <div class="location" id="loc">—</div>
     </div>
     <div class="dialogue" id="text"></div>
     <div class="choices" id="choices"></div>
   </div>
 </div>
+
 <script>
-let s = { money:380, gear:2, body:70, rep:18, own:8, i:0, g:'bushido' };
+const looks = [
+  { id: 'rugged', name: 'Rugged', src: 'assets/player_neutral.jpg' },
+  { id: 'blonde', name: 'Flashy', src: 'assets/opp_neutral.jpg' },
+  { id: 'veteran', name: 'Veteran', src: 'assets/player_angry.jpg' },
+  { id: 'masked', name: 'Masked', src: 'assets/player_taunt.jpg' }
+];
+
+let s = { name: 'Bushido', look: 'rugged', money: 380, gear: 2, body: 70, rep: 18, own: 8, i: 0 };
+
+function toCreate() {
+  document.getElementById('title').classList.remove('active');
+  document.getElementById('create').classList.add('active');
+  const box = document.getElementById('looks');
+  box.innerHTML = '';
+  looks.forEach((l, idx) => {
+    const d = document.createElement('div');
+    d.className = 'look' + (idx === 0 ? ' sel' : '');
+    d.innerHTML = `<img src="${l.src}" onerror="this.style.background='#222'"><p>${l.name}</p>`;
+    d.onclick = () => {
+      document.querySelectorAll('.look').forEach(el => el.classList.remove('sel'));
+      d.classList.add('sel');
+      s.look = l.id;
+    };
+    box.appendChild(d);
+  });
+}
+
+function confirmCreate() {
+  const n = document.getElementById('nameInput').value.trim();
+  s.name = n || 'Bushido';
+  document.getElementById('create').classList.remove('active');
+  document.getElementById('play').classList.add('active');
+  document.getElementById('playerNameStat').textContent = s.name;
+  next();
+}
+
 const beats = [
-  { loc:"Gear", text:"Your current gear is starting to look tired. A couple of promoters have made comments. New set is a few hundred if you want it to not look like you bought it off a rack. Cheap option exists. It photographs worse.", choices:[
-    {t:"Spend the money on proper gear.", e:()=>{s.money-=220; s.gear=4; s.rep+=4;}},
-    {t:"Get by with what you have a bit longer.", e:()=>{s.gear-=1; s.rep-=3;}},
-    {t:"Buy the cheap set.", e:()=>{s.money-=60; s.gear=2; s.rep-=1;}}
+  { loc: "Gear", text: "Your current gear is starting to look tired. Promoters notice. A proper set costs real money. Cheap looks worse on camera.", choices: [
+    { t: "Buy proper gear.", e: () => { s.money -= 220; s.gear = 4; s.rep += 4; } },
+    { t: "Keep using what you have.", e: () => { s.gear -= 1; s.rep -= 3; } }
   ]},
-  { loc:"Travel & time", text:"Show is three hours away. Fuel, maybe a night if you don’t want to drive back wrecked. Setup starts early. You’ll be there ten hours easy for a match that might go eight minutes. Day off work or you burn the evening and the next morning.", choices:[
-    {t:"Go. Eat the cost and the hours.", e:()=>{s.money-=70; s.body-=8; s.rep+=3;}},
-    {t:"Ask if they’ll cover fuel. They won’t.", e:()=>{s.rep-=2; s.own+=3;}},
-    {t:"Skip it. Protect the body and the wallet.", e:()=>{s.rep-=6; s.body+=5;}}
+  { loc: "The Drive", text: "Three hours each way. Setup from early. Ten hours total for a short match. Fuel and the day after both cost you.", choices: [
+    { t: "Make the trip.", e: () => { s.money -= 70; s.body -= 8; s.rep += 3; } },
+    { t: "Skip it this time.", e: () => { s.rep -= 5; s.body += 4; } }
   ]},
-  { loc:"Gym & food", text:"You’re trying to stay in shape around a normal job. Gym membership, actual food instead of whatever’s cheap. Skipping it shows. So does paying for it when shows aren’t covering much.", choices:[
-    {t:"Keep the gym and eat properly.", e:()=>{s.money-=90; s.body+=6; s.rep+=2;}},
-    {t:"Drop the gym for a month. Train at home.", e:()=>{s.money+=40; s.body-=4;}}
-  ]},
-  { loc:"Injury", text:"Your elbow is barking after the last match. Nothing dramatic, but it’s not right. Next opponent wants a spot that loads it. You can tell him, but he’s already said he needs that move for his promo package. Saying no makes you difficult.", choices:[
-    {t:"Take the spot. Hope it holds.", e:()=>{s.body-=15; s.rep+=2;}},
-    {t:"Ask him to change it. Risk the reputation.", e:()=>{s.body+=4; s.rep-=4;}},
-    {t:"Work around it quietly and hope he doesn’t notice.", e:()=>{s.body-=6; s.rep+=1;}}
-  ]},
-  { loc:"Photos", text:"Someone offers a cheap promo shoot. Not free. The photos would help the stuff you’re posting. Without them you’re still using phone shots from the garage.", choices:[
-    {t:"Pay for the shoot.", e:()=>{s.money-=110; s.rep+=5; s.own+=3;}},
-    {t:"Stick with the phone.", e:()=>{s.rep-=1;}}
-  ]},
-  { loc:"The math", text:"You add it up after a month. Gear, fuel, gym, the odd shoot, time off or late nights. The shows paid a bit. Not enough to cover what it cost to be ready for them. You’re still working the day job to subsidise the wrestling.", choices:[
-    {t:"Keep going. This is the cost.", e:()=>{s.own+=6; s.body-=5;}},
-    {t:"Cut back hard. Only take close shows.", e:()=>{s.rep-=4; s.money+=50; s.body+=8;}},
-    {t:"Start pricing what it would actually take to run your own and pay people properly.", e:()=>{s.own+=12;}}
+  { loc: "Body", text: "Elbow’s not right. Next guy wants a spot that loads it. Telling him makes you difficult. Not telling him risks it getting worse.", choices: [
+    { t: "Take the spot.", e: () => { s.body -= 12; s.rep += 2; } },
+    { t: "Ask to change it.", e: () => { s.body += 3; s.rep -= 4; } }
   ]}
 ];
-function toGimmick() {
-  document.getElementById('title').classList.remove('active');
-  document.getElementById('gimmick').classList.add('active');
-}
-function choose(g) {
-  s.g = g;
-  document.querySelectorAll('.gimmick').forEach(e => e.classList.remove('sel'));
-  event.currentTarget.classList.add('sel');
-  setTimeout(() => {
-    document.getElementById('gimmick').classList.remove('active');
-    document.getElementById('play').classList.add('active');
-    next();
-  }, 160);
-}
+
 function upd() {
   document.getElementById('money').textContent = s.money;
   document.getElementById('gear').textContent = s.gear;
   document.getElementById('body').textContent = s.body;
   document.getElementById('rep').textContent = s.rep;
-  document.getElementById('own').textContent = s.own;
+  document.getElementById('playerNameStat').textContent = s.name;
   if (beats[s.i]) document.getElementById('loc').textContent = beats[s.i].loc;
 }
+
 function next() {
   if (s.i >= beats.length) {
-    document.getElementById('text').innerHTML = `Month done.<br><br>$${s.money} left. Gear ${s.gear}/5. Body ${s.body}. Rep ${s.rep}. Own-show interest ${s.own}.<br><br>The wrestling didn’t pay for the wrestling. The job did. Recovery is slower than the calendar. Some promoters still care more about how the gear looks in photos than whether you can walk the next day.`;
+    document.getElementById('text').innerHTML = `Stretch done.<br><br>${s.name}. $${s.money} left. Gear ${s.gear}. Body ${s.body}. Rep ${s.rep}.<br><br>The costs keep coming. The bookings don’t always cover them.`;
     document.getElementById('choices').innerHTML = '<button onclick="location.reload()">Again</button>';
     return;
   }
