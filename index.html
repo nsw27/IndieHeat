@@ -319,6 +319,16 @@
   .bout-art[data-house="camera"] .bout-mat { filter: url(#bout-hardcam); }
   .bout-fighter { transform-box: fill-box; transform-origin: center bottom; }
   .bout-player { color: #65e3a4; } .bout-opp { color: #fc6f73; }
+  .tag-extra { display: none; }
+  .bout-art[data-legal]:not([data-legal=""]) .tag-extra { display: inline; }
+  .tag-you, .tag-johnny { transform-box: fill-box; transform-origin: center bottom; transition: transform .32s ease, opacity .32s ease; }
+  .tag-you { color: #65e3a4; }
+  .tag-johnny, .tag-johnny .bout-player { color: #79c9f2; }
+  .tag-rival { color: #eda05b; opacity: .68; }
+  .bout-art[data-legal="you"] .tag-johnny, .bout-art[data-legal="johnny"] .tag-you {
+    opacity: .68; transform: translate(-102px, -4px) scale(.72);
+  }
+  .tag-status { font-size: 11px; color: #a9d9e8; letter-spacing: .3px; }
   .bout-crowd { fill: var(--audience); transition: opacity .35s; }
   .crowd-hand { stroke: var(--audience); opacity: 0; transition: opacity .2s; }
   .bout-art[data-momentum="loud"] .crowd-hand { opacity: 1; }
@@ -529,14 +539,17 @@
               <path class="bout-apron" d="M25 137H475V149H25Z"/>
               <ellipse cx="250" cy="111" rx="75" ry="18" fill="none" stroke="#a19596" opacity=".48"/>
               <path class="bout-rope" d="M88 36V76M412 36V76M88 43H412M88 53H412M88 63H412" fill="none" stroke-width="2"/>
-              <g class="bout-fighter bout-player"><use href="#boutWrestler" x="151" y="27" width="65" height="95"/></g>
+              <g class="tag-you"><g id="boutYou" class="bout-fighter bout-player"><use href="#boutWrestler" x="151" y="27" width="65" height="95"/></g></g>
+              <g class="tag-johnny tag-extra"><g id="boutJohnny" class="bout-fighter"><use href="#boutWrestler" x="151" y="27" width="65" height="95"/></g></g>
+              <g class="tag-rival tag-extra"><use href="#boutWrestler" transform="translate(443 41) scale(-1 1)" width="48" height="72"/></g>
               <g class="bout-fighter bout-opp"><use href="#boutWrestler" transform="translate(349 27) scale(-1 1)" width="65" height="95"/></g>
               <path class="bout-rope" d="M29 83V141M471 83V141M29 91H471M29 105H471M29 119H471" fill="none" stroke-width="2"/>
               <rect x="247" y="84" width="6" height="24" rx="2" fill="#ded2cd" opacity=".45"/>
             </svg>
+            <div class="tag-status" id="tagStatus" hidden></div>
             <div class="bout-meters">
               <label class="bout-meter"><span>Crowd <b id="boutCrowdLabel"></b></span><meter id="boutHeat" min="0" max="6"></meter></label>
-              <label class="bout-meter"><span>Stamina <b id="boutWindLabel"></b></span><meter id="boutWind" min="0" max="6"></meter></label>
+              <label class="bout-meter"><span><span id="boutWindTitle">Stamina</span> <b id="boutWindLabel"></b></span><meter id="boutWind" min="0" max="6"></meter></label>
             </div>
           </div>
           <div class="dialogue" id="dialogue"></div>
@@ -1185,7 +1198,7 @@ const story = [
       { t:"Announce an ‘official livestream’ so they stay home.", e:{rp:5, ow:4},
         res:"The announcement works. The ones who were coming to film and bury it stay home. On the night the ‘stream’ isn’t the show. It’s a still photo of every wrestler who posted about it dying before it started. They see it. The room knows." },
       { t:"Ignore them. Work the show so well it doesn’t matter.", e:{rp:3, bod:-4},
-        res:"Four of them turn up with phones. You and Johnny tear the house down anyway. Their stream gets forty viewers, and most of the comments are about how good the tag match was." }
+        res:"Four of them turn up with phones. Johnny spots them while you’re taping up. “If they’re that keen to film it, let’s give them a match.”" }
     ]},
     { who:'narr', post:{ venue:'widebay', win:true, tag:true } },
     { who:'narr', txt:"The show draws better than anyone expected. Over the next few months the cards get stronger." },
@@ -1197,9 +1210,9 @@ const story = [
     { who:'johnny', mood:'a', txt:"You’re from Toowoomba." },
     { who:'you', choice:true, label:"The finish", prompt:"They’re refusing to lose to the team that’s been here every month. What do you do?", options:[
       { t:"Fine. You’ll ask the booker for different opponents.", e:{rp:5}, f:'heldline',
-        res:"They panic as soon as you say you’ll talk to the booker. Suddenly the match can happen. Fewer big moves, still their stuff in, but they’ll do the job. It isn’t the match you wanted. It’s a win on a show where you actually belong." },
+        res:"They panic as soon as you say you’ll talk to the booker. Suddenly the match can happen. Fewer big moves, still their stuff in, but they’ll do the job. You get the finish you asked for. Now you and Johnny have to get them there." },
       { t:"Let them have it. Avoid the drama.", e:{rp:-2, bod:1},
-        res:"You lose to the ‘locals’. The crowd doesn’t buy it. Johnny doesn’t speak for the first hour of the drive home." }
+        res:"You agree to give them the fall. Johnny stops arguing and heads out to tape his wrists." }
     ]},
     { who:'narr', post:{ venue:'widebay', win:'heldline', tag:true } },
     { who:'narr', month:true }
@@ -1325,7 +1338,7 @@ function endingFor(s){
 const $ = id => document.getElementById(id);
 function freshState(){
   return { name:'Bushido', mon:220, bod:75, rp:10, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], stageSeen:-1,
-           known:{}, rel:{}, owed:{}, peers:{}, bookingReplies:{}, backstage:{ seen:{}, pending:[] }, q:null, qi:0, qctx:null, res:null, mode:null, mo:null, monthN:0, last:{}, payLog:[] };
+           known:{}, rel:{}, owed:{}, peers:{}, tagTeam:{sync:2,plan:'none',active:false}, bookingReplies:{}, backstage:{ seen:{}, pending:[] }, q:null, qi:0, qctx:null, res:null, mode:null, mo:null, monthN:0, last:{}, payLog:[] };
 }
 let s = freshState();
 const FAST = /[?&]fast\b/.test(location.search);   // test hook: instant text
@@ -1574,7 +1587,7 @@ function show(){
     s.qi = 0;
     return renderQ();
   }
-  if (st.post) { s.step++; s.q = genPost(st.post); s.qi = 0; s.qctx = { loc:sc.loc, place:sc.place || '', bg:sc.bg }; return show(); }
+  if (st.post) { s.step++; s.q = genPost(st.post, sc); s.qi = 0; s.qctx = { loc:sc.loc, place:sc.place || '', bg:sc.bg }; return show(); }
   if (st.month) { s.step++; openMonth(); return show(); }
   if (!$('play').classList.contains('active')) showScreen('play');
   if (s.step === 0) leftMood = 'n';
@@ -1887,21 +1900,31 @@ function rollPay(v, won, approach){
   for (const k of keys) { if ((r -= o[k]) < 0) return k; }
   return 'wave';
 }
-function genPost(cfg){
+function genPost(cfg, scene){
   const won = cfg.win === true ? true : cfg.win === false ? false : cfg.win === 'rand' ? Math.random() < winChance() : !!s.f[cfg.win];
-  return postBeats(cfg.venue, won, cfg.tag ? 'the other team' : pick('opp', OPPS), cfg, false, null);
+  if (cfg.tag) {
+    const ctx = { loc:scene.loc, place:scene.place || '', bg:'show' };
+    const opp = scene.loc === 'The Locals' ? 'Visiting Tag Team' : 'The Other Team';
+    const it = makeBout({opp, caller:'veteran', finish:won ? 'win' : 'loss', venue:cfg.venue, ctx});
+    startTag(it.b, s.tagTeam.sync, s.tagTeam.plan);
+    return [it];
+  }
+  return postBeats(cfg.venue, won, pick('opp', OPPS), cfg, false, null);
 }
 /* Post-match: winner celebrates or cuts a promo, loser storms or sells, then the hunt for your pay */
 function postBeats(v, won, opp, cfg, vague, ctx){
   const B = [], c = { opp, Opp:capF(opp) };
   c.p = promoterOf(v, vague).p; c.P = capF(c.p);
   if (cfg.draw) B.push(L('narr', 'The ring announcer calls the draw. You and your opponent get a hand each raised while the people along the ropes ask for another minute.', null, { lm:'n' }));
+  else if (cfg.tag) B.push(L('narr', won
+    ? 'The ref raises both your hands. Johnny waits until you’re through the curtain to ask which part got the crowd up.'
+    : 'You and Johnny stay at ringside long enough for the other team to take their applause. The ref gives you both a nod on the way out.', null, { lm:won ? 'h' : 'n' }));
   else if (cfg.quiet) B.push(L('narr', pick('quiet', T.quiet), null, { lm:'s' }));
   else if (won) {
     B.push(Math.random() < 0.5 ? L('narr', fillT(pick('winC', T.winCeleb), c), null, { lm:'h' }) : L('you', fillT(pick('winP', T.winPromo), c), 'h'));
     B.push(L('narr', fillT(pick('oppL', T.oppLose), c)));
   } else {
-    B.push(cfg.tag || Math.random() < 0.5 ? L('narr', fillT(pick('oppW', T.oppWin), c)) : L(cfg.opponentFace || 'opp', pick('oppP', T.oppPromo), 'h', { nm:c.Opp, role:'Tonight’s opponent' }));
+    B.push(Math.random() < 0.5 ? L('narr', fillT(pick('oppW', T.oppWin), c)) : L(cfg.opponentFace || 'opp', pick('oppP', T.oppPromo), 'h', { nm:c.Opp, role:'Tonight’s opponent' }));
     B.push(Math.random() < 0.5 ? L('narr', pick('sell', T.sell), null, { lm:'s' }) : L('narr', pick('storm', T.storm), null, { lm:'a' }));
   }
   if (cfg.ask) B.push({ t:'pay', v, won, vague });
@@ -2033,7 +2056,7 @@ function renderBoard(){
     const fuel = fare === 0 ? 'Fuel covered' : '$' + fare + ' fuel';
     b.querySelector('.ow').textContent = WEEKW[o.w] + ' weekend · ' + fuel;
     b.querySelector('.on').textContent = o.name;
-    b.querySelector('.of').textContent = reply?.offer || o.flav;
+    b.querySelector('.of').textContent = isJohnnyTagBooking(o) ? 'Tag booking with Johnny. The other team is on the running order.' : reply?.offer || o.flav;
     b.onclick = () => toggleOffer(o.id);
     grid.appendChild(b);
   });
@@ -2164,6 +2187,7 @@ function renderQ(){
   else if (it.t === 'pay') renderPayChoice(it);
   else if (it.t === 'collect') renderDebtCollection(it);
   else if (it.t === 'backstage') renderBackstage(it);
+  else if (it.t === 'tag-plan') renderTagPlan(it);
   save();
 }
 function nextQ(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.qi++; show(); }
@@ -2346,19 +2370,25 @@ function chooseMatchFormat(house, offer){
   return format === 'classic' ? null : format;
 }
 
+function isJohnnyTagBooking(offer) {
+  return !offer.reply && offer.v === 'widebay' && s.tagTeam.active && story[s.scene].loc === 'The Locals';
+}
+
 function genShow(w){
   const mo = s.mo, o = mo.offers.find(x => x.id === mo.cal[w].show), V = VENUES[o.v];
   const house = SHOW_CARDS[o.v];
   const ctx = { loc:o.name, place:WEEKW[w] + ' weekend · Saturday', bg:o.vague ? 'backstage' : house.bg || V.bg };
-  const reply = BOOKING_REPLIES[o.reply], format = chooseMatchFormat(house, o);
+  const reply = BOOKING_REPLIES[o.reply];
+  const tag = isJohnnyTagBooking(o);
+  const format = tag ? 'tag' : chooseMatchFormat(house, o);
   const opponents = s.peers['Nate Vale'] === 'trusted' ? [...OPPS, 'Nate Vale'] : OPPS;
-  const opp = reply?.opponent || pick('opp', opponents);
+  const opp = tag ? 'Wide Bay Challengers' : reply?.opponent || pick('opp', opponents);
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const bookedWin = !rookie && house.production !== 'local' && format !== 'timed' && Math.random() < winChance();
   const bg = house.bg || (!o.vague && ['awf','bcw'].includes(o.v) ? V.bg : 'show');
   const bout = makeBout({
-    opp, caller:OPP_CALLERS[opp], finish:format === 'timed' ? 'draw' : bookedWin ? 'win' : 'loss',
+    opp, caller:tag ? 'veteran' : OPP_CALLERS[opp], finish:format === 'timed' ? 'draw' : bookedWin ? 'win' : 'loss',
     venue:o.v, vague:o.vague, w, ctx:{ ...ctx, bg }, overbooked:mo.played >= 2
   });
   bout.reply = o.reply;
@@ -2369,6 +2399,7 @@ function genShow(w){
   bout.b.rehearsed = !!reply?.coached;
   bout.b.trust = rookie ? (reply.coached ? 3 : 1)
     : history === 'burned' ? 0 : history === 'bumped' ? 1 : history === 'trusted' ? 3 : 2;
+  if (tag) startTag(bout.b, s.tagTeam.sync, s.tagTeam.plan);
   return [{ t:'call', w, ctx, bout, history, fare:offerFare(o) }];
 }
 
@@ -2379,6 +2410,7 @@ function opponentFace(b, opp){
 
 function boutLabel(b){
   if (b.drill) return 'Practice';
+  if (b.tag) return b.finish === 'win' ? 'Tag match · Your team goes over' : 'Tag match · Their team goes over';
   const finish = b.finish === 'draw' ? 'Draw booked' : b.finish === 'win' ? 'Your pin is booked' : 'Their pin is booked';
   const format = BOUT_FORMATS[b.format];
   return format ? format.label + ' · ' + finish : finish;
@@ -2469,15 +2501,26 @@ function renderBout(it, animate = false) {
   $('skiphint').classList.remove('show');
   $('nextInd').classList.remove('show');
   $('beat').textContent = boutLabel(b);
-  $('speaker').textContent = BOUT_PHASES[b.phase];
+  $('speaker').textContent = (b.tag ? TAG_PHASES : BOUT_PHASES)[b.phase];
   $('speaker').className = 'speaker';
   setAccent('#ac494b');
-  const playerHit = last && ['bump','pin-loss'].includes(last.motion);
+  const playerHit = last && (!b.tag || b.tag.legal === 'you') && ['bump','pin-loss'].includes(last.motion);
   const opponentHit = last && ['strike','slam','pin-win'].includes(last.motion);
   setLeft(playerHit ? 'hurt' : b.wind <= 2 ? 'tired' : 'd');
   setRight(opponentFace(b, it.opp), opponentHit ? 'hurt' : 'a', it.opp, b.drill ? 'Practice partner' : 'Tonight’s opponent');
-  const art = $('boutArt');
-  art.dataset.house = b.production ? SHOW_CARDS[it.venue].theme : 'club';
+  const art = $('boutArt'), johnny = b.tag?.legal === 'johnny';
+  art.dataset.legal = b.tag?.legal || '';
+  $('boutYou').classList.toggle('bout-player', !johnny);
+  $('boutJohnny').classList.toggle('bout-player', johnny);
+  const tagStatus = $('tagStatus');
+  tagStatus.hidden = !b.tag;
+  if (b.tag) {
+    const sync = b.tag.sync >= 3 ? 'In sync' : b.tag.sync <= 1 ? 'Out of step' : 'Finding the rhythm';
+    const fresh = b.tag.wind >= 4 ? 'fresh' : b.tag.wind < 2 ? 'spent' : 'tiring';
+    tagStatus.textContent = (johnny ? 'Johnny legal' : 'You’re legal') + ' · Johnny ' + fresh + ' · ' + sync;
+  }
+  $('boutWindTitle').textContent = b.tag ? 'Your stamina' : 'Stamina';
+  art.dataset.house = SHOW_CARDS[it.venue]?.theme || 'club';
   art.dataset.momentum = b.heat >= 4 ? 'loud' : 'quiet';
   delete art.dataset.motion;
   void art.getBoundingClientRect();
@@ -2586,6 +2629,13 @@ function finishBout(it, result) {
       text += ' Nate checks the clip on someone’s phone, looking for the stretch where he was supposed to have you in trouble.';
     }
   }
+  if (b.tag) {
+    s.tagTeam.sync = b.tag.sync;
+    s.tagTeam.active = true;
+    text += result.changedFinish ? ' Johnny wants to know what happened to the call you agreed on.' :
+      b.tag.sync >= 3 ? ' Johnny says the corner work felt easy tonight.' :
+      ' Johnny wants to go over the tags before you take another date.';
+  }
   const feedback = houseFeedback(it, result);
   if (feedback) text += ' ' + feedback.text;
   if (it.overbooked) text += ' ' + T.overbook;
@@ -2600,13 +2650,14 @@ function finishBout(it, result) {
   }
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   const backstage = { ...ctx, bg:'backstage' };
-  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, opponentFace:opponentFace(b, it.opp) }, it.vague, backstage);
+  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, tag:!!b.tag, opponentFace:opponentFace(b, it.opp) }, it.vague, backstage);
   const house = b.production && SHOW_CARDS[it.venue];
   const stage = curStage();
   const late = stage >= 4 && stage < 7 && !s.bookingReplies[it.venue]
     && !s.backstage.pending.some(deal => deal.v === it.venue);
   const arc = house && (s.backstage.seen[house.arc] && late ? house.lateArc : house.arc);
   if (arc && !s.backstage.seen[arc]) beats.push({ t:'backstage', arc, v:it.venue, vague:it.vague, ctx:backstage });
+  if (b.tag && it.venue === 'interstate') beats.push({ t:'tag-plan', ctx:backstage });
   return [recap, ...beats.map(beat => ({ ...beat, w, look:'wrestler' }))];
 }
 
@@ -2641,6 +2692,38 @@ function renderPayChoice(it) {
       renderQ();
     };
     choices.append(button);
+  }
+}
+
+function renderTagPlan(it) {
+  setLeft('d');
+  setRight('johnny', 'n');
+  $('speaker').textContent = 'Johnny';
+  $('speaker').className = 'speaker';
+  $('beat').textContent = 'Before the next card';
+  setAccent('#519c9f');
+  const dl = $('dialogue'), box = $('choices');
+  dl.className = 'dialogue';
+  box.replaceChildren();
+  typeText(dl, 'We’ve got another date next weekend. We could spend a night drilling the tag, or I could save my legs for the second half. Which would help more?');
+  for (const [plan, label, text] of [
+    ['signal', 'Spend the evening rehearsing a tag signal', 'You stay back and run it until the ref could spot it from the far corner. It’ll give you both an early opening next time.'],
+    ['steady', 'Tell Johnny to save his legs for the hot tag', 'Johnny agrees to keep the early exchanges short. He’ll come into the next match with a little more in reserve.']
+  ]) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'choice-btn';
+    btn.textContent = label;
+    btn.onclick = () => {
+      if (!btn.isConnected || s.q[s.qi] !== it) return;
+      stopTyping();
+      s.tagTeam.plan = plan;
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
+      s.q[s.qi] = R({speaker:'Backstage',head:label,txt:text,e:plan === 'signal' ? {bod:-2} : {},ctx:it.ctx,look:'wrestler'});
+      renderQ();
+      box.querySelector('button')?.focus({preventScroll:true});
+    };
+    box.append(btn);
   }
 }
 
@@ -2739,6 +2822,11 @@ function validBookingReply(v, reply) {
   return Object.hasOwn(BOOKING_REPLIES, reply)
     && venueHasArc(v, BOOKING_REPLIES[reply].arc);
 }
+function validTag(tag) {
+  return !!tag && ['you','johnny'].includes(tag.legal)
+    && Number.isInteger(tag.wind) && tag.wind >= 0 && tag.wind <= 6
+    && Number.isInteger(tag.sync) && tag.sync >= 0 && tag.sync <= 4 && typeof tag.lane === 'boolean';
+}
 function validBout(it) {
   const b = it.b;
   return typeof it.opp === 'string' && it.ctx && b && Object.hasOwn(BOUT_CALLERS, b.caller)
@@ -2747,6 +2835,7 @@ function validBout(it) {
     && (b.ring == null || Object.hasOwn(BOUT_RINGS, b.ring))
     && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production)
     && (b.format == null || (!b.drill && Object.hasOwn(BOUT_FORMATS, b.format)))
+    && (b.format === 'tag' ? validTag(b.tag) : b.tag == null)
     && (b.format === 'timed' ? b.finish === 'draw' : ['win','loss'].includes(b.finish))
     && Number.isInteger(b.phase) && b.phase >= 0 && b.phase <= (b.format === 'feature' ? 4 : 3)
     && [['heat',6],['wind',6],['trust',4],['wear',12]].every(([k, max]) => Number.isInteger(b[k]) && b[k] >= 0 && b[k] <= max)
@@ -2763,6 +2852,9 @@ function validState(x){
   if (!x.log.every(l => l && Number.isInteger(l.stage) && STAGES[l.stage] && typeof l.t === 'string')) return false;
   if (x.peers != null && (Array.isArray(x.peers) || typeof x.peers !== 'object'
     || !Object.entries(x.peers).every(([opp, note]) => Object.hasOwn(OPP_CALLERS, opp) && ['trusted','burned','bumped'].includes(note)))) return false;
+  if (x.tagTeam !== undefined && (!x.tagTeam || !Number.isInteger(x.tagTeam.sync)
+    || x.tagTeam.sync < 0 || x.tagTeam.sync > 4 || !['none','signal','steady'].includes(x.tagTeam.plan)
+    || typeof x.tagTeam.active !== 'boolean')) return false;
   if (x.bookingReplies !== undefined && (!x.bookingReplies || typeof x.bookingReplies !== 'object'
     || Array.isArray(x.bookingReplies) || !Object.entries(x.bookingReplies).every(([v, reply]) => validBookingReply(v, reply)))) return false;
   if (x.backstage !== undefined) {
@@ -2797,7 +2889,7 @@ function validState(x){
       && (i.debt == null || (Object.hasOwn(VENUES, i.debt.v) && Number.isSafeInteger(i.debt.change))))
       || ((i.t === 'gap' || i.t === 'ot' || i.t === 'show') && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && !!x.mo) || (i.t === 'monthEnd' && !!x.mo) || (i.t === 'bout' && validBout(i))
       || (i.t === 'call' && !!x.mo && i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && i.bout
-        && validBout(i.bout) && Object.hasOwn(SHOW_CARDS, i.bout.venue) && Object.hasOwn(OPP_CALLERS, i.bout.opp)
+        && validBout(i.bout) && Object.hasOwn(SHOW_CARDS, i.bout.venue) && (i.bout.b.format === 'tag' || Object.hasOwn(OPP_CALLERS, i.bout.opp))
         && i.fare === offerFare({ v:i.bout.venue, reply:i.bout.reply }))
       || (i.t === 'backstage' && !!x.mo && i.ctx && venueHasArc(i.v, i.arc)
         && Object.hasOwn(BACKSTAGE_ARCS, i.arc) && (i.callback
@@ -2805,6 +2897,7 @@ function validState(x){
           : Number.isInteger(i.w) && i.w >= 0 && i.w < 4))
       || (i.t === 'collect' && !!x.mo && i.ctx && Object.hasOwn(VENUES, i.v) && !!x.owed?.[i.v]
         && Number.isInteger(i.w) && i.w >= 0 && i.w < 4)
+      || (i.t === 'tag-plan' && !!i.ctx)
       || (i.t === 'pay' && Object.hasOwn(VENUES, i.v) && typeof i.won === 'boolean' && !!i.ctx));
     if (!x.q.every(okItem)) return false;
   }
