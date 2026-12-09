@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Indie Heat</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; color: #eee; overflow: hidden; }
+  #game { width: 100vw; height: 100vh; display: flex; flex-direction: column; }
+  .screen { display: none; flex: 1; padding: 20px; }
+  .screen.active { display: flex; flex-direction: column; }
+  h1, h2 { color: #ff4444; text-shadow: 0 0 10px #ff0000; }
+  .bg { width: 100%; height: 180px; object-fit: cover; border-radius: 8px; margin-bottom: 12px; filter: brightness(0.7); }
+  .dialogue { background: #1a1a1a; border-left: 5px solid #ff4444; padding: 16px; margin: 12px 0; border-radius: 4px; font-size: 18px; }
+  .choices { display: flex; flex-direction: column; gap: 8px; }
+  button { background: linear-gradient(180deg, #c0392b, #922b21); color: white; border: none; padding: 14px 18px; border-radius: 6px; cursor: pointer; font-size: 16px; text-align: left; transition: all 0.15s; }
+  button:hover { transform: scale(1.02); box-shadow: 0 0 15px #ff4444; }
+  .stats { display: flex; gap: 30px; background: #111; padding: 10px 16px; border-radius: 6px; font-size: 15px; }
+
+  /* Match UI */
+  .match-area { display: flex; gap: 30px; align-items: center; justify-content: center; flex: 1; }
+  .fighter { text-align: center; position: relative; }
+  .portrait-wrap { position: relative; width: 220px; height: 300px; margin: 0 auto 10px; }
+  .portrait { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; border: 3px solid #333; transition: all 0.2s; filter: brightness(1); }
+  .portrait.damaged { filter: brightness(0.7) saturate(1.4) hue-rotate(-10deg); }
+  .portrait.low { animation: pulse-red 0.6s infinite; }
+  .portrait.attack { animation: attack-lean 0.3s; }
+  .portrait.hit { animation: hit-shake 0.4s; }
+  .portrait.taunt { animation: taunt-pulse 0.5s; }
+
+  @keyframes pulse-red { 0%,100% { filter: brightness(1) drop-shadow(0 0 8px #ff0000); } 50% { filter: brightness(1.3) drop-shadow(0 0 20px #ff3333); } }
+  @keyframes attack-lean { 0% { transform: scale(1); } 50% { transform: scale(1.08) translateX(15px); } 100% { transform: scale(1); } }
+  @keyframes hit-shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-12px); } 75% { transform: translateX(12px); } }
+  @keyframes taunt-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+  .bar-container { width: 220px; margin: 6px auto; }
+  .bar-label { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px; }
+  .bar { height: 22px; background: #222; border-radius: 11px; overflow: hidden; position: relative; box-shadow: inset 0 0 8px #000; }
+  .bar-fill { height: 100%; transition: width 0.25s ease-out; position: relative; }
+  .momentum { background: linear-gradient(90deg, #f39c12, #e67e22); box-shadow: 0 0 12px #f39c12; }
+  .stamina { background: linear-gradient(90deg, #27ae60, #2ecc71); box-shadow: 0 0 12px #27ae60; }
+  .crowd { background: linear-gradient(90deg, #3498db, #5dade2); box-shadow: 0 0 12px #3498db; }
+  .bar-fill.flash { animation: bar-flash 0.4s; }
+  .bar-fill.shake { animation: bar-shake 0.3s; }
+  @keyframes bar-flash { 0%,100% { filter: brightness(1); } 50% { filter: brightness(2.2); } }
+  @keyframes bar-shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+  .log { background: #111; padding: 12px; height: 140px; overflow-y: auto; border-radius: 6px; font-size: 14px; border: 1px solid #333; }
+  .log p { margin-bottom: 4px; }
+  .vs { font-size: 48px; font-weight: bold; color: #ff4444; text-shadow: 0 0 20px #ff0000; }
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="title" class="screen active" style="justify-content:center; align-items:center; text-align:center;">
+    <h1 style="font-size:64px; margin-bottom:20px;">INDIE HEAT</h1>
+    <p style="font-size:20px; max-width:600px; margin-bottom:30px;">Backstage politics. Petty drama. Matches that actually mean something.</p>
+    <button onclick="startGame()" style="font-size:22px; padding:18px 40px;">Start as Wrestler</button>
+  </div>
+
+  <div id="backstage" class="screen">
+    <div class="stats">
+      <span>Money: $<span id="money">40</span></span>
+      <span>Rep: <span id="rep">50</span></span>
+      <span>Promoter Heat: <span id="promoterHeat">0</span></span>
+      <span>Own Fed Interest: <span id="ownFed">0</span></span>
+    </div>
+    <img src="assets/locker.jpg" class="bg" alt="Locker" onerror="this.style.display='none'">
+    <div class="dialogue" id="dialogue"></div>
+    <div class="choices" id="choices"></div>
+  </div>
+
+  <div id="match" class="screen">
+    <div class="match-area">
+      <div class="fighter">
+        <div class="portrait-wrap">
+          <img id="playerPortrait" class="portrait" src="assets/player_neutral.jpg">
+        </div>
+        <h3>YOU</h3>
+        <div class="bar-container">
+          <div class="bar-label">Momentum</div>
+          <div class="bar"><div id="pMom" class="bar-fill momentum" style="width:50%"></div></div>
+        </div>
+        <div class="bar-container">
+          <div class="bar-label">Stamina</div>
+          <div class="bar"><div id="pStam" class="bar-fill stamina" style="width:100%"></div></div>
+        </div>
+      </div>
+      <div class="vs">VS</div>
+      <div class="fighter">
+        <div class="portrait-wrap">
+          <img id="oppPortrait" class="portrait" src="assets/opp_neutral.jpg">
+        </div>
+        <h3 id="oppName">BLONDE</h3>
+        <div class="bar-container">
+          <div class="bar-label">Momentum</div>
+          <div class="bar"><div id="oMom" class="bar-fill momentum" style="width:50%"></div></div>
+        </div>
+        <div class="bar-container">
+          <div class="bar-label">Stamina</div>
+          <div class="bar"><div id="oStam" class="bar-fill stamina" style="width:100%"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="bar-container" style="width:60%; margin:10px auto;">
+      <div class="bar-label" style="text-align:center;">CROWD HEAT</div>
+      <div class="bar"><div id="crowd" class="bar-fill crowd" style="width:40%"></div></div>
+    </div>
+    <div class="log" id="matchLog"></div>
+    <div class="choices" id="matchChoices" style="margin-top:10px;"></div>
+  </div>
+
+  <div id="after" class="screen">
+    <h2>After the Show</h2>
+    <div id="afterText" class="dialogue"></div>
+    <div class="choices" id="afterChoices"></div>
+  </div>
+</div>
+
+<script>
+const portraits = {
+  player: {
+    neutral: "assets/player_neutral.jpg",
+    happy: "assets/player_happy.jpg",
+    angry: "assets/player_angry.jpg",
+    sad: "assets/player_sad.jpg",
+    taunt: "assets/player_taunt.jpg"
+  },
+  opp: {
+    neutral: "assets/opp_neutral.jpg",
+    angry: "assets/opp_angry.jpg",
+    taunt: "assets/opp_taunt.jpg"
+  }
+};
+
+let state = { money: 40, rep: 50, promoterHeat: 0, ownFed: 0, scene: 0, relationships: { blonde: 40 } };
+
+const scenes = [
+  {
+    text: "Promoter pulls you aside. 'Main event spot is open. Mow my lawn this week and it's yours. Otherwise you're opening again.'",
+    choices: [
+      { text: "Fine. I'll do it.", effect: () => { state.promoterHeat += 20; state.rep -= 5; state.money += 25; } },
+      { text: "Extra $40 or no deal.", effect: () => { state.promoterHeat += 8; state.money += 40; } },
+      { text: "Book me properly or don't book me.", effect: () => { state.promoterHeat -= 18; state.rep += 8; } }
+    ]
+  },
+  {
+    text: "Blonde heel in the locker room: 'I'm not taking that finish. Crowd's turning on me and I don't want to be the one who loses. Change it or I sandbag.'",
+    choices: [
+      { text: "Stick to the finish. You're the heel.", effect: () => { state.relationships.blonde -= 30; } },
+      { text: "Double count-out then.", effect: () => { state.relationships.blonde += 12; state.rep -= 6; } },
+      { text: "You win this one, I get the next.", effect: () => { state.relationships.blonde += 5; } }
+    ]
+  }
+];
+
+function startGame() { show('backstage'); nextScene(); }
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  updateStats();
+}
+function updateStats() {
+  document.getElementById('money').textContent = state.money;
+  document.getElementById('rep').textContent = state.rep;
+  document.getElementById('promoterHeat').textContent = state.promoterHeat;
+  document.getElementById('ownFed').textContent = state.ownFed;
+}
+function nextScene() {
+  if (state.scene >= scenes.length) { startMatch(); return; }
+  const s = scenes[state.scene];
+  document.getElementById('dialogue').textContent = s.text;
+  const c = document.getElementById('choices');
+  c.innerHTML = '';
+  s.choices.forEach(ch => {
+    const b = document.createElement('button');
+    b.textContent = ch.text;
+    b.onclick = () => { ch.effect(); state.scene++; nextScene(); };
+    c.appendChild(b);
+  });
+}
+
+let match;
+function startMatch() {
+  show('match');
+  match = { pMom:50, oMom:50, pStam:100, oStam:100, crowd:40, turn:0, refused: state.relationships.blonde < 25, log:[] };
+  setPortrait('player', 'neutral');
+  setPortrait('opp', 'neutral');
+  addLog("Bell rings. Crowd is quiet.");
+  if (match.refused) addLog("Opponent looks like he doesn't want to be here.");
+  updateBars();
+  playerTurn();
+}
+function setPortrait(who, expr) {
+  const img = document.getElementById(who === 'player' ? 'playerPortrait' : 'oppPortrait');
+  const set = portraits[who];
+  img.src = set[expr] || set.neutral;
+  img.className = 'portrait';
+}
+function animatePortrait(who, type) {
+  const img = document.getElementById(who === 'player' ? 'playerPortrait' : 'oppPortrait');
+  img.classList.add(type);
+  setTimeout(() => img.classList.remove(type), 500);
+}
+function flashBar(id) {
+  const el = document.getElementById(id);
+  el.classList.add('flash', 'shake');
+  setTimeout(() => el.classList.remove('flash', 'shake'), 400);
+}
+function updateBars() {
+  document.getElementById('pMom').style.width = match.pMom + '%';
+  document.getElementById('oMom').style.width = match.oMom + '%';
+  document.getElementById('pStam').style.width = match.pStam + '%';
+  document.getElementById('oStam').style.width = match.oStam + '%';
+  document.getElementById('crowd').style.width = match.crowd + '%';
+  const pImg = document.getElementById('playerPortrait');
+  pImg.classList.toggle('damaged', match.pStam < 40);
+  pImg.classList.toggle('low', match.pStam < 25);
+  const oImg = document.getElementById('oppPortrait');
+  oImg.classList.toggle('damaged', match.oStam < 40);
+}
+function addLog(msg) {
+  match.log.push(msg);
+  const log = document.getElementById('matchLog');
+  log.innerHTML = match.log.map(m => `<p>${m}</p>`).join('');
+  log.scrollTop = log.scrollHeight;
+}
+
+const moves = [
+  { name: "Strike Exchange", cost:12, mom:10, crowd:6, risk:0.15, expr:"angry" },
+  { name: "Big Slam", cost:22, mom:18, crowd:12, risk:0.28, expr:"angry" },
+  { name: "High Spot", cost:28, mom:14, crowd:22, risk:0.4, expr:"taunt" },
+  { name: "Technical Work", cost:8, mom:7, crowd:3, risk:0.08, expr:"neutral" },
+  { name: "Call the Finish", cost:18, mom:25, crowd:18, risk:0.45, finish:true, expr:"taunt" }
+];
+
+function playerTurn() {
+  if (match.pStam <= 0 || match.turn > 9) { endMatch(); return; }
+  const c = document.getElementById('matchChoices');
+  c.innerHTML = '<p style="margin-bottom:6px;font-size:14px;">Call your spot:</p>';
+  moves.forEach(m => {
+    const b = document.createElement('button');
+    b.textContent = `${m.name}  (−${m.cost} stam)`;
+    b.disabled = match.pStam < m.cost;
+    b.onclick = () => doMove(m, true);
+    c.appendChild(b);
+  });
+}
+function doMove(move, isPlayer) {
+  const who = isPlayer ? 'player' : 'opp';
+  setPortrait(who, move.expr || 'neutral');
+  animatePortrait(who, 'attack');
+  let success = Math.random() > (move.risk + (isPlayer && match.refused && move.finish ? 0.25 : 0));
+  if (!success && move.finish && match.refused) {
+    addLog("You call the finish — he refuses to take it. Ugly botch.");
+    setPortrait('opp', 'angry');
+    animatePortrait('player', 'hit');
+    match.crowd = Math.max(5, match.crowd - 18);
+    match.pMom -= 12;
+    flashBar('crowd');
+  } else if (!success) {
+    addLog((isPlayer ? "You" : "Opponent") + " botch the " + move.name.toLowerCase() + ".");
+    animatePortrait(who, 'hit');
+    setPortrait(who, 'sad');
+    if (isPlayer) match.pMom -= 6; else match.oMom -= 6;
+    match.crowd = Math.max(5, match.crowd - 6);
+  } else {
+    addLog((isPlayer ? "You" : "Opponent") + " hit a clean " + move.name.toLowerCase() + ".");
+    if (isPlayer) {
+      match.pMom = Math.min(100, match.pMom + move.mom);
+      match.pStam -= move.cost;
+      match.crowd = Math.min(100, match.crowd + move.crowd);
+      flashBar('pMom');
+      if (move.crowd > 15) flashBar('crowd');
+    } else {
+      match.oMom = Math.min(100, match.oMom + move.mom);
+      match.oStam -= move.cost;
+      match.crowd = Math.min(100, match.crowd + move.crowd * 0.6);
+      flashBar('oMom');
+    }
+  }
+  updateBars();
+  match.turn++;
+  document.getElementById('matchChoices').innerHTML = '';
+  if (move.finish || match.turn > 8) setTimeout(endMatch, 700);
+  else setTimeout(() => isPlayer ? opponentTurn() : playerTurn(), 900);
+}
+function opponentTurn() {
+  const avail = moves.filter(m => match.oStam >= m.cost && !m.finish);
+  const move = avail[Math.floor(Math.random()*avail.length)] || moves[0];
+  doMove(move, false);
+}
+function endMatch() {
+  document.getElementById('matchChoices').innerHTML = '';
+  const won = match.pMom > match.oMom + 8;
+  const clean = !match.refused || match.crowd > 55;
+  let msg = won ? "You get the win." : "Opponent takes the win.";
+  if (!clean) msg += " Finish was messy.";
+  const pay = 20 + Math.floor(match.crowd / 8);
+  state.money += pay;
+  state.rep += won ? 10 : -4;
+  if (match.crowd > 75) state.rep += 6;
+  setPortrait('player', won ? 'happy' : 'sad');
+  setPortrait('opp', won ? 'angry' : 'taunt');
+  addLog(msg + ` You make $${pay}.`);
+  const c = document.getElementById('matchChoices');
+  c.innerHTML = `<button onclick="afterShow()">Back to the locker room</button>`;
+}
+function afterShow() {
+  show('after');
+  let t = "Locker room. ";
+  if (state.relationships.blonde < 25) t += "Blonde is telling everyone you're impossible to work with. ";
+  if (state.promoterHeat > 10) t += "Promoter nods at you on the way out. ";
+  t += "A couple of the boys are muttering about how sick they are of the same promoters.";
+  document.getElementById('afterText').textContent = t;
+  const c = document.getElementById('afterChoices');
+  c.innerHTML = '';
+  [
+    { text: "Start floating the idea of your own show.", e: () => state.ownFed += 20 },
+    { text: "Keep grinding. Take the next booking.", e: () => state.money += 15 },
+    { text: "Talk to the veteran about it.", e: () => state.ownFed += 10 }
+  ].forEach(ch => {
+    const b = document.createElement('button');
+    b.textContent = ch.text;
+    b.onclick = () => {
+      ch.e();
+      document.getElementById('afterText').textContent += ` (Own Fed interest now ${state.ownFed})`;
+      c.innerHTML = '<p style="margin-top:16px;">Slice complete. More scenes, deeper roster, and full career path coming.</p><button onclick="location.reload()">Play again</button>';
+    };
+    c.appendChild(b);
+  });
+}
+</script>
+</body>
+</html>
