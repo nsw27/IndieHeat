@@ -2,150 +2,1267 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Indie Heat</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&family=Inter:wght@400;500;600&display=swap');
+  :root {
+    --red: #ff2a2a; --red-d: #8a1010; --ink: #f1ece6; --dim: #b9b0a8; --panel: rgba(12,10,12,0.82);
+    --line: rgba(255,255,255,0.09); --gold: #ffcc44; --green: #5fe08a; --cyan: #5fd4ff; --rim: #ff3b3b;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Inter', system-ui, sans-serif; background: #080808; color: #eee; background-image: radial-gradient(circle at 15% 10%, #1a0808 0%, transparent 40%), radial-gradient(circle at 85% 90%, #080818 0%, transparent 35%); min-height: 100vh; }
-  #game { max-width: 1080px; margin: 0 auto; padding: 20px 16px; }
+  html, body { height: 100%; }
+  body { font-family: 'Inter', system-ui, 'Segoe UI', sans-serif; background: #050405; color: var(--ink); min-height: 100vh; overflow-x: hidden; }
+
+  /* ---------- Scene background layers ---------- */
+  #bgWrap { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #050405; }
+  .bg { position: absolute; inset: -2%; opacity: 0; transition: opacity 1.4s ease; transform: scale(1.03); }
+  .bg.on { opacity: 1; animation: drift 38s ease-in-out infinite alternate; }
+  .bg svg { width: 100%; height: 100%; display: block; }
+  @keyframes drift { from { transform: scale(1.03) translate(0,0); } to { transform: scale(1.08) translate(-1.2%, -0.8%); } }
+  #grade { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% 38%, rgba(0,0,0,0) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0.9) 100%),
+      linear-gradient(180deg, rgba(5,4,8,0.55) 0%, rgba(5,4,8,0.15) 30%, rgba(5,4,8,0.55) 70%, rgba(5,4,8,0.95) 100%); }
+  #haze { position: fixed; inset: -20%; z-index: 1; pointer-events: none; opacity: 0.22; mix-blend-mode: screen;
+    background: radial-gradient(ellipse at 30% 20%, rgba(255,60,40,0.35), transparent 45%), radial-gradient(ellipse at 75% 70%, rgba(60,90,255,0.25), transparent 50%);
+    animation: haze 22s ease-in-out infinite alternate; }
+  @keyframes haze { from { transform: translate(0,0) rotate(0deg); } to { transform: translate(4%, -3%) rotate(4deg); } }
+  #grain { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0.09; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  #game { position: relative; z-index: 3; max-width: 1180px; margin: 0 auto; padding: 18px 18px 28px; min-height: 100vh; }
   .screen { display: none; }
-  .screen.active { display: block; }
-  h1 { font-family: 'Oswald', sans-serif; font-size: 64px; color: #ff2a2a; text-shadow: 0 0 20px rgba(255,40,40,0.5); text-align: center; }
-  .vn { display: flex; gap: 28px; }
-  .left { flex: 0 0 240px; }
-  .portrait { width: 100%; border-radius: 8px; border: 3px solid #ff2a2a; box-shadow: 0 0 16px rgba(255,40,40,0.35); }
-  .bars { background: rgba(0,0,0,0.7); padding: 14px; border-radius: 8px; margin-top: 14px; border: 1px solid #222; }
-  .bar-row { margin: 10px 0; }
-  .bar-label { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7; display: flex; justify-content: space-between; margin-bottom: 4px; }
-  .bar { height: 10px; background: #151515; border-radius: 5px; overflow: hidden; }
-  .fill { height: 100%; transition: width 0.4s; }
-  .money { background: linear-gradient(90deg, #2a9d4a, #66ee88); }
-  .body { background: linear-gradient(90deg, #cc2222, #ff5555); }
-  .rep { background: linear-gradient(90deg, #cc8800, #ffcc44); }
-  .right { flex: 1; }
-  .speaker { font-family: 'Oswald', sans-serif; color: #ff4444; font-size: 22px; margin-bottom: 8px; }
-  .dialogue { background: rgba(10,10,10,0.94); border-left: 5px solid #ff2a2a; padding: 22px; border-radius: 8px; min-height: 140px; font-size: 17.5px; line-height: 1.65; }
-  .choices { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
-  button { background: linear-gradient(180deg, #9a2020, #5a0808); color: #fff; border: none; padding: 14px 16px; border-radius: 6px; cursor: pointer; font-size: 15.5px; text-align: left; font-family: inherit; }
-  button:hover { background: linear-gradient(180deg, #c03030, #7a1010); }
-  select { background: #1a1a1a; color: #eee; border: 1px solid #555; padding: 14px 16px; border-radius: 6px; font-size: 15.5px; font-family: inherit; width: 100%; }
-  select option { background: #1a1a1a; color: #eee; }
-  .top-stats { display: flex; gap: 18px; background: rgba(0,0,0,0.6); padding: 12px 16px; border-radius: 8px; margin-bottom: 14px; }
-  .top-stats b { color: #ff5555; }
-  .title { text-align: center; padding-top: 50px; }
-  input { background: #151515; border: 1px solid #555; color: #eee; padding: 13px; font-size: 17px; width: 240px; border-radius: 6px; text-align: center; }
-  .loc { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.5; margin-bottom: 6px; }
+  .screen.active { display: block; animation: fadeUp 0.6s ease both; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- Title / name ---------- */
+  .title { text-align: center; padding-top: 12vh; }
+  .logo { font-family: 'Oswald', sans-serif; font-weight: 700; font-size: clamp(56px, 11vw, 118px); letter-spacing: 6px; line-height: 0.95;
+    color: #fff; text-shadow: 0 0 6px #ff5a5a, 0 0 22px rgba(255,40,40,0.85), 0 0 60px rgba(255,30,30,0.55), 0 6px 0 #5a0606;
+    animation: neon 4.5s ease-in-out infinite; }
+  @keyframes neon { 0%,100% { opacity: 1; } 46% { opacity: 1; } 47% { opacity: 0.72; } 48% { opacity: 1; } 70% { opacity: 0.93; } }
+  .tag { font-family: 'Oswald', sans-serif; letter-spacing: 5px; text-transform: uppercase; color: #ffb3a8; opacity: 0.85; margin: 16px 0 6px; font-size: 15px; }
+  .sub { color: var(--dim); max-width: 560px; margin: 10px auto 34px; line-height: 1.7; font-size: 15.5px; }
+  .namecard { display: inline-block; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 30px 38px; box-shadow: 0 30px 80px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.06); }
+  .namecard h2 { font-family: 'Oswald', sans-serif; color: var(--red); letter-spacing: 3px; font-size: 30px; text-transform: uppercase; }
+  .namecard p { color: var(--dim); font-size: 14.5px; margin: 8px 0 18px; max-width: 380px; line-height: 1.6; }
+  input[type=text] { background: #120f11; border: 1px solid #5a4a4a; color: #fff; padding: 13px; font-size: 19px; width: 280px; border-radius: 8px; text-align: center; font-family: 'Oswald', sans-serif; letter-spacing: 2px; outline: none; box-shadow: inset 0 2px 8px rgba(0,0,0,0.6); }
+  input[type=text]:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(255,42,42,0.25), inset 0 2px 8px rgba(0,0,0,0.6); }
+  .version { margin-top: 40px; font-size: 11.5px; letter-spacing: 2px; text-transform: uppercase; color: #8d8580; }
+
+  /* ---------- Buttons ---------- */
+  button { background: linear-gradient(180deg, #b52222, #6a0b0b); color: #fff; border: 1px solid rgba(255,120,120,0.35); padding: 14px 22px; border-radius: 8px; cursor: pointer;
+    font-size: 15.5px; font-family: 'Oswald', sans-serif; letter-spacing: 1.5px; text-transform: uppercase; text-align: center;
+    box-shadow: 0 8px 22px rgba(150,10,10,0.35), inset 0 1px 0 rgba(255,255,255,0.18); transition: transform 0.15s, box-shadow 0.15s, filter 0.15s; }
+  button:hover, button:focus-visible { transform: translateY(-2px); filter: brightness(1.15); box-shadow: 0 12px 28px rgba(255,40,40,0.4), inset 0 1px 0 rgba(255,255,255,0.25); outline: none; }
+  button:disabled { filter: grayscale(0.8) brightness(0.6); cursor: not-allowed; transform: none; box-shadow: none; }
+  button.ghost { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.18); box-shadow: none; }
+
+  /* ---------- HUD + timeline ---------- */
+  .hud { display: flex; align-items: center; gap: 20px; background: linear-gradient(180deg, rgba(14,11,13,0.9), rgba(10,8,10,0.75)); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; margin-bottom: 16px; box-shadow: 0 14px 40px rgba(0,0,0,0.55); backdrop-filter: blur(6px); }
+  .hud .who { flex: 0 0 auto; }
+  .hud .who .g { font-family: 'Oswald', sans-serif; font-size: 22px; letter-spacing: 2px; color: #fff; text-shadow: 0 0 12px rgba(255,40,40,0.6); text-transform: uppercase; }
+  .hud .who .chap { font-size: 11.5px; letter-spacing: 1.6px; text-transform: uppercase; color: #ffb3a8; margin-top: 2px; }
+  .timeline { flex: 1; display: flex; align-items: flex-start; position: relative; padding-top: 2px; }
+  .tl-step { flex: 1; text-align: center; position: relative; }
+  .tl-step::before { content: ''; position: absolute; top: 8px; left: -50%; width: 100%; height: 3px; background: #2a2427; z-index: 0; }
+  .tl-step:first-child::before { display: none; }
+  .tl-step.done::before, .tl-step.now::before { background: linear-gradient(90deg, #8a1010, #ff3b3b); box-shadow: 0 0 8px rgba(255,40,40,0.6); }
+  .tl-dot { width: 19px; height: 19px; border-radius: 50%; margin: 0 auto; position: relative; z-index: 1; background: #1b1719; border: 2px solid #4a4044; transition: all 0.4s; }
+  .tl-step.done .tl-dot { background: #8a1010; border-color: #ff5a5a; }
+  .tl-step.now .tl-dot { background: #ff2a2a; border-color: #fff; box-shadow: 0 0 0 4px rgba(255,42,42,0.25), 0 0 18px #ff2a2a; animation: pulse 1.8s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(255,42,42,0.08), 0 0 26px #ff2a2a; } }
+  .tl-name { font-size: 10.5px; letter-spacing: 1.1px; text-transform: uppercase; margin-top: 6px; color: #7d7377; white-space: nowrap; }
+  .tl-step.done .tl-name { color: #c9a9a3; }
+  .tl-step.now .tl-name { color: #fff; font-weight: 600; }
+  .chapbar { height: 3px; background: #221d20; border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .chapbar div { height: 100%; width: 0; background: linear-gradient(90deg, #ff2a2a, #ffcc44); transition: width 0.6s; }
+
+  /* ---------- Main VN layout ---------- */
+  .vn { display: flex; gap: 22px; align-items: flex-start; }
+  .left { flex: 0 0 300px; }
+  .right { flex: 1; min-width: 0; }
+
+  .portrait-card { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 3 / 3.7; background: #0d0a0c;
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.8), 0 0 34px var(--rimGlow, rgba(255,40,40,0.35)), 0 30px 60px rgba(0,0,0,0.7); transition: box-shadow 0.6s; }
+  .portrait-card .pbg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 35%, var(--rimSoft, rgba(255,40,40,0.28)), transparent 65%), linear-gradient(180deg, #1a1316, #070506); transition: background 0.6s; }
+  .portrait-card .beam { position: absolute; top: -30%; left: 20%; width: 60%; height: 120%; background: linear-gradient(180deg, rgba(255,255,255,0.13), transparent 70%); transform: skewX(-12deg); filter: blur(6px); opacity: 0.6; }
+  #portSvg { position: absolute; inset: 0; animation: breathe 5s ease-in-out infinite; transform-origin: 50% 100%; }
+  #portSvg svg { width: 100%; height: 100%; display: block; }
+  @keyframes breathe { 50% { transform: scale(1.012) translateY(-1px); } }
+  #portSvg.swap { animation: swapIn 0.5s ease both; }
+  @keyframes swapIn { 0% { opacity: 0; transform: translateX(-14px) scale(1.02); filter: brightness(2); } 100% { opacity: 1; transform: none; filter: none; } }
+  .portrait-card .shade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,0.88) 100%), radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(0,0,0,0.55) 100%); pointer-events: none; }
+  .portrait-card .plate { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 14px; }
+  .plate .pn { font-family: 'Oswald', sans-serif; font-size: 25px; letter-spacing: 2px; text-transform: uppercase; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.9), 0 0 14px var(--rimGlow, rgba(255,40,40,0.6)); }
+  .plate .pr { font-size: 11.5px; letter-spacing: 1.6px; text-transform: uppercase; color: #e6c9c3; opacity: 0.9; }
+  .portrait-card .mood { position: absolute; top: 12px; right: 12px; font-size: 10.5px; letter-spacing: 1.4px; text-transform: uppercase; padding: 4px 9px; border-radius: 20px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.15); color: #f2e4df; }
+
+  .bars { background: linear-gradient(180deg, rgba(16,12,14,0.92), rgba(9,7,9,0.88)); padding: 14px 16px 10px; border-radius: 12px; margin-top: 14px; border: 1px solid var(--line); box-shadow: 0 16px 40px rgba(0,0,0,0.55); }
+  .bars h3 { font-family: 'Oswald', sans-serif; font-weight: 500; font-size: 12.5px; letter-spacing: 2.4px; text-transform: uppercase; color: #a8999a; margin-bottom: 4px; }
+  .bar-row { margin: 11px 0 12px; position: relative; }
+  .bar-label { font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; color: #e9e0dc; }
+  .bar-label .val { font-family: 'Oswald', sans-serif; font-size: 17px; letter-spacing: 1px; color: #fff; transition: color 0.3s; }
+  .bar-label .val.neg { color: #ff6b6b; }
+  .bar-label .hint { font-size: 10.5px; letter-spacing: 1px; color: #9a8f8c; text-transform: none; margin-left: 6px; }
+  .bar { height: 12px; background: #141012; border-radius: 7px; overflow: hidden; position: relative; box-shadow: inset 0 2px 5px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.05); }
+  .ghost, .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; }
+  .ghost { background: rgba(255,255,255,0.55); transition: width 0.9s cubic-bezier(.2,.8,.2,1) 0.45s; }
+  .ghost.loss { background: #ff3b3b; }
+  .fill { transition: width 0.9s cubic-bezier(.2,.8,.2,1); overflow: hidden; }
+  .fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.35) 50%, transparent 70%); background-size: 220% 100%; animation: shimmer 3.2s linear infinite; }
+  @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+  .money { background: linear-gradient(90deg, #1d7a3c, #5fe08a); box-shadow: 0 0 10px rgba(95,224,138,0.6); }
+  .body  { background: linear-gradient(90deg, #a01818, #ff5a5a); box-shadow: 0 0 10px rgba(255,90,90,0.6); }
+  .rep   { background: linear-gradient(90deg, #a86a00, #ffcc44); box-shadow: 0 0 10px rgba(255,204,68,0.6); }
+  .own   { background: linear-gradient(90deg, #1f5f9a, #5fd4ff); box-shadow: 0 0 10px rgba(95,212,255,0.6); }
+  .delta { position: absolute; right: 64px; top: -4px; font-family: 'Oswald', sans-serif; font-size: 16px; font-weight: 700; pointer-events: none; animation: floatUp 1.8s ease-out forwards; text-shadow: 0 0 8px currentColor; }
+  .delta.up { color: #7dffa6; } .delta.down { color: #ff6b6b; }
+  @keyframes floatUp { 0% { opacity: 0; transform: translateY(8px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
+  .bar-row.hit .bar { animation: barHit 0.6s; }
+  @keyframes barHit { 30% { box-shadow: inset 0 2px 5px rgba(0,0,0,0.85), 0 0 14px rgba(255,255,255,0.5); } }
+
+  /* ---------- Scene header / dialogue ---------- */
+  .scenecard { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px; padding: 0 4px; }
+  .loc { font-family: 'Oswald', sans-serif; font-size: 30px; letter-spacing: 2px; text-transform: uppercase; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,0.9), 0 0 24px rgba(255,40,40,0.35); line-height: 1.05; }
+  .place { font-size: 12.5px; letter-spacing: 1.8px; text-transform: uppercase; color: #ffb3a8; margin-top: 4px; text-shadow: 0 1px 8px rgba(0,0,0,0.9); }
+  .beat { font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase; color: #9a8f8c; white-space: nowrap; }
+
+  .dbox { position: relative; background: linear-gradient(180deg, rgba(18,13,15,0.93), rgba(9,7,9,0.95)); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 30px 30px 26px; min-height: 210px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.05), inset 4px 0 0 var(--accent, #ff2a2a); cursor: pointer; backdrop-filter: blur(4px); }
+  .speaker { position: absolute; top: -15px; left: 22px; font-family: 'Oswald', sans-serif; font-size: 17px; letter-spacing: 2px; text-transform: uppercase; color: #fff; padding: 4px 16px; border-radius: 6px;
+    background: linear-gradient(180deg, var(--accent, #ff2a2a), var(--accentD, #7a0c0c)); box-shadow: 0 6px 18px rgba(0,0,0,0.6), 0 0 16px var(--accentGlow, rgba(255,40,40,0.45)); }
+  .speaker.narr { background: rgba(30,26,28,0.95); color: #d8ccc6; box-shadow: 0 6px 18px rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.12); }
+  .dialogue { font-size: 18.5px; line-height: 1.75; color: #f3ede8; min-height: 96px; }
+  .dialogue.narr { font-style: italic; color: #d9d0ca; }
+  .dialogue.res { color: #fff; }
+  .caret { display: inline-block; width: 9px; height: 19px; background: #ff5a5a; margin-left: 3px; vertical-align: -3px; animation: blink 0.8s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .next-ind { position: absolute; right: 22px; bottom: 12px; color: #ff6b6b; font-size: 14px; animation: bob 1.1s ease-in-out infinite; opacity: 0; transition: opacity 0.3s; }
+  .next-ind.show { opacity: 1; }
+  @keyframes bob { 50% { transform: translateY(4px); } }
+  .skiphint { position: absolute; right: 22px; top: 10px; font-size: 10.5px; letter-spacing: 1.3px; text-transform: uppercase; color: #8a807c; opacity: 0; transition: opacity 0.3s; }
+  .skiphint.show { opacity: 1; }
+
+  .choices { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+  .choices .row { display: flex; gap: 12px; justify-content: flex-end; }
+  .prompt-label { font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #ffb3a8; }
+
+  /* Dropdown: explicit colours everywhere so the native list (Windows Chrome included) stays readable */
+  select { width: 100%; appearance: none; -webkit-appearance: none; background-color: #1a1416; color: #ffffff; border: 1px solid #7a3a3a; padding: 15px 46px 15px 16px; border-radius: 8px;
+    font-size: 16px; font-family: 'Inter', system-ui, 'Segoe UI', sans-serif; cursor: pointer; text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath fill='%23ff5a5a' d='M0 0l7 9 7-9z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 16px center; box-shadow: 0 10px 26px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05); color-scheme: dark; }
+  select:focus { outline: none; border-color: #ff5a5a; box-shadow: 0 0 0 3px rgba(255,42,42,0.25); }
+  select option { background-color: #1a1416; color: #ffffff; font-size: 15px; padding: 8px; }
+  select option:disabled { color: #b9aeaa; background-color: #1a1416; }
+  select option:checked { background-color: #6a0b0b; color: #ffffff; }
+
+  .preview { background: rgba(14,11,13,0.92); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 14px 16px; line-height: 1.65; font-size: 15.5px; color: #e9e1dc; min-height: 64px; }
+  .preview .pt { font-family: 'Oswald', sans-serif; letter-spacing: 1px; font-size: 17px; color: #fff; margin-bottom: 4px; }
+  .preview.empty { color: #a59a96; font-style: italic; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .chip { font-size: 12.5px; letter-spacing: 0.5px; padding: 4px 10px; border-radius: 20px; border: 1px solid; font-weight: 600; }
+  .chip.up { color: #8dffb1; border-color: rgba(95,224,138,0.5); background: rgba(95,224,138,0.08); }
+  .chip.down { color: #ff8a8a; border-color: rgba(255,90,90,0.5); background: rgba(255,90,90,0.08); }
+  .chip.flat { color: #cfc5c0; border-color: rgba(255,255,255,0.2); }
+  .optlist { list-style: none; display: flex; flex-direction: column; gap: 6px; background: rgba(10,8,10,0.88); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px 16px; }
+  .optlist::before { content: 'All options at a glance'; display: block; font-family: 'Oswald', sans-serif; font-size: 11.5px; letter-spacing: 1.8px; text-transform: uppercase; color: #a8999a; margin-bottom: 2px; }
+  .optlist li { font-size: 13.5px; color: #cdbfba; line-height: 1.5; padding-left: 14px; position: relative; }
+  .optlist li::before { content: ''; position: absolute; left: 0; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: #ff5a5a; }
+  .optlist li b { color: #fff; font-weight: 600; }
+  .optlist li.sel { color: #fff; }
+
+  .result-head { font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #ffb3a8; margin-bottom: 8px; }
+
+  /* ---------- Chapter card overlay ---------- */
+  .chapter { text-align: center; padding: 8vh 10px 4vh; }
+  .chapter .num { font-family: 'Oswald', sans-serif; letter-spacing: 8px; text-transform: uppercase; color: #ffb3a8; font-size: 15px; }
+  .chapter .ct { font-family: 'Oswald', sans-serif; font-weight: 700; font-size: clamp(44px, 8vw, 86px); letter-spacing: 4px; text-transform: uppercase; color: #fff; margin: 8px 0 4px;
+    text-shadow: 0 0 18px rgba(255,40,40,0.7), 0 0 50px rgba(255,30,30,0.4), 0 5px 0 #4a0505; animation: chapIn 1.1s ease both; }
+  @keyframes chapIn { from { opacity: 0; letter-spacing: 18px; filter: blur(6px); } to { opacity: 1; letter-spacing: 4px; filter: none; } }
+  .chapter .cs { color: #e2d6d0; max-width: 620px; margin: 12px auto 8px; font-size: 17px; line-height: 1.7; font-style: italic; }
+  .chapter .goal { display: inline-block; margin: 14px auto 28px; font-size: 13px; letter-spacing: 1.4px; text-transform: uppercase; color: #cdbfba; border: 1px solid rgba(255,255,255,0.15); padding: 8px 14px; border-radius: 30px; background: rgba(0,0,0,0.45); }
+
+  /* ---------- End screen ---------- */
+  .endwrap { max-width: 860px; margin: 0 auto; }
+  .endcard { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 32px 34px; box-shadow: 0 30px 80px rgba(0,0,0,0.75); }
+  .endcard .et { font-family: 'Oswald', sans-serif; font-size: clamp(36px, 6vw, 58px); letter-spacing: 3px; text-transform: uppercase; color: #fff; text-shadow: 0 0 20px rgba(255,40,40,0.6); line-height: 1.05; }
+  .endcard .ek { font-family: 'Oswald', sans-serif; letter-spacing: 4px; text-transform: uppercase; color: #ffb3a8; font-size: 13px; margin-bottom: 6px; }
+  .endcard .etext { white-space: pre-line; margin: 16px 0 22px; font-size: 17.5px; line-height: 1.75; color: #ece4df; min-height: 120px; }
+  .endstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+  .endstats div { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px; text-align: center; }
+  .endstats b { display: block; font-family: 'Oswald', sans-serif; font-size: 28px; color: #fff; }
+  .endstats span { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: #a8999a; }
+  .log h4 { font-family: 'Oswald', sans-serif; letter-spacing: 2px; text-transform: uppercase; font-size: 14px; color: #ffb3a8; margin: 6px 0 10px; }
+  .log ol { padding-left: 20px; columns: 2; column-gap: 28px; }
+  .log li { font-size: 13.5px; line-height: 1.5; color: #d4c9c4; margin-bottom: 6px; break-inside: avoid; }
+  .log li i { color: #8f8480; font-style: normal; font-size: 11.5px; letter-spacing: 1px; text-transform: uppercase; }
+
+  @media (max-width: 880px) {
+    .vn { flex-direction: column; }
+    .left { flex: none; width: 100%; display: grid; grid-template-columns: 180px 1fr; gap: 14px; align-items: start; }
+    .bars { margin-top: 0; }
+    .hud { flex-direction: column; align-items: stretch; }
+    .tl-name { display: none; }
+    .tl-step.now .tl-name { display: block; font-size: 10px; }
+    .tl-step:first-child.now .tl-name { text-align: left; }
+    .tl-step:last-child.now .tl-name { text-align: right; }
+    .loc { font-size: 24px; }
+    .dialogue { font-size: 17px; }
+    .dbox { padding: 26px 20px 22px; }
+    .log ol { columns: 1; }
+    .endstats { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; } }
 </style>
 </head>
 <body>
+<div id="bgWrap"><div class="bg" id="bgA"></div><div class="bg" id="bgB"></div></div>
+<div id="haze"></div><div id="grade"></div><div id="grain"></div>
 <div id="game">
   <div id="title" class="screen active title">
-    <h1>INDIE HEAT</h1>
-    <p style="opacity:0.65; margin:8px 0 24px;">Start with training. Build from there.</p>
-    <button onclick="toName()">Start</button>
+    <div class="logo">INDIE HEAT</div>
+    <div class="tag">Start with training. Build from there.</div>
+    <p class="sub">An indie wrestling career, from a flier on a light pole in Penrith to running a show of your own. The matches are the short part. Everything around them is the game.</p>
+    <button id="startBtn" onclick="toName()">Start Career</button>
+    <div class="version">Visual novel build · 8 chapters · Money · Body · Rep · Own-show pull</div>
   </div>
   <div id="name" class="screen title">
-    <h2 style="font-family:Oswald,sans-serif; color:#ff2a2a;">Gimmick</h2>
-    <input id="nameIn" value="Bushido">
-    <br><br>
-    <button onclick="start()">Continue</button>
+    <div class="namecard">
+      <h2>Your Gimmick</h2>
+      <p>Everyone in the locker room calls you by the name on the poster. Most of them will never learn your real one.</p>
+      <input type="text" id="nameIn" value="Bushido" maxlength="22" aria-label="Gimmick name">
+      <br><br>
+      <button id="beginBtn" onclick="start()">Continue</button>
+    </div>
+  </div>
+  <div id="chapter" class="screen">
+    <div class="chapter">
+      <div class="num" id="chNum">Chapter One</div>
+      <div class="ct" id="chTitle">The Flier</div>
+      <div class="cs" id="chSub"></div>
+      <div class="goal" id="chGoal"></div><br>
+      <button id="chBtn" onclick="leaveChapter()">Begin Chapter</button>
+    </div>
   </div>
   <div id="play" class="screen">
-    <div class="top-stats">
-      <div><b id="nm">—</b></div>
-      <div>$<b id="mon">220</b></div>
-      <div>Body <b id="bod">75</b></div>
-      <div>Rep <b id="rp">10</b></div>
+    <div class="hud">
+      <div class="who"><div class="g" id="nm">—</div><div class="chap" id="chapLbl">Chapter 1 of 8</div></div>
+      <div style="flex:1; min-width:0;">
+        <div class="timeline" id="timeline"></div>
+        <div class="chapbar"><div id="chapProg"></div></div>
+      </div>
     </div>
     <div class="vn">
       <div class="left">
-        <img class="portrait" src="imagine_images/4ef7048c-2199-4458-a733-831764893ca8.jpg">
-        <div class="bars">
-          <div class="bar-row"><div class="bar-label"><span>Money</span><span id="monL">220</span></div><div class="bar"><div id="monBar" class="fill money" style="width:73%"></div></div></div>
-          <div class="bar-row"><div class="bar-label"><span>Body</span><span id="bodL">75</span></div><div class="bar"><div id="bodBar" class="fill body" style="width:75%"></div></div></div>
-          <div class="bar-row"><div class="bar-label"><span>Rep</span><span id="rpL">10</span></div><div class="bar"><div id="rpBar" class="fill rep" style="width:10%"></div></div></div>
+        <div class="portrait-card" id="pcard">
+          <div class="pbg"></div><div class="beam"></div>
+          <div id="portSvg"></div>
+          <div class="shade"></div>
+          <div class="mood" id="pmood">Focused</div>
+          <div class="plate"><div class="pn" id="pname">—</div><div class="pr" id="prole">—</div></div>
+        </div>
+        <div class="bars" id="bars">
+          <h3>Career</h3>
+          <div class="bar-row" id="row-mon"><div class="bar-label"><span>Money<span class="hint" id="monH"></span></span><span class="val" id="monL">$220</span></div><div class="bar"><div class="ghost" id="monG"></div><div id="monBar" class="fill money"></div></div></div>
+          <div class="bar-row" id="row-bod"><div class="bar-label"><span>Body<span class="hint" id="bodH"></span></span><span class="val" id="bodL">75</span></div><div class="bar"><div class="ghost" id="bodG"></div><div id="bodBar" class="fill body"></div></div></div>
+          <div class="bar-row" id="row-rp"><div class="bar-label"><span>Rep<span class="hint" id="rpH"></span></span><span class="val" id="rpL">10</span></div><div class="bar"><div class="ghost" id="rpG"></div><div id="rpBar" class="fill rep"></div></div></div>
+          <div class="bar-row" id="row-ow"><div class="bar-label"><span>Own-show pull<span class="hint" id="owH"></span></span><span class="val" id="owL">0</span></div><div class="bar"><div class="ghost" id="owG"></div><div id="owBar" class="fill own"></div></div></div>
         </div>
       </div>
       <div class="right">
-        <div class="loc" id="loc">Training</div>
-        <div class="speaker" id="speaker">—</div>
-        <div class="dialogue" id="dialogue"></div>
+        <div class="scenecard"><div><div class="loc" id="loc">Training</div><div class="place" id="place"></div></div><div class="beat" id="beat"></div></div>
+        <div class="dbox" id="dbox">
+          <div class="speaker" id="speaker">—</div>
+          <div class="skiphint" id="skiphint">Click to skip</div>
+          <div class="dialogue" id="dialogue"></div>
+          <div class="next-ind" id="nextInd">▼</div>
+        </div>
         <div class="choices" id="choices"></div>
+      </div>
+    </div>
+  </div>
+  <div id="end" class="screen">
+    <div class="endwrap">
+      <div class="endcard">
+        <div class="ek" id="endKick">Career Result</div>
+        <div class="et" id="endTitle">—</div>
+        <div class="etext" id="endText"></div>
+        <div class="endstats" id="endStats"></div>
+        <div class="log"><h4>How you got here</h4><ol id="endLog"></ol></div>
+        <div style="text-align:center; margin-top:22px;"><button id="againBtn" onclick="location.reload()">Play Again</button></div>
       </div>
     </div>
   </div>
 </div>
 <script>
-let s = { name:'Bushido', mon:220, bod:75, rp:10, scene:0, step:0 };
-const scenes = [
-  { loc:"First Training", steps: [
-    { sp:'You', txt:"You finally get in a proper ring. It’s expensive. The bumps hurt more than you expected. Most of the guys who’ve been here longer give you a nod and not much else. You’re green. You know it." },
-    { sp:'Choice', dropdown:true, label:"How hard do you train?", options:[
-      { t:"Go hard. Take the bumps.", res:"You get marked up. You learn faster. Your body feels it the next day.", e:{bod:-8, rp:5} },
-      { t:"Protect yourself. You have a job.", res:"You stay careful. Progress is slower. You can still move tomorrow.", e:{bod:-2, rp:2} }
+/* =====================================================================
+   ART — every background and portrait is generated here as inline SVG.
+   No external images. Swap in real art later by replacing these.
+   ===================================================================== */
+let _uid = 0;
+function rng(seed){ let x = seed % 2147483647; if (x <= 0) x += 2147483646; return () => (x = x * 16807 % 2147483647) / 2147483647; }
+function shadeHex(hex, amt){ const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const f = v => Math.max(0, Math.min(255, Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt)));
+  return '#' + [f(r), f(g), f(b)].map(v => v.toString(16).padStart(2, '0')).join(''); }
+
+function svgWrap(inner, defs){ return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>${defs||''}</defs>${inner}</svg>`; }
+function lg(id, stops, x2, y2){ return `<linearGradient id="${id}" x1="0" y1="0" x2="${x2===undefined?0:x2}" y2="${y2===undefined?1:y2}">${stops.map(s=>`<stop offset="${s[0]}" stop-color="${s[1]}" stop-opacity="${s[2]===undefined?1:s[2]}"/>`).join('')}</linearGradient>`; }
+function rg(id, stops){ return `<radialGradient id="${id}">${stops.map(s=>`<stop offset="${s[0]}" stop-color="${s[1]}" stop-opacity="${s[2]===undefined?1:s[2]}"/>`).join('')}</radialGradient>`; }
+function blur(id, sd){ return `<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${sd}"/></filter>`; }
+
+function ring(cx, by, w, o){ o = o || {}; const rc = o.rope || '#d02020', ap = o.apron || '#14121c', cv = o.canvas || '#cfc6b8', post = o.post || '#2b2b30';
+  const bw = w - 150, fx1 = cx - w/2, fx2 = cx + w/2, bx1 = cx - bw/2, bx2 = cx + bw/2, fy = by - 90, bk = by - 160;
+  let g = `<g>`;
+  g += `<rect x="${bx1-6}" y="${bk-130}" width="12" height="130" fill="${post}"/><rect x="${bx2-6}" y="${bk-130}" width="12" height="130" fill="${post}"/>`;
+  for (let i = 1; i <= 3; i++) g += `<line x1="${bx1}" y1="${bk-34*i}" x2="${bx2}" y2="${bk-34*i}" stroke="${rc}" stroke-width="4" opacity="0.8"/>`;
+  g += `<polygon points="${bx1},${bk} ${bx2},${bk} ${fx2},${fy} ${fx1},${fy}" fill="${cv}"/>`;
+  if (o.lightId) g += `<polygon points="${bx1},${bk} ${bx2},${bk} ${fx2},${fy} ${fx1},${fy}" fill="url(#${o.lightId})"/>`;
+  for (let i = 1; i <= 3; i++) { g += `<line x1="${bx1}" y1="${bk-34*i}" x2="${fx1}" y2="${fy-44*i}" stroke="${rc}" stroke-width="5"/><line x1="${bx2}" y1="${bk-34*i}" x2="${fx2}" y2="${fy-44*i}" stroke="${rc}" stroke-width="5"/>`; }
+  g += `<rect x="${fx1}" y="${fy}" width="${w}" height="90" fill="${ap}"/><rect x="${fx1}" y="${fy}" width="${w}" height="6" fill="#000" opacity="0.4"/>`;
+  if (o.apronText) g += `<text x="${cx}" y="${fy+58}" font-family="Oswald, Impact, sans-serif" font-size="40" font-weight="700" fill="${o.apronTextC||'#fff'}" text-anchor="middle" letter-spacing="10" opacity="0.85">${o.apronText}</text>`;
+  g += `<rect x="${fx1-9}" y="${fy-170}" width="18" height="260" fill="${post}"/><rect x="${fx2-9}" y="${fy-170}" width="18" height="260" fill="${post}"/>`;
+  for (let i = 1; i <= 3; i++) g += `<line x1="${fx1}" y1="${fy-44*i}" x2="${fx2}" y2="${fy-44*i}" stroke="${rc}" stroke-width="7"/>`;
+  g += `<rect x="${fx1-12}" y="${fy-150}" width="24" height="120" rx="6" fill="${rc}" opacity="0.9"/><rect x="${fx2-12}" y="${fy-150}" width="24" height="120" rx="6" fill="${rc}" opacity="0.9"/>`;
+  return g + `</g>`; }
+
+function crowd(y, rows, seed, col){ const r = rng(seed); let g = '';
+  for (let row = 0; row < rows; row++) { const yy = y + row * 46, sc = 1 + row * 0.25;
+    for (let x = -40; x < 1660; x += 34 * sc + r() * 18) { const h = 24 * sc, c = col || '#07060a';
+      g += `<ellipse cx="${x}" cy="${yy - h*0.2 + r()*10}" rx="${15*sc}" ry="${18*sc}" fill="${c}"/><rect x="${x-26*sc}" y="${yy + 6}" width="${52*sc}" height="${70*sc}" rx="${18*sc}" fill="${c}"/>`;
+      if (r() < 0.05) g += `<circle cx="${x+10}" cy="${yy-30}" r="3" fill="#fff" opacity="0.9"/>`; } }
+  return g; }
+
+function lightCone(x, y, x1, x2, yb, color, op, id){ return `<polygon points="${x-12},${y} ${x+12},${y} ${x2},${yb} ${x1},${yb}" fill="url(#${id})" opacity="${op}"/>`; }
+
+const SCENES = {
+  street(){ const u = 's' + (++_uid), r = rng(7); let w = '';
+    for (let x = 0; x < 1600; x += 90 + r()*80) { const h = 180 + r()*260, bw = 80 + r()*100; w += `<rect x="${x}" y="${560-h}" width="${bw}" height="${h+20}" fill="#0b0a12"/>`;
+      for (let wy = 560 - h + 20; wy < 540; wy += 34) for (let wx = x + 12; wx < x + bw - 16; wx += 28) if (r() < 0.22) w += `<rect x="${wx}" y="${wy}" width="14" height="18" fill="${r()<0.5?'#ffcf7a':'#ffe8b0'}" opacity="${0.35+r()*0.5}"/>`; }
+    let refl = ''; for (let i = 0; i < 26; i++) { const x = r()*1600; refl += `<rect x="${x}" y="${650+r()*40}" width="${3+r()*6}" height="${60+r()*160}" fill="${r()<0.3?'#ff5a3a':'#ffcf7a'}" opacity="${0.08+r()*0.18}" filter="url(#${u}b)"/>`; }
+    return svgWrap(`<rect width="1600" height="900" fill="url(#${u}sky)"/><circle cx="1320" cy="150" r="140" fill="url(#${u}moon)"/>${w}
+      <rect x="0" y="560" width="1600" height="340" fill="url(#${u}road)"/>${refl}
+      <rect x="0" y="600" width="1600" height="8" fill="#2a2430"/>
+      <rect x="380" y="470" width="260" height="90" fill="#1a0d10"/><rect x="380" y="470" width="260" height="22" fill="#7a1018"/><text x="510" y="487" font-family="Oswald, sans-serif" font-size="16" fill="#ffd6c8" text-anchor="middle" letter-spacing="4">CHEMIST</text>
+      ${lightCone(1110, 260, 900, 1330, 900, '#ffd890', 0.55, u+'cone')}
+      <rect x="1104" y="250" width="12" height="400" fill="#16141a"/><rect x="1086" y="244" width="48" height="14" rx="6" fill="#2a262c"/><ellipse cx="1110" cy="262" rx="20" ry="8" fill="#fff4c8" filter="url(#${u}b)"/>
+      <g transform="rotate(-4 1150 470)"><rect x="1122" y="420" width="64" height="88" fill="#efe9dd"/><rect x="1122" y="420" width="64" height="20" fill="#c41818"/><text x="1154" y="435" font-family="Oswald, sans-serif" font-size="11" fill="#fff" text-anchor="middle">WRESTLING</text><text x="1154" y="462" font-family="Oswald, sans-serif" font-size="13" fill="#111" text-anchor="middle">SAT</text><text x="1154" y="480" font-family="Oswald, sans-serif" font-size="9" fill="#333" text-anchor="middle">DOORS 6PM</text><rect x="1130" y="490" width="48" height="10" fill="#c41818" opacity="0.6"/></g>
+      <rect x="200" y="520" width="150" height="80" fill="none" stroke="#2a2830" stroke-width="5"/><rect x="200" y="512" width="150" height="10" fill="#2a2830"/>`,
+      lg(u+'sky', [[0,'#05060f'],[0.55,'#151026'],[1,'#3a1626']]) + rg(u+'moon', [[0,'#ffe6c8',0.5],[0.35,'#ff9a6a',0.15],[1,'#000',0]]) + lg(u+'road', [[0,'#120f16'],[1,'#050407']]) + lg(u+'cone', [[0,'#ffe8b0',0.9],[1,'#ffe8b0',0]]) + blur(u+'b', 6)); },
+
+  hall(){ const u = 'h' + (++_uid); let planks = ''; for (let i = -12; i <= 12; i++) planks += `<line x1="${800+i*30}" y1="560" x2="${800+i*170}" y2="900" stroke="#3a2416" stroke-width="2" opacity="0.6"/>`;
+    let tubes = ''; [300, 800, 1300].forEach(x => tubes += `<rect x="${x-90}" y="70" width="180" height="10" rx="5" fill="#eaf6ff"/><rect x="${x-110}" y="50" width="220" height="50" fill="#d8f0ff" opacity="0.25" filter="url(#${u}b)"/>`);
+    let wins = ''; [180, 520, 1080, 1420].forEach(x => wins += `<rect x="${x-50}" y="140" width="100" height="150" fill="#9fc8ff" opacity="0.16"/><polygon points="${x-50},140 ${x+50},140 ${x+260},620 ${x+80},620" fill="url(#${u}shaft)" opacity="0.35"/>`);
+    return svgWrap(`<rect width="1600" height="900" fill="url(#${u}wall)"/>${wins}${tubes}
+      <rect x="0" y="540" width="1600" height="30" fill="#1c1512"/><rect x="0" y="560" width="1600" height="340" fill="url(#${u}floor)"/>${planks}
+      <rect x="640" y="190" width="320" height="64" fill="#1b2a52" opacity="0.9"/><text x="800" y="236" font-family="Oswald, sans-serif" font-size="40" font-weight="700" fill="#e8eefc" text-anchor="middle" letter-spacing="14">AWF</text>
+      <g opacity="0.95"><rect x="60" y="430" width="190" height="34" rx="6" fill="#1f3f8a"/><rect x="70" y="464" width="180" height="34" rx="6" fill="#8a1f2a"/><rect x="56" y="498" width="196" height="40" rx="6" fill="#1f3f8a"/></g>
+      ${ring(820, 800, 900, {rope:'#2c5cd6', apron:'#0e1630', canvas:'#c9c4bb', apronText:'AWF', apronTextC:'#9fb8ff'})}
+      <ellipse cx="800" cy="900" rx="900" ry="120" fill="#000" opacity="0.5"/>`,
+      lg(u+'wall', [[0,'#1a1618'],[0.6,'#2a2220'],[1,'#151112']]) + lg(u+'floor', [[0,'#5a3a22'],[1,'#1e120a']]) + lg(u+'shaft', [[0,'#cfe4ff',0.8],[1,'#cfe4ff',0]]) + blur(u+'b', 14)); },
+
+  shed(){ const u = 'd' + (++_uid);
+    return svgWrap(`<rect width="1600" height="900" fill="url(#${u}cor)"/><rect width="1600" height="900" fill="url(#${u}wallg)"/>
+      <rect x="1180" y="180" width="380" height="380" fill="url(#${u}dusk)"/><rect x="1180" y="180" width="380" height="380" fill="none" stroke="#2a2624" stroke-width="16"/>
+      <rect x="1200" y="470" width="340" height="90" fill="#16241a"/><rect x="1300" y="430" width="70" height="60" fill="#0e0c0c"/><circle cx="1300" cy="495" r="14" fill="#0e0c0c"/>
+      <rect x="0" y="120" width="1600" height="22" fill="#1a1412"/><rect x="0" y="560" width="1600" height="340" fill="url(#${u}floor)"/>
+      <line x1="700" y1="0" x2="700" y2="230" stroke="#111" stroke-width="3"/><circle cx="700" cy="240" r="13" fill="#fff1c2"/><circle cx="700" cy="250" r="220" fill="url(#${u}bulb)"/>
+      ${ring(700, 820, 860, {rope:'#c81e1e', apron:'#1a0c0c', canvas:'#bdb2a2', apronText:'BCW', apronTextC:'#ffb0a0'})}
+      <g fill="#0e0c0c" opacity="0.9"><rect x="1240" y="700" width="60" height="8"/><rect x="1240" y="700" width="8" height="70"/><rect x="1292" y="700" width="8" height="70"/><rect x="1238" y="650" width="64" height="8"/><rect x="1330" y="700" width="60" height="8"/><rect x="1330" y="700" width="8" height="70"/><rect x="1382" y="700" width="8" height="70"/><rect x="1328" y="650" width="64" height="8"/></g>
+      <ellipse cx="700" cy="900" rx="900" ry="110" fill="#000" opacity="0.5"/>`,
+      `<pattern id="${u}cor" width="26" height="900" patternUnits="userSpaceOnUse"><rect width="26" height="900" fill="#3a3632"/><rect width="10" height="900" fill="#4a4540"/><rect x="10" width="4" height="900" fill="#2a2724"/></pattern>` +
+      lg(u+'wallg', [[0,'#0a0807',0.55],[0.5,'#000',0.25],[1,'#000',0.75]]) + lg(u+'dusk', [[0,'#3a2a5a'],[0.6,'#d86a3a'],[1,'#ffb36a']]) + lg(u+'floor', [[0,'#3a3430'],[1,'#141210']]) + rg(u+'bulb', [[0,'#ffd27a',0.55],[0.4,'#ff9a3a',0.15],[1,'#000',0]])); },
+
+  show(){ const u = 'w' + (++_uid);
+    return svgWrap(`<rect width="1600" height="900" fill="url(#${u}bg)"/>
+      <rect x="380" y="70" width="840" height="70" fill="#1a0608" stroke="#ff2a2a" stroke-width="2" opacity="0.9"/><text x="800" y="120" font-family="Oswald, sans-serif" font-size="44" font-weight="700" fill="#ff3b3b" text-anchor="middle" letter-spacing="12" opacity="0.95">SATURDAY NIGHT</text>
+      ${crowd(330, 2, 3, '#0c0a10')}
+      ${lightCone(480, 0, 520, 980, 760, '#fff', 0.45, u+'cone')}${lightCone(1120, 0, 640, 1100, 760, '#fff', 0.45, u+'cone2')}
+      ${ring(800, 790, 980, {rope:'#f2f2f2', apron:'#5a0a0a', canvas:'#e8e2d8', apronText:'INDIE HEAT', apronTextC:'#ffd0c8', post:'#1a1a1a', lightId:u+'canv'})}
+      ${crowd(760, 3, 11, '#030203')}
+      <rect width="1600" height="900" fill="url(#${u}tint)"/>`,
+      lg(u+'bg', [[0,'#0a0610'],[0.6,'#180a14'],[1,'#050306']]) + lg(u+'cone', [[0,'#fff6e0',0.8],[1,'#ffd0a0',0]]) + lg(u+'cone2', [[0,'#e0ecff',0.75],[1,'#a0c0ff',0]]) + rg(u+'canv', [[0,'#fff',0.5],[1,'#fff',0]]) + lg(u+'tint', [[0,'#ff2040',0.08],[1,'#2040ff',0.1]], 1, 0)); },
+
+  backstage(){ const u = 'k' + (++_uid); let lockers = '';
+    for (let i = 0; i < 9; i++) { const x = 80 + i * 96; lockers += `<rect x="${x}" y="260" width="88" height="360" fill="#2a3440" stroke="#151a20" stroke-width="4"/>`; for (let v = 0; v < 5; v++) lockers += `<rect x="${x+22}" y="${284+v*10}" width="44" height="4" fill="#111820"/>`; lockers += `<rect x="${x+70}" y="430" width="6" height="26" fill="#8a96a4"/>`; }
+    return svgWrap(`<rect width="1600" height="900" fill="url(#${u}wall)"/>${lockers}
+      <rect x="1050" y="140" width="420" height="560" fill="#0a0606"/><rect x="1180" y="140" width="160" height="560" fill="url(#${u}leak)"/>
+      <path d="M1050 140 Q1110 420 1070 700 L1180 700 Q1150 420 1190 140Z M1470 140 Q1410 420 1450 700 L1340 700 Q1370 420 1330 140Z" fill="#7a0c12"/>
+      <path d="M1050 140 Q1110 420 1070 700 L1100 700 Q1130 420 1090 140Z M1470 140 Q1410 420 1450 700 L1420 700 Q1390 420 1430 140Z" fill="#a8141e" opacity="0.6"/>
+      <polygon points="1180,700 1340,700 1600,900 950,900" fill="url(#${u}spill)" opacity="0.5"/>
+      <rect x="0" y="620" width="1600" height="280" fill="url(#${u}floor)"/>
+      <rect x="140" y="640" width="560" height="22" rx="6" fill="#3a2a20"/><rect x="170" y="662" width="16" height="70" fill="#1a120e"/><rect x="660" y="662" width="16" height="70" fill="#1a120e"/>
+      <rect x="250" y="590" width="170" height="56" rx="20" fill="#14141a"/><rect x="300" y="580" width="70" height="14" rx="7" fill="none" stroke="#14141a" stroke-width="6"/>
+      <line x1="560" y1="0" x2="560" y2="140" stroke="#111" stroke-width="3"/><circle cx="560" cy="150" r="11" fill="#fff0c0"/><circle cx="560" cy="160" r="200" fill="url(#${u}bulb)"/>`,
+      lg(u+'wall', [[0,'#1a1a1e'],[1,'#0c0c10']]) + lg(u+'leak', [[0,'#fff3d6',0.85],[1,'#ffb070',0.4]], 1, 0) + lg(u+'spill', [[0,'#ffd8a0',0.7],[1,'#ffd8a0',0]]) + lg(u+'floor', [[0,'#22201e'],[1,'#0a0908']]) + rg(u+'bulb', [[0,'#ffd88a',0.45],[1,'#000',0]])); },
+
+  kitchen(){ const u = 'c' + (++_uid); let steam = '';
+    for (let i = 0; i < 5; i++) steam += `<path d="M${560+i*60} 560 q-20 -50 0 -100 q20 -50 0 -100" stroke="#fff" stroke-width="10" fill="none" opacity="0.12" filter="url(#${u}b)"/>`;
+    let saus = ''; for (let i = 0; i < 8; i++) saus += `<rect x="${520+i*42}" y="574" width="34" height="12" rx="6" fill="#8a3a1a"/>`;
+    return svgWrap(`<rect width="1600" height="900" fill="url(#${u}tile)"/><rect width="1600" height="900" fill="url(#${u}shade)"/>
+      <rect x="1060" y="150" width="300" height="420" fill="#121014" stroke="#ff2a2a" stroke-width="3"/><rect x="1060" y="150" width="300" height="420" fill="url(#${u}pspot)"/>
+      <text x="1210" y="206" font-family="Oswald, sans-serif" font-size="46" font-weight="700" fill="#ff3b3b" text-anchor="middle" letter-spacing="8">BCW</text>
+      <ellipse cx="1210" cy="330" rx="46" ry="54" fill="#050405"/><path d="M1120 530 Q1130 400 1210 390 Q1290 400 1300 530Z" fill="#050405"/><rect x="1164" y="310" width="92" height="12" fill="#c41818"/>
+      <text x="1210" y="556" font-family="Oswald, sans-serif" font-size="22" fill="#fff" text-anchor="middle" letter-spacing="4">MAIN EVENT</text>
+      <rect x="140" y="200" width="320" height="230" fill="#0c0a0e" stroke="#2a2428" stroke-width="12"/><rect x="152" y="212" width="296" height="206" fill="url(#${u}hall)"/>
+      ${crowd(330, 1, 21, '#120e10').replace(/<circle[^>]*>/g,'')}
+      <rect x="0" y="590" width="1600" height="310" fill="url(#${u}counter)"/><rect x="0" y="590" width="1600" height="14" fill="#9a9a9e"/>
+      <rect x="480" y="560" width="400" height="30" fill="#1a1a1a"/>${saus}${steam}
+      <rect x="960" y="530" width="26" height="60" rx="6" fill="#c41818"/><rect x="1000" y="540" width="26" height="50" rx="6" fill="#d8a018"/>
+      <rect x="200" y="560" width="150" height="30" rx="4" fill="#efe8da"/><rect x="214" y="548" width="120" height="14" rx="4" fill="#d8d0c0"/>`,
+      `<pattern id="${u}tile" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#c8c4b4"/><rect width="58" height="58" fill="#dcd8c8"/></pattern>` +
+      lg(u+'shade', [[0,'#000',0.55],[0.6,'#1a0a04',0.55],[1,'#000',0.85]]) + lg(u+'pspot', [[0,'#ff3b3b',0.25],[1,'#000',0]]) + lg(u+'hall', [[0,'#3a1a24'],[1,'#120a0e']]) + lg(u+'counter', [[0,'#5a5a60'],[1,'#141416']]) + blur(u+'b', 8)); },
+
+  home(){ const u = 'm' + (++_uid);
+    return svgWrap(`<rect width="1600" height="900" fill="url(#${u}wall)"/>
+      <rect x="1080" y="140" width="320" height="260" fill="#0a0c18" stroke="#2a2420" stroke-width="14"/><rect x="1094" y="154" width="292" height="232" fill="url(#${u}night)"/><circle cx="1320" cy="210" r="22" fill="#f4ecd8" opacity="0.8"/>
+      <rect x="160" y="160" width="220" height="150" fill="#e8e0d0" opacity="0.85" transform="rotate(-3 270 235)"/><text x="270" y="210" font-family="Oswald, sans-serif" font-size="22" fill="#a01818" text-anchor="middle" transform="rotate(-3 270 235)">CALENDAR</text>
+      <line x1="800" y1="0" x2="800" y2="170" stroke="#111" stroke-width="3"/><path d="M740 170 L860 170 L840 210 L760 210Z" fill="#2a2420"/><circle cx="800" cy="300" r="300" fill="url(#${u}lamp)"/>
+      <polygon points="200,620 1400,620 1560,900 40,900" fill="url(#${u}table)"/>
+      <rect x="640" y="560" width="250" height="160" rx="8" fill="#14161c" transform="skewX(-8)"/><rect x="652" y="572" width="226" height="130" fill="url(#${u}screen)" transform="skewX(-8)"/>
+      <g opacity="0.9"><rect x="420" y="660" width="150" height="100" fill="#efe9dd" transform="rotate(8 495 710)"/><rect x="980" y="680" width="140" height="96" fill="#e6dfd0" transform="rotate(-12 1050 728)"/><rect x="996" y="700" width="90" height="8" fill="#b03030" transform="rotate(-12 1050 728)"/></g>
+      <rect x="1180" y="640" width="60" height="70" rx="8" fill="#2a3a5a"/><rect x="1240" y="656" width="18" height="34" rx="8" fill="none" stroke="#2a3a5a" stroke-width="6"/>`,
+      lg(u+'wall', [[0,'#1a1412'],[1,'#0c0908']]) + lg(u+'night', [[0,'#0a1030'],[1,'#2a1a3a']]) + rg(u+'lamp', [[0,'#ffd28a',0.4],[1,'#000',0]]) + lg(u+'table', [[0,'#4a3020'],[1,'#1a0e08']]) + lg(u+'screen', [[0,'#9fd0ff'],[1,'#3a6aaa']])); },
+
+  road(){ const u = 'r' + (++_uid); let dashes = '';
+    for (let i = 0; i < 12; i++) { const t = i / 12, y = 520 + Math.pow(t, 2) * 380, h = 6 + t * 40, w = 2 + t * 16; dashes += `<rect x="${800-w/2}" y="${y}" width="${w}" height="${h}" fill="#ffe27a" opacity="${0.4+t*0.5}"/>`; }
+    const r = rng(5); let stars = ''; for (let i = 0; i < 90; i++) stars += `<circle cx="${r()*1600}" cy="${r()*420}" r="${r()*1.6+0.3}" fill="#fff" opacity="${0.3+r()*0.6}"/>`;
+    return svgWrap(`<rect width="1600" height="900" fill="url(#${u}sky)"/>${stars}
+      <path d="M0 520 Q200 440 420 500 T860 480 T1300 470 T1600 500 L1600 560 L0 560Z" fill="#0a0a12"/>
+      <polygon points="770,520 830,520 1600,900 0,900" fill="url(#${u}road)"/>${dashes}
+      <polygon points="770,520 830,520 1400,900 200,900" fill="url(#${u}beam)" opacity="0.5"/>
+      <circle cx="790" cy="512" r="3" fill="#ff3030"/><circle cx="806" cy="512" r="3" fill="#ff3030"/><circle cx="798" cy="512" r="26" fill="url(#${u}tail)"/>
+      <rect x="1290" y="400" width="150" height="70" rx="6" fill="#0e5a2a" stroke="#fff" stroke-width="3"/><text x="1365" y="432" font-family="Oswald, sans-serif" font-size="20" fill="#fff" text-anchor="middle">BRISBANE</text><text x="1365" y="458" font-family="Oswald, sans-serif" font-size="18" fill="#fff" text-anchor="middle">312</text><rect x="1360" y="470" width="8" height="60" fill="#666"/>
+      <path d="M0 900 L0 760 Q400 700 800 700 Q1200 700 1600 760 L1600 900Z" fill="#050407"/><rect x="560" y="780" width="200" height="40" rx="10" fill="#0c0a0e"/><circle cx="660" cy="800" r="12" fill="#ff7a3a" opacity="0.5"/>`,
+      lg(u+'sky', [[0,'#02030a'],[0.7,'#0c1030'],[1,'#2a1a3a']]) + lg(u+'road', [[0,'#1a1a20'],[1,'#08080a']]) + lg(u+'beam', [[0,'#fff6d0',0],[1,'#fff6d0',0.4]]) + rg(u+'tail', [[0,'#ff3030',0.5],[1,'#ff3030',0]])); },
+
+  bay(){ const u = 'y' + (++_uid); const r = rng(9); let waves = ''; for (let i = 0; i < 40; i++) { const y = 560 + r()*200; waves += `<rect x="${r()*1600}" y="${y}" width="${40+r()*160}" height="2" fill="#ffb36a" opacity="${0.15+r()*0.3}"/>`; }
+    const palm = (x, s) => `<g transform="translate(${x} 0) scale(${s} 1)"><path d="M0 700 Q10 520 -10 380" stroke="#0a0608" stroke-width="12" fill="none"/>${[[-120,-30],[-90,40],[100,-20],[80,50],[0,-90]].map(p=>`<path d="M-10 380 Q${p[0]/2} ${380+p[1]-40} ${p[0]} ${380+p[1]+30}" stroke="#0a0608" stroke-width="16" fill="none" stroke-linecap="round"/>`).join('')}</g>`;
+    let bunting = ''; for (let i = 0; i < 14; i++) { const x = 900 + i * 40, y = 438 + Math.sin(i/13*Math.PI) * 26; bunting += `<polygon points="${x},${y} ${x+30},${y} ${x+15},${y+24}" fill="${['#ff3b3b','#ffcc44','#5fd4ff','#5fe08a'][i%4]}" opacity="0.85"/>`; }
+    return svgWrap(`<rect width="1600" height="900" fill="url(#${u}sky)"/><circle cx="420" cy="540" r="110" fill="#ffcf7a"/><circle cx="420" cy="540" r="260" fill="url(#${u}sun)"/>
+      <rect x="0" y="540" width="1600" height="360" fill="url(#${u}sea)"/>${waves}
+      <rect x="880" y="450" width="600" height="230" fill="#120c12"/><polygon points="860,450 1500,450 1440,390 920,390" fill="#1c141a"/>${bunting}
+      <rect x="1120" y="540" width="120" height="140" fill="url(#${u}door)"/><text x="1180" y="510" font-family="Oswald, sans-serif" font-size="30" fill="#ffd8a0" text-anchor="middle" letter-spacing="6" opacity="0.85">WIDE BAY</text>
+      <rect x="0" y="680" width="1600" height="220" fill="#07050a"/>${palm(180, 1)}${palm(1540, -0.9)}`,
+      lg(u+'sky', [[0,'#1a1030'],[0.45,'#6a2a5a'],[0.8,'#e06a3a'],[1,'#ffb36a']]) + rg(u+'sun', [[0,'#ffcf7a',0.6],[1,'#ff6a3a',0]]) + lg(u+'sea', [[0,'#5a2a4a'],[1,'#0a0612']]) + lg(u+'door', [[0,'#ffe0a0'],[1,'#ff9a4a']])); },
+
+  venue(){ const u = 'v' + (++_uid); let lights = ''; for (let i = 0; i <= 30; i++) { const x = i * 54, y = 120 + Math.sin(i/30*Math.PI*3) * 30 + 30; lights += `<circle cx="${x}" cy="${y}" r="5" fill="#ffd88a"/><circle cx="${x}" cy="${y}" r="16" fill="#ffd88a" opacity="0.15"/>`; }
+    let posters = ''; [[150,240,0],[290,250,1],[430,236,0]].forEach(p => { posters += p[2] ? `<polygon points="${p[0]},${p[1]} ${p[0]+110},${p[1]} ${p[0]+110},${p[1]+40} ${p[0]+70},${p[1]+70} ${p[0]+90},${p[1]+110} ${p[0]+40},${p[1]+150} ${p[0]},${p[1]+150}" fill="#e8e0d2"/><rect x="${p[0]}" y="${p[1]}" width="110" height="26" fill="#d81870"/>` : `<rect x="${p[0]}" y="${p[1]}" width="110" height="150" fill="#e8e0d2"/><rect x="${p[0]}" y="${p[1]}" width="110" height="26" fill="#d81870"/><text x="${p[0]+55}" y="${p[1]+80}" font-family="Oswald, sans-serif" font-size="16" fill="#222" text-anchor="middle">FIGHT</text><text x="${p[0]+55}" y="${p[1]+100}" font-family="Oswald, sans-serif" font-size="16" fill="#222" text-anchor="middle">NIGHT</text>`; });
+    return svgWrap(`<rect width="1600" height="900" fill="url(#${u}wall)"/>${lights}${posters}
+      <rect x="560" y="200" width="520" height="70" fill="#d81870" opacity="0.9"/><text x="820" y="248" font-family="Oswald, sans-serif" font-size="38" font-weight="700" fill="#fff" text-anchor="middle" letter-spacing="8">CHARITY FIGHT NIGHT</text>
+      <rect x="1180" y="330" width="380" height="300" fill="#140c10"/><rect x="1200" y="350" width="340" height="150" fill="#2a1a20"/>
+      <text x="1370" y="300" font-family="Oswald, sans-serif" font-size="70" font-weight="700" fill="#5fd4ff" text-anchor="middle" filter="url(#${u}glow)">BAR</text><text x="1370" y="300" font-family="Oswald, sans-serif" font-size="70" font-weight="700" fill="#dff8ff" text-anchor="middle">BAR</text>
+      ${[1230,1290,1350,1410,1470].map(x=>`<rect x="${x}" y="380" width="14" height="44" rx="4" fill="${x%120?'#3a8a4a':'#8a5a2a'}" opacity="0.8"/>`).join('')}
+      <rect x="1160" y="560" width="420" height="40" fill="#3a2418"/>
+      ${ring(720, 860, 820, {rope:'#d81870', apron:'#1a0a12', canvas:'#d6cfc4', apronText:'PINK RIBBON', apronTextC:'#ffb0d8'})}
+      ${crowd(800, 2, 31, '#040305')}`,
+      lg(u+'wall', [[0,'#140a12'],[1,'#0a0608']]) + blur(u+'glow', 10)); }
+};
+
+/* ---------- Portraits ---------- */
+const CAST = {
+  you:    { role:'You', skin:'#c48a62', hair:'short', hairC:'#17100c', outfit:'#121014', trim:'#d81818', acc:['headband','straps'], rim:'#ff3b3b' },
+  wife:   { name:'Your Wife', role:'In your corner', skin:'#e0b090', hair:'long', hairC:'#5a3220', outfit:'#3a2a4a', acc:['earrings'], rim:'#ffb35a' },
+  tnt:    { name:'TNT', role:'Head trainer · AWF', skin:'#b8805a', hair:'bald', hairC:'#9a958f', beard:'goatee', beardC:'#a8a39c', outfit:'#1c2a44', acc:['cap'], capC:'#121a2e', rim:'#5fa8ff' },
+  vet:    { name:'The Veteran', role:'Twenty years on the circuit', skin:'#a8724e', hair:'shaved', hairC:'#2a1c14', beard:'full', beardC:'#2a1c14', outfit:'#262626', acc:['scar'], rim:'#ff8a3b' },
+  opp:    { name:'Your Opponent', role:'Calls it in the ring', skin:'#d8a682', hair:'long', hairC:'#2a2018', beard:'stubble', beardC:'#2a2018', outfit:'#161616', acc:['tattoo'], rim:'#b05aff' },
+  promo:  { name:'The Promoter', role:'Runs the card', skin:'#e2b48e', hair:'side', hairC:'#4a3a2a', outfit:'#2d4a3a', acc:['glasses','lanyard'], rim:'#5fe08a' },
+  pwife:  { name:'Promoter’s Wife', role:'Co-owner · BCW', skin:'#e8bc98', hair:'pony', hairC:'#d8b060', outfit:'#4a1a2a', acc:['earrings'], rim:'#ff5aa8' },
+  johnny: { name:'Johnny', role:'Tag partner', skin:'#8a5a3a', hair:'curly', hairC:'#140c08', beard:'full', beardC:'#140c08', outfit:'#0e2a3a', acc:[], rim:'#5fd4ff' },
+  av:     { name:'AV', role:'Runs AV’s shows · Keeps the tapes', skin:'#d0a07a', hair:'capback', hairC:'#222', beard:'goatee', beardC:'#3a2a1a', outfit:'#2a2a1a', acc:['camera'], capC:'#1e1e1e', rim:'#c8ff5a' }
+};
+const MOODS = { n:'Focused', h:'Upbeat', a:'Heated', s:'Gutted', d:'Determined', hurt:'Hurting' };
+
+function portraitSVG(c, mood, hurt){
+  const u = 'p' + (++_uid), sk = c.skin, skD = shadeHex(sk, -0.38), skL = shadeHex(sk, 0.18), hc = c.hairC || '#111', oc = c.outfit;
+  let back = '', top = '', face = '', acc = '';
+  if (c.hair === 'long') back += `<path d="M86 140 C78 230 92 300 70 360 L230 360 C208 300 222 230 214 140 C210 90 182 74 150 74 C118 74 90 90 86 140Z" fill="${hc}"/>`;
+  if (c.hair === 'pony') back += `<path d="M196 112 C246 120 252 200 232 268 C226 230 214 190 194 160Z" fill="${hc}"/>`;
+  const torso = `<path d="M14 372 C24 292 78 262 150 258 C222 262 276 292 286 372Z" fill="url(#${u}o)"/>`;
+  const neck = `<rect x="124" y="196" width="52" height="78" rx="20" fill="${skD}"/><ellipse cx="150" cy="222" rx="30" ry="12" fill="#000" opacity="0.25"/>`;
+  const ears = `<ellipse cx="93" cy="156" rx="10" ry="17" fill="${skD}"/><ellipse cx="207" cy="156" rx="10" ry="17" fill="${sk}"/>`;
+  const head = `<ellipse cx="150" cy="150" rx="57" ry="70" fill="url(#${u}s)"/><ellipse cx="150" cy="150" rx="57" ry="70" fill="url(#${u}sh)"/>`;
+  if (c.hair === 'short') top += `<path d="M92 146 C88 92 118 74 150 74 C184 74 212 92 208 146 C202 116 186 100 150 98 C116 100 98 116 92 146Z" fill="${hc}"/>`;
+  if (c.hair === 'long' || c.hair === 'pony') top += `<path d="M90 150 C86 94 116 74 150 74 C186 74 214 94 210 150 C200 112 176 96 150 100 C120 98 100 112 90 150Z" fill="${hc}"/>`;
+  if (c.hair === 'side') top += `<path d="M92 140 C90 92 122 76 156 78 C188 80 210 98 208 140 C196 108 170 98 120 112 C106 118 98 126 92 140Z" fill="${hc}"/>`;
+  if (c.hair === 'shaved') top += `<path d="M94 132 C96 90 122 80 150 80 C178 80 204 90 206 132 C190 104 170 98 150 98 C130 98 110 104 94 132Z" fill="${hc}" opacity="0.45"/>`;
+  if (c.hair === 'bald') top += `<path d="M93 150 C92 134 96 124 100 120 L102 160Z M207 150 C208 134 204 124 200 120 L198 160Z" fill="${hc}"/>`;
+  if (c.hair === 'curly') { for (let i = 0; i < 13; i++) { const a = Math.PI * (0.95 + i / 12 * 1.1), x = 150 + Math.cos(a) * 54, y = 120 + Math.sin(a) * 50; top += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="16" fill="${hc}"/>`; } top += `<ellipse cx="150" cy="92" rx="48" ry="22" fill="${hc}"/>`; }
+  if (c.hair === 'capback' || (c.acc||[]).includes('cap')) { const cc = c.capC || '#1a1a1a';
+    top += `<path d="M90 128 C90 82 118 70 150 70 C182 70 210 82 210 128 C190 116 170 112 150 112 C130 112 110 116 90 128Z" fill="${cc}"/>`;
+    top += c.hair === 'capback' ? `<rect x="134" y="108" width="32" height="10" rx="3" fill="${shadeHex(cc,0.3)}"/>` : `<path d="M86 128 C110 116 190 116 214 128 C200 140 100 140 86 128Z" fill="${shadeHex(cc,0.15)}"/><text x="150" y="104" font-family="Oswald, sans-serif" font-size="20" font-weight="700" fill="#5fa8ff" text-anchor="middle">T</text>`; }
+  // brows / eyes / mouth by mood
+  const m = mood || 'n';
+  const brow = { n:['M114 134 Q128 128 142 134','M158 134 Q172 128 186 134'], h:['M114 130 Q128 122 142 129','M158 129 Q172 122 186 130'], a:['M114 128 L142 140','M158 140 L186 128'],
+                 s:['M114 138 L142 128','M158 128 L186 138'], d:['M114 136 L142 138','M158 138 L186 136'], hurt:['M114 136 L142 130','M158 132 L186 138'] }[m] || [];
+  const eyeRy = m === 'a' || m === 'd' ? 4 : m === 's' || m === 'hurt' ? 4.5 : 6;
+  face += `<g><ellipse cx="128" cy="152" rx="10" ry="${eyeRy}" fill="#f4ece4"/><ellipse cx="172" cy="152" rx="10" ry="${eyeRy}" fill="#f4ece4"/><circle cx="130" cy="152" r="${Math.min(4.6, eyeRy)}" fill="#1a120e"/><circle cx="174" cy="152" r="${Math.min(4.6, eyeRy)}" fill="#1a120e"/>
+    <circle cx="131.5" cy="150.5" r="1.3" fill="#fff"/><circle cx="175.5" cy="150.5" r="1.3" fill="#fff"/></g>`;
+  face += brow.map(d => `<path d="${d}" stroke="${shadeHex(hc === '#d8b060' ? '#8a6a30' : hc, 0.05)}" stroke-width="6" stroke-linecap="round" fill="none"/>`).join('');
+  face += `<path d="M150 152 Q143 176 148 184 Q154 188 161 182" stroke="${skD}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+  if (c.beard === 'full') face += `<path d="M96 160 C98 232 128 254 150 256 C172 254 202 232 204 160 C196 200 178 214 150 216 C122 214 104 200 96 160Z" fill="${c.beardC}"/>`;
+  if (c.beard === 'stubble') face += `<path d="M96 160 C98 232 128 254 150 256 C172 254 202 232 204 160 C196 200 178 214 150 216 C122 214 104 200 96 160Z" fill="${c.beardC}" opacity="0.3"/>`;
+  if (c.beard === 'goatee') face += `<path d="M130 206 C132 232 142 244 150 244 C158 244 168 232 170 206 C162 214 138 214 130 206Z M128 194 Q150 186 172 194 L170 200 Q150 194 130 200Z" fill="${c.beardC}"/>`;
+  const mouth = { n:'M134 202 Q150 206 166 202', h:'M130 198 Q150 218 170 198', a:'M134 207 Q150 197 166 207', s:'M136 208 Q150 199 164 208', d:'M135 203 L165 203', hurt:'M136 206 Q146 200 164 205' }[m];
+  face += m === 'h' ? `<path d="${mouth} Q150 206 130 198Z" fill="#5a1a1a"/><path d="M136 201 Q150 207 164 201" stroke="#f4ece4" stroke-width="3" fill="none"/>` : '';
+  face += `<path d="${mouth}" stroke="#4a1e18" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
+  const A = c.acc || [];
+  if (A.includes('headband')) acc += `<rect x="92" y="110" width="116" height="15" rx="4" fill="${c.trim}"/><path d="M96 116 L62 140 L70 146 L100 124Z M96 118 L70 160 L80 162 L102 126Z" fill="${c.trim}"/><circle cx="150" cy="117" r="5" fill="#fff" opacity="0.85"/>`;
+  if (A.includes('straps')) acc += `<path d="M104 268 L120 372 M196 268 L180 372" stroke="${c.trim}" stroke-width="10"/>`;
+  if (A.includes('earrings')) acc += `<circle cx="93" cy="176" r="4" fill="#ffd27a"/><circle cx="207" cy="176" r="4" fill="#ffd27a"/>`;
+  if (A.includes('glasses')) acc += `<rect x="112" y="140" width="34" height="24" rx="7" fill="none" stroke="#111" stroke-width="4"/><rect x="154" y="140" width="34" height="24" rx="7" fill="none" stroke="#111" stroke-width="4"/><line x1="146" y1="150" x2="154" y2="150" stroke="#111" stroke-width="4"/>`;
+  if (A.includes('lanyard')) acc += `<path d="M122 266 L150 320 L178 266" stroke="#ffcc44" stroke-width="5" fill="none"/><rect x="134" y="318" width="32" height="40" rx="4" fill="#f2f2f2"/><rect x="138" y="324" width="24" height="8" fill="#2d4a3a"/>`;
+  if (A.includes('camera')) acc += `<path d="M96 270 L210 372" stroke="#111" stroke-width="10"/><rect x="168" y="300" width="70" height="46" rx="6" fill="#111"/><circle cx="203" cy="323" r="15" fill="#2a2a30" stroke="#555" stroke-width="3"/><circle cx="203" cy="323" r="6" fill="#5fa8ff" opacity="0.6"/>`;
+  if (A.includes('scar')) acc += `<path d="M170 122 L180 146" stroke="#7a3a2a" stroke-width="3"/>`;
+  if (A.includes('tattoo')) acc += `<path d="M60 312 q20 -20 40 0 q-10 10 -20 30 q-10 -20 -20 -30Z M220 300 q20 10 30 30 q-20 0 -30 -10Z" fill="#000" opacity="0.5"/>`;
+  if (hurt) acc += `<ellipse cx="176" cy="164" rx="16" ry="10" fill="#6a2a7a" opacity="0.45"/><rect x="104" y="170" width="30" height="10" rx="2" fill="#efe6d8" transform="rotate(-18 119 175)"/><rect x="113" y="164" width="10" height="22" rx="2" fill="#efe6d8" opacity="0.85" transform="rotate(-18 118 175)"/>`;
+  const rim = `<ellipse cx="150" cy="150" rx="57" ry="70" fill="none" stroke="${c.rim}" stroke-width="4" opacity="0.85" clip-path="url(#${u}cr)"/><path d="M14 372 C24 292 78 262 150 258 C222 262 276 292 286 372" fill="none" stroke="${c.rim}" stroke-width="4" opacity="0.7" clip-path="url(#${u}cr)"/>`;
+  const defs = `<linearGradient id="${u}o" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${shadeHex(oc,0.12)}"/><stop offset="1" stop-color="${shadeHex(oc,-0.5)}"/></linearGradient>
+    <radialGradient id="${u}s" cx="0.62" cy="0.38" r="0.75"><stop offset="0" stop-color="${skL}"/><stop offset="0.6" stop-color="${sk}"/><stop offset="1" stop-color="${skD}"/></radialGradient>
+    <linearGradient id="${u}sh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.45"/><stop offset="0.55" stop-color="#000" stop-opacity="0"/></linearGradient>
+    <clipPath id="${u}cr"><rect x="170" y="0" width="140" height="380"/></clipPath>`;
+  return `<svg viewBox="0 0 300 370" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs>${back}${torso}${neck}${ears}${head}${top}${face}${acc}${rim}</svg>`;
+}
+</script>
+<script>
+/* =====================================================================
+   STORY
+   Step types:
+     { who, mood, txt }        dialogue line (who:'you' = player). Omit who = narration.
+     { choice:true, label, prompt, options:[{ t, d, e:{mon,bod,rp,ow}, res, f }] }
+     any step may carry  if:(s)=>bool  to appear only on some paths.
+   Stats (unchanged from earlier builds): mon = money, bod = body, rp = rep, ow = own-show pull.
+   ===================================================================== */
+const STAGES = [
+  { name:'The Flier',      sub:'Penrith. Years after you first wanted this, a flier taped to a light pole asks the question again.', goal:'Decide whether this is really happening' },
+  { name:'Training',       sub:'AWF. A hall, a ring, and a trainer who tells you the truth about your age.', goal:'Learn the ropes · Build body and rep in the room' },
+  { name:'The Grind',      sub:'Ring up at noon. Ring down at midnight. Nobody claps for the setup crew.', goal:'Earn your place · Keep the money coming in' },
+  { name:'First Bookings', sub:'Your name on a card for the first time. Spelled right, even.', goal:'Get booked · Get through it · Get booked again' },
+  { name:'BCW',            sub:'Ipswich. A shed, a ring, and the couple who run all of it.', goal:'Get ring time without getting buried' },
+  { name:'The Circuit',    sub:'AV’s shows. TNT’s big swing. Rings held together with hope and gaffer tape.', goal:'Get known without getting hurt or used' },
+  { name:'Wide Bay',       sub:'A blacklisted promotion three hours north. Everyone wants it to fail.', goal:'Build something with Johnny · Find your line' },
+  { name:'Own Show',       sub:'No more waiting on other people’s cards.', goal:'Run a show of your own · Keep it clean' }
+];
+
+const story = [
+  /* ---------------- 1. THE FLIER ---------------- */
+  { stage:0, loc:'Penrith', place:'Western Sydney · Thursday night', bg:'street', steps:[
+    { txt:"Penrith. Thursday night. Wet footpath, a closed chemist, a bus that isn’t coming." },
+    { txt:"There’s a flier taped crooked to a light pole. LOCAL WRESTLING. SATURDAY. DOORS 6PM." },
+    { who:'you', mood:'n', txt:"Same company you wanted to train with as a kid. Back when you had no money and no way to get there." },
+    { who:'you', mood:'h', txt:"Years later and they’re still taping fliers to poles. Some things don’t change." }
+  ]},
+  { stage:0, loc:'The Show', place:'Penrith · Saturday night', bg:'show', steps:[
+    { txt:"You take your wife and a mate. Folding chairs. A ring that has seen better decades. Maybe eighty people." },
+    { txt:"It’s rough around the edges. Then the matches start, and they work." },
+    { txt:"The crowd is loud. Somebody’s nan is screaming at the heel like he owes her money." },
+    { who:'you', mood:'h', txt:"You catch yourself mapping it out. Where you’d stand. When you’d come through the curtain. What you’d do with a crowd like this." },
+    { who:'wife', mood:'h', txt:"You’ve got that look again." },
+    { who:'you', mood:'n', txt:"What look?" },
+    { who:'wife', mood:'n', txt:"The one where you’ve already decided, and you’re waiting for me to say it’s fine." },
+    { txt:"On the way out there’s a stack of fliers by the door. Training details on the back." },
+    { choice:true, label:"The training number", prompt:"The training number is on the back of the flier. What do you do with it?", options:[
+      { t:"Ring the number tonight.", d:"Commit before you can talk yourself out of it. You start sooner, but the seminar deposit comes out of your pocket straight away.", e:{mon:-30, rp:3},
+        res:"You ring from the car park. The bloke on the other end sounds surprised anyone called. Seminar is next Sunday. Deposit up front. You pay it before the drive home is over." },
+      { t:"Sleep on it for a few days.", d:"Make sure it isn’t just the crowd noise talking. You keep your money and rest up, but you start a step behind everyone who rang.", e:{bod:3},
+        res:"Three days. You think about the cost. Your knees. Your age. Then you think about the curtain. You ring on the Wednesday. They still have a spot." },
+      { t:"Talk it through properly with your wife first.", d:"Get her on side before you spend a cent. Costs nothing but a long night; it’s the start of someone in your corner who gets the business side.", e:{ow:2, rp:1},
+        res:"You talk until midnight. Money, time, what happens if you get hurt. She asks better questions than you do. By the end it isn’t your thing anymore. It’s a plan." }
     ]}
   ]},
-  { loc:"Early Shows", steps: [
-    { sp:'You', txt:"First real bookings start coming. The math doesn’t work. Gear. Fuel. Hours in the building for a short match. Some places want you because you look the part. Others just need a body." },
-    { sp:'Choice', dropdown:true, label:"Gear", options:[
-      { t:"Spend on better gear.", res:"You look sharper in photos. It costs. A couple of promoters notice.", e:{mon:-80, rp:4} },
-      { t:"Make do with what you have.", res:"You get by. A few comments about how it looks. You keep the money.", e:{rp:-1} }
+
+  /* ---------------- 2. TRAINING ---------------- */
+  { stage:1, loc:'AWF', place:'Training hall · Sunday morning', bg:'hall', steps:[
+    { txt:"AWF trains out of a hall with a ring that takes up most of it. Mats stacked against the wall. It smells like sweat, old canvas and Deep Heat." },
+    { txt:"A dozen people in mismatched gear. Most of them look about nineteen." },
+    { who:'tnt', mood:'n', txt:"You’re not nineteen. That’s fine. Nineteen-year-olds don’t listen." },
+    { txt:"TNT has been doing this long enough to make a living at it. He’s straight with you about what your body can and can’t do." },
+    { who:'tnt', mood:'d', txt:"Full run, beginner to competent, isn’t cheap. You can pay by the block. Today is three hours of history and how you behave in a locker room. Nobody bumps." },
+    { txt:"Some of the younger guys look ready to walk out. You take notes." },
+    { choice:true, label:"Paying for training", prompt:"Training is real money. How do you pay for it?", options:[
+      { t:"Pay for the full course up front.", d:"Train six days a week while you’re between jobs. The biggest hit to your money, but you learn fastest and TNT notices who’s committed.", e:{mon:-90, rp:5, bod:-2},
+        res:"You hand it over in one go. It hurts to look at the bank balance. It hurts more to get out of bed by Thursday. TNT starts using your name instead of ‘mate’." },
+      { t:"Pay block by block.", d:"Steady and sensible. Costs less up front, progress is steady, and you can stop if the money dries up.", e:{mon:-50, rp:3},
+        res:"Block by block. You never fall behind, and you never quite catch the people who paid in full. TNT doesn’t care how you pay. He cares whether you turn up." },
+      { t:"Do a couple of one-on-ones first to test it.", d:"The cheapest way in. You find out if your body can take it before committing, but you start behind the group and the room clocks it.", e:{mon:-20, rp:1, bod:2},
+        res:"Two private sessions. TNT doesn’t sugar-coat a thing. You leave sore, a bit poorer, and sure. Next week you join the group, half a step behind." }
     ]}
   ]},
-  { loc:"Learning the Rooms", steps: [
-    { sp:'Veteran', txt:"You’re helping with the ring or just standing there?" },
-    { sp:'Choice', dropdown:true, label:"Ring crew", options:[
-      { t:"Just do it.", res:"You help. A few others eventually move. Your back notices. People see you working.", e:{bod:-4, rp:3} },
-      { t:"Call it out.", res:"You say everyone on the card should help. Some looks. The same people still do most of it.", e:{rp:1} }
+  { stage:1, loc:'The Bumps', place:'AWF · Weeks two to six', bg:'hall', steps:[
+    { txt:"The ropes mark you up. Long red lines across your back that turn purple by Tuesday." },
+    { txt:"Bumps leave you sore for days. Getting out of bed becomes a two-part process." },
+    { txt:"One afternoon you slide in, catch your thigh on the apron, and open up a bruise that hangs around for two months." },
+    { who:'tnt', mood:'d', txt:"Again." },
+    { who:'you', mood:'hurt', txt:"You get up. Again." },
+    { choice:true, label:"How hard do you train?", prompt:"The bumps aren’t getting easier, and your day job doesn’t care how sore you are. How hard do you train?", options:[
+      { t:"Go hard. Take every bump they’ll give you.", d:"Learn faster and let the room see it. Your body pays for it every single morning.", e:{bod:-8, rp:5},
+        res:"You get marked up. You learn faster. A couple of the regulars stop treating you like furniture. Your body feels it the next day, and the day after that." },
+      { t:"Protect yourself. You have a job.", d:"Careful bumps, slower progress. Your body holds up, but the room notices you holding back.", e:{bod:-2, rp:2},
+        res:"You stay careful. Progress is slower. You can still move tomorrow, and your boss never finds out where you spend your Sundays." },
+      { t:"Film every session and study it at night.", d:"Sharper technique without the extra bumps. Costs some sleep and a little body, and earns quieter rep than going hard.", e:{bod:-4, rp:3},
+        res:"Your phone fills up with shaky footage of you landing wrong. By the third week you can see why. By the fifth you’ve stopped doing it." }
     ]}
+  ]},
+  { stage:1, loc:'Practice Matches', place:'AWF · End of the course', bg:'hall', steps:[
+    { txt:"Near the end of the course, practice matches finally start." },
+    { txt:"The first one you write out the night before. Every spot, every transition. It flows. People clap on the apron." },
+    { txt:"For the second, TNT gives you twenty minutes’ notice and tells you to call it on the fly." },
+    { txt:"You take a knee flush on the jaw and just hope the camera liked it." },
+    { who:'tnt', mood:'n', txt:"Didn’t look terrible. Jaw okay?" },
+    { who:'you', mood:'hurt', txt:"It’s attached." },
+    { who:'tnt', mood:'h', txt:"Good. Do it again Thursday." },
+    { choice:true, label:"What do you chase?", prompt:"The course is nearly done. What do you take from the practice matches?", options:[
+      { t:"Ask for as many practice matches as they’ll give you.", d:"More reps, more knees to the jaw. Solid rep in the room, at a cost to your body.", e:{rp:4, bod:-4},
+        res:"You become the one who always says yes. You get very good at being thrown around, and decent at throwing back." },
+      { t:"Watch the tape back and fix the small things.", d:"Slower, safer improvement. A small rep gain with no cost to your body.", e:{rp:2},
+        res:"You find six things you do every match without noticing. You fix four. The other two are apparently your style now." },
+      { t:"Ask TNT how a whole card gets put together.", d:"Learn the business, not just the match. A small rep gain, and the first real seed of running your own show.", e:{rp:2, ow:4},
+        res:"TNT looks at you for a long second. Then he pulls out a notebook full of old cards, crossed-out names and venue costs. “Nobody asks about this bit,” he says. “This bit is the job.”" }
+    ]}
+  ]},
+
+  /* ---------------- 3. THE GRIND ---------------- */
+  { stage:2, loc:'Show Day', place:'AWF show · Twelve hours', bg:'backstage', steps:[
+    { txt:"Part of training is working the shows. Ring up at noon. Chairs out. Fliers in the street. Work the door." },
+    { txt:"Ring down at midnight. Twelve hours, easy, for a show you’re not even on." },
+    { txt:"Backstage, the established guys keep to their own groups. You introduce yourself. A hesitant handshake. A nod. Then nothing." },
+    { txt:"Everyone calls each other by the gimmick. Months in, you still don’t know most of their real names. The name on the poster is the one that matters." },
+    { who:'vet', mood:'a', txt:"You helping with the ring, or just standing there?" },
+    { txt:"Half the card is suddenly very busy on their phones. The same ones who vanish at pack-down." },
+    { choice:true, label:"Ring crew", prompt:"The ring isn’t going to build itself, and nobody else is moving. What do you do?", options:[
+      { t:"Just do it. No speech.", d:"Work quietly and let people see it. Your back takes the hit; the people who matter notice.", e:{bod:-4, rp:3}, f:'crew',
+        res:"You help. A few others eventually move once they see you’re not making it a thing. Your back notices. People see you working." },
+      { t:"Call it out: everyone on the card should help.", d:"Say what everyone’s thinking. A small rep gain for saying it, but the same few people still do the work.", e:{rp:1},
+        res:"You say everyone on the card should help. Some looks. Someone mutters. The same people still do most of it." },
+      { t:"Stay out of it. You’re not even on the card.", d:"Save your back for training. Nobody says anything to your face, but it costs rep with the ones who always lift.", e:{rp:-2},
+        res:"You don’t touch a board. Nobody says anything to your face. The Veteran doesn’t say anything at all, which is worse." }
+    ]},
+    { if:s=>s.f.crew, who:'vet', mood:'n', txt:"Not bad. Most first-years lift one turnbuckle and need a lie-down." },
+    { if:s=>!s.f.crew, txt:"Pack-down takes an hour longer than it should. You drive home at 1am with nothing to show for twelve hours but a lanyard." }
+  ]},
+  { stage:2, loc:'The Math', place:'Early bookings · On the road', bg:'road', steps:[
+    { txt:"Your first real bookings start coming." },
+    { txt:"The math doesn’t work. Gear. Fuel. Ten hours in the building for an eight-minute match." },
+    { txt:"Some places want you because you look the part. Others just need a body." },
+    { who:'promo', mood:'n', txt:"Gear’s looking a bit tired, mate. Photos matter. Just saying." },
+    { who:'you', mood:'n', txt:"He is just saying. He is also not paying for it." },
+    { choice:true, label:"Gear", prompt:"Your only set is starting to show its age in photos. What do you do about it?", options:[
+      { t:"Spend on better gear.", d:"A proper set that photographs right. A big hit to your money, but promoters notice the look.", e:{mon:-80, rp:4},
+        res:"You look sharper in photos. It costs. A couple of promoters notice, and one of them rebooks you off a photo alone." },
+      { t:"Make do with what you have.", d:"Keep the money. You’ll hear a few comments in the back, at a small cost to your rep.", e:{rp:-1},
+        res:"You get by. A few comments about how it looks. You keep the money, and the money buys fuel." },
+      { t:"Buy the cheap set off a rack.", d:"The middle ground. Costs a little money and looks fine from the back row, worse in photos. No real rep change.", e:{mon:-30},
+        res:"From the back row it’s fine. Under the lights it shines a bit too much, like a Halloween costume. It’ll do." }
+    ]}
+  ]},
+  { stage:2, loc:'Pay Week', place:'Home · End of the month', bg:'home', steps:[
+    { txt:"You add it up at the kitchen table. Gear, fuel, gym, food that isn’t two-minute noodles." },
+    { txt:"The shows paid a bit. Not enough to cover what it cost to be ready for them." },
+    { who:'wife', mood:'n', txt:"So the wrestling is a hobby that costs money." },
+    { who:'you', mood:'d', txt:"It’s an investment." },
+    { who:'wife', mood:'h', txt:"In what?" },
+    { txt:"You don’t have a good answer yet. The day job is paying for the wrestling. It always is." },
+    { choice:true, label:"Balancing it", prompt:"Something has to give. What do you protect?", options:[
+      { t:"Pick up extra shifts at work.", d:"Money comes in; sleep and recovery go out. A solid money gain at a small cost to your body.", e:{mon:90, bod:-3},
+        res:"Overtime pays for the next three months of fuel. You start falling asleep in the car park before training." },
+      { t:"Keep the gym and eat properly.", d:"Look after the body doing the work. It costs money, and your body recovers.", e:{mon:-30, bod:6},
+        res:"Real food. Proper sleep. Your shoulder stops clicking. Your bank balance starts." },
+      { t:"Only take shows close to home.", d:"Saves money and wear. Fewer bookings means your rep stalls a little.", e:{mon:40, rp:-2},
+        res:"You turn down the four-hour drives. The fuel money stays home. So does your name." }
+    ]}
+  ]},
+
+  /* ---------------- 4. FIRST BOOKINGS ---------------- */
+  { stage:3, loc:'The Debut', place:'PCYC · Saturday, 7pm', bg:'show', steps:[
+    { txt:"Saturday at the PCYC. Seven o’clock. Your name is on a card for the first time. Spelled right, even." },
+    { who:'promo', mood:'h', txt:"You’re on second. Veteran across from you. Cut a promo for the page by Wednesday." },
+    { txt:"You set your phone up in the garage. No lights worth a damn. It takes four takes before it doesn’t sound like you’re reading." },
+    { who:'you', mood:'d', txt:"He’s a real challenge. You think you can hang if you wrestle smart. You’re not promised the win." },
+    { choice:true, label:"How do you approach the promo?", prompt:"The page goes live on Wednesday. How do you approach the promo?", options:[
+      { t:"Name the day, the place and the challenge, with no promises.", d:"The proper structure: Saturday, the PCYC, why he’s tough, and that you’ll give it everything. A solid rep gain with people who know.", e:{rp:6},
+        res:"Clean promo. You hit the day, the place, why he’s tough, and that you’ll wrestle smart. No promises. People who know notice." },
+      { t:"Just say you’re going to win.", d:"Big talk sells tickets, but you don’t know the finish. Costs rep with the boys if the result isn’t locked.", e:{rp:-3},
+        res:"You promised the victory. A couple of the boys look at you. One of them mutters that you shouldn’t do that unless it’s locked." },
+      { t:"Keep it short: “See you Saturday.”", d:"Safe and forgettable. It doesn’t hurt you, and it barely helps.", e:{rp:1},
+        res:"Safe. Forgettable. Doesn’t hurt you. Doesn’t help much either." }
+    ]}
+  ]},
+  { stage:3, loc:'The Plan', place:'PCYC · An hour before doors', bg:'backstage', steps:[
+    { txt:"An hour before doors. You go looking for your opponent to put the match together." },
+    { txt:"He’s outside, smoking, in no hurry at all." },
+    { who:'opp', mood:'a', txt:"We’ll call it in the ring. I know what I’m doing." },
+    { txt:"You know what that usually means. He wants room to go into business for himself." },
+    { choice:true, label:"Match plan", prompt:"Doors open in forty minutes. How do you handle him?", options:[
+      { t:"Push for a basic structure.", d:"Lock in a few spots and a finish. A small cost to your body and a solid rep gain for doing it properly.", e:{rp:4, bod:-3},
+        res:"He gives you a few spots and a finish. Still freelances a bit. Better than nothing. He nods after." },
+      { t:"Let him call it.", d:"Avoid the argument and survive the match. Costs body, with barely any rep gain.", e:{rp:1, bod:-5},
+        res:"It drifts. He gets his stuff in. You sell most of it. The crowd is polite. Your ribs are not." },
+      { t:"Offer to ask the promoter for a different opponent.", d:"Call his bluff. Risky if he doesn’t blink, but it protects your body and earns solid rep.", e:{rp:5},
+        res:"He blinks. Suddenly a short plan appears. You get the match." }
+    ]},
+    { txt:"In the back he doesn’t say much. The nod is different from the ones you usually get." },
+    { who:'you', mood:'n', txt:"Respect in this business is weird. Sometimes it only shows up after you’ve eaten a few." }
+  ]},
+  { stage:3, loc:'Supanova', place:'Brisbane · Convention centre', bg:'show', steps:[
+    { txt:"There’s talk of a match at Brisbane Supanova. TNT is running the ring. Interstate." },
+    { who:'tnt', mood:'h', txt:"Crowd’s huge. Most of them have never seen wrestling live. Could be the best thing you do all year." },
+    { who:'tnt', mood:'n', txt:"Could also be a long way to go to carry chairs. You cover your own travel. No promise the spot’s still there when you land." },
+    { choice:true, label:"Supanova", prompt:"Flights, a bed and no guarantee. Do you go?", options:[
+      { t:"Scrape the money together and go.", d:"Flights and a bed eat your savings. Big crowd, and a big rep gain if the spot holds.", e:{mon:-70, rp:7}, f:'supa',
+        res:"The spot holds. Six minutes in front of more people than you’ve ever seen. Kids in costumes losing their minds at a dropkick. You’re broke on the flight home, and grinning." },
+      { t:"Pass. Get more ring time first.", d:"Keep the money and give your body a break. The spot goes to someone else, at a small cost to your rep.", e:{rp:-1, bod:3},
+        res:"Someone else gets the spot. You see the photos online. It looks incredible. You do another Sunday at AWF and tell yourself the timing was wrong." }
+    ]}
+  ]},
+
+  /* ---------------- 5. BCW ---------------- */
+  { stage:4, loc:'Moving North', place:'Ipswich, Queensland', bg:'shed', steps:[
+    { txt:"Life moves you north. A guy from New South Wales recommends BCW in Ipswich." },
+    { txt:"No big course fee. Pay per class. The early sessions in their shed are solid fundamentals." },
+    { txt:"Within a week you’re having another practice match. It feels like progress again." },
+    { txt:"It doesn’t stay that way." },
+    { txt:"BCW is run by a husband and wife. Both wrestle. Both book themselves on top of every show." },
+    { txt:"New people do the jobs. Trainees end up serving food, mowing lawns, babysitting." },
+    { who:'you', mood:'a', txt:"You came for ring time. You’re getting yard work." },
+    { txt:"And there’s Charlie. You’ve heard he’s been making comments about your wife. When you go to front him about it, he’s suddenly busy somewhere else." },
+    { who:'you', mood:'d', txt:"You tell anyone who’ll listen: you won’t work a card Charlie is on." }
+  ]},
+  { stage:4, loc:'Debut at BCW', place:'BCW · Show night', bg:'shed', steps:[
+    { txt:"BCW wants your first match there to be a loss. Standard. Bury the new guy so the regulars look stronger." },
+    { txt:"The wrestler you’re facing pulls you aside before doors." },
+    { who:'opp', nm:'BCW Regular', role:'Your opponent tonight', mood:'n', txt:"Doesn’t make sense to me. I won’t do big moves on you, but I’ll work a story and give you a surprise win. Keep it quiet." },
+    { choice:true, label:"The quiet win", prompt:"The owners want you buried. He’s offering you a way out. Do you take it?", options:[
+      { t:"Take the quiet win.", d:"Protects a working relationship with someone decent. A solid rep gain, but the owners won’t love it.", e:{rp:6},
+        res:"Small package. Three count. The room gasps. In the back the owners are stony. He shrugs at them like it just happened. You owe him one, and you both know it." },
+      { t:"Do the job they asked for.", d:"Don’t rock the boat yet. A small rep cost, but you stay in the owners’ good books and get paid for the next card.", e:{rp:-2, mon:20},
+        res:"You take the loss clean. The owners pat you on the back like you did them a favour. You did. They pay you for the next card." }
+    ]}
+  ]},
+  { stage:4, loc:'AV’s Show', place:'AV’s promotion · Function room', bg:'show', steps:[
+    { txt:"Meanwhile, AV starts booking you on his shows. A different crowd. Better exposure. AV films everything." },
+    { who:'av', mood:'h', txt:"Good look, good name. Stick with me and people will know who you are." },
+    { txt:"One of the BCW guys is booked against you. He won’t plan anything. He spends the afternoon smoking." },
+    { txt:"In the match he decides to go stiff. Not shoot-stiff. Just harder than it needs to be." },
+    { txt:"You’re still training at BCW. Giving it back could cost you the only regular ring time you have." },
+    { choice:true, label:"Stiff", prompt:"Another forearm lands harder than it should. What do you do?", options:[
+      { t:"Fire back on a couple of spots to keep him honest.", d:"Meet him there. A solid rep gain with the room at a cost to your body, and BCW might hear about it.", e:{rp:5, bod:-5},
+        res:"You fire back on a couple of spots. He notices. The crowd is into the struggle more than the story. After the match he doesn’t say much, but the nod is different from the ones you usually get." },
+      { t:"Work safer and shorter. Deny him the shots.", d:"Take it to the mat and get out. A small body cost and a small rep gain.", e:{rp:3, bod:-2},
+        res:"You keep it tight, on the mat, out of range. He doesn’t get the big shots he wanted. AV says it was short. It was meant to be." },
+      { t:"Eat it. Get through the match.", d:"Don’t risk your ring time at BCW. A big hit to your body, and a little rep for toughness.", e:{rp:2, bod:-8},
+        res:"You eat it. Every shot. You finish the match with a ringing ear and a chest like a raw steak. He tells people you’re tough. It doesn’t feel like a compliment." }
+    ]}
+  ]},
+  { stage:4, loc:'The Kick', place:'AV’s show · Later that year', bg:'show', steps:[
+    { txt:"A big guy says he’ll take your spinning hook kick as the finish." },
+    { txt:"You go over it more than once. Hand up. Protect the face. You can’t fully pull a spinning kick." },
+    { who:'opp', nm:'The Big Guy', role:'Says he’s got it', mood:'h', txt:"Mate. I’ve got it." },
+    { txt:"On the night, he doesn’t cover." },
+    { txt:"He’s concussed. He doesn’t remember the match. He leaves in an ambulance." },
+    { txt:"Within a week people are saying you’re unsafe." },
+    { choice:true, label:"Unsafe", prompt:"The rumour is moving faster than the truth. What do you do?", options:[
+      { t:"Ask him to tell people what actually happened.", d:"Clear your name the honest way. A small rep gain if he backs you, though you look like you’re chasing it.", e:{rp:3},
+        res:"He does. Mostly. “I didn’t get my hand up,” he writes, in a group chat of forty people. Twelve of them read it." },
+      { t:"Stay quiet and let it blow over.", d:"Don’t feed it. A solid rep cost while it lingers, and it hardens you on how the business really works.", e:{rp:-5, ow:3},
+        res:"It doesn’t blow over. It just gets quieter. Two promoters stop replying. You start keeping a list of the ones who never asked what happened." },
+      { t:"Ask AV for the footage and show anyone who asks.", d:"AV filmed it. Costs a little money and a favour owed to AV; a solid rep gain if people actually watch.", e:{rp:4, mon:-20}, f:'avtape',
+        res:"AV sends the clip eventually, after mentioning twice how much he’s helping you, and once that editing isn’t free. Anyone who watches it sees the hand never came up. Not everyone watches." }
+    ]}
+  ]},
+
+  /* ---------------- 6. THE CIRCUIT ---------------- */
+  { stage:5, loc:'The Veteran’s Plan', place:'AV’s show · Main event', bg:'backstage', steps:[
+    { txt:"You’ve been trained in basic psychology. Shine, heat, hope, comeback." },
+    { txt:"You lay out a match with a veteran that follows it properly." },
+    { who:'vet', mood:'n', txt:"Makes more sense if I control most of it. You get a short shine early. One hope spot. Everything else is me." },
+    { who:'vet', mood:'h', txt:"I’m helping you learn." },
+    { choice:true, label:"Psychology", prompt:"He’s rewritten your match into his match. How do you respond?", options:[
+      { t:"Push for a more even structure.", d:"Stand up for the match you planned. A solid rep gain if it lands, and you learn how to plan a card your way, but he might not work with you again.", e:{rp:4, ow:2}, f:'pushed',
+        res:"He hates it. Then he gives you one of your comebacks. Then another. It isn’t even, but it’s closer. He doesn’t offer to work with you again." },
+      { t:"Agree in the back, then adjust on the fly.", d:"Keep the peace backstage and fight for moments in the ring. A small rep gain and a small cost to your body.", e:{rp:2, bod:-2},
+        res:"It goes mostly how he said. You stretch one comeback before he cuts it off. The crowd bites on it. He notices you noticed." },
+      { t:"Take the note. Get the match.", d:"Cooperate fully and keep getting booked with him. Earns money, at a small cost to your rep.", e:{mon:30, rp:-1},
+        res:"It goes how he said. Long heat. You sell. The hope spot is short. After, he tells you it worked better his way. You got some shine. He got the match. He also gets you booked next month." }
+    ]},
+    { if:s=>!s.f.pushed, who:'tnt', mood:'a', txt:"Saw the match. Why’d you let him make it that one-sided? Don’t let them do that to you." },
+    { if:s=>!s.f.pushed, who:'you', mood:'n', txt:"He’s right. You also know that if you push too hard with some of these guys, the next match just doesn’t get offered." },
+    { if:s=>s.f.pushed, who:'tnt', mood:'h', txt:"Saw the match. You didn’t let him have all of it. Good. He’ll be filthy for a month." }
+  ]},
+  { stage:5, loc:'The Ring', place:'Country show · Out west', bg:'shed', steps:[
+    { txt:"You get to the building and check the ring before you change." },
+    { txt:"A couple of boards are soft. One turnbuckle isn’t sitting right. The ropes have too much give." },
+    { txt:"The padding is the usual thin strip of carpet foam over wood and steel." },
+    { who:'promo', nm:'Country Promoter', role:'Owns the ring', mood:'h', txt:"She’s fine. Been like that for years." },
+    { choice:true, label:"The ring", prompt:"Your match is third on the card, and the ring is what it is. How do you work it?", options:[
+      { t:"Adjust the match. No big bumps in the bad spots.", d:"Keep it tight and grounded. A small cost to your body and a small rep gain, because the crowd still gets something.", e:{bod:-1, rp:2},
+        res:"You keep it on the mat, away from the soft corner. The crowd still gets something. Your body notices the difference, in a good way." },
+      { t:"Work it as planned and hope.", d:"Give them the full match. A solid rep gain, but a big risk to your body.", e:{bod:-8, rp:4},
+        res:"The big bump lands right on the soft board. It holds. Your knee doesn’t quite. You limp to the car, and the crowd talks about the match all the way out." },
+      { t:"Tell the promoter it needs fixing.", d:"Raise it properly. A small rep cost for being ‘difficult’, but you start noticing how you’d run things differently.", e:{rp:-1, ow:3},
+        res:"He says he’ll look at it before next time. You’ve heard that before. You write it down anyway. Rings. Insurance. Padding. A list of things your show would do differently." }
+    ]}
+  ]},
+  { stage:5, loc:'TNT’s Big Swing', place:'TNT’s international show', bg:'show', steps:[
+    { txt:"TNT has put serious money into an international show. Imports, posters, a proper venue." },
+    { txt:"The local scene has been working against it for weeks. Posters down. People warned off. Threats about losing other spots if you work it." },
+    { who:'tnt', mood:'s', txt:"I know what they’re saying. I’d understand if you pulled out." },
+    { choice:true, label:"TNT’s show", prompt:"Working his show might cost you other bookings. What do you do?", options:[
+      { t:"Take the booking. Back TNT.", d:"Loyalty to the man who trained you. Costs some money from lost bookings, but earns solid rep and shows you how a big show really runs.", e:{mon:-30, rp:4, ow:3}, f:'tnt',
+        res:"You take the booking. A promoter you work for stops replying. Fine." },
+      { t:"Sit this one out like everyone’s telling you.", d:"Keep your other spots and the money that comes with them. Costs rep with TNT and the people who stayed loyal.", e:{mon:30, rp:-3},
+        res:"You stay home. You tell yourself it’s business. It is business. That’s the problem with it." }
+    ]},
+    { if:s=>s.f.tnt, txt:"The crowd is thin. A few wrestlers who aren’t even booked show up anyway. Not to help. To watch it fail, and be able to say they saw it." },
+    { if:s=>s.f.tnt, txt:"You get your match with one of the imports. He won’t take two of the spots. You adjust and get through it." },
+    { if:s=>s.f.tnt, txt:"After, you find TNT in the back. He’s crying. Not loud. Just sitting there with it." },
+    { if:s=>s.f.tnt, who:'tnt', mood:'s', txt:"All that money. All those names. And half the ones who came, came to watch it die." },
+    { if:s=>!s.f.tnt, txt:"By morning the crowd size is the story, not the matches. Someone posts a photo of the empty seats. You recognise a few of the people laughing at it." },
+    { if:s=>!s.f.tnt, who:'you', mood:'s', txt:"TNT doesn’t message. You don’t either." }
+  ]},
+  { stage:5, loc:'Front of the Poster', place:'BCW · Back in Ipswich', bg:'shed', steps:[
+    { txt:"You’ve been working out. You’ve been getting known on AV’s shows and TNT’s interstate Supanova dates. People are starting to recognise the name." },
+    { if:s=>s.f.supa, txt:"A kid at the servo asks if you’re the one from Supanova. You say yes like it happens all the time." },
+    { txt:"BCW puts you front and centre on the next poster. They like the look." },
+    { choice:true, label:"How do you take the poster spot?", prompt:"Front and centre on the BCW poster. How do you take the poster spot?", options:[
+      { t:"Lean into it. It’s visibility.", d:"Share it everywhere and make the most of it. A solid rep gain, though some of the boys won’t love it.", e:{rp:4},
+        res:"You don’t complain. Front and centre is front and centre. Some of the boys notice." },
+      { t:"Stay quiet about it.", d:"Let the poster do the work. A small rep gain with no friction.", e:{rp:2},
+        res:"You don’t make a thing of it. The poster still does the work." }
+    ]}
+  ]},
+  { stage:5, loc:'The Kitchen', place:'BCW · Show night', bg:'kitchen', steps:[
+    { who:'pwife', mood:'n', txt:"You’re on kitchen tonight. Serving food. We need the help." },
+    { who:'you', mood:'s', txt:"…The kitchen." },
+    { txt:"A couple of people who saw the poster clock you behind the counter with plates." },
+    { txt:"One of them looks properly confused. You’re the guy from the front of the flyer, handing out sausages." },
+    { choice:true, label:"Kitchen", prompt:"The main event of the poster is on sausage duty. What do you do?", options:[
+      { t:"Just do it. Don’t make it weird.", d:"Serve the food and shrug it off. A small rep gain, and a small cost to your body from a long night on your feet.", e:{rp:2, bod:-2},
+        res:"You serve the food. A few people comment. You shrug it off. The contrast is the joke whether you want it or not." },
+      { t:"Ask why the guy on the poster is in the kitchen.", d:"Say it lightly, but say it. A small rep gain; she won’t love the question.", e:{rp:1},
+        res:"You say it lightly. She doesn’t love the question. You still end up serving. Word gets around either way." },
+      { t:"Get someone else to cover if you can.", d:"Dodge most of it. No stat change, and it doesn’t change the poster.", e:{rp:0},
+        res:"You try. It mostly sticks. You do less of it. Doesn’t change the poster." }
+    ]}
+  ]},
+
+  /* ---------------- 7. WIDE BAY ---------------- */
+  { stage:6, loc:'Johnny', place:'Interstate · On the road', bg:'road', steps:[
+    { txt:"You and Johnny start teaming. Babyfaces. Same sense of humour, same distrust of promoters." },
+    { who:'johnny', mood:'h', txt:"Seven hours’ drive for a ten-minute match. Best deal in sport." },
+    { txt:"You take dates out of state to get away from the local scene. Long drives. The odd flight." },
+    { txt:"The crowds are good. Then you look around the building. Owners booking themselves as champions. Untrained guys thrown on the card to fill spots." },
+    { txt:"Tonight there are two guys on the undercard who clearly haven’t trained much. Out of shape. One’s in jeans and a T-shirt." },
+    { who:'johnny', mood:'n', txt:"You know why. Training costs. Gear costs. Doesn’t make the match any safer." },
+    { choice:true, label:"The undercard", prompt:"Doors are in an hour, and they’re on before you. What do you do?", options:[
+      { t:"Pull them aside and walk them through safe basics.", d:"Twenty minutes in a car park for people who needed months. A small cost to your body and a solid rep gain with the people who see it.", e:{bod:-2, rp:4},
+        res:"They listen. In the match one of them still tries to force a bigger spot, and his opponent shuts it down. Nobody gets hurt. After, he thanks you. You both know it won’t stick once the next promoter just needs a body." },
+      { t:"Not your card. Look after your own match.", d:"Save your energy for your own match. A small rep cost, and you watch it go wrong from the curtain.", e:{rp:-1},
+        res:"One of them tries a spot he saw online. No base, no practice. He lands on his neck and gets up slowly. The card looks worse because of it. So does everyone on it." }
+    ]},
+    { txt:"1am. Johnny’s driving this stretch. You’re both cooked. Next weekend there’s another one, eight hours the other way." }
+  ]},
+  { stage:6, loc:'Wide Bay', place:'Hervey Bay · Three hours north', bg:'bay', steps:[
+    { txt:"Wide Bay. A promotion the scene has blacklisted completely. Most people want it to die." },
+    { txt:"The promoter is a mark in his fifties. Out of shape. Always wanted to wrestle. Wants his own belt eventually." },
+    { who:'promo', nm:'Wide Bay Promoter', role:'Wants his own belt', mood:'h', txt:"You two are exactly what this place needs." },
+    { txt:"You hear a few wrestlers are planning to drive up, livestream the whole first show, and trash it online while it happens." },
+    { who:'johnny', mood:'d', txt:"A three-hour drive to be miserable. You’ve got to admire the dedication." },
+    { choice:true, label:"The haters’ livestream", prompt:"They want to film it failing. How do you handle it?", options:[
+      { t:"Announce an ‘official livestream’ so they stay home.", d:"Beat them at their own game. A solid rep gain, and you’re learning to promote, which builds own-show pull.", e:{rp:5, ow:4},
+        res:"The announcement works. The ones who were coming to film and bury it stay home. On the night the ‘stream’ isn’t the show. It’s a still photo of every wrestler who posted about it dying before it started. They see it. The room knows." },
+      { t:"Ignore them. Work the show so well it doesn’t matter.", d:"Let the matches answer. A solid rep gain if it lands, but carrying the card costs your body.", e:{rp:3, bod:-4},
+        res:"Four of them turn up with phones. You and Johnny tear the house down anyway. Their stream gets forty viewers, and most of the comments are about how good the tag match was." }
+    ]},
+    { txt:"The show draws better than anyone expected. Over the next few months the cards get stronger." },
+    { txt:"Some of the same wrestlers who trashed it start asking about getting booked." }
+  ]},
+  { stage:6, loc:'The Locals', place:'Wide Bay · Tag match night', bg:'bay', steps:[
+    { txt:"You and Johnny are the regulars here. The other team is only in for this one show." },
+    { who:'opp', nm:'Visiting Tag Team', role:'In for one night', mood:'a', txt:"We’re the locals. We don’t lose here." },
+    { who:'johnny', mood:'a', txt:"You’re from Toowoomba." },
+    { choice:true, label:"The finish", prompt:"They’re refusing to lose to the team that’s been here every month. What do you do?", options:[
+      { t:"Fine. You’ll ask the booker for different opponents.", d:"Hold the line calmly. A solid rep gain, and they’ll adjust because they have to.", e:{rp:5},
+        res:"They panic as soon as you say you’ll talk to the booker. Suddenly the match can happen. Fewer big moves, still their stuff in, but they’ll do the job. It isn’t the match you wanted. It’s a win on a show where you actually belong." },
+      { t:"Let them have it. Avoid the drama.", d:"Keep the peace and take the loss. A small rep cost, but your body stays fresh.", e:{rp:-2, bod:1},
+        res:"You lose to the ‘locals’. The crowd doesn’t buy it. Johnny doesn’t speak for the first hour of the drive home." }
+    ]}
+  ]},
+  { stage:6, loc:'The Split', place:'Wide Bay · Months later', bg:'bay', steps:[
+    { txt:"You and Johnny are in a program building toward a title match." },
+    { who:'johnny', mood:'a', txt:"He’s getting territorial. I want to run my own shows an hour from here, and he’s trying to freeze me out." },
+    { txt:"It escalates. Johnny is done with Wide Bay. You’re still booked in the title program." },
+    { choice:true, label:"Loyalty", prompt:"Walking means giving up the title program. Staying means letting him go alone.", options:[
+      { t:"Walk with Johnny.", d:"Back your partner. Costs money from lost bookings, but you learn what running shows really takes, a big own-show pull gain.", e:{mon:-40, ow:8, rp:2}, f:'walked',
+        res:"You walk. The promoter calls you ungrateful in a group chat you’re both still in. Johnny buys you a servo pie. It’s the nicest thing anyone’s done for you in months." },
+      { t:"Stay and finish the program.", d:"Keep your word to Wide Bay. Earns money and a solid rep gain, but Johnny goes alone.", e:{mon:40, rp:6},
+        res:"You finish what you started. It’s a good program. The title match is the best thing on the card. Johnny doesn’t come to watch." }
+    ]}
+  ]},
+  { stage:6, loc:'The Line', place:'Johnny’s first show', bg:'backstage', steps:[
+    { txt:"Months later Johnny is ready to run his first show. He needs bodies." },
+    { if:s=>!s.f.walked, txt:"He still calls you first. That says something about him." },
+    { txt:"A group of wrestlers tell him they’ll only do it if Charlie is on the card." },
+    { who:'johnny', mood:'s', txt:"I know what you said. I don’t have a choice if I want this to happen." },
+    { who:'you', mood:'a', txt:"You already told everyone. You won’t work anything Charlie is booked on." },
+    { choice:true, label:"The line", prompt:"It’s Johnny’s first show, and Charlie is on it. What do you do?", options:[
+      { t:"Walk. You said what you said.", d:"Keep your word, even to a mate. A big own-show pull gain, because if you want a card without Charlie, you’ll have to build it yourself.", e:{ow:10, rp:3},
+        res:"You tell Johnny you’re out. He doesn’t argue. That’s worse. You drive home and start writing down the names of people you’d actually want on a card." },
+      { t:"Do the show and deal with it after.", d:"Back your partner and get paid. Earns money, but costs rep, and you know it.", e:{mon:40, rp:-4},
+        res:"You do the show. You don’t look at Charlie once. Two people who know about the comments ask why you’re there. You don’t have a good answer." }
+    ]}
+  ]},
+
+  /* ---------------- 8. OWN SHOW ---------------- */
+  { stage:7, loc:'Your Own Card', place:'Home · Planning', bg:'home', steps:[
+    { txt:"You’ve had enough of waiting on other people’s cards." },
+    { txt:"You start pricing what it would actually take to run your own show and pay people properly." },
+    { who:'wife', mood:'n', txt:"Venue. Insurance. Ring hire. A host. Posters. And that’s before anyone gets paid." },
+    { who:'you', mood:'d', txt:"And footage. People always ask if they’ll get a copy of their match." },
+    { txt:"AV hears about it. He offers to cover part of the venue cost if he gets the footage to sell." },
+    { txt:"A few wrestlers quietly warn you. He keeps early matches, the bad ones, and uses them later to keep people in line." },
+    { if:s=>s.f.avtape, who:'you', mood:'a', txt:"You remember how many times he mentioned he was ‘helping you’ with that clip." },
+    { who:'av', mood:'h', txt:"I’m just trying to help the scene. You know that." },
+    { choice:true, label:"AV’s money", prompt:"He’ll cover part of the venue. In return he wants the footage. What do you do?", options:[
+      { t:"Turn AV down. Fund it yourself.", d:"Clean but expensive. A big hit to your money, but a big own-show pull gain and solid rep for running it straight.", e:{mon:-80, ow:8, rp:3}, f:'clean',
+        res:"You turn him down. He takes it well, for about four minutes. Then the messages start about how ‘some people forget who helped them’." },
+      { t:"Take the money, film your own copies and give them away free.", d:"Use his money and take away his leverage. Earns money and a solid own-show pull gain. AV won’t enjoy it.", e:{mon:60, ow:4, rp:2},
+        res:"You take his money and hire a second camera. Every wrestler gets their match free the week after. AV finds out at the venue. His face does something you’ll remember." },
+      { t:"Take it. Deal with the footage later.", d:"The easy money: a big money gain. You hand AV the tapes, though, and it costs rep and own-show pull.", e:{mon:100, rp:-4, ow:-3},
+        res:"It covers the venue. Two wrestlers pull out the same week. They don’t say why. They don’t have to." }
+    ]}
+  ]},
+  { stage:7, loc:'The Host', place:'Two weeks out', bg:'home', steps:[
+    { txt:"You book a woman to host the show." },
+    { txt:"AV starts messaging her directly. Comments about how she looks. Offers to ‘help her career’. He won’t take the hint." },
+    { txt:"She shows you the messages. She’s uncomfortable, and thinking about pulling out." },
+    { choice:true, label:"The host", prompt:"It’s your show. What do you do?", options:[
+      { t:"Tell AV to back off, and keep her on the show.", d:"Back the person you booked. Costs AV’s goodwill and a little money, but earns solid rep and own-show pull.", e:{rp:4, ow:4, mon:-20},
+        res:"You tell AV, in writing, that it stops now and he isn’t welcome backstage. She stays. On the night she’s brilliant. AV posts something vague about loyalty. Nobody likes it." },
+      { t:"Ask her if she wants off it. No hard feelings.", d:"Let her decide, and support whatever she chooses. A small rep gain, and you might need a new host.", e:{rp:1},
+        res:"She thinks about it and stays, mostly because you asked. You keep AV’s name off everything she sees." },
+      { t:"Replace her quietly so there’s no drama.", d:"Make the problem go away the easy way. A solid rep cost, because people notice who got punished.", e:{rp:-5},
+        res:"You replace her. AV gets what he wanted without asking. A couple of the women on the card stop answering your messages, and you can’t blame them." }
+    ]}
+  ]},
+  { stage:7, loc:'Charity Night', place:'Function room · Show week', bg:'venue', steps:[
+    { txt:"It’s a breast cancer charity show. Every cent goes to the cause." },
+    { txt:"The venue still wants six hundred dollars, and insists on running the bar so they make money on drinks." },
+    { txt:"Rival promotions find out AV was ever involved. The posters you put up start getting ripped down." },
+    { if:s=>!s.f.clean, txt:"One rival promoter is telling people the whole thing is a scam." },
+    { who:'wife', mood:'d', txt:"Six days out. The posters keep disappearing. Do we do this or not?" },
+    { choice:true, label:"Show night", prompt:"A venue bill, sabotage, and a room you can’t control. Make the call.", options:[
+      { t:"Run it. Pay people. Give them their matches.", d:"Do it properly, whatever it costs. A big hit to your money, but a big gain in own-show pull and rep.", e:{mon:-90, ow:12, rp:6},
+        res:"You run it. The posters stay down, so you hand out fliers in the street yourself, like it’s AWF all over again. The room is three-quarters full. Every wrestler gets paid. The cause gets a cheque. You get a bar tab you didn’t order." },
+      { t:"Scale it back to something you can control.", d:"A smaller room, fewer matches, less risk. A small money cost and a solid own-show pull gain.", e:{mon:-30, ow:6, rp:2},
+        res:"Six matches instead of nine. A smaller room. It’s tight and it works. Nobody gets rich, the cause still gets a cheque, and nobody gets hurt." },
+      { t:"Cancel. The angles aren’t worth it.", d:"Walk away before it costs more. Saves your money, but costs own-show pull and rep.", e:{ow:-6, rp:-2},
+        res:"You cancel. The venue keeps the deposit. The rivals call it proof. Your wife doesn’t say anything, which is how you know." }
+    ]}
+  ]},
+  { stage:7, loc:'Pack-Down', place:'Car park · 1am', bg:'street', steps:[
+    { txt:"Ring out. Chairs stacked. Same as the first show you ever worked." },
+    { txt:"Somebody’s nan is still in the car park, telling a heel exactly what she thinks of him." },
+    { who:'you', mood:'h', txt:"Twelve hours, easy." }
   ]}
 ];
-function toName(){document.getElementById('title').classList.remove('active');document.getElementById('name').classList.add('active');}
-function start(){s.name=document.getElementById('nameIn').value.trim()||'Bushido';document.getElementById('name').classList.remove('active');document.getElementById('play').classList.add('active');document.getElementById('nm').textContent=s.name;show();}
-function upd(){
-  document.getElementById('mon').textContent=s.mon; document.getElementById('bod').textContent=s.bod; document.getElementById('rp').textContent=s.rp;
-  document.getElementById('monL').textContent=s.mon; document.getElementById('bodL').textContent=s.bod; document.getElementById('rpL').textContent=s.rp;
-  document.getElementById('monBar').style.width=Math.min(100,s.mon/3)+'%';
-  document.getElementById('bodBar').style.width=Math.max(5,s.bod)+'%';
-  document.getElementById('rpBar').style.width=Math.min(100,s.rp)+'%';
+
+function endingFor(s){
+  const line = `${s.name}. $${s.mon}. Body ${s.bod}. Rep ${s.rp}. Own-show pull ${s.ow}.`;
+  const ownShow = s.ow >= 32 && s.rp >= 40;
+  const extra = [];
+  if (s.mon < 0 && (ownShow || s.ow >= 32 || s.rp >= 50)) extra.push(`You’re $${-s.mon} in the hole for all of it. The day job is still paying for the wrestling.`);
+  if (s.bod <= 42 && ownShow) extra.push(`Your body is keeping its own score. Some mornings the stairs win.`);
+  const tail = (extra.length ? '\n\n' + extra.join(' ') : '') + '\n\n' + line;
+  if (s.bod <= 42 && !ownShow) return { title:'The Body Keeps Score', kick:'Ending · Worn down', text:`You made it through on tape, ice and stubbornness. The doctor keeps using the word ‘cumulative’. The business never asked how you were, only whether the spot was still filled. Now you’re finally asking.` + tail };
+  if (ownShow) return { title:'Your Own Show', kick:'Ending · Promoter', text:`The next date is already pencilled in. Wrestlers message you first now, and they ask about the card, not the politics. You pay people. You give them their matches. You check the ring before anyone changes. It isn’t big. It’s yours.` + tail };
+  if (s.ow >= 32) return { title:'Running on Spite', kick:'Ending · Outsider promoter', text:`You built it anyway. Not everyone trusts you, and some of the rooms you walked out of will never have you back, but the card is clean and the door is yours. It’s a small crowd. It’s an honest one.` + tail };
+  if (s.mon < 0) return { title:'Paying to Play', kick:'Ending · In the red', text:`Every booking cost more than it paid. The name got around, and the bank account went the other way. You still love it. The day job is still paying for it. Something will have to give, and soon.\n\n${line}` };
+  if (s.rp >= 50) return { title:'Name on the Poster', kick:'Ending · Main-eventer', text:`People know the name now. Promoters book you off it, put it at the top of the poster, and sometimes still hand you a tray of sausages. You never ran the show. You made every show you were on better.` + tail };
+  return { title:'Still on the Card', kick:'Ending · Working', text:`You’re still here. Still driving, still lifting, still taking the bookings that come. It isn’t the story you pictured from the folding chairs in Penrith. But you’re in the ring, and most people who wanted it never got that far.` + tail };
 }
+</script>
+<script>
+/* =====================================================================
+   ENGINE
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+let s = { name:'Bushido', mon:220, bod:75, rp:10, ow:0, scene:0, step:0, f:{}, log:[], stageSeen:-1 };
+const STAT_KEYS = ['mon','bod','rp','ow'];
+const STAT_NAME = { mon:'Money', bod:'Body', rp:'Rep', ow:'Own-show pull' };
+let typing = false, typeTimer = null, typeEl = null, typeFull = '', typeDone = null, busy = false;
+let curBg = null, bgFlip = false, curPortKey = '';
+
+/* ---------- Typing effect (click anywhere on the box, or Continue, to finish instantly) ---------- */
+function typeText(el, text, done){
+  stopTyping();
+  typing = true; typeEl = el; typeFull = text; typeDone = done || null;
+  el.textContent = '';
+  const span = document.createElement('span'), caret = document.createElement('span');
+  caret.className = 'caret'; el.append(span, caret);
+  $('skiphint').classList.add('show'); $('nextInd').classList.remove('show');
+  let i = 0;
+  const tick = () => {
+    if (!typing || typeEl !== el) return;
+    if (i >= text.length) { finishTyping(); return; }
+    const ch = text[i++]; span.textContent += ch;
+    typeTimer = setTimeout(tick, /[.!?…]/.test(ch) && text[i] === ' ' ? 190 : ch === ',' ? 90 : ch === '\n' ? 120 : 21);
+  };
+  typeTimer = setTimeout(tick, 140);
+}
+function finishTyping(){
+  if (!typing) return;
+  clearTimeout(typeTimer); typing = false;
+  if (typeEl) typeEl.textContent = typeFull;
+  $('skiphint').classList.remove('show'); $('nextInd').classList.add('show');
+  const cb = typeDone; typeDone = null; if (cb) cb();
+}
+function stopTyping(){ clearTimeout(typeTimer); typing = false; typeDone = null; }
+
+/* ---------- Screens ---------- */
+function showScreen(id){ document.querySelectorAll('.screen').forEach(e => e.classList.remove('active')); $(id).classList.add('active'); }
+function toName(){ showScreen('name'); $('nameIn').focus(); $('nameIn').select(); }
+function start(){
+  if (!$('name').classList.contains('active')) return;
+  s.name = ($('nameIn').value || '').trim() || 'Bushido';
+  $('nm').textContent = s.name;
+  updateBars(null); buildTimeline(); show();
+}
+
+/* ---------- Background ---------- */
+function setBg(key){
+  if (!SCENES[key] || key === curBg) return;
+  curBg = key; bgFlip = !bgFlip;
+  const on = bgFlip ? $('bgA') : $('bgB'), off = bgFlip ? $('bgB') : $('bgA');
+  on.innerHTML = SCENES[key](); on.dataset.scene = key;
+  requestAnimationFrame(() => { on.classList.add('on'); off.classList.remove('on'); });
+}
+
+/* ---------- Portrait ---------- */
+function setPortrait(who, mood, nm, role){
+  const c = CAST[who] || CAST.you;
+  const hurt = who === 'you' && s.bod < 50;
+  const m = mood || 'n';
+  const key = who + '|' + m + '|' + hurt;
+  if (key !== curPortKey) {
+    const el = $('portSvg'); el.innerHTML = portraitSVG(c, m, hurt);
+    el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap');
+    curPortKey = key;
+  }
+  const rim = c.rim;
+  const card = $('pcard');
+  card.style.setProperty('--rimGlow', hexA(rim, 0.45)); card.style.setProperty('--rimSoft', hexA(rim, 0.28));
+  $('pname').textContent = nm || (who === 'you' ? s.name : c.name);
+  $('prole').textContent = role || (who === 'you' ? youRole() : c.role);
+  $('pmood').textContent = MOODS[m] || 'Focused';
+}
+function youRole(){ const st = story[Math.min(s.scene, story.length-1)].stage; return ['Fan in the crowd','Trainee','Trainee · Ring crew','Rookie','BCW trainee','Working the circuit','Tag team','Promoter'][st] || 'Wrestler'; }
+function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
+function setAccent(hex){ const b = $('dbox'); b.style.setProperty('--accent', hex); b.style.setProperty('--accentD', shadeHex(hex, -0.6)); b.style.setProperty('--accentGlow', hexA(hex, 0.45)); }
+
+/* ---------- Stat bars ---------- */
+function widthOf(k, v){
+  if (k === 'mon') return Math.max(0, Math.min(100, v / 3));
+  if (k === 'bod') return Math.max(3, Math.min(100, v));
+  if (k === 'rp')  return Math.max(0, Math.min(100, v));
+  return Math.max(0, Math.min(100, v * 2));
+}
+function hintOf(k, v){
+  if (k === 'mon') return v < 0 ? 'in the red' : v < 60 ? 'skint' : v < 150 ? 'getting by' : v < 300 ? 'comfortable' : 'flush';
+  if (k === 'bod') return v < 30 ? 'wrecked' : v < 50 ? 'banged up' : v < 70 ? 'sore' : v < 90 ? 'solid' : 'fresh';
+  if (k === 'rp')  return v < 10 ? 'unknown' : v < 25 ? 'green' : v < 45 ? 'known in the room' : v < 65 ? 'on the posters' : 'a name';
+  return v < 8 ? 'just an idea' : v < 20 ? 'a plan' : v < 32 ? 'real interest' : 'ready to run';
+}
+function fmt(k, v){ return k === 'mon' ? (v < 0 ? '-$' + Math.abs(v) : '$' + v) : String(v); }
+function updateBars(old){
+  STAT_KEYS.forEach(k => {
+    const v = s[k], fill = $(k + 'Bar'), ghost = $(k + 'G'), lab = $(k + 'L'), row = $('row-' + k);
+    $(k + 'H').textContent = '· ' + hintOf(k, v);
+    lab.classList.toggle('neg', k === 'mon' && v < 0);
+    const w = widthOf(k, v);
+    if (!old || old[k] === v) { fill.style.width = w + '%'; ghost.style.transition = 'none'; ghost.style.width = w + '%'; lab.textContent = fmt(k, v); void ghost.offsetWidth; ghost.style.transition = ''; return; }
+    const d = v - old[k], ow = widthOf(k, old[k]);
+    if (d < 0) { ghost.className = 'ghost loss'; ghost.style.transition = 'none'; ghost.style.width = ow + '%'; void ghost.offsetWidth; ghost.style.transition = ''; fill.style.width = w + '%'; ghost.style.width = w + '%'; }
+    else { ghost.className = 'ghost'; ghost.style.transition = 'none'; ghost.style.width = w + '%'; void ghost.offsetWidth; ghost.style.transition = ''; fill.style.width = w + '%'; }
+    countUp(lab, k, old[k], v);
+    const fl = document.createElement('div'); fl.className = 'delta ' + (d > 0 ? 'up' : 'down'); fl.textContent = (d > 0 ? '+' : '−') + (k === 'mon' ? '$' : '') + Math.abs(d);
+    row.appendChild(fl); setTimeout(() => fl.remove(), 1900);
+    row.classList.remove('hit'); void row.offsetWidth; row.classList.add('hit');
+  });
+}
+function countUp(el, k, a, b){ const t0 = performance.now(), dur = 700; const step = t => { const p = Math.min(1, (t - t0) / dur); el.textContent = fmt(k, Math.round(a + (b - a) * p)); if (p < 1) requestAnimationFrame(step); else el.textContent = fmt(k, b); }; requestAnimationFrame(step); }
+
+/* ---------- Plain-word trade-offs ---------- */
+function mag(v){ const a = Math.abs(v); return a >= 8 ? 'big' : a >= 4 ? 'solid' : 'small'; }
+function effectWords(e){
+  const parts = [];
+  STAT_KEYS.forEach(k => { const v = (e || {})[k]; if (!v) return;
+    if (k === 'mon') parts.push(v < 0 ? `costs $${-v}` : `earns $${v}`);
+    else parts.push(`${mag(v)} ${STAT_NAME[k].toLowerCase()} ${v < 0 ? 'loss' : 'gain'}`); });
+  return parts.length ? parts.join(', ') : 'no stat change';
+}
+function chipsHTML(e, exact){
+  const out = [];
+  STAT_KEYS.forEach(k => { const v = (e || {})[k]; if (!v) return;
+    const amt = k === 'mon' ? `${v < 0 ? '−' : '+'}$${Math.abs(v)}` : `${v < 0 ? '−' : '+'}${Math.abs(v)}`;
+    const word = k === 'mon' ? (v < 0 ? 'cost' : 'gain') : `${mag(v)} ${v < 0 ? 'loss' : 'gain'}`;
+    out.push(`<span class="chip ${v > 0 ? 'up' : 'down'}">${STAT_NAME[k]} ${amt}${exact ? '' : ' · ' + word}</span>`); });
+  return out.length ? out.join('') : '<span class="chip flat">No stat change</span>';
+}
+
+/* ---------- Timeline ---------- */
+function buildTimeline(){ $('timeline').innerHTML = STAGES.map((st, i) => `<div class="tl-step" id="tl${i}"><div class="tl-dot"></div><div class="tl-name">${st.name}</div></div>`).join(''); }
+function updateTimeline(stage){
+  STAGES.forEach((_, i) => { const el = $('tl' + i); if (!el) return; el.classList.toggle('done', i < stage); el.classList.toggle('now', i === stage); });
+  $('chapLbl').textContent = `Chapter ${stage + 1} of ${STAGES.length} · ${STAGES[stage].name}`;
+  let total = 0, done = 0;
+  story.forEach((sc, i) => { if (sc.stage !== stage) return; total += sc.steps.length; if (i < s.scene) done += sc.steps.length; else if (i === s.scene) done += s.step; });
+  $('chapProg').style.width = (total ? done / total * 100 : 0) + '%';
+  const inStage = story.map((sc, i) => [sc, i]).filter(x => x[0].stage === stage);
+  const idx = inStage.findIndex(x => x[1] === s.scene);
+  $('beat').textContent = `Scene ${idx + 1} of ${inStage.length}`;
+}
+
+/* ---------- Flow ---------- */
 function show(){
-  upd();
-  if(s.scene>=scenes.length){
-    document.getElementById('loc').textContent='Early Days';
-    document.getElementById('speaker').textContent='End';
-    document.getElementById('dialogue').innerHTML=`${s.name}. $${s.mon}. Body ${s.bod}. Rep ${s.rp}.<br><br>You started with training. The costs showed up. The rooms started teaching you how they actually work. More comes after this.`;
-    document.getElementById('choices').innerHTML='<button onclick="location.reload()">Again</button>';
-    return;
+  busy = false;
+  for (;;) {
+    if (s.scene >= story.length) return ending();
+    const sc = story[s.scene];
+    if (s.step >= sc.steps.length) { s.scene++; s.step = 0; continue; }
+    const st = sc.steps[s.step];
+    if (st.if && !st.if(s)) { s.step++; continue; }
+    break;
   }
-  const sc=scenes[s.scene]; const st=sc.steps[s.step];
-  document.getElementById('loc').textContent=sc.loc;
-  if(st.dropdown){
-    document.getElementById('speaker').textContent='Choice';
-    document.getElementById('dialogue').textContent=st.label;
-    const box=document.getElementById('choices'); box.innerHTML='';
-    const sel=document.createElement('select');
-    const def=document.createElement('option'); def.textContent='Choose…'; def.disabled=true; def.selected=true; sel.appendChild(def);
-    st.options.forEach((o,i)=>{ const opt=document.createElement('option'); opt.value=i; opt.textContent=o.t; sel.appendChild(opt); });
-    const btn=document.createElement('button'); btn.textContent='Confirm';
-    btn.onclick=()=>{
-      if(sel.value==='') return;
-      const c=st.options[sel.value];
-      if(c.e){ if(c.e.bod)s.bod+=c.e.bod; if(c.e.rp)s.rp+=c.e.rp; if(c.e.mon)s.mon+=c.e.mon; }
-      document.getElementById('speaker').textContent='Result';
-      document.getElementById('dialogue').textContent=c.res;
-      document.getElementById('choices').innerHTML='<button onclick="after()">Continue</button>';
-      upd();
-    };
-    box.appendChild(sel); box.appendChild(btn);
-  } else {
-    document.getElementById('speaker').textContent=st.sp==='You'?s.name:st.sp;
-    document.getElementById('dialogue').textContent=st.txt;
-    document.getElementById('choices').innerHTML='<button onclick="next()">Continue</button>';
-  }
+  const sc = story[s.scene], st = sc.steps[s.step];
+  if (sc.stage !== s.stageSeen) { s.stageSeen = sc.stage; return chapterCard(sc); }
+  if (!$('play').classList.contains('active')) showScreen('play');
+  setBg(sc.bg);
+  $('loc').textContent = sc.loc; $('place').textContent = sc.place || '';
+  updateTimeline(sc.stage);
+  if (st.choice) renderChoice(st); else renderLine(st);
 }
-function next(){ s.step++; if(s.step>=scenes[s.scene].steps.length){ s.scene++; s.step=0; } show(); }
-function after(){ s.scene++; s.step=0; show(); }
+function chapterCard(sc){
+  stopTyping();
+  const i = sc.stage, st = STAGES[i];
+  setBg(sc.bg);
+  $('chNum').textContent = 'Chapter ' + ['One','Two','Three','Four','Five','Six','Seven','Eight'][i] + ' of Eight';
+  $('chTitle').textContent = st.name; $('chSub').textContent = st.sub; $('chGoal').textContent = st.goal;
+  const t = $('chTitle'); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
+  showScreen('chapter');
+  setTimeout(() => $('chBtn').focus(), 60);
+}
+function leaveChapter(){ if (!$('chapter').classList.contains('active')) return; showScreen('play'); show(); }
+
+function contButton(label, fn){
+  const b = document.createElement('button'); b.textContent = label; b.dataset.primary = 'cont'; b.onclick = fn;
+  const row = document.createElement('div'); row.className = 'row'; row.appendChild(b); return row;
+}
+function renderLine(st){
+  const narr = !st.who;
+  const who = st.who || 'you';
+  setPortrait(who, st.mood || 'n', st.nm, st.role);
+  const sp = $('speaker'), dl = $('dialogue');
+  sp.textContent = narr ? 'Narration' : (st.nm || (who === 'you' ? s.name : CAST[who].name));
+  sp.className = 'speaker' + (narr ? ' narr' : '');
+  setAccent(narr ? '#ff2a2a' : CAST[who].rim);
+  dl.className = 'dialogue' + (narr ? ' narr' : '');
+  const box = $('choices'); box.innerHTML = '';
+  box.appendChild(contButton('Continue', next));
+  typeText(dl, st.txt);
+}
+function next(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.step++; show(); }
+
+function renderChoice(st){
+  setPortrait('you', 'd');
+  const sp = $('speaker'), dl = $('dialogue');
+  sp.textContent = 'Your Call'; sp.className = 'speaker'; setAccent('#ff2a2a');
+  dl.className = 'dialogue';
+  const box = $('choices'); box.innerHTML = '';
+  const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = st.label;
+  const sel = document.createElement('select'); sel.id = 'choiceSel'; sel.setAttribute('aria-label', st.label);
+  const def = document.createElement('option'); def.textContent = 'Choose what you do…'; def.value = ''; def.disabled = true; def.selected = true; sel.appendChild(def);
+  st.options.forEach((o, i) => { const opt = document.createElement('option'); opt.value = i; opt.textContent = `${o.t}  (${effectWords(o.e)})`; sel.appendChild(opt); });
+  const prev = document.createElement('div'); prev.className = 'preview empty'; prev.id = 'preview';
+  prev.innerHTML = 'Pick an option above. What it means, and what it costs, will show here before you commit.';
+  const list = document.createElement('ul'); list.className = 'optlist'; list.id = 'optlist';
+  list.innerHTML = st.options.map((o, i) => `<li data-i="${i}"><b>${o.t}</b> ${effectWords(o.e)}</li>`).join('');
+  const btn = document.createElement('button'); btn.textContent = 'Confirm Choice'; btn.id = 'confirmBtn'; btn.disabled = true;
+  sel.onchange = () => {
+    const o = st.options[sel.value]; if (!o) return;
+    prev.className = 'preview';
+    prev.innerHTML = `<div class="pt"></div><div class="pd"></div><div class="chips">${chipsHTML(o.e)}</div>`;
+    prev.querySelector('.pt').textContent = o.t; prev.querySelector('.pd').textContent = o.d;
+    list.querySelectorAll('li').forEach(li => li.classList.toggle('sel', li.dataset.i === sel.value));
+    btn.disabled = false;
+  };
+  btn.onclick = () => {
+    if (sel.value === '' || busy) return;
+    busy = true; stopTyping();
+    choose(st, st.options[sel.value]);
+  };
+  const row = document.createElement('div'); row.className = 'row'; row.appendChild(btn);
+  box.append(lab, sel, prev, list, row);
+  typeText(dl, st.prompt || st.label);
+}
+
+function choose(st, o){
+  const old = { mon:s.mon, bod:s.bod, rp:s.rp, ow:s.ow };
+  const e = o.e || {};
+  if (e.mon) s.mon += e.mon; if (e.bod) s.bod += e.bod; if (e.rp) s.rp += e.rp; if (e.ow) s.ow += e.ow;
+  s.bod = Math.max(0, Math.min(100, s.bod));
+  if (o.f) s.f[o.f] = true;
+  const sc = story[s.scene];
+  s.log.push({ stage: sc.stage, loc: sc.loc, t: o.t });
+  updateBars(old);
+  // Result screen
+  const real = {}; STAT_KEYS.forEach(k => { if (s[k] !== old[k]) real[k] = s[k] - old[k]; });
+  const gain = (real.rp || 0) + (real.ow || 0), hurt = (real.bod || 0) <= -5;
+  setPortrait('you', hurt ? 'hurt' : gain >= 5 ? 'h' : (real.rp || 0) < 0 ? 's' : 'n');
+  const sp = $('speaker'); sp.textContent = 'Result'; sp.className = 'speaker'; setAccent('#ffcc44');
+  const dl = $('dialogue'); dl.className = 'dialogue res';
+  const box = $('choices'); box.innerHTML = '';
+  const head = document.createElement('div'); head.className = 'result-head'; head.textContent = 'You chose: ' + o.t;
+  const chips = document.createElement('div'); chips.className = 'chips'; chips.innerHTML = chipsHTML(real, true);
+  box.append(head, chips, contButton('Continue', after));
+  busy = false;
+  typeText(dl, o.res);
+}
+function after(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.step++; show(); }
+
+/* ---------- Ending ---------- */
+function ending(){
+  stopTyping();
+  const en = endingFor(s);
+  setBg(en.title === 'Your Own Show' || en.title === 'Running on Spite' ? 'venue' : 'street');
+  $('endKick').textContent = en.kick; $('endTitle').textContent = en.title;
+  $('endStats').innerHTML = STAT_KEYS.map(k => `<div><b>${fmt(k, s[k])}</b><span>${STAT_NAME[k]} · ${hintOf(k, s[k])}</span></div>`).join('');
+  $('endLog').innerHTML = s.log.map(l => `<li><i>${STAGES[l.stage].name} · ${l.loc}</i><br></li>`).join('');
+  $('endLog').querySelectorAll('li').forEach((li, i) => li.append(s.log[i].t));
+  showScreen('end');
+  const el = $('endText');
+  typeText(el, en.text);
+  el.onclick = () => { if (typing) finishTyping(); };
+}
+
+/* ---------- Input ---------- */
+$('dbox').addEventListener('click', () => {
+  if (typing) { finishTyping(); return; }
+  const b = $('choices').querySelector('button[data-primary="cont"]'); if (b) b.click();
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  const a = document.activeElement, tag = a && a.tagName;
+  if (tag === 'SELECT' || tag === 'BUTTON' || tag === 'TEXTAREA') return;
+  if (tag === 'INPUT') { if (ev.key === 'Enter' && $('name').classList.contains('active')) { ev.preventDefault(); start(); } return; }
+  if ($('play').classList.contains('active')) { ev.preventDefault(); $('dbox').click(); }
+  else if ($('chapter').classList.contains('active')) { ev.preventDefault(); leaveChapter(); }
+});
+
+/* Title screen backdrop */
+setBg('show');
 </script>
 </body>
 </html>
