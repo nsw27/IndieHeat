@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indie Heat — Match Screen (mockup)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500&display=swap');
+  :root {
+    --bg: #080808;
+    --red: #ff2a2a;
+    --red-soft: #ff5555;
+    --red-deep: #5a0808;
+    --green: #2bdc6a;
+    --green-soft: #7dffa6;
+    --ink: #eee;
+    --panel: rgba(10,10,10,0.94);
+    --line: #222;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); }
+  body {
+    font-family: 'Inter', system-ui, sans-serif; color: var(--ink); min-height: 100vh;
+    background-image: radial-gradient(circle at 15% 10%, #1a0808 0%, transparent 40%), radial-gradient(circle at 85% 90%, #080818 0%, transparent 35%);
+    background-attachment: fixed;
+  }
+  #app { max-width: 1480px; margin: 0 auto; padding: 14px 16px 18px; }
+  header.top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+  header.top h1 { font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: 3px; color: var(--red); text-shadow: 0 0 14px rgba(255,40,40,0.5); }
+  header.top .tag { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.5; }
+
+  .match { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 22px; align-items: start; }
+
+  /* ---------- left column: portraits ---------- */
+  .left { display: flex; flex-direction: column; gap: 14px; }
+  .card { background: rgba(0,0,0,0.7); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .portrait-wrap { position: relative; border-radius: 8px; will-change: transform; }
+  .portrait {
+    position: relative; display: block; width: 100%; aspect-ratio: 1 / 1.02; border-radius: 8px; overflow: hidden;
+    border: 3px solid var(--c); --c: var(--green);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.8), 0 0 18px var(--glow), 0 0 42px var(--glow2), inset 0 0 22px var(--glow);
+    animation: ringPulse 2.6s ease-in-out infinite;
+  }
+  .side-player .portrait { --c: var(--green); --glow: rgba(43,220,106,0.6); --glow2: rgba(43,220,106,0.22); }
+  .side-enemy  .portrait { --c: var(--red);   --glow: rgba(255,42,42,0.6);  --glow2: rgba(255,42,42,0.22); }
+  @keyframes ringPulse { 50% { box-shadow: 0 0 0 1px rgba(0,0,0,0.8), 0 0 26px var(--glow), 0 0 60px var(--glow2), inset 0 0 28px var(--glow); } }
+  .portrait svg { width: 100%; height: 100%; display: block; }
+  .portrait .badge {
+    position: absolute; left: 8px; top: 8px; font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 12px; letter-spacing: 2px;
+    padding: 3px 9px; background: var(--c); color: #04120a; border-radius: 3px;
+  }
+  .side-enemy .portrait .badge { color: #1a0000; }
+  .portrait .hitflash { position: absolute; inset: 0; background: radial-gradient(circle, rgba(255,60,60,0.75), rgba(255,0,0,0.35) 60%, transparent); opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+  .portrait-wrap.shake { animation: portraitShake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+  .portrait-wrap.shake .hitflash { animation: hitFlashP 0.5s ease-out both; }
+  @keyframes portraitShake {
+    0% { transform: translate(0,0) rotate(0); } 10% { transform: translate(-9px,3px) rotate(-2.2deg); } 22% { transform: translate(8px,-4px) rotate(2deg); }
+    34% { transform: translate(-7px,2px) rotate(-1.6deg); } 46% { transform: translate(6px,-2px) rotate(1.2deg); } 60% { transform: translate(-3px,1px) rotate(-.6deg); }
+    78% { transform: translate(2px,0) rotate(.3deg); } 100% { transform: translate(0,0) rotate(0); }
+  }
+  @keyframes hitFlashP { 0% { opacity: 1; } 100% { opacity: 0; } }
+  .nameplate { display: flex; align-items: baseline; justify-content: space-between; margin: 10px 2px 6px; }
+  .nameplate .nm { font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 19px; letter-spacing: 1px; text-transform: uppercase; }
+  .side-player .nm { color: var(--green-soft); }
+  .side-enemy .nm { color: var(--red-soft); }
+  .nameplate .sub { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.55; }
+
+  .pips { display: flex; gap: 6px; padding: 2px; min-height: 22px; }
+  .side-player .pips { justify-content: flex-start; }
+  .side-enemy  .pips { justify-content: flex-end; }
+  .pip {
+    width: 20px; height: 22px; transform: skewX(-14deg); border-radius: 2px; position: relative;
+    background: linear-gradient(180deg, var(--pc1), var(--pc2)); box-shadow: 0 0 8px var(--pg), inset 0 1px 0 rgba(255,255,255,0.35);
+    transition: background .2s, box-shadow .2s, opacity .2s;
+  }
+  .side-player .pip { --pc1: #6dffa0; --pc2: #1c9c48; --pg: rgba(43,220,106,0.7); }
+  .side-enemy  .pip { --pc1: #ff7a7a; --pc2: #b01818; --pg: rgba(255,42,42,0.7); }
+  .pip.lost { background: #151515; box-shadow: inset 0 0 0 1px #333; opacity: .75; }
+  .pip.dropping { animation: pipDrop .6s ease-out both; }
+  .pip.refill { animation: pipRefill .45s ease-out both; }
+  @keyframes pipDrop {
+    0% { background: #fff; box-shadow: 0 0 22px #fff, 0 0 40px var(--red); transform: skewX(-14deg) scale(1.5); }
+    40% { background: var(--red); box-shadow: 0 0 18px var(--red); transform: skewX(-14deg) translateY(8px) scale(1.1) rotate(10deg); }
+    100% { transform: skewX(-14deg) translateY(0) scale(1); }
+  }
+  @keyframes pipRefill { 0% { transform: skewX(-14deg) scale(.3); opacity: 0; } 70% { transform: skewX(-14deg) scale(1.3); opacity: 1; } 100% { transform: skewX(-14deg) scale(1); } }
+  .hp-text { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; opacity: .6; margin-top: 4px; }
+  .side-player .hp-text { text-align: left; } .side-enemy .hp-text { text-align: right; }
+
+  /* ---------- right column: scene ---------- */
+  .right { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .ring-frame {
+    position: relative; width: 100%; aspect-ratio: 2 / 1; max-height: calc(100vh - 300px); min-height: 300px; margin: 0 auto;
+    border-radius: 12px; background: #050505; padding: 7px;
+  }
+  .ring-inner { position: relative; width: 100%; height: 100%; border-radius: 8px; overflow: hidden; background: #000; }
+  .heat-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; overflow: visible; }
+  .heat-svg rect { fill: none; }
+  .heat-track { stroke: #2a1414; stroke-width: 3; }
+  .heat-fill { stroke: var(--red); stroke-width: 3; stroke-linecap: round; transition: stroke-dasharray .35s ease-out; filter: drop-shadow(0 0 4px var(--red)); }
+  .heat-pulse { animation: heatPulse .5s ease-in-out 4; }
+  @keyframes heatPulse { 50% { stroke-width: 6; filter: drop-shadow(0 0 12px #ff8080) drop-shadow(0 0 22px var(--red)); } }
+  svg.ring { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .ropes line { stroke-linecap: round; transition: filter .15s, stroke .15s; }
+  .ropes.glow { animation: ropeGlow .7s ease-out both; }
+  @keyframes ropeGlow {
+    0% { filter: brightness(2.6) drop-shadow(0 0 5px #fff) drop-shadow(0 0 14px var(--red)) drop-shadow(0 0 28px var(--red)); }
+    55% { filter: brightness(1.8) drop-shadow(0 0 8px var(--red)) drop-shadow(0 0 18px var(--red)); }
+    100% { filter: none; }
+  }
+  .fighter { transform-box: fill-box; transform-origin: 50% 100%; }
+  .fighter.recoil-left  { animation: recoilL .45s ease-out both; }
+  .fighter.recoil-right { animation: recoilR .45s ease-out both; }
+  @keyframes recoilL { 0% { transform: translateX(0); } 25% { transform: translateX(-22px) rotate(-5deg); } 100% { transform: translateX(0) rotate(0); } }
+  @keyframes recoilR { 0% { transform: translateX(0); } 25% { transform: translateX(22px) rotate(5deg); } 100% { transform: translateX(0) rotate(0); } }
+  .fighter { animation-fill-mode: both; }
+  .idle-l { animation: idleBob 2.4s ease-in-out infinite; } .idle-r { animation: idleBob 2.4s ease-in-out -1.2s infinite; }
+  @keyframes idleBob { 50% { transform: translateY(-4px) scaleY(1.012); } }
+
+  .flash { position: absolute; top: 0; bottom: 0; width: 55%; pointer-events: none; opacity: 0; z-index: 4; mix-blend-mode: screen; }
+  .flash.left  { left: 0;  background: radial-gradient(ellipse at 15% 55%, rgba(255,40,40,.85), rgba(255,0,0,.35) 45%, transparent 75%); }
+  .flash.right { right: 0; background: radial-gradient(ellipse at 85% 55%, rgba(255,40,40,.85), rgba(255,0,0,.35) 45%, transparent 75%); }
+  .flash.go { animation: flashGo .5s ease-out both; }
+  @keyframes flashGo { 0% { opacity: 1; } 100% { opacity: 0; } }
+  .vignette { position: absolute; inset: 0; pointer-events: none; z-index: 3; background: radial-gradient(ellipse at 50% 55%, transparent 55%, rgba(0,0,0,.7) 100%); }
+  .scene-shake { animation: sceneShake .3s linear both; }
+  @keyframes sceneShake { 0%,100% { transform: translate(0,0); } 20% { transform: translate(-3px,2px); } 40% { transform: translate(3px,-2px); } 60% { transform: translate(-2px,-1px); } 80% { transform: translate(2px,1px); } }
+
+  .vs {
+    position: absolute; left: 50%; top: 36%; z-index: 5; pointer-events: none; user-select: none;
+    transform: translate(-50%, -50%); text-align: center; line-height: .85;
+  }
+  .vs span {
+    display: inline-block; font-family: 'Oswald', sans-serif; font-weight: 700; font-style: italic; letter-spacing: 3px;
+    font-size: clamp(54px, 9.5vw, 148px); color: #fff; -webkit-text-stroke: 2px var(--red);
+    text-shadow: 0 0 0 #000, 4px 4px 0 var(--red-deep), 0 0 24px rgba(255,40,40,.75), 0 0 60px rgba(255,40,40,.4);
+    transform: skewX(-8deg);
+  }
+  .vs.idle span { animation: vsIdle 2.2s ease-in-out infinite; }
+  @keyframes vsIdle { 50% { text-shadow: 0 0 0 #000, 4px 4px 0 var(--red-deep), 0 0 34px rgba(255,40,40,.95), 0 0 80px rgba(255,40,40,.55); } }
+  .vs.punch span { animation: vsPunch .55s cubic-bezier(.2,1.6,.4,1) both; }
+  .vs.jitter span { animation: vsJitter .42s steps(1) both; }
+  @keyframes vsPunch {
+    0% { transform: skewX(-8deg) scale(2.5) rotate(-6deg); color: #ff4a4a; opacity: .4; filter: blur(3px); }
+    35% { transform: skewX(-8deg) scale(.88) rotate(2deg); color: #fff; opacity: 1; filter: none; }
+    65% { transform: skewX(-8deg) scale(1.12) rotate(-1deg); }
+    100% { transform: skewX(-8deg) scale(1) rotate(0); }
+  }
+  @keyframes vsJitter {
+    0% { transform: skewX(-8deg) translate(-5px, 2px) scale(1.07); } 14% { transform: skewX(-8deg) translate(6px,-3px) scale(1.04); }
+    28% { transform: skewX(-8deg) translate(-4px,-2px) rotate(-1.5deg) scale(1.08); } 42% { transform: skewX(-8deg) translate(5px,3px) rotate(1.2deg) scale(1.03); }
+    56% { transform: skewX(-8deg) translate(-3px,1px) scale(1.05); } 70% { transform: skewX(-8deg) translate(3px,-1px) scale(1.02); }
+    84% { transform: skewX(-8deg) translate(-1px,1px) scale(1.01); } 100% { transform: skewX(-8deg); }
+  }
+  .vs .caption { display: block; margin-top: 8px; font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 6px; text-transform: uppercase; color: #ddd; opacity: .8; text-shadow: 0 2px 6px #000; }
+  .hudtag { position: absolute; z-index: 7; bottom: 12px; font-family: 'Oswald', sans-serif; letter-spacing: 2px; font-size: 12px; text-transform: uppercase; background: rgba(0,0,0,.65); padding: 4px 10px; border-radius: 3px; border: 1px solid #333; }
+  .hudtag.l { left: 14px; color: var(--green-soft); } .hudtag.r { right: 14px; color: var(--red-soft); }
+  .hudtag.c { top: 12px; bottom: auto; left: 50%; transform: translateX(-50%); color: #ffb0b0; }
+  .hudtag b { color: #fff; }
+
+  /* ---------- moves ---------- */
+  .movebar { display: grid; grid-template-columns: 1fr minmax(180px, 250px); gap: 18px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--red); border-radius: 8px; padding: 14px 16px; }
+  .moves { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .move { position: relative; display: block; border: 0; background: none; padding: 0; cursor: pointer; color: #fff; font-family: inherit; text-align: left; filter: drop-shadow(0 0 7px rgba(43,220,106,.65)) drop-shadow(0 0 16px rgba(43,220,106,.3)); transition: filter .25s, transform .1s; }
+  .move .shape {
+    position: relative; display: flex; align-items: center; gap: 10px; height: 74px; padding: 0 26px 0 22px;
+    background: var(--green); clip-path: var(--clip);
+  }
+  .move .shape::before { content: ""; position: absolute; inset: 3px; clip-path: var(--clip); background: linear-gradient(180deg, #123a22, #07170d); z-index: 0; }
+  .move .shape::after { content: ""; position: absolute; inset: 3px; clip-path: var(--clip); background: linear-gradient(115deg, rgba(255,255,255,.14), transparent 40%); z-index: 0; pointer-events: none; }
+  .move > .shape > * { position: relative; z-index: 1; }
+  .move svg.icon { width: 34px; height: 34px; flex: none; stroke: var(--green-soft); fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px var(--green)); }
+  .move .lbl { font-family: 'Oswald', sans-serif; font-weight: 700; letter-spacing: 2px; font-size: 20px; text-transform: uppercase; line-height: 1; }
+  .move .cost { display: block; white-space: nowrap; font-family: 'Inter', sans-serif; font-weight: 500; font-size: 10px; letter-spacing: 1.5px; opacity: .75; margin-top: 4px; }
+  .move .key { position: absolute; top: 4px; right: 18px; z-index: 2; font-size: 9px; opacity: .55; letter-spacing: 1px; }
+  .move.lockup { --clip: polygon(8% 0, 92% 0, 100% 50%, 92% 100%, 8% 100%, 0 50%); }
+  .move.kick   { --clip: polygon(14% 0, 100% 0, 86% 100%, 0 100%); }
+  .move.slam   { --clip: polygon(0 12%, 12% 0, 88% 0, 100% 12%, 100% 100%, 50% 84%, 0 100%); }
+  .move.lockup .shape { width: 200px; } .move.kick .shape { width: 200px; padding-left: 34px; } .move.slam .shape { width: 220px; height: 80px; }
+  .move:hover:not(.dim) { transform: translateY(-2px); filter: drop-shadow(0 0 10px rgba(43,220,106,.95)) drop-shadow(0 0 26px rgba(43,220,106,.5)); }
+  .move:active:not(.dim) { transform: translateY(1px) scale(.97); }
+  .move.dim { cursor: not-allowed; filter: grayscale(1) brightness(.45); }
+  .move.dim .shape::before { background: #0c0c0c; }
+  .move.dim .icon { filter: none; }
+  .move.pressed .shape { animation: pressed .35s ease-out; }
+  @keyframes pressed { 0% { filter: brightness(2.2); } 100% { filter: none; } }
+  .move:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+
+  .gas { display: flex; flex-direction: column; gap: 6px; }
+  .gas .row { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; opacity: .85; }
+  .gas .state { font-weight: 500; color: var(--green-soft); } .gas.gassed .state { color: var(--red-soft); animation: blink .7s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .gasbar { position: relative; height: 14px; background: #151515; border-radius: 7px; overflow: hidden; border: 1px solid #2a2a2a; }
+  .gasfill { height: 100%; width: 100%; background: linear-gradient(90deg, #1c9c48, #7dffa6); transition: width .12s linear, background .3s; box-shadow: 0 0 10px rgba(43,220,106,.6); }
+  .gas.low .gasfill { background: linear-gradient(90deg, #cc8800, #ffcc44); box-shadow: 0 0 10px rgba(255,200,60,.5); }
+  .gas.gassed .gasfill { background: linear-gradient(90deg, #cc2222, #ff5555); box-shadow: 0 0 10px rgba(255,60,60,.5); }
+  .gasbar .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.28); }
+
+  /* ---------- demo controls ---------- */
+  .demo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .demo .grow { flex: 1; font-size: 12px; opacity: .55; min-width: 160px; }
+  .btn { background: linear-gradient(180deg, #9a2020, #5a0808); color: #fff; border: none; padding: 12px 18px; border-radius: 6px; cursor: pointer; font-family: 'Oswald', sans-serif; letter-spacing: 1.5px; text-transform: uppercase; font-size: 15px; }
+  .btn:hover { background: linear-gradient(180deg, #c03030, #7a1010); }
+  .btn:active { transform: scale(.97); }
+  .btn.big { font-size: 18px; padding: 14px 26px; box-shadow: 0 0 18px rgba(255,40,40,.45); }
+  .btn.ghost { background: #1a1a1a; border: 1px solid #555; color: #ddd; }
+  .btn.ghost:hover { background: #262626; }
+  .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+  @media (max-width: 960px) {
+    .match { grid-template-columns: 1fr; }
+    .left { flex-direction: row; } .left > .side { flex: 1; }
+    .movebar { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .portrait, .idle-l, .idle-r, .vs.idle span { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top"><h1>INDIE HEAT</h1><div class="tag">Match screen · mockup</div></header>
+
+  <div class="match">
+    <!-- LEFT: portraits -->
+    <aside class="left">
+      <section class="side side-player card" id="sidePlayer">
+        <div class="portrait-wrap" id="portP">
+          <div class="portrait">
+            <svg viewBox="0 0 240 245" preserveAspectRatio="xMidYMid slice" aria-label="Player portrait placeholder">
+              <defs>
+                <radialGradient id="pbgP" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#1d5a35"/><stop offset=".55" stop-color="#0c2316"/><stop offset="1" stop-color="#050a07"/></radialGradient>
+                <linearGradient id="pfigP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#58f08f"/><stop offset="1" stop-color="#17843f"/></linearGradient>
+              </defs>
+              <rect width="240" height="245" fill="url(#pbgP)"/>
+              <path d="M0 40 L240 10 M0 120 L240 90" stroke="rgba(125,255,166,.07)" stroke-width="26"/>
+              <path d="M30 245 C 30 175 70 160 120 160 C 170 160 210 175 210 245 Z" fill="url(#pfigP)"/>
+              <rect x="105" y="130" width="30" height="36" rx="8" fill="#2fb45f"/>
+              <ellipse cx="120" cy="96" rx="40" ry="48" fill="url(#pfigP)"/>
+              <path d="M74 84 C 80 40 160 40 166 84 C 150 66 90 66 74 84 Z" fill="#0c3b1d"/>
+              <path d="M70 120 C 100 96 140 96 170 120" stroke="#0c3b1d" stroke-width="10" fill="none" stroke-linecap="round" opacity=".0"/>
+              <rect x="82" y="88" width="76" height="14" rx="6" fill="#06190d" opacity=".75"/>
+            </svg>
+            <span class="badge">YOU</span>
+            <span class="hitflash"></span>
+          </div>
+        </div>
+        <div class="nameplate"><span class="nm">Bushido</span><span class="sub">Rookie</span></div>
+        <div class="pips" id="pipsP" aria-label="Player health"></div>
+        <div class="hp-text" id="hpP">Health 6 / 6</div>
+      </section>
+
+      <section class="side side-enemy card" id="sideEnemy">
+        <div class="portrait-wrap" id="portE">
+          <div class="portrait">
+            <svg viewBox="0 0 240 245" preserveAspectRatio="xMidYMid slice" aria-label="Enemy portrait placeholder">
+              <defs>
+                <radialGradient id="pbgE" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#6a1a1a"/><stop offset=".55" stop-color="#260b0b"/><stop offset="1" stop-color="#0a0505"/></radialGradient>
+                <linearGradient id="pfigE" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#a11616"/></linearGradient>
+              </defs>
+              <rect width="240" height="245" fill="url(#pbgE)"/>
+              <path d="M0 10 L240 40 M0 90 L240 120" stroke="rgba(255,90,90,.07)" stroke-width="26"/>
+              <path d="M14 245 C 14 170 62 158 120 158 C 178 158 226 170 226 245 Z" fill="url(#pfigE)"/>
+              <rect x="100" y="126" width="40" height="40" rx="8" fill="#b52020"/>
+              <ellipse cx="120" cy="96" rx="44" ry="50" fill="url(#pfigE)"/>
+              <path d="M76 70 L120 52 L164 70 L170 82 C 140 70 100 70 70 82 Z" fill="#3b0707"/>
+              <rect x="80" y="90" width="80" height="14" rx="6" fill="#190303" opacity=".8"/>
+              <path d="M96 128 C 110 140 130 140 144 128" stroke="#3b0707" stroke-width="7" fill="none" stroke-linecap="round"/>
+            </svg>
+            <span class="badge">RIVAL</span>
+            <span class="hitflash"></span>
+          </div>
+        </div>
+        <div class="nameplate"><span class="sub">Local Heel</span><span class="nm">Razor Reyes</span></div>
+        <div class="pips" id="pipsE" aria-label="Enemy health"></div>
+        <div class="hp-text" id="hpE">Health 6 / 6</div>
+      </section>
+    </aside>
+
+    <!-- RIGHT: scene -->
+    <main class="right">
+      <div class="ring-frame" id="frame">
+        <svg class="heat-svg" id="heatSvg" aria-hidden="true">
+          <rect class="heat-track" id="heatTrack" pathLength="100"/>
+          <rect class="heat-fill" id="heatFill" pathLength="100" stroke-dasharray="0 100"/>
+        </svg>
+        <div class="ring-inner" id="scene">
+          <svg class="ring" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Wrestling ring with a green player on the left facing a red enemy on the right">
+            <defs>
+              <linearGradient id="arena" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050507"/><stop offset=".55" stop-color="#14090b"/><stop offset="1" stop-color="#0a0505"/></linearGradient>
+              <radialGradient id="matLight" cx="50%" cy="45%" r="62%"><stop offset="0" stop-color="#6d3b3b"/><stop offset=".5" stop-color="#4a2323"/><stop offset="1" stop-color="#1d0d0f"/></radialGradient>
+              <linearGradient id="apron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a0c0e"/><stop offset="1" stop-color="#0d0405"/></linearGradient>
+              <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4e0" stop-opacity=".30"/><stop offset="1" stop-color="#fff4e0" stop-opacity="0"/></linearGradient>
+              <linearGradient id="post" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#222"/><stop offset=".4" stop-color="#8a8a8a"/><stop offset="1" stop-color="#1a1a1a"/></linearGradient>
+              <radialGradient id="floorGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+              <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
+              <symbol id="wrestler" viewBox="0 0 240 360">
+                <!-- flat solid body, facing right, arms up for a lockup -->
+                <g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="108" cy="46" r="26" stroke="none"/>
+                  <rect x="98" y="62" width="22" height="26" stroke="none"/>
+                  <path d="M62 88 L150 88 L142 196 L74 196 Z" stroke-width="14"/>
+                  <path d="M70 100 L36 150 L74 176" fill="none" stroke-width="22"/>
+                  <path d="M142 98 L184 120 L218 98" fill="none" stroke-width="22"/>
+                  <path d="M92 196 L66 270 L52 336" fill="none" stroke-width="32"/>
+                  <path d="M122 196 L152 266 L170 336" fill="none" stroke-width="32"/>
+                  <path d="M40 346 L72 346 M158 346 L196 346" fill="none" stroke-width="20"/>
+                </g>
+              </symbol>
+            </defs>
+
+            <!-- arena + lights -->
+            <rect width="1000" height="500" fill="url(#arena)"/>
+            <g opacity=".9">
+              <polygon points="150,0 205,0 440,330 60,330" fill="url(#cone)"/>
+              <polygon points="795,0 850,0 940,330 560,330" fill="url(#cone)"/>
+              <polygon points="470,0 530,0 650,300 350,300" fill="url(#cone)" opacity=".7"/>
+            </g>
+            <g id="crowd"></g>
+            <g fill="#ffd9a0" opacity=".25" filter="url(#soft)"><circle cx="178" cy="6" r="14"/><circle cx="822" cy="6" r="14"/><circle cx="500" cy="2" r="12"/></g>
+
+            <!-- apron + mat (perspective trapezoids) -->
+            <polygon points="30,448 970,448 985,500 15,500" fill="url(#apron)"/>
+            <polygon points="30,448 970,448 972,456 28,456" fill="#a01818"/>
+            <polygon points="30,456 970,456 972,462 28,462" fill="#000" opacity=".5"/>
+            <g fill="#e8e8e8" opacity=".14" font-family="Oswald, sans-serif" font-weight="700" font-style="italic" font-size="26" letter-spacing="10" text-anchor="middle"><text x="500" y="488">INDIE HEAT</text></g>
+            <polygon points="230,250 770,250 960,448 40,448" fill="#2b1214"/>
+            <polygon points="230,250 770,250 960,448 40,448" fill="url(#matLight)"/>
+            <g stroke="#000" stroke-opacity=".22" stroke-width="2" id="matLines"></g>
+            <ellipse cx="500" cy="352" rx="150" ry="44" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="3"/>
+            <ellipse cx="500" cy="352" rx="330" ry="86" fill="url(#floorGlow)" opacity=".55"/>
+            <polygon points="230,250 770,250 790,262 210,262" fill="#000" opacity=".28"/>
+
+            <!-- back posts + back/side ropes (behind fighters) -->
+            <g id="ropesBack" class="ropes">
+              <g stroke-width="5">
+                <line x1="230" y1="205" x2="770" y2="205" stroke="#7d1417"/><line x1="230" y1="180" x2="770" y2="180" stroke="#e8e8e8"/><line x1="230" y1="155" x2="770" y2="155" stroke="#b8191d"/>
+                <line x1="230" y1="205" x2="40" y2="365" stroke="#7d1417"/><line x1="230" y1="180" x2="40" y2="330" stroke="#e8e8e8"/><line x1="230" y1="155" x2="40" y2="295" stroke="#b8191d"/>
+                <line x1="770" y1="205" x2="960" y2="365" stroke="#7d1417"/><line x1="770" y1="180" x2="960" y2="330" stroke="#e8e8e8"/><line x1="770" y1="155" x2="960" y2="295" stroke="#b8191d"/>
+              </g>
+            </g>
+            <g>
+              <rect x="224" y="138" width="12" height="118" rx="4" fill="url(#post)"/><rect x="764" y="138" width="12" height="118" rx="4" fill="url(#post)"/>
+              <rect x="222" y="224" width="16" height="36" rx="3" fill="#a01818" opacity=".9"/><rect x="762" y="224" width="16" height="36" rx="3" fill="#a01818" opacity=".9"/>
+            </g>
+
+            <!-- fighters -->
+            <g id="fighterShadows" fill="#000" opacity=".5"><ellipse cx="245" cy="410" rx="95" ry="14"/><ellipse cx="755" cy="410" rx="95" ry="14"/></g>
+            <g class="fighter" id="fP"><g class="fighter idle-l" style="color:#22d45f"><use href="#wrestler" x="150" y="130" width="190" height="285"/></g></g>
+            <g class="fighter" id="fE"><g class="fighter idle-r" style="color:#f02a2a"><use href="#wrestler" x="0" y="0" width="190" height="285" transform="translate(850 130) scale(-1 1)"/></g></g>
+
+            <!-- front ropes + posts (in front of fighters) -->
+            <g>
+              <rect x="38" y="236" width="20" height="220" rx="6" fill="url(#post)"/><rect x="942" y="236" width="20" height="220" rx="6" fill="url(#post)"/>
+              <rect x="35" y="395" width="26" height="52" rx="4" fill="#a01818"/><rect x="939" y="395" width="26" height="52" rx="4" fill="#a01818"/>
+              <circle cx="48" cy="236" r="9" fill="#bbb"/><circle cx="952" cy="236" r="9" fill="#bbb"/>
+            </g>
+            <g id="ropesFront" class="ropes" opacity=".95">
+              <g stroke-width="7">
+                <line x1="48" y1="400" x2="952" y2="400" stroke="#7d1417"/><line x1="48" y1="335" x2="952" y2="335" stroke="#e8e8e8"/><line x1="48" y1="270" x2="952" y2="270" stroke="#b8191d"/>
+              </g>
+              <g stroke-width="2" stroke="#fff" stroke-opacity=".35"><line x1="48" y1="397" x2="952" y2="397"/><line x1="48" y1="332" x2="952" y2="332"/><line x1="48" y1="267" x2="952" y2="267"/></g>
+            </g>
+          </svg>
+
+          <div class="flash left" id="flashL"></div>
+          <div class="flash right" id="flashR"></div>
+          <div class="vignette"></div>
+
+          <div class="vs idle" id="vs"><span id="vsText">VS</span><em class="caption" id="vsCap" style="font-style:normal">Round 1 · Opening bout</em></div>
+
+          <div class="hudtag l">Bushido</div>
+          <div class="hudtag c" id="heatTag">Crowd heat <b id="heatNum">0</b>%</div>
+          <div class="hudtag r">Razor Reyes</div>
+        </div>
+      </div>
+
+      <div class="movebar">
+        <div class="moves" role="group" aria-label="Moves">
+          <button class="move lockup" id="mvLockup" data-move="lockup" data-cost="15" data-heat="4" aria-label="Lockup, costs 15 stamina">
+            <span class="shape">
+              <svg class="icon" viewBox="0 0 40 40"><path d="M5 26 L14 14 L22 20 L30 11"/><path d="M35 26 L26 14 L18 20 L10 11" opacity=".55"/><circle cx="20" cy="20" r="2.5"/></svg>
+              <span><span class="lbl">Lockup</span><span class="cost">COST 15 · SAFE</span></span>
+            </span><span class="key">1</span>
+          </button>
+          <button class="move kick" id="mvKick" data-move="kick" data-cost="22" data-heat="6" aria-label="Kick, costs 22 stamina">
+            <span class="shape">
+              <svg class="icon" viewBox="0 0 40 40"><path d="M8 8 L16 22 L12 34"/><path d="M16 22 L34 18"/><path d="M30 10 L36 14 M33 24 L38 24" /></svg>
+              <span><span class="lbl">Kick</span><span class="cost">COST 22 · HITS</span></span>
+            </span><span class="key">2</span>
+          </button>
+          <button class="move slam" id="mvSlam" data-move="slam" data-cost="38" data-heat="12" aria-label="Slam, costs 38 stamina">
+            <span class="shape">
+              <svg class="icon" viewBox="0 0 40 40"><path d="M20 4 L20 24"/><path d="M11 16 L20 26 L29 16"/><path d="M5 34 L35 34"/><path d="M9 30 L5 27 M31 30 L35 27"/></svg>
+              <span><span class="lbl">Slam</span><span class="cost">COST 38 · BIG HIT</span></span>
+            </span><span class="key">3</span>
+          </button>
+        </div>
+        <div class="gas" id="gas">
+          <div class="row"><span>Stamina</span><span class="state" id="gasState">Ready</span></div>
+          <div class="gasbar"><div class="gasfill" id="gasFill"></div><i class="tick" style="left:15%"></i><i class="tick" style="left:22%"></i><i class="tick" style="left:38%"></i></div>
+          <div class="row" style="opacity:.5"><span id="gasNum">100</span><span>Recovers over time</span></div>
+        </div>
+      </div>
+
+      <div class="demo">
+        <button class="btn big" id="btnDemo">⚡ Demo Hit</button>
+        <button class="btn" id="btnHitP">Hit Player</button>
+        <button class="btn" id="btnHitE">Hit Enemy</button>
+        <button class="btn ghost" id="btnReset">Reset</button>
+        <span class="grow">Demo Hit alternates sides. Keys: 1 2 3 moves · D demo hit.</span>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var MAX_HP = 6, STAM_MAX = 100, STAM_REGEN = 9;  // per second
+  var state = { hp: { P: MAX_HP, E: MAX_HP }, stamina: STAM_MAX, heat: 0, next: 'P' };
+  var $ = function (id) { return document.getElementById(id); };
+  var timers = {};
+
+  /* Restart a CSS animation class reliably, even if it is mid-flight (rapid clicking). */
+  function restart(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;            // force reflow so the animation really restarts
+    el.classList.add(cls);
+  }
+  /* Drop one-shot animation classes once they finish so nothing lingers (a later restart() re-adds them). */
+  var ONE_SHOT = ['shake', 'go', 'glow', 'recoil-left', 'recoil-right', 'scene-shake', 'pressed', 'dropping', 'refill', 'heat-pulse'];
+  document.addEventListener('animationend', function (e) {
+    var el = e.target;
+    if (!el.classList) return;
+    ONE_SHOT.forEach(function (c) {
+      // only strip the class whose animation just ended (animation names are matched loosely by class)
+      if (el.classList.contains(c) && !el.getAnimations().some(function (a) { return a.playState === 'running'; })) el.classList.remove(c);
+    });
+  });
+
+  /* ---------- build static art ---------- */
+  (function buildCrowd() {
+    var g = $('crowd'), s = 7, out = '';
+    function rnd() { s = (s * 16807) % 2147483647; return s / 2147483647; }
+    for (var row = 0; row < 4; row++) {
+      var y = 150 + row * 28, shade = 14 + row * 5;
+      for (var x = -10; x < 1020; x += 20 + rnd() * 10) {
+        var r = 8 + rnd() * 4, yy = y + rnd() * 10;
+        out += '<g fill="rgb(' + shade + ',' + (shade - 4) + ',' + (shade - 2) + ')"><circle cx="' + x.toFixed(1) + '" cy="' + yy.toFixed(1) + '" r="' + r.toFixed(1) + '"/><rect x="' + (x - r * 1.3).toFixed(1) + '" y="' + (yy + r * .8).toFixed(1) + '" width="' + (r * 2.6).toFixed(1) + '" height="60" rx="8"/></g>';
+        if (rnd() < 0.05) out += '<circle cx="' + x.toFixed(1) + '" cy="' + (yy - 14).toFixed(1) + '" r="2.2" fill="#ffe9b0" opacity=".8"/>';
+      }
+    }
+    g.innerHTML = out;
+    var lines = '';
+    for (var i = 0; i <= 12; i++) {                 // mat lines converge toward the back
+      var t = i / 12;
+      lines += '<line x1="' + (230 + t * 540).toFixed(0) + '" y1="250" x2="' + (40 + t * 920).toFixed(0) + '" y2="448"/>';
+    }
+    $('matLines').innerHTML = lines;
+  })();
+
+  /* ---------- heat line around the ring ---------- */
+  var heatFill = $('heatFill'), heatTrack = $('heatTrack'), heatSvg = $('heatSvg');
+  function layoutHeat() {
+    var f = $('frame'), w = f.clientWidth, h = f.clientHeight, inset = 1.5;
+    heatSvg.setAttribute('width', w); heatSvg.setAttribute('height', h);
+    [heatFill, heatTrack].forEach(function (r) {
+      r.setAttribute('x', inset); r.setAttribute('y', inset);
+      r.setAttribute('width', Math.max(0, w - inset * 2)); r.setAttribute('height', Math.max(0, h - inset * 2));
+      r.setAttribute('rx', 11); r.setAttribute('ry', 11);
+    });
+  }
+  function renderHeat() {
+    var h = Math.max(0, Math.min(100, state.heat));
+    heatFill.setAttribute('stroke-dasharray', h.toFixed(2) + ' ' + (100.001 - h).toFixed(2));
+    heatFill.style.opacity = h > 0 ? 1 : 0;
+    $('heatNum').textContent = Math.round(h);
+  }
+  function addHeat(n) {
+    var before = state.heat;
+    state.heat = Math.min(100, state.heat + n);
+    renderHeat();
+    if (before < 100 && state.heat >= 100) {
+      restart(heatFill, 'heat-pulse');
+      $('vsCap').textContent = 'The crowd is on fire';
+    }
+  }
+
+  /* ---------- pips ---------- */
+  function buildPips(side) {
+    var box = $(side === 'P' ? 'pipsP' : 'pipsE'); box.innerHTML = '';
+    for (var i = 0; i < MAX_HP; i++) { var p = document.createElement('div'); p.className = 'pip'; box.appendChild(p); }
+  }
+  function renderPips(side, animate) {
+    var pips = $(side === 'P' ? 'pipsP' : 'pipsE').children, hp = state.hp[side];
+    for (var i = 0; i < pips.length; i++) {
+      var lost = side === 'P' ? i >= hp : i < MAX_HP - hp;   // pips drain toward the centre of the screen (mirrored for the enemy)
+      pips[i].classList.toggle('lost', lost);
+      if (animate && !lost) restart(pips[i], 'refill');
+    }
+    $(side === 'P' ? 'hpP' : 'hpE').textContent = 'Health ' + hp + ' / ' + MAX_HP;
+  }
+  function refill(side) {
+    state.hp[side] = MAX_HP; renderPips(side, true);
+    if (state.hp.P === MAX_HP && state.hp.E === MAX_HP) { setVs('VS'); }
+  }
+  function setVs(txt) { $('vsText').textContent = txt; }
+
+  /* ---------- hit ---------- */
+  function hit(side, power) {
+    power = power || 1;
+    var isP = side === 'P';
+    // a pending KO refill: refill now so spam-clicking keeps looping
+    if (state.hp[side] <= 0) { clearTimeout(timers['ko' + side]); refill(side); }
+
+    var wrap = $(isP ? 'portP' : 'portE');
+    restart(wrap, 'shake');                                       // portrait shakes + flashes
+    restart($(isP ? 'flashL' : 'flashR'), 'go');                  // red flash on the hit side only
+    restart($('ropesBack'), 'glow'); restart($('ropesFront'), 'glow');   // ropes glow
+    restart($(isP ? 'fP' : 'fE'), isP ? 'recoil-left' : 'recoil-right');
+    restart($('scene'), 'scene-shake');
+    var vs = $('vs'); vs.classList.remove('idle');
+    restart(vs, power > 1 ? 'punch' : 'jitter');                  // VS punches / jitters
+    if (power > 1) { clearTimeout(timers.vsj); timers.vsj = setTimeout(function () { restart(vs, 'jitter'); }, 420); }
+    clearTimeout(timers.vsIdle);
+    timers.vsIdle = setTimeout(function () { vs.classList.remove('punch', 'jitter'); vs.classList.add('idle'); }, 1100);
+
+    // a health pip drops
+    var pipsBox = $(isP ? 'pipsP' : 'pipsE');
+    state.hp[side] = Math.max(0, state.hp[side] - 1);
+    var idx = isP ? state.hp[side] : MAX_HP - 1 - state.hp[side]; // the pip that just fell
+    var pip = pipsBox.children[idx];
+    renderPips(side, false);
+    pip.classList.remove('refill'); restart(pip, 'dropping');
+    addHeat(power > 1 ? 9 : 6);
+
+    if (state.hp[side] === 0) {
+      setVs('KO!'); $('vsCap').textContent = (isP ? 'Bushido' : 'Razor Reyes') + ' is down';
+      restart(vs, 'punch');
+      timers['ko' + side] = setTimeout(function () { refill(side); $('vsCap').textContent = 'Round 1 · Opening bout'; }, 1100);
+    }
+  }
+  function demoHit() { var s = state.next; state.next = s === 'P' ? 'E' : 'P'; hit(s, 1); }
+
+  /* ---------- stamina + moves ---------- */
+  var moveEls = Array.prototype.slice.call(document.querySelectorAll('.move'));
+  function renderStamina() {
+    var s = state.stamina, pct = Math.max(0, Math.min(100, s));
+    $('gasFill').style.width = pct + '%';
+    $('gasNum').textContent = Math.floor(pct);
+    var cheapest = Math.min.apply(null, moveEls.map(function (m) { return +m.dataset.cost; }));
+    var gassed = s < cheapest;
+    var gas = $('gas'); gas.classList.toggle('gassed', gassed); gas.classList.toggle('low', !gassed && s < 45);
+    $('gasState').textContent = gassed ? 'GASSED' : (s < 45 ? 'Tiring' : 'Ready');
+    moveEls.forEach(function (m) {
+      var can = s >= +m.dataset.cost;
+      m.classList.toggle('dim', !can);
+      m.setAttribute('aria-disabled', can ? 'false' : 'true');
+      m.dataset.state = can ? 'ready' : 'dim';
+    });
+  }
+  function useMove(m) {
+    var cost = +m.dataset.cost;
+    if (state.stamina < cost) { restart(m, 'pressed'); return; }
+    state.stamina -= cost;
+    restart(m.querySelector('.shape'), 'pressed');
+    var kind = m.dataset.move;
+    addHeat(+m.dataset.heat);
+    $('vsCap').textContent = kind === 'lockup' ? 'Collar-and-elbow tie-up' : (kind === 'kick' ? 'Hard kick lands' : 'Slam!');
+    if (kind === 'lockup') {
+      var vs = $('vs'); vs.classList.remove('idle'); restart(vs, 'jitter');
+      clearTimeout(timers.vsIdle); timers.vsIdle = setTimeout(function () { vs.classList.remove('punch', 'jitter'); vs.classList.add('idle'); }, 800);
+    } else {
+      hit('E', kind === 'slam' ? 2 : 1);
+    }
+    renderStamina();
+  }
+  moveEls.forEach(function (m) { m.addEventListener('click', function () { useMove(m); }); });
+
+  var last = performance.now();
+  setInterval(function () {
+    var now = performance.now(), dt = (now - last) / 1000; last = now;
+    if (state.stamina < STAM_MAX) { state.stamina = Math.min(STAM_MAX, state.stamina + STAM_REGEN * dt); renderStamina(); }
+  }, 100);
+
+  /* ---------- controls ---------- */
+  $('btnDemo').addEventListener('click', demoHit);
+  $('btnHitP').addEventListener('click', function () { hit('P', 1); });
+  $('btnHitE').addEventListener('click', function () { hit('E', 1); });
+  $('btnReset').addEventListener('click', function () {
+    clearTimeout(timers.koP); clearTimeout(timers.koE);
+    state.heat = 0; state.stamina = STAM_MAX; state.next = 'P';
+    refill('P'); refill('E'); setVs('VS'); $('vsCap').textContent = 'Round 1 · Opening bout';
+    renderHeat(); renderStamina();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '1') useMove($('mvLockup')); else if (e.key === '2') useMove($('mvKick')); else if (e.key === '3') useMove($('mvSlam'));
+    else if (e.key === 'd' || e.key === 'D') demoHit();
+  });
+  window.addEventListener('resize', layoutHeat);
+  if (window.ResizeObserver) new ResizeObserver(layoutHeat).observe($('frame'));
+
+  buildPips('P'); buildPips('E'); renderPips('P'); renderPips('E');
+  layoutHeat(); renderHeat(); renderStamina();
+  window.__ih = state;   // handy for poking at the mockup from the console
+})();
+</script>
+</body>
+</html>
