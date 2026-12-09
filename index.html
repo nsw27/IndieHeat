@@ -73,6 +73,8 @@
   .tl-step.done .tl-dot { background: #8a1010; border-color: #ff5a5a; }
   .tl-step.now .tl-dot { background: #ff2a2a; border-color: #fff; box-shadow: 0 0 0 4px rgba(255,42,42,0.25), 0 0 18px #ff2a2a; animation: pulse 1.8s infinite; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(255,42,42,0.08), 0 0 26px #ff2a2a; } }
+  .tl-step.locked .tl-dot { background: #0f0c0e; border: 2px dashed #3d3438; }
+  .tl-step.locked .tl-name { color: #5b5256; letter-spacing: 3px; }
   .tl-name { font-size: 10.5px; letter-spacing: 1.1px; text-transform: uppercase; margin-top: 6px; color: #7d7377; white-space: nowrap; }
   .tl-step.done .tl-name { color: #c9a9a3; }
   .tl-step.now .tl-name { color: #fff; font-weight: 600; }
@@ -80,19 +82,31 @@
   .chapbar div { height: 100%; width: 0; background: linear-gradient(90deg, #ff2a2a, #ffcc44); transition: width 0.6s; }
 
   /* ---------- Main VN layout ---------- */
-  .vn { display: flex; gap: 22px; align-items: flex-start; }
-  .left { flex: 0 0 300px; }
-  .right { flex: 1; min-width: 0; }
+  .vn { display: grid; grid-template-columns: 300px minmax(0, 1fr) auto; grid-template-areas: "pl main prs" "bars main prs"; align-items: start; }
+  .pl { grid-area: pl; margin-right: 22px; }
+  .bars { grid-area: bars; margin-right: 22px; }
+  .main { grid-area: main; min-width: 0; }
+  .pr-slot { grid-area: prs; align-self: start; margin-top: 62px; width: 0; opacity: 0; visibility: hidden; overflow: hidden; transform: translateX(26px);
+    transition: width 0.55s cubic-bezier(.2,.8,.2,1), opacity 0.4s ease, transform 0.55s cubic-bezier(.2,.8,.2,1), visibility 0s linear 0.55s; }
+  .pr-slot.open { width: 262px; opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+  .pr-slot .portrait-card { width: 240px; margin-left: 22px; }
 
   .portrait-card { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 3 / 3.7; background: #0d0a0c;
     border: 1px solid rgba(255,255,255,0.12);
     box-shadow: 0 0 0 1px rgba(0,0,0,0.8), 0 0 34px var(--rimGlow, rgba(255,40,40,0.35)), 0 30px 60px rgba(0,0,0,0.7); transition: box-shadow 0.6s; }
   .portrait-card .pbg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 35%, var(--rimSoft, rgba(255,40,40,0.28)), transparent 65%), linear-gradient(180deg, #1a1316, #070506); transition: background 0.6s; }
   .portrait-card .beam { position: absolute; top: -30%; left: 20%; width: 60%; height: 120%; background: linear-gradient(180deg, rgba(255,255,255,0.13), transparent 70%); transform: skewX(-12deg); filter: blur(6px); opacity: 0.6; }
-  #portSvg { position: absolute; inset: 0; animation: breathe 5s ease-in-out infinite; transform-origin: 50% 100%; }
-  #portSvg svg { width: 100%; height: 100%; display: block; }
+  .psvg { position: absolute; inset: 0; animation: breathe 5s ease-in-out infinite; transform-origin: 50% 100%; }
+  .psvg svg { width: 100%; height: 100%; display: block; }
+  .flip .psvg svg { transform: scaleX(-1); }
+  .flip .beam { transform: skewX(12deg); left: 20%; }
+  .flip .mood { right: auto; left: 12px; }
+  .portrait-card { transition: box-shadow 0.6s, filter 0.5s; }
+  .portrait-card.quiet { filter: brightness(0.62) saturate(0.75); }
   @keyframes breathe { 50% { transform: scale(1.012) translateY(-1px); } }
-  #portSvg.swap { animation: swapIn 0.5s ease both; }
+  .psvg.swap { animation: swapIn 0.5s ease both; }
+  .flip .psvg.swap { animation-name: swapInR; }
+  @keyframes swapInR { 0% { opacity: 0; transform: translateX(14px) scale(1.02); filter: brightness(2); } 100% { opacity: 1; transform: none; filter: none; } }
   @keyframes swapIn { 0% { opacity: 0; transform: translateX(-14px) scale(1.02); filter: brightness(2); } 100% { opacity: 1; transform: none; filter: none; } }
   .portrait-card .shade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,0.88) 100%), radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(0,0,0,0.55) 100%); pointer-events: none; }
   .portrait-card .plate { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 14px; }
@@ -103,6 +117,9 @@
   .bars { background: linear-gradient(180deg, rgba(16,12,14,0.92), rgba(9,7,9,0.88)); padding: 14px 16px 10px; border-radius: 12px; margin-top: 14px; border: 1px solid var(--line); box-shadow: 0 16px 40px rgba(0,0,0,0.55); }
   .bars h3 { font-family: 'Oswald', sans-serif; font-weight: 500; font-size: 12.5px; letter-spacing: 2.4px; text-transform: uppercase; color: #a8999a; margin-bottom: 4px; }
   .bar-row { margin: 11px 0 12px; position: relative; }
+  .bar-row.locked { display: none; }
+  .bar-row.reveal { animation: reveal 0.9s ease both; }
+  @keyframes reveal { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
   .bar-label { font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; color: #e9e0dc; }
   .bar-label .val { font-family: 'Oswald', sans-serif; font-size: 17px; letter-spacing: 1px; color: #fff; transition: color 0.3s; }
   .bar-label .val.neg { color: #ff6b6b; }
@@ -169,7 +186,7 @@
   .chip.down { color: #ff8a8a; border-color: rgba(255,90,90,0.5); background: rgba(255,90,90,0.08); }
   .chip.flat { color: #cfc5c0; border-color: rgba(255,255,255,0.2); }
   .optlist { list-style: none; display: flex; flex-direction: column; gap: 6px; background: rgba(10,8,10,0.88); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px 16px; }
-  .optlist::before { content: 'All options at a glance'; display: block; font-family: 'Oswald', sans-serif; font-size: 11.5px; letter-spacing: 1.8px; text-transform: uppercase; color: #a8999a; margin-bottom: 2px; }
+  .optlist::before { content: 'Your options'; display: block; font-family: 'Oswald', sans-serif; font-size: 11.5px; letter-spacing: 1.8px; text-transform: uppercase; color: #a8999a; margin-bottom: 2px; }
   .optlist li { font-size: 13.5px; color: #cdbfba; line-height: 1.5; padding-left: 14px; position: relative; }
   .optlist li::before { content: ''; position: absolute; left: 0; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: #ff5a5a; }
   .optlist li b { color: #fff; font-weight: 600; }
@@ -202,9 +219,15 @@
   .log li i { color: #8f8480; font-style: normal; font-size: 11.5px; letter-spacing: 1px; text-transform: uppercase; }
 
   @media (max-width: 880px) {
-    .vn { flex-direction: column; }
-    .left { flex: none; width: 100%; display: grid; grid-template-columns: 180px 1fr; gap: 14px; align-items: start; }
-    .bars { margin-top: 0; }
+    .vn { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "pl prs" "bars bars" "main main"; column-gap: 12px; }
+    .pl, .bars { margin-right: 0; }
+    .bars { margin-top: 12px; margin-bottom: 14px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+    .bars h3 { grid-column: 1 / -1; }
+    .pr-slot { margin-top: 0; width: auto; overflow: visible; transform: translateX(14px); transition: opacity 0.4s ease, transform 0.5s cubic-bezier(.2,.8,.2,1), visibility 0s linear 0.5s; }
+    .pr-slot.open { width: auto; }
+    .pr-slot .portrait-card { width: 100%; margin-left: 0; }
+    .plate .pn { font-size: 17px; letter-spacing: 1px; } .plate .pr { font-size: 9.5px; letter-spacing: 1px; }
+    .portrait-card .mood { font-size: 9px; padding: 3px 7px; top: 8px; right: 8px; } .flip .mood { right: auto; left: 8px; }
     .hud { flex-direction: column; align-items: stretch; }
     .tl-name { display: none; }
     .tl-step.now .tl-name { display: block; font-size: 10px; }
@@ -226,9 +249,9 @@
   <div id="title" class="screen active title">
     <div class="logo">INDIE HEAT</div>
     <div class="tag">Start with training. Build from there.</div>
-    <p class="sub">An indie wrestling career, from a flier on a light pole in Penrith to running a show of your own. The matches are the short part. Everything around them is the game.</p>
+    <p class="sub">An indie wrestling career, starting with a flier on a light pole in Penrith. The matches are the short part. Everything around them is the game, and where it goes is up to you.</p>
     <button id="startBtn" onclick="toName()">Start Career</button>
-    <div class="version">Visual novel build · 8 chapters · Money · Body · Rep · Own-show pull</div>
+    <div class="version">A story of choices · No two careers go the same way</div>
   </div>
   <div id="name" class="screen title">
     <div class="namecard">
@@ -250,30 +273,30 @@
   </div>
   <div id="play" class="screen">
     <div class="hud">
-      <div class="who"><div class="g" id="nm">—</div><div class="chap" id="chapLbl">Chapter 1 of 8</div></div>
+      <div class="who"><div class="g" id="nm">—</div><div class="chap" id="chapLbl">Chapter 1</div></div>
       <div style="flex:1; min-width:0;">
         <div class="timeline" id="timeline"></div>
         <div class="chapbar"><div id="chapProg"></div></div>
       </div>
     </div>
-    <div class="vn">
-      <div class="left">
+    <div class="vn" id="vn">
+      <div class="pl">
         <div class="portrait-card" id="pcard">
           <div class="pbg"></div><div class="beam"></div>
-          <div id="portSvg"></div>
+          <div class="psvg" id="portSvg"></div>
           <div class="shade"></div>
           <div class="mood" id="pmood">Focused</div>
           <div class="plate"><div class="pn" id="pname">—</div><div class="pr" id="prole">—</div></div>
         </div>
-        <div class="bars" id="bars">
-          <h3>Career</h3>
-          <div class="bar-row" id="row-mon"><div class="bar-label"><span>Money<span class="hint" id="monH"></span></span><span class="val" id="monL">$220</span></div><div class="bar"><div class="ghost" id="monG"></div><div id="monBar" class="fill money"></div></div></div>
-          <div class="bar-row" id="row-bod"><div class="bar-label"><span>Body<span class="hint" id="bodH"></span></span><span class="val" id="bodL">75</span></div><div class="bar"><div class="ghost" id="bodG"></div><div id="bodBar" class="fill body"></div></div></div>
-          <div class="bar-row" id="row-rp"><div class="bar-label"><span>Rep<span class="hint" id="rpH"></span></span><span class="val" id="rpL">10</span></div><div class="bar"><div class="ghost" id="rpG"></div><div id="rpBar" class="fill rep"></div></div></div>
-          <div class="bar-row" id="row-ow"><div class="bar-label"><span>Own-show pull<span class="hint" id="owH"></span></span><span class="val" id="owL">0</span></div><div class="bar"><div class="ghost" id="owG"></div><div id="owBar" class="fill own"></div></div></div>
-        </div>
       </div>
-      <div class="right">
+      <div class="bars" id="bars">
+        <h3>Career</h3>
+        <div class="bar-row" id="row-mon"><div class="bar-label"><span>Money<span class="hint" id="monH"></span></span><span class="val" id="monL">$220</span></div><div class="bar"><div class="ghost" id="monG"></div><div id="monBar" class="fill money"></div></div></div>
+        <div class="bar-row" id="row-bod"><div class="bar-label"><span>Body<span class="hint" id="bodH"></span></span><span class="val" id="bodL">75</span></div><div class="bar"><div class="ghost" id="bodG"></div><div id="bodBar" class="fill body"></div></div></div>
+        <div class="bar-row" id="row-rp"><div class="bar-label"><span>Rep<span class="hint" id="rpH"></span></span><span class="val" id="rpL">10</span></div><div class="bar"><div class="ghost" id="rpG"></div><div id="rpBar" class="fill rep"></div></div></div>
+        <div class="bar-row locked" id="row-ow"><div class="bar-label"><span>Own-show pull<span class="hint" id="owH"></span></span><span class="val" id="owL">0</span></div><div class="bar"><div class="ghost" id="owG"></div><div id="owBar" class="fill own"></div></div></div>
+      </div>
+      <div class="main">
         <div class="scenecard"><div><div class="loc" id="loc">Training</div><div class="place" id="place"></div></div><div class="beat" id="beat"></div></div>
         <div class="dbox" id="dbox">
           <div class="speaker" id="speaker">—</div>
@@ -282,6 +305,15 @@
           <div class="next-ind" id="nextInd">▼</div>
         </div>
         <div class="choices" id="choices"></div>
+      </div>
+      <div class="pr-slot" id="prSlot" aria-hidden="true">
+        <div class="portrait-card flip" id="rcard">
+          <div class="pbg"></div><div class="beam"></div>
+          <div class="psvg" id="portSvgR"></div>
+          <div class="shade"></div>
+          <div class="mood" id="rmood">Focused</div>
+          <div class="plate"><div class="pn" id="rname">—</div><div class="pr" id="rrole">—</div></div>
+        </div>
       </div>
     </div>
   </div>
@@ -466,13 +498,13 @@ const SCENES = {
 const CAST = {
   you:    { role:'You', skin:'#c48a62', hair:'short', hairC:'#17100c', outfit:'#121014', trim:'#d81818', acc:['headband','straps'], rim:'#ff3b3b' },
   wife:   { name:'Your Wife', role:'In your corner', skin:'#e0b090', hair:'long', hairC:'#5a3220', outfit:'#3a2a4a', acc:['earrings'], rim:'#ffb35a' },
-  tnt:    { name:'TNT', role:'Head trainer · AWF', skin:'#b8805a', hair:'bald', hairC:'#9a958f', beard:'goatee', beardC:'#a8a39c', outfit:'#1c2a44', acc:['cap'], capC:'#121a2e', rim:'#5fa8ff' },
+  tnt:    { name:'TNT', role:'Head trainer', skin:'#b8805a', hair:'bald', hairC:'#9a958f', beard:'goatee', beardC:'#a8a39c', outfit:'#1c2a44', acc:['cap'], capC:'#121a2e', rim:'#5fa8ff' },
   vet:    { name:'The Veteran', role:'Twenty years on the circuit', skin:'#a8724e', hair:'shaved', hairC:'#2a1c14', beard:'full', beardC:'#2a1c14', outfit:'#262626', acc:['scar'], rim:'#ff8a3b' },
   opp:    { name:'Your Opponent', role:'Calls it in the ring', skin:'#d8a682', hair:'long', hairC:'#2a2018', beard:'stubble', beardC:'#2a2018', outfit:'#161616', acc:['tattoo'], rim:'#b05aff' },
   promo:  { name:'The Promoter', role:'Runs the card', skin:'#e2b48e', hair:'side', hairC:'#4a3a2a', outfit:'#2d4a3a', acc:['glasses','lanyard'], rim:'#5fe08a' },
-  pwife:  { name:'Promoter’s Wife', role:'Co-owner · BCW', skin:'#e8bc98', hair:'pony', hairC:'#d8b060', outfit:'#4a1a2a', acc:['earrings'], rim:'#ff5aa8' },
+  pwife:  { name:'Promoter’s Wife', role:'Co-owner', skin:'#e8bc98', hair:'pony', hairC:'#d8b060', outfit:'#4a1a2a', acc:['earrings'], rim:'#ff5aa8' },
   johnny: { name:'Johnny', role:'Tag partner', skin:'#8a5a3a', hair:'curly', hairC:'#140c08', beard:'full', beardC:'#140c08', outfit:'#0e2a3a', acc:[], rim:'#5fd4ff' },
-  av:     { name:'AV', role:'Runs AV’s shows · Keeps the tapes', skin:'#d0a07a', hair:'capback', hairC:'#222', beard:'goatee', beardC:'#3a2a1a', outfit:'#2a2a1a', acc:['camera'], capC:'#1e1e1e', rim:'#c8ff5a' }
+  av:     { name:'AV', role:'Promoter', skin:'#d0a07a', hair:'capback', hairC:'#222', beard:'goatee', beardC:'#3a2a1a', outfit:'#2a2a1a', acc:['camera'], capC:'#1e1e1e', rim:'#c8ff5a' }
 };
 const MOODS = { n:'Focused', h:'Upbeat', a:'Heated', s:'Gutted', d:'Determined', hurt:'Hurting' };
 
@@ -493,7 +525,7 @@ function portraitSVG(c, mood, hurt){
   if (c.hair === 'curly') { for (let i = 0; i < 13; i++) { const a = Math.PI * (0.95 + i / 12 * 1.1), x = 150 + Math.cos(a) * 54, y = 120 + Math.sin(a) * 50; top += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="16" fill="${hc}"/>`; } top += `<ellipse cx="150" cy="92" rx="48" ry="22" fill="${hc}"/>`; }
   if (c.hair === 'capback' || (c.acc||[]).includes('cap')) { const cc = c.capC || '#1a1a1a';
     top += `<path d="M90 128 C90 82 118 70 150 70 C182 70 210 82 210 128 C190 116 170 112 150 112 C130 112 110 116 90 128Z" fill="${cc}"/>`;
-    top += c.hair === 'capback' ? `<rect x="134" y="108" width="32" height="10" rx="3" fill="${shadeHex(cc,0.3)}"/>` : `<path d="M86 128 C110 116 190 116 214 128 C200 140 100 140 86 128Z" fill="${shadeHex(cc,0.15)}"/><text x="150" y="104" font-family="Oswald, sans-serif" font-size="20" font-weight="700" fill="#5fa8ff" text-anchor="middle">T</text>`; }
+    top += c.hair === 'capback' ? `<rect x="134" y="108" width="32" height="10" rx="3" fill="${shadeHex(cc,0.3)}"/>` : `<path d="M86 128 C110 116 190 116 214 128 C200 140 100 140 86 128Z" fill="${shadeHex(cc,0.15)}"/><rect x="140" y="92" width="20" height="10" rx="3" fill="#5fa8ff"/>`; }
   // brows / eyes / mouth by mood
   const m = mood || 'n';
   const brow = { n:['M114 134 Q128 128 142 134','M158 134 Q172 128 186 134'], h:['M114 130 Q128 122 142 129','M158 129 Q172 122 186 130'], a:['M114 128 L142 140','M158 140 L186 128'],
@@ -530,261 +562,264 @@ function portraitSVG(c, mood, hurt){
 <script>
 /* =====================================================================
    STORY
+   Every step has a speaker tag:  who:'narr' (narration) | 'you' (the player speaking or thinking) | a CAST key.
    Step types:
-     { who, mood, txt }        dialogue line (who:'you' = player). Omit who = narration.
-     { choice:true, label, prompt, options:[{ t, d, e:{mon,bod,rp,ow}, res, f }] }
-     any step may carry  if:(s)=>bool  to appear only on some paths.
-   Stats (unchanged from earlier builds): mon = money, bod = body, rp = rep, ow = own-show pull.
+     { who, mood, txt, nm?, role? }   a line (nm / role override the speaker's plate)
+     { who:'you', choice:true, label, prompt, options:[{ t, e:{mon,bod,rp,ow}, res, f }] }
+   Option text `t` must describe the ACTION only: no numbers, $, stat names or hints.
+   Effects `e` are applied silently and only shown on the result screen afterwards.
+   Any step may carry  if:(s)=>bool  to appear only on some paths.
+   Stats (unchanged): mon = money, bod = body, rp = rep, ow = own-show pull.
    ===================================================================== */
 const STAGES = [
-  { name:'The Flier',      sub:'Penrith. Years after you first wanted this, a flier taped to a light pole asks the question again.', goal:'Decide whether this is really happening' },
-  { name:'Training',       sub:'AWF. A hall, a ring, and a trainer who tells you the truth about your age.', goal:'Learn the ropes · Build body and rep in the room' },
-  { name:'The Grind',      sub:'Ring up at noon. Ring down at midnight. Nobody claps for the setup crew.', goal:'Earn your place · Keep the money coming in' },
-  { name:'First Bookings', sub:'Your name on a card for the first time. Spelled right, even.', goal:'Get booked · Get through it · Get booked again' },
-  { name:'BCW',            sub:'Ipswich. A shed, a ring, and the couple who run all of it.', goal:'Get ring time without getting buried' },
-  { name:'The Circuit',    sub:'AV’s shows. TNT’s big swing. Rings held together with hope and gaffer tape.', goal:'Get known without getting hurt or used' },
-  { name:'Wide Bay',       sub:'A blacklisted promotion three hours north. Everyone wants it to fail.', goal:'Build something with Johnny · Find your line' },
-  { name:'Own Show',       sub:'No more waiting on other people’s cards.', goal:'Run a show of your own · Keep it clean' }
+  { name:'The Flier',            sub:'A light pole, a wet footpath, and an old question.', goal:'Decide whether this is really happening' },
+  { name:'Learning the Ropes',   sub:'A hall, a ring, and someone who tells you the truth.', goal:'Find out what it takes, and what it costs' },
+  { name:'The Grind',            sub:'Nobody claps for the setup crew.', goal:'Keep the day job and the dream both alive' },
+  { name:'Your Name on a Card',  sub:'Spelled right, even.', goal:'Get through it. Get asked back.' },
+  { name:'New Rules',            sub:'A different room, and different people deciding what you’re worth.', goal:'Work out how this place really runs' },
+  { name:'Word Gets Around',     sub:'Your name starts travelling faster than you do.', goal:'Get known without getting used' },
+  { name:'Two in a Car',         sub:'Long roads, short matches, and someone who gets the joke.', goal:'Work out where your line is' },
+  { name:'Your Terms',           sub:'Nobody else is going to decide this one.', goal:'Make the call, and live with it' }
 ];
 
 const story = [
   /* ---------------- 1. THE FLIER ---------------- */
   { stage:0, loc:'Penrith', place:'Western Sydney · Thursday night', bg:'street', steps:[
-    { txt:"Penrith. Thursday night. Wet footpath, a closed chemist, a bus that isn’t coming." },
-    { txt:"There’s a flier taped crooked to a light pole. LOCAL WRESTLING. SATURDAY. DOORS 6PM." },
+    { who:'narr', txt:"Penrith. Thursday night. Wet footpath, a closed chemist, a bus that isn’t coming." },
+    { who:'narr', txt:"There’s a flier taped crooked to a light pole. LOCAL WRESTLING. SATURDAY. DOORS 6PM." },
     { who:'you', mood:'n', txt:"Same company you wanted to train with as a kid. Back when you had no money and no way to get there." },
     { who:'you', mood:'h', txt:"Years later and they’re still taping fliers to poles. Some things don’t change." }
   ]},
   { stage:0, loc:'The Show', place:'Penrith · Saturday night', bg:'show', steps:[
-    { txt:"You take your wife and a mate. Folding chairs. A ring that has seen better decades. Maybe eighty people." },
-    { txt:"It’s rough around the edges. Then the matches start, and they work." },
-    { txt:"The crowd is loud. Somebody’s nan is screaming at the heel like he owes her money." },
+    { who:'narr', txt:"You take your wife and a mate. Folding chairs. A ring that has seen better decades. Maybe eighty people." },
+    { who:'narr', txt:"It’s rough around the edges. Then the matches start, and they work." },
+    { who:'narr', txt:"The crowd is loud. Somebody’s nan is screaming at the heel like he owes her money." },
     { who:'you', mood:'h', txt:"You catch yourself mapping it out. Where you’d stand. When you’d come through the curtain. What you’d do with a crowd like this." },
     { who:'wife', mood:'h', txt:"You’ve got that look again." },
     { who:'you', mood:'n', txt:"What look?" },
     { who:'wife', mood:'n', txt:"The one where you’ve already decided, and you’re waiting for me to say it’s fine." },
-    { txt:"On the way out there’s a stack of fliers by the door. Training details on the back." },
-    { choice:true, label:"The training number", prompt:"The training number is on the back of the flier. What do you do with it?", options:[
-      { t:"Ring the number tonight.", d:"Commit before you can talk yourself out of it. You start sooner, but the seminar deposit comes out of your pocket straight away.", e:{mon:-30, rp:3},
+    { who:'narr', txt:"On the way out there’s a stack of fliers by the door. Training details on the back." },
+    { who:'you', choice:true, label:"The training number", prompt:"The training number is on the back of the flier. What do you do with it?", options:[
+      { t:"Ring the number tonight.", e:{mon:-30, rp:3},
         res:"You ring from the car park. The bloke on the other end sounds surprised anyone called. Seminar is next Sunday. Deposit up front. You pay it before the drive home is over." },
-      { t:"Sleep on it for a few days.", d:"Make sure it isn’t just the crowd noise talking. You keep your money and rest up, but you start a step behind everyone who rang.", e:{bod:3},
+      { t:"Sleep on it for a few days.", e:{bod:3},
         res:"Three days. You think about the cost. Your knees. Your age. Then you think about the curtain. You ring on the Wednesday. They still have a spot." },
-      { t:"Talk it through properly with your wife first.", d:"Get her on side before you spend a cent. Costs nothing but a long night; it’s the start of someone in your corner who gets the business side.", e:{ow:2, rp:1},
+      { t:"Talk it through properly with your wife first.", e:{ow:2, rp:1},
         res:"You talk until midnight. Money, time, what happens if you get hurt. She asks better questions than you do. By the end it isn’t your thing anymore. It’s a plan." }
     ]}
   ]},
 
   /* ---------------- 2. TRAINING ---------------- */
   { stage:1, loc:'AWF', place:'Training hall · Sunday morning', bg:'hall', steps:[
-    { txt:"AWF trains out of a hall with a ring that takes up most of it. Mats stacked against the wall. It smells like sweat, old canvas and Deep Heat." },
-    { txt:"A dozen people in mismatched gear. Most of them look about nineteen." },
+    { who:'narr', txt:"AWF trains out of a hall with a ring that takes up most of it. Mats stacked against the wall. It smells like sweat, old canvas and Deep Heat." },
+    { who:'narr', txt:"A dozen people in mismatched gear. Most of them look about nineteen." },
     { who:'tnt', mood:'n', txt:"You’re not nineteen. That’s fine. Nineteen-year-olds don’t listen." },
-    { txt:"TNT has been doing this long enough to make a living at it. He’s straight with you about what your body can and can’t do." },
+    { who:'narr', txt:"TNT has been doing this long enough to make a living at it. He’s straight with you about what your body can and can’t do." },
     { who:'tnt', mood:'d', txt:"Full run, beginner to competent, isn’t cheap. You can pay by the block. Today is three hours of history and how you behave in a locker room. Nobody bumps." },
-    { txt:"Some of the younger guys look ready to walk out. You take notes." },
-    { choice:true, label:"Paying for training", prompt:"Training is real money. How do you pay for it?", options:[
-      { t:"Pay for the full course up front.", d:"Train six days a week while you’re between jobs. The biggest hit to your money, but you learn fastest and TNT notices who’s committed.", e:{mon:-90, rp:5, bod:-2},
+    { who:'narr', txt:"Some of the younger guys look ready to walk out. You take notes." },
+    { who:'you', choice:true, label:"Paying for training", prompt:"Training isn’t free. How do you pay for it?", options:[
+      { t:"Pay for the full course up front.", e:{mon:-90, rp:5, bod:-2},
         res:"You hand it over in one go. It hurts to look at the bank balance. It hurts more to get out of bed by Thursday. TNT starts using your name instead of ‘mate’." },
-      { t:"Pay block by block.", d:"Steady and sensible. Costs less up front, progress is steady, and you can stop if the money dries up.", e:{mon:-50, rp:3},
+      { t:"Pay block by block.", e:{mon:-50, rp:3},
         res:"Block by block. You never fall behind, and you never quite catch the people who paid in full. TNT doesn’t care how you pay. He cares whether you turn up." },
-      { t:"Do a couple of one-on-ones first to test it.", d:"The cheapest way in. You find out if your body can take it before committing, but you start behind the group and the room clocks it.", e:{mon:-20, rp:1, bod:2},
+      { t:"Do a couple of one-on-ones first to test it.", e:{mon:-20, rp:1, bod:2},
         res:"Two private sessions. TNT doesn’t sugar-coat a thing. You leave sore, a bit poorer, and sure. Next week you join the group, half a step behind." }
     ]}
   ]},
   { stage:1, loc:'The Bumps', place:'AWF · Weeks two to six', bg:'hall', steps:[
-    { txt:"The ropes mark you up. Long red lines across your back that turn purple by Tuesday." },
-    { txt:"Bumps leave you sore for days. Getting out of bed becomes a two-part process." },
-    { txt:"One afternoon you slide in, catch your thigh on the apron, and open up a bruise that hangs around for two months." },
+    { who:'narr', txt:"The ropes mark you up. Long red lines across your back that turn purple by Tuesday." },
+    { who:'narr', txt:"Bumps leave you sore for days. Getting out of bed becomes a two-part process." },
+    { who:'narr', txt:"One afternoon you slide in, catch your thigh on the apron, and open up a bruise that hangs around for two months." },
     { who:'tnt', mood:'d', txt:"Again." },
     { who:'you', mood:'hurt', txt:"You get up. Again." },
-    { choice:true, label:"How hard do you train?", prompt:"The bumps aren’t getting easier, and your day job doesn’t care how sore you are. How hard do you train?", options:[
-      { t:"Go hard. Take every bump they’ll give you.", d:"Learn faster and let the room see it. Your body pays for it every single morning.", e:{bod:-8, rp:5},
+    { who:'you', choice:true, label:"How hard do you train?", prompt:"The bumps aren’t getting easier, and your day job doesn’t care how sore you are. How hard do you train?", options:[
+      { t:"Go hard. Take every bump they’ll give you.", e:{bod:-8, rp:5},
         res:"You get marked up. You learn faster. A couple of the regulars stop treating you like furniture. Your body feels it the next day, and the day after that." },
-      { t:"Protect yourself. You have a job.", d:"Careful bumps, slower progress. Your body holds up, but the room notices you holding back.", e:{bod:-2, rp:2},
+      { t:"Protect yourself. You have a job.", e:{bod:-2, rp:2},
         res:"You stay careful. Progress is slower. You can still move tomorrow, and your boss never finds out where you spend your Sundays." },
-      { t:"Film every session and study it at night.", d:"Sharper technique without the extra bumps. Costs some sleep and a little body, and earns quieter rep than going hard.", e:{bod:-4, rp:3},
+      { t:"Film every session and study it at night.", e:{bod:-4, rp:3},
         res:"Your phone fills up with shaky footage of you landing wrong. By the third week you can see why. By the fifth you’ve stopped doing it." }
     ]}
   ]},
   { stage:1, loc:'Practice Matches', place:'AWF · End of the course', bg:'hall', steps:[
-    { txt:"Near the end of the course, practice matches finally start." },
-    { txt:"The first one you write out the night before. Every spot, every transition. It flows. People clap on the apron." },
-    { txt:"For the second, TNT gives you twenty minutes’ notice and tells you to call it on the fly." },
-    { txt:"You take a knee flush on the jaw and just hope the camera liked it." },
+    { who:'narr', txt:"Near the end of the course, practice matches finally start." },
+    { who:'narr', txt:"The first one you write out the night before. Every spot, every transition. It flows. People clap on the apron." },
+    { who:'narr', txt:"For the second, TNT gives you twenty minutes’ notice and tells you to call it on the fly." },
+    { who:'narr', txt:"You take a knee flush on the jaw and just hope the camera liked it." },
     { who:'tnt', mood:'n', txt:"Didn’t look terrible. Jaw okay?" },
     { who:'you', mood:'hurt', txt:"It’s attached." },
     { who:'tnt', mood:'h', txt:"Good. Do it again Thursday." },
-    { choice:true, label:"What do you chase?", prompt:"The course is nearly done. What do you take from the practice matches?", options:[
-      { t:"Ask for as many practice matches as they’ll give you.", d:"More reps, more knees to the jaw. Solid rep in the room, at a cost to your body.", e:{rp:4, bod:-4},
+    { who:'you', choice:true, label:"What do you chase?", prompt:"The course is nearly done. What do you take from the practice matches?", options:[
+      { t:"Ask for as many practice matches as they’ll give you.", e:{rp:4, bod:-4},
         res:"You become the one who always says yes. You get very good at being thrown around, and decent at throwing back." },
-      { t:"Watch the tape back and fix the small things.", d:"Slower, safer improvement. A small rep gain with no cost to your body.", e:{rp:2},
+      { t:"Watch the tape back and tidy up the details.", e:{rp:2},
         res:"You find six things you do every match without noticing. You fix four. The other two are apparently your style now." },
-      { t:"Ask TNT how a whole card gets put together.", d:"Learn the business, not just the match. A small rep gain, and the first real seed of running your own show.", e:{rp:2, ow:4},
+      { t:"Ask TNT how a whole card gets put together.", e:{rp:2, ow:4},
         res:"TNT looks at you for a long second. Then he pulls out a notebook full of old cards, crossed-out names and venue costs. “Nobody asks about this bit,” he says. “This bit is the job.”" }
     ]}
   ]},
 
   /* ---------------- 3. THE GRIND ---------------- */
   { stage:2, loc:'Show Day', place:'AWF show · Twelve hours', bg:'backstage', steps:[
-    { txt:"Part of training is working the shows. Ring up at noon. Chairs out. Fliers in the street. Work the door." },
-    { txt:"Ring down at midnight. Twelve hours, easy, for a show you’re not even on." },
-    { txt:"Backstage, the established guys keep to their own groups. You introduce yourself. A hesitant handshake. A nod. Then nothing." },
-    { txt:"Everyone calls each other by the gimmick. Months in, you still don’t know most of their real names. The name on the poster is the one that matters." },
+    { who:'narr', txt:"Part of training is working the shows. Ring up at noon. Chairs out. Fliers in the street. Work the door." },
+    { who:'narr', txt:"Ring down at midnight. Twelve hours, easy, for a show you’re not even on." },
+    { who:'narr', txt:"Backstage, the established guys keep to their own groups. You introduce yourself. A hesitant handshake. A nod. Then nothing." },
+    { who:'narr', txt:"Everyone calls each other by the gimmick. Months in, you still don’t know most of their real names. The name on the poster is the one that matters." },
     { who:'vet', mood:'a', txt:"You helping with the ring, or just standing there?" },
-    { txt:"Half the card is suddenly very busy on their phones. The same ones who vanish at pack-down." },
-    { choice:true, label:"Ring crew", prompt:"The ring isn’t going to build itself, and nobody else is moving. What do you do?", options:[
-      { t:"Just do it. No speech.", d:"Work quietly and let people see it. Your back takes the hit; the people who matter notice.", e:{bod:-4, rp:3}, f:'crew',
+    { who:'narr', txt:"Half the card is suddenly very busy on their phones. The same ones who vanish at pack-down." },
+    { who:'you', choice:true, label:"Ring crew", prompt:"The ring isn’t going to build itself, and nobody else is moving. What do you do?", options:[
+      { t:"Just do it. No speech.", e:{bod:-4, rp:3}, f:'crew',
         res:"You help. A few others eventually move once they see you’re not making it a thing. Your back notices. People see you working." },
-      { t:"Call it out: everyone on the card should help.", d:"Say what everyone’s thinking. A small rep gain for saying it, but the same few people still do the work.", e:{rp:1},
+      { t:"Call it out: everyone on the card should help.", e:{rp:1},
         res:"You say everyone on the card should help. Some looks. Someone mutters. The same people still do most of it." },
-      { t:"Stay out of it. You’re not even on the card.", d:"Save your back for training. Nobody says anything to your face, but it costs rep with the ones who always lift.", e:{rp:-2},
+      { t:"Stay out of it. You’re not even on the card.", e:{rp:-2},
         res:"You don’t touch a board. Nobody says anything to your face. The Veteran doesn’t say anything at all, which is worse." }
     ]},
     { if:s=>s.f.crew, who:'vet', mood:'n', txt:"Not bad. Most first-years lift one turnbuckle and need a lie-down." },
-    { if:s=>!s.f.crew, txt:"Pack-down takes an hour longer than it should. You drive home at 1am with nothing to show for twelve hours but a lanyard." }
+    { if:s=>!s.f.crew, who:'narr', txt:"Pack-down takes an hour longer than it should. You drive home at 1am with nothing to show for twelve hours but a lanyard." }
   ]},
   { stage:2, loc:'The Math', place:'Early bookings · On the road', bg:'road', steps:[
-    { txt:"Your first real bookings start coming." },
-    { txt:"The math doesn’t work. Gear. Fuel. Ten hours in the building for an eight-minute match." },
-    { txt:"Some places want you because you look the part. Others just need a body." },
+    { who:'narr', txt:"Your first real bookings start coming." },
+    { who:'narr', txt:"The math doesn’t work. Gear. Fuel. Ten hours in the building for an eight-minute match." },
+    { who:'narr', txt:"Some places want you because you look the part. Others just need a body." },
     { who:'promo', mood:'n', txt:"Gear’s looking a bit tired, mate. Photos matter. Just saying." },
     { who:'you', mood:'n', txt:"He is just saying. He is also not paying for it." },
-    { choice:true, label:"Gear", prompt:"Your only set is starting to show its age in photos. What do you do about it?", options:[
-      { t:"Spend on better gear.", d:"A proper set that photographs right. A big hit to your money, but promoters notice the look.", e:{mon:-80, rp:4},
+    { who:'you', choice:true, label:"Gear", prompt:"Your only set is starting to show its age in photos. What do you do about it?", options:[
+      { t:"Spend on better gear.", e:{mon:-80, rp:4},
         res:"You look sharper in photos. It costs. A couple of promoters notice, and one of them rebooks you off a photo alone." },
-      { t:"Make do with what you have.", d:"Keep the money. You’ll hear a few comments in the back, at a small cost to your rep.", e:{rp:-1},
+      { t:"Make do with what you have.", e:{rp:-1},
         res:"You get by. A few comments about how it looks. You keep the money, and the money buys fuel." },
-      { t:"Buy the cheap set off a rack.", d:"The middle ground. Costs a little money and looks fine from the back row, worse in photos. No real rep change.", e:{mon:-30},
+      { t:"Grab a set off the rack.", e:{mon:-30},
         res:"From the back row it’s fine. Under the lights it shines a bit too much, like a Halloween costume. It’ll do." }
     ]}
   ]},
   { stage:2, loc:'Pay Week', place:'Home · End of the month', bg:'home', steps:[
-    { txt:"You add it up at the kitchen table. Gear, fuel, gym, food that isn’t two-minute noodles." },
-    { txt:"The shows paid a bit. Not enough to cover what it cost to be ready for them." },
+    { who:'narr', txt:"You add it up at the kitchen table. Gear, fuel, gym, food that isn’t two-minute noodles." },
+    { who:'narr', txt:"The shows paid a bit. Not enough to cover what it cost to be ready for them." },
     { who:'wife', mood:'n', txt:"So the wrestling is a hobby that costs money." },
     { who:'you', mood:'d', txt:"It’s an investment." },
     { who:'wife', mood:'h', txt:"In what?" },
-    { txt:"You don’t have a good answer yet. The day job is paying for the wrestling. It always is." },
-    { choice:true, label:"Balancing it", prompt:"Something has to give. What do you protect?", options:[
-      { t:"Pick up extra shifts at work.", d:"Money comes in; sleep and recovery go out. A solid money gain at a small cost to your body.", e:{mon:90, bod:-3},
+    { who:'narr', txt:"You don’t have a good answer yet. The day job is paying for the wrestling. It always is." },
+    { who:'you', choice:true, label:"Balancing it", prompt:"Something has to give. What do you protect?", options:[
+      { t:"Pick up extra shifts at work.", e:{mon:90, bod:-3},
         res:"Overtime pays for the next three months of fuel. You start falling asleep in the car park before training." },
-      { t:"Keep the gym and eat properly.", d:"Look after the body doing the work. It costs money, and your body recovers.", e:{mon:-30, bod:6},
+      { t:"Keep the gym and eat properly.", e:{mon:-30, bod:6},
         res:"Real food. Proper sleep. Your shoulder stops clicking. Your bank balance starts." },
-      { t:"Only take shows close to home.", d:"Saves money and wear. Fewer bookings means your rep stalls a little.", e:{mon:40, rp:-2},
+      { t:"Only take shows close to home.", e:{mon:40, rp:-2},
         res:"You turn down the four-hour drives. The fuel money stays home. So does your name." }
     ]}
   ]},
 
   /* ---------------- 4. FIRST BOOKINGS ---------------- */
   { stage:3, loc:'The Debut', place:'PCYC · Saturday, 7pm', bg:'show', steps:[
-    { txt:"Saturday at the PCYC. Seven o’clock. Your name is on a card for the first time. Spelled right, even." },
+    { who:'narr', txt:"Saturday at the PCYC. Seven o’clock. Your name is on a card for the first time. Spelled right, even." },
     { who:'promo', mood:'h', txt:"You’re on second. Veteran across from you. Cut a promo for the page by Wednesday." },
-    { txt:"You set your phone up in the garage. No lights worth a damn. It takes four takes before it doesn’t sound like you’re reading." },
+    { who:'narr', txt:"You set your phone up in the garage. No lights worth a damn. It takes four takes before it doesn’t sound like you’re reading." },
     { who:'you', mood:'d', txt:"He’s a real challenge. You think you can hang if you wrestle smart. You’re not promised the win." },
-    { choice:true, label:"How do you approach the promo?", prompt:"The page goes live on Wednesday. How do you approach the promo?", options:[
-      { t:"Name the day, the place and the challenge, with no promises.", d:"The proper structure: Saturday, the PCYC, why he’s tough, and that you’ll give it everything. A solid rep gain with people who know.", e:{rp:6},
+    { who:'you', choice:true, label:"How do you approach the promo?", prompt:"The page goes live on Wednesday. How do you approach the promo?", options:[
+      { t:"Name the day, the place and the challenge, with no promises.", e:{rp:6},
         res:"Clean promo. You hit the day, the place, why he’s tough, and that you’ll wrestle smart. No promises. People who know notice." },
-      { t:"Just say you’re going to win.", d:"Big talk sells tickets, but you don’t know the finish. Costs rep with the boys if the result isn’t locked.", e:{rp:-3},
+      { t:"Just say you’re going to win.", e:{rp:-3},
         res:"You promised the victory. A couple of the boys look at you. One of them mutters that you shouldn’t do that unless it’s locked." },
-      { t:"Keep it short: “See you Saturday.”", d:"Safe and forgettable. It doesn’t hurt you, and it barely helps.", e:{rp:1},
+      { t:"Keep it short: “See you Saturday.”", e:{rp:1},
         res:"Safe. Forgettable. Doesn’t hurt you. Doesn’t help much either." }
     ]}
   ]},
   { stage:3, loc:'The Plan', place:'PCYC · An hour before doors', bg:'backstage', steps:[
-    { txt:"An hour before doors. You go looking for your opponent to put the match together." },
-    { txt:"He’s outside, smoking, in no hurry at all." },
+    { who:'narr', txt:"An hour before doors. You go looking for your opponent to put the match together." },
+    { who:'narr', txt:"He’s outside, smoking, in no hurry at all." },
     { who:'opp', mood:'a', txt:"We’ll call it in the ring. I know what I’m doing." },
-    { txt:"You know what that usually means. He wants room to go into business for himself." },
-    { choice:true, label:"Match plan", prompt:"Doors open in forty minutes. How do you handle him?", options:[
-      { t:"Push for a basic structure.", d:"Lock in a few spots and a finish. A small cost to your body and a solid rep gain for doing it properly.", e:{rp:4, bod:-3},
+    { who:'narr', txt:"You know what that usually means. He wants room to go into business for himself." },
+    { who:'you', choice:true, label:"Match plan", prompt:"Doors open in forty minutes. How do you handle him?", options:[
+      { t:"Push for a basic structure.", e:{rp:4, bod:-3},
         res:"He gives you a few spots and a finish. Still freelances a bit. Better than nothing. He nods after." },
-      { t:"Let him call it.", d:"Avoid the argument and survive the match. Costs body, with barely any rep gain.", e:{rp:1, bod:-5},
+      { t:"Let him call it.", e:{rp:1, bod:-5},
         res:"It drifts. He gets his stuff in. You sell most of it. The crowd is polite. Your ribs are not." },
-      { t:"Offer to ask the promoter for a different opponent.", d:"Call his bluff. Risky if he doesn’t blink, but it protects your body and earns solid rep.", e:{rp:5},
+      { t:"Offer to ask the promoter for a different opponent.", e:{rp:5},
         res:"He blinks. Suddenly a short plan appears. You get the match." }
     ]},
-    { txt:"In the back he doesn’t say much. The nod is different from the ones you usually get." },
+    { who:'narr', txt:"In the back he doesn’t say much. The nod is different from the ones you usually get." },
     { who:'you', mood:'n', txt:"Respect in this business is weird. Sometimes it only shows up after you’ve eaten a few." }
   ]},
   { stage:3, loc:'Supanova', place:'Brisbane · Convention centre', bg:'show', steps:[
-    { txt:"There’s talk of a match at Brisbane Supanova. TNT is running the ring. Interstate." },
+    { who:'narr', txt:"There’s talk of a match at Brisbane Supanova. TNT is running the ring. Interstate." },
     { who:'tnt', mood:'h', txt:"Crowd’s huge. Most of them have never seen wrestling live. Could be the best thing you do all year." },
     { who:'tnt', mood:'n', txt:"Could also be a long way to go to carry chairs. You cover your own travel. No promise the spot’s still there when you land." },
-    { choice:true, label:"Supanova", prompt:"Flights, a bed and no guarantee. Do you go?", options:[
-      { t:"Scrape the money together and go.", d:"Flights and a bed eat your savings. Big crowd, and a big rep gain if the spot holds.", e:{mon:-70, rp:7}, f:'supa',
+    { who:'you', choice:true, label:"Supanova", prompt:"Flights, a bed and no guarantee. Do you go?", options:[
+      { t:"Scrape together the fare and go.", e:{mon:-70, rp:7}, f:'supa',
         res:"The spot holds. Six minutes in front of more people than you’ve ever seen. Kids in costumes losing their minds at a dropkick. You’re broke on the flight home, and grinning." },
-      { t:"Pass. Get more ring time first.", d:"Keep the money and give your body a break. The spot goes to someone else, at a small cost to your rep.", e:{rp:-1, bod:3},
+      { t:"Pass. Get more ring time first.", e:{rp:-1, bod:3},
         res:"Someone else gets the spot. You see the photos online. It looks incredible. You do another Sunday at AWF and tell yourself the timing was wrong." }
     ]}
   ]},
 
   /* ---------------- 5. BCW ---------------- */
   { stage:4, loc:'Moving North', place:'Ipswich, Queensland', bg:'shed', steps:[
-    { txt:"Life moves you north. A guy from New South Wales recommends BCW in Ipswich." },
-    { txt:"No big course fee. Pay per class. The early sessions in their shed are solid fundamentals." },
-    { txt:"Within a week you’re having another practice match. It feels like progress again." },
-    { txt:"It doesn’t stay that way." },
-    { txt:"BCW is run by a husband and wife. Both wrestle. Both book themselves on top of every show." },
-    { txt:"New people do the jobs. Trainees end up serving food, mowing lawns, babysitting." },
+    { who:'narr', txt:"Life moves you north. A guy from New South Wales recommends BCW in Ipswich." },
+    { who:'narr', txt:"No big course fee. Pay per class. The early sessions in their shed are solid fundamentals." },
+    { who:'narr', txt:"Within a week you’re having another practice match. It feels like progress again." },
+    { who:'narr', txt:"It doesn’t stay that way." },
+    { who:'narr', txt:"BCW is run by a husband and wife. Both wrestle. Both book themselves on top of every show." },
+    { who:'narr', txt:"New people do the jobs. Trainees end up serving food, mowing lawns, babysitting." },
     { who:'you', mood:'a', txt:"You came for ring time. You’re getting yard work." },
-    { txt:"And there’s Charlie. You’ve heard he’s been making comments about your wife. When you go to front him about it, he’s suddenly busy somewhere else." },
+    { who:'narr', txt:"And there’s Charlie. You’ve heard he’s been making comments about your wife. When you go to front him about it, he’s suddenly busy somewhere else." },
     { who:'you', mood:'d', txt:"You tell anyone who’ll listen: you won’t work a card Charlie is on." }
   ]},
   { stage:4, loc:'Debut at BCW', place:'BCW · Show night', bg:'shed', steps:[
-    { txt:"BCW wants your first match there to be a loss. Standard. Bury the new guy so the regulars look stronger." },
-    { txt:"The wrestler you’re facing pulls you aside before doors." },
+    { who:'narr', txt:"BCW wants your first match there to be a loss. Standard. Bury the new guy so the regulars look stronger." },
+    { who:'narr', txt:"The wrestler you’re facing pulls you aside before doors." },
     { who:'opp', nm:'BCW Regular', role:'Your opponent tonight', mood:'n', txt:"Doesn’t make sense to me. I won’t do big moves on you, but I’ll work a story and give you a surprise win. Keep it quiet." },
-    { choice:true, label:"The quiet win", prompt:"The owners want you buried. He’s offering you a way out. Do you take it?", options:[
-      { t:"Take the quiet win.", d:"Protects a working relationship with someone decent. A solid rep gain, but the owners won’t love it.", e:{rp:6},
+    { who:'you', choice:true, label:"The quiet win", prompt:"The owners want you buried. He’s offering you a way out. Do you take it?", options:[
+      { t:"Take the quiet win.", e:{rp:6},
         res:"Small package. Three count. The room gasps. In the back the owners are stony. He shrugs at them like it just happened. You owe him one, and you both know it." },
-      { t:"Do the job they asked for.", d:"Don’t rock the boat yet. A small rep cost, but you stay in the owners’ good books and get paid for the next card.", e:{rp:-2, mon:20},
+      { t:"Do the job they asked for.", e:{rp:-2, mon:20},
         res:"You take the loss clean. The owners pat you on the back like you did them a favour. You did. They pay you for the next card." }
     ]}
   ]},
   { stage:4, loc:'AV’s Show', place:'AV’s promotion · Function room', bg:'show', steps:[
-    { txt:"Meanwhile, AV starts booking you on his shows. A different crowd. Better exposure. AV films everything." },
+    { who:'narr', txt:"Meanwhile, AV starts booking you on his shows. A different crowd. Better exposure. AV films everything." },
     { who:'av', mood:'h', txt:"Good look, good name. Stick with me and people will know who you are." },
-    { txt:"One of the BCW guys is booked against you. He won’t plan anything. He spends the afternoon smoking." },
-    { txt:"In the match he decides to go stiff. Not shoot-stiff. Just harder than it needs to be." },
-    { txt:"You’re still training at BCW. Giving it back could cost you the only regular ring time you have." },
-    { choice:true, label:"Stiff", prompt:"Another forearm lands harder than it should. What do you do?", options:[
-      { t:"Fire back on a couple of spots to keep him honest.", d:"Meet him there. A solid rep gain with the room at a cost to your body, and BCW might hear about it.", e:{rp:5, bod:-5},
+    { who:'narr', txt:"One of the BCW guys is booked against you. He won’t plan anything. He spends the afternoon smoking." },
+    { who:'narr', txt:"In the match he decides to go stiff. Not shoot-stiff. Just harder than it needs to be." },
+    { who:'narr', txt:"You’re still training at BCW. Giving it back could cost you the only regular ring time you have." },
+    { who:'you', choice:true, label:"Stiff", prompt:"Another forearm lands harder than it should. What do you do?", options:[
+      { t:"Fire back on a couple of spots to keep him honest.", e:{rp:5, bod:-5},
         res:"You fire back on a couple of spots. He notices. The crowd is into the struggle more than the story. After the match he doesn’t say much, but the nod is different from the ones you usually get." },
-      { t:"Work safer and shorter. Deny him the shots.", d:"Take it to the mat and get out. A small body cost and a small rep gain.", e:{rp:3, bod:-2},
+      { t:"Work safer and shorter. Deny him the shots.", e:{rp:3, bod:-2},
         res:"You keep it tight, on the mat, out of range. He doesn’t get the big shots he wanted. AV says it was short. It was meant to be." },
-      { t:"Eat it. Get through the match.", d:"Don’t risk your ring time at BCW. A big hit to your body, and a little rep for toughness.", e:{rp:2, bod:-8},
+      { t:"Eat it. Get through the match.", e:{rp:2, bod:-8},
         res:"You eat it. Every shot. You finish the match with a ringing ear and a chest like a raw steak. He tells people you’re tough. It doesn’t feel like a compliment." }
     ]}
   ]},
   { stage:4, loc:'The Kick', place:'AV’s show · Later that year', bg:'show', steps:[
-    { txt:"A big guy says he’ll take your spinning hook kick as the finish." },
-    { txt:"You go over it more than once. Hand up. Protect the face. You can’t fully pull a spinning kick." },
+    { who:'narr', txt:"A big guy says he’ll take your spinning hook kick as the finish." },
+    { who:'narr', txt:"You go over it more than once. Hand up. Protect the face. You can’t fully pull a spinning kick." },
     { who:'opp', nm:'The Big Guy', role:'Says he’s got it', mood:'h', txt:"Mate. I’ve got it." },
-    { txt:"On the night, he doesn’t cover." },
-    { txt:"He’s concussed. He doesn’t remember the match. He leaves in an ambulance." },
-    { txt:"Within a week people are saying you’re unsafe." },
-    { choice:true, label:"Unsafe", prompt:"The rumour is moving faster than the truth. What do you do?", options:[
-      { t:"Ask him to tell people what actually happened.", d:"Clear your name the honest way. A small rep gain if he backs you, though you look like you’re chasing it.", e:{rp:3},
+    { who:'narr', txt:"On the night, he doesn’t cover." },
+    { who:'narr', txt:"He’s concussed. He doesn’t remember the match. He leaves in an ambulance." },
+    { who:'narr', txt:"Within a week people are saying you’re unsafe." },
+    { who:'you', choice:true, label:"Unsafe", prompt:"The rumour is moving faster than the truth. What do you do?", options:[
+      { t:"Ask him to tell people what actually happened.", e:{rp:3},
         res:"He does. Mostly. “I didn’t get my hand up,” he writes, in a group chat of forty people. Twelve of them read it." },
-      { t:"Stay quiet and let it blow over.", d:"Don’t feed it. A solid rep cost while it lingers, and it hardens you on how the business really works.", e:{rp:-5, ow:3},
+      { t:"Stay quiet and let it blow over.", e:{rp:-5, ow:3},
         res:"It doesn’t blow over. It just gets quieter. Two promoters stop replying. You start keeping a list of the ones who never asked what happened." },
-      { t:"Ask AV for the footage and show anyone who asks.", d:"AV filmed it. Costs a little money and a favour owed to AV; a solid rep gain if people actually watch.", e:{rp:4, mon:-20}, f:'avtape',
+      { t:"Ask AV for the footage and show anyone who asks.", e:{rp:4, mon:-20}, f:'avtape',
         res:"AV sends the clip eventually, after mentioning twice how much he’s helping you, and once that editing isn’t free. Anyone who watches it sees the hand never came up. Not everyone watches." }
     ]}
   ]},
 
   /* ---------------- 6. THE CIRCUIT ---------------- */
   { stage:5, loc:'The Veteran’s Plan', place:'AV’s show · Main event', bg:'backstage', steps:[
-    { txt:"You’ve been trained in basic psychology. Shine, heat, hope, comeback." },
-    { txt:"You lay out a match with a veteran that follows it properly." },
+    { who:'narr', txt:"You’ve been trained in basic psychology. Shine, heat, hope, comeback." },
+    { who:'narr', txt:"You lay out a match with a veteran that follows it properly." },
     { who:'vet', mood:'n', txt:"Makes more sense if I control most of it. You get a short shine early. One hope spot. Everything else is me." },
     { who:'vet', mood:'h', txt:"I’m helping you learn." },
-    { choice:true, label:"Psychology", prompt:"He’s rewritten your match into his match. How do you respond?", options:[
-      { t:"Push for a more even structure.", d:"Stand up for the match you planned. A solid rep gain if it lands, and you learn how to plan a card your way, but he might not work with you again.", e:{rp:4, ow:2}, f:'pushed',
+    { who:'you', choice:true, label:"Psychology", prompt:"He’s rewritten your match into his match. How do you respond?", options:[
+      { t:"Push for a more even structure.", e:{rp:4, ow:2}, f:'pushed',
         res:"He hates it. Then he gives you one of your comebacks. Then another. It isn’t even, but it’s closer. He doesn’t offer to work with you again." },
-      { t:"Agree in the back, then adjust on the fly.", d:"Keep the peace backstage and fight for moments in the ring. A small rep gain and a small cost to your body.", e:{rp:2, bod:-2},
+      { t:"Agree in the back, then adjust on the fly.", e:{rp:2, bod:-2},
         res:"It goes mostly how he said. You stretch one comeback before he cuts it off. The crowd bites on it. He notices you noticed." },
-      { t:"Take the note. Get the match.", d:"Cooperate fully and keep getting booked with him. Earns money, at a small cost to your rep.", e:{mon:30, rp:-1},
+      { t:"Take the note. Get the match.", e:{mon:30, rp:-1},
         res:"It goes how he said. Long heat. You sell. The hope spot is short. After, he tells you it worked better his way. You got some shine. He got the match. He also gets you booked next month." }
     ]},
     { if:s=>!s.f.pushed, who:'tnt', mood:'a', txt:"Saw the match. Why’d you let him make it that one-sided? Don’t let them do that to you." },
@@ -792,179 +827,179 @@ const story = [
     { if:s=>s.f.pushed, who:'tnt', mood:'h', txt:"Saw the match. You didn’t let him have all of it. Good. He’ll be filthy for a month." }
   ]},
   { stage:5, loc:'The Ring', place:'Country show · Out west', bg:'shed', steps:[
-    { txt:"You get to the building and check the ring before you change." },
-    { txt:"A couple of boards are soft. One turnbuckle isn’t sitting right. The ropes have too much give." },
-    { txt:"The padding is the usual thin strip of carpet foam over wood and steel." },
+    { who:'narr', txt:"You get to the building and check the ring before you change." },
+    { who:'narr', txt:"A couple of boards are soft. One turnbuckle isn’t sitting right. The ropes have too much give." },
+    { who:'narr', txt:"The padding is the usual thin strip of carpet foam over wood and steel." },
     { who:'promo', nm:'Country Promoter', role:'Owns the ring', mood:'h', txt:"She’s fine. Been like that for years." },
-    { choice:true, label:"The ring", prompt:"Your match is third on the card, and the ring is what it is. How do you work it?", options:[
-      { t:"Adjust the match. No big bumps in the bad spots.", d:"Keep it tight and grounded. A small cost to your body and a small rep gain, because the crowd still gets something.", e:{bod:-1, rp:2},
+    { who:'you', choice:true, label:"The ring", prompt:"Your match is third on the card, and the ring is what it is. How do you work it?", options:[
+      { t:"Adjust the match. Keep it off the soft spots.", e:{bod:-1, rp:2},
         res:"You keep it on the mat, away from the soft corner. The crowd still gets something. Your body notices the difference, in a good way." },
-      { t:"Work it as planned and hope.", d:"Give them the full match. A solid rep gain, but a big risk to your body.", e:{bod:-8, rp:4},
+      { t:"Work it as planned and hope.", e:{bod:-8, rp:4},
         res:"The big bump lands right on the soft board. It holds. Your knee doesn’t quite. You limp to the car, and the crowd talks about the match all the way out." },
-      { t:"Tell the promoter it needs fixing.", d:"Raise it properly. A small rep cost for being ‘difficult’, but you start noticing how you’d run things differently.", e:{rp:-1, ow:3},
+      { t:"Tell the promoter it needs fixing.", e:{rp:-1, ow:3},
         res:"He says he’ll look at it before next time. You’ve heard that before. You write it down anyway. Rings. Insurance. Padding. A list of things your show would do differently." }
     ]}
   ]},
   { stage:5, loc:'TNT’s Big Swing', place:'TNT’s international show', bg:'show', steps:[
-    { txt:"TNT has put serious money into an international show. Imports, posters, a proper venue." },
-    { txt:"The local scene has been working against it for weeks. Posters down. People warned off. Threats about losing other spots if you work it." },
+    { who:'narr', txt:"TNT has put serious money into an international show. Imports, posters, a proper venue." },
+    { who:'narr', txt:"The local scene has been working against it for weeks. Posters down. People warned off. Threats about losing other spots if you work it." },
     { who:'tnt', mood:'s', txt:"I know what they’re saying. I’d understand if you pulled out." },
-    { choice:true, label:"TNT’s show", prompt:"Working his show might cost you other bookings. What do you do?", options:[
-      { t:"Take the booking. Back TNT.", d:"Loyalty to the man who trained you. Costs some money from lost bookings, but earns solid rep and shows you how a big show really runs.", e:{mon:-30, rp:4, ow:3}, f:'tnt',
+    { who:'you', choice:true, label:"TNT’s show", prompt:"Working his show could make you a few enemies. What do you do?", options:[
+      { t:"Take the booking. Back TNT.", e:{mon:-30, rp:4, ow:3}, f:'tnt',
         res:"You take the booking. A promoter you work for stops replying. Fine." },
-      { t:"Sit this one out like everyone’s telling you.", d:"Keep your other spots and the money that comes with them. Costs rep with TNT and the people who stayed loyal.", e:{mon:30, rp:-3},
+      { t:"Sit this one out like everyone’s telling you.", e:{mon:30, rp:-3},
         res:"You stay home. You tell yourself it’s business. It is business. That’s the problem with it." }
     ]},
-    { if:s=>s.f.tnt, txt:"The crowd is thin. A few wrestlers who aren’t even booked show up anyway. Not to help. To watch it fail, and be able to say they saw it." },
-    { if:s=>s.f.tnt, txt:"You get your match with one of the imports. He won’t take two of the spots. You adjust and get through it." },
-    { if:s=>s.f.tnt, txt:"After, you find TNT in the back. He’s crying. Not loud. Just sitting there with it." },
+    { if:s=>s.f.tnt, who:'narr', txt:"The crowd is thin. A few wrestlers who aren’t even booked show up anyway. Not to help. To watch it fail, and be able to say they saw it." },
+    { if:s=>s.f.tnt, who:'narr', txt:"You get your match with one of the imports. He won’t take two of the spots. You adjust and get through it." },
+    { if:s=>s.f.tnt, who:'narr', txt:"After, you find TNT in the back. He’s crying. Not loud. Just sitting there with it." },
     { if:s=>s.f.tnt, who:'tnt', mood:'s', txt:"All that money. All those names. And half the ones who came, came to watch it die." },
-    { if:s=>!s.f.tnt, txt:"By morning the crowd size is the story, not the matches. Someone posts a photo of the empty seats. You recognise a few of the people laughing at it." },
+    { if:s=>!s.f.tnt, who:'narr', txt:"By morning the crowd size is the story, not the matches. Someone posts a photo of the empty seats. You recognise a few of the people laughing at it." },
     { if:s=>!s.f.tnt, who:'you', mood:'s', txt:"TNT doesn’t message. You don’t either." }
   ]},
   { stage:5, loc:'Front of the Poster', place:'BCW · Back in Ipswich', bg:'shed', steps:[
-    { txt:"You’ve been working out. You’ve been getting known on AV’s shows and TNT’s interstate Supanova dates. People are starting to recognise the name." },
-    { if:s=>s.f.supa, txt:"A kid at the servo asks if you’re the one from Supanova. You say yes like it happens all the time." },
-    { txt:"BCW puts you front and centre on the next poster. They like the look." },
-    { choice:true, label:"How do you take the poster spot?", prompt:"Front and centre on the BCW poster. How do you take the poster spot?", options:[
-      { t:"Lean into it. It’s visibility.", d:"Share it everywhere and make the most of it. A solid rep gain, though some of the boys won’t love it.", e:{rp:4},
+    { who:'narr', txt:"You’ve been working out. You’ve been getting known on AV’s shows and TNT’s interstate Supanova dates. People are starting to recognise the name." },
+    { if:s=>s.f.supa, who:'narr', txt:"A kid at the servo asks if you’re the one from Supanova. You say yes like it happens all the time." },
+    { who:'narr', txt:"BCW puts you front and centre on the next poster. They like the look." },
+    { who:'you', choice:true, label:"How do you take the poster spot?", prompt:"Front and centre on the BCW poster. How do you take the poster spot?", options:[
+      { t:"Lean into it. It’s visibility.", e:{rp:4},
         res:"You don’t complain. Front and centre is front and centre. Some of the boys notice." },
-      { t:"Stay quiet about it.", d:"Let the poster do the work. A small rep gain with no friction.", e:{rp:2},
+      { t:"Stay quiet about it.", e:{rp:2},
         res:"You don’t make a thing of it. The poster still does the work." }
     ]}
   ]},
   { stage:5, loc:'The Kitchen', place:'BCW · Show night', bg:'kitchen', steps:[
     { who:'pwife', mood:'n', txt:"You’re on kitchen tonight. Serving food. We need the help." },
     { who:'you', mood:'s', txt:"…The kitchen." },
-    { txt:"A couple of people who saw the poster clock you behind the counter with plates." },
-    { txt:"One of them looks properly confused. You’re the guy from the front of the flyer, handing out sausages." },
-    { choice:true, label:"Kitchen", prompt:"The main event of the poster is on sausage duty. What do you do?", options:[
-      { t:"Just do it. Don’t make it weird.", d:"Serve the food and shrug it off. A small rep gain, and a small cost to your body from a long night on your feet.", e:{rp:2, bod:-2},
+    { who:'narr', txt:"A couple of people who saw the poster clock you behind the counter with plates." },
+    { who:'narr', txt:"One of them looks properly confused. You’re the guy from the front of the flyer, handing out sausages." },
+    { who:'you', choice:true, label:"Kitchen", prompt:"The main event of the poster is on sausage duty. What do you do?", options:[
+      { t:"Just do it. Don’t make it weird.", e:{rp:2, bod:-2},
         res:"You serve the food. A few people comment. You shrug it off. The contrast is the joke whether you want it or not." },
-      { t:"Ask why the guy on the poster is in the kitchen.", d:"Say it lightly, but say it. A small rep gain; she won’t love the question.", e:{rp:1},
+      { t:"Ask why the guy on the poster is in the kitchen.", e:{rp:1},
         res:"You say it lightly. She doesn’t love the question. You still end up serving. Word gets around either way." },
-      { t:"Get someone else to cover if you can.", d:"Dodge most of it. No stat change, and it doesn’t change the poster.", e:{rp:0},
+      { t:"Get someone else to cover if you can.", e:{rp:0},
         res:"You try. It mostly sticks. You do less of it. Doesn’t change the poster." }
     ]}
   ]},
 
   /* ---------------- 7. WIDE BAY ---------------- */
   { stage:6, loc:'Johnny', place:'Interstate · On the road', bg:'road', steps:[
-    { txt:"You and Johnny start teaming. Babyfaces. Same sense of humour, same distrust of promoters." },
+    { who:'narr', txt:"You and Johnny start teaming. Babyfaces. Same sense of humour, same distrust of promoters." },
     { who:'johnny', mood:'h', txt:"Seven hours’ drive for a ten-minute match. Best deal in sport." },
-    { txt:"You take dates out of state to get away from the local scene. Long drives. The odd flight." },
-    { txt:"The crowds are good. Then you look around the building. Owners booking themselves as champions. Untrained guys thrown on the card to fill spots." },
-    { txt:"Tonight there are two guys on the undercard who clearly haven’t trained much. Out of shape. One’s in jeans and a T-shirt." },
+    { who:'narr', txt:"You take dates out of state to get away from the local scene. Long drives. The odd flight." },
+    { who:'narr', txt:"The crowds are good. Then you look around the building. Owners booking themselves as champions. Untrained guys thrown on the card to fill spots." },
+    { who:'narr', txt:"Tonight there are two guys on the undercard who clearly haven’t trained much. Out of shape. One’s in jeans and a T-shirt." },
     { who:'johnny', mood:'n', txt:"You know why. Training costs. Gear costs. Doesn’t make the match any safer." },
-    { choice:true, label:"The undercard", prompt:"Doors are in an hour, and they’re on before you. What do you do?", options:[
-      { t:"Pull them aside and walk them through safe basics.", d:"Twenty minutes in a car park for people who needed months. A small cost to your body and a solid rep gain with the people who see it.", e:{bod:-2, rp:4},
+    { who:'you', choice:true, label:"The undercard", prompt:"Doors are in an hour, and they’re on before you. What do you do?", options:[
+      { t:"Take them aside and walk them through safe basics.", e:{bod:-2, rp:4},
         res:"They listen. In the match one of them still tries to force a bigger spot, and his opponent shuts it down. Nobody gets hurt. After, he thanks you. You both know it won’t stick once the next promoter just needs a body." },
-      { t:"Not your card. Look after your own match.", d:"Save your energy for your own match. A small rep cost, and you watch it go wrong from the curtain.", e:{rp:-1},
+      { t:"Not your card. Look after your own match.", e:{rp:-1},
         res:"One of them tries a spot he saw online. No base, no practice. He lands on his neck and gets up slowly. The card looks worse because of it. So does everyone on it." }
     ]},
-    { txt:"1am. Johnny’s driving this stretch. You’re both cooked. Next weekend there’s another one, eight hours the other way." }
+    { who:'narr', txt:"1am. Johnny’s driving this stretch. You’re both cooked. Next weekend there’s another one, eight hours the other way." }
   ]},
   { stage:6, loc:'Wide Bay', place:'Hervey Bay · Three hours north', bg:'bay', steps:[
-    { txt:"Wide Bay. A promotion the scene has blacklisted completely. Most people want it to die." },
-    { txt:"The promoter is a mark in his fifties. Out of shape. Always wanted to wrestle. Wants his own belt eventually." },
+    { who:'narr', txt:"Wide Bay. A promotion the scene has blacklisted completely. Most people want it to die." },
+    { who:'narr', txt:"The promoter is a mark in his fifties. Out of shape. Always wanted to wrestle. Wants his own belt eventually." },
     { who:'promo', nm:'Wide Bay Promoter', role:'Wants his own belt', mood:'h', txt:"You two are exactly what this place needs." },
-    { txt:"You hear a few wrestlers are planning to drive up, livestream the whole first show, and trash it online while it happens." },
+    { who:'narr', txt:"You hear a few wrestlers are planning to drive up, livestream the whole first show, and trash it online while it happens." },
     { who:'johnny', mood:'d', txt:"A three-hour drive to be miserable. You’ve got to admire the dedication." },
-    { choice:true, label:"The haters’ livestream", prompt:"They want to film it failing. How do you handle it?", options:[
-      { t:"Announce an ‘official livestream’ so they stay home.", d:"Beat them at their own game. A solid rep gain, and you’re learning to promote, which builds own-show pull.", e:{rp:5, ow:4},
+    { who:'you', choice:true, label:"The haters’ livestream", prompt:"They want to film it failing. How do you handle it?", options:[
+      { t:"Announce an ‘official livestream’ so they stay home.", e:{rp:5, ow:4},
         res:"The announcement works. The ones who were coming to film and bury it stay home. On the night the ‘stream’ isn’t the show. It’s a still photo of every wrestler who posted about it dying before it started. They see it. The room knows." },
-      { t:"Ignore them. Work the show so well it doesn’t matter.", d:"Let the matches answer. A solid rep gain if it lands, but carrying the card costs your body.", e:{rp:3, bod:-4},
+      { t:"Ignore them. Work the show so well it doesn’t matter.", e:{rp:3, bod:-4},
         res:"Four of them turn up with phones. You and Johnny tear the house down anyway. Their stream gets forty viewers, and most of the comments are about how good the tag match was." }
     ]},
-    { txt:"The show draws better than anyone expected. Over the next few months the cards get stronger." },
-    { txt:"Some of the same wrestlers who trashed it start asking about getting booked." }
+    { who:'narr', txt:"The show draws better than anyone expected. Over the next few months the cards get stronger." },
+    { who:'narr', txt:"Some of the same wrestlers who trashed it start asking about getting booked." }
   ]},
   { stage:6, loc:'The Locals', place:'Wide Bay · Tag match night', bg:'bay', steps:[
-    { txt:"You and Johnny are the regulars here. The other team is only in for this one show." },
+    { who:'narr', txt:"You and Johnny are the regulars here. The other team is only in for this one show." },
     { who:'opp', nm:'Visiting Tag Team', role:'In for one night', mood:'a', txt:"We’re the locals. We don’t lose here." },
     { who:'johnny', mood:'a', txt:"You’re from Toowoomba." },
-    { choice:true, label:"The finish", prompt:"They’re refusing to lose to the team that’s been here every month. What do you do?", options:[
-      { t:"Fine. You’ll ask the booker for different opponents.", d:"Hold the line calmly. A solid rep gain, and they’ll adjust because they have to.", e:{rp:5},
+    { who:'you', choice:true, label:"The finish", prompt:"They’re refusing to lose to the team that’s been here every month. What do you do?", options:[
+      { t:"Fine. You’ll ask the booker for different opponents.", e:{rp:5},
         res:"They panic as soon as you say you’ll talk to the booker. Suddenly the match can happen. Fewer big moves, still their stuff in, but they’ll do the job. It isn’t the match you wanted. It’s a win on a show where you actually belong." },
-      { t:"Let them have it. Avoid the drama.", d:"Keep the peace and take the loss. A small rep cost, but your body stays fresh.", e:{rp:-2, bod:1},
+      { t:"Let them have it. Avoid the drama.", e:{rp:-2, bod:1},
         res:"You lose to the ‘locals’. The crowd doesn’t buy it. Johnny doesn’t speak for the first hour of the drive home." }
     ]}
   ]},
   { stage:6, loc:'The Split', place:'Wide Bay · Months later', bg:'bay', steps:[
-    { txt:"You and Johnny are in a program building toward a title match." },
+    { who:'narr', txt:"You and Johnny are in a program building toward a title match." },
     { who:'johnny', mood:'a', txt:"He’s getting territorial. I want to run my own shows an hour from here, and he’s trying to freeze me out." },
-    { txt:"It escalates. Johnny is done with Wide Bay. You’re still booked in the title program." },
-    { choice:true, label:"Loyalty", prompt:"Walking means giving up the title program. Staying means letting him go alone.", options:[
-      { t:"Walk with Johnny.", d:"Back your partner. Costs money from lost bookings, but you learn what running shows really takes, a big own-show pull gain.", e:{mon:-40, ow:8, rp:2}, f:'walked',
+    { who:'narr', txt:"It escalates. Johnny is done with Wide Bay. You’re still booked in the title program." },
+    { who:'you', choice:true, label:"Loyalty", prompt:"Walking means giving up the title program. Staying means letting him go alone.", options:[
+      { t:"Walk with Johnny.", e:{mon:-40, ow:8, rp:2}, f:'walked',
         res:"You walk. The promoter calls you ungrateful in a group chat you’re both still in. Johnny buys you a servo pie. It’s the nicest thing anyone’s done for you in months." },
-      { t:"Stay and finish the program.", d:"Keep your word to Wide Bay. Earns money and a solid rep gain, but Johnny goes alone.", e:{mon:40, rp:6},
+      { t:"Stay and finish the program.", e:{mon:40, rp:6},
         res:"You finish what you started. It’s a good program. The title match is the best thing on the card. Johnny doesn’t come to watch." }
     ]}
   ]},
   { stage:6, loc:'The Line', place:'Johnny’s first show', bg:'backstage', steps:[
-    { txt:"Months later Johnny is ready to run his first show. He needs bodies." },
-    { if:s=>!s.f.walked, txt:"He still calls you first. That says something about him." },
-    { txt:"A group of wrestlers tell him they’ll only do it if Charlie is on the card." },
+    { who:'narr', txt:"Months later Johnny is ready to run his first show. He needs bodies." },
+    { if:s=>!s.f.walked, who:'narr', txt:"He still calls you first. That says something about him." },
+    { who:'narr', txt:"A group of wrestlers tell him they’ll only do it if Charlie is on the card." },
     { who:'johnny', mood:'s', txt:"I know what you said. I don’t have a choice if I want this to happen." },
     { who:'you', mood:'a', txt:"You already told everyone. You won’t work anything Charlie is booked on." },
-    { choice:true, label:"The line", prompt:"It’s Johnny’s first show, and Charlie is on it. What do you do?", options:[
-      { t:"Walk. You said what you said.", d:"Keep your word, even to a mate. A big own-show pull gain, because if you want a card without Charlie, you’ll have to build it yourself.", e:{ow:10, rp:3},
+    { who:'you', choice:true, label:"The line", prompt:"It’s Johnny’s first show, and Charlie is on it. What do you do?", options:[
+      { t:"Walk. You said what you said.", e:{ow:10, rp:3},
         res:"You tell Johnny you’re out. He doesn’t argue. That’s worse. You drive home and start writing down the names of people you’d actually want on a card." },
-      { t:"Do the show and deal with it after.", d:"Back your partner and get paid. Earns money, but costs rep, and you know it.", e:{mon:40, rp:-4},
+      { t:"Do the show and deal with it after.", e:{mon:40, rp:-4},
         res:"You do the show. You don’t look at Charlie once. Two people who know about the comments ask why you’re there. You don’t have a good answer." }
     ]}
   ]},
 
   /* ---------------- 8. OWN SHOW ---------------- */
   { stage:7, loc:'Your Own Card', place:'Home · Planning', bg:'home', steps:[
-    { txt:"You’ve had enough of waiting on other people’s cards." },
-    { txt:"You start pricing what it would actually take to run your own show and pay people properly." },
+    { who:'narr', txt:"You’ve had enough of waiting on other people’s cards." },
+    { who:'narr', txt:"You start pricing what it would actually take to run your own show and pay people properly." },
     { who:'wife', mood:'n', txt:"Venue. Insurance. Ring hire. A host. Posters. And that’s before anyone gets paid." },
     { who:'you', mood:'d', txt:"And footage. People always ask if they’ll get a copy of their match." },
-    { txt:"AV hears about it. He offers to cover part of the venue cost if he gets the footage to sell." },
-    { txt:"A few wrestlers quietly warn you. He keeps early matches, the bad ones, and uses them later to keep people in line." },
+    { who:'narr', txt:"AV hears about it. He offers to cover part of the venue cost if he gets the footage to sell." },
+    { who:'narr', txt:"A few wrestlers quietly warn you. He keeps early matches, the bad ones, and uses them later to keep people in line." },
     { if:s=>s.f.avtape, who:'you', mood:'a', txt:"You remember how many times he mentioned he was ‘helping you’ with that clip." },
     { who:'av', mood:'h', txt:"I’m just trying to help the scene. You know that." },
-    { choice:true, label:"AV’s money", prompt:"He’ll cover part of the venue. In return he wants the footage. What do you do?", options:[
-      { t:"Turn AV down. Fund it yourself.", d:"Clean but expensive. A big hit to your money, but a big own-show pull gain and solid rep for running it straight.", e:{mon:-80, ow:8, rp:3}, f:'clean',
+    { who:'you', choice:true, label:"AV’s offer", prompt:"He’ll cover part of the venue. In return he wants the footage. What do you do?", options:[
+      { t:"Turn AV down. Fund it yourself.", e:{mon:-80, ow:8, rp:3}, f:'clean',
         res:"You turn him down. He takes it well, for about four minutes. Then the messages start about how ‘some people forget who helped them’." },
-      { t:"Take the money, film your own copies and give them away free.", d:"Use his money and take away his leverage. Earns money and a solid own-show pull gain. AV won’t enjoy it.", e:{mon:60, ow:4, rp:2},
+      { t:"Take AV’s offer, but film your own copies and give them away free.", e:{mon:60, ow:4, rp:2},
         res:"You take his money and hire a second camera. Every wrestler gets their match free the week after. AV finds out at the venue. His face does something you’ll remember." },
-      { t:"Take it. Deal with the footage later.", d:"The easy money: a big money gain. You hand AV the tapes, though, and it costs rep and own-show pull.", e:{mon:100, rp:-4, ow:-3},
+      { t:"Take it. Deal with the footage later.", e:{mon:100, rp:-4, ow:-3},
         res:"It covers the venue. Two wrestlers pull out the same week. They don’t say why. They don’t have to." }
     ]}
   ]},
   { stage:7, loc:'The Host', place:'Two weeks out', bg:'home', steps:[
-    { txt:"You book a woman to host the show." },
-    { txt:"AV starts messaging her directly. Comments about how she looks. Offers to ‘help her career’. He won’t take the hint." },
-    { txt:"She shows you the messages. She’s uncomfortable, and thinking about pulling out." },
-    { choice:true, label:"The host", prompt:"It’s your show. What do you do?", options:[
-      { t:"Tell AV to back off, and keep her on the show.", d:"Back the person you booked. Costs AV’s goodwill and a little money, but earns solid rep and own-show pull.", e:{rp:4, ow:4, mon:-20},
+    { who:'narr', txt:"You book a woman to host the show." },
+    { who:'narr', txt:"AV starts messaging her directly. Comments about how she looks. Offers to ‘help her career’. He won’t take the hint." },
+    { who:'narr', txt:"She shows you the messages. She’s uncomfortable, and thinking about pulling out." },
+    { who:'you', choice:true, label:"The host", prompt:"It’s your show. What do you do?", options:[
+      { t:"Tell AV to back off, and keep her on the show.", e:{rp:4, ow:4, mon:-20},
         res:"You tell AV, in writing, that it stops now and he isn’t welcome backstage. She stays. On the night she’s brilliant. AV posts something vague about loyalty. Nobody likes it." },
-      { t:"Ask her if she wants off it. No hard feelings.", d:"Let her decide, and support whatever she chooses. A small rep gain, and you might need a new host.", e:{rp:1},
+      { t:"Ask her if she wants off it. No hard feelings.", e:{rp:1},
         res:"She thinks about it and stays, mostly because you asked. You keep AV’s name off everything she sees." },
-      { t:"Replace her quietly so there’s no drama.", d:"Make the problem go away the easy way. A solid rep cost, because people notice who got punished.", e:{rp:-5},
+      { t:"Swap in someone else quietly so there’s no drama.", e:{rp:-5},
         res:"You replace her. AV gets what he wanted without asking. A couple of the women on the card stop answering your messages, and you can’t blame them." }
     ]}
   ]},
   { stage:7, loc:'Charity Night', place:'Function room · Show week', bg:'venue', steps:[
-    { txt:"It’s a breast cancer charity show. Every cent goes to the cause." },
-    { txt:"The venue still wants six hundred dollars, and insists on running the bar so they make money on drinks." },
-    { txt:"Rival promotions find out AV was ever involved. The posters you put up start getting ripped down." },
-    { if:s=>!s.f.clean, txt:"One rival promoter is telling people the whole thing is a scam." },
+    { who:'narr', txt:"It’s a breast cancer charity show. Every cent goes to the cause." },
+    { who:'narr', txt:"The venue still wants six hundred dollars, and insists on running the bar so they make money on drinks." },
+    { who:'narr', txt:"Rival promotions find out AV was ever involved. The posters you put up start getting ripped down." },
+    { if:s=>!s.f.clean, who:'narr', txt:"One rival promoter is telling people the whole thing is a scam." },
     { who:'wife', mood:'d', txt:"Six days out. The posters keep disappearing. Do we do this or not?" },
-    { choice:true, label:"Show night", prompt:"A venue bill, sabotage, and a room you can’t control. Make the call.", options:[
-      { t:"Run it. Pay people. Give them their matches.", d:"Do it properly, whatever it costs. A big hit to your money, but a big gain in own-show pull and rep.", e:{mon:-90, ow:12, rp:6},
+    { who:'you', choice:true, label:"Show night", prompt:"A venue bill, sabotage, and a room you can’t control. Make the call.", options:[
+      { t:"Run it. Pay people. Give them their matches.", e:{mon:-90, ow:12, rp:6},
         res:"You run it. The posters stay down, so you hand out fliers in the street yourself, like it’s AWF all over again. The room is three-quarters full. Every wrestler gets paid. The cause gets a cheque. You get a bar tab you didn’t order." },
-      { t:"Scale it back to something you can control.", d:"A smaller room, fewer matches, less risk. A small money cost and a solid own-show pull gain.", e:{mon:-30, ow:6, rp:2},
+      { t:"Scale it back to something you can control.", e:{mon:-30, ow:6, rp:2},
         res:"Six matches instead of nine. A smaller room. It’s tight and it works. Nobody gets rich, the cause still gets a cheque, and nobody gets hurt." },
-      { t:"Cancel. The angles aren’t worth it.", d:"Walk away before it costs more. Saves your money, but costs own-show pull and rep.", e:{ow:-6, rp:-2},
+      { t:"Cancel. The angles aren’t worth it.", e:{ow:-6, rp:-2},
         res:"You cancel. The venue keeps the deposit. The rivals call it proof. Your wife doesn’t say anything, which is how you know." }
     ]}
   ]},
   { stage:7, loc:'Pack-Down', place:'Car park · 1am', bg:'street', steps:[
-    { txt:"Ring out. Chairs stacked. Same as the first show you ever worked." },
-    { txt:"Somebody’s nan is still in the car park, telling a heel exactly what she thinks of him." },
+    { who:'narr', txt:"Ring out. Chairs stacked. Same as the first show you ever worked." },
+    { who:'narr', txt:"Somebody’s nan is still in the car park, telling a heel exactly what she thinks of him." },
     { who:'you', mood:'h', txt:"Twelve hours, easy." }
   ]}
 ];
@@ -989,11 +1024,14 @@ function endingFor(s){
    ENGINE
    ===================================================================== */
 const $ = id => document.getElementById(id);
-let s = { name:'Bushido', mon:220, bod:75, rp:10, ow:0, scene:0, step:0, f:{}, log:[], stageSeen:-1 };
+let s = { name:'Bushido', mon:220, bod:75, rp:10, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], stageSeen:-1 };
 const STAT_KEYS = ['mon','bod','rp','ow'];
 const STAT_NAME = { mon:'Money', bod:'Body', rp:'Rep', ow:'Own-show pull' };
 let typing = false, typeTimer = null, typeEl = null, typeFull = '', typeDone = null, busy = false;
-let curBg = null, bgFlip = false, curPortKey = '';
+let curBg = null, bgFlip = false, curPortKey = '', curPortKeyR = '', leftMood = 'n';
+const STORY_ERRORS = [];
+story.forEach((sc, i) => sc.steps.forEach((st, j) => { if (!st.who || (st.who !== 'narr' && st.who !== 'you' && !CAST[st.who])) STORY_ERRORS.push(i + ':' + j + ' bad speaker tag'); }));
+if (STORY_ERRORS.length) console.error('Story data problems:', STORY_ERRORS.join('; '));
 
 /* ---------- Typing effect (click anywhere on the box, or Continue, to finish instantly) ---------- */
 function typeText(el, text, done){
@@ -1040,25 +1078,36 @@ function setBg(key){
   requestAnimationFrame(() => { on.classList.add('on'); off.classList.remove('on'); });
 }
 
-/* ---------- Portrait ---------- */
-function setPortrait(who, mood, nm, role){
-  const c = CAST[who] || CAST.you;
-  const hurt = who === 'you' && s.bod < 50;
-  const m = mood || 'n';
-  const key = who + '|' + m + '|' + hurt;
-  if (key !== curPortKey) {
-    const el = $('portSvg'); el.innerHTML = portraitSVG(c, m, hurt);
+/* ---------- Portraits: player fixed on the left, speaker on the right ---------- */
+function paintCard(side, who, mood, nm, role, hurt){
+  const c = CAST[who], L = side === 'L', el = $(L ? 'portSvg' : 'portSvgR');
+  const key = who + '|' + mood + '|' + hurt;
+  if (key !== (L ? curPortKey : curPortKeyR)) {
+    el.innerHTML = portraitSVG(c, mood, hurt);
     el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap');
-    curPortKey = key;
+    if (L) curPortKey = key; else curPortKeyR = key;
   }
-  const rim = c.rim;
-  const card = $('pcard');
-  card.style.setProperty('--rimGlow', hexA(rim, 0.45)); card.style.setProperty('--rimSoft', hexA(rim, 0.28));
-  $('pname').textContent = nm || (who === 'you' ? s.name : c.name);
-  $('prole').textContent = role || (who === 'you' ? youRole() : c.role);
-  $('pmood').textContent = MOODS[m] || 'Focused';
+  const card = $(L ? 'pcard' : 'rcard');
+  card.style.setProperty('--rimGlow', hexA(c.rim, 0.45)); card.style.setProperty('--rimSoft', hexA(c.rim, 0.28));
+  $(L ? 'pname' : 'rname').textContent = nm;
+  $(L ? 'prole' : 'rrole').textContent = role;
+  $(L ? 'pmood' : 'rmood').textContent = MOODS[mood] || 'Focused';
 }
-function youRole(){ const st = story[Math.min(s.scene, story.length-1)].stage; return ['Fan in the crowd','Trainee','Trainee · Ring crew','Rookie','BCW trainee','Working the circuit','Tag team','Promoter'][st] || 'Wrestler'; }
+function setLeft(mood){
+  if (mood) leftMood = mood;
+  paintCard('L', 'you', leftMood, s.name, youRole(), s.bod < 50);
+}
+function setRight(who, mood, nm, role){
+  const c = CAST[who];
+  paintCard('R', who, mood || 'n', nm || c.name, role || c.role, false);
+  $('prSlot').classList.add('open'); $('prSlot').setAttribute('aria-hidden', 'false');
+  $('pcard').classList.add('quiet');
+}
+function hideRight(){
+  $('prSlot').classList.remove('open'); $('prSlot').setAttribute('aria-hidden', 'true');
+  $('pcard').classList.remove('quiet'); curPortKeyR = '';
+}
+function youRole(){ const st = story[Math.min(s.scene, story.length-1)].stage; return ['Fan in the crowd','Trainee','Trainee','Rookie','Newcomer','Working wrestler','Working wrestler','Working wrestler'][st] || 'Wrestler'; }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function setAccent(hex){ const b = $('dbox'); b.style.setProperty('--accent', hex); b.style.setProperty('--accentD', shadeHex(hex, -0.6)); b.style.setProperty('--accentGlow', hexA(hex, 0.45)); }
 
@@ -1077,6 +1126,7 @@ function hintOf(k, v){
 }
 function fmt(k, v){ return k === 'mon' ? (v < 0 ? '-$' + Math.abs(v) : '$' + v) : String(v); }
 function updateBars(old){
+  if (s.ow !== 0 && !s.owSeen) { s.owSeen = true; const r = $('row-ow'); r.classList.remove('locked'); r.classList.add('reveal'); }
   STAT_KEYS.forEach(k => {
     const v = s[k], fill = $(k + 'Bar'), ghost = $(k + 'G'), lab = $(k + 'L'), row = $('row-' + k);
     $(k + 'H').textContent = '· ' + hintOf(k, v);
@@ -1094,35 +1144,30 @@ function updateBars(old){
 }
 function countUp(el, k, a, b){ const t0 = performance.now(), dur = 700; const step = t => { const p = Math.min(1, (t - t0) / dur); el.textContent = fmt(k, Math.round(a + (b - a) * p)); if (p < 1) requestAnimationFrame(step); else el.textContent = fmt(k, b); }; requestAnimationFrame(step); }
 
-/* ---------- Plain-word trade-offs ---------- */
-function mag(v){ const a = Math.abs(v); return a >= 8 ? 'big' : a >= 4 ? 'solid' : 'small'; }
-function effectWords(e){
-  const parts = [];
-  STAT_KEYS.forEach(k => { const v = (e || {})[k]; if (!v) return;
-    if (k === 'mon') parts.push(v < 0 ? `costs $${-v}` : `earns $${v}`);
-    else parts.push(`${mag(v)} ${STAT_NAME[k].toLowerCase()} ${v < 0 ? 'loss' : 'gain'}`); });
-  return parts.length ? parts.join(', ') : 'no stat change';
-}
-function chipsHTML(e, exact){
+/* ---------- Result chips (only ever shown AFTER a choice) ---------- */
+function chipsHTML(e){
   const out = [];
   STAT_KEYS.forEach(k => { const v = (e || {})[k]; if (!v) return;
     const amt = k === 'mon' ? `${v < 0 ? '−' : '+'}$${Math.abs(v)}` : `${v < 0 ? '−' : '+'}${Math.abs(v)}`;
-    const word = k === 'mon' ? (v < 0 ? 'cost' : 'gain') : `${mag(v)} ${v < 0 ? 'loss' : 'gain'}`;
-    out.push(`<span class="chip ${v > 0 ? 'up' : 'down'}">${STAT_NAME[k]} ${amt}${exact ? '' : ' · ' + word}</span>`); });
-  return out.length ? out.join('') : '<span class="chip flat">No stat change</span>';
+    out.push(`<span class="chip ${v > 0 ? 'up' : 'down'}">${STAT_NAME[k]} ${amt}</span>`); });
+  return out.length ? out.join('') : '<span class="chip flat">Nothing much changed</span>';
 }
 
 /* ---------- Timeline ---------- */
-function buildTimeline(){ $('timeline').innerHTML = STAGES.map((st, i) => `<div class="tl-step" id="tl${i}"><div class="tl-dot"></div><div class="tl-name">${st.name}</div></div>`).join(''); }
+function buildTimeline(){ $('timeline').innerHTML = STAGES.map((st, i) => `<div class="tl-step locked" id="tl${i}" aria-label="Locked chapter"><div class="tl-dot"></div><div class="tl-name">???</div></div>`).join(''); }
 function updateTimeline(stage){
-  STAGES.forEach((_, i) => { const el = $('tl' + i); if (!el) return; el.classList.toggle('done', i < stage); el.classList.toggle('now', i === stage); });
-  $('chapLbl').textContent = `Chapter ${stage + 1} of ${STAGES.length} · ${STAGES[stage].name}`;
+  STAGES.forEach((st, i) => { const el = $('tl' + i); if (!el) return;
+    const locked = i > stage;
+    el.classList.toggle('done', i < stage); el.classList.toggle('now', i === stage); el.classList.toggle('locked', locked);
+    el.setAttribute('aria-label', locked ? 'Locked chapter' : 'Chapter ' + (i + 1) + ': ' + st.name);
+    el.querySelector('.tl-name').textContent = locked ? '???' : st.name; });
+  $('chapLbl').textContent = `Chapter ${stage + 1} · ${STAGES[stage].name}`;
   let total = 0, done = 0;
   story.forEach((sc, i) => { if (sc.stage !== stage) return; total += sc.steps.length; if (i < s.scene) done += sc.steps.length; else if (i === s.scene) done += s.step; });
   $('chapProg').style.width = (total ? done / total * 100 : 0) + '%';
   const inStage = story.map((sc, i) => [sc, i]).filter(x => x[0].stage === stage);
   const idx = inStage.findIndex(x => x[1] === s.scene);
-  $('beat').textContent = `Scene ${idx + 1} of ${inStage.length}`;
+  $('beat').textContent = `Scene ${idx + 1}`;
 }
 
 /* ---------- Flow ---------- */
@@ -1139,16 +1184,17 @@ function show(){
   const sc = story[s.scene], st = sc.steps[s.step];
   if (sc.stage !== s.stageSeen) { s.stageSeen = sc.stage; return chapterCard(sc); }
   if (!$('play').classList.contains('active')) showScreen('play');
+  if (s.step === 0) leftMood = 'n';
   setBg(sc.bg);
   $('loc').textContent = sc.loc; $('place').textContent = sc.place || '';
   updateTimeline(sc.stage);
   if (st.choice) renderChoice(st); else renderLine(st);
 }
 function chapterCard(sc){
-  stopTyping();
+  stopTyping(); hideRight();
   const i = sc.stage, st = STAGES[i];
   setBg(sc.bg);
-  $('chNum').textContent = 'Chapter ' + ['One','Two','Three','Four','Five','Six','Seven','Eight'][i] + ' of Eight';
+  $('chNum').textContent = 'Chapter ' + ['One','Two','Three','Four','Five','Six','Seven','Eight'][i];
   $('chTitle').textContent = st.name; $('chSub').textContent = st.sub; $('chGoal').textContent = st.goal;
   const t = $('chTitle'); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
   showScreen('chapter');
@@ -1161,13 +1207,13 @@ function contButton(label, fn){
   const row = document.createElement('div'); row.className = 'row'; row.appendChild(b); return row;
 }
 function renderLine(st){
-  const narr = !st.who;
-  const who = st.who || 'you';
-  setPortrait(who, st.mood || 'n', st.nm, st.role);
+  const who = st.who, narr = who === 'narr', you = who === 'you';
+  if (narr || you) { setLeft(you ? (st.mood || 'n') : null); hideRight(); }
+  else { setLeft(null); setRight(who, st.mood, st.nm, st.role); }
   const sp = $('speaker'), dl = $('dialogue');
-  sp.textContent = narr ? 'Narration' : (st.nm || (who === 'you' ? s.name : CAST[who].name));
+  sp.textContent = narr ? 'Narration' : you ? s.name : (st.nm || CAST[who].name);
   sp.className = 'speaker' + (narr ? ' narr' : '');
-  setAccent(narr ? '#ff2a2a' : CAST[who].rim);
+  setAccent(narr || you ? CAST.you.rim : CAST[who].rim);
   dl.className = 'dialogue' + (narr ? ' narr' : '');
   const box = $('choices'); box.innerHTML = '';
   box.appendChild(contButton('Continue', next));
@@ -1176,25 +1222,20 @@ function renderLine(st){
 function next(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.step++; show(); }
 
 function renderChoice(st){
-  setPortrait('you', 'd');
+  hideRight(); setLeft('d');
   const sp = $('speaker'), dl = $('dialogue');
-  sp.textContent = 'Your Call'; sp.className = 'speaker'; setAccent('#ff2a2a');
+  sp.textContent = 'Your Call'; sp.className = 'speaker'; setAccent(CAST.you.rim);
   dl.className = 'dialogue';
   const box = $('choices'); box.innerHTML = '';
   const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = st.label;
   const sel = document.createElement('select'); sel.id = 'choiceSel'; sel.setAttribute('aria-label', st.label);
   const def = document.createElement('option'); def.textContent = 'Choose what you do…'; def.value = ''; def.disabled = true; def.selected = true; sel.appendChild(def);
-  st.options.forEach((o, i) => { const opt = document.createElement('option'); opt.value = i; opt.textContent = `${o.t}  (${effectWords(o.e)})`; sel.appendChild(opt); });
-  const prev = document.createElement('div'); prev.className = 'preview empty'; prev.id = 'preview';
-  prev.innerHTML = 'Pick an option above. What it means, and what it costs, will show here before you commit.';
+  st.options.forEach((o, i) => { const opt = document.createElement('option'); opt.value = i; opt.textContent = o.t; sel.appendChild(opt); });
   const list = document.createElement('ul'); list.className = 'optlist'; list.id = 'optlist';
-  list.innerHTML = st.options.map((o, i) => `<li data-i="${i}"><b>${o.t}</b> ${effectWords(o.e)}</li>`).join('');
+  st.options.forEach((o, i) => { const li = document.createElement('li'); li.dataset.i = i; const b = document.createElement('b'); b.textContent = o.t; li.appendChild(b); list.appendChild(li); });
   const btn = document.createElement('button'); btn.textContent = 'Confirm Choice'; btn.id = 'confirmBtn'; btn.disabled = true;
   sel.onchange = () => {
-    const o = st.options[sel.value]; if (!o) return;
-    prev.className = 'preview';
-    prev.innerHTML = `<div class="pt"></div><div class="pd"></div><div class="chips">${chipsHTML(o.e)}</div>`;
-    prev.querySelector('.pt').textContent = o.t; prev.querySelector('.pd').textContent = o.d;
+    if (!st.options[sel.value]) return;
     list.querySelectorAll('li').forEach(li => li.classList.toggle('sel', li.dataset.i === sel.value));
     btn.disabled = false;
   };
@@ -1204,7 +1245,7 @@ function renderChoice(st){
     choose(st, st.options[sel.value]);
   };
   const row = document.createElement('div'); row.className = 'row'; row.appendChild(btn);
-  box.append(lab, sel, prev, list, row);
+  box.append(lab, sel, list, row);
   typeText(dl, st.prompt || st.label);
 }
 
@@ -1220,12 +1261,12 @@ function choose(st, o){
   // Result screen
   const real = {}; STAT_KEYS.forEach(k => { if (s[k] !== old[k]) real[k] = s[k] - old[k]; });
   const gain = (real.rp || 0) + (real.ow || 0), hurt = (real.bod || 0) <= -5;
-  setPortrait('you', hurt ? 'hurt' : gain >= 5 ? 'h' : (real.rp || 0) < 0 ? 's' : 'n');
+  hideRight(); setLeft(hurt ? 'hurt' : gain >= 5 ? 'h' : (real.rp || 0) < 0 ? 's' : 'n');
   const sp = $('speaker'); sp.textContent = 'Result'; sp.className = 'speaker'; setAccent('#ffcc44');
   const dl = $('dialogue'); dl.className = 'dialogue res';
   const box = $('choices'); box.innerHTML = '';
   const head = document.createElement('div'); head.className = 'result-head'; head.textContent = 'You chose: ' + o.t;
-  const chips = document.createElement('div'); chips.className = 'chips'; chips.innerHTML = chipsHTML(real, true);
+  const chips = document.createElement('div'); chips.className = 'chips'; chips.innerHTML = chipsHTML(real);
   box.append(head, chips, contButton('Continue', after));
   busy = false;
   typeText(dl, o.res);
@@ -1236,6 +1277,7 @@ function after(){ if (typing) { finishTyping(); return; } if (busy) return; busy
 function ending(){
   stopTyping();
   const en = endingFor(s);
+  hideRight();
   setBg(en.title === 'Your Own Show' || en.title === 'Running on Spite' ? 'venue' : 'street');
   $('endKick').textContent = en.kick; $('endTitle').textContent = en.title;
   $('endStats').innerHTML = STAT_KEYS.map(k => `<div><b>${fmt(k, s[k])}</b><span>${STAT_NAME[k]} · ${hintOf(k, s[k])}</span></div>`).join('');
