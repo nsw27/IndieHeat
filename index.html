@@ -6,103 +6,79 @@
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500&display=swap');
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Inter', system-ui, sans-serif; background: #060606; color: #e8e8e8; background-image: radial-gradient(circle at 10% 15%, #150606 0%, transparent 40%), radial-gradient(circle at 90% 80%, #060610 0%, transparent 35%); }
-  #game { max-width: 800px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; padding: 18px 14px; }
+  body { font-family: 'Inter', system-ui, sans-serif; background: #060606; color: #e8e8e8; }
+  #game { max-width: 780px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; padding: 16px; }
   .screen { display: none; flex: 1; }
   .screen.active { display: flex; flex-direction: column; }
-  h1 { font-family: 'Oswald', sans-serif; font-size: 50px; font-weight: 700; color: #ff2a2a; text-shadow: 0 0 12px rgba(255,40,40,0.35); text-align: center; }
-  .tagline { text-align: center; font-size: 15px; opacity: 0.6; margin: 4px 0 20px; }
-  .dialogue { background: rgba(8,8,8,0.95); border-left: 4px solid #ff2a2a; padding: 16px 18px; margin: 10px 0; border-radius: 3px; font-size: 15.5px; line-height: 1.58; }
-  .choices { display: flex; flex-direction: column; gap: 7px; }
-  button { background: linear-gradient(180deg, #7a1111, #450000); color: #fff; border: none; padding: 13px 15px; border-radius: 3px; cursor: pointer; font-size: 14.3px; text-align: left; font-family: inherit; }
-  button:hover { background: linear-gradient(180deg, #961515, #580000); }
-  .stats { display: flex; flex-wrap: wrap; gap: 10px; background: rgba(4,4,4,0.9); padding: 9px 11px; border-radius: 3px; font-size: 12.2px; border: 1px solid #151515; }
-  .stat span { color: #ff4d4d; font-weight: 500; }
-  .title-screen { justify-content: center; align-items: center; text-align: center; }
-  input[type="text"] { background: #111; border: 1px solid #333; color: #eee; padding: 11px 13px; font-size: 15px; width: 240px; border-radius: 3px; margin: 8px 0; }
+  h1 { font-family: 'Oswald', sans-serif; font-size: 48px; color: #ff2a2a; text-align: center; }
+  .dialogue { background: #0a0a0a; border-left: 4px solid #ff2a2a; padding: 16px; margin: 12px 0; font-size: 15.4px; line-height: 1.55; }
+  .choices { display: flex; flex-direction: column; gap: 8px; }
+  button { background: #6e1010; color: #fff; border: none; padding: 13px 15px; text-align: left; cursor: pointer; font-family: inherit; font-size: 14.3px; }
+  button:hover { background: #8a1414; }
+  .stats { display: flex; gap: 14px; font-size: 13px; margin-bottom: 8px; }
+  .stats span { color: #ff5555; }
+  input { background: #111; border: 1px solid #333; color: #eee; padding: 10px; font-size: 15px; width: 220px; }
+  .title { justify-content: center; align-items: center; text-align: center; }
 </style>
 </head>
 <body>
 <div id="game">
-  <div id="title" class="screen active title-screen">
+  <div id="title" class="screen active title">
     <h1>INDIE HEAT</h1>
-    <p class="tagline">He kept the tapes.</p>
-    <button onclick="startCreate()">Start</button>
+    <p style="opacity:0.6; margin:10px 0 20px;">Spots have prices.</p>
+    <button onclick="toName()">Start</button>
   </div>
-  <div id="create" class="screen" style="justify-content:center;align-items:center;">
-    <h2 style="font-family:Oswald,sans-serif;color:#ff2a2a;">Name</h2>
-    <input type="text" id="nameIn" value="Bushido" maxlength="18">
-    <button onclick="begin()" style="margin-top:12px;">Continue</button>
+  <div id="name" class="screen title">
+    <h2 style="color:#ff2a2a; font-family:Oswald,sans-serif;">Name</h2>
+    <input id="nin" value="Bushido">
+    <button onclick="go()" style="margin-top:12px;">Continue</button>
   </div>
   <div id="play" class="screen">
-    <div class="stats">
-      <div class="stat" id="nm">—</div>
-      <div class="stat">$<span id="money">420</span></div>
-      <div class="stat">Rep <span id="rep">25</span></div>
-      <div class="stat">Control <span id="ctrl">10</span></div>
-    </div>
-    <div class="dialogue" id="text"></div>
-    <div class="choices" id="choices"></div>
+    <div class="stats"><span id="nm"></span> · $<span id="mon">300</span> · Rep <span id="rep">20</span> · Line <span id="line">15</span></div>
+    <div class="dialogue" id="txt"></div>
+    <div class="choices" id="chs"></div>
   </div>
 </div>
 <script>
-let s = { name:'Bushido', money:420, rep:25, ctrl:10, i:0 };
+let s = {name:'Bushido', mon:300, rep:20, line:15, i:0};
 const beats = [
-  { text:"You’re putting your own show together to get out from under the usual promoters. AV offers to cover part of the cost. In return he wants the footage. He’s done this before. A few wrestlers quietly warn you he keeps early matches and uses them later.", choices:[
-    {t:"Take the money but film your own copies and give them out free.", e:()=>{s.money+=280; s.ctrl+=6; s.rep+=5;}},
-    {t:"Turn him down completely.", e:()=>{s.money-=180; s.ctrl+=14; s.rep+=7;}},
-    {t:"Take it. You’ll deal with the footage problem later.", e:()=>{s.money+=280; s.ctrl-=6;}}
+  {t:"BCW is run by a husband and wife. Both wrestle. The wife has a pattern. She gets close to newer guys, talks about how wrestlers need to be comfortable with each other, then pushes for kissing and more. Spots get mentioned around the same time. A couple of the boys have already gone along with it. One of them tells you it felt like the only way he was getting used.", c:[
+    {x:"Stay clear. Don’t engage.", e:()=>{s.line+=8; s.rep+=2;}},
+    {x:"Warn the newer trainees quietly.", e:()=>{s.line+=6; s.rep+=5;}},
+    {x:"Say something to the husband.", e:()=>{s.line+=4; s.rep-=3;}}
   ]},
-  { text:"One of the guys you want on the show pulls you aside. AV has tape of his first three matches from years ago. Bad ones. AV’s been hinting he’ll put them online if the guy doesn’t work the show the way AV wants, or if he keeps talking about leaving AV’s cards. The guy’s asking you what he should do.", choices:[
-    {t:"Tell him to ignore the threat. You’ll back him if AV posts anything.", e:()=>{s.rep+=8; s.ctrl+=7;}},
-    {t:"Advise him to play along for now.", e:()=>{s.rep-=2; s.ctrl-=3;}},
-    {t:"Offer to buy the old tapes off AV yourself.", e:()=>{s.money-=150; s.rep+=4; s.ctrl+=4;}}
+  {t:"She corners you after training one night. Says you’ve been looking good, that chemistry matters if you want better spots, and that most guys are too uptight. She puts a hand on you. The husband is still in the building.", c:[
+    {x:"Remove her hand and leave.", e:()=>{s.line+=10; s.rep+=3;}},
+    {x:"Laugh it off and change the subject.", e:()=>{s.line+=2;}},
+    {x:"Tell her straight you’re not interested.", e:()=>{s.line+=7; s.rep+=4;}}
   ]},
-  { text:"AV starts messaging the woman you booked to host. Persistent, personal, won’t stop when she asks. She shows you the messages. At the same time a couple of posters for the charity show get torn down. Word is some of the rivals who hate AV are doing it, even though the money’s going to breast cancer research.", choices:[
-    {t:"Shut AV down hard and keep the show moving.", e:()=>{s.rep+=6; s.ctrl+=8;}},
-    {t:"Distance the show from him publicly.", e:()=>{s.ctrl+=3; s.rep+=2; s.money-=100;}},
-    {t:"Ask her if she wants off it. No hard feelings.", e:()=>{s.rep+=4; s.ctrl+=2;}}
-  ]},
-  { text:"Venue still wants $600 and the bar, charity or not. Two wrestlers have now said they’re worried about old footage. AV messages you that he’s “just trying to help the scene” and hopes everyone remembers who covered costs. The show is in six days.", choices:[
-    {t:"Run it. Pay people, give free match copies, keep AV off the floor.", e:()=>{s.ctrl+=16; s.rep+=9; s.money-=220;}},
-    {t:"Scale it down so you don’t need his money.", e:()=>{s.ctrl+=8; s.rep+=3; s.money+=60;}},
-    {t:"Cancel and cut him off completely.", e:()=>{s.ctrl-=4; s.rep-=2; s.money+=80;}}
+  {t:"Next show you’re on the undercard again. One of the guys who went along with her is in a better spot. Nobody says anything out loud. You hear later she told someone you were “difficult.”", c:[
+    {x:"Keep your distance and look for other places.", e:()=>{s.line+=5; s.rep+=2;}},
+    {x:"Confront her about the comment.", e:()=>{s.rep+=3; s.line+=3;}},
+    {x:"Let it go and just work.", e:()=>{s.line-=2;}}
   ]}
 ];
-function startCreate() {
-  document.getElementById('title').classList.remove('active');
-  document.getElementById('create').classList.add('active');
-}
-function begin() {
-  s.name = document.getElementById('nameIn').value.trim() || 'Bushido';
-  document.getElementById('create').classList.remove('active');
-  document.getElementById('play').classList.add('active');
-  document.getElementById('nm').textContent = s.name;
-  next();
-}
-function upd() {
-  document.getElementById('money').textContent = s.money;
-  document.getElementById('rep').textContent = s.rep;
-  document.getElementById('ctrl').textContent = s.ctrl;
-  document.getElementById('nm').textContent = s.name;
-}
-function next() {
-  if (s.i >= beats.length) {
-    document.getElementById('text').innerHTML = `Done.<br><br>${s.name}. $${s.money}. Rep ${s.rep}. Control ${s.ctrl}.<br><br>AV kept the early tapes for a reason. Some of the boys are still worried about what he might put online. You tried to run something where people got their matches and didn’t get leaned on. It cost more than the poster said it would.`;
-    document.getElementById('choices').innerHTML = '<button onclick="location.reload()">Again</button>';
+function toName(){document.getElementById('title').classList.remove('active');document.getElementById('name').classList.add('active');}
+function go(){s.name=document.getElementById('nin').value.trim()||'Bushido';document.getElementById('name').classList.remove('active');document.getElementById('play').classList.add('active');document.getElementById('nm').textContent=s.name;next();}
+function next(){
+  if(s.i>=beats.length){
+    document.getElementById('txt').innerHTML=`${s.name}. $${s.mon}. Rep ${s.rep}. How hard you’re willing to hold the line: ${s.line}.<br><br>Some spots came with conditions that had nothing to do with wrestling. You kept clear. It didn’t make the card fairer.`;
+    document.getElementById('chs').innerHTML='<button onclick="location.reload()">Again</button>';
     return;
   }
-  const b = beats[s.i];
-  document.getElementById('text').textContent = b.text;
-  const box = document.getElementById('choices');
-  box.innerHTML = '';
-  b.choices.forEach(c => {
-    const btn = document.createElement('button');
-    btn.textContent = c.t;
-    btn.onclick = () => { c.e(); s.i++; next(); };
+  const b=beats[s.i];
+  document.getElementById('txt').textContent=b.t;
+  const box=document.getElementById('chs');
+  box.innerHTML='';
+  b.c.forEach(ch=>{
+    const btn=document.createElement('button');
+    btn.textContent=ch.x;
+    btn.onclick=()=>{ch.e();s.i++;next();};
     box.appendChild(btn);
   });
-  upd();
+  document.getElementById('mon').textContent=s.mon;
+  document.getElementById('rep').textContent=s.rep;
+  document.getElementById('line').textContent=s.line;
 }
 </script>
 </body>
