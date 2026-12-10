@@ -944,6 +944,14 @@
   .ring-frame[data-impact="pin"] { --impact-delay: .47s; }
   .ring-frame[data-impact="tag"] { --impact-tint: #7ae2ce; }
   .ring-frame[data-impact="heat"] { --impact-tint: #fab374; }
+  .ring-frame[data-impact="walkout"] { --impact-tint: #a7b7d8; --impact-delay: .2s; }
+  .bout-art[data-motion="walkout"] .bout-player { transform: translate(-68px, 19px) scale(.91); opacity: .68; }
+  .ring-frame[data-hit="true"] .bout-art[data-motion="walkout"] .bout-player { animation: leave-ring .5s ease-in both; }
+  @keyframes leave-ring { from { transform: none; opacity: 1; } }
+  .ring-frame[data-counting="true"][data-impact="slam"] .pin-count span { animation-delay: .55s; }
+  .ring-frame[data-counting="true"][data-impact="slam"] .pin-count span:nth-child(2) { animation-delay: .77s; }
+  .ring-frame[data-counting="true"][data-impact="slam"] .pin-count span:last-child { animation-delay: .99s; }
+  .ring-frame[data-counting="true"][data-impact="slam"] .bout-outcome { animation-delay: 1.16s; }
   .ring-frame:is([data-impact="pin"], [data-impact="rope"], [data-impact="kickout"]) .bout-score {
     animation: scoreboard-pulse .48s var(--impact-delay) ease-out both;
   }
@@ -3574,7 +3582,10 @@ function genPost(cfg, scene){
 /* Post-match: winner celebrates or cuts a promo, loser storms or sells, then the hunt for your pay */
 function postBeats(v, won, opp, cfg, vague, ctx){
   const B = [], c = { opp, Opp:capF(opp) };
-  if (cfg.changed && !cfg.tag) B.push(L('narr', won
+  if (cfg.method) B.push(L('narr', cfg.method === 'dq'
+    ? 'The announcer tells the room the referee has disqualified your team. The other team takes the win while the booker waits at the curtain.'
+    : 'The announcer calls the count-out. You’re already halfway up the aisle when the referee raises the other wrestler’s hand.', null, {lm:'s'}));
+  else if (cfg.changed && !cfg.tag) B.push(L('narr', won
     ? 'Someone in the front row is holding up their phone to show their mate the count. Your opponent goes past without looking at you.'
     : 'You reach for a handshake when you get up. Your opponent steps through the ropes and leaves you standing there.', null, { lm:won ? 'n' : 's' }));
   else if (cfg.draw) B.push(L('narr', 'The ring announcer calls the draw. You and your opponent get a hand each raised while the people along the ropes ask for another minute.', null, { lm:'n' }));
@@ -4449,13 +4460,13 @@ const PRACTICE_TIPS = [
   'Build crowd heat and give your partner something to work with. A big opener gets attention fast, but you spend stamina doing it.',
   'Listen to what he calls. “Feed me” means take his bump and sell it. A rope break buys breathing room if you need it.',
   'This is your comeback. A lift needs at least three stamina and some trust. A quick exchange is cheaper, and a pause can get your breath back.',
-  'He’s booked to win. Work the full sequence if you’ve got the breath for it. A quick cradle gives him the same win with less work.'
+  'He’s booked to win. Work the agreed sequence, or test the extra slam if you’ve got the stamina and he’s following your calls.'
 ];
 
 function practiceTip(b) {
   if (!b.last) return PRACTICE_TIPS[b.phase];
-  if (b.last.result) return b.last.move === 'safe'
-    ? 'A simple finish kept it safe. On a real card that can be worth more than forcing the spot you planned.'
+  if (b.last.result) return b.last.result.extraSpot === 'missed'
+    ? 'The extra move cost you a rough landing. Check your stamina and your partner’s trust before adding another lift.'
     : b.trust && b.wind
       ? 'You gave him the finish you agreed on. The point was to get the crowd there together.'
       : 'You still gave him the pin, but you ran short on stamina or trust. Watch those before the finish on the next one.';
@@ -4501,10 +4512,10 @@ function ringsideCall(b) {
   }
   if (b.phase === 4) return b.wind < 2 || !b.trust ? 'You’re out of step. There’s still time to take it home.' : 'He’s checking whether you want one more near fall.';
   if (b.format === 'timed') return 'The timekeeper is about to ring the bell.';
-  if (b.phase === 3 && nearRopes(b)) return 'The ropes can stop this count. Move in or take a short finish.';
+  if (b.phase === 3 && nearRopes(b)) return 'The ropes can stop the count. Move to the middle before the pin.';
   if (!b.trust && !b.drill) return 'The ref wants the finish. Your opponent won’t meet your eye.';
   const winner = b.finish === 'win' ? 'You’re booked to win.' : 'He’s booked to win.';
-  if (!bookedFinishReady(b)) return winner + ' The planned sequence is risky now. A cradle skips it.';
+  if (!bookedFinishReady(b)) return winner + ' You’re struggling to put the finish together. Adding another move makes it harder.';
   return winner + ' You’ve got room to work the full finish.';
 }
 
@@ -4514,13 +4525,17 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['turn-counter','rush','cutoff','slam','steal','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher'],
-  team:['turn-sell','trained','sell','lock','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish'],
-  safe:['audible','turn-centre','safe','safe-bell','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-simple','pair-stop-shortcut','let-ref-see','slow-ash']
+  push:['turn-counter','rush','cutoff','slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher'],
+  team:['turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish'],
+  safe:['audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash']
 };
 
 function ringsideReaction(b) {
   const last = b.last;
+  if (last.result?.method === 'countout') return 'The referee counts you out';
+  if (last.result?.method === 'dq') return 'Referee calls for the bell';
+  if (last.result?.extraSpot === 'landed') return b.tag ? 'Double-team lands' : 'Big slam lands';
+  if (last.result?.extraSpot === 'missed') return 'The extra spot falls apart';
   if (last.result?.draw) return 'Time expires';
   if (last.motion === 'rope-break') return 'Rope break · no fall';
   if (last.move === 'centre-cover') return 'Clear of the ropes';
@@ -4568,7 +4583,7 @@ function updateBoutCamera() {
   const art = $('boutArt');
   const motion = art.dataset.motion || '';
   const wide = keepWideView || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
-    || ['ropes', 'corner'].includes(art.dataset.position) || /^(pin-|near-|rope-break)/.test(motion);
+    || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   art.dataset.shot = wide ? 'wide' : 'depth';
   art.setAttribute('viewBox', wide ? '0 0 500 150' : '50 0 400 150');
   $('boutCamera').setAttribute('aria-pressed', String(keepWideView));
@@ -4576,8 +4591,8 @@ function updateBoutCamera() {
 
 function ringImpact(b, last, turn) {
   if (turn) return 'turn';
-  if (last.result && !last.result.draw) return 'pin';
-  const impact = { 'rope-break':'rope', 'near-you':'kickout', 'near-opp':'kickout', slam:'slam', bump:'bump', strike:'strike', tag:'tag' }[last.motion];
+  if (last.result && !last.result.draw && !last.result.method && !last.result.extraSpot) return 'pin';
+  const impact = { 'rope-break':'rope', 'near-you':'kickout', 'near-opp':'kickout', slam:'slam', bump:'bump', strike:'strike', tag:'tag', walkout:'walkout' }[last.motion];
   return impact || (b.heat >= 4 && b.heat > last.heatBefore ? 'heat' : '');
 }
 
@@ -4598,19 +4613,25 @@ function matchCrowdAppeal(b, result) {
   if (b.drill) return 0;
   if (result.changedFinish) return result.won ? (b.heat >= 4 ? 6 : 1) : -1;
   if (b.heat < 2) return -1;
-  return (b.heat >= 5 ? 3 : b.heat >= 4 ? 2 : 1) + Number(result.won);
+  return (b.heat >= 5 ? 3 : b.heat >= 4 ? 2 : 1) + Number(result.won) + Number(result.extraSpot === 'landed');
 }
 
 function finishChoiceNote(it, key) {
   const { b } = it;
   if (key === 'booked' && nearRopes(b)) return 'Rope break likely';
   if (key === 'pair-finish' || key === 'booked') {
-    if (bookedFinishReady(b)) return 'Full sequence · Higher Rep if it lands';
+    if (bookedFinishReady(b)) return 'Keeps the booked winner · Builds Rep';
     if (b.tag) return b.tag.sync ? 'Legal wrestler is spent · The finish can fall apart' : 'Out of sync · The other team can take the fall';
     return b.trust ? 'Out of stamina · The finish can fall apart' : 'Partner won’t follow the call';
   }
-  if (key === 'pair-simple') return b.tag.sync ? 'Same booked result · Less Rep' : 'Out of sync · The other team can take the fall';
-  if (key === 'safe') return !b.trust && b.finish === 'win' ? 'Avoid a hard landing · He can take the win' : 'Same booked result · No extra wear, lower Rep';
+  if (key === 'extra-finish') {
+    const chance = extraFinishChance(b);
+    return chance ? `${chance}% to land · More Crowd Appeal · Costs Body${b.tag ? ', DQ if it fails' : ''}` :
+      b.tag ? 'Out of sync or tired · DQ and extra wear' :
+      (nearRopes(b) ? 'Too close to the ropes' : b.ring === 'soft' && !b.checked ? 'Soft mat' : 'Low stamina or trust') + ' · Likely to break down';
+  }
+  if (key === 'refuse-finish') return 'Lose by count-out · No extra wear · −3 Rep';
+  if (key === 'bell') return 'Keep the booked draw · Builds Rep';
   if (['steal','last-pin','pair-blind'].includes(key)) {
     const risk = b.tag ? 'Costs Rep and tag sync' : 'Costs Rep and trust';
     const chance = surprisePinChance(b);
@@ -4621,7 +4642,6 @@ function finishChoiceNote(it, key) {
     if (canEarnClipDate(it)) return odds + '+6 Crowd Appeal, featured offer · ' + risk;
     return odds + (b.storySpot === 'johnny' ? 'Belt and +6 Crowd Appeal' : '+6 Crowd Appeal') + ' · ' + risk;
   }
-  if (key === 'safe-bell') return 'Protect the booked draw · Lower Rep';
   return '';
 }
 
@@ -4657,10 +4677,14 @@ function renderBout(it, animate = false) {
   art.dataset.position = position;
   outcome.hidden = !result;
   outcome.dataset.result = turn ? 'turn' : !result ? '' : result.draw ? 'draw' : result.won ? 'win' : 'loss';
-  outcome.textContent = turn ? 'Johnny turns on you' : !result ? '' : result.draw ? 'Time-limit draw' : result.won ? 'Pinfall win' : 'Pinfall loss';
-  if (!turn && result?.changedFinish) outcome.textContent += ' · Finish changed';
-  else if (!turn && result?.fumbled) outcome.textContent += ' · Finish broke down';
-  else if (!turn && result && ['safe','pair-simple'].includes(last.move)) outcome.textContent += ' · Quick finish';
+  outcome.textContent = turn ? 'Johnny turns on you' : !result ? '' : result.method === 'countout' ? 'Count-out loss' :
+    result.method === 'dq' ? 'Disqualification loss' : result.draw ? 'Time-limit draw' : result.won ? 'Pinfall win' : 'Pinfall loss';
+  if (!turn && result && !result.method) {
+    if (result.changedFinish) outcome.textContent += ' · Finish changed';
+    else if (result.extraSpot === 'landed') outcome.textContent += ' · Extra spot lands';
+    else if (result.fumbled) outcome.textContent += ' · Finish broke down';
+    else if (['safe','pair-simple'].includes(last.move)) outcome.textContent += ' · Quick finish';
+  }
   steps.replaceChildren(...phases.map((_, i) => {
     const step = document.createElement('span');
     step.className = 'bout-step';
@@ -4669,7 +4693,7 @@ function renderBout(it, animate = false) {
   }));
   const kickout = last?.motion === 'near-you' || last?.motion === 'near-opp';
   const pinCount = $('pinCount');
-  pinCount.hidden = turn || (!kickout && (!result || !!result.draw));
+  pinCount.hidden = turn || (!kickout && (!result || !!result.draw || !!result.method));
   pinCount.dataset.total = kickout ? '2' : '3';
   delete ringFrame.dataset.counting;
   delete ringFrame.dataset.hit;
@@ -4722,7 +4746,9 @@ function renderBout(it, animate = false) {
   delete art.dataset.motion;
   delete art.dataset.cheer;
   void art.getBoundingClientRect();
-  if (!turn && last && (animate || result || last.holdPhase)) art.dataset.motion = last.motion;
+  if (!turn && last && (animate || result || last.holdPhase)) {
+    art.dataset.motion = !animate && result?.extraSpot && !result.method && !result.draw ? (result.won ? 'pin-win' : 'pin-loss') : last.motion;
+  }
   updateBoutCamera();
   if (animate && !pinCount.hidden) ringFrame.dataset.counting = 'true';
   if (animate && last) {
@@ -4810,7 +4836,7 @@ function renderBout(it, animate = false) {
     const title = document.createElement('span');
     title.className = 'bout-action-copy';
     title.textContent = label;
-    const cost = key === 'audible' ? 'Catch your breath · crowd may cool' : key === 'centre-cover' ? '−1 stamina' :
+    const cost = key === 'audible' ? 'Catch your breath · crowd may cool' : key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
       key === 'frame' || key === 'frame-open' ? 'Works the ropes' : b.phase === 3 ? finishChoiceNote(it, key) : '';
     if (cost) {
       const note = document.createElement('small');
@@ -4827,7 +4853,7 @@ function renderBout(it, animate = false) {
       save();
       const { motion, move, result } = b.last;
       const actionCue = { lock:'lock', strike:'strike', slam:'slam', tag:'tag' }[motion];
-      playCues([result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat']);
+      playCues(result?.extraSpot ? [actionCue || 'mat', 'bell'] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat']);
       renderBout(it, true);
       choices.querySelector('button').focus({ preventScroll:true });
     };
@@ -4891,7 +4917,7 @@ function houseFeedback(it, result) {
 
 function finishBout(it, result) {
   const { b, ctx, w } = it, { won, draw } = result;
-  const rep = result.changedFinish ? surprisePinRep(won) : result.rep;
+  const rep = result.changedFinish && !result.method ? surprisePinRep(won) : result.rep;
   const appeal = matchCrowdAppeal(b, result);
   const wear = (b.drill ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0);
   if (s.circuit && !b.drill) {
@@ -4978,10 +5004,15 @@ function finishBout(it, result) {
   if (it.overbooked) text += ' ' + T.overbook;
   const impact = b.impactSite ? {[b.impactSite]:Math.min(4, b.wear)} :
     wear >= 6 ? {back:2} : b.wear >= 2 ? {back:1} : undefined;
+  const verdict = result.method === 'countout' ? 'Loss by count-out' : result.method === 'dq' ? 'Loss by disqualification' :
+    draw ? 'Time-limit draw' : won ? 'Win by pinfall' : 'Loss by pinfall';
+  const finishLine = result.method === 'countout' ? 'You walked out on the booked finish' : result.method === 'dq' ? 'The referee ended the match' :
+    result.changedFinish ? 'Finish changed in the ring' : result.fumbled ? 'The planned finish broke down' :
+    repairWorked ? 'You earned back his trust' : result.extraSpot === 'landed' ? 'Extra spot landed · Booked result kept' : 'Booked finish delivered';
   const recap = R({ kind:'match', impact, speaker:b.drill ? 'Training' : 'After the bell',
-    head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : draw ? 'Time-limit draw' : won ? 'Win by pinfall' : 'Loss by pinfall', txt:text,
+    head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
-      line:result.changedFinish ? 'Finish changed in the ring' : result.fumbled ? 'The planned finish broke down' : repairWorked ? 'You earned back his trust' : 'Booked finish delivered'},
+      line:finishLine},
     e:{ bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx,
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.drill || b.lastLocal) {
@@ -4996,7 +5027,7 @@ function finishBout(it, result) {
   }
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   const backstage = { ...ctx, bg:'backstage' };
-  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, changed:result.changedFinish, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp) }, it.vague, backstage);
+  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp) }, it.vague, backstage);
   if (b.johnnyAngle) {
     beats.splice(0, 1,
       L('narr', 'You can still hear the boos through the curtain. Johnny is waiting by the tape bin with his hand out.', 'n', {ctx:backstage}),
@@ -5417,7 +5448,9 @@ function validBout(it) {
         ? b.last.result === null && !b.tag && !b.drill
           && (b.phase === 3 && (b.last.move === 'centre-cover' || b.last.move === 'booked' && b.last.motion === 'rope-break')
             || (b.phase === 1 || b.phase === 2) && b.audibleUsed === true && b.last.move === 'audible' && b.last.motion === 'reset')
-        : b.phase !== 3 ? b.last.result === null : typeof b.last.result?.won === 'boolean' && Number.isInteger(b.last.result.rep))));
+        : b.phase !== 3 ? b.last.result === null : typeof b.last.result?.won === 'boolean' && Number.isInteger(b.last.result.rep)
+          && (b.last.result.method == null || ['countout','dq'].includes(b.last.result.method) && !b.last.result.won && !b.last.result.draw && b.last.result.changedFinish === true)
+          && (b.last.result.extraSpot == null || ['landed','missed'].includes(b.last.result.extraSpot)))));
 }
 function validState(x){
   if (!x || typeof x !== 'object' || typeof x.name !== 'string') return false;
