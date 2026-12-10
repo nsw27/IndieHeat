@@ -63,6 +63,8 @@
   .poster .titlebtns { justify-content: flex-start; gap: 10px; }
   .poster .savenote { color: #ead9cf; max-width: 375px; line-height: 1.4; letter-spacing: .2px; text-transform: none; }
   .poster button, .namecard button { min-height: 48px; border-radius: 5px; font-weight: 700; }
+  .poster #circuitBtn { background:#243238; border-color:#75b3bf; color:#d4f5f7; box-shadow:none; }
+  #circuitMenu .circuit-offer { border-left:2px solid #75b3bf; padding-left:12px; color:#d4f5f7; }
   .poster #startBtn:not(.ghostbtn), .poster #contBtn, .namecard #beginBtn {
     background: linear-gradient(158deg, #ffe0b8, #eea880); color: #301b1b; border-color: #ffe6c7;
     box-shadow: inset 0 0 0 3px #9e47252b, 0 4px 0 #773c30, 0 8px 19px #0006; }
@@ -940,12 +942,25 @@
         <div class="titlebtns">
           <button id="contBtn" onclick="continueGame()" hidden>Continue</button>
           <button id="startBtn" onclick="newGame()">Start Career</button>
+          <button id="circuitBtn" onclick="openCircuitMenu()">The Circuit</button>
         </div>
         <div class="title-tools">
           <button id="saveFilesBtn" type="button" aria-haspopup="dialog">Save files</button>
           <button data-desktop-fullscreen type="button" hidden>Fullscreen</button>
         </div>
         <div class="savenote" id="saveNote" hidden></div>
+      </div>
+    </div>
+  </div>
+  <div id="circuitMenu" class="screen title">
+    <div class="namecard">
+      <h2>The Circuit</h2>
+      <p>Three months on the local cards. You’ve got gear, a match on tape and $140 for the road. Work four shows across three venues, pay the bills and finish fit enough to keep taking dates.</p>
+      <p class="circuit-offer" id="circuitSaveNote" hidden></p>
+      <div class="titlebtns">
+        <button id="resumeCircuit" onclick="continueGame(CIRCUIT_SAVE_KEY)" hidden>Resume Circuit</button>
+        <button id="startCircuit" onclick="newCircuit()">Start Circuit</button>
+        <button class="ghostbtn" onclick="showScreen('title')">Back</button>
       </div>
     </div>
   </div>
@@ -960,7 +975,7 @@
       <p class="name-error" id="nameError" role="status" hidden></p>
       <div class="titlebtns">
         <button type="submit" id="beginBtn">Continue</button>
-        <button type="button" class="ghostbtn" onclick="showScreen('title')">Back</button>
+        <button type="button" class="ghostbtn" onclick="showScreen(startingCircuit ? 'circuitMenu' : 'title')">Back</button>
       </div>
     </form>
   </div>
@@ -1246,6 +1261,7 @@
   <div class="notebook-body">
     <div class="file-tools">
       <button id="downloadCareer" type="button">Download save</button>
+      <button id="returnToTitle" type="button">Save and return to title</button>
       <button data-desktop-fullscreen type="button" hidden>Fullscreen</button>
     </div>
     <p class="file-status" id="notebookFileStatus" role="status"></p>
@@ -1255,9 +1271,10 @@
 <dialog class="career-notebook" id="saveFiles" aria-labelledby="saveFilesTitle">
   <form method="dialog" class="notebook-top"><h2 id="saveFilesTitle">Save files</h2><button type="submit" autofocus>Close</button></form>
   <div class="notebook-body">
-    <p>Download your current career to move it between the browser and the Windows game. Importing a save replaces this device’s current career.</p>
+    <p>Move progress between devices. Importing replaces the save for the same mode.</p>
     <div class="file-tools">
       <button id="exportCareer" type="button">Download save</button>
+      <button id="exportCircuit" type="button">Download Circuit save</button>
       <button id="chooseCareer" type="button">Choose save file</button>
       <button id="importCareer" type="button" hidden>Use this save</button>
     </div>
@@ -2766,8 +2783,23 @@ function stopTyping(){ clearTimeout(typeTimer); typing = false; typeDone = null;
 
 /* ---------- Screens ---------- */
 function showScreen(id){ document.querySelectorAll('.screen').forEach(e => e.classList.remove('active')); $(id).classList.add('active'); }
+let startingCircuit = false;
+const CIRCUIT_MONTHS = 3;
 function toName(){ $('nameForm').reset(); $('nameError').hidden = true; showScreen('name'); $('nameIn').focus(); }
-function newGame(){ if (!$('title').classList.contains('active')) return; toName(); }
+function newGame(){ if (!$('title').classList.contains('active')) return; startingCircuit = false; toName(); }
+function openCircuitMenu(){
+  const data = loadSave(CIRCUIT_SAVE_KEY);
+  $('resumeCircuit').hidden = $('circuitSaveNote').hidden = !data;
+  $('startCircuit').textContent = data ? 'Start a new run' : 'Start Circuit';
+  if (data) $('circuitSaveNote').textContent = `${billedName(data)} · Month ${data.monthN} of ${CIRCUIT_MONTHS}`;
+  showScreen('circuitMenu');
+  $(data ? 'resumeCircuit' : 'startCircuit').focus();
+}
+function newCircuit(){
+  if (loadSave(CIRCUIT_SAVE_KEY) && !confirm('Replace your current Circuit run?')) return;
+  startingCircuit = true;
+  toName();
+}
 function start(){
   if (!$('name').classList.contains('active')) return;
   const name = $('nameIn').value.trim();
@@ -2777,9 +2809,13 @@ function start(){
     $('nameIn').focus();
     return;
   }
-  clearSave(); s = freshState();
+  clearSave(startingCircuit ? CIRCUIT_SAVE_KEY : SAVE_KEY); s = freshState();
   s.name = name;
   s.ringName = $('ringNameIn').value.trim();
+  if (startingCircuit) {
+    Object.assign(s, {mon:140, rp:18, ca:8, circuit:{shows:0, venues:[]}, known:{bcw:true,av:true}, stageSeen:6});
+    s.f.hallMatchOnTape = true;
+  }
   $('nm').textContent = s.name;
   resetPlayUI(); updateBars(null); buildTimeline(); show();
 }
@@ -2882,7 +2918,7 @@ function hideRight(){
   $('prSlot').classList.remove('open'); $('prSlot').setAttribute('aria-hidden', 'true');
   $('pcard').classList.remove('quiet'); curPortKeyR = '';
 }
-function youRole(){ const st = story[Math.min(s.scene, story.length-1)].stage; return ['Fan in the crowd','Trainee','Trainee','Rookie','Newcomer','Working wrestler','Working wrestler','Working wrestler'][st] || 'Wrestler'; }
+function youRole(){ return ['Fan in the crowd','Trainee','Trainee','Rookie','Newcomer','Working wrestler','Working wrestler','Working wrestler'][curStage()] || 'Wrestler'; }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function setAccent(hex){ const b = $('dbox'); b.style.setProperty('--accent', hex); b.style.setProperty('--accentD', shadeHex(hex, -0.6)); b.style.setProperty('--accentGlow', hexA(hex, 0.45)); }
 
@@ -2955,8 +2991,23 @@ function chipsHTML(e){
 }
 
 /* ---------- Timeline ---------- */
-function buildTimeline(){ $('timeline').innerHTML = STAGES.map((st, i) => `<div class="tl-step locked" id="tl${i}" aria-label="Locked chapter"><div class="tl-dot"></div><div class="tl-name">???</div></div>`).join(''); }
+function buildTimeline(){
+  const labels = s.circuit ? Array.from({length:CIRCUIT_MONTHS}, (_, i) => 'Month ' + (i + 1)) : STAGES.map(() => '???');
+  $('timeline').innerHTML = labels.map((label, i) => `<div class="tl-step locked" id="tl${i}"><div class="tl-dot"></div><div class="tl-name">${label}</div></div>`).join('');
+}
 function updateTimeline(stage){
+  if (s.circuit) {
+    for (let month = 1; month <= CIRCUIT_MONTHS; month++) {
+      const el = $('tl' + (month - 1));
+      el.classList.toggle('done', month < s.monthN);
+      el.classList.toggle('now', month === s.monthN);
+      el.classList.toggle('locked', month > s.monthN);
+    }
+    $('chapLbl').textContent = `The Circuit · Month ${s.monthN} of ${CIRCUIT_MONTHS}`;
+    $('chapProg').style.width = ((s.monthN - 1 + Math.max(0, s.mo?.wk || 0) / 4) / CIRCUIT_MONTHS * 100) + '%';
+    $('beat').textContent = '';
+    return;
+  }
   STAGES.forEach((st, i) => { const el = $('tl' + i); if (!el) return;
     const locked = i > stage;
     el.classList.toggle('done', i < stage); el.classList.toggle('now', i === stage); el.classList.toggle('locked', locked);
@@ -3004,6 +3055,11 @@ function show(){
   if (s.mode === 'board') return renderBoard();
   if (s.q && s.qi < s.q.length) return renderQ();
   if (s.q) { s.q = null; s.qi = 0; s.qctx = null; if (s.mode === 'month') closeMonth(); }
+  if (s.circuit) {
+    if (s.monthN >= CIRCUIT_MONTHS) return ending();
+    openMonth();
+    return show();
+  }
   for (;;) {
     if (s.scene >= story.length) return ending();
     const sc = story[s.scene];
@@ -3237,7 +3293,7 @@ function after(){ if (typing) { finishTyping(); return; } if (busy) return; busy
 /* ---------- Ending ---------- */
 function ending(){
   stopTyping(); clearSave(); renderCal();
-  const en = endingFor(s);
+  const en = s.circuit ? circuitEnding() : endingFor(s);
   hideRight();
   setBg(en.title === 'Your Own Show' ? 'venue' : 'street');
   $('endKick').textContent = en.kick; $('endTitle').textContent = en.title;
@@ -3250,7 +3306,7 @@ function ending(){
   }));
   $('endLog').replaceChildren(...s.log.map(entry => {
     const item = document.createElement('li'), heading = document.createElement('i');
-    heading.textContent = STAGES[entry.stage].name + ' · ' + entry.loc;
+    heading.textContent = (s.circuit ? 'The Circuit' : STAGES[entry.stage].name) + ' · ' + entry.loc;
     item.append(heading, document.createElement('br'), entry.t);
     return item;
   }));
@@ -3258,6 +3314,13 @@ function ending(){
   const el = $('endText');
   typeText(el, en.text);
   el.onclick = () => { if (typing) finishTyping(); };
+}
+
+function circuitEnding(){
+  const {shows, venues} = s.circuit;
+  const goals = shows >= 4 && venues.length >= 3 && s.mon >= 0 && s.bod >= 35;
+  return { kick:'Three months on the road', title:goals ? 'Still getting booked' : 'End of the run',
+    text:`You worked ${shows} ${shows === 1 ? 'show' : 'shows'} across ${venues.length} ${venues.length === 1 ? 'venue' : 'venues'}. ${s.mon < 0 ? 'The bills took you into the red.' : 'The bills are paid.'} ${s.bod < 35 ? 'You need time away from the ring before you take another date.' : 'You’ve got enough left in your body for another card.'}\n\n${goals ? 'When the next poster goes up, someone asks which match you’re in.' : 'The next poster goes up while you’re still working out what another month would cost.'}` };
 }
 
 /* =====================================================================
@@ -3277,7 +3340,7 @@ function pick(key, arr){                       // varied: never the same line tw
   s.last[key] = i; return arr[i];
 }
 const fillT = (t, c) => t.replace(/\{(\w+)\}/g, (m, k) => c[k] != null ? c[k] : m);
-function curStage(){ return story[Math.min(s.scene, story.length - 1)].stage; }
+function curStage(){ return s.circuit ? 6 : story[Math.min(s.scene, story.length - 1)].stage; }
 
 /* ---------- Venues. Named bookings are only used once the story has introduced them. ---------- */
 const VENUES = {
@@ -3525,8 +3588,15 @@ function promoterPay(v, vague, approach, terms = {}) {
 /* ---------- Monthly booking board ---------- */
 function openMonth(){
   s.monthN++;
-  const stage = curStage(), { offers, notices } = genOffers(stage);
+  const introductions = s.circuit ? [
+    {v:'country', unlocked:s.rp >= 22, text:'The country booker heard you can look after their regular. They’ve offered you a date.'},
+    {v:'tntInter', unlocked:s.ca >= 15, text:'The convention booker has seen the clips. They want to know if you can hold a crowd that’s just walking past.'},
+    {v:'widebay', unlocked:s.monthN === 3 && s.circuit.venues.length >= 2, text:'Ternhaven saw you make dates in two different rooms. They’ve offered a coastal booking. It’s $80 in fuel before the bell.'}
+  ].filter(({v, unlocked}) => unlocked && !s.known[v]) : [];
+  introductions.forEach(({v}) => { s.known[v] = true; });
+  const stage = curStage(), { offers, notices } = genOffers(stage, introductions.map(({v}) => v));
   s.mo = { n:s.monthN, stage, offers, notices, picked:[], cal:[0,1,2,3].map(() => ({ gap:null, show:null })), wk:-1, played:0, intro:stage === 2 ? 'Turnbuckle Union may have a local slot. Other bookers want a full match, a photo and your own ring gear before they put you on a card.' : s.monthN === 1 ? T.board1 : pick('board', T.board) };
+  if (s.circuit) s.mo.circuitMail = introductions.map(({text}) => text);
   s.mode = 'board';
 }
 function offerLabel(v) {
@@ -3558,7 +3628,7 @@ function offerPayNote(v, held) {
   return 'Unpaid';
 }
 
-function genOffers(stage){
+function genOffers(stage, introductions = []){
   const chosen = [], notices = [], pool = [];
   const bookingDemand = s.rp + Math.floor(s.ca / 2);
   // Existing careers may already be past the Kestrel card when first loaded after this update.
@@ -3584,6 +3654,8 @@ function genOffers(stage){
         chosen.push({v, clipCard:true, rematch:s.clipCards[v]});
         delete s.f['pinClipPending_' + v];
         delete s.clipCards[v];
+      } else if (active && introductions.includes(v)) {
+        chosen.push({v});
       } else if (active && v === 'country' && s.f.circuitIn && !s.f.circuitDateShown) {
         chosen.push({v,circuitCard:true});
         s.f.circuitDateShown = true;
@@ -3652,6 +3724,15 @@ function renderBoard(){
   boardNote.className = 'board-note';
   boardNote.id = 'boardPlanNote';
   boardNote.setAttribute('aria-live', 'polite');
+  if (s.circuit) {
+    const progress = document.createElement('p');
+    progress.className = 'booking-notices';
+    progress.textContent = `Circuit record · ${s.circuit.shows} of 4 shows · ${s.circuit.venues.length} of 3 venues · Finish with bills paid and Body 35+`;
+    box.append(progress);
+    for (const text of mo.circuitMail || []) {
+      const message = document.createElement('p'); message.className = 'booking-notices'; message.textContent = text; box.append(message);
+    }
+  }
   const filters = document.createElement('div');
   filters.className = 'week-filters';
   filters.setAttribute('role', 'group');
@@ -4735,6 +4816,10 @@ function finishBout(it, result) {
   const rep = result.changedFinish ? surprisePinRep(won) : result.rep;
   const appeal = matchCrowdAppeal(b, result);
   const wear = (b.drill ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0);
+  if (s.circuit && !b.drill) {
+    s.circuit.shows++;
+    if (!s.circuit.venues.includes(it.venue)) s.circuit.venues.push(it.venue);
+  }
   let text;
   if (b.drill) text = b.trust >= 2
     ? 'Your partner gives you a tap on the shoulder. Crimson Star saw you give him space to work.'
@@ -5196,12 +5281,13 @@ function toggleMute(){
 }
 
 /* ---------- Local save (versioned; anything odd falls back to a new game) ---------- */
-const SAVE_KEY = 'indieheat.save', SAVE_V = 3;
+const SAVE_KEY = 'indieheat.save', CIRCUIT_SAVE_KEY = 'indieheat.circuit.save', SAVE_V = 3;
 let saveProblem = false;
+function saveKey(state = s){ return state.circuit ? CIRCUIT_SAVE_KEY : SAVE_KEY; }
 function save(){
-  try { if (s.scene >= story.length) return; localStorage.setItem(SAVE_KEY, JSON.stringify({ v:SAVE_V, at:Date.now(), s })); } catch (e) {}
+  try { if (s.scene >= story.length) return; localStorage.setItem(saveKey(), JSON.stringify({ v:SAVE_V, at:Date.now(), s })); } catch (e) {}
 }
-function clearSave(){ try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+function clearSave(key = saveKey()){ try { localStorage.removeItem(key); } catch (e) {} }
 const okWho = w => w === 'narr' || w === 'you' || Object.hasOwn(CAST, w);
 const validEffects = value => value == null || typeof value === 'object' && !Array.isArray(value)
   && STAT_KEYS.every(k => value[k] == null || (k === 'ca' ? Number.isInteger(value[k]) : Number.isFinite(value[k])));
@@ -5254,6 +5340,13 @@ function validBout(it) {
 }
 function validState(x){
   if (!x || typeof x !== 'object' || typeof x.name !== 'string') return false;
+  if (x.circuit !== undefined) {
+    const run = x.circuit;
+    if (!run || !Number.isInteger(x.monthN) || x.monthN < 1 || x.monthN > CIRCUIT_MONTHS || !x.mode
+      || !Number.isInteger(run.shows) || run.shows < 0 || run.shows > CIRCUIT_MONTHS * SLOTS
+      || !Array.isArray(run.venues) || run.venues.length > run.shows || new Set(run.venues).size !== run.venues.length
+      || !run.venues.every(v => Object.hasOwn(SHOW_CARDS, v))) return false;
+  }
   if (x.ringName !== undefined && (typeof x.ringName !== 'string' || x.ringName.length > 22)) return false;
   for (const k of STAT_KEYS) if (k !== 'ca' && !Number.isFinite(x[k])) return false;
   if (x.ca !== undefined && (!Number.isInteger(x.ca) || x.ca < 0 || x.ca > 100)) return false;
@@ -5292,6 +5385,7 @@ function validState(x){
   if (x.mode) {
     const m = x.mo;
     if (!m || !Array.isArray(m.offers) || !Array.isArray(m.picked) || !Array.isArray(m.cal) || m.cal.length !== 4) return false;
+    if (m.circuitMail !== undefined && (!x.circuit || !Array.isArray(m.circuitMail) || !m.circuitMail.every(text => typeof text === 'string'))) return false;
     if (m.returnInvited != null && typeof m.returnInvited !== 'boolean') return false;
     if (!m.offers.every(o => o && Object.hasOwn(SHOW_CARDS, o.v) && typeof o.name === 'string' && o.w >= 0 && o.w < 4
       && (o.held == null || typeof o.held === 'boolean')
@@ -5376,18 +5470,21 @@ function parseSave(raw) {
   for (const key of ['mo','q','qctx','log','res']) relabelSavedText(state[key]);
   return { v:SAVE_V, at:Date.now(), s:{...freshState(), ...state} };
 }
-function loadSave(){
+function loadSave(key = SAVE_KEY){
   let raw = null;
-  try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
+  try { raw = localStorage.getItem(key); } catch (e) { return null; }
   if (!raw) return null;
   try {
-    return parseSave(raw).s;
-  } catch (e) { clearSave(); saveProblem = true; return null; }
+    const state = parseSave(raw).s;
+    if (saveKey(state) !== key) throw new Error('wrong save mode');
+    return state;
+  } catch (e) { clearSave(key); if (key === SAVE_KEY) saveProblem = true; return null; }
 }
-function continueGame(){
-  if (!$('title').classList.contains('active')) return;
-  const d = loadSave();
-  if (!d) { initTitle(); return; }
+function continueGame(key = SAVE_KEY){
+  const circuit = key === CIRCUIT_SAVE_KEY;
+  if (!$(circuit ? 'circuitMenu' : 'title').classList.contains('active')) return;
+  const d = loadSave(key);
+  if (!d) { if (circuit) openCircuitMenu(); else initTitle(); return; }
   s = d;
   $('nm').textContent = s.name;
   resetPlayUI(); buildTimeline(); updateBars(null);
@@ -5442,13 +5539,17 @@ function openNotebook() {
 }
 
 $('notebookBtn').addEventListener('click', openNotebook);
+$('returnToTitle').onclick = () => {
+  save(); stopTyping(); $('careerNotebook').close(); showScreen('title'); initTitle();
+  $(s.circuit ? 'circuitBtn' : 'contBtn').focus();
+};
 
 let selectedSave;
 let fileRequest = 0;
-function downloadSave(status) {
+function downloadSave(status, key = SAVE_KEY) {
   let url;
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) {
       status.textContent = 'There’s no career to download yet.';
       return;
@@ -5456,7 +5557,7 @@ function downloadSave(status) {
     url = URL.createObjectURL(new Blob([JSON.stringify(parseSave(raw))], { type:'application/json' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'IndieHeat.save.json';
+    link.download = key === CIRCUIT_SAVE_KEY ? 'IndieHeat.Circuit.save.json' : 'IndieHeat.save.json';
     document.body.append(link);
     link.click();
     link.remove();
@@ -5478,11 +5579,13 @@ function resetImport() {
 $('saveFilesBtn').onclick = () => {
   resetImport();
   $('exportCareer').disabled = $('contBtn').hidden;
+  $('exportCircuit').disabled = !loadSave(CIRCUIT_SAVE_KEY);
   filesDialog.showModal();
 };
 filesDialog.addEventListener('close', resetImport);
 $('exportCareer').onclick = () => downloadSave(fileStatus);
-$('downloadCareer').onclick = () => downloadSave($('notebookFileStatus'));
+$('exportCircuit').onclick = () => downloadSave(fileStatus, CIRCUIT_SAVE_KEY);
+$('downloadCareer').onclick = () => downloadSave($('notebookFileStatus'), saveKey());
 $('chooseCareer').onclick = () => {
   resetImport();
   fileInput.click();
@@ -5498,7 +5601,7 @@ fileInput.addEventListener('change', async () => {
     if (request !== fileRequest || !filesDialog.open) return;
     selectedSave = parsed;
     importButton.hidden = false;
-    const chapter = STAGES[Math.max(0, parsed.s.stageSeen)].name;
+    const chapter = parsed.s.circuit ? `The Circuit · Month ${parsed.s.monthN}` : STAGES[Math.max(0, parsed.s.stageSeen)].name;
     fileStatus.textContent = parsed.s.name + ' · ' + chapter + '. Choose Use this save to load it on this device.';
   } catch {
     if (request === fileRequest && filesDialog.open) fileStatus.textContent = 'This file isn’t a compatible Indie Heat save.';
@@ -5506,8 +5609,9 @@ fileInput.addEventListener('change', async () => {
 });
 importButton.onclick = () => {
   if (!selectedSave || !filesDialog.open) return;
+  const key = saveKey(selectedSave.s);
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(selectedSave));
+    localStorage.setItem(key, JSON.stringify(selectedSave));
   } catch {
     fileStatus.textContent = 'The save couldn’t be stored. The current career is still available.';
     return;
@@ -5515,7 +5619,7 @@ importButton.onclick = () => {
   saveProblem = false;
   filesDialog.close();
   initTitle();
-  $('contBtn').focus();
+  $(key === CIRCUIT_SAVE_KEY ? 'circuitBtn' : 'contBtn').focus();
 };
 
 const desktop = window.indieHeatDesktop;
