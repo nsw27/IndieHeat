@@ -86,6 +86,7 @@ function boutCue(b) {
   if (b.phase === 0 && b.format === 'sprint') return 'The ref taps his wrist before the bell. You have room for one opening exchange before he’ll ask for the finish.';
   if (b.phase === 0 && b.ring === 'cold') return 'People at the back are still walking past. The front row are waiting for someone to tell them who to get behind.';
   if (b.phase === 0) return 'The bell goes. You have a few seconds to show the front row who they should get behind.';
+  if (b.phase === 1 && b.botchedSpot) return 'Cal misses his cue, waves you back, and misses it again. He taps his wrist for a third go. Somebody in the front row asks if this is a rehearsal.';
   if (b.phase === 1 && b.ring === 'tight' && b.caller === 'bully') return b.checked
     ? 'He crowds you into the corner again. You know which rope the ref can see. Your hand is just in reach.'
     : 'He crowds you into the corner. The rope’s high and his body blocks the ref’s view. He points down at the mat for you to take the bump.';
@@ -129,6 +130,11 @@ function baseBoutOptions(b) {
     b.production === 'local' ? ['heel', 'Give his corner a reason to boo'] :
       b.production === 'camera' && b.format === 'sprint' ? ['frame-open', 'Work the opening into the lit corner'] :
       ['play', 'Give the front row a moment']
+  ];
+  if (b.phase === 1 && b.botchedSpot) return [
+    ['retry-spot', 'Give him one more try at his spot'],
+    ['shorten-spot', 'Whisper a shorter version and feed him the opening'],
+    ['take-spot', 'Take over and call the next exchange']
   ];
   if (b.phase === 1) return [
     ['sell', 'Take the bump and sell it'],
@@ -205,6 +211,35 @@ function wrestleBeat(b, move) {
         : b.ring === 'cold'
           ? 'You pick out the loudest kid and get him chanting. The people behind him stop walking.'
           : 'You cup an ear. A bloke near the door takes the opportunity to order another sausage.';
+    }
+  } else if (b.phase === 1 && b.botchedSpot) {
+    b.spotResponse = move;
+    if (move === 'retry-spot') {
+      b.wind -= 2;
+      if (windBefore >= 2 && (b.rehearsed || b.trust >= 3)) {
+        b.heat += 2;
+        b.trust++;
+        motion = 'bump';
+        text = 'You give him a clean lane and wait for the call you heard backstage. He gets it this time. The front row cheers, even if a few of them knew exactly what was coming.';
+      } else {
+        b.heat--;
+        b.wear++;
+        motion = 'bump';
+        text = 'He misses it again and you take an awkward bump getting out of his way. Someone starts counting the attempts. Cal finally stops asking.';
+      }
+    } else if (move === 'shorten-spot') {
+      b.heat += b.cobraReset ? 2 : 1;
+      b.trust++;
+      b.wind--;
+      motion = 'strike';
+      text = b.cobraReset
+        ? 'You use Cobra’s reset. You feed Cal the short version, then leave him standing over you. It still looks like his idea. The room finally buys it.'
+        : 'You whisper “skip the turn” and give him the opening. Cal takes it. He still gets his moment, and the front row has stopped counting.';
+    } else {
+      b.heat += 2;
+      b.trust -= 2;
+      motion = 'strike';
+      text = 'You pull him into the next exchange. The crowd comes back with you. Cal goes along with the call, but he won’t look at you after the bump.';
     }
   } else if (b.phase === 1) {
     if (move === 'ropes' && b.ring === 'tight' && !b.checked) {
