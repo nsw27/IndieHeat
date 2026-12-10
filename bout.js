@@ -151,7 +151,7 @@ function nextBoutPhase(b) {
 
 const BOUT_RINGS = {
   standard: 'The mat looks sound. The first row is close enough to hear everything.',
-  soft: 'One corner dips when the crew walks across it.',
+  soft: 'Two of the boards under the canvas are split. The mat dips when you walk the middle.',
   tight: 'The bottom rope sits high and the gap to the chairs is tight.',
   cold: 'The crowd has drifted over from the other stalls. Half of them are still deciding whether to stay.'
 };
