@@ -56,11 +56,11 @@ const STORY_EXCHANGES = {
       'hold-front-row':{ label:'Give the kids at the rail someone to cheer', heat:1, text:'The front row takes up the chant while the rest go looking for their group. Your partner gives you time to let the chant catch.' },
       'keep-sequence':{ label:'Run the sequence you agreed on', heat:-2, trust:1, text:'You land everything where you said you would. When you look up, there are three gaps in the row that were full a minute ago.' }
     }},
-  johnny: { phase:2, cue:'Johnny reaches back for the rope while he stacks you. You know that trick from your own corner. The ref is about to turn.',
+  johnny: { phase:2, cue:'Robby reaches back for the rope while he stacks you. You know that trick from your own corner. The ref is about to turn.',
     moves:{
-      'let-ref-see':{ label:'Show the ref what Johnny is doing', heat:2, wind:-1, text:'You peel a shoulder off and point. The ref catches Johnny with his hand still on the rope. The front row is on him before you stand.' },
-      'copy-johnny':{ label:'Give him a taste of his own shortcut', heat:2, trust:-1, wind:-1, motion:'strike', text:'Johnny catches what you’re trying and grins. The crowd sees both of you pull at the ropes. It gets loud, but they don’t know who to get behind.' },
-      'clean-johnny':{ label:'Get clear and work the comeback clean', heat:1, trust:1, motion:'strike', text:'You get a shoulder up and pull the comeback into the middle. Johnny gives you the exchange. The kids in the row he used to play to are chanting for you.' }
+      'let-ref-see':{ label:'Show the ref what Robby is doing', heat:2, wind:-1, text:'You peel a shoulder off and point. The ref catches Robby with his hand still on the rope. The front row is on him before you stand.' },
+      'copy-johnny':{ label:'Give him a taste of his own shortcut', heat:2, trust:-1, wind:-1, motion:'strike', text:'Robby catches what you’re trying and grins. The crowd sees both of you pull at the ropes. It gets loud, but they don’t know who to get behind.' },
+      'clean-johnny':{ label:'Get clear and work the comeback clean', heat:1, trust:1, motion:'strike', text:'You get a shoulder up and pull the comeback into the middle. Robby gives you the exchange. The kids in the row he used to play to are chanting for you.' }
     }},
   ash: { phase:1, cue:'Ash calls another finisher before anybody has taken a hold. People are still settling after the entrance. He’s looking around to see who’s booing him.',
     moves:{
@@ -79,7 +79,7 @@ const BOUT_FORMATS = {
   sprint: { label:'Short slot', call:'You’ve got time to open, turn the match around and go home. Make that middle exchange count.' },
   feature: { label:'Featured bout', call:'The booker has left room for a near fall before the finish. You can use the time or bring it home if either of you is spent.' },
   timed: { label:'Time limit', call:'The booker has called for a draw at the time limit. The bell ends it wherever you are in the count.' },
-  tag: { label:'Tag match', call:'Johnny has the wrist tape ready. Only the wrestler the ref saw tag in can take the fall.' }
+  tag: { label:'Tag match', call:'Robby has the wrist tape ready. Only the wrestler the ref saw tag in can take the fall.' }
 };
 const boutLimit = (n, max) => Math.max(0, Math.min(n, max));
 const RING_POSITIONS = {centre:'Centre ring', ropes:'At the ropes', corner:'In the corner', floor:'Outside the ring'};
@@ -175,7 +175,7 @@ function prepareBout(b, approach) {
     b.rehearsed = true;
     if (b.tag) {
       b.tag.sync = boutLimit(b.tag.sync + 1, 4);
-      return 'You and Johnny agree who should be legal for the finish. Then you show the ref which corner you’ll be working from.';
+      return 'You and Robby agree who should be legal for the finish. Then you show the ref which corner you’ll be working from.';
     }
     return 'You settle who calls the comeback and walk through the finish. He squeezes your wrist once to show you the signal.';
   }
@@ -355,7 +355,7 @@ function wrestleBeat(b, move) {
     if (b.tag) b.tag.sync = boutLimit(b.tag.sync - 2, 4);
     motion = 'walkout';
     result = {won:false, rep:-3, changedFinish:true, method:'countout'};
-    text = b.tag ? 'You walk away from the ring. Johnny comes after you, arguing while the ref counts to ten. The other team gets the match.' :
+    text = b.tag ? 'You walk away from the ring. Robby comes after you, arguing while the ref counts to ten. The other team gets the match.' :
       'You step through the ropes and keep walking. The referee gets to ten. Your opponent is still in the ring waiting for an explanation.';
   } else if (move === 'extra-finish') {
     ({text, motion, result} = workExtraFinish(b));
@@ -457,7 +457,7 @@ function wrestleBeat(b, move) {
       b.wind--;
       motion = 'strike';
       text = b.cobraReset
-        ? 'You use Cobra’s reset. You feed Cal the short version, then leave him standing over you. It still looks like his idea. The room finally buys it.'
+        ? 'You use El Dragon’s reset. You feed Cal the short version, then leave him standing over you. It still looks like his idea. The room finally buys it.'
         : 'You whisper “skip the turn” and give him the opening. Cal takes it. He still gets his moment, and the front row has stopped counting.';
     } else {
       b.heat += 2;
@@ -629,15 +629,15 @@ function wrestleBeat(b, move) {
 
 function tagCue(b) {
   const t = b.tag, you = t.legal === 'you';
-  if (b.phase === 0) return 'The ref asks who’s starting. Johnny’s got one boot through the ropes and is waiting for your call.';
-  if (b.phase === 1) return (you ? 'They’ve cut you off.' : 'They’ve cut Johnny off.') +
+  if (b.phase === 0) return 'The ref asks who’s starting. Robby’s got one boot through the ropes and is waiting for your call.';
+  if (b.phase === 1) return (you ? 'They’ve cut you off.' : 'They’ve cut Robby off.') +
     (t.lane ? ' The ref is facing your corner. A tag now would count.' : ' Their spare man has the ref arguing on the far side. A hand slap won’t count if the ref can’t see it.');
   if (b.phase === 2) return (t.lane ? 'The ref is watching your corner. '
-    : 'The ref is looking across the ring. ') + (you ? 'Johnny motions to come in without waiting for the tag.'
-    : 'Johnny signals for you to step in and distract the ref.') +
+    : 'The ref is looking across the ring. ') + (you ? 'Robby motions to come in without waiting for the tag.'
+    : 'Robby signals for you to step in and distract the ref.') +
     (t.previousShortcut === 'used' ? ' He’s assuming you’ll go along with it again.' : ' The front row is already on your side.');
   const tired = (you ? b.wind : t.wind) < 2;
-  return (you ? 'You’re legal.' : 'Johnny’s legal.') + (tired ? ' The one in the ring is running on empty.' : '') +
+  return (you ? 'You’re legal.' : 'Robby’s legal.') + (tired ? ' The one in the ring is running on empty.' : '') +
     (b.finish === 'win' ? ' The ref gives the signal for your team to go over.' : ' The ref gives the signal for your team to take the fall.');
 }
 
@@ -645,19 +645,19 @@ function tagOptions(b) {
   const you = b.tag.legal === 'you';
   if (b.phase === 0) return [
     ['pair-start', 'Start yourself and set up a quick tag'],
-    ['pair-johnny', 'Let Johnny start while you watch their corner'],
+    ['pair-johnny', 'Let Robby start while you watch their corner'],
     ['pair-rush', 'Start fast and get the front row onside']
   ];
   if (b.phase === 1) return [
-    ['pair-reach', you ? 'Reach for Johnny now' : 'Offer Johnny the tag now'],
+    ['pair-reach', you ? 'Reach for Robby now' : 'Offer Robby the tag now'],
     ['pair-ref', 'Get the ref watching your corner'],
     ['pair-wait', 'Let the legal wrestler sell a little longer']
   ];
   if (b.phase === 2) return [
-    ['pair-hot', you ? 'Make the hot tag to Johnny' : 'Take the hot tag from Johnny'],
+    ['pair-hot', you ? 'Make the hot tag to Robby' : 'Take the hot tag from Robby'],
     ['pair-double', 'Call the double-team before the ref counts'],
-    ['pair-stop-shortcut', 'Wave Johnny off and show the ref a clean tag'],
-    ['pair-use-shortcut', 'Go along with Johnny’s shortcut'],
+    ['pair-stop-shortcut', 'Wave Robby off and show the ref a clean tag'],
+    ['pair-use-shortcut', 'Go along with Robby’s shortcut'],
     ['pair-stay', 'Keep the legal wrestler in']
   ];
   return [
@@ -685,7 +685,7 @@ function workTag(b, move) {
       break;
     case 'pair-johnny':
       t.legal = 'johnny'; t.wind--; b.heat += 2;
-      text = 'Johnny gets the first cheer. From the apron you see their spare man checking where the ref is standing.';
+      text = 'Robby gets the first cheer. From the apron you see their spare man checking where the ref is standing.';
       break;
     case 'pair-rush':
       spend(2); b.heat += 3;
@@ -722,15 +722,15 @@ function workTag(b, move) {
     case 'pair-stop-shortcut':
       if (!t.lane) spend(1);
       tag(); t.sync++; b.heat++; motion = 'tag'; t.shortcut = 'stopped';
-      text = 'You hold up an open hand so everybody sees Johnny wait. You make the legal tag and the front row cheers it. He wipes his boots on the apron a little harder than he needs to.';
+      text = 'You hold up an open hand so everybody sees Robby wait. You make the legal tag and the front row cheers it. He wipes his boots on the apron a little harder than he needs to.';
       break;
     case 'pair-use-shortcut':
       if (t.lane) {
         t.shortcut = 'caught'; b.heat--; t.sync--;
-        text = 'The ref has a clear view. He sends the extra wrestler out and warns you both. A bloke who was cheering Johnny is telling him to give it a rest.';
+        text = 'The ref has a clear view. He sends the extra wrestler out and warns you both. A bloke who was cheering Robby is telling him to give it a rest.';
       } else {
         t.shortcut = 'used'; b.heat += 2; t.sync--;
-        text = 'The ref misses the shortcut. Johnny gets away with it and the front row laughs with him. When you try to call the next exchange he signals for the same thing again.';
+        text = 'The ref misses the shortcut. Robby gets away with it and the front row laughs with him. When you try to call the next exchange he signals for the same thing again.';
       }
       break;
     case 'pair-double':
@@ -758,17 +758,17 @@ function workTag(b, move) {
         if (t.lane) tag();
         t.sync -= 2;
         rep = surprisePinRep(won);
-        text = won ? 'The ref saw your blind tag. You take the three yourself. Johnny’s already waiting at the curtain.' :
-          'The other team takes the fall while you’re trying to take over. Johnny asks why you changed the call.';
+        text = won ? 'The ref saw your blind tag. You take the three yourself. Robby’s already waiting at the curtain.' :
+          'The other team takes the fall while you’re trying to take over. Robby asks why you changed the call.';
       } else if (!bookedFinishReady(b)) {
         fumbled = true; won = false; rep = -1; t.sync--;
         text = 'The legal wrestler is a beat late to the agreed spot. The other team calls a simple finish and takes the fall.';
       } else {
         t.sync++;
-        text = won ? (you ? 'You hold the cover through three. Johnny is already halfway through the ropes to raise your hand.' :
-          'Johnny gets three while you keep his partner from breaking the count.') :
-          (you ? 'You take the fall where the ref can see it. Johnny is there as soon as the three goes down.' :
-          'Johnny takes the fall. You’re there to help him through the ropes before the announcer has read the result.');
+        text = won ? (you ? 'You hold the cover through three. Robby is already halfway through the ropes to raise your hand.' :
+          'Robby gets three while you keep his partner from breaking the count.') :
+          (you ? 'You take the fall where the ref can see it. Robby is there as soon as the three goes down.' :
+          'Robby takes the fall. You’re there to help him through the ropes before the announcer has read the result.');
       }
       motion = won ? 'pin-win' : 'pin-loss';
       result = { won, rep, changedFinish:blind, fumbled };
