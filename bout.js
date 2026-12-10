@@ -179,12 +179,19 @@ function boutCue(b) {
     : 'The ref says “go home.” Your opponent gives you the nod for his pin.';
 }
 
+function canCallAudible(b) {
+  return !b.tag && !b.drill && !b.storySpot && !b.botchedSpot && !b.interruptions
+    && !b.audibleUsed && (b.phase === 1 || b.phase === 2)
+    && (nearRopes(b) || b.wind <= 2 || b.trust <= 1);
+}
+
 function boutOptions(b) {
   const options = baseBoutOptions(b);
   if (b.prep?.drilled && b.phase === (b.format === 'sprint' ? 0 : 2)) {
     options.push(['trained', b.tag ? 'Use the tag drill to clear the corner' :
       b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you drilled']);
   }
+  if (canCallAudible(b)) options.push(['audible', 'Ask for a reset in centre ring']);
   return options;
 }
 
@@ -259,7 +266,16 @@ function wrestleBeat(b, move) {
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   let text, motion = 'lock', result = null, holdPhase = false;
   const exchange = STORY_EXCHANGES[b.storySpot]?.moves[move];
-  if (move === 'centre-cover') {
+  if (move === 'audible') {
+    b.audibleUsed = true;
+    b.position = 'centre';
+    b.wind++;
+    b.trust++;
+    b.heat--;
+    holdPhase = true;
+    motion = 'reset';
+    text = 'You ask for a clean break. He gives you a moment to talk as you both move in from the ropes. You can hear the front row go quiet, but you’ve got your breath and you both know what’s next.';
+  } else if (move === 'centre-cover') {
     b.position = 'centre';
     b.wind--;
     holdPhase = true;
