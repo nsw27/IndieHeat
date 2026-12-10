@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def portrait_data():
     portraits = {}
-    for path in sorted((ROOT / "assets").rglob("*.png")):
+    for path in sorted(item for folder in ((ROOT / "assets").rglob("*.png"), (ROOT / "assets").rglob("*.jpg")) for item in folder):
         with Image.open(path) as source:
             image = source.convert("RGBA")
             image.thumbnail((768, 768), Image.Resampling.LANCZOS)
