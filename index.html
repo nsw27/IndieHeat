@@ -1598,6 +1598,7 @@ const STAGES = [
 
 const SWITCHYARD_SESSION = { loc:'Switchyard Wrestling', place:'North freight district · Open mat', bg:'switchyard' };
 const CAR_PARK = { loc:'The Car Park', place:'Wattleford · Saturday night', bg:'street' };
+const FLYER_HANDOUT = { loc:'Wattleford Shopping Centre', place:'Outside the supermarket · Saturday afternoon', bg:'street' };
 const TRAINING_CALL = { loc:'The Training Call', place:'Home · Wednesday evening', bg:'home' };
 const KITCHEN_TABLE = { loc:'The Kitchen Table', place:'Home · After the show', bg:'home' };
 const story = [
@@ -1735,6 +1736,32 @@ const story = [
           { who:'tnt', mood:'n', txt:"All right. Get there early enough to run the finish with whoever’s across from you. The rest you can work out as you go." }
         ],
         res:"You keep the hundred and still get a practice match. You’ll have to build trust with your partner in the ring." }
+    ]},
+    { who:'tnt', mood:'d', txt:"Today’s promos. I want you to tell me who you’re wrestling and why I should pay to see it. You’ve got thirty seconds. Go." },
+    { who:'narr', txt:"You get as far as ‘This Saturday night’ before he stops you. You try it again with your head up. Then Crimson pulls a box of black-and-white fliers out of his car." },
+    { who:'tnt', mood:'h', txt:"Right. We’ll take these down to the shopping centre. People in the yard already know what they’re doing Saturday. Go try it on someone who doesn’t." },
+    { who:'narr', ctx:FLYER_HANDOUT, txt:"You recognise the flier. Same one that stopped you at the light pole. Three hours in the course timetable, and you’re spending most of it watching people decide whether they can get past you without making eye contact." },
+    { who:'you', ctx:FLYER_HANDOUT, choice:true, label:"Promo practice", prompt:"Crimson hands you another stack. Your supervisor’s just texted asking if you can cover the last few hours of a shift. What do you do?", options:[
+      { t:"Stay and try the pitch on people who actually stop.", f:'flyerPitchReady',
+        lines:[
+          { who:'you', mood:'d', txt:"Local wrestling this Saturday. You ever been?" },
+          { who:'narr', txt:"A woman with a trolley says her dad used to take her. She asks if there’s anyone her kids should boo. You tell her about the bloke who makes the ref check his boots while he slips something into his wrist tape. She takes two fliers." },
+          { who:'tnt', mood:'h', txt:"That one. Do it like you were talking to her the whole time." }
+        ],
+        res:"You’ve paid for the afternoon and given away a stack of ads. You’ve also worked out how to start a promo. Talk to one person first, even when it feels like everybody’s looking." },
+      { t:"Hand out the stack and save your voice.", e:{bod:2},
+        lines:[
+          { who:'narr', txt:"You work out that anybody coming out of the supermarket has both hands full. You stand by the trolleys instead. The stack goes down fast enough once people have put the groceries in the boot." },
+          { who:'tnt', mood:'n', txt:"Empty already? There’s another box in the car." },
+          { who:'you', mood:'d', txt:"I’ve got to get home. See you next session." }
+        ],
+        res:"You get home early enough to put your feet up. You’ve learnt where to stand if you want to get rid of a box of fliers." },
+      { t:"Give the stack back and take the paid shift.", e:{mon:45},
+        lines:[
+          { who:'you', mood:'n', txt:"Work’s short. I need the hours. Do you want these back in the car?" },
+          { who:'tnt', mood:'n', txt:"Leave them here. I’ll give them to the next pair. We’ll do thirty seconds in the yard before you get in the ring next time." }
+        ],
+        res:"The shift brings in $45. You leave the shopping centre with the same promo you came in with." }
     ]}
   ]},
   { stage:1, loc:'Practice Matches', place:'Turnbuckle Union · End of the course', bg:'trainingYard', steps:[
@@ -4710,6 +4737,13 @@ function renderRingsidePromo(it) {
   dialogue.className = 'dialogue';
   choiceBox.replaceChildren();
   const options = [
+    ...(s.f.flyerPitchReady ? [{
+      label:'Pick one face in the front row and talk to them',
+      head:'The first line comes back', rep:it.changed ? 1 : 2, interest:true, usesFlyerPractice:true,
+      line:it.won ? 'You in the front row. You were up before the ref counted two. If you want to see him try and get that one back, I’ll do it right here.' :
+        'You in the front row. I heard you telling me to get up. I heard you every time. If they give me another go, I want to see you in that same seat.',
+      response:'For a second it feels like you’re back at the shopping centre, trying to get one person to stop. Then somebody two rows back starts yelling for the rematch.'
+    }] : []),
     {
       label:duel ? 'Give Johnny his due, then ask for the rematch' : 'Put your opponent over and ask for a rematch',
       head:'Something for the next card', rep:it.changed ? 0 : 1, interest:true,
@@ -4742,6 +4776,7 @@ function renderRingsidePromo(it) {
     button.onclick = () => {
       if (s.q[s.qi] !== it || !button.isConnected) return;
       s.f[duel ? 'johnnyTitlePromo' : 'promoMic_' + it.v] = true;
+      if (choice.usesFlyerPractice) delete s.f.flyerPitchReady;
       if (choice.interest) s.f['promoNext_' + it.v] = true;
       if (choice.rep < 0) s.rel[it.v] = Math.max(-4, (s.rel[it.v] || 0) - 1);
       s.q.splice(s.qi, 1, L(choice.interest || choice.rep < 0 ? 'you' : 'narr', choice.line, 'd', {ctx:it.ctx, w:it.w}),
