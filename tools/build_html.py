@@ -1,0 +1,73 @@
+"""Bundle the career and portrait artwork into one offline HTML file."""
+
+import argparse
+import base64
+import io
+import json
+from pathlib import Path
+
+from PIL import Image
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def portrait_data():
+    portraits = {}
+    for path in sorted((ROOT / "assets").rglob("*.png")):
+        with Image.open(path) as source:
+            image = source.convert("RGBA")
+            image.thumbnail((768, 768), Image.Resampling.LANCZOS)
+            with io.BytesIO() as stream:
+                image.save(stream, format="WEBP", quality=93, method=6)
+                encoded = base64.b64encode(stream.getvalue()).decode("ascii")
+        portraits[path.relative_to(ROOT).as_posix()] = "data:image/webp;base64," + encoded
+    return portraits
+
+
+def build(output):
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    for font in sorted((ROOT / "assets" / "fonts").glob("*.woff2")):
+        url = font.relative_to(ROOT).as_posix()
+        encoded = base64.b64encode(font.read_bytes()).decode("ascii")
+        html = html.replace(f"url('{url}')", f"url('data:font/woff2;base64,{encoded}')")
+    licenses = "\n\n".join(font.read_text(encoding="utf-8") for font in sorted((ROOT / "assets" / "fonts").glob("*-OFL.txt")))
+    if "</script" in licenses.lower():
+        raise ValueError("Cannot inline font licenses in index.html")
+    html = html.replace("</head>", '<script type="text/plain" id="font-licenses">\n' + licenses + "\n</script>\n</head>", 1)
+    portraits = json.dumps(portrait_data(), ensure_ascii=False).replace("<", r"\u003c")
+    for filename in ("bout.js", "backstage.js"):
+        script = (ROOT / filename).read_text(encoding="utf-8")
+        script_tag = f'<script src="{filename}"></script>'
+        if html.count(script_tag) != 1 or "</script" in script.lower():
+            raise ValueError(f"Cannot inline {filename} in index.html")
+        if filename == "bout.js":
+            script = f"const OFFLINE_ART = {portraits};\n{script}"
+        html = html.replace(script_tag, f"<script>\n{script}\n</script>")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(html, encoding="utf-8")
+
+
+def build_windows_icon(output):
+    source = ROOT / "assets/bushido/wrestler/Determined Bushido Tightens His Glove-6.png"
+    with Image.open(source) as portrait:
+        rgba = portrait.convert("RGBA")
+        # Keep the face and upper body legible on the Windows taskbar.
+        width, height = rgba.size
+        frame = rgba.crop((width * .20, height * .02, width * .80, height * .62))
+        from PIL import ImageOps
+        tile = ImageOps.fit(frame, (236, 236), method=Image.Resampling.LANCZOS)
+        icon = Image.new("RGBA", (256, 256), "#8b3d38")
+        icon.alpha_composite(tile, (10, 10))
+        output.parent.mkdir(parents=True, exist_ok=True)
+        icon.save(output, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--windows-icon", type=Path)
+    args = parser.parse_args()
+    build(args.output)
+    if args.windows_icon:
+        build_windows_icon(args.windows_icon)

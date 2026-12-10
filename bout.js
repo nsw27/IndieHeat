@@ -1,0 +1,780 @@
+/* The match is worked. Heat, wind and trust determine how cleanly you reach the
+   booked finish. An unagreed pin has its own risk. */
+const BOUT_CALLERS = {
+  veteran: {
+    cue: 'He whispers “feed me” and leaves his forearm out. He wants you to take the bump and stay down for a beat.',
+    best: 'sell',
+    payoff: 'You give him the bump and leave room for the boos. He checks your eyes before he picks you up.'
+  },
+  bully: {
+    cue: 'He backs you into the buckles and cocks his arm for another chop. The bottom rope is under your boot, right where the ref can see it.',
+    best: 'ropes',
+    payoff: 'The ref sees your boot and counts loud. Your opponent argues at four, and the room starts counting with him.'
+  },
+  showboat: {
+    cue: 'He turns his back to tell the front row how good he is. You can see his head turning back before his feet do.',
+    best: 'cutoff',
+    payoff: 'You cut him off mid-sentence. The front row laughs at him. He takes the bump and tells you to keep going.'
+  }
+};
+
+const BOUT_PHASES = ['Opening lockup', 'Under pressure', 'The comeback', 'The finish', 'One more near fall'];
+const TAG_PHASES = ['First man in', 'Cut off from the corner', 'The hot tag', 'The finish'];
+const INTERRUPTION_CALLS = {
+  'call-owner': { trust:1, wind:1, text:'You call to the owners. One finally comes over with the leash. Your partner gets up when you nod. At least neither of you had to guess when the match had stopped.' },
+  'reset-dog': { trust:2, text:'You help your partner to the corner. One of the trainees holds the ropes while the owner calls the dog down. Your partner asks you where you want to start again.' },
+  'work-dog': { trust:-1, wear:1, wind:-1, text:'You try to pick the match back up and have to pull out of the exchange when the dog comes back. Your partner tells you to wait for the owner. The owners are still laughing.' },
+  'check-watcher': { trust:1, wind:1, heat:-1, text:'You stop and check that he’s all right. He gets back to his chair. The trainer still tells you to watch the ropes, even after the bloke says he moved while you were running.' },
+  'ask-ref': { trust:1, text:'You send the trainee counting the falls over to check on him. He waves that he’s fine. You and your partner agree to stay off the ropes. The trainer says you should’ve seen him.' },
+  'keep-watcher': { trust:-1, wear:1, text:'You try to carry on while the trainer gets him a chair. Your partner misses your call because he’s still checking whether the bloke got up. The trainer blames you anyway.' },
+  'hold-steward': { trust:2, wind:1, heat:-1, text:'You and your opponent back off together. The steward gets the visitor down and moves the barrier back into place. A few people drift away. Your opponent gives you a nod before the referee restarts.' },
+  'signal-steward': { trust:1, text:'The ref gets between the ring and the apron while you both move away. The steward takes over. You’ve still got time to give Marlowe the shot he wanted.' },
+  'play-intrusion': { heat:1, trust:-1, wind:-1, text:'You play to the row that’s laughing. The steward gets the bloke down, but your opponent asks why you gave him a bigger audience. It takes a beat to get your match back.' }
+};
+const STORY_EXCHANGES = {
+  merch: { phase:1, cue:'Rocco catches sight of a kid in your shirt and calls for the same chop again. He’s still holding your wrist. The front row can see enough from where they’re sitting.',
+    moves:{
+      'sell-chop':{ label:'Take the chop and show the front row how hard it lands', heat:2, trust:1, wind:-1, wear:1, text:'You take the chop and need a second to stand up straight. The kid in your shirt tells Rocco to give you a chance. Rocco finally gives you the wrist.' },
+      'skin-the-rope':{ label:'Get a rope break and ask him for a hold', trust:2, wind:1, position:'ropes', text:'The ref makes him let go. You ask for a hold where only he can hear. It takes a moment, but he gives you one.' },
+      'rally-shirts':{ label:'Let the fans in your shirts start the comeback', heat:3, trust:-1, wind:-1, motion:'strike', position:'centre', text:'You turn towards the chant and work the comeback while they’re with you. Rocco follows you into the middle. “You’d better be there for my finish,” he says.' }
+    }},
+  grudge: { phase:1, cue:'He pulls you down into the same cradle you used on him. The front row starts counting before the ref gets down. You still have to work the rest of the match together.',
+    moves:{
+      'give-cradle':{ label:'Give him a close two with your old cradle', heat:2, trust:2, wind:-1, motion:'near-you', position:'centre', text:'You wait until the last beat before lifting a shoulder. He checks that you’re all right, then lets the crowd finish counting.' },
+      'ride-boos':{ label:'Get to the ropes and milk the boos', heat:2, trust:-1, wind:1, position:'ropes', text:'You take the rope and let them let you have it. He waits for the break, then tells you to leave his finish alone this time.' },
+      'call-receipt':{ label:'Offer him a straight exchange in the middle', heat:-1, trust:3, position:'centre', text:'He lets the cradle go and takes the hold you offer. The front row quietens down. Now he’s listening to what you call.' }
+    }},
+  reset: { phase:1, cue:'Your partner stops in the middle of the sequence. He looks past you for the running order. Crimson Star stays quiet.',
+    moves:{
+      'back-to-hold':{ label:'Go back to a hold you both know', trust:2, text:'You give him the wrist. He takes it, looks up and remembers where you’re both meant to go.' },
+      'quiet-call':{ label:'Call the next move where only he can hear', trust:1, text:'He catches the second word and follows your hand. You’re back in the match before he has to ask.' },
+      'cover-it':{ label:'Fill the gap with a bigger move', trust:-1, wind:-2, wear:1, text:'You move before he’s ready. The trainees see you both reach for different things. He gets up and asks to start again.' }
+    }},
+  expo: { phase:1, cue:'The PA calls the costume group to the other end of the hall. Half the people at the rail turn towards the voice. Your opponent asks where you want to take the next exchange.',
+    moves:{
+      'face-aisle':{ label:'Turn the exchange so the aisle can see it', heat:2, wind:-1, trust:1, motion:'strike', text:'You work the exchange across the ring. People in the aisle see a face and a raised fist. A father moves his kid up where he can see the cover.' },
+      'hold-front-row':{ label:'Give the kids at the rail someone to cheer', heat:1, text:'The front row takes up the chant while the rest go looking for their group. Your partner gives you time to let the chant catch.' },
+      'keep-sequence':{ label:'Run the sequence you agreed on', heat:-2, trust:1, text:'You land everything where you said you would. When you look up, there are three gaps in the row that were full a minute ago.' }
+    }},
+  johnny: { phase:2, cue:'Johnny reaches back for the rope while he stacks you. You know that trick from your own corner. The ref is about to turn.',
+    moves:{
+      'let-ref-see':{ label:'Show the ref what Johnny is doing', heat:2, wind:-1, text:'You peel a shoulder off and point. The ref catches Johnny with his hand still on the rope. The front row is on him before you stand.' },
+      'copy-johnny':{ label:'Give him a taste of his own shortcut', heat:2, trust:-1, wind:-1, motion:'strike', text:'Johnny catches what you’re trying and grins. The crowd sees both of you pull at the ropes. It gets loud, but they don’t know who to get behind.' },
+      'clean-johnny':{ label:'Get clear and work the comeback clean', heat:1, trust:1, motion:'strike', text:'You get a shoulder up and pull the comeback into the middle. Johnny gives you the exchange. The kids in the row he used to play to are chanting for you.' }
+    }},
+  ash: { phase:1, cue:'Ash calls another finisher before anybody has taken a hold. People are still settling after the entrance. He’s looking around to see who’s booing him.',
+    moves:{
+      'slow-ash':{ label:'Go back to a hold and let the crowd catch up', heat:2, trust:1, text:'You sit in the hold long enough for everyone to see who’s trying to get out. The first real boo of the match comes when Ash grabs the rope.' },
+      'give-ash-finisher':{ label:'Give him another big move', heat:-1, trust:1, wind:-2, wear:2, text:'The move lands. Somebody claps once. You’re still getting your breath when Ash asks which finisher is next.' },
+      'show-ash-boos':{ label:'Give the front row time to boo him', heat:2, trust:-1, text:'You leave space for the boos. He asks them what their problem is. For a moment you’ve actually got a heel.' }
+    }},
+  veteran: { phase:2, cue:'The veteran wants to cut you off again. The front row starts clapping for you to get up. You’ve got time for one call before he reaches you.',
+    moves:{
+      'call-comeback':{ label:'Call the comeback while they’re asking for it' },
+      'give-hope':{ label:'Take the one hope spot he agreed to', heat:1, trust:1, motion:'strike', text:'You get a hand up and give them one good reason to believe it. He takes you straight back down before they get out of their seats.' },
+      'sell-through':{ label:'Stay down and get your breath back', heat:-1, wind:2, text:'He gets the heat he wanted. You get a breath. Two people in the front row go back to talking to each other.' }
+    }}
+};
+const BOUT_FORMATS = {
+  sprint: { label:'Short slot', call:'You’ve got time to open, turn the match around and go home. Make that middle exchange count.' },
+  feature: { label:'Featured bout', call:'The booker has left room for a near fall before the finish. You can use the time or bring it home if either of you is spent.' },
+  timed: { label:'Time limit', call:'The booker has called for a draw at the time limit. The bell ends it wherever you are in the count.' },
+  tag: { label:'Tag match', call:'Johnny has the wrist tape ready. Only the wrestler the ref saw tag in can take the fall.' }
+};
+const boutLimit = (n, max) => Math.max(0, Math.min(n, max));
+const RING_POSITIONS = {centre:'Centre ring', ropes:'At the ropes', corner:'In the corner', floor:'Outside the ring'};
+
+function nearRopes(b) {
+  return !b.tag && !b.drill && (b.position === 'ropes' || b.position === 'corner');
+}
+
+function bookedFinishReady(b) {
+  if (b.tag) return b.tag.sync > 0 && (b.tag.legal === 'you' ? b.wind : b.tag.wind) >= 2;
+  return b.trust > 0 && (b.wind > 0 || b.rehearsed);
+}
+
+function extraFinishChance(b) {
+  if (b.tag) return b.tag.sync >= 2 && b.wind >= 2 && b.tag.wind >= 2 ? Math.min(90, 45 + b.tag.sync * 8 + Math.min(b.wind, b.tag.wind) * 3) : 0;
+  if (nearRopes(b) || b.trust < 2 || b.wind < 3 || b.ring === 'soft' && !b.checked) return 0;
+  return Math.min(90, 40 + b.wind * 5 + b.trust * 5);
+}
+
+function workExtraFinish(b) {
+  b.pinRoll ??= Math.floor(Math.random() * 100);
+  const landed = b.pinRoll < extraFinishChance(b), tag = b.tag;
+  const result = { won:landed && b.finish === 'win', draw:b.format === 'timed', rep:landed ? 3 : -2,
+    fumbled:!landed, extraSpot:landed ? 'landed' : 'missed' };
+  b.wind -= 2;
+  b.heat += landed ? 2 : -1;
+  b.wear += landed ? 2 : 4;
+  if (tag) {
+    tag.wind = boutLimit(tag.wind - 2, 6);
+    tag.sync = boutLimit(tag.sync + (landed ? 1 : -2), 4);
+    if (!landed) Object.assign(result, {method:'dq', changedFinish:true, rep:-3});
+  } else {
+    b.trust += landed ? 0 : -1;
+    b.position = 'centre';
+  }
+  if (landed && b.production === 'curfew') b.delivered = false;
+  const text = landed ? tag ? 'You get the double-team in just before the ref makes you clear the ring. The front row comes up as the legal wrestlers go to the booked pin.' :
+    result.draw ? 'The extra slam brings the crowd to their feet. The bell goes as you both get back up. The time-limit draw stands.' :
+    'The extra slam brings the front row to their feet. You take a second to get your wind back, then work the pin you agreed on.' :
+    tag ? 'You’re still both in the ring when the ref reaches five. He waves off the match and awards it to the other team.' :
+    result.draw ? 'The lift comes apart. You land awkwardly and spend the last seconds getting your breath back. The bell saves the draw.' :
+    'The lift comes apart and you hit the mat awkwardly. Your opponent waves off the sequence, gets you in position and takes the pin.';
+  return {text, motion:landed ? 'slam' : 'bump', result};
+}
+
+function surprisePinChance(b) {
+  if (nearRopes(b) || b.wind < 2) return 0;
+  if (b.tag) return b.tag.lane && b.heat >= 3 ? 45 + (b.heat - 3) * 10 + (b.wind - 2) * 5 : 0;
+  if (b.format === 'timed' && (b.trust < 2 || b.heat < 3)) return 0;
+  if (b.heat < 3 && b.trust < 2) return 0;
+  return Math.min(90, 35 + b.heat * 5 + (b.wind - 2) * 5 + b.trust * 5);
+}
+
+function surprisePinLands(b) {
+  b.pinRoll ??= Math.floor(Math.random() * 100);
+  return b.pinRoll < surprisePinChance(b);
+}
+
+function surprisePinRep(won) {
+  return won ? -2 : -3;
+}
+
+function nextBoutPhase(b) {
+  if (b.phase === 4) return 3;
+  if (b.format === 'sprint') return b.phase === 0 ? 1 : 3;
+  if (b.format === 'feature' && b.phase === 2 && b.last?.move !== 'wrap') return 4;
+  return b.phase + 1;
+}
+
+const BOUT_RINGS = {
+  standard: 'The mat looks sound. The first row is close enough to hear everything.',
+  soft: 'One corner dips when the crew walks across it.',
+  tight: 'The bottom rope sits high and the gap to the chairs is tight.',
+  cold: 'The crowd has drifted over from the other stalls. Half of them are still deciding whether to stay.'
+};
+
+function startBout({ body, finish, caller, drill = false, tutorial = false, agreed = true }) {
+  return {
+    phase: drill && !tutorial ? 1 : 0, heat: 0, wind: body >= 75 ? 6 : body >= 45 ? 5 : 4,
+    trust: agreed ? 2 : 0, wear: 0, finish, caller, drill, tutorial, last: null,
+    pinRoll: Math.floor(Math.random() * 100)
+  };
+}
+
+function startTag(b, sync, plan, previousShortcut) {
+  b.format = 'tag';
+  b.tag = { legal:'you', wind:plan === 'steady' ? 6 : 5, sync, lane:plan === 'signal', previousShortcut };
+}
+
+function prepareBout(b, approach) {
+  if (approach === 'talk') {
+    b.trust = boutLimit(b.trust + 1, 4);
+    b.rehearsed = true;
+    if (b.tag) {
+      b.tag.sync = boutLimit(b.tag.sync + 1, 4);
+      return 'You and Johnny agree who should be legal for the finish. Then you show the ref which corner you’ll be working from.';
+    }
+    return 'You settle who calls the comeback and walk through the finish. He squeezes your wrist once to show you the signal.';
+  }
+  if (approach === 'check' || approach === 'lift') {
+    b.checked = true;
+    if (approach === 'lift') b.wind = boutLimit(b.wind - 1, 6);
+    const note = {
+      standard: 'The middle is firm enough for the big spot. You press a boot against the boards and find where the seams are.',
+      soft: 'You walk the mat and find a firm spot on the opposite side. You show him where to take the lift.',
+      tight: 'The ref shows you where he can see a hand on the ropes. You check the reach yourself.',
+      cold: 'You watch the opener. The crowd leans in when a wrestler gives them someone to chant for.'
+    }[b.ring];
+    return approach === 'lift' ? 'You get there in the crew van and help unload. ' + note : note;
+  }
+  b.heat = boutLimit(b.heat + 2, 6);
+  b.wind = boutLimit(b.wind - 1, 6);
+  return 'You work the aisle on the way out until one row starts a chant and the next one joins in. You’re already breathing harder when the bell goes.';
+}
+
+function boutCue(b) {
+  if (b.tag) return tagCue(b);
+  const exchange = STORY_EXCHANGES[b.storySpot];
+  if (exchange?.phase === b.phase) return exchange.cue;
+  if (b.interruptions === 'shed') {
+    if (b.phase === 0) return 'The air in the shed hasn’t moved since warm-up. Your partner wipes his face and tells you he’s ready. The owners watch from the corner.';
+    if (b.phase === 1) return 'Their dog hops in while your partner’s still selling on the mat and tries to mount him. He puts a hand up. The owners are laughing too hard to call the dog out.';
+    if (b.phase === 2) return 'Someone watching steps away from the turnbuckle to lean on the ropes. You’re already running them when the rope snaps back and knocks him off his feet. The trainer yells at you to look where you’re going.';
+    return 'The spectator’s back on a chair and the dog is out behind the roller door. Your partner asks if you can go straight to the pin.';
+  }
+  if (b.interruptions === 'public' && b.phase === 1) {
+    return 'A bloke with a plastic cup pushes past the barrier and gets one leg onto the apron. The event steward is still making their way through the crowd. Marlowe’s camera is pointed straight at you.';
+  }
+  if (b.phase === 0 && b.production === 'local') return 'The room knows him from his Saturday job. His corner is already heckling you. You can give them somebody to boo.';
+  if (b.phase === 0 && b.format === 'sprint' && b.production === 'camera') return 'The camera is on the lit corner and the ref wants you home after the next two exchanges. The operator points at the mark he wants you to hit.';
+  if (b.phase === 0 && b.format === 'sprint') return 'The ref taps his wrist before the bell. You have room to open and give them one turn before the finish.';
+  if (b.phase === 0 && b.ring === 'cold') return 'People at the back are still walking past. The front row are waiting for someone to tell them who to get behind.';
+  if (b.phase === 0) return 'The bell goes. You have a few seconds to show the front row who they should get behind.';
+  if (b.phase === 1 && b.botchedSpot) return 'Cal misses his cue, waves you back, and misses it again. He taps his wrist for a third go. Somebody in the front row asks if this is a rehearsal.';
+  if (b.phase === 1 && b.ring === 'tight' && b.caller === 'bully') return b.checked
+    ? 'He crowds you into the corner again. You know which rope the ref can see. Your hand is just in reach.'
+    : 'He crowds you into the corner. The rope’s high and his body blocks the ref’s view. He points down at the mat for you to take the bump.';
+  if (b.phase === 1 && b.format === 'sprint') return nearRopes(b)
+    ? 'He’s still backed up against the ropes. You can use the rebound, walk the action back in, or let him take over for a beat.'
+    : 'He gives you a squeeze to say you have time for one more exchange. Then the ref wants you both ready for the pin.';
+  if (b.phase === 1 && b.rookie) return 'Nate stops to put his feet in the right place. He’s waiting for you to give him the opening for his first proper bump.';
+  if (b.phase === 1) return BOUT_CALLERS[b.caller].cue;
+  if (b.phase === 2) {
+    if (b.production === 'curfew') return 'The timekeeper holds up one finger, then points at the door. The venue wants the finish now.';
+    if (b.production === 'camera') return 'The camera operator has the corner shot lined up. Your opponent checks over his shoulder to see if you’ll take them towards it.';
+    if (b.ring === 'soft' && !b.checked) return 'He offers to go up for the slam, but the canvas sinks under your lead boot. You can still take the wrist and stay on your feet.';
+    if (b.wind < 3) return 'You can get to your feet, but your legs feel heavy. He gives you space to call the comeback.';
+    if (b.heat < 3) return 'They’re watching, but nobody’s making noise yet. He holds out a wrist and waits for your call.';
+    return 'People are stomping the floor. He leaves a gap for your comeback.';
+  }
+  if (b.phase === 4) {
+    if (b.wind < 2 || !b.trust) return 'You can see him looking towards the ref. You’re both a step late. There’s time to call the finish early if you need it.';
+    if (b.rookie) return 'Nate starts to reach for a cover and looks up to check with you. You can give him a believable two count before you take it home.';
+    return 'The front row is leaning in. Your opponent raises two fingers to check whether you still want the near fall.';
+  }
+  if (b.phase === 3 && b.format !== 'timed' && nearRopes(b)) {
+    return 'You’re still close to the ropes. Move to the centre to give the ref room for the booked finish.';
+  }
+  if (b.format === 'timed') return 'The timekeeper reaches for the hammer. The ref holds up an open hand. You’ve both got seconds before the bell.';
+  if (b.drill) return 'Crimson Star slaps the apron. “Bring it home.” Your partner starts to set his feet for the pin you agreed to give him.';
+  if (!b.trust) return 'The ref says “go home.” Your opponent won’t meet your eye. His grip tightens.';
+  return b.finish === 'win'
+    ? 'The ref says “go home.” Your opponent gives you the nod for the cover.'
+    : 'The ref says “go home.” Your opponent gives you the nod for his pin.';
+}
+
+function canCallAudible(b) {
+  return !b.tag && !b.drill && !b.storySpot && !b.botchedSpot && !b.interruptions
+    && !b.audibleUsed && (b.phase === 1 || b.phase === 2)
+    && (nearRopes(b) || b.wind <= 2 || b.trust <= 1);
+}
+
+function boutOptions(b) {
+  const options = baseBoutOptions(b);
+  if (b.prep?.drilled && b.phase === (b.format === 'sprint' ? 0 : 2)) {
+    options.push(['trained', b.tag ? 'Use the tag drill to clear the corner' :
+      b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you drilled']);
+  }
+  if (canCallAudible(b)) options.push(['audible', 'Ask for a reset in centre ring']);
+  return options;
+}
+
+function baseBoutOptions(b) {
+  if (b.tag) return tagOptions(b);
+  const exchange = STORY_EXCHANGES[b.storySpot];
+  if (exchange?.phase === b.phase) return Object.entries(exchange.moves).map(([key, move]) => [key, move.label]);
+  if (b.interruptions === 'shed' && b.phase === 1) return [
+    ['call-owner', 'Ask the owners to call the dog out'],
+    ['reset-dog', 'Help your partner up and wait in the corner'],
+    ['work-dog', 'Keep going and hope it gets bored']
+  ];
+  if (b.interruptions === 'shed' && b.phase === 2) return [
+    ['check-watcher', 'Stop and check the person who fell'],
+    ['ask-ref', 'Have the ref check them and reset together'],
+    ['keep-watcher', 'Keep working while the trainer deals with it']
+  ];
+  if (b.interruptions === 'public' && b.phase === 1) return [
+    ['hold-steward', 'Hold the match until the steward clears the apron'],
+    ['signal-steward', 'Signal the ref and move away from the apron'],
+    ['play-intrusion', 'Play to the crowd while the steward catches up']
+  ];
+  if (b.phase === 0) return [
+    ['lock', 'Lock up and work the hold'],
+    ...(b.lastLocal && b.restricted ? [] : [['rush', 'Go straight to the dropkick']]),
+    b.production === 'local' ? ['heel', 'Give his corner a reason to boo'] :
+      b.production === 'camera' && b.format === 'sprint' ? ['frame-open', 'Work the opening into the lit corner'] :
+      ['play', 'Give the front row a moment']
+  ];
+  if (b.phase === 1 && b.botchedSpot) return [
+    ['retry-spot', 'Give him one more try at his spot'],
+    ['shorten-spot', 'Whisper a shorter version and feed him the opening'],
+    ['take-spot', 'Take over and call the next exchange']
+  ];
+  if (b.phase === 1 && b.format === 'sprint') return [
+    ['turn-centre', 'Trade a hold and bring him to centre'],
+    ['turn-counter', nearRopes(b) ? 'Catch him coming off the ropes' : 'Let him lead and hit a quick counter'],
+    ['turn-sell', 'Give him a short flurry and sell it']
+  ];
+  if (b.phase === 1) return [
+    ['sell', 'Take the bump and sell it'],
+    ['ropes', 'Make the ref call a rope break'],
+    ['cutoff', 'Cut him off while he’s open']
+  ];
+  if (b.phase === 2) return [
+    ['slam', 'Call the big slam'],
+    ['flash', 'Take the wrist and chain a quick comeback'],
+    b.production === 'curfew' ? ['wrap', 'Signal the ref to bring it home'] :
+      b.production === 'camera' ? ['frame', 'Take the comeback towards the camera'] :
+      ['breath', 'Take a knee and let the crowd come to you']
+  ];
+  if (b.phase === 4) return [
+    ['give-two', b.rookie ? 'Give Nate a close two count' : 'Let him get a close two count'],
+    ['take-two', 'Take the near fall for yourself'],
+    ['go-home', 'Wave it off and call for the finish']
+  ];
+  if (b.format === 'timed') return [
+    ['bell', 'Work to the bell as booked'],
+    ['extra-finish', 'Add a big slam before the bell'],
+    ['refuse-finish', 'Walk out and take a count-out'],
+    ...(b.heat >= 4 && surprisePinChance(b) ? [['last-pin', 'Try to steal the pin before the bell']] : [])
+  ];
+  return [
+    ...(nearRopes(b) && b.coverBroken ? [] : [['booked', 'Work the agreed pin sequence']]),
+    ['extra-finish', 'Add a high-risk slam before the pin'],
+    ...(b.drill ? [] : [['refuse-finish', 'Walk out and take a count-out']]),
+    ...(nearRopes(b) ? [['centre-cover', 'Move to centre ring for the booked finish']] : []),
+    ...(!b.drill && !b.lastLocal && !b.trainingDebut && b.finish === 'loss' && b.heat >= 4 && surprisePinChance(b) ? [['steal', 'Try to take the pin without his agreement']] : [])
+  ];
+}
+
+function wrestleBeat(b, move) {
+  if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
+  const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
+  let text, motion = 'lock', result = null, holdPhase = false;
+  const exchange = STORY_EXCHANGES[b.storySpot]?.moves[move];
+  if (move === 'audible') {
+    b.audibleUsed = true;
+    b.position = 'centre';
+    b.wind++;
+    b.trust++;
+    b.heat--;
+    holdPhase = true;
+    motion = 'reset';
+    text = 'You ask for a clean break. He gives you a moment to talk as you both move in from the ropes. You can hear the front row go quiet, but you’ve got your breath and you both know what’s next.';
+  } else if (move === 'centre-cover') {
+    b.position = 'centre';
+    b.wind--;
+    holdPhase = true;
+    text = 'You work the exchange a few feet in from the ropes. The referee checks there’s room for the count. The planned finish is still there.';
+  } else if (move === 'refuse-finish') {
+    b.position = 'floor';
+    b.trust = 0;
+    if (b.tag) b.tag.sync = boutLimit(b.tag.sync - 2, 4);
+    motion = 'walkout';
+    result = {won:false, rep:-3, changedFinish:true, method:'countout'};
+    text = b.tag ? 'You walk away from the ring. Johnny comes after you, arguing while the ref counts to ten. The other team gets the match.' :
+      'You step through the ropes and keep walking. The referee gets to ten. Your opponent is still in the ring waiting for an explanation.';
+  } else if (move === 'extra-finish') {
+    ({text, motion, result} = workExtraFinish(b));
+  } else if (b.phase === 3 && move === 'booked' && nearRopes(b)) {
+    b.wind--;
+    holdPhase = true;
+    motion = 'rope-break';
+    b.coverBroken = true;
+    text = b.finish === 'win'
+      ? 'The second count lands. Then the ref catches his boot on the rope. You have to get back up and call it again.'
+      : 'Your boot is on the rope as he goes for the pin. The ref waves off the count. He looks over to ask where you want to call it again.';
+  } else if (move === 'call-comeback') {
+    const worked = b.wind >= 2 && (b.trust >= 3 || b.agreedAdjustment);
+    b.wind -= 2;
+    b.heat += worked ? 3 : -1;
+    b.trust += worked ? 0 : -1;
+    b.wear += worked ? 0 : 1;
+    b.delivered = worked;
+    motion = worked ? 'strike' : 'bump';
+    text = worked ? 'He hears your call and leaves just enough space. You come up where the front row can see it. He has to wait for the noise to settle before he can cut you off.'
+      : 'He reaches you before you finish the call. You take the landing and hear him say that wasn’t what you planned.';
+  } else if (exchange) {
+    b.heat += exchange.heat || 0;
+    b.wind += exchange.wind || 0;
+    b.trust += exchange.trust || 0;
+    b.wear += exchange.wear || 0;
+    if (exchange.position) b.position = exchange.position;
+    text = exchange.text;
+    motion = exchange.motion || (exchange.wear ? 'bump' : 'lock');
+  } else if (move === 'trained') {
+    b.prep.drilled = false;
+    if (b.tag) {
+      b.tag.lane = true;
+      ({text, motion, result} = workTag(b, 'pair-hot'));
+      text = 'You make room for the tag exactly as you drilled it. ' + text;
+    } else {
+      b.heat++;
+      b.trust++;
+      motion = 'strike';
+      if (b.format === 'sprint' && b.production === 'camera') b.delivered = true;
+      text = b.format === 'sprint'
+        ? (b.production === 'camera' ? 'You hit the opening sequence in the lit corner. The camera gets it, and you still have your breath.'
+          : 'You hit the opening sequence clean and get through it with your breath intact.')
+        : 'You recognise the hold from training. The escape gets you to your feet without having to lift anybody.';
+    }
+  } else if (b.tag) ({text, motion, result} = workTag(b, move));
+  else if (b.phase === 0) {
+    if (move === 'lock') {
+      b.heat++; b.trust++;
+      text = 'You trade holds until the front row starts following the hands. He relaxes his grip. You can work with that.';
+    } else if (move === 'rush') {
+      b.heat += 2; b.wind -= 2; motion = 'strike';
+      text = 'The dropkick takes him off his feet. The front row barks. You’ve spent your biggest surprise inside thirty seconds.';
+    } else if (move === 'heel') {
+      b.heat += 2; b.wind--;
+      b.delivered = true;
+      text = 'You tell his corner they can carry him back to the car. His mates start the chant for him. The rest of the room picks it up.';
+    } else if (move === 'frame-open') {
+      b.wind--;
+      b.heat += 2;
+      b.delivered = true;
+      motion = 'strike';
+      text = 'You take the first exchange across the light. The operator stays with both of you, then the ref holds up one finger for the exchange you have left.';
+    } else {
+      b.heat += b.caller === 'showboat' || b.ring === 'cold' ? 2 : 0;
+      b.wind++;
+      text = b.caller === 'showboat'
+        ? 'You get the kids pointing at him. He points right back and argues with a seven-year-old.'
+        : b.ring === 'cold'
+          ? 'You pick out the loudest kid and get him chanting. The people behind him stop walking.'
+          : 'You cup an ear. A bloke near the door takes the opportunity to order another sausage.';
+    }
+  } else if (b.interruptions && Object.hasOwn(INTERRUPTION_CALLS, move)) {
+    const call = INTERRUPTION_CALLS[move];
+    b.heat += call.heat || 0;
+    b.wind += call.wind || 0;
+    b.trust += call.trust || 0;
+    b.wear += call.wear || 0;
+    text = call.text;
+    motion = call.wear ? 'bump' : 'lock';
+  } else if (b.phase === 1 && b.botchedSpot) {
+    b.spotResponse = move;
+    if (move === 'retry-spot') {
+      b.wind -= 2;
+      if (windBefore >= 2 && (b.rehearsed || b.trust >= 3)) {
+        b.heat += 2;
+        b.trust++;
+        motion = 'bump';
+        text = 'You give him a clean lane and wait for the call you heard backstage. He gets it this time. The front row cheers, even if a few of them knew exactly what was coming.';
+      } else {
+        b.heat--;
+        b.wear++;
+        motion = 'bump';
+        text = 'He misses it again and you take an awkward bump getting out of his way. Someone starts counting the attempts. Cal finally stops asking.';
+      }
+    } else if (move === 'shorten-spot') {
+      b.heat += b.cobraReset ? 2 : 1;
+      b.trust++;
+      b.wind--;
+      motion = 'strike';
+      text = b.cobraReset
+        ? 'You use Cobra’s reset. You feed Cal the short version, then leave him standing over you. It still looks like his idea. The room finally buys it.'
+        : 'You whisper “skip the turn” and give him the opening. Cal takes it. He still gets his moment, and the front row has stopped counting.';
+    } else {
+      b.heat += 2;
+      b.trust -= 2;
+      motion = 'strike';
+      text = 'You pull him into the next exchange. The crowd comes back with you. Cal goes along with the call, but he won’t look at you after the bump.';
+    }
+  } else if (b.phase === 1 && b.format === 'sprint') {
+    if (move === 'turn-centre') {
+      b.position = 'centre';
+      b.trust++;
+      b.wind++;
+      text = 'You trade the wrist back and forth until he follows you into the middle. He gives the ref a nod. You’ve got room for the finish and a moment to breathe.';
+    } else if (move === 'turn-counter') {
+      const worked = b.wind >= 2 && b.trust > 0;
+      b.wind -= worked ? 2 : 1;
+      b.heat += worked ? 2 : -1;
+      b.wear += worked ? 0 : 1;
+      motion = worked ? 'strike' : 'bump';
+      text = worked
+        ? (nearRopes(b) ? 'You catch him on the rebound. The front row comes up, but you’re both still a step from the bottom rope.'
+          : 'He gives you half a step and you catch him on the turn. The ref waits for the front row to sit down again.')
+        : 'You get there late and take the landing yourself. He puts a hand out, then checks where the ref wants you for the finish.';
+    } else {
+      b.position = 'centre';
+      b.trust++;
+      b.heat++;
+      b.wear++;
+      motion = 'bump';
+      text = 'You give him three quick shots and drop in the middle. One of the kids starts yelling for you to get up. Your back would happily stay down.';
+    }
+  } else if (b.phase === 1) {
+    if (move === 'ropes' && b.ring === 'tight' && !b.checked) {
+      b.wind--; b.wear++; motion = 'bump';
+      text = 'You reach for the rope. He’s between you and the ref, who never sees your hand. You have to take the bump anyway.';
+    } else if (move === 'sell' && b.ring === 'tight' && b.caller === 'bully' && !b.checked) {
+      b.heat++; b.trust++; b.wear++; motion = 'bump';
+      text = 'You go down on the first shot. The ref gets between you and the next one, and the front row lets him hear about it.';
+    } else if (move === BOUT_CALLERS[b.caller].best) {
+      b.heat += 2; b.trust++; b.wind += move === 'cutoff' ? -1 : 1;
+      b.wear += move === 'sell' ? 1 : 0;
+      motion = move === 'sell' ? 'bump' : move === 'cutoff' ? 'strike' : 'lock';
+      text = BOUT_CALLERS[b.caller].payoff;
+    } else if (move === 'ropes') {
+      if (!b.checked) b.heat--;
+      b.wind++;
+      text = 'The ref gets the break. Your opponent backs off. So does the crowd.';
+    } else {
+      b.wind--; b.trust--; b.wear += 2; motion = 'bump';
+      text = move === 'sell'
+        ? 'You give him the bump, but he’s already on top of you calling for another. That one lands a little harder.'
+        : 'He sees you coming and takes you straight back down. On the way past he says, “Listen.”';
+    }
+  } else if (b.phase === 2) {
+    if (move === 'wrap') {
+      b.wind++;
+      b.delivered = true;
+      text = 'You catch the ref’s eye and give the signal. The ref crosses between you and gets your opponent headed straight for the finish.';
+    } else if (move === 'frame') {
+      if (b.wind >= 2 && b.trust > 0) {
+        b.wind -= 2; b.heat += 2; b.delivered = true; motion = 'strike';
+        text = 'He follows you a step across the ring. The comeback lands against the lit corner with both faces in shot.';
+      } else {
+        b.wind--; motion = 'bump';
+        text = 'You point him towards the camera, but he’s already moving. The operator gets the back of a turnbuckle and most of your stumble.';
+      }
+    } else if (move === 'slam' && b.ring === 'soft' && !b.checked) {
+      b.wind -= 2; b.heat--; b.wear += 3; motion = 'bump';
+      text = 'The mat gives in the corner. He gets his boots down and you take a knee. A hot comeback turns into a quiet reset.';
+    } else if (move === 'slam' && b.wind >= 3 && b.trust > 0) {
+      b.wind -= 3; b.heat += 3; b.wear++; motion = 'slam';
+      text = b.ring === 'soft'
+        ? 'You walk him over to the firm side you marked. He gives you his weight, and the room hears the boards.'
+        : 'He gives you his weight. You turn him over clean and the chairs scrape back all at once.';
+    } else if (move === 'slam') {
+      b.wind -= 2; b.heat--; b.trust--; b.wear += 3; motion = 'bump';
+      text = 'You get him halfway up. He feels it going and drops to his feet. You take the awkward landing.';
+    } else if (move === 'flash') {
+      b.wind--; b.heat++; b.trust++; motion = 'strike';
+      text = 'Wrist, escape, quick clothesline. You get them looking without putting either of you through the boards.';
+    } else {
+      b.wind += 2;
+      if (b.heat >= 3) {
+        b.heat++;
+        text = 'You leave one knee down until the clapping becomes a rhythm. By the time you stand, they’re with you.';
+      } else {
+        b.heat--;
+        text = 'You get your breath. A few people clap once, then somebody starts talking about where they’re parking.';
+      }
+    }
+  } else if (b.phase === 4) {
+    if (move === 'go-home') {
+      b.wind++; b.heat--;
+      text = 'You wave the ref across and take a breath while he passes the message. A few people sit back down.';
+    } else if (b.wind >= (move === 'give-two' ? 2 : 3) && b.trust > 0) {
+      b.wind -= move === 'give-two' ? 2 : 3;
+      b.heat += move === 'give-two' ? 2 : 3;
+      if (move === 'give-two') {
+        b.trust++;
+        b.gaveNearFall = true;
+        motion = 'near-you';
+        text = 'He hooks the leg. You wait until the second count has landed before you turn a shoulder. Someone at the front swears the ref was slow.';
+      } else {
+        motion = 'near-opp';
+        text = 'You fold him up. The third slap gets halfway down before his shoulder comes up. Two people have already started shouting that you won.';
+      }
+    } else {
+      b.wind--; b.wear += 2; b.trust--; motion = 'bump';
+      text = 'The cover comes a beat early. You knock knees trying to get into place and the ref tells both of you to take it home.';
+    }
+  } else if (b.format === 'timed') {
+    const triedPin = move === 'last-pin';
+    const won = triedPin && surprisePinLands(b);
+    const safe = !triedPin && (!b.wind || !b.trust);
+    const rep = triedPin ? surprisePinRep(won) : safe ? 1 : 3;
+    if (triedPin) b.wear += won ? 1 : 2;
+    if (!triedPin && !safe) {
+      if (b.wind === 1) b.wear++;
+      b.wind--;
+    }
+    if (b.production === 'curfew' && !triedPin) b.delivered = true;
+    motion = won ? 'pin-win' : 'lock';
+    text = won ? 'The ref’s hand hits three just before the bell. Your opponent looks straight at the booker. That wasn’t the call.' :
+      triedPin ? 'The bell interrupts the count. He rolls out and asks why you tried to change the finish.' :
+      safe ? 'You get a clean break. The bell goes while you’re both upright and the ref calls it a draw.' :
+      'You both scramble for a cover. The bell cuts it off before either of you can get three. The front row wants another minute.';
+    result = { won, draw:!won, rep, changedFinish:triedPin };
+  } else {
+    let fumbled = false, won = b.finish === 'win', rep = 3;
+    if (move === 'steal') {
+      won = surprisePinLands(b);
+      rep = surprisePinRep(won);
+      b.wear += won ? 1 : 3;
+      text = won
+        ? 'You catch both shoulders and get three. The crowd bites. Your opponent is already through the curtain telling the promoter you changed the finish.'
+        : nearRopes(b) ? 'He gets a boot on the rope. He knows what you tried, so he pulls you to the middle and takes the fall himself.'
+        : 'He feels you change the grip, kicks out and stacks you hard. You hear three while you’re still trying to breathe.';
+      b.position = 'centre';
+    } else if (!bookedFinishReady(b)) {
+      fumbled = true; won = false; rep = -1; b.wear += 2;
+      text = 'You’re half a beat out of sync. He waves off the planned spot, puts you on your back and gets the count. It looks a lot less graceful from the front row.';
+    } else {
+      text = won
+        ? 'You take the last exchange at the pace you agreed. He leaves you room to hook the leg. One. Two. Three.'
+        : 'You feed the last exchange the way you called it backstage. He hits the finish, hooks the leg and you stay down for three.';
+    }
+    motion = won ? 'pin-win' : 'pin-loss';
+    result = { won, rep, fumbled };
+    if (b.format === 'sprint' && b.production === 'curfew' && move !== 'steal') b.delivered = true;
+  }
+  if (b.prep?.rested && b.wear > wearBefore) {
+    b.prep.rested = false;
+    b.wear--;
+    text += ' The rest paid off. You shake it off without carrying the whole knock into tomorrow.';
+  }
+  b.heat = boutLimit(b.heat, 6);
+  b.wind = boutLimit(b.wind, 6);
+  b.trust = boutLimit(b.trust, 4);
+  if (move === 'slam' && motion === 'bump' && b.wear > wearBefore) b.impactSite = 'shoulder';
+  if (!b.tag && !b.drill && !holdPhase && b.phase !== 3 && !(b.format === 'sprint' && b.phase === 1)) {
+    if (move === 'frame' || move === 'frame-open') b.position = 'ropes';
+    else if (move === 'rush' || (b.phase === 1 && motion === 'bump')) b.position = 'corner';
+    else if (['lock','trained','flash','ropes','cutoff'].includes(move) || motion === 'slam') b.position = 'centre';
+  }
+  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, move, holdPhase };
+  if (result && move === 'steal') b.last.result.changedFinish = true;
+  return true;
+}
+
+function tagCue(b) {
+  const t = b.tag, you = t.legal === 'you';
+  if (b.phase === 0) return 'The ref asks who’s starting. Johnny’s got one boot through the ropes and is waiting for your call.';
+  if (b.phase === 1) return (you ? 'They’ve cut you off.' : 'They’ve cut Johnny off.') +
+    (t.lane ? ' The ref is facing your corner. A tag now would count.' : ' Their spare man has the ref arguing on the far side. A hand slap won’t count if the ref can’t see it.');
+  if (b.phase === 2) return (t.lane ? 'The ref is watching your corner. '
+    : 'The ref is looking across the ring. ') + (you ? 'Johnny motions to come in without waiting for the tag.'
+    : 'Johnny signals for you to step in and distract the ref.') +
+    (t.previousShortcut === 'used' ? ' He’s assuming you’ll go along with it again.' : ' The front row is already on your side.');
+  const tired = (you ? b.wind : t.wind) < 2;
+  return (you ? 'You’re legal.' : 'Johnny’s legal.') + (tired ? ' The one in the ring is running on empty.' : '') +
+    (b.finish === 'win' ? ' The ref gives the signal for your team to go over.' : ' The ref gives the signal for your team to take the fall.');
+}
+
+function tagOptions(b) {
+  const you = b.tag.legal === 'you';
+  if (b.phase === 0) return [
+    ['pair-start', 'Start yourself and set up a quick tag'],
+    ['pair-johnny', 'Let Johnny start while you watch their corner'],
+    ['pair-rush', 'Start fast and get the front row onside']
+  ];
+  if (b.phase === 1) return [
+    ['pair-reach', you ? 'Reach for Johnny now' : 'Offer Johnny the tag now'],
+    ['pair-ref', 'Get the ref watching your corner'],
+    ['pair-wait', 'Let the legal wrestler sell a little longer']
+  ];
+  if (b.phase === 2) return [
+    ['pair-hot', you ? 'Make the hot tag to Johnny' : 'Take the hot tag from Johnny'],
+    ['pair-double', 'Call the double-team before the ref counts'],
+    ['pair-stop-shortcut', 'Wave Johnny off and show the ref a clean tag'],
+    ['pair-use-shortcut', 'Go along with Johnny’s shortcut'],
+    ['pair-stay', 'Keep the legal wrestler in']
+  ];
+  return [
+    ['pair-finish', 'Work the booked finish with the legal wrestler'],
+    ['extra-finish', 'Add a double-team before the booked pin'],
+    ['refuse-finish', 'Walk out and take a team count-out'],
+    ...(!you && b.heat >= 4 && surprisePinChance(b) ? [['pair-blind', 'Blind-tag yourself into the finish']] : [])
+  ];
+}
+
+function workTag(b, move) {
+  const t = b.tag, you = t.legal === 'you';
+  const spend = amount => {
+    if (you) {
+      b.wind = boutLimit(b.wind - amount, 6);
+      if (amount >= 2) b.wear++;
+    } else t.wind = boutLimit(t.wind - amount, 6);
+  };
+  const tag = () => { t.legal = you ? 'johnny' : 'you'; t.lane = false; };
+  let text, motion = 'lock', result = null;
+  switch (move) {
+    case 'pair-start':
+      b.heat++; t.sync++; t.lane = true;
+      text = 'You start with a short exchange and steer back to your corner. The ref knows which hand to look for.';
+      break;
+    case 'pair-johnny':
+      t.legal = 'johnny'; t.wind--; b.heat += 2;
+      text = 'Johnny gets the first cheer. From the apron you see their spare man checking where the ref is standing.';
+      break;
+    case 'pair-rush':
+      spend(2); b.heat += 3;
+      text = 'You jump into a fast opening. The crowd comes with you. By the time you look back, the other team is between you and the corner.';
+      break;
+    case 'pair-reach':
+      if (t.lane) {
+        tag(); t.sync++; b.heat++; motion = 'tag';
+        text = 'The ref points at the tag. The fresh wrestler gets through the ropes before the other side can close the gap.';
+      } else {
+        spend(2); t.sync--; motion = you ? 'bump' : 'lock';
+        text = 'Your hands touch. The ref missed it and sends the fresh wrestler back out. The other team goes straight back to work.';
+      }
+      break;
+    case 'pair-ref':
+      t.lane = true; t.sync++;
+      text = 'You call the ref by name and point to your corner. The next time your hands touch, he’ll be looking straight at it.';
+      break;
+    case 'pair-wait':
+      spend(2); b.heat += 2; t.lane = true;
+      text = 'You let the isolation breathe. By the time the corner opens up, the whole room wants the tag. The one in the ring has paid for it.';
+      break;
+    case 'pair-hot':
+      if (!t.lane) {
+        spend(1);
+        text = 'You take an extra exchange to draw the ref around. He sees the tag, but the long wait takes the edge off the cheer.';
+        b.heat++;
+      } else {
+        b.heat += 2;
+        text = 'The ref sees the hand slap. The fresh wrestler gets in and the front row comes straight out of its seats.';
+      }
+      tag(); t.sync++; motion = 'tag';
+      break;
+    case 'pair-stop-shortcut':
+      if (!t.lane) spend(1);
+      tag(); t.sync++; b.heat++; motion = 'tag'; t.shortcut = 'stopped';
+      text = 'You hold up an open hand so everybody sees Johnny wait. You make the legal tag and the front row cheers it. He wipes his boots on the apron a little harder than he needs to.';
+      break;
+    case 'pair-use-shortcut':
+      if (t.lane) {
+        t.shortcut = 'caught'; b.heat--; t.sync--;
+        text = 'The ref has a clear view. He sends the extra wrestler out and warns you both. A bloke who was cheering Johnny is telling him to give it a rest.';
+      } else {
+        t.shortcut = 'used'; b.heat += 2; t.sync--;
+        text = 'The ref misses the shortcut. Johnny gets away with it and the front row laughs with him. When you try to call the next exchange he signals for the same thing again.';
+      }
+      break;
+    case 'pair-double':
+      if (t.sync >= 3 && (you ? b.wind : t.wind) >= 2) {
+        spend(2); b.heat += 3; motion = 'strike';
+        text = 'You get the double-team in and clear the ring on the ref’s count. He points at the same legal wrestler.';
+      } else {
+        spend(1); t.sync--;
+        text = 'You both wait for the other to go first. The ref’s count eats the opening and sends the spare man back to the apron.';
+      }
+      break;
+    case 'pair-stay':
+      if (you) b.wind++;
+      else t.wind++;
+      t.sync++;
+      text = 'You call off the change, get one clean break and use it to get your breath back. The ref knows exactly who’s legal.';
+      break;
+    default: {
+      const bookedWin = b.finish === 'win', blind = move === 'pair-blind';
+      let fumbled = false;
+      let won = bookedWin;
+      let rep = 3;
+      if (blind) {
+        won = surprisePinLands(b);
+        if (t.lane) tag();
+        t.sync -= 2;
+        rep = surprisePinRep(won);
+        text = won ? 'The ref saw your blind tag. You take the three yourself. Johnny’s already waiting at the curtain.' :
+          'The other team takes the fall while you’re trying to take over. Johnny asks why you changed the call.';
+      } else if (!bookedFinishReady(b)) {
+        fumbled = true; won = false; rep = -1; t.sync--;
+        text = 'The legal wrestler is a beat late to the agreed spot. The other team calls a simple finish and takes the fall.';
+      } else {
+        t.sync++;
+        text = won ? (you ? 'You hold the cover through three. Johnny is already halfway through the ropes to raise your hand.' :
+          'Johnny gets three while you keep his partner from breaking the count.') :
+          (you ? 'You take the fall where the ref can see it. Johnny is there as soon as the three goes down.' :
+          'Johnny takes the fall. You’re there to help him through the ropes before the announcer has read the result.');
+      }
+      motion = won ? 'pin-win' : 'pin-loss';
+      result = { won, rep, changedFinish:blind, fumbled };
+    }
+  }
+  t.wind = boutLimit(t.wind, 6);
+  t.sync = boutLimit(t.sync, 4);
+  return {text, motion, result};
+}
