@@ -20,6 +20,17 @@ const BOUT_CALLERS = {
 
 const BOUT_PHASES = ['Opening lockup', 'Under pressure', 'The comeback', 'The finish', 'One more near fall'];
 const TAG_PHASES = ['First man in', 'Cut off from the corner', 'The hot tag', 'The finish'];
+const INTERRUPTION_CALLS = {
+  'call-owner': { trust:1, wind:1, text:'You call to the owners. One finally comes over with the leash. Your partner gets up when you nod. At least neither of you had to guess when the match had stopped.' },
+  'reset-dog': { trust:2, text:'You help your partner to the corner. One of the trainees holds the ropes while the owner calls the dog down. Your partner asks you where you want to start again.' },
+  'work-dog': { trust:-1, wear:1, wind:-1, text:'You try to pick the match back up and have to pull out of the exchange when the dog comes back. Your partner tells you to wait for the owner. The owners are still laughing.' },
+  'check-watcher': { trust:1, wind:1, heat:-1, text:'You stop and check that he’s all right. He gets back to his chair. The trainer still tells you to watch the ropes, even after the bloke says he moved while you were running.' },
+  'ask-ref': { trust:1, text:'You send the trainee counting the falls over to check on him. He waves that he’s fine. You and your partner agree to stay off the ropes. The trainer says you should’ve seen him.' },
+  'keep-watcher': { trust:-1, wear:1, text:'You try to carry on while the trainer gets him a chair. Your partner misses your call because he’s still checking whether the bloke got up. The trainer blames you anyway.' },
+  'hold-steward': { trust:2, wind:1, heat:-1, text:'You and your opponent back off together. The steward gets the visitor down and moves the barrier back into place. A few people drift away. Your opponent gives you a nod before the referee restarts.' },
+  'signal-steward': { trust:1, text:'The ref gets between the ring and the apron while you both move away. The steward takes over. You’ve still got time to give Marlowe the shot he wanted.' },
+  'play-intrusion': { heat:1, trust:-1, wind:-1, text:'You play to the row that’s laughing. The steward gets the bloke down, but your opponent asks why you gave him a bigger audience. It takes a beat to get your match back.' }
+};
 const BOUT_FORMATS = {
   sprint: { label:'Short slot', call:'There’s time for an opening and a finish. Whatever you want the crowd to remember needs to happen straight away.' },
   feature: { label:'Featured bout', call:'The booker has left room for a near fall before the finish. You can use the time or bring it home if either of you is spent.' },
@@ -29,7 +40,7 @@ const BOUT_FORMATS = {
 const boutLimit = (n, max) => Math.max(0, Math.min(n, max));
 
 function nextBoutPhase(b) {
-  if ((b.drill && !b.tutorial) || b.format === 'sprint' || b.phase === 4) return 3;
+  if ((b.drill && !b.tutorial && b.interruptions !== 'shed') || b.format === 'sprint' || b.phase === 4) return 3;
   if (b.format === 'feature' && b.phase === 2 && b.last?.move !== 'wrap') return 4;
   return b.phase + 1;
 }
@@ -81,6 +92,15 @@ function prepareBout(b, approach) {
 
 function boutCue(b) {
   if (b.tag) return tagCue(b);
+  if (b.interruptions === 'shed') {
+    if (b.phase === 0) return 'The air in the shed hasn’t moved since warm-up. Your partner wipes his face and tells you he’s ready. The owners watch from the corner.';
+    if (b.phase === 1) return 'Their dog hops in while your partner’s still selling on the mat and tries to mount him. He puts a hand up. The owners are laughing too hard to call the dog out.';
+    if (b.phase === 2) return 'Someone watching steps away from the turnbuckle to lean on the ropes. You’re already running them when the rope snaps back and knocks him off his feet. The trainer yells at you to look where you’re going.';
+    return 'The spectator’s back on a chair and the dog is out behind the roller door. Your partner asks if you can go straight to the pin.';
+  }
+  if (b.interruptions === 'public' && b.phase === 1) {
+    return 'A bloke with a plastic cup pushes past the barrier and gets one leg onto the apron. The event steward is still making their way through the crowd. Marlowe’s camera is pointed straight at you.';
+  }
   if (b.phase === 0 && b.production === 'local') return 'The room knows him from his Saturday job. His corner is already heckling you. You can give them somebody to boo.';
   if (b.phase === 0 && b.format === 'sprint' && b.production === 'camera') return 'The camera is on the lit corner and the ref wants the finish after one exchange. The operator points at the mark he wants you to hit.';
   if (b.phase === 0 && b.format === 'sprint') return 'The ref taps his wrist before the bell. You have room for one opening exchange before he’ll ask for the finish.';
@@ -124,6 +144,21 @@ function boutOptions(b) {
 
 function baseBoutOptions(b) {
   if (b.tag) return tagOptions(b);
+  if (b.interruptions === 'shed' && b.phase === 1) return [
+    ['call-owner', 'Ask the owners to call the dog out'],
+    ['reset-dog', 'Help your partner up and wait in the corner'],
+    ['work-dog', 'Keep going and hope it gets bored']
+  ];
+  if (b.interruptions === 'shed' && b.phase === 2) return [
+    ['check-watcher', 'Stop and check the person who fell'],
+    ['ask-ref', 'Have the ref check them and reset together'],
+    ['keep-watcher', 'Keep working while the trainer deals with it']
+  ];
+  if (b.interruptions === 'public' && b.phase === 1) return [
+    ['hold-steward', 'Hold the match until the steward clears the apron'],
+    ['signal-steward', 'Signal the ref and move away from the apron'],
+    ['play-intrusion', 'Play to the crowd while the steward catches up']
+  ];
   if (b.phase === 0) return [
     ['lock', 'Lock up and work the hold'],
     ['rush', 'Go straight to the dropkick'],
@@ -212,6 +247,14 @@ function wrestleBeat(b, move) {
           ? 'You pick out the loudest kid and get him chanting. The people behind him stop walking.'
           : 'You cup an ear. A bloke near the door takes the opportunity to order another sausage.';
     }
+  } else if (b.interruptions && Object.hasOwn(INTERRUPTION_CALLS, move)) {
+    const call = INTERRUPTION_CALLS[move];
+    b.heat += call.heat || 0;
+    b.wind += call.wind || 0;
+    b.trust += call.trust || 0;
+    b.wear += call.wear || 0;
+    text = call.text;
+    motion = call.wear ? 'bump' : 'lock';
   } else if (b.phase === 1 && b.botchedSpot) {
     b.spotResponse = move;
     if (move === 'retry-spot') {
