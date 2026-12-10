@@ -3664,6 +3664,7 @@ function promoterPay(v, vague, approach, terms = {}) {
 
 /* ---------- Monthly booking board ---------- */
 const STANDBY_SHIFT_PAY = 55;
+const CIRCUIT_STANDBY_TEXT = `Bring gear and help with the ring. You’ll only wrestle if a spot opens. You’d give up a $${STANDBY_SHIFT_PAY} Saturday shift.`;
 const CIRCUIT_TRAINEES = {
   'Nate Vale':{venue:'backyard', ask:'Stay with Nate and help him set the ring down safely',
     reply:'Nate’s got one end of the boards and nobody on the other. You take the other end and show him how to keep his fingers clear. By the time you’re done the car park is nearly empty.',
@@ -3792,7 +3793,7 @@ function genOffers(stage, introductions = []){
   }
   const offers = chosen.map(({v, reply, held, circuitCard, clipCard, rematch, standby, traineeLead}, i) => ({
     id:'o' + i, v, w:i < 4 ? weeks[i] : ri(0,3), ...offerLabel(v),
-    flav:standby ? `Bring gear and help with the ring. You’ll only wrestle if a spot opens. You’d give up a $${STANDBY_SHIFT_PAY} Saturday shift.` :
+    flav:standby ? CIRCUIT_STANDBY_TEXT :
       traineeLead ? `${traineeLead} put your name in for a short opener after someone pulled out.` :
       rematch ? REMATCH_PLANS[rematch.plan].offer + ' ' + rematch.opp + ' is across from you again.' :
       clipCard ? 'Featured singles bout. The surprise pin clip sold the booker on giving you a longer slot.' :
@@ -3807,8 +3808,21 @@ function genOffers(stage, introductions = []){
   }
   return { offers:offers.sort((a,b) => a.w - b.w), notices };
 }
+
+function addStandbyToSavedBoard(mo) {
+  if (!s.circuit || s.circuit.standbyOffered || s.monthN >= CIRCUIT_MONTHS) return;
+  const taken = new Set(mo.offers.filter(o => mo.picked.includes(o.id)).map(o => o.w));
+  const open = [0,1,2,3].filter(w => !taken.has(w));
+  const week = open.find(w => !mo.offers.some(o => o.w === w)) ?? open[0];
+  if (week == null) return;
+  mo.offers.push({id:'redgum-standby', v:'bcw', w:week, name:'Redgum standby', vague:false, flav:CIRCUIT_STANDBY_TEXT, standby:true});
+  mo.offers.sort((a,b) => a.w - b.w);
+  s.circuit.standbyOffered = true;
+}
+
 function renderBoard(){
   const mo = s.mo;
+  addStandbyToSavedBoard(mo);
   if (!$('play').classList.contains('active')) showScreen('play');
   hideRight(); setLeft('n'); setBg('home');
   $('loc').textContent = 'The Month Ahead'; $('place').textContent = 'Month ' + NUMW[(mo.n - 1) % 12];
@@ -5488,7 +5502,9 @@ function toggleMute(){
 
 /* ---------- Local save (versioned; anything odd falls back to a new game) ---------- */
 const SAVE_KEY = 'indieheat.save', CIRCUIT_SAVE_KEY = 'indieheat.circuit.save', SAVE_V = 3;
+const LEGACY_MAIN_SAVE_KEY = 'indieheat.save.main-v4';
 let saveProblem = false;
+let legacyMainSave = false;
 function saveKey(state = s){ return state.circuit ? CIRCUIT_SAVE_KEY : SAVE_KEY; }
 function save(){
   try { if (s.scene >= story.length) return; localStorage.setItem(saveKey(), JSON.stringify({ v:SAVE_V, at:Date.now(), s })); } catch (e) {}
@@ -5690,6 +5706,15 @@ function loadSave(key = SAVE_KEY){
   let raw = null;
   try { raw = localStorage.getItem(key); } catch (e) { return null; }
   if (!raw) return null;
+  if (key === SAVE_KEY) {
+    let version;
+    try { version = JSON.parse(raw)?.v; } catch (e) {}
+    if (version === 4) {
+      legacyMainSave = true;
+      try { localStorage.setItem(LEGACY_MAIN_SAVE_KEY, raw); clearSave(SAVE_KEY); } catch (e) {}
+      return null;
+    }
+  }
   try {
     const state = parseSave(raw).s;
     if (saveKey(state) !== key) throw new Error('wrong save mode');
@@ -5712,6 +5737,7 @@ function initTitle(){
   $('startBtn').textContent = d ? 'New Game' : 'Start Career';
   $('startBtn').classList.toggle('ghostbtn', !!d);
   if (d) { const st = Math.max(0, d.stageSeen); note.hidden = false; note.textContent = `Saved career: ${d.name} · Chapter ${st + 1} · ${STAGES[st].name}`; }
+  else if (legacyMainSave) { note.hidden = false; note.textContent = 'A career from the older game was kept on this device. This version needs a new career.'; }
   else if (saveProblem) { note.hidden = false; note.textContent = 'The old save couldn’t be read, so this is a fresh start.'; }
   else note.hidden = true;
 }
