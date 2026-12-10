@@ -750,6 +750,14 @@
   .depth-only { display: none; }
   .bout-art[data-shot="depth"] .depth-only { display: inline; }
   .bout-art[data-shot="depth"] .wide-only { display: none; }
+  #boutBushido image { display: none; }
+  .bout-art[data-bushido-pose="stance"] #bushidoStance,
+  .bout-art[data-bushido-pose="reach"] #bushidoReach,
+  .bout-art[data-bushido-pose="guard"] #bushidoGuard { display: inline; }
+  .bout-art[data-bushido-pose] #boutYou,
+  .bout-art[data-bushido-pose] .bushido-shadow { display: none; }
+  .bout-art[data-bushido-pose="reach"] #boutBushido { animation: bushido-reach .45s ease-out; }
+  @keyframes bushido-reach { 55% { transform: translateX(24px); } }
   .bout-art[data-shot="depth"] .arena-ropes .rope-front,
   .bout-art[data-shot="depth"] .arena-ropes .rope-glint { opacity: .18; }
   .bout-art[data-shot="depth"] .arena-ropes .rope-low { opacity: .42; }
@@ -1234,7 +1242,7 @@
                 <ellipse class="ring-wrestler-shadow wide-only" cx="174" cy="116" rx="33" ry="5"/>
                 <ellipse class="ring-wrestler-shadow wide-only" cx="324" cy="116" rx="33" ry="5"/>
                 <path class="depth-only" d="m184 69-53 50m190-50 35 50M76 85h348" fill="none" stroke="#fff0cc" stroke-width=".55" opacity=".35"/>
-                <ellipse class="depth-only ring-wrestler-shadow" cx="169" cy="122" rx="46" ry="6"/>
+                <ellipse class="depth-only ring-wrestler-shadow bushido-shadow" cx="169" cy="122" rx="46" ry="6"/>
                 <ellipse class="depth-only ring-wrestler-shadow" cx="312" cy="93" rx="27" ry="4"/>
                 <g class="arena-ref" transform="translate(246 60)">
                   <ellipse cx="0" cy="0" rx="3.7" ry="4.5" fill="#b59b83"/>
@@ -1269,6 +1277,11 @@
                   <path d="M-16-6-5-10 7-4 4 2-14 1z" fill="#b38368"/>
                   <path d="M5-1 15-9 26-5m-21 4 13 3 12-5m-42-5 6-6 6 3" stroke="#ca9d83" stroke-width="3" fill="none"/>
                 </g>
+              </g>
+              <g id="boutBushido" pointer-events="none">
+                <image id="bushidoStance" x="137" y="15" width="67" height="135" preserveAspectRatio="xMidYMax meet"/>
+                <image id="bushidoReach" x="119" y="26" width="104" height="124" preserveAspectRatio="xMidYMax meet"/>
+                <image id="bushidoGuard" x="126" y="8" width="91" height="142" preserveAspectRatio="xMidYMax meet"/>
               </g>
               </svg>
               <div class="pin-count" id="pinCount" aria-hidden="true" hidden><span>1</span><span>2</span><span>3</span></div>
@@ -4688,13 +4701,27 @@ function ringsideReaction(b) {
 let keepWideView = false;
 try { keepWideView = localStorage.getItem('indieheat.wideCamera') === '1'; } catch {}
 
+const bushidoMatchArt = { stance: $('bushidoStance'), reach: $('bushidoReach'), guard: $('bushidoGuard') };
+for (const [pose, art] of Object.entries(bushidoMatchArt)) {
+  art.addEventListener('load', () => {
+    art.dataset.ready = 'true';
+    if ($('boutArt').dataset.bushidoGear === 'true') updateBoutCamera();
+  });
+  art.setAttribute('href', artworkURL('assets/bushido/match/' + pose + '.png'));
+}
+
 function updateBoutCamera() {
   const art = $('boutArt');
   const motion = art.dataset.motion || '';
+  const bushidoGear = art.dataset.bushidoGear === 'true';
   const wide = keepWideView || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
-    || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
+    || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion)
+    || (bushidoGear && ['bump', 'slam'].includes(motion));
   art.dataset.shot = wide ? 'wide' : 'depth';
   art.setAttribute('viewBox', wide ? '0 0 500 150' : '50 0 400 150');
+  const pose = ['lock', 'strike'].includes(motion) ? 'reach' : art.dataset.exchange === 'pressure' ? 'guard' : 'stance';
+  if (!wide && bushidoGear && bushidoMatchArt[pose].dataset.ready === 'true') art.dataset.bushidoPose = pose;
+  else delete art.dataset.bushidoPose;
   $('boutCamera').setAttribute('aria-pressed', String(keepWideView));
 }
 
@@ -4809,6 +4836,7 @@ function renderBout(it, animate = false) {
   delete ringFrame.dataset.impact;
   art.dataset.legal = b.tag?.legal || '';
   art.dataset.turn = String(turn);
+  art.dataset.bushidoGear = String(!b.drill);
   art.dataset.exchange = ['opening','pressure','comeback','finish','near-fall'][b.phase];
   $('boutYou').classList.toggle('bout-player', !johnny);
   $('boutJohnny').classList.toggle('bout-player', johnny);
