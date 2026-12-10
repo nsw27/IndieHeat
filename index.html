@@ -582,6 +582,8 @@
   .arena-fan:nth-child(4n+3) { color: color-mix(in srgb, var(--audience) 62%, #79668d); }
   .arena-back-row { opacity: .47; }
   .arena-fan-arm { stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; opacity: .06; transition: opacity .24s; }
+  .arena-headband { display:none; stroke:#ff9589; stroke-width:1.5; stroke-linecap:round; }
+  .bout-art[data-headbands="true"] .arena-headband { display:block; }
   .bout-art[data-momentum="loud"] .arena-fan-arm,
   .bout-art[data-momentum="roaring"] .arena-fan-arm { opacity: .86; }
   .bout-art[data-momentum="quiet"] .arena-front-row .arena-fan:nth-child(4n+2) { opacity: .42; }
@@ -2182,6 +2184,29 @@ const story = [
         res:"You get a date and a finish before anyone else sees a poster. A trainee asks if you’ll still put a word in. You tell him he’ll have to speak to the booker himself and hear how that sounds." },
       { t:"Keep your name off their list.", f:'circuitOut', e:{rp:-1,ow:3},
         res:"The weekday messages stop. Two wrestlers who also stayed clear ask if you’ll work a completely different room with them. They’re still asking when the regulars move to the next promotion." }
+    ]},
+    { who:'narr', txt:"At the end of the night a bloke at the rail asks if that last hit really hurt. His daughter is waiting for your answer. He’s been coming long enough to know when to duck the ropes for a photo. You know what he’s asking." },
+    { who:'you', choice:true, label:"Still at ringside", prompt:"The two of them are standing there with a programme for you to sign. What do you tell them?", options:[
+      { t:"Give your opponent credit for making it hard.", e:{ca:2}, lines:[
+        { who:'you', mood:'d', txt:"He hits hard. You saw me try to get back to my feet. I thought I had him before that, but he got back up every time." },
+        { who:'narr', txt:"The girl says she thought you were done when he caught you. You ask her when she thought you might get back up. She shows you the exact spot on the mat." }
+      ], res:"You sign the programme and leave them talking about the match." },
+      { t:"Tell them what you’ll try if you get another shot.", e:{ca:1}, f:'promoNext_bcw', lines:[
+        { who:'you', mood:'n', txt:"I gave him too much room. If he gives me another shot, I’m staying in close. Keep an eye out for it." },
+        { who:'narr', txt:"The dad asks when you’re both on again. His daughter wants to know if they can sit in the same seats." }
+      ], res:"Someone at the rail is already asking for another match." }
+    ]},
+    { who:'narr', txt:"The dad asks if you have a shirt in her size. You point at the merch table without thinking. Three of the regulars have their faces on shirts there. You’ve never put yours on anything. You know what those same blokes will say if you do." },
+    { who:'you', choice:true, label:"A first shirt run", prompt:"A local printer can do a small batch for sixty dollars. You’ve still got petrol to pay for. Do you put a few shirts on the table?", options:[
+      { t:"Put $60 into a small batch.", if:s=>s.mon>=60, f:'merchPrinted', e:{mon:-60}, res:"You order a small run in the sizes people actually asked for. When the artwork comes through, you nearly message the printer to take your name off it." },
+      { t:"Hold off on shirts for now.", e:{}, res:"You tell her you haven’t got any yet. She asks if the table takes orders. You hadn’t even got as far as thinking about that." }
+    ]},
+    { who:'you', choice:true, label:"Your headband", prompt:"Two more kids come over. They want headbands like yours. There’s a worn red shirt at the bottom of your gear bag, and the pack-down crew has scissors.", options:[
+      { t:"Cut the spare shirt into headbands for them.", f:'fanHeadbands', e:{ca:1}, lines:[
+        { who:'narr', txt:"The first strip comes out wide enough for a scarf. You get the next one right. One kid asks if his little brother can have one even though he’s too small to come tonight." },
+        { who:'you', mood:'h', txt:"Course he can. Here, this one’s got the good knot." }
+      ], res:"They walk out with the strips around their foreheads. One of them keeps turning around to make sure you can see it." },
+      { t:"Show them how you tie yours.", e:{}, res:"You undo the knot and do it slowly. One of the parents films your hands so they can have a go at home." }
     ]}
   ]},
   { stage:5, loc:'The Kitchen', place:'Redgum · Show night', bg:'kitchen', steps:[
@@ -2197,7 +2222,11 @@ const story = [
       { t:"Get someone else to cover if you can.", e:{rp:0},
         res:"You try. It mostly sticks. You do less of it. Doesn’t change the poster." }
     ]},
-    { who:'narr', post:{ venue:'bcw', win:'rand' } }
+    { if:s=>!s.f.merchPrinted && !s.f.fanHeadbands, who:'narr', post:{ venue:'bcw', win:'rand' } },
+    { if:s=>s.f.merchPrinted, who:'narr', txt:"When you come out from the kitchen, you spot your shirt on people you didn’t sell it to yourself. The door volunteer held the money for you. It’s thirty dollars. Half the printing bill." },
+    { if:s=>s.f.merchPrinted, who:'heavy', nm:'Rocco Steel', mood:'a', txt:"Got your own shirts now, have you? You’ve been on the poster once. Here, take one of mine out to the table on your way past." },
+    { if:s=>s.f.fanHeadbands, who:'narr', txt:"You look out when your music starts. Three kids in the front row are wearing strips from your old shirt, all tied wrong. They’re waving for you to see. For a minute you forget you were just out the back washing sausage trays." },
+    { if:s=>s.f.merchPrinted || s.f.fanHeadbands, who:'narr', bout:'redgumFans' }
   ]},
 
   /* ---------------- 7. TERNHAVEN ---------------- */
@@ -2994,6 +3023,17 @@ function show(){
       const match = makeBout({opp:'Redgum Trainee', caller:'veteran', drill:true, finish:'loss', ctx});
       Object.assign(match.b, {phase:0, interruptions:'shed', wind:s.f.shedDidExtra ? 2 : 4});
       s.q = [match];
+      s.qi = 0;
+      return renderQ();
+    }
+    if (st.bout === 'redgumFans') {
+      const shirts = !!s.f.merchPrinted, headbands = !!s.f.fanHeadbands;
+      const ctx = {loc:sc.loc, place:'Redgum · At the bell', bg:'shed'};
+      const match = makeBout({opp:shirts ? 'Rocco Steel' : 'Lucky Lachlan', caller:shirts ? 'bully' : 'showboat', finish:'loss', venue:'bcw', ctx});
+      Object.assign(match.b, {heat:Number(shirts) + Number(headbands) + Number(!!s.f.promoNext_bcw), trust:shirts ? 1 : 2,
+        headbands, storySpot:shirts ? 'merch' : undefined, format:'feature', production:'local', ring:'tight'});
+      delete s.f.promoNext_bcw;
+      s.q = shirts ? [R({speaker:'Merch table', head:'The first shirts', txt:'Thirty back from the first batch. You’re still down thirty on the printing bill.', e:{mon:30, ca:2}, ctx}), match] : [match];
       s.qi = 0;
       return renderQ();
     }
@@ -4221,7 +4261,9 @@ function buildRingCrowd() {
       const x = i * (510 / count) - 7 + random() * 8;
       const height = width * (.97 + random() * .42), top = y + random() * 9;
       const arm = i % 3 === 1 ? `<path class="arena-fan-arm" d="M${x+3} ${top+height*.77}l-5-7 1-6"/>` : '';
-      return `<g class="arena-fan"><use href="#arenaFan" x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${width}" height="${height.toFixed(1)}"/>${arm}</g>`;
+      const bandY = top + height / 2 - 8 * Math.min(width / 24, height / 29);
+      const band = name === 'front' && [11,12,13].includes(i) ? `<path class="arena-headband" d="M${(x+width/2-3).toFixed(1)} ${bandY.toFixed(1)}h6"/>` : '';
+      return `<g class="arena-fan"><use href="#arenaFan" x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${width}" height="${height.toFixed(1)}"/>${arm}${band}</g>`;
     });
     return `<g class="arena-${name}-row">${fans.join('')}</g>`;
   };
@@ -4479,6 +4521,7 @@ function renderBout(it, animate = false) {
   if (b.flare) prepLabels.push(INJURIES[b.flare].name + ' flaring up');
   if (b.prep?.rested) prepLabels.push('Fresh legs');
   if (b.prep?.promo) prepLabels.push('Promo brought people in');
+  if (b.headbands) prepLabels.push('Your headbands in the front row');
   const brief = $('boutBrief'), progress = $('briefProgress');
   brief.hidden = !b.production || it.w == null || turn;
   if (!brief.hidden) {
@@ -4496,6 +4539,7 @@ function renderBout(it, animate = false) {
   if (b.tutorial) $('practiceTip').textContent = practiceTip(b);
   $('boutWindTitle').textContent = b.tag ? 'Your stamina' : 'Stamina';
   art.dataset.house = b.interruptions === 'shed' ? 'shed' : b.interruptions === 'public' ? 'yard' : SHOW_CARDS[it.venue]?.theme || 'club';
+  art.dataset.headbands = !!b.headbands;
   art.dataset.caller = b.caller;
   art.dataset.momentum = b.heat >= 6 ? 'roaring' : b.heat >= 4 ? 'loud' : 'quiet';
   art.dataset.interruption = !last && b.interruptions === 'shed' && b.phase === 1 ? 'dog'
@@ -4681,6 +4725,7 @@ function finishBout(it, result) {
   else if (result.changedFinish) text = 'The bell goes. The argument makes it through the curtain before you do.';
   else if (appeal >= 2) text = 'You can still hear the front row from behind the curtain. Someone on the next match leans out to see what happened.';
   else text = 'The ring announcer is already calling the next match by the time you get off the apron.';
+  if (b.headbands) text += ' One of the kids has lost his headband. His sister gives him hers when he starts looking for it under the seats. They both give you a wave. You wave back.';
   if (b.drill && !b.storySpot && b.interruptions !== 'shed') s.f[b.tutorial ? 'firstPracticeReady' : 'calledPracticeReady'] = b.trust >= 3 && b.wear <= 1 && (!b.tutorial || b.heat >= 2);
   if (b.interruptions === 'shed') {
     text = b.trust >= 3
@@ -5173,6 +5218,7 @@ function validBout(it) {
     && (b.position == null || Object.hasOwn(RING_POSITIONS, b.position))
     && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')
+    && (b.headbands == null || typeof b.headbands === 'boolean')
     && (b.scouted == null || typeof b.scouted === 'boolean')
     && (b.storySpot == null || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
     && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production)

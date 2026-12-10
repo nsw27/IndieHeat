@@ -32,6 +32,12 @@ const INTERRUPTION_CALLS = {
   'play-intrusion': { heat:1, trust:-1, wind:-1, text:'You play to the row that’s laughing. The steward gets the bloke down, but your opponent asks why you gave him a bigger audience. It takes a beat to get your match back.' }
 };
 const STORY_EXCHANGES = {
+  merch: { phase:1, cue:'Rocco catches sight of a kid in your shirt and calls for the same chop again. He’s still holding your wrist. The front row can see enough from where they’re sitting.',
+    moves:{
+      'sell-chop':{ label:'Take the chop and show the front row how hard it lands', heat:2, trust:1, wind:-1, wear:1, text:'You take the chop and need a second to stand up straight. The kid in your shirt tells Rocco to give you a chance. Rocco finally gives you the wrist.' },
+      'skin-the-rope':{ label:'Get a rope break and ask him for a hold', trust:2, wind:1, position:'ropes', text:'The ref makes him let go. You ask for a hold where only he can hear. It takes a moment, but he gives you one.' },
+      'rally-shirts':{ label:'Let the fans in your shirts start the comeback', heat:3, trust:-1, wind:-1, motion:'strike', position:'centre', text:'You turn towards the chant and work the comeback while they’re with you. Rocco follows you into the middle. “You’d better be there for my finish,” he says.' }
+    }},
   grudge: { phase:1, cue:'He pulls you down into the same cradle you used on him. The front row starts counting before the ref gets down. You still have to work the rest of the match together.',
     moves:{
       'give-cradle':{ label:'Give him a close two with your old cradle', heat:2, trust:2, wind:-1, motion:'near-you', position:'centre', text:'You wait until the last beat before lifting a shoulder. He checks that you’re all right, then lets the crowd finish counting.' },
