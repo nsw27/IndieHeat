@@ -25,7 +25,7 @@ const BACKSTAGE_ARCS = {
       prompt:'The promoter wants the card to film free clips for the event page. Someone with a clip-on mic offers to feature you if you give them a line about how rough the match was. They keep the raw take.',
       options:[
         { label:'Film the line in exchange for the feature', text:'You hang back after the match to film it. They promise a tag when it goes up.', e:{}, follow:true },
-        { label:'Film a line thanking the crowd instead', text:'They keep that take for the event page. It gets a few shares from people who were there.', e:{rp:1} },
+        { label:'Film a line thanking the crowd instead', text:'They keep that take for the event page. It gets a few shares from people who were there.', e:{ca:1} },
         { label:'Keep the camera out of it', text:'They move on to somebody still in gear. By the time you get to the door, he’s on his third take.', e:{} }
       ]
     },
@@ -35,7 +35,7 @@ const BACKSTAGE_ARCS = {
       options:[
         { label:'Insist they pull the clip tonight', text:'The clip comes down. The wrestler messages “cheers”. The promoter takes your name out of the next feature.', e:{rp:1}, rel:-1 },
         { label:'Put your own correction up', text:'You post what the line was actually about. The wrestler shares it. The booker asks why they had to find out in the comments.', e:{rp:1}, rel:-3, reply:'clip-hold' },
-        { label:'Leave the clip up and keep the feature', text:'The page leaves it up. At the next show, two people check where your phone is before they’ll talk about the match.', e:{rp:-3} }
+        { label:'Leave the clip up and keep the feature', text:'The clip keeps getting shared. At the next show, two wrestlers check where your phone is before they’ll talk about the match.', e:{rp:-3,ca:3} }
       ]
     }
   },

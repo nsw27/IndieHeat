@@ -94,9 +94,8 @@ function surprisePinLands(b) {
   return b.pinRoll < surprisePinChance(b);
 }
 
-function surprisePinRep(b, won) {
-  if (!won) return -3;
-  return b.heat >= 4 ? 3 : -1;
+function surprisePinRep(won) {
+  return won ? -2 : -3;
 }
 
 function nextBoutPhase(b) {
@@ -516,7 +515,7 @@ function wrestleBeat(b, move) {
     const triedPin = move === 'last-pin';
     const won = triedPin && surprisePinLands(b);
     const safe = move === 'safe-bell' || (!triedPin && (!b.wind || !b.trust));
-    const rep = triedPin ? surprisePinRep(b, won) : safe ? 2 : b.heat >= 4 ? 4 : 3;
+    const rep = triedPin ? surprisePinRep(won) : safe ? 1 : 3;
     if (triedPin) b.wear += won ? 1 : 2;
     if (!triedPin && !safe) {
       if (b.wind === 1) b.wear++;
@@ -530,10 +529,10 @@ function wrestleBeat(b, move) {
       'You both scramble for a cover. The bell cuts it off before either of you can get three. The front row wants another minute.';
     result = { won, draw:!won, rep, changedFinish:triedPin };
   } else {
-    let fumbled = false, won = b.finish === 'win', rep = b.heat === 6 ? 4 : b.heat >= 4 ? 3 : b.heat >= 2 ? 2 : 1;
+    let fumbled = false, won = b.finish === 'win', rep = 3;
     if (move === 'steal') {
       won = surprisePinLands(b);
-      rep = surprisePinRep(b, won);
+      rep = surprisePinRep(won);
       b.wear += won ? 1 : 3;
       text = won
         ? 'You catch both shoulders and get three. The crowd bites. Your opponent is already through the curtain telling the promoter you changed the finish.'
@@ -542,7 +541,7 @@ function wrestleBeat(b, move) {
       b.position = 'centre';
     } else if (move === 'safe') {
       if (!b.trust) won = false;
-      rep = Math.min(rep, 2);
+      rep = b.trust ? 1 : 0;
       const reset = nearRopes(b) ? 'You move in far enough to get clear of the ropes. ' : '';
       b.position = 'centre';
       text = reset + (won
@@ -551,10 +550,9 @@ function wrestleBeat(b, move) {
           ? 'You ask for a cradle, but he won’t go down for you. You let him take the fall and get out without another hard landing.'
           : 'You tell him to skip the last sequence and use a cradle. He keeps the booked win. You get out without another hard landing.');
     } else if (!bookedFinishReady(b)) {
-      fumbled = true; won = false; rep = 1; b.wear += 2;
+      fumbled = true; won = false; rep = -1; b.wear += 2;
       text = 'You’re half a beat out of sync. He waves off the planned spot, puts you on your back and gets the count. It looks a lot less graceful from the front row.';
     } else {
-      rep += 1;
       text = won
         ? 'One. Two. Three. You get the cover right in front of the people you brought with you.'
         : 'You give him the three and stay down just long enough. When you look up, the front row’s angry at him. That was the job.';
@@ -706,19 +704,19 @@ function workTag(b, move) {
       const bookedWin = b.finish === 'win', blind = move === 'pair-blind', quick = move === 'pair-simple';
       let fumbled = false;
       let won = bookedWin;
-      let rep = b.heat >= 5 ? 4 : b.heat >= 3 ? 3 : 2;
+      let rep = 3;
       if (blind) {
         won = surprisePinLands(b);
         if (t.lane) tag();
         t.sync -= 2;
-        rep = surprisePinRep(b, won);
+        rep = surprisePinRep(won);
         text = won ? 'The ref saw your blind tag. You take the three yourself. Johnny’s already waiting at the curtain.' :
           'The other team takes the fall while you’re trying to take over. Johnny asks why you changed the call.';
       } else if (quick ? !t.sync : !bookedFinishReady(b)) {
-        fumbled = true; won = false; rep = 1; t.sync--;
+        fumbled = true; won = false; rep = -1; t.sync--;
         text = 'The legal wrestler is a beat late to the agreed spot. The other team calls a simple finish and takes the fall.';
       } else {
-        if (quick) rep = Math.min(rep, 2);
+        if (quick) rep = 1;
         t.sync++;
         text = (quick ? 'You skip the planned sequence and keep the same booked result. ' : '') +
           (won ? (you ? 'You hold the cover through three. Johnny is already halfway through the ropes to raise your hand.' :
