@@ -1882,7 +1882,7 @@ function endingFor(s){
 const $ = id => document.getElementById(id);
 function freshState(){
   return { name:'Bushido', mon:220, tuition:0, bod:75, rp:10, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], stageSeen:-1,
-           known:{}, rel:{}, owed:{}, peers:{}, tagTeam:{sync:2,plan:'none',active:false}, bookingReplies:{}, backstage:{ seen:{}, pending:[] }, q:null, qi:0, qctx:null, res:null, mode:null, mo:null, monthN:0, last:{}, payLog:[] };
+           known:{}, rel:{}, owed:{}, peers:{}, tagTeam:{sync:2,plan:'none',active:false}, bookingReplies:{}, heldDate:null, backstage:{ seen:{}, pending:[] }, q:null, qi:0, qctx:null, res:null, mode:null, mo:null, monthN:0, last:{}, payLog:[] };
 }
 let s = freshState();
 const FAST = /[?&]fast\b/.test(location.search);   // test hook: instant text
@@ -2539,7 +2539,7 @@ function postBeats(v, won, opp, cfg, vague, ctx){
     B.push(Math.random() < 0.5 ? L('narr', fillT(pick('oppW', T.oppWin), c)) : L(cfg.opponentFace || 'opp', pick('oppP', T.oppPromo), 'h', { nm:c.Opp, role:'Tonight’s opponent' }));
     B.push(Math.random() < 0.5 ? L('narr', pick('sell', T.sell), null, { lm:'s' }) : L('narr', pick('storm', T.storm), null, { lm:'a' }));
   }
-  if (cfg.ask) B.push({ t:'pay', v, won, vague });
+  if (cfg.ask) B.push({ t:'pay', v, won, vague, held:cfg.held });
   else {
     B.push(L('narr', fillT(pick('search', T.search), c), null, { lm:'n' }));
     B.push(...promoterPay(v, won, vague, cfg.force));
@@ -2548,10 +2548,10 @@ function postBeats(v, won, opp, cfg, vague, ctx){
   return B;
 }
 
-function promoterPay(v, won, vague, forced, approach) {
+function promoterPay(v, won, vague, forced, approach, agreedPay) {
   const B = [], P = promoterOf(v, vague);
   const pool = o => o[P.who] && Math.random() < 0.6 ? o[P.who] : o.any;
-  const out = forced || rollPay(v, won, approach);
+  const out = agreedPay ? 'env' : forced || rollPay(v, won, approach);
   const oldPay = backPayAtShow(v, out, approach);
   if (approach === 'crew') {
     B.push(R({ speaker:'Pack-down', head:'Last out', txt:'You take the boards down. Once the last chair goes on the trolley, the promoter waves you over.', e:{ bod:-2 }, mood:'tired' }));
@@ -2563,9 +2563,11 @@ function promoterPay(v, won, vague, forced, approach) {
   s.rel[v] = Math.max(-4, (s.rel[v] || 0) + goodwill);
   const pl = txt => L(P.who, txt, 'n', { nm:P.nm, role:P.role });
   if (out === 'env') {
-    const amt = 5 * ri(6, 10);   // $30–50
+    const amt = agreedPay || 5 * ri(6, 10);
     B.push(pl(pick('pEnv', pool(T.env))));
-    B.push(R({ kind:'env', speaker:'Pay', head:'An envelope', txt:fillT(pick('envT', T.envTxt), { amt:'$' + amt }), e:{ mon:amt }, mood:'h', accent:'#5fe08a' }));
+    B.push(R({ kind:'env', speaker:'Pay', head:agreedPay ? 'The agreed envelope' : 'An envelope',
+      txt:agreedPay ? `$${amt}, exactly what the booker agreed to when they held the date for you.` : fillT(pick('envT', T.envTxt), { amt:'$' + amt }),
+      e:{ mon:amt }, mood:'h', accent:'#5fe08a' }));
     B.push(L('you', pick('rEnv', T.rEnv), 'h'));
   } else if (out === 'food') {
     B.push(pl(pick('pFood', pool(T.food))));
@@ -2608,6 +2610,12 @@ function offerLabel(v) {
 function offerFare(o) {
   return Math.max(0, VENUES[o.v].fuel - (BOOKING_REPLIES[o.reply]?.fuelCredit || 0));
 }
+const SHOW_BRIEFS = {
+  curfew:'Finish before curfew', community:'Work a clean match', walkup:'Hold the walk-up crowd',
+  local:'Get the crowd behind their wrestler', camera:'Give the camera its shot'
+};
+function returnPurse(v) { return Math.max(60, Math.ceil((VENUES[v].fuel + 20) / 5) * 5); }
+
 function genOffers(stage){
   const chosen = [], notices = [], pool = [];
   for (const v of Object.keys(SHOW_CARDS)) {
@@ -2615,6 +2623,17 @@ function genOffers(stage){
     if (stage < venue.stages[0]) continue;
     const active = stage <= venue.stages[1] && !(v === 'widebay' && s.f.walked) && !(v === 'av' && s.f.clean);
     const key = s.bookingReplies[v], reply = BOOKING_REPLIES[key];
+    if (s.heldDate === v) {
+      s.heldDate = null;
+      if (active && (!reply || reply.offer)) {
+        delete s.bookingReplies[v];
+        chosen.unshift({v, reply:key, held:true});
+        continue;
+      }
+      notices.push({v, returned:false, reply:key, name:offerLabel(v).name});
+      delete s.bookingReplies[v];
+      continue;
+    }
     if (!reply) {
       if (active && (venue.minRep || 0) <= s.rp + 5) pool.push(v);
       continue;
@@ -2643,8 +2662,8 @@ function genOffers(stage){
     const j = ri(0, i);
     [weeks[i], weeks[j]] = [weeks[j], weeks[i]];
   }
-  const offers = chosen.map(({v, reply}, i) => ({
-    id:'o' + i, v, w:i < 4 ? weeks[i] : ri(0,3), ...offerLabel(v), flav:VENUES[v].flav, reply
+  const offers = chosen.map(({v, reply, held}, i) => ({
+    id:'o' + i, v, w:i < 4 ? weeks[i] : ri(0,3), ...offerLabel(v), flav:VENUES[v].flav, reply, held
   }));
   return { offers:offers.sort((a,b) => a.w - b.w), notices };
 }
@@ -2664,7 +2683,7 @@ function renderBoard(){
     const b = document.createElement('button'); b.className = 'offer'; b.dataset.id = o.id; b.type = 'button';
     b.innerHTML = '<span class="offer-meta"><span class="ow"></span><span class="fare"></span></span><span class="on"></span><span class="of"></span><span class="st"></span>';
     const reply = BOOKING_REPLIES[o.reply], fare = offerFare(o);
-    if (reply) b.classList.add('return-offer');
+    if (reply || o.held) b.classList.add('return-offer');
     b.querySelector('.ow').textContent = WEEKW[o.w] + ' weekend';
     b.querySelector('.fare').textContent = fare === 0 ? 'Fuel covered' : '$' + fare + ' fuel';
     b.querySelector('.on').textContent = o.name;
@@ -2682,7 +2701,9 @@ function renderBoard(){
     for (const note of mo.notices) {
       const item = document.createElement('li'), venue = document.createElement('strong');
       venue.textContent = note.name + '. ';
-      const text = note.closed ? 'That return date fell through when the show came off the calendar.' : BOOKING_REPLIES[note.reply].notice;
+      const text = note.returned === false
+        ? (BOOKING_REPLIES[note.reply]?.notice || 'The date they were holding for you fell through.') + ' They’ve released you from it.'
+        : note.closed ? 'That return date fell through when the show came off the calendar.' : BOOKING_REPLIES[note.reply].notice;
       item.append(venue, text);
       notices.append(item);
     }
@@ -2702,9 +2723,9 @@ function updateBoardUI(){
     const o = mo.offers.find(x => x.id === b.dataset.id), sel = mo.picked.includes(o.id), clash = !sel && pickedWeeks.includes(o.w);
     b.classList.toggle('sel', sel); b.classList.toggle('clash', clash);
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
-    const status = sel ? 'Booked' : clash ? 'Weekend clash' : o.reply ? 'Return offer' : 'Open';
+    const status = sel ? 'Booked' : clash ? 'Weekend clash' : o.held ? 'Held for you' : o.reply ? 'Return offer' : SHOW_BRIEFS[SHOW_CARDS[o.v].production];
     const balance = payBalance(o.v);
-    b.querySelector('.st').textContent = status + (balance ? ' · $' + balance + ' owed' : '');
+    b.querySelector('.st').textContent = status + (o.held ? ' · $' + returnPurse(o.v) + ' agreed' : '') + (balance ? ' · $' + balance + ' owed' : '');
   });
   const sl = $('slots');
   if (sl) sl.innerHTML = mo.picked.length + ' / ' + SLOTS + ' booked ' +
@@ -2744,9 +2765,15 @@ function lockMonth(){
   busy = true;
   const mo = s.mo;
   mo.picked.forEach(id => { const o = mo.offers.find(x => x.id === id); mo.cal[o.w].show = id; });
+  const released = mo.offers.find(o => o.held && !mo.picked.includes(o.id));
   s.log.push({ stage:curStage(), loc:'Month ' + NUMW[(mo.n - 1) % 12], t:mo.picked.length ? 'Booked: ' + mo.picked.map(id => mo.offers.find(x => x.id === id).name).join('; ') : 'Took no bookings' });
   s.mode = 'month';
   const q = [];
+  if (released) {
+    s.rel[released.v] = Math.max(-4, (s.rel[released.v] || 0) - 1);
+    q.push(L('narr', 'The booker fills the date they held for you. “I can’t keep a slot open next time unless you’re sure.”', 'n',
+      { ctx:{loc:released.name, place:'Date released', bg:'home'} }));
+  }
   for (let w = 0; w < 4; w++) { q.push({ t:'gap', w }); if (mo.cal[w].show) q.push({ t:'show', w }); }
   q.push({ t:'monthEnd' });
   s.q = q; s.qi = 0; s.qctx = { loc:'This Month', place:'', bg:'home' };
@@ -2804,6 +2831,7 @@ function renderQ(){
   else if (it.t === 'call') renderShowCall(it);
   else if (it.t === 'bout') renderBout(it);
   else if (it.t === 'pay') renderPayChoice(it);
+  else if (it.t === 'return-date') renderReturnDate(it);
   else if (it.t === 'collect') renderDebtCollection(it);
   else if (it.t === 'backstage') renderBackstage(it);
   else if (it.t === 'tag-plan') renderTagPlan(it);
@@ -3033,6 +3061,7 @@ function genShow(w){
     venue:o.v, vague:o.vague, w, ctx:{ ...ctx, bg }, overbooked:mo.played >= 2
   });
   bout.reply = o.reply;
+  bout.held = o.held;
   bout.b.ring = V.ring;
   bout.b.production = house.production;
   bout.b.format = format;
@@ -3110,7 +3139,7 @@ function renderShowCall(it){
     };
     box.append(btn);
   }
-  typeText(dl, message);
+  typeText(dl, message + (it.bout.held ? ` The booker has agreed to a $${returnPurse(it.bout.venue)} envelope if you work the date.` : ''));
 }
 
 function takeShowCall(it, approach){
@@ -3118,9 +3147,11 @@ function takeShowCall(it, approach){
   const payoff = { speaker:'Before the bell', w, ctx };
   if (approach === 'pull') {
     s.mo.cal[w].missed = true;
+    if (bout.held) s.rel[bout.venue] = Math.max(-4, (s.rel[bout.venue] || 0) - 1);
     s.log.push({ stage:curStage(), loc:ctx.loc, t:'Pulled out before doors' });
     s.q.splice(s.qi, 1, R({ ...payoff, speaker:'Booking', head:'Off the card',
-      txt:'The promoter says “righto” and hangs up. Later you see a different name in the same place on the poster.', e:{ rp:-2 }, mood:'s' }));
+      txt:bout.held ? 'The promoter gets someone else in. “I can’t hold another date for you if you can’t get here.”'
+        : 'The promoter says “righto” and hangs up. Later you see a different name in the same place on the poster.', e:{ rp:-2 }, mood:'s' }));
   } else {
     s.mo.played++;
     const lift = approach === 'lift';
@@ -3204,6 +3235,12 @@ function renderBout(it, animate = false) {
   if (b.prep?.rested) prepLabels.push('Fresh legs');
   if (b.prep?.promo) prepLabels.push('Promo brought people in');
   if (b.tutorial) prepLabels.push('Partner trust ' + b.trust + '/4');
+  if (b.production && it.w != null) {
+    const met = briefSatisfied(b) && !last?.result?.changedFinish;
+    prepLabels.push(briefLabel(b) + ' — ' + (last?.result
+      ? (met ? 'met' : 'missed')
+      : (met ? 'on track' : 'still to do')));
+  }
   prepStatus.hidden = prepLabels.length === 0;
   prepStatus.textContent = prepLabels.join(' · ');
   $('practiceCoach').hidden = !b.tutorial;
@@ -3282,14 +3319,19 @@ function advanceBout(it) {
   $('choices').querySelector('button')?.focus({ preventScroll:true });
 }
 
+function briefLabel(b) {
+  if (b.production === 'camera') return b.format === 'sprint' ? 'Get the opening on camera' : 'Get the comeback on camera';
+  return SHOW_BRIEFS[b.production];
+}
+function briefSatisfied(b) {
+  if (b.production === 'walkup') return b.heat >= 4;
+  if (b.production === 'community') return b.wear < 3;
+  return !!b.delivered;
+}
 function houseFeedback(it, result) {
   const { b, venue } = it;
   if (!b.production) return null;
-  let kept;
-  if (b.production === 'walkup') kept = b.heat >= 4;
-  else if (b.production === 'community') kept = b.wear < 3;
-  else kept = !!b.delivered;
-  kept = kept && !result.changedFinish;
+  const kept = briefSatisfied(b) && !result.changedFinish;
   const [positive, negative] = b.production === 'camera' && b.format === 'sprint'
     ? ['The operator caught the opening exchange cleanly. He gives you a thumbs-up from the floor.', 'The operator missed the opening exchange. He has the count and little else.']
     : {
@@ -3360,7 +3402,7 @@ function finishBout(it, result) {
   }
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   const backstage = { ...ctx, bg:'backstage' };
-  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, tag:!!b.tag, opponentFace:opponentFace(b, it.opp) }, it.vague, backstage);
+  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, tag:!!b.tag, held:it.held, opponentFace:opponentFace(b, it.opp) }, it.vague, backstage);
   if (b.botchedSpot && s.f.lacedBoots) beats.unshift(L('heavy', 'Saw the match. Here, I saved you a chair. Least I could do.', 'n',
     { nm:'Mick “The Rig” Doyle', ctx:backstage }));
   const house = b.production && SHOW_CARDS[it.venue];
@@ -3369,6 +3411,10 @@ function finishBout(it, result) {
     && !s.backstage.pending.some(deal => deal.v === it.venue);
   const arc = house && (s.backstage.seen[house.arc] && late ? house.lateArc : house.arc);
   if (w != null && s.mo && arc && !s.backstage.seen[arc]) beats.push({ t:'backstage', arc, v:it.venue, vague:it.vague, ctx:backstage });
+  if (w != null && s.mo && feedback?.rep && !s.mo.returnInvited && stage < 7) {
+    s.mo.returnInvited = true;
+    beats.push({t:'return-date', v:it.venue, vague:it.vague, ctx:backstage});
+  }
   if (b.tag && it.venue === 'interstate') beats.push({ t:'tag-plan', ctx:backstage });
   return [recap, ...beats.map(beat => ({ ...beat, w, look:'wrestler' }))];
 }
@@ -3383,9 +3429,10 @@ function renderPayChoice(it) {
   dialogue.className = 'dialogue';
   choices.replaceChildren();
   const balance = payBalance(it.v);
-  typeText(dialogue, balance
-    ? 'The promoter still owes you $' + balance + ' from earlier shows. Tonight’s pay is separate.'
-    : SHOW_CARDS[it.v]?.pay || 'You spot the promoter with the cash tin. A couple of wrestlers are hovering.');
+  const agreedPay = it.held ? returnPurse(it.v) : 0;
+  const cue = agreedPay ? `Your $${agreedPay} envelope is ready.`
+    : SHOW_CARDS[it.v]?.pay || 'You spot the promoter with the cash tin. A couple of wrestlers are hovering.';
+  typeText(dialogue, cue + (balance ? ` There’s also $${balance} still owing from earlier shows.` : ''));
   for (const [approach, label] of [
     ['quiet', balance ? 'Ask about both envelopes in private' : 'Catch the promoter alone'],
     ['crew', 'Stay for pack-down and ask afterwards'],
@@ -3398,12 +3445,42 @@ function renderPayChoice(it) {
     button.onclick = () => {
       if (!button.isConnected || s.q[s.qi] !== it) return;
       stopTyping();
-      const beats = promoterPay(it.v, it.won, it.vague, null, approach);
+      const beats = promoterPay(it.v, it.won, it.vague, null, approach, agreedPay);
       s.q.splice(s.qi, 1, ...beats.map(beat => ({ ...beat, ctx:it.ctx, w:it.w, look:'wrestler' })));
       save();
       renderQ();
     };
     choices.append(button);
+  }
+}
+
+function renderReturnDate(it){
+  const promoter = promoterOf(it.v, it.vague);
+  setLeft('d'); setRight(promoter.who, 'h', promoter.nm, promoter.role);
+  $('speaker').textContent = promoter.nm;
+  $('speaker').className = 'speaker';
+  $('beat').textContent = 'Return date';
+  setAccent('#d6ac79');
+  const dl = $('dialogue'), box = $('choices');
+  dl.className = 'dialogue';
+  box.replaceChildren();
+  typeText(dl, `I’ll hold a spot for you on the next booking board. $${returnPurse(it.v)} in the envelope when you work it. If you say yes, I’m turning somebody else away. Tell me now if you need to keep the weekends clear.`);
+  for (const [held, label, text] of [
+    [true, 'Ask them to hold the date', 'The booker puts your name down. The date and agreed pay will be on the next booking board.'],
+    [false, 'Leave the date open', 'The booker offers it to somebody else. You part on good terms and keep your weekends clear.']
+  ]) {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'choice-btn'; btn.textContent = label;
+    btn.onclick = () => {
+      if (!btn.isConnected || s.q[s.qi] !== it) return;
+      stopTyping();
+      if (held) s.heldDate = it.v;
+      s.log.push({stage:curStage(), loc:it.ctx.loc, t:label});
+      s.q[s.qi] = L('narr', text, 'n', {ctx:it.ctx, w:it.w, look:'wrestler'});
+      renderQ();
+      box.querySelector('button')?.focus({preventScroll:true});
+    };
+    box.append(btn);
   }
 }
 
@@ -3577,6 +3654,7 @@ function validTag(tag) {
 function validBout(it) {
   const b = it.b;
   return typeof it.opp === 'string' && it.ctx && b && Object.hasOwn(BOUT_CALLERS, b.caller)
+    && (it.held == null || typeof it.held === 'boolean' && Object.hasOwn(SHOW_CARDS, it.venue))
     && (b.drill ? it.venue == null : Object.hasOwn(VENUES, it.venue))
     && (b.tutorial == null || typeof b.tutorial === 'boolean' && (!b.tutorial || b.drill))
     && (it.reply == null || (validBookingReply(it.venue, it.reply) && !!BOOKING_REPLIES[it.reply].offer))
@@ -3607,6 +3685,7 @@ function validState(x){
     || typeof x.tagTeam.active !== 'boolean')) return false;
   if (x.bookingReplies !== undefined && (!x.bookingReplies || typeof x.bookingReplies !== 'object'
     || Array.isArray(x.bookingReplies) || !Object.entries(x.bookingReplies).every(([v, reply]) => validBookingReply(v, reply)))) return false;
+  if (x.heldDate != null && !Object.hasOwn(SHOW_CARDS, x.heldDate)) return false;
   if (x.backstage !== undefined) {
     if (!x.backstage || typeof x.backstage !== 'object') return false;
     const { seen, pending } = x.backstage;
@@ -3624,11 +3703,13 @@ function validState(x){
   if (x.mode) {
     const m = x.mo;
     if (!m || !Array.isArray(m.offers) || !Array.isArray(m.picked) || !Array.isArray(m.cal) || m.cal.length !== 4) return false;
+    if (m.returnInvited != null && typeof m.returnInvited !== 'boolean') return false;
     if (!m.offers.every(o => o && Object.hasOwn(SHOW_CARDS, o.v) && typeof o.name === 'string' && o.w >= 0 && o.w < 4
+      && (o.held == null || typeof o.held === 'boolean')
       && (o.reply == null || (validBookingReply(o.v, o.reply) && !!BOOKING_REPLIES[o.reply].offer)))) return false;
     if (m.notices !== undefined && (!Array.isArray(m.notices) || !m.notices.every(note => note
-      && validBookingReply(note.v, note.reply) && typeof note.name === 'string'
-      && (note.closed === true || !!BOOKING_REPLIES[note.reply].notice)))) return false;
+      && typeof note.name === 'string' && (note.returned === false ? Object.hasOwn(SHOW_CARDS, note.v)
+        : validBookingReply(note.v, note.reply) && (note.closed === true || !!BOOKING_REPLIES[note.reply].notice))))) return false;
     if (!m.picked.every(id => m.offers.some(o => o.id === id))) return false;
     if (!m.cal.every(c => c && (c.show == null || m.offers.some(o => o.id === c.show)))) return false;
     if (x.mode === 'month' && !x.q) return false;
@@ -3649,7 +3730,9 @@ function validState(x){
       || (i.t === 'collect' && !!x.mo && i.ctx && Object.hasOwn(VENUES, i.v) && !!x.owed?.[i.v]
         && Number.isInteger(i.w) && i.w >= 0 && i.w < 4)
       || (i.t === 'tag-plan' && !!i.ctx)
-      || (i.t === 'pay' && Object.hasOwn(VENUES, i.v) && typeof i.won === 'boolean' && !!i.ctx));
+      || (i.t === 'return-date' && !!i.ctx && !!x.mo && Object.hasOwn(SHOW_CARDS, i.v) && Number.isInteger(i.w) && i.w >= 0 && i.w < 4)
+      || (i.t === 'pay' && Object.hasOwn(VENUES, i.v) && typeof i.won === 'boolean' && !!i.ctx
+        && (i.held == null || typeof i.held === 'boolean' && Object.hasOwn(SHOW_CARDS, i.v))));
     if (!x.q.every(okItem)) return false;
   }
   return true;
