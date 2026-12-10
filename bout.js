@@ -64,7 +64,7 @@ const STORY_EXCHANGES = {
     }}
 };
 const BOUT_FORMATS = {
-  sprint: { label:'Short slot', call:'There’s time for an opening and a finish. Whatever you want the crowd to remember needs to happen straight away.' },
+  sprint: { label:'Short slot', call:'You’ve got time to open, turn the match around and go home. Make that middle exchange count.' },
   feature: { label:'Featured bout', call:'The booker has left room for a near fall before the finish. You can use the time or bring it home if either of you is spent.' },
   timed: { label:'Time limit', call:'The booker has called for a draw at the time limit. The bell ends it wherever you are in the count.' },
   tag: { label:'Tag match', call:'Johnny has the wrist tape ready. Only the wrestler the ref saw tag in can take the fall.' }
@@ -77,7 +77,8 @@ function nearRopes(b) {
 }
 
 function nextBoutPhase(b) {
-  if ((b.drill && !b.tutorial && b.interruptions !== 'shed') || b.format === 'sprint' || b.phase === 4) return 3;
+  if (b.phase === 4) return 3;
+  if (b.format === 'sprint') return b.phase === 0 ? 1 : 3;
   if (b.format === 'feature' && b.phase === 2 && b.last?.move !== 'wrap') return 4;
   return b.phase + 1;
 }
@@ -141,14 +142,17 @@ function boutCue(b) {
     return 'A bloke with a plastic cup pushes past the barrier and gets one leg onto the apron. The event steward is still making their way through the crowd. Marlowe’s camera is pointed straight at you.';
   }
   if (b.phase === 0 && b.production === 'local') return 'The room knows him from his Saturday job. His corner is already heckling you. You can give them somebody to boo.';
-  if (b.phase === 0 && b.format === 'sprint' && b.production === 'camera') return 'The camera is on the lit corner and the ref wants the finish after one exchange. The operator points at the mark he wants you to hit.';
-  if (b.phase === 0 && b.format === 'sprint') return 'The ref taps his wrist before the bell. You have room for one opening exchange before he’ll ask for the finish.';
+  if (b.phase === 0 && b.format === 'sprint' && b.production === 'camera') return 'The camera is on the lit corner and the ref wants you home after the next two exchanges. The operator points at the mark he wants you to hit.';
+  if (b.phase === 0 && b.format === 'sprint') return 'The ref taps his wrist before the bell. You have room to open and give them one turn before the finish.';
   if (b.phase === 0 && b.ring === 'cold') return 'People at the back are still walking past. The front row are waiting for someone to tell them who to get behind.';
   if (b.phase === 0) return 'The bell goes. You have a few seconds to show the front row who they should get behind.';
   if (b.phase === 1 && b.botchedSpot) return 'Cal misses his cue, waves you back, and misses it again. He taps his wrist for a third go. Somebody in the front row asks if this is a rehearsal.';
   if (b.phase === 1 && b.ring === 'tight' && b.caller === 'bully') return b.checked
     ? 'He crowds you into the corner again. You know which rope the ref can see. Your hand is just in reach.'
     : 'He crowds you into the corner. The rope’s high and his body blocks the ref’s view. He points down at the mat for you to take the bump.';
+  if (b.phase === 1 && b.format === 'sprint') return nearRopes(b)
+    ? 'He’s still backed up against the ropes. You can use the rebound, walk the action back in, or let him take over for a beat.'
+    : 'He gives you a squeeze to say you have time for one more exchange. Then the ref wants you both ready for the pin.';
   if (b.phase === 1 && b.rookie) return 'Nate stops to put his feet in the right place. He’s waiting for you to give him the opening for his first proper bump.';
   if (b.phase === 1) return BOUT_CALLERS[b.caller].cue;
   if (b.phase === 2) {
@@ -214,6 +218,11 @@ function baseBoutOptions(b) {
     ['retry-spot', 'Give him one more try at his spot'],
     ['shorten-spot', 'Whisper a shorter version and feed him the opening'],
     ['take-spot', 'Take over and call the next exchange']
+  ];
+  if (b.phase === 1 && b.format === 'sprint') return [
+    ['turn-centre', 'Trade a hold and bring him to centre'],
+    ['turn-counter', nearRopes(b) ? 'Catch him coming off the ropes' : 'Let him lead and hit a quick counter'],
+    ['turn-sell', 'Give him a short flurry and sell it']
   ];
   if (b.phase === 1) return [
     ['sell', 'Take the bump and sell it'],
@@ -313,7 +322,7 @@ function wrestleBeat(b, move) {
       b.heat += 2;
       b.delivered = true;
       motion = 'strike';
-      text = 'You take the first exchange across the light. The operator stays with both of you, then the ref walks into frame to call for the finish.';
+      text = 'You take the first exchange across the light. The operator stays with both of you, then the ref holds up one finger for the exchange you have left.';
     } else {
       b.heat += b.caller === 'showboat' || b.ring === 'cold' ? 2 : 0;
       b.wind++;
@@ -359,6 +368,30 @@ function wrestleBeat(b, move) {
       b.trust -= 2;
       motion = 'strike';
       text = 'You pull him into the next exchange. The crowd comes back with you. Cal goes along with the call, but he won’t look at you after the bump.';
+    }
+  } else if (b.phase === 1 && b.format === 'sprint') {
+    if (move === 'turn-centre') {
+      b.position = 'centre';
+      b.trust++;
+      b.wind++;
+      text = 'You trade the wrist back and forth until he follows you into the middle. He gives the ref a nod. You’ve got room for the finish and a moment to breathe.';
+    } else if (move === 'turn-counter') {
+      const worked = b.wind >= 2 && b.trust > 0;
+      b.wind -= worked ? 2 : 1;
+      b.heat += worked ? 2 : -1;
+      b.wear += worked ? 0 : 1;
+      motion = worked ? 'strike' : 'bump';
+      text = worked
+        ? (nearRopes(b) ? 'You catch him on the rebound. The front row comes up, but you’re both still a step from the bottom rope.'
+          : 'He gives you half a step and you catch him on the turn. The ref waits for the front row to sit down again.')
+        : 'You get there late and take the landing yourself. He puts a hand out, then checks where the ref wants you for the finish.';
+    } else {
+      b.position = 'centre';
+      b.trust++;
+      b.heat++;
+      b.wear++;
+      motion = 'bump';
+      text = 'You give him three quick shots and drop in the middle. One of the kids starts yelling for you to get up. Your back would happily stay down.';
     }
   } else if (b.phase === 1) {
     if (move === 'ropes' && b.ring === 'tight' && !b.checked) {
@@ -497,7 +530,7 @@ function wrestleBeat(b, move) {
   b.wind = boutLimit(b.wind, 6);
   b.trust = boutLimit(b.trust, 4);
   if (move === 'slam' && motion === 'bump' && b.wear > wearBefore) b.impactSite = 'shoulder';
-  if (!b.tag && !b.drill && !holdPhase && b.phase !== 3) {
+  if (!b.tag && !b.drill && !holdPhase && b.phase !== 3 && !(b.format === 'sprint' && b.phase === 1)) {
     if (move === 'frame' || move === 'frame-open') b.position = 'ropes';
     else if (move === 'rush' || (b.phase === 1 && motion === 'bump')) b.position = 'corner';
     else if (['lock','trained','flash','ropes','cutoff'].includes(move) || motion === 'slam') b.position = 'centre';
