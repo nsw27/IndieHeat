@@ -274,7 +274,10 @@
   .promo-mark { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; align-self: center; flex: 0 0 auto; box-shadow: 0 8px 18px #000a; border: 1px solid rgba(255,255,255,.28); }
   .offer.has-mark { padding-left: 64px; }
   .offer-logo { position: absolute; left: 10px; top: 12px; width: 44px; height: 44px; object-fit: cover; border-radius: 7px; border: 1px solid rgba(255,255,255,.2); }
-  .ref-plate { position: absolute; left: 8px; bottom: 8px; z-index: 4; width: 52px; height: 70px; object-fit: cover; object-position: center 12%; border-radius: 6px; border: 1px solid #efe6dc; box-shadow: 0 8px 18px #000c; }
+  .ref-plate { position: absolute; left: 8px; bottom: 8px; z-index: 4; width: 52px; height: 70px; object-fit: cover; object-position: center 8%; border-radius: 6px; border: 1px solid #efe6dc; box-shadow: 0 8px 18px #000c; }
+  .ref-plate[data-who="coach"] { width: 92px; height: 118px; border: 2px solid #f0c27a; box-shadow: 4px 5px 0 #000a, 0 0 18px #e7b08888; }
+  .ref-plate.pop { animation: coach-pop .4s cubic-bezier(.16,.8,.24,1) both; }
+  @keyframes coach-pop { from { transform: translateY(12px) scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
   .vn:where([data-scene="lunchStreet"], [data-scene="trainingYard"]):not(.in-bout) .dbox {
     background: linear-gradient(150deg, color-mix(in srgb, var(--scene-panel) 76%, #19151e), #151218 74%);
     border-color: color-mix(in srgb, var(--scene-edge) 75%, #16151a); }
@@ -908,6 +911,10 @@
   @keyframes bushido-reach { 55% { transform: translateX(24px); } }
   @keyframes bushido-live { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(7px, -4px); } }
   .bout-art:not([data-motion]) #boutBushido { animation: bushido-live 3.2s ease-in-out infinite; transform-origin: 180px 70px; }
+  .ring-frame[data-hit="true"] .bout-art[data-motion="bump"] #boutBushido { animation: bushido-bump .48s ease-out both; }
+  .ring-frame[data-hit="true"] .bout-art[data-motion="slam"] #boutBushido { animation: bushido-slam .5s ease-out both; }
+  @keyframes bushido-bump { 35% { transform: translate(-22px, 14px) rotate(-10deg); } 100% { transform: translate(-8px, 5px) rotate(-4deg); } }
+  @keyframes bushido-slam { 40% { transform: translate(30px, -8px) rotate(7deg); } 100% { transform: translate(12px, -2px); } }
   .bout-art:not([data-motion]) .arena-visitor .bout-fighter { animation: opp-sway 3.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
   @keyframes opp-sway { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-8px); } }
   .depth-front-ropes use { fill: none; stroke-linecap: round; }
@@ -970,7 +977,10 @@
   .in-bout .bout-meter > span { font-size: 12px; color: var(--ringside-muted); white-space: nowrap; overflow: hidden; }
   .in-bout .bout-meter[data-change="up"] b { color: #a4edbc; }
   .in-bout .bout-meter[data-change="down"] b { color: #ffb49f; }
-  .in-bout .practice-coach { flex: 0 0 auto; padding: 7px 10px; font-size: 14px; line-height: 1.35; }
+  .in-bout .practice-coach { flex: 0 0 auto; padding: 7px 10px; font-size: 14px; line-height: 1.35; animation: tip-throb 1.5s ease-in-out infinite; }
+  @keyframes tip-throb { 0%, 100% { box-shadow: inset 3px 0 #8ebfc7; } 50% { box-shadow: inset 3px 0 #fff1c2, 0 0 16px #8ebfc766; } }
+  .in-bout .practice-coach strong { animation: tip-name 1.5s ease-in-out infinite; }
+  @keyframes tip-name { 50% { color: #fff6d0; } }
   .in-bout .dbox {
     grid-area: call; display: flex; flex-direction: column; align-content: start; gap: 6px; min-height: 0;
     padding: 8px 10px; border: 0; border-left: 2px solid #e1ae7d; border-radius: 0; overflow: hidden;
@@ -5286,13 +5296,12 @@ function updateBoutCamera() {
   const motion = art.dataset.motion || '';
   const bushidoGear = art.dataset.bushidoGear === 'true';
   const wide = keepWideView || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
-    || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion)
-    || ['bump', 'slam'].includes(motion);
+    || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   art.dataset.shot = wide ? 'wide' : 'depth';
   art.setAttribute('preserveAspectRatio', 'xMidYMax slice');
   art.setAttribute('viewBox', wide ? '20 24 460 104' : '70 18 360 108');
-  const pose = ['lock', 'strike'].includes(motion) ? 'reach' : art.dataset.exchange === 'pressure' ? 'guard' : 'stance';
-  const painted = bushidoGear && art.dataset.turn !== 'true' && !/^(pin-|near-|rope-break|walkout|bump|slam|tag)/.test(motion);
+  const pose = motion === 'bump' ? 'guard' : ['lock', 'strike', 'slam'].includes(motion) ? 'reach' : art.dataset.exchange === 'pressure' ? 'guard' : 'stance';
+  const painted = bushidoGear && art.dataset.turn !== 'true' && !/^(pin-|near-|rope-break|walkout|tag)/.test(motion);
   if (painted && bushidoMatchArt[pose].dataset.ready === 'true') art.dataset.bushidoPose = pose;
   else delete art.dataset.bushidoPose;
   $('boutCamera').setAttribute('aria-pressed', String(keepWideView));
@@ -5443,6 +5452,23 @@ function renderBout(it, animate = false) {
   prepStatus.textContent = prepLabels.join(' · ');
   $('practiceCoach').hidden = !b.tutorial;
   if (b.tutorial) $('practiceTip').textContent = practiceTip(b);
+  const plate = $('refPlate');
+  const coach = !!b.tutorial;
+  const plateWho = coach ? 'coach' : 'ref';
+  if (plate.dataset.who !== plateWho) {
+    plate.dataset.who = plateWho;
+    plate.alt = coach ? 'Crimson Star' : 'Referee';
+    plate.src = artworkURL(portraitPath(coach ? 'tnt' : 'ref', 'n'));
+  }
+  if (coach) {
+    const tipKey = b.phase + (b.last ? '-result' : '');
+    if (plate.dataset.tip !== tipKey) {
+      plate.dataset.tip = tipKey;
+      plate.classList.remove('pop');
+      void plate.offsetWidth;
+      plate.classList.add('pop');
+    }
+  }
   $('boutWindTitle').textContent = b.tag ? 'Your stamina' : 'Stamina';
   art.dataset.house = b.interruptions === 'shed' ? 'shed' : b.interruptions === 'public' ? 'yard' : SHOW_CARDS[it.venue]?.theme || 'club';
   art.dataset.headbands = !!b.headbands;
