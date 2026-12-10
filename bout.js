@@ -1,5 +1,5 @@
-/* The match is worked. Heat, wind and whether your opponent trusts your call
-   determine how cleanly you get to the booked finish. No in-ring dice rolls. */
+/* The match is worked. Heat, wind and trust determine how cleanly you reach the
+   booked finish. An unagreed pin has its own risk. */
 const BOUT_CALLERS = {
   veteran: {
     cue: 'He whispers “feed me” and leaves his forearm out. He wants you to take the bump and stay down for a beat.',
@@ -32,6 +32,12 @@ const INTERRUPTION_CALLS = {
   'play-intrusion': { heat:1, trust:-1, wind:-1, text:'You play to the row that’s laughing. The steward gets the bloke down, but your opponent asks why you gave him a bigger audience. It takes a beat to get your match back.' }
 };
 const STORY_EXCHANGES = {
+  grudge: { phase:1, cue:'He pulls you down into the same cradle you used on him. The front row starts counting before the ref gets down. You still have to work the rest of the match together.',
+    moves:{
+      'give-cradle':{ label:'Give him a close two with your old cradle', heat:2, trust:2, wind:-1, motion:'near-you', position:'centre', text:'You wait until the last beat before lifting a shoulder. He checks that you’re all right, then lets the crowd finish counting.' },
+      'ride-boos':{ label:'Get to the ropes and milk the boos', heat:2, trust:-1, wind:1, position:'ropes', text:'You take the rope and let them let you have it. He waits for the break, then tells you to leave his finish alone this time.' },
+      'call-receipt':{ label:'Offer him a straight exchange in the middle', heat:-1, trust:3, position:'centre', text:'He lets the cradle go and takes the hold you offer. The front row quietens down. Now he’s listening to what you call.' }
+    }},
   reset: { phase:1, cue:'Your partner stops in the middle of the sequence. He looks past you for the running order. Crimson Star stays quiet.',
     moves:{
       'back-to-hold':{ label:'Go back to a hold you both know', trust:2, text:'You give him the wrist. He takes it, looks up and remembers where you’re both meant to go.' },
@@ -326,6 +332,7 @@ function wrestleBeat(b, move) {
     b.wind += exchange.wind || 0;
     b.trust += exchange.trust || 0;
     b.wear += exchange.wear || 0;
+    if (exchange.position) b.position = exchange.position;
     text = exchange.text;
     motion = exchange.motion || (exchange.wear ? 'bump' : 'lock');
   } else if (move === 'trained') {
