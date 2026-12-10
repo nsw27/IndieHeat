@@ -915,7 +915,15 @@
   .ring-frame[data-hit="true"] .bout-art[data-motion="slam"] #boutBushido { animation: bushido-slam .5s ease-out both; }
   @keyframes bushido-bump { 35% { transform: translate(-22px, 14px) rotate(-10deg); } 100% { transform: translate(-8px, 5px) rotate(-4deg); } }
   @keyframes bushido-slam { 40% { transform: translate(30px, -8px) rotate(7deg); } 100% { transform: translate(12px, -2px); } }
-  .bout-art:not([data-motion]) .arena-visitor .bout-fighter { animation: opp-sway 3.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+  .bout-art[data-drill="true"] .bout-crowd { display: none; }
+  #trainFist, #trainOpen, #traineeReady, #traineeScared { display: none; }
+  .bout-art[data-train-pose="fist"] #trainFist,
+  .bout-art[data-train-pose="open"] #trainOpen,
+  .bout-art[data-trainee="ready"] #traineeReady,
+  .bout-art[data-trainee="scared"] #traineeScared { display: inline; }
+  .bout-art[data-train-pose] :is(#boutYou, .bushido-shadow) { display: none; }
+  .bout-art[data-trainee] .arena-visitor { display: none; }
+  .bout-art:not([data-motion]) #trainTrainee { animation: opp-sway 3.5s ease-in-out infinite; }
   @keyframes opp-sway { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-8px); } }
   .depth-front-ropes use { fill: none; stroke-linecap: round; }
   .depth-rope-shadow { stroke: #17141e; stroke-width: 4; opacity: .78; }
@@ -1569,10 +1577,16 @@
                 </g>
               </g>
               <svg width="500" height="150" overflow="hidden" pointer-events="none">
+                <g id="trainTrainee">
+                  <image id="traineeReady" x="268" y="18" width="150" height="150" preserveAspectRatio="xMidYMax meet"/>
+                  <image id="traineeScared" x="262" y="16" width="156" height="152" preserveAspectRatio="xMidYMax meet"/>
+                </g>
                 <g id="boutBushido">
                   <image id="bushidoStance" x="108" y="18" width="160" height="250" preserveAspectRatio="xMidYMin meet"/>
                   <image id="bushidoReach" x="78" y="24" width="210" height="230" preserveAspectRatio="xMidYMin meet"/>
                   <image id="bushidoGuard" x="102" y="16" width="168" height="240" preserveAspectRatio="xMidYMin meet"/>
+                  <image id="trainFist" x="18" y="2" width="230" height="168" preserveAspectRatio="xMidYMax meet"/>
+                  <image id="trainOpen" x="8" y="2" width="250" height="168" preserveAspectRatio="xMidYMax meet"/>
                 </g>
               </svg>
               <g class="depth-only depth-front-ropes">
@@ -1925,6 +1939,7 @@ const CAST = {
   vet:    { name:'The Veteran', role:'Twenty years on the circuit', skin:'#a8724e', hair:'shaved', hairC:'#2a1c14', beard:'full', beardC:'#2a1c14', outfit:'#262626', acc:['scar'], rim:'#ff8a3b' },
   heavy:  { name:'The Heavyweight', role:'Tonight’s opponent', skin:'#ba835b', hair:'bald', hairC:'#503b31', beard:'goatee', beardC:'#432f27', outfit:'#473126', acc:['scar'], rim:'#eb8364' },
   opp:    { name:'Your Opponent', role:'Calls it in the ring', skin:'#d8a682', hair:'long', hairC:'#2a2018', beard:'stubble', beardC:'#2a2018', outfit:'#161616', acc:['tattoo'], rim:'#b05aff' },
+  trainee: { name:'Training Partner', role:'Practice partner', skin:'#e0b090', hair:'short', hairC:'#6a3a22', outfit:'#efe6d2', rim:'#e07050' },
   promo:  { name:'The Promoter', role:'Runs the card', skin:'#e2b48e', hair:'side', hairC:'#4a3a2a', outfit:'#2d4a3a', acc:['glasses','lanyard'], rim:'#5fe08a' },
   ref:    { name:'Referee', role:'The third person in the ring', skin:'#c9a07a', hair:'short', hairC:'#9a9a9a', outfit:'#111', rim:'#f2f2f2' },
   pwife:  { name:'Tara', role:'Co-owner', skin:'#e8bc98', hair:'pony', hairC:'#d8b060', outfit:'#4a1a2a', acc:['earrings'], rim:'#ff5aa8' },
@@ -3443,6 +3458,7 @@ const CAST_ART = {
   leroy: { folder:'leroy', n:'Charlie’s Sly Wrestling Portrait.png', h:'Charlie’s Smug Stage Whisper.png', s:'Wrestling heel begging for mercy.png' },
   johnny: { folder:'robby', n:'neutral.png', d:'ready.png', a:'angry.png', h:'laughing.png', s:'worried.png', hurt:'worried.png', tired:'worried.png' },
   opp: { folder:'opponent', n:'red.jpg' },
+  trainee: { folder:'trainee', n:'ready.png', a:'ready.png', d:'ready.png', h:'ready.png', s:'scared.png', hurt:'scared.png', tired:'scared.png' },
   ref: { folder:'referee', n:'neutral.jpg' }
 };
 const VENUE_ART = {
@@ -5016,8 +5032,9 @@ function renderCircuitStandby(it){
 }
 
 function opponentFace(b, opp){
+  if (b.drill) return 'trainee';
   if (b.storySpot === 'johnny') return 'johnny';
-  if (b.drill || opp === 'Nate Vale') return 'opp';
+  if (opp === 'Nate Vale') return 'opp';
   return b.caller === 'veteran' ? 'vet' : b.caller === 'bully' ? 'heavy' : 'opp';
 }
 
@@ -5282,13 +5299,15 @@ function ringsideReaction(b) {
 let keepWideView = false;
 try { keepWideView = localStorage.getItem('indieheat.wideCamera') === '1'; } catch {}
 
-const bushidoMatchArt = { stance: $('bushidoStance'), reach: $('bushidoReach'), guard: $('bushidoGuard') };
+const bushidoMatchArt = { stance: $('bushidoStance'), reach: $('bushidoReach'), guard: $('bushidoGuard'), fist: $('trainFist'), open: $('trainOpen'), ready: $('traineeReady'), scared: $('traineeScared') };
+const bushidoMatchFile = { stance:'stance', reach:'reach', guard:'guard', fist:'train-fist', open:'train-open' };
 for (const [pose, art] of Object.entries(bushidoMatchArt)) {
   art.addEventListener('load', () => {
     art.dataset.ready = 'true';
     if ($('boutArt').dataset.bushidoGear === 'true') updateBoutCamera();
   });
-  art.setAttribute('href', artworkURL('assets/bushido/match/' + pose + '.png'));
+  const file = pose === 'ready' || pose === 'scared' ? 'assets/trainee/' + pose + '.png' : 'assets/bushido/match/' + (bushidoMatchFile[pose] || pose) + '.png';
+  art.setAttribute('href', artworkURL(file));
 }
 
 function updateBoutCamera() {
@@ -5299,11 +5318,22 @@ function updateBoutCamera() {
     || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   art.dataset.shot = wide ? 'wide' : 'depth';
   art.setAttribute('preserveAspectRatio', 'xMidYMax slice');
-  art.setAttribute('viewBox', wide ? '20 24 460 104' : '70 18 360 108');
+  const training = art.dataset.drill === 'true';
+  if (training) art.dataset.shot = 'wide';
+  art.setAttribute('viewBox', training ? '0 30 500 112' : wide ? '20 24 460 104' : '70 18 360 108');
   const pose = motion === 'bump' ? 'guard' : ['lock', 'strike', 'slam'].includes(motion) ? 'reach' : art.dataset.exchange === 'pressure' ? 'guard' : 'stance';
-  const painted = bushidoGear && art.dataset.turn !== 'true' && !/^(pin-|near-|rope-break|walkout|tag)/.test(motion);
-  if (painted && bushidoMatchArt[pose].dataset.ready === 'true') art.dataset.bushidoPose = pose;
-  else delete art.dataset.bushidoPose;
+  if (training) {
+    const acting = ['lock', 'strike', 'slam', 'bump'].includes(motion);
+    art.dataset.trainPose = acting ? 'open' : 'fist';
+    art.dataset.trainee = ['strike', 'slam', 'near-opp', 'pin-win'].includes(motion) ? 'scared' : 'ready';
+    delete art.dataset.bushidoPose;
+  } else {
+    delete art.dataset.trainPose;
+    delete art.dataset.trainee;
+    const painted = bushidoGear && art.dataset.turn !== 'true' && !/^(pin-|near-|rope-break|walkout|tag)/.test(motion);
+    if (painted && bushidoMatchArt[pose].dataset.ready === 'true') art.dataset.bushidoPose = pose;
+    else delete art.dataset.bushidoPose;
+  }
   $('boutCamera').setAttribute('aria-pressed', String(keepWideView));
 }
 
@@ -5419,6 +5449,7 @@ function renderBout(it, animate = false) {
   art.dataset.legal = b.tag?.legal || '';
   art.dataset.turn = String(turn);
   art.dataset.bushidoGear = 'true';
+  art.dataset.drill = String(!!b.drill);
   art.dataset.exchange = ['opening','pressure','comeback','finish','near-fall'][b.phase];
   $('boutYou').classList.toggle('bout-player', !johnny);
   $('boutJohnny').classList.toggle('bout-player', johnny);
