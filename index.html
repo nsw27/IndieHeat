@@ -30,6 +30,31 @@
   #haze { position: fixed; inset: -20%; z-index: 1; pointer-events: none; opacity: 0.22; mix-blend-mode: screen;
     background: radial-gradient(ellipse at 30% 20%, rgba(255,60,40,0.35), transparent 45%), radial-gradient(ellipse at 75% 70%, rgba(60,90,255,0.25), transparent 50%);
     animation: haze 22s ease-in-out infinite alternate; }
+  #practical { position: fixed; inset: -12%; z-index: 1; pointer-events: none; mix-blend-mode: screen; opacity: 0; transition: opacity .7s ease; }
+  body[data-light]:not([data-painted="1"]) #practical { opacity: .2; }
+  body[data-painted="1"][data-light] #practical { opacity: .5; }
+  body[data-momentum="loud"] #practical, body[data-painted="1"][data-momentum="loud"] #practical { opacity: .68; }
+  body[data-momentum="roaring"] #practical, body[data-painted="1"][data-momentum="roaring"] #practical { opacity: .84; }
+  body[data-light="bulb"][data-momentum="roaring"] #practical { opacity: .62; }
+  body[data-light="fluoro"] #practical { background: radial-gradient(ellipse at 50% -8%, #fff1cc, transparent 46%); animation: light-breathe 6.4s ease-in-out infinite alternate, light-flicker 11s steps(1) infinite; }
+  body[data-light="harsh"] #practical { background: linear-gradient(180deg, #f4f7ffcc, transparent 34%); animation: light-flicker 4.6s steps(1) infinite; }
+  body[data-light="gym"] #practical { background: linear-gradient(180deg, #e7f4ffd0, transparent 40%); animation: light-drift 9s ease-in-out infinite alternate; }
+  body[data-light="string"] #practical {
+    background: radial-gradient(circle at 16% 18%, #ffd27a 0 10px, transparent 70px), radial-gradient(circle at 40% 12%, #ffe7b0 0 7px, transparent 52px), radial-gradient(circle at 64% 20%, #ffc56a 0 9px, transparent 64px), radial-gradient(circle at 86% 14%, #ffe0a0 0 6px, transparent 46px);
+    animation: light-twinkle 2.6s ease-in-out infinite alternate; }
+  body[data-light="spots"] #practical { background: radial-gradient(circle at 30% 0, #e2b6ffcc, transparent 34%), radial-gradient(circle at 72% 6%, #ffc27acc, transparent 32%); animation: light-drift 11s ease-in-out infinite alternate; }
+  body[data-light="bulb"] #practical { background: radial-gradient(circle at 74% 10%, #ffb45ae6, #ff9a3a44 16%, transparent 40%); animation: bulb-sway 5.4s ease-in-out infinite alternate; }
+  body[data-light="camera"] #practical { background: linear-gradient(102deg, transparent 46%, #d9fff4 64%, transparent 80%), radial-gradient(ellipse at 82% 6%, #eafff8cc, transparent 34%); animation: light-drift 7.5s ease-in-out infinite alternate; }
+  body[data-light="window"] #practical { background: radial-gradient(ellipse at 50% -6%, #ffd7a0c0, transparent 46%); animation: light-breathe 8s ease-in-out infinite alternate; }
+  body[data-light="dusk"] #practical { background: radial-gradient(ellipse at 6% 42%, #7eb7ff99, transparent 42%), radial-gradient(ellipse at 84% 16%, #ffc07880, transparent 40%); animation: light-drift 14s ease-in-out infinite alternate; }
+  #practical::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 36%, #fff, transparent 52%); opacity: 0; }
+  #practical[data-kick]::after { animation: light-kick .42s ease-out; }
+  @keyframes light-drift { from { transform: translate3d(-2%, 0, 0); } to { transform: translate3d(3%, -2%, 0); } }
+  @keyframes light-breathe { from { filter: brightness(.82); } to { filter: brightness(1.16); } }
+  @keyframes light-flicker { 0%, 70%, 74%, 100% { filter: brightness(1); } 71% { filter: brightness(.55); } 73% { filter: brightness(1.12); } }
+  @keyframes light-twinkle { from { filter: brightness(.7); } to { filter: brightness(1.25); } }
+  @keyframes bulb-sway { from { transform: translate(-2%, 0) scale(1); filter: brightness(.88); } to { transform: translate(2.4%, 1%) scale(1.05); filter: brightness(1.1); } }
+  @keyframes light-kick { 0% { opacity: 0; } 28% { opacity: .62; } 100% { opacity: 0; } }
   @keyframes haze { from { transform: translate(0,0) rotate(0deg); } to { transform: translate(4%, -3%) rotate(4deg); } }
   #grain { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0.09; mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
@@ -1117,7 +1142,7 @@
 </head>
 <body>
 <div id="bgWrap"><div class="bg" id="bgA"></div><div class="bg" id="bgB"></div></div>
-<div id="haze"></div><div id="grade"></div><div id="grain"></div>
+<div id="haze"></div><div id="practical" aria-hidden="true"></div><div id="grade"></div><div id="grain"></div>
 <div id="game">
   <div id="title" class="screen active title">
     <div class="poster">
@@ -3077,7 +3102,7 @@ function finishTyping(){
 function stopTyping(){ clearTimeout(typeTimer); typing = false; typeDone = null; }
 
 /* ---------- Screens ---------- */
-function showScreen(id){ document.querySelectorAll('.screen').forEach(e => e.classList.remove('active')); $(id).classList.add('active'); }
+function showScreen(id){ document.querySelectorAll('.screen').forEach(e => e.classList.remove('active')); $(id).classList.add('active'); if (id === 'play') applyLight(curBg); else document.body.dataset.light = ''; }
 let startingCircuit = false;
 const CIRCUIT_MONTHS = 3;
 function toName(){ $('nameForm').reset(); $('nameError').hidden = true; showScreen('name'); $('nameIn').focus(); }
@@ -3176,6 +3201,7 @@ function setBg(key){
   $('vn').dataset.scene = key;
   document.body.dataset.scene = key;
   document.body.dataset.painted = '';
+  applyLight(key);
   for (const token of ['--scene-panel','--scene-edge','--scene-ink']) $('vn').style.removeProperty(token);
   const on = bgFlip ? $('bgA') : $('bgB'), off = bgFlip ? $('bgB') : $('bgA');
   on.innerHTML = SCENES[key](); on.dataset.scene = key;
@@ -3194,6 +3220,7 @@ function paintVenue(key){
   $('vn').dataset.scene = key;
   document.body.dataset.scene = key;
   document.body.dataset.painted = '1';
+  applyLight(key);
   $('vn').style.setProperty('--scene-panel', art.panel);
   $('vn').style.setProperty('--scene-edge', art.edge);
   $('vn').style.setProperty('--scene-ink', art.ink);
@@ -3246,6 +3273,14 @@ const PAINTED = {
   countryHall: { room:'assets/venues/country-room.jpg', ring:'assets/venues/country-ring.jpg', panel:'#24160f', edge:'#c47848', ink:'#f6d0b0' },
   coastHall: { room:'assets/venues/coast-room.jpg', ring:'assets/venues/coast-ring.jpg', logo:'assets/promos/clw.jpg', mark:'CLW', panel:'#102028', edge:'#3a90a8', ink:'#c8e8f2' }
 };
+const LIGHT = {
+  walHall:'fluoro', kestrelHall:'gym', backyardShow:'string', hiredHall:'harsh', convention:'spots',
+  redgumShed:'bulb', framehouse:'camera', countryHall:'window', coastHall:'dusk',
+  hall:'fluoro', show:'spots', shed:'bulb', switchyard:'bulb', yard:'string', bay:'dusk',
+  trainingYard:'window', home:'window', street:'harsh', lunchStreet:'window',
+  backstage:'bulb', kitchen:'harsh', road:'window', venue:'spots'
+};
+function applyLight(key) { document.body.dataset.light = LIGHT[key] || ''; }
 function artworkURL(path) {
   return typeof OFFLINE_ART === 'undefined' ? path : OFFLINE_ART[path] || path;
 }
@@ -4905,6 +4940,7 @@ function showBoutLayout(visible) {
   $('matchPrompt').hidden = !visible;
   $('ringBoard').hidden = !visible;
   $('refPlate').hidden = !visible;
+  if (!visible) delete document.body.dataset.momentum;
   $('vn').classList.toggle('in-bout', visible);
 }
 
@@ -5205,6 +5241,7 @@ function renderBout(it, animate = false) {
   art.dataset.headbands = !!b.headbands;
   art.dataset.caller = b.caller;
   art.dataset.momentum = b.heat >= 6 ? 'roaring' : b.heat >= 4 ? 'loud' : 'quiet';
+  document.body.dataset.momentum = art.dataset.momentum;
   art.dataset.interruption = !last && b.interruptions === 'shed' && b.phase === 1 ? 'dog'
     : !last && b.interruptions === 'shed' && b.phase === 2 ? 'spectator'
     : !last && b.interruptions === 'public' && b.phase === 1 ? 'gate' : '';
@@ -5221,7 +5258,13 @@ function renderBout(it, animate = false) {
   if (animate && last) {
     ringFrame.dataset.hit = 'true';
     const impact = ringImpact(b, last, turn);
-    if (impact) ringFrame.dataset.impact = impact;
+    if (impact) {
+      ringFrame.dataset.impact = impact;
+      const lamp = $('practical');
+      lamp.dataset.kick = impact;
+      clearTimeout(lamp._kick);
+      lamp._kick = setTimeout(() => { delete lamp.dataset.kick; }, 460);
+    }
   }
   if (animate && last && b.heat > last.heatBefore) art.dataset.cheer = 'true';
   if (animate && (playerHit || opponentHit)) {
