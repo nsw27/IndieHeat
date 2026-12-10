@@ -31,6 +31,26 @@ const INTERRUPTION_CALLS = {
   'signal-steward': { trust:1, text:'The ref gets between the ring and the apron while you both move away. The steward takes over. You’ve still got time to give Marlowe the shot he wanted.' },
   'play-intrusion': { heat:1, trust:-1, wind:-1, text:'You play to the row that’s laughing. The steward gets the bloke down, but your opponent asks why you gave him a bigger audience. It takes a beat to get your match back.' }
 };
+const STORY_EXCHANGES = {
+  reset: { phase:1, cue:'Your partner stops in the middle of the sequence. He looks past you for the running order. Crimson Star stays quiet.',
+    moves:{
+      'back-to-hold':{ label:'Go back to a hold you both know', trust:2, text:'You give him the wrist. He takes it, looks up and remembers where you’re both meant to go.' },
+      'quiet-call':{ label:'Call the next move where only he can hear', trust:1, text:'He catches the second word and follows your hand. You’re back in the match before he has to ask.' },
+      'cover-it':{ label:'Fill the gap with a bigger move', trust:-1, wind:-2, wear:1, text:'You move before he’s ready. The trainees see you both reach for different things. He gets up and asks to start again.' }
+    }},
+  expo: { phase:1, cue:'The PA calls the costume group to the other end of the hall. Half the people at the rail turn towards the voice. Your opponent asks where you want to take the next exchange.',
+    moves:{
+      'face-aisle':{ label:'Turn the exchange so the aisle can see it', heat:2, wind:-1, trust:1, motion:'strike', text:'You work the exchange across the ring. People in the aisle see a face and a raised fist. A father moves his kid up where he can see the cover.' },
+      'hold-front-row':{ label:'Give the kids at the rail someone to cheer', heat:1, text:'The front row takes up the chant while the rest go looking for their group. Your partner gives you time to let the chant catch.' },
+      'keep-sequence':{ label:'Run the sequence you agreed on', heat:-2, trust:1, text:'You land everything where you said you would. When you look up, there are three gaps in the row that were full a minute ago.' }
+    }},
+  veteran: { phase:2, cue:'The veteran wants to cut you off again. The front row starts clapping for you to get up. You’ve got time for one call before he reaches you.',
+    moves:{
+      'call-comeback':{ label:'Call the comeback while they’re asking for it' },
+      'give-hope':{ label:'Take the one hope spot he agreed to', heat:1, trust:1, motion:'strike', text:'You get a hand up and give them one good reason to believe it. He takes you straight back down before they get out of their seats.' },
+      'sell-through':{ label:'Stay down and get your breath back', heat:-1, wind:2, text:'He gets the heat he wanted. You get a breath. Two people in the front row go back to talking to each other.' }
+    }}
+};
 const BOUT_FORMATS = {
   sprint: { label:'Short slot', call:'There’s time for an opening and a finish. Whatever you want the crowd to remember needs to happen straight away.' },
   feature: { label:'Featured bout', call:'The booker has left room for a near fall before the finish. You can use the time or bring it home if either of you is spent.' },
@@ -92,6 +112,8 @@ function prepareBout(b, approach) {
 
 function boutCue(b) {
   if (b.tag) return tagCue(b);
+  const exchange = STORY_EXCHANGES[b.storySpot];
+  if (exchange?.phase === b.phase) return exchange.cue;
   if (b.interruptions === 'shed') {
     if (b.phase === 0) return 'The air in the shed hasn’t moved since warm-up. Your partner wipes his face and tells you he’s ready. The owners watch from the corner.';
     if (b.phase === 1) return 'Their dog hops in while your partner’s still selling on the mat and tries to mount him. He puts a hand up. The owners are laughing too hard to call the dog out.';
@@ -144,6 +166,8 @@ function boutOptions(b) {
 
 function baseBoutOptions(b) {
   if (b.tag) return tagOptions(b);
+  const exchange = STORY_EXCHANGES[b.storySpot];
+  if (exchange?.phase === b.phase) return Object.entries(exchange.moves).map(([key, move]) => [key, move.label]);
   if (b.interruptions === 'shed' && b.phase === 1) return [
     ['call-owner', 'Ask the owners to call the dog out'],
     ['reset-dog', 'Help your partner up and wait in the corner'],
@@ -204,7 +228,25 @@ function wrestleBeat(b, move) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   let text, motion = 'lock', result = null;
-  if (move === 'trained') {
+  const exchange = STORY_EXCHANGES[b.storySpot]?.moves[move];
+  if (move === 'call-comeback') {
+    const worked = b.wind >= 2 && (b.trust >= 3 || b.agreedAdjustment);
+    b.wind -= 2;
+    b.heat += worked ? 3 : -1;
+    b.trust += worked ? 0 : -1;
+    b.wear += worked ? 0 : 1;
+    b.delivered = worked;
+    motion = worked ? 'strike' : 'bump';
+    text = worked ? 'He hears your call and leaves just enough space. You come up where the front row can see it. He has to wait for the noise to settle before he can cut you off.'
+      : 'He reaches you before you finish the call. You take the landing and hear him say that wasn’t what you planned.';
+  } else if (exchange) {
+    b.heat += exchange.heat || 0;
+    b.wind += exchange.wind || 0;
+    b.trust += exchange.trust || 0;
+    b.wear += exchange.wear || 0;
+    text = exchange.text;
+    motion = exchange.motion || (exchange.wear ? 'bump' : 'lock');
+  } else if (move === 'trained') {
     b.prep.drilled = false;
     if (b.tag) {
       b.tag.lane = true;
