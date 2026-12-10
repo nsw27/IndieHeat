@@ -10,17 +10,21 @@ Work the match the room needs. A caretaker might need the ring down before curfe
 
 ## Play on Windows
 
-Open `IndieHeat-Windows-x64.exe`. The portable executable contains Electron, the game and its artwork.
+Open `IndieHeat-Windows-x64.exe`. The portable executable contains the game and artwork and can run offline. Use **F11** or **Alt+Enter** to switch between fullscreen and windowed mode. The game remembers its window settings between launches.
+
+To move a career from the HTML playtest, open **Save files** on its title screen or **Download save** in the career notebook. Then use **Save files** on the Windows title screen and select the downloaded JSON. The game asks you to apply the file before it replaces the local career.
 
 ## Build from source
 
 Install the npm dependencies and Pillow for Python 3. Run the desktop development app with `npm start`. Build the offline HTML and portable Windows executable with the following commands.
 
 ```bash
-npm install
+npm ci
 npm run build:html
 npm run build:windows
 ```
+
+The Windows build writes the portable executable to `dist/windows/IndieHeat-Windows-x64.exe`.
 
 ## Portraits
 

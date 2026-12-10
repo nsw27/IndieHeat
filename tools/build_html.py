@@ -42,7 +42,26 @@ def build(output):
     output.write_text(html, encoding="utf-8")
 
 
+def build_windows_icon(output):
+    source = ROOT / "assets/bushido/wrestler/Determined Bushido Tightens His Glove-6.png"
+    with Image.open(source) as portrait:
+        rgba = portrait.convert("RGBA")
+        # Keep the face and upper body legible on the Windows taskbar.
+        width, height = rgba.size
+        frame = rgba.crop((width * .20, height * .02, width * .80, height * .62))
+        from PIL import ImageOps
+        tile = ImageOps.fit(frame, (236, 236), method=Image.Resampling.LANCZOS)
+        icon = Image.new("RGBA", (256, 256), "#8b3d38")
+        icon.alpha_composite(tile, (10, 10))
+        output.parent.mkdir(parents=True, exist_ok=True)
+        icon.save(output, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    build(parser.parse_args().output)
+    parser.add_argument("--windows-icon", type=Path)
+    args = parser.parse_args()
+    build(args.output)
+    if args.windows_icon:
+        build_windows_icon(args.windows_icon)

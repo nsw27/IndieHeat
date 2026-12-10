@@ -410,6 +410,14 @@
     .booking-board .scenecard.has-view { min-height: 56px; }
     .week-filters button { min-height: 40px; }
   }
+  .title-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .title-tools button, .file-tools button {
+    padding: 7px 10px; min-height: 40px; border-color: #937165; background: #30242e;
+    color: #f5dfcc; font-size: 13px; letter-spacing: .04em; box-shadow: none;
+  }
+  .file-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
+  .file-tools [hidden], .title-tools [hidden] { display: none; }
+  .file-status { min-height: 1.45em; margin: 6px 0 0; }
   .career-notebook::backdrop { background: #09080dd6; }
   .notebook-top {
     position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
@@ -914,6 +922,10 @@
           <button id="contBtn" onclick="continueGame()" hidden>Continue</button>
           <button id="startBtn" onclick="newGame()">Start Career</button>
         </div>
+        <div class="title-tools">
+          <button id="saveFilesBtn" type="button" aria-haspopup="dialog">Save files</button>
+          <button data-desktop-fullscreen type="button" hidden>Fullscreen</button>
+        </div>
         <div class="savenote" id="saveNote" hidden></div>
       </div>
     </div>
@@ -1208,7 +1220,27 @@
 </div>
 <dialog class="career-notebook" id="careerNotebook" aria-labelledby="notebookTitle">
   <form method="dialog" class="notebook-top"><h2 id="notebookTitle">Career notebook</h2><button type="submit" autofocus>Close</button></form>
-  <div class="notebook-body" id="notebookBody"></div>
+  <div class="notebook-body">
+    <div class="file-tools">
+      <button id="downloadCareer" type="button">Download save</button>
+      <button data-desktop-fullscreen type="button" hidden>Fullscreen</button>
+    </div>
+    <p class="file-status" id="notebookFileStatus" role="status"></p>
+    <div id="notebookBody"></div>
+  </div>
+</dialog>
+<dialog class="career-notebook" id="saveFiles" aria-labelledby="saveFilesTitle">
+  <form method="dialog" class="notebook-top"><h2 id="saveFilesTitle">Save files</h2><button type="submit" autofocus>Close</button></form>
+  <div class="notebook-body">
+    <p>Download your current career to move it between the browser and the Windows game. Importing a save replaces this device’s current career.</p>
+    <div class="file-tools">
+      <button id="exportCareer" type="button">Download save</button>
+      <button id="chooseCareer" type="button">Choose save file</button>
+      <button id="importCareer" type="button" hidden>Use this save</button>
+    </div>
+    <input id="saveFileInput" type="file" accept=".json,application/json" hidden>
+    <p class="file-status" id="saveFileStatus" role="status"></p>
+  </div>
 </dialog>
 <script src="bout.js"></script>
 <script src="backstage.js"></script>
@@ -2235,206 +2267,7 @@ const story = [
     { who:'johnny', mood:'a', txt:"You’re from Ironbark Gap." },
     { who:'you', choice:true, label:"The finish", prompt:"They’re refusing to lose to the team that’s been here every month. What do you do?", options:[
       { t:"Fine. You’ll ask the booker for different opponents.", e:{rp:5}, f:'heldline',
-        res:"They panic as soon as you say you’ll talk to the booker. Suddenly the match can happen. Fewer big moves, still their stuff in, but they’ll do the job. You get the finish you asked for. Now you and Johnny have to get them there." },
-      { t:"Let them have it. Avoid the drama.", e:{rp:-2, bod:1},
-        res:"You agree to give them the fall. Johnny stops arguing and heads out to tape his wrists." }
-    ]},
-    { who:'narr', post:{ venue:'widebay', win:'heldline', tag:true, johnnyAngle:true } },
-    { who:'narr', month:true },
-    { if:s=>s.f.johnnyTurn, who:'you', choice:true, label:"One belt", prompt:"The singles title match is on the next card. Johnny wants you to tell the ref what he’s planning so the crowd won’t see it coming. You still have to work the match together.", options:[
-      { t:"Tell the ref to watch Johnny’s side of the ring.", f:'readJohnny', res:"You tell the ref where Johnny likes to work. Johnny puts the spare roll of tape between you on the bench and shuts his bag." },
-      { t:"Give Johnny the opening. Call for a clean finish when it matters.", f:'gaveJohnnyRoom', res:"You show him where you’ll give him room to work. You ask him to give you the same chance when the finish comes." },
-      { t:"Keep the whole match clean on your side.", f:'cleanAgainstJohnny', res:"You tell him you’ll give the crowd the match they paid to see. He says they paid to see the belt change hands." }
-    ]},
-    { if:s=>s.f.johnnyTurn, who:'narr', bout:'johnnyTitle' }
-  ]},
-  { stage:6, loc:'The Split', place:'Ternhaven · Months later', bg:'bay', steps:[
-    { who:'narr', beats:ternhavenTakeover },
-    { who:'johnny', mood:'a', txt:"He’s getting territorial. I want to run my own shows an hour from here, and he’s trying to freeze me out." },
-    { who:'narr', txt:"It escalates. Johnny is done with Ternhaven. You’re still booked in the title program." },
-    { who:'you', choice:true, label:"Loyalty", prompt:"Walking means giving up the title program. Staying means letting him go alone.", options:[
-      { t:"Walk with Johnny.", e:{ow:8, rp:2}, f:'walked',
-        res:"You walk. The promoter calls you ungrateful in a group chat you’re both still in. Johnny buys you a servo pie. It’s the nicest thing anyone’s done for you in months." },
-      { t:"Stay and finish the program.", e:{rp:6},
-        res:s=>s.f.johnnyTurn ? "You finish the program with someone else across from you. You’re still paying for the drive. The announcer mentions the match with Johnny in his introduction. Johnny doesn’t come to watch." : "You finish what you started. It’s a good program. The title match is the best thing on the card. You’re still paying for the drive. Johnny doesn’t come to watch." }
-    ]},
-    { if:s=>!s.f.walked, who:'narr', post:{ venue:'widebay', win:'rand' } }
-  ]},
-  { stage:6, loc:'The Line', place:'Johnny’s first show', bg:'backstage', steps:[
-    { who:'narr', beats:johnnyLaunch },
-    { if:s=>!s.f.walked, who:'narr', txt:"He still calls you first. That says something about him." },
-    { who:'narr', txt:"Johnny told you he’d leave Charlie off. Now somebody sends you the new poster because Johnny hasn’t. A group of wrestlers told him they’d only work if Charlie got a spot.",
-      byFlag:{johnnyTurn:"You get the new poster from somebody else. Charlie’s name is on it, under the hall address you spent a week chasing. You remember Johnny taking the microphone after the tag. This time there’s no referee and no agreed finish."} },
-    { who:'johnny', mood:'s', txt:"Charlie said he’d bring his boys. It’s a full card now. I didn’t want to find out on Saturday which of them meant it." },
-    { who:'you', mood:'a', txt:"We had a full card on Tuesday. I rang half of them myself. You could’ve asked them before you printed that." },
-    { who:'you', choice:true, label:"The line", prompt:"It’s Johnny’s first show, and Charlie is on it. What do you do?", options:[
-      { t:"Walk. You said what you said.", f:'lineHeld', e:{ow:10, rp:3},
-        lines:[
-          { who:'you', mood:'d', txt:"I told you before you printed the card. I’m not on it if he is." },
-          { who:'johnny', mood:'s', txt:"I know. I’ve got the hall paid for and six matches to fill. Can I at least tell them you had to work?" },
-          { who:'you', mood:'n', txt:"Tell them I pulled out. I’ll take my name off the poster I shared." },
-          { who:'narr', txt:"You sit in the car for a while before starting it. Lucky Lachlan messages first. He says if you ever get a room and a ring, he’ll be there. Tex Wilde texts the same thing before you get home." }
-        ],
-        res:"You lose Johnny’s date. Two wrestlers offer to work a card of yours." },
-      { t:"Do the show and deal with it after.", e:{rp:-4}, f:'didshow',
-        lines:[
-          { who:'you', mood:'n', txt:"I’ll do the match. Put my bag somewhere I don’t have to walk past him." },
-          { who:'johnny', mood:'n', txt:"Kitchen through the fire door. There’s a tray of chips in there if you haven’t eaten." },
-          { who:'opp', mood:'n', txt:"I thought you told him you wouldn’t work if Charlie was on. Did he take him off?" },
-          { who:'you', mood:'s', txt:"No. I said I’d help Johnny get through tonight." },
-          { who:'narr', txt:"He says ‘righto’ and goes back to his tape. You hear him ask somebody else how long they’re staying after the show. He doesn’t ask you." }
-        ],
-        res:"You work the booking for free. People who heard you take a stand also saw you turn up." }
-    ]},
-    { who:'narr', beats:johnnyLaunchAftermath },
-    { who:'you', choice:true, label:"After Johnny", prompt:careerDecisionPrompt, options:[
-      { t:"Put your own card together.", if:s=>careerOptions(s).promote, f:'promoteNext', res:"You start with the people who might actually call back. If this happens, it’s one room and one date. First you need someone to help put the ring up and enough people to fill it." },
-      { t:"Take fewer dates and keep working your day job.", if:s=>careerOptions(s).work, f:'limitedDates', res:"You write down the roads you’re still willing to drive and the people you’d still want in the ring with you. The list is shorter than you thought it would be." },
-      { t:"Step away and leave the gear in the garage.", if:s=>!careerOptions(s).forced, f:'steppedAway', res:"You take your gear out of the boot. Saturday’s still blank on the calendar. You leave it that way." },
-      { t:"Tell the bookers you’re finished in the ring.", if:s=>careerOptions(s).forced, f:'forcedRetirement', res:"You send the message before you can rewrite it as ‘maybe next month’. Then you switch your phone off and sit there for a while." }
-    ]}
-  ]},
-
-  /* ---------------- 8. OWN SHOW ---------------- */
-  { stage:7, promotes:true, loc:'Your Own Card', place:'Home · Planning', bg:'home', steps:[
-    { who:'narr', txt:"You’ve had enough of waiting on other people’s cards." },
-    { who:'narr', beats:cardCalls },
-    { who:'wife', mood:'n', txt:"Venue. Insurance. Ring hire. A host. Posters. And that’s before anyone gets paid." },
-    { who:'you', mood:'d', txt:s=>cardSupportText(s, true) },
-    { who:'narr', txt:"Marlowe hears about it. He offers to cover part of the venue cost if he gets the footage to sell." },
-    { who:'narr', txt:"A few wrestlers quietly warn you. He keeps early matches, the bad ones, and uses them later to keep people in line." },
-    { if:s=>s.f.avtape, who:'you', mood:'a', txt:"You remember how many times he mentioned he was ‘helping you’ with that clip." },
-    { who:'av', mood:'h', txt:"I’m just trying to help the scene. You know that." },
-    { who:'you', choice:true, label:"Marlowe’s offer", prompt:"He’ll cover part of the venue. In return he wants the footage. What do you do?", options:[
-      { t:"Turn Marlowe down. Fund it yourself.", e:{mon:-80, ow:8, rp:3}, f:'clean',
-        res:"Marlowe starts sending messages about who owes him. The wrestlers find out you paid for the room yourself and will let them keep their matches. You tell them everyone will get a copy of their own match." },
-      { t:"Take Marlowe’s offer, but film your own copies and give them away free.", f:'keptShowCopies', e:{mon:-40, ow:4, rp:2},
-        res:"He pays his share straight to the venue. You cover the second camera. Every wrestler gets their match free the week after. Marlowe finds out at the venue. His face does something you’ll remember." },
-      { t:"Take it. Deal with the footage later.", f:'marloweShowRights', e:{rp:-4, ow:-3},
-        res:"He pays the venue directly and asks for every file, including the raw takes. You have to tell the wrestlers what you agreed to." }
-    ]}
-  ]},
-  { stage:7, promotes:true, loc:'The Host', place:'Two weeks out', bg:'home', steps:[
-    { who:'narr', txt:"You book a woman to host the show." },
-    { who:'narr', txt:"Marlowe starts messaging her directly. Comments about how she looks. Offers to ‘help her career’. He won’t take the hint." },
-    { who:'narr', txt:"She shows you the messages. She’s uncomfortable, and thinking about pulling out." },
-    { who:'you', choice:true, label:"The host", prompt:"It’s your show. What do you do?", options:[
-      { t:"Tell Marlowe to back off, and keep her on the show.", e:{rp:4, ow:4, mon:-20},
-        res:"You tell Marlowe, in writing, that it stops now and he isn’t welcome backstage. She stays. On the night she’s brilliant. Marlowe posts something vague about loyalty. Nobody likes it." },
-      { t:"Ask her if she wants off it. No hard feelings.", e:{rp:1},
-        res:"She thinks about it and stays, mostly because you asked. You keep Marlowe’s name off everything she sees." },
-      { t:"Swap in someone else quietly so there’s no drama.", e:{rp:-5},
-        res:"You replace her. Marlowe gets what he wanted without asking. A couple of the women on the card stop answering your messages, and you can’t blame them." }
-    ]},
-    { who:'narr', month:true }
-  ]},
-  { stage:7, promotes:true, loc:'Charity Night', place:'Function room · Show week', bg:'venue', steps:[
-    { who:'narr', txt:"It’s a breast cancer charity show. Every cent goes to the cause." },
-    { who:'narr', txt:"The venue still wants six hundred dollars, and insists on running the bar so they make money on drinks." },
-    { who:'narr', txt:"Rival promotions find out Marlowe was ever involved. The posters you put up start getting ripped down." },
-    { if:s=>!s.f.clean, who:'narr', txt:"One rival promoter is telling people the whole thing is a scam." },
-    { who:'wife', mood:'d', txt:s=>cardSupportText(s) },
-    { who:'you', choice:true, label:"Show night", prompt:cardDecisionPrompt, options:[
-      { t:"Run it. Pay people. Give them their matches.", if:s=>ownCardPlan(s).canRunFull,
-        e:s=>({mon:-ownCardPlan(s).fullCost, ow:12, rp:6}), res:s=>cardNightResult(s, true) },
-      { t:"Scale it back to something you can control.", if:s=>s.mon>=ownCardPlan(s).smallCost, f:'smallOwnCard',
-        e:s=>({mon:-ownCardPlan(s).smallCost, ow:6, rp:2}), res:s=>cardNightResult(s, false) },
-      { t:"Cancel. The angles aren’t worth it.", e:{ow:-6, rp:-2}, f:'cancelledShow',
-        res:s=>ownCardPlan(s).crew
-          ? ownCardPlan(s).crew.name + " asks if you want them to tell the others. You say you’ll do it. The venue keeps the deposit, but everyone who’d said yes hears it from you first."
-          : "You cancel. The venue keeps the deposit. By the time you finish ringing around, the rivals have already put up a screenshot of the old flyer." }
-    ]}
-  ]},
-  { stage:7, promotes:true, loc:'Pack-Down', place:'Car park · 1am', bg:'street', steps:[
-    { if:s=>!s.f.cancelledShow, who:'narr', txt:s=>{
-      const crew = ownCardPlan(s).crew;
-      return crew ? crew.name + " takes the last board. You’ve already sorted their petrol and checked that the people who wrestled got their envelopes. You remember how long you used to wait at the back door for one."
-        : "When the room empties, you thank the crew and pay them while the trailer is still there. The last board goes in and nobody has to wait by the promoter’s car.";
-    } },
-    { if:s=>!s.f.cancelledShow, who:'narr', txt:"Somebody’s nan is still in the car park, telling a heel exactly what she thinks of him." },
-    { if:s=>!s.f.cancelledShow, who:'you', mood:'h', txt:"Twelve hours, easy." },
-    { if:s=>s.f.cancelledShow, who:'narr', txt:"You take the last flier down on the way home. Someone’s stuck another show over half of it. Doors at six. Different number at the bottom." },
-    { if:s=>!s.f.cancelledShow, who:'narr', txt:"A week later the hall texts about another Saturday. You leave the message open. There’s a shift in the morning and you still haven’t sat down to count what the first show cost you." }
-  ]},
-  { stage:7, promotes:false, loc:'One More Saturday', place:'Kitchen table · Thursday night', bg:'home', steps:[
-    { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'narr', txt:s=>s.f.limitedDates
-      ? (s.f.didshow ? "Johnny sends you a cut of your match from his show. There’s no message with it. You watch just long enough to see yourself come through the curtain."
-        : "You scroll past Johnny’s next poster. It’s got Charlie in both corners of the picture. Before you put the phone down, somebody from the old circuit sends you a date.")
-      : "A promoter wants you on Saturday. Same drive. Same spot. He uses your real name in the message. First time that’s happened." },
-    { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'wife', mood:'n', txt:"Do you want the booking, or do you just want them to keep asking?",
-      byFlag:{limitedDates:"If you work it, are you going to be all right for Monday?"} },
-    { if:s=>!s.f.limitedDates && !s.f.steppedAway && !s.f.forcedRetirement, who:'you', choice:true, label:"The Saturday booking", prompt:"The offer’s still on your phone when you come back to the kitchen. What do you say?", options:[
-      { t:"Take it. Ask for someone new to work with.", e:{rp:4, bod:-3},
-        res:"He puts you across from a kid who still puts tape on his boots before his gear. You decide to give him the first two minutes. He spends the entire drive home wanting to know whether he did all right." },
-      { t:"Take a month off. Keep the number.", e:{bod:8},
-        res:"The promoter writes back ‘all good’ and leaves it there. You wake up Saturday and the first thing you notice is your shoulder didn’t wake you up." },
-      { t:"Ask for fuel money up front this time.", e:{bod:3, rp:-1},
-        res:"He says the other bloke will do it for free. By dinner your name is off the card. You pick up the Saturday shift you’d been about to give away." }
-    ]},
-    { who:'narr', txt:"There’s a local wrestling flier on the light pole outside the chemist. Somebody has taped it up crooked." },
-    { if:s=>s.f.steppedAway, who:'narr', txt:walkAwayMemory },
-    { if:s=>s.f.limitedDates || s.f.forcedRetirement, who:'you', choice:true, label:"What you can still give", prompt:localDatePrompt, options:[
-      { t:"Work the short match, close to home.", if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=22 && s.mon>=12, f:'lastLocalMatch', e:{mon:-12},
-        res:s=>careerPartner(s) + " meets you at the curtain and goes through the finish. You show where you need the space to plant your feet. There’ll be enough time for that." },
-      { t:"Help from the floor and leave your gear at home.", if:s=>!!mentorContact(s), f:'cornerOnly', res:s=>mentorContact(s) + " calls before doors. You spend twenty minutes going over where to look if the crowd goes quiet. Then you take a chair where they can see you." },
-      { t:"Leave Saturday free.", res:"You let them know before they print the card. You take the boots out of the car while there’s still enough light to see into the boot." }
-    ]},
-    { if:s=>s.f.lastLocalMatch, who:'narr', bout:'lastLocal' },
-    { if:s=>s.f.lastLocalMatch, who:'narr', txt:"A kid at the door asks if you wrestle here every week. You can tell him you’ll be back when there’s somebody you want to work. That feels like enough." }
-  ]}
-];
-
-const INJURIES = {
-  elbow:{ name:'Elbow', injury:'The swelling at your elbow keeps coming back.', first:'The little sac over your elbow bursts in drills. Days later the swelling goes down. The next time you train it’s back.' },
-  back:{ name:'Back', injury:'Your back still catches when you’ve spent too long on your feet.', first:'Your back catches as you pick up your bag. You remember feeling the same thing at training last month.' },
-  shoulder:{ name:'Shoulder', injury:'Your old shoulder tear still wakes you up some nights.', first:'You get the shoulder looked at after it stops settling between matches. They tell you there’s a tear.' },
-  tailbone:{ name:'Tailbone', injury:'The old tailbone break still makes the long drives difficult.', first:'' }
-};
-const INJURY_THRESHOLD = 5;
-function lingeringInjuries(state) {
-  return Object.entries(state.injuries || {}).filter(([, load]) => load >= INJURY_THRESHOLD)
-    .sort(([, left], [, right]) => right - left).map(([site]) => site);
-}
-function ternhavenTakeover(state) {
-  const ctx = {loc:'The Split',place:'Ternhaven · Months later',bg:'bay'};
-  const title = state.f.johnnyTitleWon ? 'You’ve got the belt in your bag.' :
-    state.f.johnnyTurn ? 'People are still asking about a rematch with Johnny.' : 'You and Johnny are in the title program.';
-  const lines = [
-    L('narr', title + ' They still use your photo on the page, but the people who turned up to trash the show are writing the card now. The next main event is two of them in the same match they did four hours south last month.', 'n', {ctx}),
-    L('narr', 'On their page it’s the card they saved. They’ve cropped the old photo so you can’t see the wrestlers who put the ring up. The promoter forwards it to you like he’s passing on good news.', 'n', {ctx})
-  ];
-  if (state.f.builtLocals) {
-    lines.push(L('opp', 'They took me and Mara off the opener. We live down the road. We’re both here already. What are they going to do if those blokes stop driving up?', 's', {ctx,nm:'Kip Rainer'}));
-    lines.push(L('you', 'Keep working with her. I’ll call you if I’ve got somewhere you can do the match.', 'd', {ctx}));
-  } else {
-    lines.push(L('narr', 'The local names you sent him never got a match together. He asks if you can bring somebody up from down south because one of the new regulars has got a better booking the same night.', 'n', {ctx}));
-  }
-  return lines;
-}
-function johnnyLaunch(state) {
-  const ctx = {loc:'The Line',place:'Johnny’s first show · Before the poster',bg:'backstage'};
-  const together = state.f.walked
-    ? 'When Ternhaven pushed him out, you gave up your own dates and left with him. You still helped him lug the ring gear he’d borrowed into the garage.'
-    : 'You finished your Ternhaven dates, but when Johnny needed someone to go and look at halls you went with him. He knew you’d already spent enough Saturdays in the car with him.';
-  return [
-    L('narr', 'People used to know Johnny as the bloke at the end of the card. After the drives, the tags, and the singles match, they’re asking where he’s wrestling next. Some of them think you’re going with him wherever he lands.', 'n', {ctx}),
-    L('narr', together, 'n', {ctx}),
-    L('narr', 'You went through the hall hire forms, rang people to get a six-match card, and made the first flyer. When Johnny thought the hall was going to fall through, he called you after midnight. You stayed on the phone until he had a date to ring back about.', 'n', {ctx}),
-    L('johnny', 'I don’t know what I’d have done this week without you. Charlie won’t be on it. You’ve got my word.', 'n', {ctx})
-  ];
-}
-function johnnyLaunchAftermath(state) {
-  const ctx = {loc:'The Line',place:'Johnny’s first show · Afterwards',bg:'backstage'};
-  const lines = [
-    L('opp', 'He didn’t have to put Charlie on for me. I’d already taken the night off. You were the one who rang me.', 'n', {ctx,nm:'Lucky Lachlan'}),
-    L('narr', 'By the second card most of the boys Charlie brought have disappeared. A couple are on another poster together. Johnny’s asking for names in the same chat you used to fill his first show. This time you leave him to ask.', 'n', {ctx})
-  ];
-  return state.f.didshow ? [...genPost({venue:'johnny',win:'rand'}, story[state.scene]).map(beat=>({...beat,ctx})), ...lines] : lines;
-}
-function careerPartners(state) {
-  const peers = state.peers;
-  return ['Nate Vale', 'Cal Mercer', 'Dazza Blaze'].filter(name => peers[name] === 'trusted');
-}
+        res:"They panic as soon as you say you’ll talk to the booker. Suddenly the…5392 tokens truncated…n}
 function stoodUpToJohnny(state) {
   // Older careers already logged the choice before it had a flag.
   return state.f.lineHeld || state.log.some(item => item.loc === 'The Line' && item.t === 'Walk. You said what you said.');
@@ -2675,7 +2508,7 @@ function resetPlayUI(){
 /* ---------- Background ---------- */
 const SCENE_CROPS = { lunchStreet:'405 330 820 246', trainingYard:'505 515 835 270' };
 function setBg(key){
-  if (!SCENES[key] || key === curBg) return;
+  if (!Object.hasOwn(SCENES, key) || key === curBg) return;
   curBg = key; bgFlip = !bgFlip;
   $('vn').dataset.scene = key;
   document.body.dataset.scene = key;
@@ -3091,7 +2924,9 @@ function showResultView(o){
   const head = document.createElement('div'); head.className = 'result-head'; head.textContent = o.head;
   box.appendChild(head);
   if (o.extra) box.appendChild(o.extra);
-  const chips = document.createElement('div'); chips.className = 'chips'; chips.innerHTML = o.chips || chipsHTML(o.real);
+  const chips = document.createElement('div'); chips.className = 'chips';
+  const noCash = ['<span class="chip flat">No cash</span>', '<span class="chip flat">No cash · a feed</span>'];
+  chips.innerHTML = noCash.includes(o.chips) ? o.chips : chipsHTML(o.real);
   box.append(chips, contButton('Continue', o.onCont));
   typeText(dl, o.txt, null, o.slow);
 }
@@ -3104,9 +2939,19 @@ function ending(){
   hideRight();
   setBg(en.title === 'Your Own Show' ? 'venue' : 'street');
   $('endKick').textContent = en.kick; $('endTitle').textContent = en.title;
-  $('endStats').innerHTML = STAT_KEYS.map(k => `<div><b>${fmt(k, s[k])}</b><span>${STAT_NAME[k]} · ${hintOf(k, s[k])}</span></div>`).join('');
-  $('endLog').innerHTML = s.log.map(l => `<li><i>${STAGES[l.stage].name} · ${l.loc}</i><br></li>`).join('');
-  $('endLog').querySelectorAll('li').forEach((li, i) => li.append(s.log[i].t));
+  $('endStats').replaceChildren(...STAT_KEYS.map(key => {
+    const row = document.createElement('div'), value = document.createElement('b'), label = document.createElement('span');
+    value.textContent = fmt(key, s[key]);
+    label.textContent = STAT_NAME[key] + ' · ' + hintOf(key, s[key]);
+    row.append(value, label);
+    return row;
+  }));
+  $('endLog').replaceChildren(...s.log.map(entry => {
+    const item = document.createElement('li'), heading = document.createElement('i');
+    heading.textContent = STAGES[entry.stage].name + ' · ' + entry.loc;
+    item.append(heading, document.createElement('br'), entry.t);
+    return item;
+  }));
   showScreen('end');
   const el = $('endText');
   typeText(el, en.text);
@@ -4100,7 +3945,7 @@ const PRACTICE_TIPS = [
   'Build crowd heat and give your partner something to work with. A big opener gets attention fast, but you spend stamina doing it.',
   'Listen to what he calls. “Feed me” means take his bump and sell it. A rope break buys breathing room if you need it.',
   'This is your comeback. A lift needs at least three stamina and some trust. A quick exchange is cheaper, and a pause can get your breath back.',
-  'His pin is booked. Give him the agreed finish if you can still work it safely. A simple finish needs less energy.'
+  'He’s booked to win. Work the full sequence if you’ve got the breath for it. A quick cradle gives him the same win with less work.'
 ];
 
 function practiceTip(b) {
@@ -4154,7 +3999,9 @@ function ringsideCall(b) {
   if (b.format === 'timed') return 'The timekeeper is about to ring the bell.';
   if (b.phase === 3 && nearRopes(b)) return 'The ropes can stop this count. Move in or take a short finish.';
   if (!b.trust && !b.drill) return 'The ref wants the finish. Your opponent won’t meet your eye.';
-  return b.finish === 'win' ? 'Your pin is the call.' : 'His pin is the call.';
+  const winner = b.finish === 'win' ? 'You’re booked to win.' : 'He’s booked to win.';
+  if (!bookedFinishReady(b)) return winner + ' The planned sequence is risky now. A cradle skips it.';
+  return winner + ' You’ve got room to work the full finish.';
 }
 
 const MATCH_REACTIONS = {
@@ -4229,6 +4076,22 @@ $('boutCamera').onclick = () => {
   updateBoutCamera();
 };
 
+function finishChoiceNote(b, key) {
+  if (key === 'booked' && nearRopes(b)) return 'Rope break likely';
+  if (key === 'pair-finish' || key === 'booked') {
+    if (bookedFinishReady(b)) return 'Full sequence · Higher Rep if it lands';
+    if (b.tag) return b.tag.sync ? 'Legal wrestler is spent · The finish can fall apart' : 'Out of sync · The other team can take the fall';
+    return b.trust ? 'Out of stamina · The finish can fall apart' : 'Partner won’t follow the call';
+  }
+  if (key === 'pair-simple') return b.tag.sync ? 'Same booked result · Less Rep' : 'Out of sync · The other team can take the fall';
+  if (key === 'safe') return !b.trust && b.finish === 'win' ? 'Avoid a hard landing · He can take the win' : 'Same booked result · Less Rep';
+  if (key === 'steal') return nearRopes(b) ? 'He can reach the rope · Breaks the agreement' : 'You could take the win · Costs standing either way';
+  if (key === 'pair-blind') return 'Puts you in for the pin · Costs Rep and tag sync';
+  if (key === 'last-pin') return 'You might take the win · Breaks the booked draw';
+  if (key === 'safe-bell') return 'Protect the booked draw · Lower Rep';
+  return '';
+}
+
 function renderBout(it, animate = false) {
   const b = it.b, last = b.last, result = last?.result;
   const turn = !!b.turnDisplayed;
@@ -4263,6 +4126,8 @@ function renderBout(it, animate = false) {
   outcome.dataset.result = turn ? 'turn' : !result ? '' : result.draw ? 'draw' : result.won ? 'win' : 'loss';
   outcome.textContent = turn ? 'Johnny turns on you' : !result ? '' : result.draw ? 'Time-limit draw' : result.won ? 'Pinfall win' : 'Pinfall loss';
   if (!turn && result?.changedFinish) outcome.textContent += ' · Finish changed';
+  else if (!turn && result?.fumbled) outcome.textContent += ' · Finish broke down';
+  else if (!turn && result && ['safe','pair-simple'].includes(last.move)) outcome.textContent += ' · Quick finish';
   steps.replaceChildren(...phases.map((_, i) => {
     const step = document.createElement('span');
     step.className = 'bout-step';
@@ -4406,8 +4271,7 @@ function renderBout(it, animate = false) {
     title.className = 'bout-action-copy';
     title.textContent = label;
     const cost = key === 'audible' ? 'Catch your breath · crowd may cool' : key === 'centre-cover' ? '−1 stamina' :
-      key === 'booked' && nearRopes(b) ? 'Rope break likely' :
-      key === 'frame' || key === 'frame-open' ? 'Works the ropes' : '';
+      key === 'frame' || key === 'frame-open' ? 'Works the ropes' : b.phase === 3 ? finishChoiceNote(b, key) : '';
     if (cost) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
@@ -4887,7 +4751,9 @@ function save(){
   try { if (s.scene >= story.length) return; localStorage.setItem(SAVE_KEY, JSON.stringify({ v:SAVE_V, at:Date.now(), s })); } catch (e) {}
 }
 function clearSave(){ try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
-const okWho = w => w === 'narr' || w === 'you' || !!CAST[w];
+const okWho = w => w === 'narr' || w === 'you' || Object.hasOwn(CAST, w);
+const validEffects = value => value == null || typeof value === 'object' && !Array.isArray(value)
+  && STAT_KEYS.every(k => value[k] == null || Number.isFinite(value[k]));
 function venueHasArc(v, arc) {
   const house = SHOW_CARDS[v];
   return !!house && (house.arc === arc || house.lateArc === arc);
@@ -4960,7 +4826,7 @@ function validState(x){
     || !Object.entries(x.owed).every(([v, amount]) => Object.hasOwn(VENUES, v)
       && (typeof amount === 'boolean' || (Number.isSafeInteger(amount) && amount >= 0))))) return false;
   for (const k of ['known','rel','last']) if (x[k] != null && typeof x[k] !== 'object') return false;
-  if (x.res != null && (typeof x.res !== 'object' || typeof x.res.txt !== 'string' || typeof x.res.head !== 'string')) return false;
+  if (x.res != null && (typeof x.res !== 'object' || typeof x.res.txt !== 'string' || typeof x.res.head !== 'string' || !validEffects(x.res.real))) return false;
   if (x.mode != null && x.mode !== 'board' && x.mode !== 'month') return false;
   if (x.mode) {
     const m = x.mo;
@@ -4980,6 +4846,7 @@ function validState(x){
   if (x.q != null) {
     if (!Array.isArray(x.q) || !Number.isInteger(x.qi) || x.qi < 0 || x.qi > x.q.length) return false;
     const okItem = i => i && ((i.t === 'line' && okWho(i.who) && typeof i.txt === 'string') || (i.t === 'res' && typeof i.txt === 'string' && typeof i.head === 'string'
+      && validEffects(i.e) && validEffects(i.real)
       && (i.impact == null || typeof i.impact === 'object' && !Array.isArray(i.impact)
         && Object.entries(i.impact).every(([site, amount]) => Object.hasOwn(INJURIES, site)
           && Number.isInteger(amount) && amount > 0 && amount <= 5))
@@ -5029,17 +4896,21 @@ function relabelSavedText(value) {
     } else if (item && typeof item === 'object') relabelSavedText(item);
   }
 }
+function parseSave(raw) {
+  const data = JSON.parse(raw);
+  if (!data || data.v !== SAVE_V || !validState(data.s)) throw new Error('bad save');
+  const state = data.s;
+  if (state.stageSeen >= 7 && state.f.showPath == null) state.f.showPath = story[state.scene].promotes === true;
+  if (!state.injuries) state.injuries = {};
+  for (const key of ['mo','q','qctx','log','res']) relabelSavedText(state[key]);
+  return { v:SAVE_V, at:Date.now(), s:{...freshState(), ...state} };
+}
 function loadSave(){
   let raw = null;
   try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
   if (!raw) return null;
   try {
-    const d = JSON.parse(raw);
-    if (!d || d.v !== SAVE_V || !validState(d.s)) throw new Error('bad save');
-    if (d.s.stageSeen >= 7 && d.s.f.showPath == null) d.s.f.showPath = story[d.s.scene].promotes === true;
-    if (!d.s.injuries) d.s.injuries = {};
-    for (const key of ['mo', 'q', 'qctx', 'log', 'res']) relabelSavedText(d.s[key]);
-    return Object.assign(freshState(), d.s);
+    return parseSave(raw).s;
   } catch (e) { clearSave(); saveProblem = true; return null; }
 }
 function continueGame(){
@@ -5064,6 +4935,7 @@ function openNotebook() {
   const dialog = $('careerNotebook'), body = $('notebookBody');
   if (dialog.open || !$('play').classList.contains('active')) return;
   body.replaceChildren();
+  $('notebookFileStatus').textContent = '';
   const addList = (label, lines) => {
     if (!lines.length) return;
     const title = document.createElement('h3'), list = document.createElement('ul');
@@ -5100,6 +4972,93 @@ function openNotebook() {
 
 $('notebookBtn').addEventListener('click', openNotebook);
 
+let selectedSave;
+let fileRequest = 0;
+function downloadSave(status) {
+  let url;
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) {
+      status.textContent = 'There’s no career to download yet.';
+      return;
+    }
+    url = URL.createObjectURL(new Blob([JSON.stringify(parseSave(raw))], { type:'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'IndieHeat.save.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    status.textContent = 'Save file ready to download.';
+  } catch {
+    status.textContent = 'The career save couldn’t be read.';
+  } finally {
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+const filesDialog = $('saveFiles'), fileStatus = $('saveFileStatus'), fileInput = $('saveFileInput'), importButton = $('importCareer');
+function resetImport() {
+  fileRequest++;
+  selectedSave = null;
+  fileInput.value = '';
+  importButton.hidden = true;
+  fileStatus.textContent = '';
+}
+$('saveFilesBtn').onclick = () => {
+  resetImport();
+  $('exportCareer').disabled = $('contBtn').hidden;
+  filesDialog.showModal();
+};
+filesDialog.addEventListener('close', resetImport);
+$('exportCareer').onclick = () => downloadSave(fileStatus);
+$('downloadCareer').onclick = () => downloadSave($('notebookFileStatus'));
+$('chooseCareer').onclick = () => {
+  resetImport();
+  fileInput.click();
+};
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files[0], request = ++fileRequest;
+  selectedSave = null;
+  importButton.hidden = true;
+  if (!file) return;
+  try {
+    if (file.size > 2 * 1024 * 1024) throw new Error('oversized save');
+    const parsed = parseSave(await file.text());
+    if (request !== fileRequest || !filesDialog.open) return;
+    selectedSave = parsed;
+    importButton.hidden = false;
+    const chapter = STAGES[Math.max(0, parsed.s.stageSeen)].name;
+    fileStatus.textContent = parsed.s.name + ' · ' + chapter + '. Choose Use this save to load it on this device.';
+  } catch {
+    if (request === fileRequest && filesDialog.open) fileStatus.textContent = 'This file isn’t a compatible Indie Heat save.';
+  }
+});
+importButton.onclick = () => {
+  if (!selectedSave || !filesDialog.open) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(selectedSave));
+  } catch {
+    fileStatus.textContent = 'The save couldn’t be stored. The current career is still available.';
+    return;
+  }
+  saveProblem = false;
+  filesDialog.close();
+  initTitle();
+  $('contBtn').focus();
+};
+
+const desktop = window.indieHeatDesktop;
+if (desktop) {
+  const buttons = [...document.querySelectorAll('[data-desktop-fullscreen]')];
+  const paintFullscreen = enabled => buttons.forEach(button => {
+    button.textContent = enabled ? 'Exit fullscreen' : 'Fullscreen';
+    button.hidden = false;
+    button.onclick = () => desktop.toggleFullscreen();
+  });
+  desktop.onFullscreenChanged(paintFullscreen);
+  desktop.getFullscreen().then(paintFullscreen).catch(() => {});
+}
+
 /* ---------- Input ---------- */
 $('dbox').addEventListener('click', () => {
   if ($('vn').classList.contains('in-bout')) return;
@@ -5107,7 +5066,7 @@ $('dbox').addEventListener('click', () => {
   const b = $('choices').querySelector('button[data-primary="cont"]'); if (b) b.click();
 });
 document.addEventListener('keydown', ev => {
-  if ($('careerNotebook').open) return;
+  if ($('careerNotebook').open || filesDialog.open) return;
   const a = document.activeElement, tag = a && a.tagName;
   const inMatch = $('play').classList.contains('active') && $('vn').classList.contains('in-bout');
   if (inMatch && !ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && /^[1-9]$/.test(ev.key)

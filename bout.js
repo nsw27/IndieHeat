@@ -76,6 +76,11 @@ function nearRopes(b) {
   return !b.tag && !b.drill && (b.position === 'ropes' || b.position === 'corner');
 }
 
+function bookedFinishReady(b) {
+  if (b.tag) return b.tag.sync > 0 && (b.tag.legal === 'you' ? b.wind : b.tag.wind) >= 2;
+  return b.trust > 0 && (b.wind > 0 || b.rehearsed);
+}
+
 function nextBoutPhase(b) {
   if (b.phase === 4) return 3;
   if (b.format === 'sprint') return b.phase === 0 ? 1 : 3;
@@ -255,9 +260,9 @@ function baseBoutOptions(b) {
   ];
   return [
     ...(nearRopes(b) && b.coverBroken ? [] : [['booked', b.finish === 'win' ? 'Take the agreed cover' : 'Give him the agreed pin']]),
-    ['safe', nearRopes(b) ? 'Move in and call a simple finish' : 'Call for a simple finish'],
+    ['safe', nearRopes(b) ? 'Move to centre and switch to a cradle' : 'Agree to a quick cradle'],
     ...(nearRopes(b) && b.wind > 0 ? [['centre-cover', 'Move to centre ring for the booked finish']] : []),
-    ...(b.drill || b.lastLocal ? [] : [['steal', 'Catch him in a surprise roll-up']])
+    ...(b.drill || b.lastLocal ? [] : [['steal', 'Try to take the pin without his agreement']])
   ];
 }
 
@@ -506,7 +511,7 @@ function wrestleBeat(b, move) {
       'You both scramble for a cover. The bell cuts it off before either of you can get three. The front row wants another minute.';
     result = { won, draw:!won, rep, changedFinish:triedPin };
   } else {
-    let won = b.finish === 'win', rep = b.heat === 6 ? 4 : b.heat >= 4 ? 3 : b.heat >= 2 ? 2 : 1;
+    let fumbled = false, won = b.finish === 'win', rep = b.heat === 6 ? 4 : b.heat >= 4 ? 3 : b.heat >= 2 ? 2 : 1;
     if (move === 'steal') {
       won = !nearRopes(b) && b.wind >= 2 && (b.heat >= 3 || b.trust >= 2);
       rep = won ? -2 : -3;
@@ -522,10 +527,12 @@ function wrestleBeat(b, move) {
       const reset = nearRopes(b) ? 'You move in far enough to get clear of the ropes. ' : '';
       b.position = 'centre';
       text = reset + (won
-        ? 'You call a short cradle. He takes it. The ref counts three before anyone has to lift anybody.'
-        : 'You call a short finish and let him fold you into a cradle. You’ll be able to walk into work on Monday.');
-    } else if ((b.wind === 0 && !b.rehearsed) || !b.trust) {
-      won = false; rep = 1; b.wear += 2;
+        ? 'He agrees to skip the last sequence and give you the same win with a cradle. The ref counts three before anyone has to lift anybody.'
+        : !b.trust && b.finish === 'win'
+          ? 'You ask for a cradle, but he won’t go down for you. You let him take the fall and get out without another hard landing.'
+          : 'You tell him to skip the last sequence and use a cradle. He keeps the booked win. You get out without another hard landing.');
+    } else if (!bookedFinishReady(b)) {
+      fumbled = true; won = false; rep = 1; b.wear += 2;
       text = 'You’re half a beat out of sync. He waves off the planned spot, puts you on your back and gets the count. It looks a lot less graceful from the front row.';
     } else {
       rep += 1;
@@ -534,7 +541,7 @@ function wrestleBeat(b, move) {
         : 'You give him the three and stay down just long enough. When you look up, the front row’s angry at him. That was the job.';
     }
     motion = won ? 'pin-win' : 'pin-loss';
-    result = { won, rep };
+    result = { won, rep, fumbled };
     if (b.format === 'sprint' && b.production === 'curfew' && move !== 'steal') b.delivered = true;
   }
   if (b.prep?.rested && b.wear > wearBefore) {
@@ -591,7 +598,7 @@ function tagOptions(b) {
   ];
   return [
     ['pair-finish', 'Work the booked finish with the legal wrestler'],
-    ['pair-simple', 'Call a short finish and protect your partner'],
+    ['pair-simple', 'Agree to a quick pin with the legal wrestler'],
     ['pair-blind', 'Blind-tag yourself into the finish']
   ].filter(([key]) => key !== 'pair-blind' || !you);
 }
@@ -678,6 +685,7 @@ function workTag(b, move) {
       break;
     default: {
       const bookedWin = b.finish === 'win', blind = move === 'pair-blind', quick = move === 'pair-simple';
+      let fumbled = false;
       let won = bookedWin;
       let rep = b.heat >= 5 ? 4 : b.heat >= 3 ? 3 : 2;
       if (blind) {
@@ -686,19 +694,20 @@ function workTag(b, move) {
         rep = -2;
         text = won ? 'The ref saw your blind tag. You take the three yourself. Johnny’s already waiting at the curtain.' :
           'You make the blind tag but run straight into the other team’s cover. Johnny asks why you changed the call.';
-      } else if (!t.sync || (!quick && (you ? b.wind : t.wind) < 2)) {
-        won = false; rep = 1; t.sync--;
+      } else if (quick ? !t.sync : !bookedFinishReady(b)) {
+        fumbled = true; won = false; rep = 1; t.sync--;
         text = 'The legal wrestler is a beat late to the agreed spot. The other team calls a simple finish and takes the fall.';
       } else {
         if (quick) rep = Math.min(rep, 2);
         t.sync++;
-        text = won ? (you ? 'You hold the cover through three. Johnny is already halfway through the ropes to raise your hand.' :
+        text = (quick ? 'You skip the planned sequence and keep the same booked result. ' : '') +
+          (won ? (you ? 'You hold the cover through three. Johnny is already halfway through the ropes to raise your hand.' :
           'Johnny gets three while you keep his partner from breaking the count.') :
           (you ? 'You take the fall where the ref can see it. Johnny is there as soon as the three goes down.' :
-          'Johnny takes the fall. You’re there to help him through the ropes before the announcer has read the result.');
+          'Johnny takes the fall. You’re there to help him through the ropes before the announcer has read the result.'));
       }
       motion = won ? 'pin-win' : 'pin-loss';
-      result = { won, rep, changedFinish:blind };
+      result = { won, rep, changedFinish:blind, fumbled };
     }
   }
   t.wind = boutLimit(t.wind, 6);
