@@ -30,12 +30,12 @@
   #haze { position: fixed; inset: -20%; z-index: 1; pointer-events: none; opacity: 0.22; mix-blend-mode: screen;
     background: radial-gradient(ellipse at 30% 20%, rgba(255,60,40,0.35), transparent 45%), radial-gradient(ellipse at 75% 70%, rgba(60,90,255,0.25), transparent 50%);
     animation: haze 22s ease-in-out infinite alternate; }
-  #practical { position: fixed; inset: -12%; z-index: 1; pointer-events: none; mix-blend-mode: screen; opacity: 0; transition: opacity .7s ease; }
-  body[data-light]:not([data-painted="1"]) #practical { opacity: .2; }
-  body[data-painted="1"][data-light] #practical { opacity: .5; }
-  body[data-momentum="loud"] #practical, body[data-painted="1"][data-momentum="loud"] #practical { opacity: .68; }
-  body[data-momentum="roaring"] #practical, body[data-painted="1"][data-momentum="roaring"] #practical { opacity: .84; }
-  body[data-light="bulb"][data-momentum="roaring"] #practical { opacity: .62; }
+  #practical { position: fixed; inset: -12%; z-index: 1; pointer-events: none; mix-blend-mode: screen; --light-base: .5; opacity: 0; transition: opacity .7s ease; }
+  body[data-light] #haze { display: none; }
+  body[data-light] #practical { opacity: var(--light-base); }
+  body[data-light][data-momentum="loud"] #practical { opacity: calc(var(--light-base) + .18); }
+  body[data-light][data-momentum="roaring"] #practical { opacity: calc(var(--light-base) + .34); }
+  body[data-light="bulb"][data-momentum="roaring"] #practical { opacity: calc(var(--light-base) + .12); }
   body[data-light="fluoro"] #practical { background: radial-gradient(ellipse at 50% -8%, #fff1cc, transparent 46%); animation: light-breathe 6.4s ease-in-out infinite alternate, light-flicker 11s steps(1) infinite; }
   body[data-light="harsh"] #practical { background: linear-gradient(180deg, #f4f7ffcc, transparent 34%); animation: light-flicker 4.6s steps(1) infinite; }
   body[data-light="gym"] #practical { background: linear-gradient(180deg, #e7f4ffd0, transparent 40%); animation: light-drift 9s ease-in-out infinite alternate; }
@@ -766,7 +766,7 @@
   #play:has(.in-bout) .hud .chapter-progress { display: none; }
   #play:has(.in-bout) .hud .who { flex: 1 1 auto; min-width: 0; }
   body:has(.in-bout) #bgWrap { filter: blur(5px) brightness(.53) saturate(.68); }
-  body[data-painted="1"]:has(.in-bout) #bgWrap { filter: blur(1px) brightness(.78) saturate(1); }
+  body[data-light]:has(.in-bout) #bgWrap { filter: blur(1px) brightness(.78) saturate(1); }
   .in-bout .pl, .in-bout .pr-slot.open {
     margin: 0; width: auto; min-width: 0; transition: none; transform: none;
   }
@@ -3277,10 +3277,13 @@ const LIGHT = {
   walHall:'fluoro', kestrelHall:'gym', backyardShow:'string', hiredHall:'harsh', convention:'spots',
   redgumShed:'bulb', framehouse:'camera', countryHall:'window', coastHall:'dusk',
   hall:'fluoro', show:'spots', shed:'bulb', switchyard:'bulb', yard:'string', bay:'dusk',
-  trainingYard:'window', home:'window', street:'harsh', lunchStreet:'window',
+  trainingYard:'string', home:'window', street:'harsh', lunchStreet:'window',
   backstage:'bulb', kitchen:'harsh', road:'window', venue:'spots'
 };
-function applyLight(key) { document.body.dataset.light = LIGHT[key] || ''; }
+function applyLight(key) {
+  const playing = $('play').classList.contains('active');
+  document.body.dataset.light = playing ? (LIGHT[key] || '') : '';
+}
 function artworkURL(path) {
   return typeof OFFLINE_ART === 'undefined' ? path : OFFLINE_ART[path] || path;
 }
