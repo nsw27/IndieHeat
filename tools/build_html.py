@@ -27,8 +27,14 @@ def portrait_data():
 
 def build(output):
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    html = "\n".join(line for line in html.split("\n")
-                     if not line.strip().startswith("@import url('https://fonts.googleapis.com/"))
+    for font in sorted((ROOT / "assets" / "fonts").glob("*.woff2")):
+        url = font.relative_to(ROOT).as_posix()
+        encoded = base64.b64encode(font.read_bytes()).decode("ascii")
+        html = html.replace(f"url('{url}')", f"url('data:font/woff2;base64,{encoded}')")
+    licenses = "\n\n".join(font.read_text(encoding="utf-8") for font in sorted((ROOT / "assets" / "fonts").glob("*-OFL.txt")))
+    if "</script" in licenses.lower():
+        raise ValueError("Cannot inline font licenses in index.html")
+    html = html.replace("</head>", '<script type="text/plain" id="font-licenses">\n' + licenses + "\n</script>\n</head>", 1)
     portraits = json.dumps(portrait_data(), ensure_ascii=False).replace("<", r"\u003c")
     for filename in ("bout.js", "backstage.js"):
         script = (ROOT / filename).read_text(encoding="utf-8")
