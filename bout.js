@@ -18,8 +18,8 @@ const BOUT_CALLERS = {
   }
 };
 
-const BOUT_PHASES = ['Opening lockup', 'Under pressure', 'The comeback', 'The finish', 'One more near fall'];
-const TAG_PHASES = ['First man in', 'Cut off from the corner', 'The hot tag', 'The finish'];
+const BOUT_PHASES = ['The shine', 'The heat', 'The comeback', 'The finish', 'The hope spot'];
+const TAG_PHASES = ['First man in', 'Cut off', 'The hot tag', 'The finish'];
 const INTERRUPTION_CALLS = {
   'call-owner': { trust:1, wind:1, text:'You call to the owners. One finally comes over with the leash. Your partner gets up when you nod. At least neither of you had to guess when the match had stopped.' },
   'reset-dog': { trust:2, text:'You help your partner to the corner. One of the trainees holds the ropes while the owner calls the dog down. Your partner asks you where you want to start again.' },
