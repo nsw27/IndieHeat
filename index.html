@@ -3663,6 +3663,16 @@ function promoterPay(v, vague, approach, terms = {}) {
 }
 
 /* ---------- Monthly booking board ---------- */
+const STANDBY_SHIFT_PAY = 55;
+const CIRCUIT_TRAINEES = {
+  'Nate Vale':{venue:'backyard', ask:'Stay with Nate and help him set the ring down safely',
+    reply:'Nate’s got one end of the boards and nobody on the other. You take the other end and show him how to keep his fingers clear. By the time you’re done the car park is nearly empty.',
+    tip:'The bloke doing my opener can’t make the fundraiser. I told them you’d know what to do. It’s a short one and there’s no envelope.'},
+  'Cal Mercer':{venue:'av', ask:'Help Cal coil the cables and get his practice clip off the camera',
+    reply:'You help Cal get the cables back in the case and copy his practice clip before the camera operator goes. He’s been waiting all night to ask somebody.',
+    tip:'Someone’s pulled out of the Framehouse opener. I gave Marlowe your number. He wants a short one in the lit corner and hasn’t promised pay.'}
+};
+
 function openMonth(){
   s.monthN++;
   const introductions = s.circuit ? [
@@ -3673,7 +3683,17 @@ function openMonth(){
   introductions.forEach(({v}) => { s.known[v] = true; });
   const stage = curStage(), { offers, notices } = genOffers(stage, introductions.map(({v}) => v));
   s.mo = { n:s.monthN, stage, offers, notices, picked:[], cal:[0,1,2,3].map(() => ({ gap:null, show:null })), wk:-1, played:0, intro:stage === 2 ? 'Turnbuckle Union may have a local slot. Other bookers want a full match, a photo and your own ring gear before they put you on a card.' : s.monthN === 1 ? T.board1 : pick('board', T.board) };
-  if (s.circuit) s.mo.circuitMail = introductions.map(({text}) => text);
+  if (s.circuit) {
+    s.mo.circuitMail = introductions.map(({text}) => text);
+    const lead = offers.find(o => o.traineeLead);
+    if (lead) {
+      s.mo.circuitMail.unshift(lead.traineeLead + ': “' + CIRCUIT_TRAINEES[lead.traineeLead].tip + '”');
+      delete s.circuit.traineeHelped;
+      s.known[lead.v] = true;
+      Object.assign(lead, offerLabel(lead.v));
+    }
+    if (offers.some(o => o.standby)) s.circuit.standbyOffered = true;
+  }
   s.mode = 'board';
 }
 function offerLabel(v) {
@@ -3707,6 +3727,8 @@ function offerPayNote(v, held) {
 
 function genOffers(stage, introductions = []){
   const chosen = [], notices = [], pool = [];
+  const trainee = s.circuit?.traineeHelped;
+  const lead = CIRCUIT_TRAINEES[trainee];
   const bookingDemand = s.rp + Math.floor(s.ca / 2);
   // Existing careers may already be past the Kestrel card when first loaded after this update.
   const hasPublicTape = s.f.hallMatchOnTape || stage >= 4;
@@ -3731,6 +3753,10 @@ function genOffers(stage, introductions = []){
         chosen.push({v, clipCard:true, rematch:s.clipCards[v]});
         delete s.f['pinClipPending_' + v];
         delete s.clipCards[v];
+      } else if (active && lead?.venue === v) {
+        chosen.push({v, traineeLead:trainee});
+      } else if (active && v === 'bcw' && s.circuit && !s.circuit.standbyOffered && s.monthN < CIRCUIT_MONTHS) {
+        chosen.push({v, standby:true});
       } else if (active && introductions.includes(v)) {
         chosen.push({v});
       } else if (active && v === 'country' && s.f.circuitIn && !s.f.circuitDateShown) {
@@ -3764,14 +3790,16 @@ function genOffers(stage, introductions = []){
     const j = ri(0, i);
     [weeks[i], weeks[j]] = [weeks[j], weeks[i]];
   }
-  const offers = chosen.map(({v, reply, held, circuitCard, clipCard, rematch}, i) => ({
+  const offers = chosen.map(({v, reply, held, circuitCard, clipCard, rematch, standby, traineeLead}, i) => ({
     id:'o' + i, v, w:i < 4 ? weeks[i] : ri(0,3), ...offerLabel(v),
-    flav:rematch ? REMATCH_PLANS[rematch.plan].offer + ' ' + rematch.opp + ' is across from you again.' :
+    flav:standby ? `Bring gear and help with the ring. You’ll only wrestle if a spot opens. You’d give up a $${STANDBY_SHIFT_PAY} Saturday shift.` :
+      traineeLead ? `${traineeLead} put your name in for a short opener after someone pulled out.` :
+      rematch ? REMATCH_PLANS[rematch.plan].offer + ' ' + rematch.opp + ' is across from you again.' :
       clipCard ? 'Featured singles bout. The surprise pin clip sold the booker on giving you a longer slot.' :
       circuitCard ? 'The regulars reserved a date across from Rocco Steel. Same match they put on in the last hall.' : VENUES[v].flav,
-    reply, held, circuitCard, clipCard, rematch
+    reply, held, circuitCard, clipCard, rematch, standby, traineeLead
   }));
-  const fair = offers.find(o => o.v === 'av' && !o.reply && !o.vague && !o.clipCard);
+  const fair = offers.find(o => o.v === 'av' && !o.reply && !o.vague && !o.clipCard && !o.traineeLead);
   if (fair) {
     if (!s.f.framehouseIndoorsNext) Object.assign(fair, {publicShow:true,
       name:'Framehouse Wrestling · Street fair', flav:'A ring beside the food trucks. Marlowe’s filming between the other acts.'});
@@ -3887,7 +3915,9 @@ function updateBoardUI(){
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
     const status = sel ? 'Selected' : clash ? 'Tap to swap dates' : o.held ? 'Held for you' : o.rematch ? REMATCH_PLANS[o.rematch.plan].title : o.clipCard ? 'Featured return' : o.reply ? 'Return offer' : SHOW_BRIEFS[SHOW_CARDS[o.v].production];
     const balance = payBalance(o.v);
-    b.querySelector('.st').textContent = status + ' · ' + offerPayNote(o.v, o.held) + (balance ? ' · $' + balance + ' owed' : '');
+    b.querySelector('.st').textContent = o.standby ? (sel ? 'Selected · ' : '') + 'Standby · Unpaid ring crew' :
+      o.traineeLead ? (sel ? 'Selected · ' : '') + 'Late opening · No pay promised' :
+      status + ' · ' + offerPayNote(o.v, o.held) + (balance ? ' · $' + balance + ' owed' : '');
   });
   $('slots').textContent = picked.length + ' / ' + SLOTS;
   const total = picked.reduce((sum, offer) => sum + offerFare(offer), 0);
@@ -3961,7 +3991,10 @@ function renderCal(){
     h += `<div class="${cls}" id="calw${w}"><b>${WEEKW[w]}</b><span class="${g ? '' : 'free'}">${g ? GAPNAME[g] : 'Weeknights open'}</span><span class="${sn ? 'show' : 'free'}" data-show="1"></span></div>`;
   }
   el.innerHTML = h;
-  for (let w = 0; w < 4; w++) el.querySelector(`#calw${w} [data-show]`).textContent = mo.cal[w].missed ? 'Pulled out' : showName(w) || 'Free weekend';
+  for (let w = 0; w < 4; w++) {
+    const cell = mo.cal[w];
+    el.querySelector(`#calw${w} [data-show]`).textContent = cell.keptShift ? 'Worked Saturday' : cell.crewOnly ? 'Ring crew only' : cell.missed ? 'Pulled out' : showName(w) || 'Free weekend';
+  }
 }
 
 /* ---------- Queue rendering ---------- */
@@ -3995,6 +4028,7 @@ function renderQ(){
   else if (it.t === 'gap') { if (renderGap(it) === 'redo') return renderQ(); }
   else if (it.t === 'ot') renderOT(it);
   else if (it.t === 'call') renderShowCall(it);
+  else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
     const b = it.b;
     if (b.flare === undefined) {
@@ -4065,6 +4099,7 @@ function renderGap(it){
   const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = 'How do you spend the weeknights?';
   const grid = document.createElement('div'); grid.className = 'acts'; grid.id = 'acts';
   const next = s.mo.cal.findIndex((week, w) => w >= it.w && week.show && !week.missed);
+  const standby = s.mo.offers.find(o => o.id === s.mo.cal[next]?.show)?.standby;
   const carried = matchPrepFor(s.mo.cal, it.w);
   const details = next < 0
     ? { rest:'Recover before the next month.', promo:'Keep your name in circulation.' }
@@ -4080,7 +4115,8 @@ function renderGap(it){
     b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = a.t; b.querySelector('span').textContent = details[a.k] || a.d;
     b.onclick = () => doGap(it, a.k, creditor); grid.appendChild(b); });
   box.append(lab, grid);
-  const prompt = next === it.w ? 'You’re booked this Saturday. Your wages cover the trip. Time spent at work is time you can’t spend getting the match ready.'
+  const prompt = standby ? 'Redgum asked you to bring your gear, but there’s no match promised. If you stay on ring crew, your prep carries into the next match you work.' :
+    next === it.w ? 'You’re booked this Saturday. Your wages cover the trip. Time spent at work is time you can’t spend getting the match ready.'
     : next >= 0 ? 'Prep carries into your ' + WEEKW[next].toLowerCase() + ' weekend booking.'
     : 'There’s no show left this month. How do you spend the weeknights?';
   typeText(dl, prompt);
@@ -4239,7 +4275,7 @@ function matchCard(opp, title, line, tone = '', tag = false) {
 }
 
 function chooseMatchFormat(house, offer){
-  const agreed = offer.clipCard ? 'feature' : BOOKING_REPLIES[offer.reply]?.format;
+  const agreed = offer.clipCard ? 'feature' : offer.traineeLead ? 'sprint' : BOOKING_REPLIES[offer.reply]?.format;
   if (agreed) {
     s.last.boutFormat = agreed;
     return agreed;
@@ -4261,7 +4297,7 @@ function isJohnnyTagBooking(offer) {
 function matchPrepFor(cal, week) {
   let first = week;
   // A show you actually worked closes the window. Missed bookings leave the prep available.
-  while (first > 0 && (!cal[first - 1].show || cal[first - 1].missed)) first--;
+  while (first > 0 && (!cal[first - 1].show || cal[first - 1].missed || cal[first - 1].crewOnly)) first--;
   const activities = new Set(cal.slice(first, week + 1).map(cell => cell.gap));
   return { drilled:activities.has('gym'), timing:activities.has('light'), rested:activities.has('rest'), promo:activities.has('promo') };
 }
@@ -4270,6 +4306,7 @@ function genShow(w){
   const mo = s.mo, o = mo.offers.find(x => x.id === mo.cal[w].show), V = VENUES[o.v];
   const house = SHOW_CARDS[o.v];
   const ctx = { loc:o.name, place:WEEKW[w] + ' weekend · Saturday', bg:o.vague ? 'backstage' : house.bg || V.bg };
+  if (o.standby) return [{t:'circuit-standby', w, ctx:{...ctx, bg:'home'}}];
   const reply = BOOKING_REPLIES[o.reply];
   const tag = isJohnnyTagBooking(o);
   const format = tag ? 'tag' : chooseMatchFormat(house, o);
@@ -4279,7 +4316,7 @@ function genShow(w){
   const opp = tag ? 'Ternhaven Challengers' : o.circuitCard ? 'Rocco Steel' : o.rematch?.opp || reply?.opponent || pick('opp', opponents);
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
-  const bookedWin = !rookie && o.rematch?.plan !== 'grudge' && house.production !== 'local' && format !== 'timed' && Math.random() < winChance();
+  const bookedWin = !o.traineeLead && !rookie && o.rematch?.plan !== 'grudge' && house.production !== 'local' && format !== 'timed' && Math.random() < winChance();
   const bg = o.publicShow ? 'yard' : house.bg || (!o.vague && ['awf','bcw'].includes(o.v) ? V.bg : 'show');
   const bout = makeBout({
     opp, caller:tag ? 'veteran' : OPP_CALLERS[opp], finish:format === 'timed' ? 'draw' : bookedWin ? 'win' : 'loss',
@@ -4295,6 +4332,7 @@ function genShow(w){
   bout.b.rehearsed = !!reply?.coached;
   bout.b.trust = rookie ? (reply.coached ? 3 : 1)
     : history === 'burned' ? 0 : history === 'bumped' || history === 'overruled' ? 1 : history === 'trusted' ? 3 : 2;
+  if (o.traineeLead && history !== 'burned') bout.b.trust = Math.max(3, bout.b.trust);
   if (o.rematch) {
     bout.rematchPlan = o.rematch.plan;
     if (o.rematch.plan === 'grudge') {
@@ -4311,7 +4349,63 @@ function genShow(w){
     if (prep.rested) bout.b.wind = boutLimit(bout.b.wind + 1, 6);
     if (prep.promo) bout.b.heat++;
   }
-  return [{ t:'call', w, ctx, bout, history, fare:offerFare(o) }];
+  const call = { t:'call', w, ctx, bout, history, fare:offerFare(o) };
+  if (!o.traineeLead) return [call];
+  return [L('opp', 'I told them you could take the opener if you can get here. They want you to give the regular the fall, so catch him before doors.', 'n',
+    {nm:o.traineeLead, role:'Passed you the opening', ctx:{...ctx, bg:'home'}, w}), call];
+}
+
+function renderCircuitStandby(it){
+  const crew = it.t === 'circuit-crew';
+  const fare = offerFare({v:'bcw'});
+  const canDrive = s.mon >= fare;
+  const title = crew ? 'The card is full' : 'Bring your gear just in case';
+  setDesk(crew ? 'locker' : 'phone', title);
+  hideRight();
+  setLeft(crew ? 'tired' : 'n');
+  $('speaker').className = 'speaker';
+  $('speaker').textContent = crew ? 'After the bell' : 'Your phone';
+  const box = $('choices'), dialogue = $('dialogue');
+  dialogue.className = 'dialogue';
+  box.replaceChildren();
+  typeText(dialogue, crew ? 'The last match ends. Nobody pulled out. Your gear bag’s still zipped under a chair. The regulars are getting changed while Nate and Cal try to pack the ring down.' :
+    `Redgum texts. “Can you get here at two? Bring the gear. Might have something if anybody pulls out. Need a hand getting the ring up either way.” Work can still give you the Saturday shift. Fuel is $${fare}.` +
+      (canDrive ? '' : ' You’re short of the petrol money.'));
+  const options = crew ? [
+    ...Object.entries(CIRCUIT_TRAINEES).map(([name, data]) => [name, data.ask]), ['leave', 'Get your gear and head home']
+  ] : [
+    ...(canDrive ? [['drive', `Give up the shift and go to Redgum ($${fare} fuel)`]] : []), ['shift', `Keep the Saturday shift (+$${STANDBY_SHIFT_PAY})`]
+  ];
+  for (const [key, label] of options) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'choice-btn'; button.textContent = label;
+    button.onclick = () => {
+      if (s.q[s.qi] !== it || !button.isConnected) return;
+      const cell = s.mo.cal[it.w], base = {w:it.w, ctx:it.ctx};
+      let next;
+      if (key === 'drive') {
+        const ctx = {...it.ctx, bg:'shed'};
+        next = [R({...base, ctx, speaker:'Ring crew', head:'Gear bag under the chair',
+          txt:'You turn down the extra shift, drive out and get the ring up. The booker says he’ll come get you if anything changes. You watch the opener from the back wall.', e:{mon:-fare, bod:-3}}),
+          {t:'circuit-crew', w:it.w, ctx}];
+      } else if (key === 'shift') {
+        cell.missed = cell.keptShift = true;
+        next = [R({...base, kind:'wage', speaker:'Day Job', head:'Worked Saturday', amt:STANDBY_SHIFT_PAY, e:{mon:STANDBY_SHIFT_PAY},
+          txt:'You tell Redgum you’re working before they load the trailer. Your name was never on the card. You get the shift and keep the petrol money.'})];
+      } else {
+        cell.crewOnly = true;
+        const trainee = CIRCUIT_TRAINEES[key];
+        if (trainee) s.circuit.traineeHelped = key;
+        next = [R({...base, speaker:'After pack-down', head:'Ring crew only', e:trainee ? {bod:-2} : {},
+          txt:trainee?.reply || 'You put the bag in the boot. There’s no envelope to ask for. You’re home before the rest of the crew finish packing the truck.'})];
+      }
+      s.log.push({stage:curStage(), loc:it.ctx.loc, t:label});
+      s.q.splice(s.qi, 1, ...next);
+      renderQ();
+      box.querySelector('button')?.focus({preventScroll:true});
+    };
+    box.append(button);
+  }
 }
 
 function opponentFace(b, opp){
@@ -5316,7 +5410,7 @@ function renderBackstage(it) {
 }
 
 function genMonthEnd(){
-  const mo = s.mo, shows = mo.played, hadIncome = mo.cal.some(c => c.gap === 'work' || c.gap === 'ot' || c.collected);
+  const mo = s.mo, shows = mo.played, hadIncome = mo.cal.some(c => c.gap === 'work' || c.gap === 'ot' || c.collected || c.keptShift);
   const e = { mon:-BILLS }; let txt = pick('bills', T.bills);
   if (!shows) { e.ca = -2; txt += ' ' + pick('idle', T.idle); if (!hadIncome) { e.mon -= 20; txt += ' ' + T.broke; } }
   const payment = Math.max(0, Math.min(s.tuition, 150, s.mon + e.mon - 40));
@@ -5458,6 +5552,8 @@ function validState(x){
     const run = x.circuit;
     if (!run || !Number.isInteger(x.monthN) || x.monthN < 1 || x.monthN > CIRCUIT_MONTHS || !x.mode
       || !Number.isInteger(run.shows) || run.shows < 0 || run.shows > CIRCUIT_MONTHS * SLOTS
+      || run.standbyOffered != null && typeof run.standbyOffered !== 'boolean'
+      || run.traineeHelped != null && !Object.hasOwn(CIRCUIT_TRAINEES, run.traineeHelped)
       || !Array.isArray(run.venues) || run.venues.length > run.shows || new Set(run.venues).size !== run.venues.length
       || !run.venues.every(v => Object.hasOwn(SHOW_CARDS, v))) return false;
   }
@@ -5502,6 +5598,8 @@ function validState(x){
     if (m.circuitMail !== undefined && (!x.circuit || !Array.isArray(m.circuitMail) || !m.circuitMail.every(text => typeof text === 'string'))) return false;
     if (m.returnInvited != null && typeof m.returnInvited !== 'boolean') return false;
     if (!m.offers.every(o => o && Object.hasOwn(SHOW_CARDS, o.v) && typeof o.name === 'string' && o.w >= 0 && o.w < 4
+      && (o.standby == null || o.standby === true && x.circuit && o.v === 'bcw' && !o.reply && !o.held)
+      && (o.traineeLead == null || x.circuit && Object.hasOwn(CIRCUIT_TRAINEES, o.traineeLead) && CIRCUIT_TRAINEES[o.traineeLead].venue === o.v && !o.reply && !o.held)
       && (o.held == null || typeof o.held === 'boolean')
       && (o.clipCard == null || o.clipCard === true && !o.reply && !o.held && SHOW_CARDS[o.v].production !== 'curfew')
       && (o.rematch == null || o.clipCard === true && validRematch(o.rematch))
@@ -5511,7 +5609,9 @@ function validState(x){
       && typeof note.name === 'string' && (note.returned === false ? Object.hasOwn(SHOW_CARDS, note.v)
         : validBookingReply(note.v, note.reply) && (note.closed === true || !!BOOKING_REPLIES[note.reply].notice))))) return false;
     if (!m.picked.every(id => m.offers.some(o => o.id === id))) return false;
-    if (!m.cal.every(c => c && (c.show == null || m.offers.some(o => o.id === c.show)))) return false;
+    if (!m.cal.every(c => c && (c.show == null || m.offers.some(o => o.id === c.show))
+      && (c.crewOnly == null && c.keptShift == null || x.circuit && m.offers.some(o => o.id === c.show && o.standby)
+        && (c.crewOnly === true && c.keptShift == null || c.keptShift === true && c.missed === true && c.crewOnly == null)))) return false;
     if (x.mode === 'month' && !x.q) return false;
   }
   if (x.q != null) {
@@ -5526,6 +5626,8 @@ function validState(x){
       && (i.tuition == null || (Number.isSafeInteger(i.tuition) && Math.abs(i.tuition) <= 1500))
       && (i.debt == null || (Object.hasOwn(VENUES, i.debt.v) && Number.isSafeInteger(i.debt.change))))
       || ((i.t === 'gap' || i.t === 'ot' || i.t === 'show') && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && !!x.mo) || (i.t === 'monthEnd' && !!x.mo) || (i.t === 'bout' && validBout(i))
+      || (['circuit-standby','circuit-crew'].includes(i.t) && !!x.circuit && !!i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4
+        && x.mo?.offers.some(o => o.id === x.mo.cal[i.w].show && o.standby))
       || (i.t === 'call' && !!x.mo && i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && i.bout
         && validBout(i.bout) && Object.hasOwn(SHOW_CARDS, i.bout.venue) && (i.bout.b.format === 'tag' || Object.hasOwn(OPP_CALLERS, i.bout.opp))
         && (i.fare === offerFare({ v:i.bout.venue, reply:i.bout.reply })
