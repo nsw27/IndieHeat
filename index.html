@@ -73,6 +73,9 @@
   .namecard h2 { font-family: 'Oswald', sans-serif; color: #ffe0bd; letter-spacing: 1.5px; font-size: 30px; text-transform: uppercase; }
   .namecard p { color: var(--dim); font-size: 14.5px; margin: 8px 0 18px; max-width: 380px; line-height: 1.6; }
   .namecard label { display: block; color: #e6c5b2; font-size: 13px; margin-bottom: 6px; }
+  .namecard label:not(:first-of-type) { margin-top: 12px; }
+  .namecard label small { color: var(--dim); }
+  .namecard .name-error { color: #ffa9a0; margin-bottom: 0; }
   .namecard .titlebtns { justify-content: flex-start; gap: 10px; margin-top: 18px; }
   input[type=text] { background: #120f11; border: 1px solid #8c6b65; color: #fff; padding: 12px; font-size: 19px; width: 100%; border-radius: 5px; font-family: inherit; outline: none; box-shadow: inset 0 2px 8px #0009; }
   input[type=text]:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(255,42,42,0.25), inset 0 2px 8px rgba(0,0,0,0.6); }
@@ -582,7 +585,7 @@
   .arena-fan:nth-child(4n+3) { color: color-mix(in srgb, var(--audience) 62%, #79668d); }
   .arena-back-row { opacity: .47; }
   .arena-fan-arm { stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; opacity: .06; transition: opacity .24s; }
-  .arena-headband { display:none; stroke:#ff9589; stroke-width:1.5; stroke-linecap:round; }
+  .arena-headband { display:none; stroke:#64b6ff; stroke-width:1.5; stroke-linecap:round; }
   .bout-art[data-headbands="true"] .arena-headband { display:block; }
   .bout-art[data-momentum="loud"] .arena-fan-arm,
   .bout-art[data-momentum="roaring"] .arena-fan-arm { opacity: .86; }
@@ -947,16 +950,19 @@
     </div>
   </div>
   <div id="name" class="screen title">
-    <div class="namecard">
-      <h2>Your Gimmick</h2>
-      <p>Everyone in the locker room calls you by the name on the poster. Most of them will never learn your real one.</p>
-      <label for="nameIn">Gimmick name</label>
-      <input type="text" id="nameIn" value="Bushido" maxlength="22">
+    <form class="namecard" id="nameForm" onsubmit="event.preventDefault(); start();">
+      <h2>Your Name</h2>
+      <p>Use your own name in the ring or give the announcer a different one.</p>
+      <label for="nameIn">Name</label>
+      <input type="text" id="nameIn" maxlength="22" autocomplete="off" required>
+      <label for="ringNameIn">Ring name <small>(optional)</small></label>
+      <input type="text" id="ringNameIn" maxlength="22" autocomplete="off" placeholder="Leave blank to use your name">
+      <p class="name-error" id="nameError" role="status" hidden></p>
       <div class="titlebtns">
-        <button id="beginBtn" onclick="start()">Continue</button>
-        <button class="ghostbtn" onclick="showScreen('title')">Back</button>
+        <button type="submit" id="beginBtn">Continue</button>
+        <button type="button" class="ghostbtn" onclick="showScreen('title')">Back</button>
       </div>
-    </div>
+    </form>
   </div>
   <div id="chapter" class="screen">
     <div class="chapter">
@@ -1518,7 +1524,7 @@ const SCENES = {
 
 /* ---------- Portraits ---------- */
 const CAST = {
-  you:    { role:'You', skin:'#c48a62', hair:'short', hairC:'#17100c', outfit:'#121014', trim:'#d81818', acc:['headband','straps'], rim:'#ff3b3b' },
+  you:    { role:'You', skin:'#c48a62', hair:'short', hairC:'#17100c', outfit:'#121014', trim:'#d81818', headband:'#367bc4', acc:['headband','straps'], rim:'#ff3b3b' },
   wife:   { name:'Your Wife', role:'In your corner', skin:'#e0b090', hair:'long', hairC:'#5a3220', outfit:'#3a2a4a', acc:['earrings'], rim:'#ffb35a' },
   tnt:    { name:'Crimson Star', role:'Head trainer', skin:'#b8805a', hair:'bald', hairC:'#9a958f', beard:'goatee', beardC:'#a8a39c', outfit:'#1c2a44', acc:['cap'], capC:'#121a2e', rim:'#5fa8ff' },
   cobra:  { name:'Cobra', role:'Switchyard trainer', skin:'#a96f46', hair:'short', hairC:'#222222', outfit:'#28524b', acc:[], rim:'#a8ce76' },
@@ -1570,7 +1576,7 @@ function portraitSVG(c, mood, hurt){
   face += m === 'h' ? `<path d="${mouth} Q150 206 130 198Z" fill="#5a1a1a"/><path d="M136 201 Q150 207 164 201" stroke="#f4ece4" stroke-width="3" fill="none"/>` : '';
   face += `<path d="${mouth}" stroke="#4a1e18" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
   const A = c.acc || [];
-  if (A.includes('headband')) acc += `<rect x="92" y="110" width="116" height="15" rx="4" fill="${c.trim}"/><path d="M96 116 L62 140 L70 146 L100 124Z M96 118 L70 160 L80 162 L102 126Z" fill="${c.trim}"/><circle cx="150" cy="117" r="5" fill="#fff" opacity="0.85"/>`;
+  if (A.includes('headband')) acc += `<rect x="92" y="110" width="116" height="15" rx="4" fill="${c.headband || c.trim}"/><path d="M96 116 L62 140 L70 146 L100 124Z M96 118 L70 160 L80 162 L102 126Z" fill="${c.headband || c.trim}"/><circle cx="150" cy="117" r="5" fill="#fff" opacity="0.85"/>`;
   if (A.includes('straps')) acc += `<path d="M104 268 L120 372 M196 268 L180 372" stroke="${c.trim}" stroke-width="10"/>`;
   if (A.includes('earrings')) acc += `<circle cx="93" cy="176" r="4" fill="#ffd27a"/><circle cx="207" cy="176" r="4" fill="#ffd27a"/>`;
   if (A.includes('glasses')) acc += `<rect x="112" y="140" width="34" height="24" rx="7" fill="none" stroke="#111" stroke-width="4"/><rect x="154" y="140" width="34" height="24" rx="7" fill="none" stroke="#111" stroke-width="4"/><line x1="146" y1="150" x2="154" y2="150" stroke="#111" stroke-width="4"/>`;
@@ -2201,7 +2207,7 @@ const story = [
       { t:"Put $60 into a small batch.", if:s=>s.mon>=60, f:'merchPrinted', e:{mon:-60}, res:"You order a small run in the sizes people actually asked for. When the artwork comes through, you nearly message the printer to take your name off it." },
       { t:"Hold off on shirts for now.", e:{}, res:"You tell her you haven’t got any yet. She asks if the table takes orders. You hadn’t even got as far as thinking about that." }
     ]},
-    { who:'you', choice:true, label:"Your headband", prompt:"Two more kids come over. They want headbands like yours. There’s a worn red shirt at the bottom of your gear bag, and the pack-down crew has scissors.", options:[
+    { who:'you', choice:true, label:"Your headband", prompt:"Two more kids come over. They want headbands like yours. There’s a worn blue shirt at the bottom of your gear bag, and the pack-down crew has scissors.", options:[
       { t:"Cut the spare shirt into headbands for them.", f:'fanHeadbands', e:{ca:1}, lines:[
         { who:'narr', txt:"The first strip comes out wide enough for a scarf. You get the next one right. One kid asks if his little brother can have one even though he’s too small to come tonight." },
         { who:'you', mood:'h', txt:"Course he can. Here, this one’s got the good knot." }
@@ -2225,7 +2231,7 @@ const story = [
     { if:s=>!s.f.merchPrinted && !s.f.fanHeadbands, who:'narr', post:{ venue:'bcw', win:'rand' } },
     { if:s=>s.f.merchPrinted, who:'narr', txt:"When you come out from the kitchen, you spot your shirt on people you didn’t sell it to yourself. The door volunteer held the money for you. It’s thirty dollars. Half the printing bill." },
     { if:s=>s.f.merchPrinted, who:'heavy', nm:'Rocco Steel', mood:'a', txt:"Got your own shirts now, have you? You’ve been on the poster once. Here, take one of mine out to the table on your way past." },
-    { if:s=>s.f.fanHeadbands, who:'narr', txt:"You look out when your music starts. Three kids in the front row are wearing strips from your old shirt, all tied wrong. They’re waving for you to see. For a minute you forget you were just out the back washing sausage trays." },
+    { if:s=>s.f.fanHeadbands, who:'narr', txt:"You look out when your music starts. Three kids in the front row are wearing blue headbands cut from your old shirt, all tied wrong. They’re waving for you to see. For a minute you forget you were just out the back washing sausage trays." },
     { if:s=>s.f.merchPrinted || s.f.fanHeadbands, who:'narr', bout:'redgumFans' }
   ]},
 
@@ -2715,10 +2721,11 @@ function endingFor(state){
    ===================================================================== */
 const $ = id => document.getElementById(id);
 function freshState(){
-  return { name:'Bushido', mon:220, tuition:0, bod:75, rp:10, ca:0, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], stageSeen:-1,
+  return { name:'', ringName:'', mon:220, tuition:0, bod:75, rp:10, ca:0, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], stageSeen:-1,
            known:{}, rel:{}, owed:{}, injuries:{}, peers:{}, clipCards:{}, tagTeam:{sync:2,plan:'none',active:false}, bookingReplies:{}, heldDate:null, backstage:{ seen:{}, pending:[] }, q:null, qi:0, qctx:null, res:null, mode:null, mo:null, monthN:0, last:{} };
 }
 let s = freshState();
+function billedName(state = s) { return state.ringName || state.name; }
 const FAST = /[?&]fast\b/.test(location.search);   // test hook: instant text
 const STAT_KEYS = ['mon','bod','rp','ca','ow'];
 const barRolls = new WeakMap();
@@ -2759,12 +2766,20 @@ function stopTyping(){ clearTimeout(typeTimer); typing = false; typeDone = null;
 
 /* ---------- Screens ---------- */
 function showScreen(id){ document.querySelectorAll('.screen').forEach(e => e.classList.remove('active')); $(id).classList.add('active'); }
-function toName(){ showScreen('name'); $('nameIn').focus(); $('nameIn').select(); }
+function toName(){ $('nameForm').reset(); $('nameError').hidden = true; showScreen('name'); $('nameIn').focus(); }
 function newGame(){ if (!$('title').classList.contains('active')) return; toName(); }
 function start(){
   if (!$('name').classList.contains('active')) return;
+  const name = $('nameIn').value.trim();
+  if (!name) {
+    $('nameError').textContent = 'Enter a name to start your career.';
+    $('nameError').hidden = false;
+    $('nameIn').focus();
+    return;
+  }
   clearSave(); s = freshState();
-  s.name = ($('nameIn').value || '').trim() || 'Bushido';
+  s.name = name;
+  s.ringName = $('ringNameIn').value.trim();
   $('nm').textContent = s.name;
   resetPlayUI(); updateBars(null); buildTimeline(); show();
 }
@@ -2851,9 +2866,11 @@ function paintCard(side, who, mood, nm, role, hurt, handprint){
 }
 function setLeft(mood, handprint){
   if (mood) leftMood = mood;
-  const b = s.q?.[s.qi];
-  const role = b?.t === 'bout' && !b.b.drill ? 'Wrestling tonight' : youRole();
-  paintCard('L', 'you', leftMood, s.name, role, s.bod < 50, handprint);
+  const current = s.q?.[s.qi];
+  const wrestling = current?.t === 'bout' && !current.b.drill;
+  const role = wrestling ? 'Wrestling tonight' : youRole();
+  const label = wrestling || current?.t === 'ringside-promo' ? billedName() : s.name;
+  paintCard('L', 'you', leftMood, label, role, s.bod < 50, handprint);
 }
 function setRight(who, mood, nm, role){
   const c = CAST[who];
@@ -3132,7 +3149,7 @@ function renderLine(st, onCont){
   if (narr || you) { setLeft(you ? (st.mood || 'n') : null, you && st.handprint); hideRight(); }
   else { setLeft(null); setRight(who, st.mood, st.nm, st.role); }
   const sp = $('speaker'), dl = $('dialogue');
-  sp.textContent = narr ? 'Narration' : you ? s.name : (st.nm || CAST[who].name);
+  sp.textContent = narr ? 'Narration' : you ? (st.nm || s.name) : (st.nm || CAST[who].name);
   sp.className = 'speaker' + (narr ? ' narr' : '');
   setAccent(narr || you ? CAST.you.rim : CAST[who].rim);
   dl.className = 'dialogue' + (narr ? ' narr' : '');
@@ -4054,7 +4071,7 @@ function matchCard(opp, title, line, tone = '', tag = false) {
   details.className = 'match-card-line';
   const player = document.createElement('b'), vs = document.createElement('span'), opponent = document.createElement('b');
   kicker.textContent = title;
-  player.textContent = s.name + (tag ? ' & Johnny' : '');
+  player.textContent = billedName() + (tag ? ' & Johnny' : '');
   vs.textContent = 'VS';
   opponent.textContent = opp;
   details.textContent = line;
@@ -4946,7 +4963,7 @@ function renderRingsidePromo(it) {
       if (choice.usesFlyerPractice) delete s.f.flyerPitchReady;
       if (choice.interest) s.f['promoNext_' + it.v] = true;
       if (choice.rep < 0) s.rel[it.v] = Math.max(-4, (s.rel[it.v] || 0) - 1);
-      s.q.splice(s.qi, 1, L(choice.interest || choice.rep < 0 ? 'you' : 'narr', choice.line, 'd', {ctx:it.ctx, w:it.w}),
+      s.q.splice(s.qi, 1, L(choice.interest || choice.rep < 0 ? 'you' : 'narr', choice.line, 'd', {ctx:it.ctx, w:it.w, nm:billedName()}),
         R({speaker:'Ringside', head:choice.head, txt:choice.response, e:{rp:choice.rep, ca:choice.appeal}, ctx:it.ctx, w:it.w}));
       renderQ();
     };
@@ -5237,6 +5254,7 @@ function validBout(it) {
 }
 function validState(x){
   if (!x || typeof x !== 'object' || typeof x.name !== 'string') return false;
+  if (x.ringName !== undefined && (typeof x.ringName !== 'string' || x.ringName.length > 22)) return false;
   for (const k of STAT_KEYS) if (k !== 'ca' && !Number.isFinite(x[k])) return false;
   if (x.ca !== undefined && (!Number.isInteger(x.ca) || x.ca < 0 || x.ca > 100)) return false;
   if (x.injuries != null && (!x.injuries || Array.isArray(x.injuries) || typeof x.injuries !== 'object'
@@ -5403,6 +5421,7 @@ function openNotebook() {
   };
   const currentOffers = s.mo?.offers.filter(o => s.mo.picked.includes(o.id)) || [];
   addList('Standing', [
+    ...(s.ringName && s.ringName !== s.name ? [['Ring name', s.ringName]] : []),
     ['Rep ' + s.rp, 'Your standing with wrestlers and bookers. Keeping the agreed finish helps earn their trust.'],
     ['Crowd Appeal ' + s.ca, 'Fan interest from matches and promos. A following can bring more offers, even when the room is cold towards you.']
   ]);
