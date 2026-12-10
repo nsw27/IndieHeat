@@ -487,6 +487,15 @@
   .bout-art[data-legal="you"] .tag-johnny, .bout-art[data-legal="johnny"] .tag-you {
     opacity: .75; transform: translate(-102px, -3px) scale(.74);
   }
+  .bout-art[data-turn="true"] .tag-you { opacity: 1; transform: translate(35px, 0); }
+  .bout-art[data-turn="true"] .tag-johnny { opacity: 1; transform: translate(95px, 0); }
+  .bout-art[data-turn="true"] .arena-visitor, .bout-art[data-turn="true"] .tag-rival { opacity: .18; }
+  .bout-art[data-turn="true"] #boutYou { transform: translateY(-12px) rotate(-78deg); }
+  .bout-art[data-turn="true"] #boutJohnny { transform: translateX(-23px) rotate(-14deg); }
+  .ring-frame[data-hit="true"] .bout-art[data-turn="true"] #boutYou { animation: turn-fall .55s .12s ease-out both; }
+  .ring-frame[data-hit="true"] .bout-art[data-turn="true"] #boutJohnny { animation: turn-step .42s ease-out both; }
+  @keyframes turn-fall { from { transform: none; } to { transform: translateY(-12px) rotate(-78deg); } }
+  @keyframes turn-step { from { transform: translateX(20px); } 45% { transform: translateX(-28px) rotate(-21deg); } to { transform: translateX(-23px) rotate(-14deg); } }
   .prep-status { font-size: 11px; color: #b8db9f; letter-spacing: .3px; }
   .practice-coach { margin: 0; padding: 7px 9px; border-left: 2px solid #8ebfc7; background: #202730;
     border-radius: 4px; color: #e2e8eb; font-size: 12px; line-height: 1.42; }
@@ -621,7 +630,7 @@
     line-height: 1.15; letter-spacing: .075em; pointer-events: none;
   }
   .bout-outcome[data-result="win"] { --result-color: #a9f1bd; }
-  .bout-outcome[data-result="loss"] { --result-color: #ffaaa0; }
+  .bout-outcome[data-result="loss"], .bout-outcome[data-result="turn"] { --result-color: #ffaaa0; }
   .ring-frame[data-hit="true"] .bout-outcome { animation: verdict-in .23s .18s ease-out both; }
   .ring-frame[data-counting="true"] .bout-outcome { animation-delay: .62s; }
   @keyframes verdict-in { from { opacity: 0; transform: translateY(85%); } to { opacity: 1; transform: none; } }
@@ -688,6 +697,8 @@
     .in-bout .main { grid-template-columns: minmax(0, 2.3fr) minmax(250px, 1fr);
       grid-template-rows: auto auto 1fr; grid-template-areas: "meta meta" "arena call" "arena moves"; column-gap: 14px; }
     .in-bout .choices { grid-template-columns: 1fr; }
+    .in-bout .choices:has([aria-keyshortcuts="5"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .in-bout .choices:has([aria-keyshortcuts="5"]) .choice-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
   }
   @media (hover: none) { .in-bout .bout-key { display: none; } }
   @media (max-width: 620px) {
@@ -787,7 +798,8 @@
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
-    .ring-frame[data-counting="true"] .pin-count span, .ring-frame[data-hit="true"] .bout-outcome { animation: none; }
+    .ring-frame[data-counting="true"] .pin-count span, .ring-frame[data-hit="true"] .bout-outcome,
+    .ring-frame[data-hit="true"] .bout-art[data-turn="true"] :is(#boutYou, #boutJohnny) { animation: none; }
   }
 </style>
 </head>
@@ -1939,6 +1951,15 @@ const story = [
         res:"You don’t complain. Front and centre is front and centre. Some of the boys notice." },
       { t:"Stay quiet about it.", e:{rp:2},
         res:"You don’t make a thing of it. The poster still does the work." }
+    ]},
+    { who:'narr', txt:"The same fit-looking four are on top every month, trading the same two matches. They run this group or they decide who gets past the curtain. When people stop buying tickets, they turn up at another outfit with a ring, a belt and a list of who should go over. By the third card it’s the same fixture in another hall." },
+    { who:'heavy', nm:'Rex Calder', mood:'s', txt:"I’ve frozen sperm. I’d like to have kids one day. I keep telling myself I’ll take a break from the gear after this run." },
+    { who:'narr', txt:"Mason Pike looks as good as anybody on the poster. He’s been sleeping in his car. A trolley full of food goes straight from the supermarket car park into his boot. He tells you he took it because between groceries and gear he’d run out of money for both. The next bloke in the room talks about Mason like all he needs is a better entrance." },
+    { who:'you', choice:true, label:"The regulars’ card", prompt:"Their group has taken over the next hall booking. They’ll find you a slot if you work their regular and stop putting forward the trainees who’ve been asking for a match.", options:[
+      { t:"Take their booking and work their regular.", f:'circuitIn', e:{rp:3,ow:-2},
+        res:"You get a date and a finish before anyone else sees a poster. A trainee asks if you’ll still put a word in. You tell him he’ll have to speak to the booker himself and hear how that sounds." },
+      { t:"Keep your name off their list.", f:'circuitOut', e:{rp:-1,ow:3},
+        res:"The weekday messages stop. Two wrestlers who also stayed clear ask if you’ll work a completely different room with them. They’re still asking when the regulars move to the next promotion." }
     ]}
   ]},
   { stage:5, loc:'The Kitchen', place:'Redgum · Show night', bg:'kitchen', steps:[
@@ -1959,12 +1980,12 @@ const story = [
 
   /* ---------------- 7. TERNHAVEN ---------------- */
   { stage:6, loc:'Johnny', place:'Interstate · On the road', bg:'road', steps:[
-    { who:'narr', txt:"You and Johnny start teaming. Babyfaces. Same sense of humour, same distrust of promoters." },
+    { who:'narr', txt:"You and Johnny are both booked as the blokes the crowd should get behind. You shake hands and wait for the bell. Johnny grins at somebody in the front row while his other hand is taking hold of an opponent’s tights. They still cheer him. Half your work in the corner is getting him to let go." },
     { who:'johnny', mood:'h', txt:"Seven hours’ drive for a ten-minute match. Best deal in sport." },
     { who:'narr', txt:"You take dates out of state to get away from the local scene. Long drives. The odd flight." },
-    { who:'narr', txt:"The crowds are good. Then you look around the building. Owners booking themselves as champions. Untrained guys thrown on the card to fill spots." },
-    { who:'narr', txt:"Tonight there are two guys on the undercard who clearly haven’t trained much. Out of shape. One’s in jeans and a T-shirt." },
-    { who:'johnny', mood:'n', txt:"You know why. Training costs. Gear costs. Doesn’t make the match any safer." },
+    { who:'narr', txt:"The veterans still say there used to be women waiting at the guardrail after every show. You look at the room you’ve got. Mostly blokes in old wrestling shirts arguing about who worked a match in 2004. Two of the bigger lads in the front row have brought a folding chair each because they know this hall runs out. They’ve paid again this week. They can tell when they’ve seen the same match three times." },
+    { who:'narr', txt:"Reverend Ash has driven interstate with two blokes who refuse to come to training. One’s in jeans and a T-shirt. They squeeze your hand until it hurts, then start listing finishers before anybody has asked how the match starts. You can hear Crimson Star’s first lesson coming back to you." },
+    { who:'johnny', mood:'n', txt:"They’ve got five finishes and none of them know who’s taking a hold first. The Reverend wants twelve minutes for his entrance. We’re booked for ten." },
     { who:'you', choice:true, label:"The undercard", prompt:"Doors are in an hour, and they’re on before you. What do you do?", options:[
       { t:"Take them aside and walk them through safe basics.", e:{bod:-2, rp:4},
         res:"They listen. In the match one of them still tries to force a bigger spot, and his opponent shuts it down. Nobody gets hurt. After, he thanks you. You both know it won’t stick once the next promoter just needs a body." },
@@ -1972,7 +1993,14 @@ const story = [
         res:"One of them tries a spot he saw online. No base, no practice. He lands on his neck and gets up slowly. The card looks worse because of it. So does everyone on it." }
     ]},
     { who:'narr', post:{ venue:'interstate', win:'rand', tag:true } },
-    { who:'narr', txt:"1am. Johnny’s driving this stretch. You’re both cooked. Next weekend there’s another one, eight hours the other way." }
+    { who:'narr', txt:"1am. Johnny’s driving this stretch. You’re both cooked. Next weekend there’s another one, eight hours the other way." },
+    { who:'opp', nm:'Reverend Ash', mood:'a', txt:"I’m the heel, but tell them to pull their heads in if they start booing my entrance. I’ve paid for the whole track." },
+    { who:'narr', txt:"At the next hall you hear the same bell in his entrance music three times. Twelve minutes later he gets through the ropes. A bloke in a replica belt asks if the match is about to start or if this is the interval." },
+    { who:'you', choice:true, label:"Twelve minutes", prompt:"The Reverend wants four of his finishes in a short match. You’ve done the drive. Do you take it?", options:[
+      { t:"Work him, but make him earn a finish.", f:'workedAsh', res:"You agree where to start and who gets pinned. When you ask what goes between those two things, he lists another finisher." },
+      { t:"Give the room its time back. Pass on the match.", f:'passedAsh', res:"You get your bag before he starts the music again. In the car Johnny says one of his mates has offered to take your spot. You’ve already worked enough tonight." }
+    ]},
+    { if:s=>s.f.workedAsh, who:'narr', bout:'ash' }
   ]},
   { stage:6, loc:'Ternhaven', intro:['widebay'], place:'Ternhaven · Four hours north', bg:'bay', steps:[
     { who:'narr', txt:"Ternhaven Ring League. A promotion the scene has blacklisted completely. Most people want it to die." },
@@ -2031,6 +2059,21 @@ const story = [
       { t:"Let him go and take him off the lift list.", f:'fuelDropped', e:{},
         lines:[{ who:'narr', txt:"He says ‘cheers for the lift’ on the way out. The next time he messages, you leave him on read." }],
         res:"You absorb the cost. Shane never sends his twenty. Neither passenger gets another seat." }
+    ]},
+    { who:'you', choice:true, label:"Who can work every month?", prompt:"The promoter is putting the people who mocked the show into the group chat to help with bookings. You’ve seen what that group does when they get the pencil. Kip Rainer and Mara Holt live nearby, train every week, and keep asking how they can get a match.", options:[
+      { t:"Warn him, then give Kip and Mara some ring time.", f:'builtLocals', e:{bod:-2,ow:3},
+        lines:[
+          { who:'you', mood:'d', txt:"Put those blokes in charge and they’ll book each other. If we can’t drive four hours up here, the people who live ten minutes away are the ones who can still put a show on." },
+          { who:'promo', nm:'Ternhaven Promoter', mood:'n', txt:"They’ve got names people know. I can get you the ring before doors if the locals want a run." },
+          { who:'narr', txt:"You give Kip the opening and ask Mara to get the rest of the crew involved. By the third run they can call the finish without you. The same kids who helped stack chairs are leaning on the apron watching." }
+        ],
+        res:"Kip and Mara learn enough to work a short match together. The promoter still gives the travelling group a say over the running order." },
+      { t:"Put the warning in writing and send him the local names.", f:'localWarning', e:{ow:1},
+        lines:[
+          { who:'you', mood:'n', txt:"Here are two who live near the hall. If you give the group the pencil, they’ll fill the card with themselves. Don’t build the whole show around people who won’t be here if the drive stops paying off." },
+          { who:'narr', txt:"You send Kip and Mara’s numbers and a clip from training. The promoter puts a thumbs-up on it. The new running order comes through with the same travelling names across the top." }
+        ],
+        res:"He’s got the warning and the names. Who gets ring time is still his decision." }
     ]}
   ]},
   { stage:6, loc:'The Locals', place:'Ternhaven · Tag match night', bg:'bay', steps:[
@@ -2048,27 +2091,34 @@ const story = [
       { t:"Let them have it. Avoid the drama.", e:{rp:-2, bod:1},
         res:"You agree to give them the fall. Johnny stops arguing and heads out to tape his wrists." }
     ]},
-    { who:'narr', post:{ venue:'widebay', win:'heldline', tag:true } },
-    { who:'narr', month:true }
+    { who:'narr', post:{ venue:'widebay', win:'heldline', tag:true, johnnyAngle:true } },
+    { who:'narr', month:true },
+    { if:s=>s.f.johnnyTurn, who:'you', choice:true, label:"One belt", prompt:"The singles title match is on the next card. Johnny wants you to tell the ref what he’s planning so the crowd won’t see it coming. You still have to work the match together.", options:[
+      { t:"Tell the ref to watch Johnny’s side of the ring.", f:'readJohnny', res:"You tell the ref where Johnny likes to work. Johnny puts the spare roll of tape between you on the bench and shuts his bag." },
+      { t:"Give Johnny the opening. Call for a clean finish when it matters.", f:'gaveJohnnyRoom', res:"You show him where you’ll give him room to work. You ask him to give you the same chance when the finish comes." },
+      { t:"Keep the whole match clean on your side.", f:'cleanAgainstJohnny', res:"You tell him you’ll give the crowd the match they paid to see. He says they paid to see the belt change hands." }
+    ]},
+    { if:s=>s.f.johnnyTurn, who:'narr', bout:'johnnyTitle' }
   ]},
   { stage:6, loc:'The Split', place:'Ternhaven · Months later', bg:'bay', steps:[
-    { who:'narr', txt:"You and Johnny are in a program building toward a title match. You’ve caught yourself wondering if you’d still hear from him if neither of you had a booking. Last week he rang just to see how you got on with the car. You spent half an hour on the phone and the card never came up." },
+    { who:'narr', beats:ternhavenTakeover },
     { who:'johnny', mood:'a', txt:"He’s getting territorial. I want to run my own shows an hour from here, and he’s trying to freeze me out." },
     { who:'narr', txt:"It escalates. Johnny is done with Ternhaven. You’re still booked in the title program." },
     { who:'you', choice:true, label:"Loyalty", prompt:"Walking means giving up the title program. Staying means letting him go alone.", options:[
       { t:"Walk with Johnny.", e:{ow:8, rp:2}, f:'walked',
         res:"You walk. The promoter calls you ungrateful in a group chat you’re both still in. Johnny buys you a servo pie. It’s the nicest thing anyone’s done for you in months." },
       { t:"Stay and finish the program.", e:{rp:6},
-        res:"You finish what you started. It’s a good program. The title match is the best thing on the card. You’re still paying for the drive. Johnny doesn’t come to watch." }
+        res:s=>s.f.johnnyTurn ? "You finish the program with someone else across from you. You’re still paying for the drive. The announcer mentions the match with Johnny in his introduction. Johnny doesn’t come to watch." : "You finish what you started. It’s a good program. The title match is the best thing on the card. You’re still paying for the drive. Johnny doesn’t come to watch." }
     ]},
     { if:s=>!s.f.walked, who:'narr', post:{ venue:'widebay', win:'rand' } }
   ]},
   { stage:6, loc:'The Line', place:'Johnny’s first show', bg:'backstage', steps:[
-    { who:'narr', txt:"Months later Johnny is ready to run his first show. He needs bodies." },
+    { who:'narr', beats:johnnyLaunch },
     { if:s=>!s.f.walked, who:'narr', txt:"He still calls you first. That says something about him." },
-    { who:'narr', txt:"Johnny told you he’d leave Charlie off. Now somebody sends you the new poster because Johnny hasn’t. A group of wrestlers told him they’d only work if Charlie got a spot." },
-    { who:'johnny', mood:'s', txt:"I know what you said. I don’t have a choice if I want this to happen." },
-    { who:'you', mood:'a', txt:"You already told everyone. You won’t work anything Charlie is booked on." },
+    { who:'narr', txt:"Johnny told you he’d leave Charlie off. Now somebody sends you the new poster because Johnny hasn’t. A group of wrestlers told him they’d only work if Charlie got a spot.",
+      byFlag:{johnnyTurn:"You get the new poster from somebody else. Charlie’s name is on it, under the hall address you spent a week chasing. You remember Johnny taking the microphone after the tag. This time there’s no referee and no agreed finish."} },
+    { who:'johnny', mood:'s', txt:"Charlie said he’d bring his boys. It’s a full card now. I didn’t want to find out on Saturday which of them meant it." },
+    { who:'you', mood:'a', txt:"We had a full card on Tuesday. I rang half of them myself. You could’ve asked them before you printed that." },
     { who:'you', choice:true, label:"The line", prompt:"It’s Johnny’s first show, and Charlie is on it. What do you do?", options:[
       { t:"Walk. You said what you said.", f:'lineHeld', e:{ow:10, rp:3},
         lines:[
@@ -2088,7 +2138,7 @@ const story = [
         ],
         res:"You work the booking for free. People who heard you take a stand also saw you turn up." }
     ]},
-    { if:s=>s.f.didshow, who:'narr', post:{ venue:'johnny', win:'rand' } },
+    { who:'narr', beats:johnnyLaunchAftermath },
     { who:'you', choice:true, label:"After Johnny", prompt:careerDecisionPrompt, options:[
       { t:"Put your own card together.", if:s=>careerOptions(s).promote, f:'promoteNext', res:"You start with the people who might actually call back. If this happens, it’s one room and one date. First you need someone to help put the ring up and enough people to fill it." },
       { t:"Take fewer dates and keep working your day job.", if:s=>careerOptions(s).work, f:'limitedDates', res:"You write down the roads you’re still willing to drive and the people you’d still want in the ring with you. The list is shorter than you thought it would be." },
@@ -2197,6 +2247,42 @@ function lingeringInjuries(state) {
   return Object.entries(state.injuries || {}).filter(([, load]) => load >= INJURY_THRESHOLD)
     .sort(([, left], [, right]) => right - left).map(([site]) => site);
 }
+function ternhavenTakeover(state) {
+  const ctx = {loc:'The Split',place:'Ternhaven · Months later',bg:'bay'};
+  const title = state.f.johnnyTitleWon ? 'You’ve got the belt in your bag.' :
+    state.f.johnnyTurn ? 'People are still asking about a rematch with Johnny.' : 'You and Johnny are in the title program.';
+  const lines = [
+    L('narr', title + ' They still use your photo on the page, but the people who turned up to trash the show are writing the card now. The next main event is two of them in the same match they did four hours south last month.', 'n', {ctx}),
+    L('narr', 'On their page it’s the card they saved. They’ve cropped the old photo so you can’t see the wrestlers who put the ring up. The promoter forwards it to you like he’s passing on good news.', 'n', {ctx})
+  ];
+  if (state.f.builtLocals) {
+    lines.push(L('opp', 'They took me and Mara off the opener. We live down the road. We’re both here already. What are they going to do if those blokes stop driving up?', 's', {ctx,nm:'Kip Rainer'}));
+    lines.push(L('you', 'Keep working with her. I’ll call you if I’ve got somewhere you can do the match.', 'd', {ctx}));
+  } else {
+    lines.push(L('narr', 'The local names you sent him never got a match together. He asks if you can bring somebody up from down south because one of the new regulars has got a better booking the same night.', 'n', {ctx}));
+  }
+  return lines;
+}
+function johnnyLaunch(state) {
+  const ctx = {loc:'The Line',place:'Johnny’s first show · Before the poster',bg:'backstage'};
+  const together = state.f.walked
+    ? 'When Ternhaven pushed him out, you gave up your own dates and left with him. You still helped him lug the ring gear he’d borrowed into the garage.'
+    : 'You finished your Ternhaven dates, but when Johnny needed someone to go and look at halls you went with him. He knew you’d already spent enough Saturdays in the car with him.';
+  return [
+    L('narr', 'People used to know Johnny as the bloke at the end of the card. After the drives, the tags, and the singles match, they’re asking where he’s wrestling next. Some of them think you’re going with him wherever he lands.', 'n', {ctx}),
+    L('narr', together, 'n', {ctx}),
+    L('narr', 'You went through the hall hire forms, rang people to get a six-match card, and made the first flyer. When Johnny thought the hall was going to fall through, he called you after midnight. You stayed on the phone until he had a date to ring back about.', 'n', {ctx}),
+    L('johnny', 'I don’t know what I’d have done this week without you. Charlie won’t be on it. You’ve got my word.', 'n', {ctx})
+  ];
+}
+function johnnyLaunchAftermath(state) {
+  const ctx = {loc:'The Line',place:'Johnny’s first show · Afterwards',bg:'backstage'};
+  const lines = [
+    L('opp', 'He didn’t have to put Charlie on for me. I’d already taken the night off. You were the one who rang me.', 'n', {ctx,nm:'Lucky Lachlan'}),
+    L('narr', 'By the second card most of the boys Charlie brought have disappeared. A couple are on another poster together. Johnny’s asking for names in the same chat you used to fill his first show. This time you leave him to ask.', 'n', {ctx})
+  ];
+  return state.f.didshow ? [...genPost({venue:'johnny',win:'rand'}, story[state.scene]).map(beat=>({...beat,ctx})), ...lines] : lines;
+}
 function careerPartners(state) {
   const peers = state.peers;
   return ['Nate Vale', 'Cal Mercer', 'Dazza Blaze'].filter(name => peers[name] === 'trusted');
@@ -2210,6 +2296,8 @@ function ownCardPlan(state) {
     : state.f.lacedBoots ? {name:'Mick Doyle', task:'brings his van and a mate to move the boards'}
     : state.f.trainedWithCobra ? {name:'Cobra', task:'checks the ring and brings two trainees for the lift'} : null;
   const wrestlers = careerPartners(state);
+  if (state.f.circuitOut && !stoodUpToJohnny(state)) wrestlers.push('Lucky Lachlan');
+  if (state.f.builtLocals) wrestlers.push('Kip Rainer');
   if (stoodUpToJohnny(state)) wrestlers.push('Lucky Lachlan');
   if (stoodUpToJohnny(state) || state.f.veteranRoom) wrestlers.push('Tex Wilde');
   const lostToFootage = state.f.marloweShowRights
@@ -2242,7 +2330,8 @@ function cardCalls(state) {
     'Nate Vale':'You gave me a near fall when nobody knew my name. Put me where you need me. Just tell me who I’m with before doors.',
     'Cal Mercer':'I’m in. Leave me a few minutes before doors to go through the calls this time.',
     'Lucky Lachlan':'When I said I’d work for you I meant it. What time do you need me?',
-    'Tex Wilde':'I can make it. If somebody films it, can I get my own match off them this time?'
+    'Tex Wilde':'I can make it. If somebody films it, can I get my own match off them this time?',
+    'Kip Rainer':'Mara and I can do the match we ran before doors up north. Put us on early. We’ll already be there to move chairs.'
   };
   const first = confirmed[0];
   if (first) calls.push(L('opp', wrestlerLines[first], 'n', {ctx, nm:first}));
@@ -2317,7 +2406,7 @@ function careerDecisionPrompt(state) {
   }
   const first = careerPartners(state)[0];
   const message = first ? ' ' + first + ' has already asked what you’re doing next.' : '';
-  return 'Johnny put Charlie on the card. Now that his show is over, what do you want your next Saturday to look like?' + message +
+  return 'You helped Johnny get his show off the ground. He went with Charlie’s crew. Now most of them are gone, and he’s back looking for people. Where do you put your time next?' + message +
     (reasons.length ? ' ' + reasons.join(' ') : '');
 }
 function mentorContact(state) {
@@ -2678,6 +2767,20 @@ function show(){
       s.qi = 0;
       return renderQ();
     }
+    if (st.bout === 'johnnyTitle' || st.bout === 'ash') {
+      const title = st.bout === 'johnnyTitle', venue = title ? 'widebay' : 'interstate';
+      const ctx = {loc:title ? 'One Belt' : 'Twelve Minutes', place:title ? 'Ternhaven · Openweight title' : 'Interstate · After the entrance', bg:'show'};
+      const match = makeBout({opp:title ? 'Johnny' : 'Reverend Ash', caller:title ? 'bully' : 'showboat',
+        finish:title && s.rp >= 40 ? 'win' : 'loss', venue, ctx});
+      Object.assign(match.b, {storySpot:title ? 'johnny' : 'ash', format:title ? 'feature' : null,
+        trust:title && s.f.gaveJohnnyRoom ? 3 : 2, checked:title && !!s.f.readJohnny,
+        rehearsed:title && !!s.f.cleanAgainstJohnny});
+      s.q = title ? [R({speaker:'The drive north',head:'Back for the singles title',
+        txt:'Eighty more in the tank. For most of the drive to Ternhaven there’s nobody in the other seat.',
+        e:{mon:-80},ctx,mood:'tired'}), match] : [match];
+      s.qi = 0;
+      return renderQ();
+    }
     if (st.bout === 'veteranPlan' || st.bout === 'expo') {
       const expo = st.bout === 'expo';
       const ctx = {loc:sc.loc, place:expo ? 'Convention floor · Walk-up crowd' : sc.place, bg:'show'};
@@ -3030,7 +3133,8 @@ function genPost(cfg, scene){
     const ctx = { loc:scene.loc, place:scene.place || '', bg:'show' };
     const opp = scene.loc === 'The Locals' ? 'Visiting Tag Team' : 'The Other Team';
     const it = makeBout({opp, caller:'veteran', finish:won ? 'win' : 'loss', venue:cfg.venue, ctx});
-    startTag(it.b, s.tagTeam.sync, s.tagTeam.plan);
+    startTag(it.b, s.tagTeam.sync, s.tagTeam.plan, s.tagTeam.shortcut);
+    it.b.johnnyAngle = !!cfg.johnnyAngle;
     if (cfg.venue === 'widebay' && scene.loc === 'Ternhaven') {
       return [R({ speaker:'The drive north', head:'Eighty dollars in the tank', txt:'Four hours up and four back. Before your match there are posters to put up, chairs to set and a ring to build. You’ll still be there when it comes down.', e:{mon:-80}, ctx, mood:'tired' }), it];
     }
@@ -3173,7 +3277,10 @@ function genOffers(stage){
       continue;
     }
     if (!reply) {
-      if (active && (venue.minRep || 0) <= s.rp + 5) pool.push(v);
+      if (active && v === 'country' && s.f.circuitIn && !s.f.circuitDateShown) {
+        chosen.push({v,circuitCard:true});
+        s.f.circuitDateShown = true;
+      } else if (active && (venue.minRep || 0) <= s.rp + 5) pool.push(v);
       continue;
     }
     delete s.bookingReplies[v];
@@ -3200,8 +3307,10 @@ function genOffers(stage){
     const j = ri(0, i);
     [weeks[i], weeks[j]] = [weeks[j], weeks[i]];
   }
-  const offers = chosen.map(({v, reply, held}, i) => ({
-    id:'o' + i, v, w:i < 4 ? weeks[i] : ri(0,3), ...offerLabel(v), flav:VENUES[v].flav, reply, held
+  const offers = chosen.map(({v, reply, held, circuitCard}, i) => ({
+    id:'o' + i, v, w:i < 4 ? weeks[i] : ri(0,3), ...offerLabel(v),
+    flav:circuitCard ? 'The regulars reserved a date across from Rocco Steel. Same match they put on in the last hall.' : VENUES[v].flav,
+    reply, held, circuitCard
   }));
   const fair = offers.find(o => o.v === 'av' && !o.reply && !o.vague);
   if (fair) {
@@ -3604,7 +3713,7 @@ function chooseMatchFormat(house, offer){
 }
 
 function isJohnnyTagBooking(offer) {
-  return !offer.reply && offer.v === 'widebay' && s.tagTeam.active && story[s.scene].loc === 'The Locals';
+  return !offer.reply && offer.v === 'widebay' && s.tagTeam.active && !s.f.johnnyTurn && story[s.scene].loc === 'The Locals';
 }
 
 function matchPrepFor(cal, week) {
@@ -3625,7 +3734,7 @@ function genShow(w){
   const opponents = [...OPPS];
   if (s.peers['Nate Vale'] === 'trusted') opponents.push('Nate Vale');
   if (s.peers['Cal Mercer']) opponents.push('Cal Mercer');
-  const opp = tag ? 'Ternhaven Challengers' : reply?.opponent || pick('opp', opponents);
+  const opp = tag ? 'Ternhaven Challengers' : o.circuitCard ? 'Rocco Steel' : reply?.opponent || pick('opp', opponents);
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const bookedWin = !rookie && house.production !== 'local' && format !== 'timed' && Math.random() < winChance();
@@ -3644,7 +3753,7 @@ function genShow(w){
   bout.b.rehearsed = !!reply?.coached;
   bout.b.trust = rookie ? (reply.coached ? 3 : 1)
     : history === 'burned' ? 0 : history === 'bumped' || history === 'overruled' ? 1 : history === 'trusted' ? 3 : 2;
-  if (tag) startTag(bout.b, s.tagTeam.sync, s.tagTeam.plan);
+  if (tag) startTag(bout.b, s.tagTeam.sync, s.tagTeam.plan, s.tagTeam.shortcut);
   const prep = matchPrepFor(mo.cal, w);
   if (prep.drilled || prep.timing || prep.rested || prep.promo) {
     bout.b.prep = prep;
@@ -3656,6 +3765,7 @@ function genShow(w){
 }
 
 function opponentFace(b, opp){
+  if (b.storySpot === 'johnny') return 'johnny';
   if (b.drill || opp === 'Nate Vale') return 'opp';
   return b.caller === 'veteran' ? 'vet' : b.caller === 'bully' ? 'heavy' : 'opp';
 }
@@ -3799,6 +3909,8 @@ const MATCH_CALLS = {
   reset: {1:'Your partner has lost the sequence.'},
   expo: {1:'The costume call is pulling the crowd away.'},
   veteran: {2:'The crowd wants you up. Tex is coming to cut you off.'},
+  johnny: {2:'Johnny’s trying to use the ropes for a cover.'},
+  ash: {1:'He’s calling for another finisher. The crowd has gone quiet.'},
   shed: {0:'Forty degrees in the shed.',1:'The dog is in the ring.',2:'Someone’s fallen off the ropes.',3:'Your partner wants to go straight to the pin.'},
   public: {1:'A spectator is climbing onto the apron.'}
 };
@@ -3809,7 +3921,7 @@ function ringsideCall(b) {
   if (b.tag) {
     if (b.phase === 0) return 'Choose who starts in the ring.';
     if (b.phase === 1) return (b.tag.legal === 'you' ? 'You’re' : 'Johnny’s') + ' stuck in their corner.';
-    if (b.phase === 2) return 'Your corner is open. The ref is watching for the tag.';
+    if (b.phase === 2) return b.tag.lane ? 'Johnny wants to bend the rules. The ref can see your corner.' : 'Johnny sees a shortcut while the ref is looking away.';
     return (b.tag.legal === 'you' ? 'You’re' : 'Johnny’s') + ' legal for the finish.';
   }
   if (b.phase === 0) {
@@ -3841,14 +3953,15 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['rush','cutoff','slam','steal','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it'],
+  push:['rush','cutoff','slam','steal','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher'],
   team:['trained','sell','lock','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish'],
-  safe:['safe','safe-bell','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-simple']
+  safe:['safe','safe-bell','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-simple','pair-stop-shortcut','let-ref-see','slow-ash']
 };
 
 function ringsideReaction(b) {
   const last = b.last;
   if (last.result?.draw) return 'Time expires';
+  if (last.move === 'pair-stop-shortcut') return 'You wave Johnny off. Clean tag.';
   if (last.motion === 'tag') return b.tag?.legal === 'johnny' ? 'Johnny tags in' : 'You tag in';
   if (b.tag?.legal === 'johnny' && last.motion === 'bump') return 'Johnny hits the mat';
   if (b.tag?.legal === 'johnny' && last.motion === 'pin-win') return 'Johnny gets three';
@@ -3864,6 +3977,7 @@ function ringsideReaction(b) {
     if (last.move === 'ropes') return 'Rope break';
     if (last.move === 'breath' || last.move === 'sell-through') return 'You catch your breath';
     if (last.move === 'wrap' || last.move === 'go-home') return 'You call for the finish';
+    if (last.move === 'pair-use-shortcut') return b.tag.shortcut === 'caught' ? 'The ref catches Johnny' : 'Johnny gets away with it';
     if (last.move === 'pair-johnny') return 'Johnny starts the match';
     if (last.move === 'pair-start') return 'You start the match';
     if (last.move?.startsWith('pair-')) return 'The match stays with the legal wrestler';
@@ -3885,18 +3999,21 @@ function ringsideReaction(b) {
 
 function renderBout(it, animate = false) {
   const b = it.b, last = b.last, result = last?.result;
+  const turn = !!b.turnDisplayed;
   stopTyping();
   $('skiphint').classList.remove('show');
   $('nextInd').classList.remove('show');
   $('beat').textContent = b.tutorial ? 'First practice match' : boutLabel(b);
-  $('speaker').textContent = (b.tag ? TAG_PHASES : BOUT_PHASES)[b.phase];
+  $('speaker').textContent = turn ? 'After the bell' : (b.tag ? TAG_PHASES : BOUT_PHASES)[b.phase];
   $('speaker').className = 'speaker';
   setAccent('#ac494b');
   const playerHit = last && ['bump','near-you','pin-loss'].includes(last.motion);
   const opponentHit = last && ['strike','slam','near-opp','pin-win'].includes(last.motion);
-  if (b.tag?.legal === 'johnny') paintCard('L', 'johnny', playerHit ? 'hurt' : b.tag.wind <= 2 ? 'tired' : 'd', 'Johnny', 'Legal wrestler');
+  if (turn) setLeft('hurt');
+  else if (b.tag?.legal === 'johnny') paintCard('L', 'johnny', playerHit ? 'hurt' : b.tag.wind <= 2 ? 'tired' : 'd', 'Johnny', 'Legal wrestler');
   else setLeft(playerHit ? 'hurt' : b.wind <= 2 ? 'tired' : 'd');
-  setRight(opponentFace(b, it.opp), opponentHit ? 'hurt' : 'a', it.opp, b.drill ? 'Practice partner' : 'Tonight’s opponent');
+  if (turn) setRight('johnny', 'a');
+  else setRight(opponentFace(b, it.opp), opponentHit ? 'hurt' : 'a', it.opp, b.drill ? 'Practice partner' : 'Tonight’s opponent');
   const art = $('boutArt'), johnny = b.tag?.legal === 'johnny';
   const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
   const phases = b.format === 'sprint' ? [0, 3] : b.format === 'feature' && !b.skippedNearFall ? [0, 1, 2, 4, 3]
@@ -3905,9 +4022,9 @@ function renderBout(it, animate = false) {
   exchange.hidden = !!result;
   exchange.textContent = 'Exchange ' + (current + 1) + ' of ' + phases.length;
   outcome.hidden = !result;
-  outcome.dataset.result = !result ? '' : result.draw ? 'draw' : result.won ? 'win' : 'loss';
-  outcome.textContent = !result ? '' : result.draw ? 'Time-limit draw' : result.won ? 'Pinfall win' : 'Pinfall loss';
-  if (result?.changedFinish) outcome.textContent += ' · Finish changed';
+  outcome.dataset.result = turn ? 'turn' : !result ? '' : result.draw ? 'draw' : result.won ? 'win' : 'loss';
+  outcome.textContent = turn ? 'Johnny turns on you' : !result ? '' : result.draw ? 'Time-limit draw' : result.won ? 'Pinfall win' : 'Pinfall loss';
+  if (!turn && result?.changedFinish) outcome.textContent += ' · Finish changed';
   steps.replaceChildren(...phases.map((_, i) => {
     const step = document.createElement('span');
     step.className = 'bout-step';
@@ -3916,16 +4033,17 @@ function renderBout(it, animate = false) {
   }));
   const kickout = last?.motion === 'near-you' || last?.motion === 'near-opp';
   const pinCount = $('pinCount');
-  pinCount.hidden = !kickout && (!result || !!result.draw);
+  pinCount.hidden = turn || (!kickout && (!result || !!result.draw));
   pinCount.dataset.total = kickout ? '2' : '3';
   delete ringFrame.dataset.counting;
   delete ringFrame.dataset.hit;
   art.dataset.legal = b.tag?.legal || '';
+  art.dataset.turn = String(turn);
   art.dataset.exchange = ['opening','pressure','comeback','finish','near-fall'][b.phase];
   $('boutYou').classList.toggle('bout-player', !johnny);
   $('boutJohnny').classList.toggle('bout-player', johnny);
   const tagStatus = $('tagStatus');
-  tagStatus.hidden = !b.tag;
+  tagStatus.hidden = turn || !b.tag;
   if (b.tag) {
     const sync = b.tag.sync >= 3 ? 'In sync' : b.tag.sync <= 1 ? 'Out of step' : 'Finding the rhythm';
     const fresh = b.tag.wind >= 4 ? 'fresh' : b.tag.wind < 2 ? 'spent' : 'tiring';
@@ -3957,13 +4075,13 @@ function renderBout(it, animate = false) {
     : !last && b.interruptions === 'public' && b.phase === 1 ? 'gate' : '';
   const localAprons = { awf:'TU', bcw:'RWC', widebay:'TERNHAVEN' };
   $('boutApronName').textContent = b.tutorial ? 'TU' : !it.vague && s.known[it.venue] ? localAprons[it.venue] || 'INDIE HEAT' : 'INDIE HEAT';
-  const wideShot = b.tag || art.dataset.interruption;
+  const wideShot = (b.tag && !turn) || art.dataset.interruption;
   art.dataset.shot = wideShot ? 'wide' : 'close';
   art.setAttribute('preserveAspectRatio', wideShot ? 'xMidYMid meet' : 'xMidYMid slice');
   delete art.dataset.motion;
   delete art.dataset.cheer;
   void art.getBoundingClientRect();
-  if (last && (animate || result)) art.dataset.motion = last.motion;
+  if (!turn && last && (animate || result)) art.dataset.motion = last.motion;
   if (animate && !pinCount.hidden) ringFrame.dataset.counting = 'true';
   if (animate && last) ringFrame.dataset.hit = 'true';
   if (animate && last && b.heat > last.heatBefore) art.dataset.cheer = 'true';
@@ -3982,12 +4100,14 @@ function renderBout(it, animate = false) {
   $('boutWindLabel').textContent = b.wind >= 4 ? 'Ready' : b.wind >= 2 ? 'Fading' : b.wind === 1 ? 'Gassed' : 'Spent';
   const dialogue = $('dialogue'), choices = $('choices'), ringCue = $('ringCue');
   const headline = last ? ringsideReaction(b) : ringsideCall(b);
-  $('matchPrompt').hidden = !!last;
-  $('matchPrompt').textContent = last ? '' : headline;
+  $('matchPrompt').hidden = !!last && !turn;
+  $('matchPrompt').textContent = turn ? 'You both get a shot at the singles title.' : last ? '' : headline;
   $('boutDetailsLabel').textContent = last ? 'What happened' : 'Full call';
   $('boutDetails').open = false;
   dialogue.className = 'dialogue';
-  dialogue.textContent = last ? last.text : boutCue(b);
+  dialogue.textContent = turn
+    ? 'The announcer says both of you get a shot at the belt. You put out a hand. Johnny drops you from behind while the crowd is still working out whether you’re teammates.'
+    : last ? last.text : boutCue(b);
   const disruption = {
     dog:'Dog in the ring', spectator:'Spectator down', gate:'Spectator on the apron'
   }[art.dataset.interruption];
@@ -4006,6 +4126,10 @@ function renderBout(it, animate = false) {
   for (const [, value, before, id] of changes) {
     $(id).closest('label').dataset.change = before == null || value === before ? '' : value > before ? 'up' : 'down';
   }
+  if (turn) {
+    choices.append(contButton('Back through the curtain', () => advanceBout(it)));
+    return;
+  }
   if (last) {
     const payoff = document.createElement('div');
     payoff.className = 'chips';
@@ -4018,7 +4142,8 @@ function renderBout(it, animate = false) {
       payoff.append(chip);
     }
     if (payoff.childElementCount) choices.append(payoff);
-    choices.append(contButton(last.result ? (b.drill ? 'Back to training' : 'Through the curtain') : 'Next exchange', () => advanceBout(it)));
+    const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : 'Through the curtain';
+    choices.append(contButton(last.result ? next : 'Next exchange', () => advanceBout(it)));
     return;
   }
   for (const [index, [key, label]] of boutOptions(b).entries()) {
@@ -4051,6 +4176,14 @@ function advanceBout(it) {
   if (typing) { finishTyping(); return; }
   if (s.q[s.qi] !== it || !it.b.last) return;
   const b = it.b, { result } = b.last;
+  if (result && b.johnnyAngle && !b.turnDisplayed) {
+    b.turnDisplayed = true;
+    save();
+    playCues(['mat']);
+    renderBout(it, true);
+    $('choices').querySelector('button')?.focus({preventScroll:true});
+    return;
+  }
   if (result) s.q.splice(s.qi, 1, ...finishBout(it, result));
   else {
     const nextPhase = nextBoutPhase(b);
@@ -4141,10 +4274,18 @@ function finishBout(it, result) {
   if (b.spotResponse === 'retry-spot') text += ' Cal takes a while to get his breath. “Next time, give me two tries,” he says. “That was plenty.”';
   if (b.tag) {
     s.tagTeam.sync = b.tag.sync;
-    s.tagTeam.active = true;
+    s.tagTeam.active = !b.johnnyAngle;
+    if (b.tag.shortcut) s.tagTeam.shortcut = b.tag.shortcut;
+    if (b.johnnyAngle) s.f.johnnyTurn = true;
     text += result.changedFinish ? ' Johnny wants to know what happened to the call you agreed on.' :
       b.tag.sync >= 3 ? ' Johnny says the corner work felt easy tonight.' :
       ' Johnny wants to go over the tags before you take another date.';
+  }
+  if (b.storySpot === 'johnny') {
+    s.f.johnnyTitleWon = won;
+    text += result.changedFinish ? ' Johnny says you can explain that finish to the booker this time.'
+      : won ? ' Johnny hands you the belt. He makes sure the camera sees it before he lets go.'
+      : ' Johnny takes the belt and walks out alone. You can still hear people chanting for the rematch.';
   }
   const feedback = b.storySpot === 'veteran' ? null : houseFeedback(it, result);
   if (feedback) text += ' ' + feedback.text;
@@ -4168,6 +4309,14 @@ function finishBout(it, result) {
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   const backstage = { ...ctx, bg:'backstage' };
   const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp) }, it.vague, backstage);
+  if (b.johnnyAngle) {
+    beats.splice(0, 1,
+      L('narr', 'You can still hear the boos through the curtain. Johnny is waiting by the tape bin with his hand out.', 'n', {ctx:backstage}),
+      L('johnny', b.tag.shortcut === 'stopped' ? 'You were pulling me back in line all night. Next time there’s no corner to hide behind. Think of the crowd.'
+        : b.tag.shortcut === 'used' ? 'You were fine with it when it got us somewhere. They’ll pay to see what you do when it’s just us.'
+        : 'They’ll buy a ticket to see that again. You all right?', 'n', {ctx:backstage})
+    );
+  }
   if (b.botchedSpot && s.f.lacedBoots) beats.unshift(L('heavy', 'Saw the match. Here, I saved you a chair. Least I could do.', 'n',
     { nm:'Mick “The Rig” Doyle', ctx:backstage }));
   const house = b.production && SHOW_CARDS[it.venue];

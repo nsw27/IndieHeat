@@ -44,6 +44,18 @@ const STORY_EXCHANGES = {
       'hold-front-row':{ label:'Give the kids at the rail someone to cheer', heat:1, text:'The front row takes up the chant while the rest go looking for their group. Your partner gives you time to let the chant catch.' },
       'keep-sequence':{ label:'Run the sequence you agreed on', heat:-2, trust:1, text:'You land everything where you said you would. When you look up, there are three gaps in the row that were full a minute ago.' }
     }},
+  johnny: { phase:2, cue:'Johnny reaches back for the rope while he stacks you. You know that trick from your own corner. The ref is about to turn.',
+    moves:{
+      'let-ref-see':{ label:'Show the ref what Johnny is doing', heat:2, wind:-1, text:'You peel a shoulder off and point. The ref catches Johnny with his hand still on the rope. The front row is on him before you stand.' },
+      'copy-johnny':{ label:'Give him a taste of his own shortcut', heat:2, trust:-1, wind:-1, motion:'strike', text:'Johnny catches what you’re trying and grins. The crowd sees both of you pull at the ropes. It gets loud, but they don’t know who to get behind.' },
+      'clean-johnny':{ label:'Get clear and work the comeback clean', heat:1, trust:1, motion:'strike', text:'You get a shoulder up and pull the comeback into the middle. Johnny gives you the exchange. The kids in the row he used to play to are chanting for you.' }
+    }},
+  ash: { phase:1, cue:'Ash calls another finisher before anybody has taken a hold. People are still settling after the entrance. He’s looking around to see who’s booing him.',
+    moves:{
+      'slow-ash':{ label:'Go back to a hold and let the crowd catch up', heat:2, trust:1, text:'You sit in the hold long enough for everyone to see who’s trying to get out. The first real boo of the match comes when Ash grabs the rope.' },
+      'give-ash-finisher':{ label:'Give him another big move', heat:-1, trust:1, wind:-2, wear:2, text:'The move lands. Somebody claps once. You’re still getting your breath when Ash asks which finisher is next.' },
+      'show-ash-boos':{ label:'Give the front row time to boo him', heat:2, trust:-1, text:'You leave space for the boos. He asks them what their problem is. For a moment you’ve actually got a heel.' }
+    }},
   veteran: { phase:2, cue:'The veteran wants to cut you off again. The front row starts clapping for you to get up. You’ve got time for one call before he reaches you.',
     moves:{
       'call-comeback':{ label:'Call the comeback while they’re asking for it' },
@@ -79,9 +91,9 @@ function startBout({ body, finish, caller, drill = false, tutorial = false, agre
   };
 }
 
-function startTag(b, sync, plan) {
+function startTag(b, sync, plan, previousShortcut) {
   b.format = 'tag';
-  b.tag = { legal:'you', wind:plan === 'steady' ? 6 : 5, sync, lane:plan === 'signal' };
+  b.tag = { legal:'you', wind:plan === 'steady' ? 6 : 5, sync, lane:plan === 'signal', previousShortcut };
 }
 
 function prepareBout(b, approach) {
@@ -469,9 +481,10 @@ function tagCue(b) {
   if (b.phase === 0) return 'The ref asks who’s starting. Johnny’s got one boot through the ropes and is waiting for your call.';
   if (b.phase === 1) return (you ? 'They’ve cut you off.' : 'They’ve cut Johnny off.') +
     (t.lane ? ' The ref is facing your corner. A tag now would count.' : ' Their spare man has the ref arguing on the far side. A hand slap won’t count if the ref can’t see it.');
-  if (b.phase === 2) return t.lane
-    ? (you ? 'Johnny’s hand is out. The people behind him are on their feet.' : 'Johnny’s got a clear line to your hand. You can hear the front row calling for it.')
-    : 'The other team is still crowding the corner. You can make space for a legal tag, or keep the legal wrestler in and save the exchange.';
+  if (b.phase === 2) return (t.lane ? 'The ref is watching your corner. '
+    : 'The ref is looking across the ring. ') + (you ? 'Johnny motions to come in without waiting for the tag.'
+    : 'Johnny signals for you to step in and distract the ref.') +
+    (t.previousShortcut === 'used' ? ' He’s assuming you’ll go along with it again.' : ' The front row is already on your side.');
   const tired = (you ? b.wind : t.wind) < 2;
   return (you ? 'You’re legal.' : 'Johnny’s legal.') + (tired ? ' The one in the ring is running on empty.' : '') +
     (b.finish === 'win' ? ' The ref gives the signal for your team to go over.' : ' The ref gives the signal for your team to take the fall.');
@@ -492,6 +505,8 @@ function tagOptions(b) {
   if (b.phase === 2) return [
     ['pair-hot', you ? 'Make the hot tag to Johnny' : 'Take the hot tag from Johnny'],
     ['pair-double', 'Call the double-team before the ref counts'],
+    ['pair-stop-shortcut', 'Wave Johnny off and show the ref a clean tag'],
+    ['pair-use-shortcut', 'Go along with Johnny’s shortcut'],
     ['pair-stay', 'Keep the legal wrestler in']
   ];
   return [
@@ -551,6 +566,20 @@ function workTag(b, move) {
         text = 'The ref sees the hand slap. The fresh wrestler gets in and the front row comes straight out of its seats.';
       }
       tag(); t.sync++; motion = 'tag';
+      break;
+    case 'pair-stop-shortcut':
+      if (!t.lane) spend(1);
+      tag(); t.sync++; b.heat++; motion = 'tag'; t.shortcut = 'stopped';
+      text = 'You hold up an open hand so everybody sees Johnny wait. You make the legal tag and the front row cheers it. He wipes his boots on the apron a little harder than he needs to.';
+      break;
+    case 'pair-use-shortcut':
+      if (t.lane) {
+        t.shortcut = 'caught'; b.heat--; t.sync--;
+        text = 'The ref has a clear view. He sends the extra wrestler out and warns you both. A bloke who was cheering Johnny is telling him to give it a rest.';
+      } else {
+        t.shortcut = 'used'; b.heat += 2; t.sync--;
+        text = 'The ref misses the shortcut. Johnny gets away with it and the front row laughs with him. When you try to call the next exchange he signals for the same thing again.';
+      }
       break;
     case 'pair-double':
       if (t.sync >= 3 && (you ? b.wind : t.wind) >= 2) {
