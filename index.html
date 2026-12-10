@@ -454,6 +454,9 @@
     opacity: .75; transform: translate(-102px, -3px) scale(.74);
   }
   .prep-status { font-size: 11px; color: #b8db9f; letter-spacing: .3px; }
+  .practice-coach { margin: 0; padding: 7px 9px; border-left: 2px solid #8ebfc7; background: #202730;
+    border-radius: 4px; color: #e2e8eb; font-size: 12px; line-height: 1.42; }
+  .practice-coach strong { color: #a7d7dc; margin-right: 6px; }
   .tag-status { font-size: 11px; color: #a9d9e8; letter-spacing: .3px; }
   .bout-crowd { color: var(--audience); transition: opacity .35s; }
   .arena-fan { transform-box: fill-box; transform-origin: center bottom; }
@@ -812,6 +815,7 @@
             </svg>
             <div class="tag-status" id="tagStatus" hidden></div>
             <div class="prep-status" id="prepStatus" hidden></div>
+            <div class="practice-coach" id="practiceCoach" hidden><strong>Crimson Star</strong><span id="practiceTip"></span></div>
             <div class="bout-meters">
               <label class="bout-meter"><span>Crowd <b id="boutCrowdLabel"></b></span><meter id="boutHeat" min="0" max="6"></meter></label>
               <label class="bout-meter"><span><span id="boutWindTitle">Stamina</span> <b id="boutWindLabel"></b></span><meter id="boutWind" min="0" max="6"></meter></label>
@@ -1267,7 +1271,7 @@ const story = [
     { who:'narr', txt:"Crimson Star does this full-time. He knows how much one bad match can cost him, and what happens to the rent when the classes thin out. He counts the sixteen-year-olds in the yard before he shuts the gate." },
     { who:'tnt', mood:'d', txt:"Listen up. The full course isn’t cheap. You can pay by the block. Today we’re doing history and how you behave in a locker room. Nobody bumps. I know you brought your pads. They can stay in the bag." },
     { who:'narr', txt:"Two hours in, one of the kids takes a very urgent phone call and another remembers he’s needed somewhere. Neither comes back. By the third hour the ones still here are tired from pretending to be interested. You write down the bit about the soft handshake. Crimson Star reckons it tells another wrestler you can control your strength and look after them. If somebody’s never been taught that much, he wants to know what else their trainer skipped." },
-    { who:'you', choice:true, label:"Paying for training", prompt:"Crimson Star writes $1,500 on the back of a flier. Four blocks, twice a week. Separately they’re $400 each. He can take $150 now for the full course or $100 to start one block, then put the rest on your training account. A couple of trial sessions cost $20.", options:[
+    { who:'you', choice:true, label:"Paying for training", prompt:"Crimson Star writes $1,500 on the back of a flier. Four blocks, twice a week. Separately they’re $400 each. He can take $150 now for the full course or $100 to start one block, then put the rest on your training account. The one-on-one trials cost $60.", options:[
       { t:"Commit to the full course on instalments.", f:'paidFullCourse', tuition:1350, e:{mon:-150, rp:5, bod:-2},
         lines:[
           { who:'you', mood:'d', txt:"Fifteen hundred? That’s more than I’ve got. If I make the first payment, when’s the next session?" },
@@ -1282,13 +1286,13 @@ const story = [
           { who:'narr', txt:"You make each session in the block. The last night, the partner who used to wait for Crimson Star to tell him where to stand starts asking if you’ll run the drill with him." }
         ],
         res:"You put down $100 on the first block. You still owe $300, and you can decide whether to add another block later." },
-      { t:"Try a couple of one-on-ones first.", e:{mon:-20, rp:1, bod:2},
+      { t:"Try the one-on-one sessions first.", e:{mon:-60, rp:1, bod:2},
         lines:[
           { who:'you', mood:'n', txt:"Can I try a couple on my own before I sign up? I need to be able to sit at a desk the morning after." },
           { who:'tnt', mood:'d', txt:"We’ll do the footwork and show you how to come down. If you’re tightening up, tell me before you land. We can slow it down." },
           { who:'narr', txt:"He stops the drill the moment you brace for the mat. You do it again from lower down. By the second session you can get the movement without holding your breath. On Monday you manage the stairs at work without reaching for the rail." }
         ],
-        res:"Two short sessions give you a better idea of what you’re signing up for. You join the group the following week." }
+        res:"The two trial sessions cost $60. You have a better idea of what you’re signing up for when you join the group the following week." }
     ]}
   ]},
   { stage:1, loc:'The Bumps', place:'Turnbuckle Union · Weeks two to six', bg:'trainingYard', steps:[
@@ -1322,9 +1326,9 @@ const story = [
     ]}
   ]},
   { stage:1, loc:'Practice Matches', place:'Turnbuckle Union · End of the course', bg:'trainingYard', steps:[
-    { who:'narr', txt:"Near the end of the course, practice matches finally start." },
-    { who:'narr', txt:"The first one you write out the night before. Every spot, every transition. It flows. People clap on the apron." },
-    { who:'narr', txt:"For the second, Crimson Star gives you twenty minutes’ notice and tells you to call it on the fly.",
+    { who:'narr', txt:"Near the end of the course, practice matches finally start. You wrote out your first one the night before. Your partner is meant to pin you, and the other trainees are watching from the apron. Crimson Star’s beside them, ready to talk you through it." },
+    { who:'narr', bout:'tutorial' },
+    { who:'narr', txt:"For the second, Crimson Star gives you twenty minutes’ notice. He’s staying quiet this time. You’ll have to listen to what your partner calls.",
       byFlag:{
         paidSecondBlock:"For the second, Crimson Star gives you twenty minutes’ notice. Your partner catches your eye and gives you the reset signal from the second block. At least you both know where to go if you get lost.",
         paidFullCourse:"For the second, Crimson Star gives you twenty minutes’ notice. Your partner’s the one you drilled resets with on Thursdays. You show him the same signal before you get in."
@@ -2041,6 +2045,10 @@ function updateBars(old){
     row.appendChild(fl); setTimeout(() => fl.remove(), 1900);
     row.classList.remove('hit'); void row.offsetWidth; row.classList.add('hit');
   });
+  if (old) {
+    const cues = STAT_KEYS.filter(k => s[k] !== old[k]).map(k => k + (s[k] > old[k] ? '+' : '-'));
+    if (cues.length) playCues(cues);
+  }
 }
 function countUp(el, k, from, to){
   const started = performance.now();
@@ -2114,11 +2122,12 @@ function show(){
   if (sc.intro) sc.intro.forEach(k => { s.known[k] = true; });
   if (st.bout) {
     s.step++;
-    const drill = st.bout === 'drill';
+    const tutorial = st.bout === 'tutorial';
+    const drill = tutorial || st.bout === 'drill';
     const redo = st.bout === 'redo';
-    const ctx = { loc:drill ? 'Called in the Ring' : redo ? 'One More Go' : 'Kestrel Youth Hall · Second Bout', place:sc.place || '', bg:drill ? sc.bg : 'show' };
+    const ctx = { loc:tutorial ? 'First Practice Match' : drill ? 'Called in the Ring' : redo ? 'One More Go' : 'Kestrel Youth Hall · Second Bout', place:sc.place || '', bg:drill ? sc.bg : 'show' };
     const match = makeBout({ opp:drill ? 'Training Partner' : redo ? 'Cal Mercer' : 'The Veteran',
-      caller:redo ? 'showboat' : 'veteran', drill, finish:'loss', agreed:drill || redo || !!s.f.debutPlan,
+      caller:redo ? 'showboat' : 'veteran', drill, tutorial, finish:'loss', agreed:drill || redo || !!s.f.debutPlan,
       venue:drill ? null : redo ? 'av' : 'pcyc', ctx });
     if (drill && (s.f.paidFullCourse || s.f.paidSecondBlock)) match.b.trust++;
     if (redo) Object.assign(match.b, { botchedSpot:true, ring:'tight', production:'camera',
@@ -2776,15 +2785,14 @@ function renderQRes(it){
     if (fresh) { const pc = $('pcard'); pc.classList.remove('slump'); void pc.offsetWidth; pc.classList.add('slump'); }
   }
   showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), slow:it.slow, extra, accent:it.accent, onCont:nextQ });
-  if (fresh && it.kind === 'env') chime('coin');
 }
 function rollWage(el, amt, animate){
   const n = el.querySelector('#wageN');
-  if (!animate || FAST) { n.textContent = '$' + amt; if (animate) { el.classList.add('pop'); chime('wage'); } return; }
+  if (!animate || FAST) { n.textContent = '$' + amt; if (animate) el.classList.add('pop'); return; }
   const t0 = performance.now(), dur = 950;
   const step = t => { if (!n.isConnected) return; const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
     n.textContent = '$' + Math.round(amt * e);
-    if (p < 1) requestAnimationFrame(step); else { el.classList.add('pop'); chime('wage'); } };
+    if (p < 1) requestAnimationFrame(step); else el.classList.add('pop'); };
   requestAnimationFrame(step);
 }
 
@@ -3077,8 +3085,8 @@ function takeShowCall(it, approach){
   $('choices').querySelector('button')?.focus({ preventScroll:true });
 }
 
-function makeBout({ opp, caller, finish, drill = false, agreed = true, venue, vague = false, w, ctx, overbooked = false }) {
-  const b = startBout({ body: s.bod - (overbooked ? 18 : 0), finish, caller, drill, agreed });
+function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed = true, venue, vague = false, w, ctx, overbooked = false }) {
+  const b = startBout({ body: s.bod - (overbooked ? 18 : 0), finish, caller, drill, tutorial, agreed });
   return { t:'bout', opp, b, venue, vague, w, ctx, overbooked };
 }
 
@@ -3101,11 +3109,28 @@ function showBoutLayout(visible) {
   $('vn').classList.toggle('in-bout', visible);
 }
 
+const PRACTICE_TIPS = [
+  'Build crowd heat and give your partner something to work with. A big opener gets attention fast, but you spend stamina doing it.',
+  'Listen to what he calls. “Feed me” means take his bump and sell it. A rope break buys breathing room if you need it.',
+  'This is your comeback. A lift needs at least three stamina and some trust. A quick exchange is cheaper, and a pause can get your breath back.',
+  'His pin is booked. Give him the agreed finish if you can still work it safely. A simple finish needs less energy.'
+];
+
+function practiceTip(b) {
+  if (!b.last) return PRACTICE_TIPS[b.phase];
+  if (b.last.result) return b.last.move === 'safe'
+    ? 'A simple finish kept it safe. On a real card that can be worth more than forcing the spot you planned.'
+    : b.trust && b.wind
+      ? 'You gave him the finish you agreed on. The point was to get the crowd there together.'
+      : 'You still gave him the pin, but you ran short on stamina or trust. Watch those before the finish on the next one.';
+  return 'Check the changes below. Crowd heat measures how involved people are. Trust is how willing your partner is to follow the next call.';
+}
+
 function renderBout(it, animate = false) {
   const b = it.b, last = b.last;
   $('skiphint').classList.remove('show');
   $('nextInd').classList.remove('show');
-  $('beat').textContent = boutLabel(b);
+  $('beat').textContent = b.tutorial ? `Practice · Exchange ${b.phase + 1} of 4` : boutLabel(b);
   $('speaker').textContent = (b.tag ? TAG_PHASES : BOUT_PHASES)[b.phase];
   $('speaker').className = 'speaker';
   setAccent('#ac494b');
@@ -3129,14 +3154,17 @@ function renderBout(it, animate = false) {
   if (b.prep?.drilled) prepLabels.push('Training drill ready');
   if (b.prep?.rested) prepLabels.push('Fresh legs');
   if (b.prep?.promo) prepLabels.push('Promo brought people in');
+  if (b.tutorial) prepLabels.push('Partner trust ' + b.trust + '/4');
   prepStatus.hidden = prepLabels.length === 0;
   prepStatus.textContent = prepLabels.join(' · ');
+  $('practiceCoach').hidden = !b.tutorial;
+  if (b.tutorial) $('practiceTip').textContent = practiceTip(b);
   $('boutWindTitle').textContent = b.tag ? 'Your stamina' : 'Stamina';
   art.dataset.house = SHOW_CARDS[it.venue]?.theme || 'club';
   art.dataset.caller = b.caller;
   art.dataset.momentum = b.heat >= 6 ? 'roaring' : b.heat >= 4 ? 'loud' : 'quiet';
   const localAprons = { awf:'TU', bcw:'RWC', widebay:'TERNHAVEN' };
-  $('boutApronName').textContent = !it.vague && s.known[it.venue] ? localAprons[it.venue] || 'INDIE HEAT' : 'INDIE HEAT';
+  $('boutApronName').textContent = b.tutorial ? 'TU' : !it.vague && s.known[it.venue] ? localAprons[it.venue] || 'INDIE HEAT' : 'INDIE HEAT';
   delete art.dataset.motion;
   delete art.dataset.cheer;
   void art.getBoundingClientRect();
@@ -3151,7 +3179,7 @@ function renderBout(it, animate = false) {
   $('boutCrowd').style.opacity = 0.61 + b.heat * 0.06;
   $('boutHeat').value = b.heat;
   $('boutWind').value = b.wind;
-  $('boutCrowdLabel').textContent = b.drill ? 'Watching the drill' : ['Quiet','Watching','Stirring','Clapping','Loud','On their feet','Roaring'][b.heat];
+  $('boutCrowdLabel').textContent = b.drill && !b.tutorial ? 'Watching the drill' : ['Quiet','Watching','Stirring','Clapping','Loud','On their feet','Roaring'][b.heat];
   $('boutWindLabel').textContent = b.wind >= 4 ? 'Ready' : b.wind >= 2 ? 'Fading' : b.wind === 1 ? 'Gassed' : 'Spent';
   const dialogue = $('dialogue'), choices = $('choices');
   dialogue.className = 'dialogue';
@@ -3159,8 +3187,10 @@ function renderBout(it, animate = false) {
   if (last) {
     const payoff = document.createElement('div');
     payoff.className = 'chips';
-    for (const [label, delta] of [['Crowd', b.heat - last.heatBefore], ['Stamina', b.wind - last.windBefore]]) {
-      if (!delta || (b.drill && label === 'Crowd')) continue;
+    const changes = [['Crowd', b.heat - last.heatBefore], ['Stamina', b.wind - last.windBefore]];
+    if (b.tutorial) changes.push(['Trust', b.trust - last.trustBefore]);
+    for (const [label, delta] of changes) {
+      if (!delta || (b.drill && !b.tutorial && label === 'Crowd')) continue;
       const chip = document.createElement('span');
       chip.className = 'chip ' + (delta > 0 ? 'up' : 'down');
       chip.textContent = label + (delta > 0 ? ' +' : ' −') + Math.abs(delta);
@@ -3181,7 +3211,7 @@ function renderBout(it, animate = false) {
     button.onclick = () => {
       if (!button.isConnected || s.q[s.qi] !== it || !wrestleBeat(b, key)) return;
       save();
-      chime(b.last.result ? 'bell' : 'mat');
+      playCues([b.last.result ? 'bell' : 'mat']);
       renderBout(it, true);
       choices.querySelector('button').focus({ preventScroll:true });
     };
@@ -3260,7 +3290,7 @@ function finishBout(it, result) {
   if (feedback) text += ' ' + feedback.text;
   if (it.overbooked) text += ' ' + T.overbook;
   const recap = R({ kind:'match', speaker:b.drill ? 'Training' : 'After the bell',
-    head:b.drill ? 'Drill complete' : draw ? 'Time-limit draw' : won ? 'Win by pinfall' : 'Loss by pinfall', txt:text,
+    head:b.tutorial ? 'First practice complete' : b.drill ? 'Drill complete' : draw ? 'Time-limit draw' : won ? 'Win by pinfall' : 'Loss by pinfall', txt:text,
     e:{ bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rep + (feedback?.rep || 0) }, w, ctx,
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.drill) return [recap];
@@ -3411,32 +3441,59 @@ function genMonthEnd(){
   return [R({ kind:'bills', speaker:'End of the Month', head:'The bills', txt, e, tuition:-payment, mood:shows ? 'n' : 's', wEnd:true, ctx }), L('narr', pick('monthDone', T.monthDone), null, { wEnd:true, ctx })];
 }
 
-/* ---------- Sound: one short, quiet chime. Muting is remembered. ---------- */
-let actx = null, muted = false;
+/* ---------- Sound ---------- */
+const SOUND_CUES = {
+  'mon+': { notes:[1046,1568], wave:'sine', gap:.058, length:.14, level:.06 },
+  'mon-': { notes:[440,294], wave:'triangle', gap:.073, length:.105, level:.064 },
+  'bod+': { notes:[105,151], wave:'sine', gap:.1, length:.14, level:.10 },
+  'bod-': { notes:[123,70], wave:'triangle', gap:.11, length:.13, level:.09 },
+  'rp+':  { notes:[494,622,784], wave:'triangle', gap:.062, length:.15, level:.05 },
+  'rp-':  { notes:[588,466,349], wave:'triangle', gap:.072, length:.13, level:.05 },
+  'ow+':  { notes:[330,523], wave:'sine', gap:.055, length:.165, level:.065 },
+  'ow-':  { notes:[392,247], wave:'sine', gap:.08, length:.14, level:.065 },
+  bell:   { notes:[756,1048], wave:'sine', gap:.088, length:.25, level:.06 },
+  mat:    { notes:[82], wave:'sine', gap:0, length:.19, level:.09 }
+};
+let actx = null, soundBus = null, muted = false;
 try { muted = localStorage.getItem('indieheat.mute') === '1'; } catch (e) {}
 window.__chimes = 0;
-function chime(kind){
+function playCues(names){
   if (muted) return;
-  window.__chimes++;
   try {
     if (!actx) {
       if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
-      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
       actx = new AC();
+      soundBus = actx.createGain();
+      soundBus.connect(actx.destination);
     }
-    if (actx.state === 'suspended') actx.resume();
-    const t0 = actx.currentTime + 0.02;
-    const notes = kind === 'bell' ? [756, 1048] : kind === 'mat' ? [82] : kind === 'coin' ? [988, 1319] : [659, 880, 1175];
-    notes.forEach((f, i) => {
-      const o = actx.createOscillator(), g = actx.createGain(), t = t0 + i * 0.09;
-      o.type = 'sine'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(kind === 'mat' ? 0.09 : 0.06, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.32);
-    });
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    let start = actx.currentTime + .02;
+    for (const name of names) {
+      const cue = SOUND_CUES[name];
+      cue.notes.forEach((freq, i) => {
+        const t = start + i * cue.gap, tone = actx.createOscillator(), envelope = actx.createGain();
+        tone.type = cue.wave;
+        tone.frequency.value = freq;
+        envelope.gain.setValueAtTime(.0001, t);
+        envelope.gain.exponentialRampToValueAtTime(cue.level, t + .012);
+        envelope.gain.exponentialRampToValueAtTime(.0001, t + cue.length);
+        tone.connect(envelope); envelope.connect(soundBus);
+        tone.start(t); tone.stop(t + cue.length + .015);
+      });
+      start += (cue.notes.length - 1) * cue.gap + cue.length + .02;
+      window.__chimes++;
+    }
   } catch (e) {}
 }
 function paintMute(){ const b = $('muteBtn'); b.textContent = muted ? 'Sound: Off' : 'Sound: On'; b.setAttribute('aria-pressed', muted ? 'true' : 'false'); }
-function toggleMute(){ muted = !muted; try { localStorage.setItem('indieheat.mute', muted ? '1' : '0'); } catch (e) {} paintMute(); }
+function toggleMute(){
+  muted = !muted;
+  if (soundBus) soundBus.gain.setValueAtTime(muted ? 0 : 1, actx.currentTime);
+  try { localStorage.setItem('indieheat.mute', muted ? '1' : '0'); } catch (e) {}
+  paintMute();
+}
 
 /* ---------- Local save (versioned; anything odd falls back to a new game) ---------- */
 const SAVE_KEY = 'indieheat.save', SAVE_V = 3;
@@ -3463,6 +3520,7 @@ function validBout(it) {
   const b = it.b;
   return typeof it.opp === 'string' && it.ctx && b && Object.hasOwn(BOUT_CALLERS, b.caller)
     && (b.drill ? it.venue == null : Object.hasOwn(VENUES, it.venue))
+    && (b.tutorial == null || typeof b.tutorial === 'boolean' && (!b.tutorial || b.drill))
     && (it.reply == null || (validBookingReply(it.venue, it.reply) && !!BOOKING_REPLIES[it.reply].offer))
     && (b.ring == null || Object.hasOwn(BOUT_RINGS, b.ring))
     && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production)

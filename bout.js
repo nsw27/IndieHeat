@@ -29,7 +29,7 @@ const BOUT_FORMATS = {
 const boutLimit = (n, max) => Math.max(0, Math.min(n, max));
 
 function nextBoutPhase(b) {
-  if (b.drill || b.format === 'sprint' || b.phase === 4) return 3;
+  if ((b.drill && !b.tutorial) || b.format === 'sprint' || b.phase === 4) return 3;
   if (b.format === 'feature' && b.phase === 2 && b.last?.move !== 'wrap') return 4;
   return b.phase + 1;
 }
@@ -41,10 +41,10 @@ const BOUT_RINGS = {
   cold: 'The crowd has drifted over from the other stalls. Half of them are still deciding whether to stay.'
 };
 
-function startBout({ body, finish, caller, drill = false, agreed = true }) {
+function startBout({ body, finish, caller, drill = false, tutorial = false, agreed = true }) {
   return {
-    phase: drill ? 1 : 0, heat: 0, wind: body >= 75 ? 6 : body >= 45 ? 5 : 4,
-    trust: agreed ? 2 : 0, wear: 0, finish, caller, drill, last: null
+    phase: drill && !tutorial ? 1 : 0, heat: 0, wind: body >= 75 ? 6 : body >= 45 ? 5 : 4,
+    trust: agreed ? 2 : 0, wear: 0, finish, caller, drill, tutorial, last: null
   };
 }
 
@@ -106,7 +106,7 @@ function boutCue(b) {
     return 'The front row is leaning in. Your opponent raises two fingers to check whether you still want the near fall.';
   }
   if (b.format === 'timed') return 'The timekeeper reaches for the hammer. The ref holds up an open hand. You’ve both got seconds before the bell.';
-  if (b.drill) return 'Crimson Star slaps the apron. “Bring it home.” Your partner starts to set his feet for the finish.';
+  if (b.drill) return 'Crimson Star slaps the apron. “Bring it home.” Your partner starts to set his feet for the pin you agreed to give him.';
   if (!b.trust) return 'The ref says “go home.” Your opponent won’t meet your eye. His grip tightens.';
   return b.finish === 'win'
     ? 'The ref says “go home.” Your opponent gives you the nod for the cover.'
@@ -167,7 +167,7 @@ function baseBoutOptions(b) {
 
 function wrestleBeat(b, move) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
-  const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear;
+  const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   let text, motion = 'lock', result = null;
   if (move === 'trained') {
     b.prep.drilled = false;
@@ -373,7 +373,7 @@ function wrestleBeat(b, move) {
   b.heat = boutLimit(b.heat, 6);
   b.wind = boutLimit(b.wind, 6);
   b.trust = boutLimit(b.trust, 4);
-  b.last = { text, motion, result, heatBefore, windBefore, move };
+  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, move };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }
