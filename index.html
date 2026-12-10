@@ -1340,14 +1340,32 @@ const story = [
     { who:'tnt', mood:'n', txt:"Anyone can remember a move. I’m watching to see if you remember who’s standing across from you." },
     { who:'you', mood:'tired', txt:"You nod. Your partner is still picking tape out of his hair." },
     { who:'tnt', mood:'h', txt:"Good. Do it again Thursday." },
-    { who:'you', choice:true, label:"What do you chase?", prompt:"The course is nearly done. What do you take from the practice matches?", options:[
-      { t:"Ask for as many practice matches as they’ll give you.", e:{rp:4, bod:-4},
-        res:"You become the one who always says yes. You get very good at being thrown around, and decent at throwing back." },
-      { t:"Watch the tape back and tidy up the details.", e:{rp:2},
-        res:"You find six things you do every match without noticing. You fix four. The other two are apparently your style now." },
-      { t:"Ask Crimson Star how a whole card gets put together.", e:{rp:2, ow:4},
-        res:"Crimson Star shows you his running order. On Saturday he hands you the clipboard and puts you in charge of getting the next pair to the curtain. By intermission the wrestlers are coming to you to check their times." }
-    ]}
+    { who:'you', choice:true, label:"After practice", prompt:"Crimson Star’s folding the chairs. You get a minute with him before he locks up. What do you ask for?", options:[
+      { t:"Ask for more practice matches.", f:'extraPractice', e:{rp:2, bod:-4},
+        lines:[
+          { who:'you', mood:'n', txt:"Can I do a few more practice matches? Put me with somebody different this time." },
+          { who:'tnt', mood:'h', txt:"Come early Thursday. I’ve got two people who work at completely different speeds. See if you can give both of them a match." },
+          { who:'narr', txt:"The first partner gives you plenty of time. The second is already moving before you’ve finished the call. By the last run you can get back to a hold you both know without anybody on the apron calling it for you." }
+        ],
+        res:"You spend more evenings in the yard. By the time you work Kestrel, you can get a match back on track without stopping to think." },
+      { t:"Ask Crimson Star to watch your practice tape.", f:'askedForTape', e:{},
+        lines:[
+          { who:'you', mood:'n', txt:"I’ve got both matches on my phone. Can I send them through? I want to know what I’m doing wrong." },
+          { who:'tnt', mood:'tired', txt:"I saw them the first time, mate. I’ve still got a card to put together, and the ring’s got to come down before the rain." },
+          { who:'you', mood:'s', txt:"Was there anything in particular I should fix?" },
+          { who:'tnt', mood:'n', txt:"Slow down a bit. And make it look like you mean it. That’s most of it." }
+        ],
+        res:"He never opens the video. At home you scrub back and forth trying to work out which bit he meant." },
+      { t:"Ask for a debut match on the next show.", f:'askedForDebut', e:{},
+        lines:[
+          { who:'you', mood:'d', txt:"Could I get on the next card? Even if it’s just a few minutes." },
+          { who:'tnt', mood:'h', txt:"Course you can get a match. I like getting the trainees on. Where I put you depends what you can do once there are people watching." }
+        ],
+        res:"Crimson Star takes out the running order and finds somewhere to put you." }
+    ]},
+    { if:s=>s.f.askedForDebut && readyForShowcase(s), who:'tnt', mood:'h', txt:"You stayed with both practice matches when the timing shifted. I’ll put your name on the card and give you the middle slot with a regular. He’ll get a close two before the finish. Make them think you might win it." },
+    { if:s=>s.f.askedForDebut && !readyForShowcase(s), who:'tnt', mood:'n', txt:"I can put you on first. Two minutes, a regular across from you, and nothing on the poster. Get to the finish he gives you. Let’s get you through one in front of a crowd." },
+    { if:s=>s.f.askedForDebut, who:'narr', bout:'trainingDebut' }
   ]},
 
   /* ---------------- 3. THE GRIND ---------------- */
@@ -1417,8 +1435,12 @@ const story = [
   ]},
 
   /* ---------------- 4. FIRST BOOKINGS ---------------- */
-  { stage:3, loc:'The Debut', intro:['pcyc'], place:'Kestrel Youth Hall · Saturday, 7pm', bg:'show', steps:[
-    { who:'narr', txt:"Saturday at the Kestrel Youth Hall. Seven o’clock. Your name is on the printed card. Spelled right, even." },
+  { stage:3, loc:'The Hall Card', intro:['pcyc'], place:'Kestrel Youth Hall · Saturday, 7pm', bg:'show', steps:[
+    { who:'narr', txt:"Saturday at the Kestrel Youth Hall. Seven o’clock. Your name is on the printed card. Spelled right, even.",
+      byFlag:{
+        rushedDebut:"Saturday at the Kestrel Youth Hall. Someone at the desk remembers your two minutes at Turnbuckle Union. The booker asks the veteran to keep the finish simple until he’s seen you work a full match.",
+        earlyDebut:"Saturday at the Kestrel Youth Hall. A bloke at the door saw your Turnbuckle Union debut. He checks the printed card and asks which match you’re in tonight."
+      } },
     { who:'promo', mood:'h', txt:"You’re on second. Veteran across from you. Cut a promo for the page by Wednesday." },
     { who:'narr', txt:"You set your phone up in the garage. No lights worth a damn. It takes four takes before it doesn’t sound like you’re reading." },
     { who:'you', mood:'d', txt:"He’s a real challenge. You think you can hang if you wrestle smart. You’re not promised the win." },
@@ -2099,6 +2121,21 @@ function setDesk(kind, title = ''){
   heading.textContent = title;
   heading.hidden = !title;
 }
+function readyForShowcase(state){
+  return !!(state.f.firstPracticeReady && state.f.calledPracticeReady);
+}
+
+function makeTrainingDebut(){
+  const ready = readyForShowcase(s);
+  const ctx = { loc:'Turnbuckle Union · First show', place:ready ? 'Named middle-card match' : 'Unadvertised opener', bg:'show' };
+  const match = makeBout({ opp:'Turnbuckle Regular', caller:'veteran', finish:'loss', venue:'awf', ctx });
+  s.f.earlyDebut = true;
+  s.f.rushedDebut = !ready;
+  Object.assign(match.b, { format:ready ? 'feature' : 'sprint', trainingDebut:true,
+    ring:'standard', trust:ready ? 3 : 1 });
+  return match;
+}
+
 function show(){
   busy = false;
   showBoutLayout(false);
@@ -2125,6 +2162,11 @@ function show(){
   if (sc.intro) sc.intro.forEach(k => { s.known[k] = true; });
   if (st.bout) {
     s.step++;
+    if (st.bout === 'trainingDebut') {
+      s.q = [makeTrainingDebut()];
+      s.qi = 0;
+      return renderQ();
+    }
     const tutorial = st.bout === 'tutorial';
     const drill = tutorial || st.bout === 'drill';
     const redo = st.bout === 'redo';
@@ -2133,6 +2175,10 @@ function show(){
       caller:redo ? 'showboat' : 'veteran', drill, tutorial, finish:'loss', agreed:drill || redo || !!s.f.debutPlan,
       venue:drill ? null : redo ? 'av' : 'pcyc', ctx });
     if (drill && (s.f.paidFullCourse || s.f.paidSecondBlock)) match.b.trust++;
+    if (st.bout === 'debut') {
+      match.b.trust = boutLimit(match.b.trust + (s.f.extraPractice ? 1 : 0) - (s.f.rushedDebut ? 1 : 0), 4);
+      if (s.f.extraPractice) match.b.rehearsed = true;
+    }
     if (redo) Object.assign(match.b, { botchedSpot:true, ring:'tight', production:'camera',
       cobraReset:!!s.f.trainedWithCobra, rehearsed:!!s.f.rehearsedCal,
       heat:s.f.photoTan ? 1 : 0,
@@ -3267,6 +3313,15 @@ function finishBout(it, result) {
   else if (rep < 0) text = 'The bell goes. The argument makes it through the curtain before you do.';
   else if (rep >= 3) text = 'You can still hear the front row from behind the curtain. Someone on the next match leans out to see what happened.';
   else text = 'The ring announcer is already calling the next match by the time you get off the apron.';
+  if (b.drill) s.f[b.tutorial ? 'firstPracticeReady' : 'calledPracticeReady'] = b.trust >= 3 && b.wear <= 1 && (!b.tutorial || b.heat >= 2);
+  const rushed = b.trainingDebut && s.f.rushedDebut;
+  if (rushed) {
+    text += ' Crimson Star tells you to get more ring time before you put that match on a tape. The Kestrel booker was watching from the door.';
+    s.rel.awf = Math.max(-4, (s.rel.awf || 0) - 1);
+  } else if (b.trainingDebut && !result.changedFinish && b.trust >= 2) {
+    text += ' Crimson Star leaves your name on the next draft card. He liked that you gave the regular a match.';
+    s.rel.awf = (s.rel.awf || 0) + 1;
+  }
   if (it.reply === 'slot-rematch' && !result.changedFinish && b.trust >= 3 && won === (b.finish === 'win')) {
     s.peers[it.opp] = 'trusted';
     text += ' Dazza waits for you behind the curtain and puts his hand out. “That’s how I wanted to work it.”';
@@ -3294,7 +3349,7 @@ function finishBout(it, result) {
   if (it.overbooked) text += ' ' + T.overbook;
   const recap = R({ kind:'match', speaker:b.drill ? 'Training' : 'After the bell',
     head:b.tutorial ? 'First practice complete' : b.drill ? 'Drill complete' : draw ? 'Time-limit draw' : won ? 'Win by pinfall' : 'Loss by pinfall', txt:text,
-    e:{ bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rep + (feedback?.rep || 0) }, w, ctx,
+    e:{ bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) }, w, ctx,
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.drill) return [recap];
   if (Object.hasOwn(OPP_CALLERS, it.opp)) {
