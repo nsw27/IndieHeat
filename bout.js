@@ -353,10 +353,10 @@ function wrestleBeat(b, move) {
       if (move === 'give-two') {
         b.trust++;
         b.gaveNearFall = true;
-        motion = 'bump';
+        motion = 'near-you';
         text = 'He hooks the leg. You wait until the second count has landed before you turn a shoulder. Someone at the front swears the ref was slow.';
       } else {
-        motion = 'strike';
+        motion = 'near-opp';
         text = 'You fold him up. The third slap gets halfway down before his shoulder comes up. Two people have already started shouting that you won.';
       }
     } else {

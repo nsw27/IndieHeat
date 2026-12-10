@@ -389,10 +389,37 @@
 
   .ring-board { display: grid; gap: 8px; margin: -6px 0 10px; }
   .ring-board[hidden] { display: none; }
+  .ring-frame { position: relative; }
+  .bout-score {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 5px 9px; background: linear-gradient(100deg, #3b2c34, #241d29); border: 1px solid #624655;
+    border-bottom: 0; border-radius: 7px 7px 0 0; color: #fae3ce; font-size: 11px;
+  }
+  .bout-score[hidden] { display: none; }
+  .bout-steps { display: flex; gap: 3px; flex: 0 0 auto; }
+  .bout-step { width: 13px; height: 5px; border-radius: 1px; background: #5f4957; }
+  .bout-step[data-step="past"] { background: #c27c57; }
+  .bout-step[data-step="current"] { background: #ffcb8a; box-shadow: 0 0 7px #ffb069b0; }
+  .bout-exchange { font-size: 11px; font-weight: 750; letter-spacing: .065em; text-transform: uppercase; }
+  .bout-outcome { font-weight: 750; color: #ffe1b8; }
+  .bout-outcome[hidden], .bout-steps[hidden], .bout-exchange[hidden] { display: none; }
+  .pin-count { display: grid; position: absolute; top: 37px; right: 12px; width: 39px; aspect-ratio: 1; place-items: center;
+    color: #1b1219; background: #ffdbac; border: 2px solid #fff2d8; border-radius: 50%;
+    box-shadow: 0 3px 11px #07050993; font-size: 24px; font-weight: 900; pointer-events: none; }
+  .pin-count[hidden] { display: none; }
+  .pin-count span { grid-area: 1 / 1; opacity: 0; }
+  .pin-count[data-total="2"] span:last-child { display: none; }
+  .pin-count[data-total="2"] span:nth-child(2), .pin-count[data-total="3"] span:last-child { opacity: 1; }
+  .ring-frame[data-counting="true"] .pin-count span { animation: pin-flash .22s linear both; }
+  .ring-frame[data-counting="true"] .pin-count span:nth-child(2) { animation-delay: .22s; }
+  .ring-frame[data-counting="true"] .pin-count[data-total="2"] span:nth-child(2) { animation: count-land .28s .22s ease-out both; }
+  .ring-frame[data-counting="true"] .pin-count[data-total="3"] span:last-child { animation: count-land .28s .44s ease-out both; }
+  @keyframes pin-flash { 0%, 96% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes count-land { 0% { opacity: 0; transform: scale(.76); } 35% { opacity: 1; transform: scale(1.15); } 100% { opacity: 1; transform: none; } }
   .bout-art {
     --mat: #74666d; --apron: #713e46; --rope: #d5a297; --wash: #573447; --audience: #c79372; --lamp: #ffcb9a;
-    width: 100%; height: clamp(90px, 16.5vh, 150px); display: block; isolation: isolate;
-    border: 1px solid color-mix(in srgb, var(--rope) 44%, #1e1720); border-radius: 8px;
+    width: 100%; height: clamp(88px, 14vh, 150px); display: block; isolation: isolate;
+    border: 1px solid color-mix(in srgb, var(--rope) 44%, #1e1720); border-radius: 0 0 7px 7px;
     background: radial-gradient(ellipse at 50% 62%, var(--wash), #201720 63%, #110e18 96%);
     box-shadow: inset 0 0 28px #07050b, 0 5px 14px #0007;
   }
@@ -423,7 +450,10 @@
   .bout-art[data-house="yard"][data-momentum="roaring"] .arena-light { opacity: .36; }
   .canvas-light { opacity: .42; }
   .bout-art[data-house="camera"] .canvas-light { transform: translateX(53px); opacity: .7; }
-  .arena-ring { transform-origin: 250px 121px; }
+  .arena-ring { transform-origin: 250px 104px; transition: transform .36s ease-out; }
+  .bout-art[data-motion="slam"] .arena-ring,
+  .bout-art[data-motion^="pin-"] .arena-ring { transform: translateY(-3px) scale(1.12); }
+  .bout-art[data-interruption="gate"] .arena-ring { transform: translateX(-13px) scale(1.06); }
   .arena-ropes { transform-origin: 250px 85px; }
   .bout-rope { fill: none; stroke: var(--rope); stroke-width: 1.6; stroke-linecap: round; }
   .rope-back { opacity: .48; stroke-width: 1.2; }
@@ -486,11 +516,27 @@
   .bout-art[data-motion="tag"] .bout-player { animation: arena-lunge .48s ease both; }
   .bout-art[data-motion="slam"] .arena-ropes,
   .bout-art[data-motion="bump"] .arena-ropes { animation: rope-recoil .57s ease-out; }
-  .bout-art[data-motion="pin-win"] .bout-opp { transform: translateY(9px) rotate(77deg); animation: downR .6s ease; }
-  .bout-art[data-motion="pin-loss"] .bout-player { transform: translateY(9px) rotate(-77deg); animation: downL .6s ease; }
-  .bout-art[data-motion="pin-win"] .bout-player { transform: translate(54px, 9px) scale(.85, .6); }
-  .bout-art[data-motion="pin-loss"] .bout-opp { transform: translate(-54px, 9px) scale(.85, .6); }
-  .bout-art[data-motion^="pin-"] .arena-ref { animation: referee-count .62s ease-out both; }
+  .bout-art[data-motion="pin-loss"], .bout-art[data-motion="near-you"] { --cover-direction: -1; }
+  .bout-art[data-motion="pin-win"] .bout-opp, .bout-art[data-motion="pin-loss"] .bout-player {
+    transform: translate(calc(-18px * var(--cover-direction, 1)), -8px) rotate(calc(-84deg * var(--cover-direction, 1)));
+  }
+  .bout-art[data-motion="pin-win"] .bout-player, .bout-art[data-motion="pin-loss"] .bout-opp {
+    transform: translate(calc(80px * var(--cover-direction, 1)), -9px) rotate(calc(34deg * var(--cover-direction, 1))) scale(.8, .55);
+  }
+  .ring-frame[data-counting="true"] .bout-art[data-motion^="pin-"] .bout-fighter {
+    animation: into-cover .18s ease-out;
+  }
+  @keyframes into-cover { from { transform: none; } }
+  .ring-frame[data-counting="true"] .arena-ref { animation: referee-count .62s ease-out both; }
+  .bout-art[data-motion="near-opp"] .bout-player, .bout-art[data-motion="near-you"] .bout-opp { animation: near-cover .65s ease-out; }
+  .bout-art[data-motion="near-opp"] .bout-opp, .bout-art[data-motion="near-you"] .bout-player { animation: near-kickout .65s ease-out; }
+  @keyframes near-cover {
+    25%, 62% { transform: translate(calc(80px * var(--cover-direction, 1)), -9px) rotate(calc(34deg * var(--cover-direction, 1))) scale(.8,.55); }
+  }
+  @keyframes near-kickout {
+    25%, 58% { transform: translate(calc(-18px * var(--cover-direction, 1)), -8px) rotate(calc(-84deg * var(--cover-direction, 1))); }
+    76% { transform: translateY(-3px) rotate(calc(-24deg * var(--cover-direction, 1))); }
+  }
   @keyframes tieL { 55% { transform: translateX(32px) rotate(11deg); } }
   @keyframes tieR { 55% { transform: translateX(-32px) rotate(-11deg); } }
   @keyframes downL { 60% { transform: translate(-15px, 8px) rotate(-62deg); } }
@@ -500,14 +546,16 @@
   @keyframes arena-drop { 24% { transform: translate(-24px, -12px) rotate(-26deg); } 66% { transform: translate(-12px, 12px) rotate(83deg); } }
   @keyframes rope-recoil { 42% { transform: skewY(.65deg) translateY(3px); } 68% { transform: skewY(-.35deg) translateY(-1px); } }
   @keyframes referee-count { 33% { translate: 0 9px; } 55% { translate: 0 4px; } 80% { translate: 0 8px; } 100% { translate:0 7px; } }
-  .bout-meters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; color: #eee2dc; font-size: 11px; }
-  .bout-meter { display: grid; gap: 5px; min-width: 0; }
+  .bout-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; color: #eee2dc; font-size: 11px; }
+  .bout-meter { display: grid; grid-template-rows: 1fr 8px; gap: 5px; min-width: 0; }
+  .bout-meter > span { align-items: baseline; flex-wrap: wrap; }
   .bout-meter span { display: flex; justify-content: space-between; gap: 5px; }
   .bout-meter b { color: #f4d9c2; font-weight: 650; }
   .bout-meter meter { display: block; width: 100%; height: 8px; accent-color: #ffc884; }
   .bout-meter meter::-webkit-meter-bar { background: #30242c; border: 1px solid #503c48; border-radius: 6px; }
   .bout-meter meter::-webkit-meter-optimum-value { background: linear-gradient(90deg, #bc743d, #fad2a0); border-radius: 5px; }
   #boutWind::-webkit-meter-optimum-value { background: linear-gradient(90deg, #3c8b72, #abe6a1); }
+  #boutTrust::-webkit-meter-optimum-value { background: linear-gradient(90deg, #477598, #a9d9ee); }
   .in-bout #pcard { --rimGlow: #427a5c !important; --rimSoft: #304e40 !important; filter: none; }
   .in-bout #rcard { --rimGlow: #873b4c !important; --rimSoft: #532630 !important; }
   .in-bout .dialogue { min-height: auto; font-size: 15px; line-height: 1.48; }
@@ -588,6 +636,9 @@
     .chapter .ct { font-size: clamp(31px, 9vw, 54px); letter-spacing: 2px; overflow-wrap: anywhere; }
     .bars .bar-row { margin: 7px 0 8px; }
     .bout-art { height: clamp(87px, 25vw, 113px); }
+    .vn.in-bout { grid-template-areas: "pl prs" "main main" "bars bars"; row-gap: 9px; }
+    .vn.in-bout .portrait-card { height: clamp(93px, 14vh, 117px); }
+    .in-bout .choices [data-primary="cont"] { width: 100%; }
     .vn.in-bout:has(#practiceCoach:not([hidden])) { grid-template-areas: "pl prs" "main main"; row-gap: 9px; }
     .vn.in-bout:has(#practiceCoach:not([hidden])) .bars { display: none; }
     .vn.in-bout:has(#practiceCoach:not([hidden])) .portrait-card { height: clamp(96px, 14vh, 120px); }
@@ -605,7 +656,16 @@
     .vn[data-desk] .act b { font-size: 14px; }
     .vn[data-desk] .act span { font-size: 12.5px; }
   }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; } }
+  @media (max-width: 620px) and (max-height: 680px) {
+    .vn.in-bout .portrait-card, .vn.in-bout:has(#practiceCoach:not([hidden])) .portrait-card { height: 82px; }
+    .in-bout .ring-board { gap: 6px; }
+    .in-bout .dbox { padding-bottom: 12px; }
+    .in-bout .choices { margin-top: 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
+    .ring-frame[data-counting="true"] .pin-count span { animation: none; }
+  }
 </style>
 </head>
 <body>
@@ -682,7 +742,13 @@
           <div class="skiphint" id="skiphint">Click to skip</div>
           <h2 class="desk-heading" id="deskHeading" hidden></h2>
           <div id="ringBoard" class="ring-board" hidden>
-            <svg id="boutArt" class="bout-art" viewBox="0 0 500 150" aria-hidden="true">
+            <div class="ring-frame" id="ringFrame">
+              <div class="bout-score">
+                <span class="bout-exchange" id="boutExchange"></span>
+                <span class="bout-outcome" id="boutOutcome" role="status" hidden></span>
+                <div class="bout-steps" id="boutSteps" aria-hidden="true"></div>
+              </div>
+              <svg id="boutArt" class="bout-art" viewBox="0 0 500 150" aria-hidden="true">
               <defs>
                 <linearGradient id="arenaMat" x2=".22" y2="1">
                   <stop class="mat-light"/><stop offset=".6" class="mat-mid"/><stop offset="1" class="mat-dark"/>
@@ -834,13 +900,16 @@
                   <path d="M5-1 15-9 26-5m-21 4 13 3 12-5m-42-5 6-6 6 3" stroke="#ca9d83" stroke-width="3" fill="none"/>
                 </g>
               </g>
-            </svg>
+              </svg>
+              <div class="pin-count" id="pinCount" aria-hidden="true" hidden><span>1</span><span>2</span><span>3</span></div>
+            </div>
             <div class="tag-status" id="tagStatus" hidden></div>
             <div class="prep-status" id="prepStatus" hidden></div>
             <div class="practice-coach" id="practiceCoach" hidden><strong>Crimson Star</strong><span id="practiceTip"></span></div>
             <div class="bout-meters">
               <label class="bout-meter"><span>Crowd <b id="boutCrowdLabel"></b></span><meter id="boutHeat" min="0" max="6"></meter></label>
               <label class="bout-meter"><span><span id="boutWindTitle">Stamina</span> <b id="boutWindLabel"></b></span><meter id="boutWind" min="0" max="6"></meter></label>
+              <label class="bout-meter"><span>Partner trust <b id="boutTrustLabel"></b></span><meter id="boutTrust" min="0" max="4"></meter></label>
             </div>
           </div>
           <div class="dialogue" id="dialogue"></div>
@@ -1391,8 +1460,8 @@ const story = [
   { stage:2, loc:'Show Day', place:'Turnbuckle Union show · Twelve hours', bg:'backstage', steps:[
     { who:'narr', txt:"Part of training is working the shows. Ring up at noon. Chairs out. Fliers in the street. Work the door." },
     { who:'narr', txt:"Ring down at midnight. Twelve hours, easy, for a show you’re not even on." },
-    { who:'narr', txt:"Backstage, the established guys keep to their own groups. You introduce yourself and remember to keep the handshake light. The Veteran looks down at your hand, then up at you. “Crimson teach you?” He moves his bag so you can put yours down." },
-    { who:'narr', txt:"Everyone calls each other by the gimmick. Months in, you still don’t know most of their real names. The name on the poster is the one that matters." },
+    { who:'narr', txt:"Backstage, everybody seems to know where they can sit. You introduce yourself and try to remember how hard you’re meant to shake hands. The Veteran looks down at your hand, then up at you. “Crimson teach you?” He moves his bag so you can put yours down. You can’t tell whether you’ve made a friend or he needs an extra set of hands when the ring comes down." },
+    { who:'narr', txt:"Most of them started young enough to get dropped off by their mum. You came here straight from work and ate dinner in the car. You’ve done the training. Is that enough when somebody else has had ten more years to get good?" },
     { who:'vet', mood:'a', txt:"You helping with the ring, or just standing there?" },
     { who:'narr', txt:"Half the card is suddenly very busy on their phones. The same ones who vanish at pack-down." },
     { who:'you', choice:true, label:"Ring crew", prompt:"The ring isn’t going to build itself, and nobody else is moving. What do you do?", options:[
@@ -1527,9 +1596,9 @@ const story = [
     { if:s=>!s.f.skippedCobra, who:'cobra', mood:'d', ctx:SWITCHYARD_SESSION, txt:"Give me the hand signal before we go again. If either of us calls it, the drill stops." },
     { if:s=>!s.f.skippedCobra, who:'narr', ctx:SWITCHYARD_SESSION, txt:"One chop lands much harder than the others. The crack carries to the roller door. You call time and Cobra sends the next pair in." },
     { if:s=>!s.f.skippedCobra, who:'you', mood:'hurt', handprint:true, ctx:SWITCHYARD_SESSION, txt:"You catch your reflection beside the lockers. Five purple marks are coming up on your chest. That’s enough ring time for tonight." },
-    { who:'narr', txt:"Back at Redgum, they want a shirtless picture for the card. You’re in better shape than most of the room and still take your shirt off with your back to the mirror." },
-    { who:'leroy', mood:'h', txt:"Careful, boys. He’s been in the gym all week. Don’t make him hold it in too long." },
-    { who:'narr', txt:"Two of the older blokes laugh. One of them hasn’t done a warm-up since you got here. It still gets to you. You catch yourself asking for another five minutes when the camera’s ready now." },
+    { who:'narr', txt:"Back at Redgum, they want a shirtless picture for the card. You know how much work you’ve put in. You can see you’re in better shape than plenty of the blokes here. Then it’s your turn under the lights and you’re trying to remember where you put your shirt." },
+    { who:'leroy', mood:'h', txt:"Look at him sucking it in. Go on, mate, you can breathe between photos." },
+    { who:'narr', txt:"Two of the older blokes laugh. One of them comes in before his match, gets dressed and goes straight out without a warm-up. You nearly ask when he last saw the inside of a gym. Then you remember whose name is on the poster every month and ask the photographer for another minute." },
     { who:'you', choice:true, label:"The photo", prompt:"The test shot comes up washed out. Someone offers to fetch a bottle of fake tan for $18. You can also stick with what you’ve got or ask to wear a singlet.", options:[
       { t:"Get the tan and do the photo.", f:'photoTan', e:{mon:-18},
         lines:[{ who:'you', mood:'d', txt:"I’ll try it. Tell me if I’ve missed a patch. I’m still learning how to pose, never mind paint myself." }],
@@ -1568,14 +1637,31 @@ const story = [
     ]}
   ]},
   { stage:4, loc:'Debut at Redgum', place:'Redgum · Show night', bg:'shed', steps:[
-    { who:'narr', txt:"Redgum wants your first match there to be a loss. Standard. Bury the new guy so the regulars look stronger." },
-    { who:'narr', txt:"The wrestler you’re facing pulls you aside before doors." },
-    { who:'opp', nm:'Redgum Regular', role:'Your opponent tonight', mood:'n', txt:"Doesn’t make sense to me. I won’t do big moves on you, but I’ll work a story and give you a surprise win. Keep it quiet." },
-    { who:'you', choice:true, label:"The quiet win", prompt:"The owners want you buried. He’s offering you a way out. Do you take it?", options:[
+    { who:'narr', txt:"Your first Redgum booking is four minutes. The regular gets all his stuff in. You get to stay down. You’ve been paying sixty a week to get better at this. How are they supposed to find out if you can do more?" },
+    { who:'narr', txt:"Just over six foot never felt that tall until you got here. Most of these blokes are well under it. Yesterday one of them said he didn’t want to stand next to you in the poster shot. Now the bloke you’re facing asks you to sit down beside him to talk." },
+    { who:'opp', nm:'Redgum Regular', role:'Your opponent tonight', mood:'n', txt:"One of the boys asked to swap out when he saw how big you were next to him. I reckon we can make it work. You can roll me up right at the end, if you want. Just keep it between us." },
+    { who:'you', choice:true, label:"The quiet win", prompt:"He’s the first bloke here to offer you anything in a match. If the owners ask whose idea the win was, will he still be standing next to you?", options:[
       { t:"Take the quiet win.", e:{rp:6}, f:'quietwin',
-        res:"Small package. Three count. The room gasps. In the back the owners are stony. He shrugs at them like it just happened. You owe him one, and you both know it." },
-      { t:"Do the job they asked for.", e:{rp:-2, mon:20},
-        res:"You take the loss clean. The owners pat you on the back like you did them a favour. You did. They pay you for the next card." }
+        lines:[
+          { who:'you', mood:'n', txt:"All right. What do we tell them if they ask?" },
+          { who:'opp', nm:'Redgum Regular', role:'Your opponent tonight', mood:'n', txt:"That it happened quick. It’ll look like you caught me. That’s the whole point." },
+          { who:'narr', txt:"Three count. The room gasps. You’re still pulling your kneepad down afterwards when an owner asks what that was. Your opponent holds both hands up. “He hooked the leg. Ask him.”" }
+        ],
+        res:"The crowd remembers the finish. The owners think it was your call. You go looking for him before pack-down and find his bag gone." },
+      { t:"Ask for a comeback and keep his pin.", e:{rp:2}, f:'redgumAgreedPlan',
+        lines:[
+          { who:'you', mood:'n', txt:"I don’t need to beat you. I’d like to give them a reason to think I could. You happy to ask together?" },
+          { who:'opp', nm:'Redgum Regular', role:'Your opponent tonight', mood:'s', txt:"I need my dates here too, mate. Tell them I offered you the comeback. Leave the rest out of it." },
+          { who:'narr', txt:"You ask before they turn the music up. The owner says one good shot, then get him to his finish. Your opponent lets you have the shot. A kid in the front row gets halfway out of his chair." }
+        ],
+        res:"You keep the booked loss and get something on the tape you can show another promoter." },
+      { t:"Do the job they asked for.", e:{rp:-2, mon:20}, f:'redgumKeptQuiet',
+        lines:[
+          { who:'you', mood:'n', txt:"We’ll do the finish they gave us. I’ve only just got in the room." },
+          { who:'opp', nm:'Redgum Regular', role:'Your opponent tonight', mood:'n', txt:"Fair enough. Keep your gear in the car next week. I’ll see if they need anyone." },
+          { who:'narr', txt:"You take the loss clean. The owner puts a twenty in your hand and says to keep next Saturday free. You wait for an actual start time before you tell anyone at home." }
+        ],
+        res:"You have twenty dollars and another Redgum date. Nobody watching got to see much of what you can do." }
     ]},
     { who:'narr', post:{ venue:'bcw', win:'quietwin' } }
   ]},
@@ -1587,7 +1673,12 @@ const story = [
         photoNatural:"The photo’s up. Stop checking the comments. You’re on in ten, and the people here came to see a match.",
         photoSinglet:"You wore the singlet in the photo? Wear it tonight then. At least people will know who they’re looking for."
       } },
-    { who:'narr', txt:"One of the Redgum guys is booked against you. He won’t plan anything. He spends the afternoon smoking." },
+    { who:'narr', txt:"One of the Redgum guys is booked against you. He won’t plan anything. He spends the afternoon smoking.",
+      byFlag:{
+        quietwin:"One of the Redgum guys is booked against you. He says Charlie told him to watch his shoulders because you change finishes. You tell him whose idea it was. He says, ‘That’s not how I heard it,’ and goes out for a smoke.",
+        redgumAgreedPlan:"Marlowe has seen the Redgum clip. He asks if you can make a comeback like that fit in four minutes again. The Redgum bloke across from you says, ‘We’ll see what there’s time for,’ and goes out for a smoke before you can agree on anything.",
+        redgumKeptQuiet:"The Redgum bloke across from you says they asked for you because you’ll do as you’re told. You ask what he’s calling for the comeback. He says he’ll call it out there and goes out for a smoke."
+      } },
     { who:'narr', txt:"In the match he decides to go stiff. Not shoot-stiff. Just harder than it needs to be." },
     { who:'narr', txt:"You’re still training at Redgum. Giving it back could cost you the only regular ring time you have." },
     { who:'you', choice:true, label:"Stiff", prompt:"Another forearm lands harder than it should. What do you do?", options:[
@@ -1796,7 +1887,7 @@ const story = [
     { who:'narr', month:true }
   ]},
   { stage:6, loc:'The Split', place:'Ternhaven · Months later', bg:'bay', steps:[
-    { who:'narr', txt:"You and Johnny are in a program building toward a title match." },
+    { who:'narr', txt:"You and Johnny are in a program building toward a title match. You’ve caught yourself wondering if you’d still hear from him if neither of you had a booking. Last week he rang just to see how you got on with the car. You spent half an hour on the phone and the card never came up." },
     { who:'johnny', mood:'a', txt:"He’s getting territorial. I want to run my own shows an hour from here, and he’s trying to freeze me out." },
     { who:'narr', txt:"It escalates. Johnny is done with Ternhaven. You’re still booked in the title program." },
     { who:'you', choice:true, label:"Loyalty", prompt:"Walking means giving up the title program. Staying means letting him go alone.", options:[
@@ -3272,18 +3363,38 @@ function practiceTip(b) {
 }
 
 function renderBout(it, animate = false) {
-  const b = it.b, last = b.last;
+  const b = it.b, last = b.last, result = last?.result;
   $('skiphint').classList.remove('show');
   $('nextInd').classList.remove('show');
-  $('beat').textContent = b.tutorial ? `Practice · Exchange ${b.phase + 1} of 4` : boutLabel(b);
+  $('beat').textContent = b.tutorial ? 'First practice match' : boutLabel(b);
   $('speaker').textContent = (b.tag ? TAG_PHASES : BOUT_PHASES)[b.phase];
   $('speaker').className = 'speaker';
   setAccent('#ac494b');
-  const playerHit = last && (!b.tag || b.tag.legal === 'you') && ['bump','pin-loss'].includes(last.motion);
-  const opponentHit = last && ['strike','slam','pin-win'].includes(last.motion);
+  const playerHit = last && (!b.tag || b.tag.legal === 'you') && ['bump','near-you','pin-loss'].includes(last.motion);
+  const opponentHit = last && ['strike','slam','near-opp','pin-win'].includes(last.motion);
   setLeft(playerHit ? 'hurt' : b.wind <= 2 ? 'tired' : 'd');
   setRight(opponentFace(b, it.opp), opponentHit ? 'hurt' : 'a', it.opp, b.drill ? 'Practice partner' : 'Tonight’s opponent');
   const art = $('boutArt'), johnny = b.tag?.legal === 'johnny';
+  const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
+  const phases = b.format === 'sprint' ? [0, 3] : b.format === 'feature' && !b.skippedNearFall ? [0, 1, 2, 4, 3]
+    : b.drill && !b.tutorial && b.interruptions !== 'shed' ? [1, 3] : [0, 1, 2, 3];
+  const current = phases.indexOf(b.phase);
+  exchange.hidden = !!result;
+  exchange.textContent = 'Exchange ' + (current + 1) + ' of ' + phases.length;
+  outcome.hidden = !result;
+  outcome.textContent = !result ? '' : result.draw ? 'Time-limit draw' : result.won ? 'Pinfall win' : 'Pinfall loss';
+  if (result?.changedFinish) outcome.textContent += ' · Finish changed';
+  steps.replaceChildren(...phases.map((_, i) => {
+    const step = document.createElement('span');
+    step.className = 'bout-step';
+    step.dataset.step = i > current ? 'future' : i === current && !result ? 'current' : 'past';
+    return step;
+  }));
+  const kickout = last?.motion === 'near-you' || last?.motion === 'near-opp';
+  const pinCount = $('pinCount');
+  pinCount.hidden = !kickout && (!result || !!result.draw);
+  pinCount.dataset.total = kickout ? '2' : '3';
+  delete ringFrame.dataset.counting;
   art.dataset.legal = b.tag?.legal || '';
   $('boutYou').classList.toggle('bout-player', !johnny);
   $('boutJohnny').classList.toggle('bout-player', johnny);
@@ -3299,7 +3410,6 @@ function renderBout(it, animate = false) {
   if (b.prep?.drilled) prepLabels.push('Training drill ready');
   if (b.prep?.rested) prepLabels.push('Fresh legs');
   if (b.prep?.promo) prepLabels.push('Promo brought people in');
-  if (b.tutorial || b.interruptions) prepLabels.push('Partner trust ' + b.trust + '/4');
   if (b.production && it.w != null) {
     const met = briefSatisfied(b) && !last?.result?.changedFinish;
     prepLabels.push(briefLabel(b) + ' — ' + (last?.result
@@ -3322,7 +3432,8 @@ function renderBout(it, animate = false) {
   delete art.dataset.motion;
   delete art.dataset.cheer;
   void art.getBoundingClientRect();
-  if (last && (animate || last.result)) art.dataset.motion = last.motion;
+  if (last && (animate || result)) art.dataset.motion = last.motion;
+  if (animate && !pinCount.hidden) ringFrame.dataset.counting = 'true';
   if (animate && last && b.heat > last.heatBefore) art.dataset.cheer = 'true';
   if (animate && (playerHit || opponentHit)) {
     const hitCard = $(playerHit ? 'pcard' : 'rcard');
@@ -3333,6 +3444,8 @@ function renderBout(it, animate = false) {
   $('boutCrowd').style.opacity = 0.61 + b.heat * 0.06;
   $('boutHeat').value = b.heat;
   $('boutWind').value = b.wind;
+  $('boutTrust').value = b.trust;
+  $('boutTrustLabel').textContent = ['Gone', 'Low', 'Fair', 'Good', 'Strong'][b.trust];
   $('boutCrowdLabel').textContent = b.drill && !b.tutorial ? 'Watching the drill' : ['Quiet','Watching','Stirring','Clapping','Loud','On their feet','Roaring'][b.heat];
   $('boutWindLabel').textContent = b.wind >= 4 ? 'Ready' : b.wind >= 2 ? 'Fading' : b.wind === 1 ? 'Gassed' : 'Spent';
   const dialogue = $('dialogue'), choices = $('choices');
@@ -3342,7 +3455,7 @@ function renderBout(it, animate = false) {
     const payoff = document.createElement('div');
     payoff.className = 'chips';
     const changes = [['Crowd', b.heat - last.heatBefore], ['Stamina', b.wind - last.windBefore]];
-    if (b.tutorial || b.interruptions) changes.push(['Trust', b.trust - last.trustBefore]);
+    if (last.trustBefore != null) changes.push(['Trust', b.trust - last.trustBefore]);
     for (const [label, delta] of changes) {
       if (!delta || (b.drill && !b.tutorial && label === 'Crowd')) continue;
       const chip = document.createElement('span');
@@ -3365,7 +3478,9 @@ function renderBout(it, animate = false) {
     button.onclick = () => {
       if (!button.isConnected || s.q[s.qi] !== it || !wrestleBeat(b, key)) return;
       save();
-      playCues([b.last.result ? 'bell' : 'mat']);
+      const { motion, move, result } = b.last;
+      const actionCue = { lock:'lock', strike:'strike', slam:'slam', tag:'tag' }[motion];
+      playCues([result ? 'bell' : move === 'ropes' ? 'ropes' : actionCue || 'mat']);
       renderBout(it, true);
       choices.querySelector('button').focus({ preventScroll:true });
     };
@@ -3379,7 +3494,9 @@ function advanceBout(it) {
   const b = it.b, { result } = b.last;
   if (result) s.q.splice(s.qi, 1, ...finishBout(it, result));
   else {
-    b.phase = nextBoutPhase(b);
+    const nextPhase = nextBoutPhase(b);
+    if (b.format === 'feature' && b.phase === 2 && nextPhase === 3) b.skippedNearFall = true;
+    b.phase = nextPhase;
     b.last = null;
   }
   save();
@@ -3660,6 +3777,11 @@ const SOUND_CUES = {
   'ow+':  { notes:[330,523], wave:'sine', gap:.055, length:.165, level:.065 },
   'ow-':  { notes:[392,247], wave:'sine', gap:.08, length:.14, level:.065 },
   bell:   { notes:[756,1048], wave:'sine', gap:.088, length:.25, level:.06 },
+  lock:   { notes:[165,110], wave:'sine', gap:.045, length:.09, level:.045 },
+  strike: { notes:[194,84], wave:'triangle', gap:.03, length:.057, level:.075 },
+  slam:   { notes:[122,57], wave:'sine', gap:.046, length:.23, level:.10 },
+  tag:    { notes:[495,585], wave:'triangle', gap:.038, length:.085, level:.048 },
+  ropes:  { notes:[181,147,116], wave:'triangle', gap:.037, length:.08, level:.035 },
   mat:    { notes:[82], wave:'sine', gap:0, length:.19, level:.09 }
 };
 let actx = null, soundBus = null, muted = false;

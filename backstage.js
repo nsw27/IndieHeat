@@ -42,7 +42,7 @@ const BACKSTAGE_ARCS = {
   slot: {
     offer: {
       title:'A better place on the card',
-      prompt:'The booker offers you the higher slot on the next card. The only catch is it still has Dazza Blaze’s name against it on the run sheet.',
+      prompt:'The booker’s been friendly all night. Now he slides a run sheet across and offers you a higher slot next time. Dazza Blaze is still pencilled in. You’ve heard him ask twice whether somebody’s trying to take his place.',
       options:[
         { label:'Take the slot and let the booker tell Dazza', text:'Your name goes on the draft poster before the paper run sheet has been changed.', e:{rp:3}, follow:true },
         { label:'Ask the booker to talk to Dazza first', text:'The booker moves on. Dazza gives you a nod when he finds out who asked.', e:{rp:1} }
@@ -50,7 +50,7 @@ const BACKSTAGE_ARCS = {
     },
     callback: {
       title:'Dazza saw the poster',
-      prompt:'Dazza sends you his original booking message. He’s already taken the shift off work. The booker told him moving up was your idea.',
+      prompt:'Dazza sends you his original booking message. He’s already taken the shift off work. The booker told him you came asking for his spot. Dazza wants to know why you shook his hand at pack-down and never said a word.',
       options:[
         { label:'Back Dazza and give him the spot back', text:'Dazza gets his slot. The booker says he’ll call you when there’s something else and stops replying.', e:{rp:-2}, rel:-2, peer:'trusted', reply:'slot-hold' },
         { label:'Keep the spot and forward the booker’s offer', text:'Dazza sees who moved the card. He still knows you took the spot. Next time you work him, he’s going to remember it.', e:{rp:-2}, peer:'bumped', reply:'slot-rematch' }
