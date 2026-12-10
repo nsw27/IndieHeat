@@ -90,6 +90,9 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.handle('indie-heat:toggle-fullscreen', event => {
     if (event.sender === mainWindow?.webContents) mainWindow.setFullScreen(!mainWindow.isFullScreen());
   });
+  ipcMain.handle('indie-heat:quit', event => {
+    if (event.sender === mainWindow?.webContents) app.quit();
+  });
   app.on('second-instance', () => {
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();

@@ -5,5 +5,6 @@ contextBridge.exposeInMainWorld('indieHeatDesktop', {
   toggleFullscreen: () => ipcRenderer.invoke('indie-heat:toggle-fullscreen'),
   onFullscreenChanged(callback) {
     ipcRenderer.on('indie-heat:fullscreen-changed', (_event, enabled) => callback(enabled));
-  }
+  },
+  quit: () => ipcRenderer.invoke('indie-heat:quit')
 });
