@@ -416,6 +416,7 @@ function wrestleBeat(b, move) {
   b.heat = boutLimit(b.heat, 6);
   b.wind = boutLimit(b.wind, 6);
   b.trust = boutLimit(b.trust, 4);
+  if (move === 'slam' && motion === 'bump' && b.wear > wearBefore) b.impactSite = 'shoulder';
   b.last = { text, motion, result, heatBefore, windBefore, trustBefore, move };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
