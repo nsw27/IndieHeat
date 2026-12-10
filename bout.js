@@ -161,7 +161,7 @@ function baseBoutOptions(b) {
   ];
   if (b.phase === 0) return [
     ['lock', 'Lock up and work the hold'],
-    ['rush', 'Go straight to the dropkick'],
+    ...(b.lastLocal && b.restricted ? [] : [['rush', 'Go straight to the dropkick']]),
     b.production === 'local' ? ['heel', 'Give his corner a reason to boo'] :
       b.production === 'camera' && b.format === 'sprint' ? ['frame-open', 'Work the opening into the lit corner'] :
       ['play', 'Give the front row a moment']
@@ -196,7 +196,7 @@ function baseBoutOptions(b) {
   return [
     ['booked', b.finish === 'win' ? 'Take the agreed cover' : 'Give him the agreed pin'],
     ['safe', 'Call for a simple finish'],
-    ...(b.drill ? [] : [['steal', 'Catch him in a surprise roll-up']])
+    ...(b.drill || b.lastLocal ? [] : [['steal', 'Catch him in a surprise roll-up']])
   ];
 }
 

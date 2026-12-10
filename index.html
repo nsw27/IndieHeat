@@ -559,7 +559,7 @@
   .in-bout #pcard { --rimGlow: #427a5c !important; --rimSoft: #304e40 !important; filter: none; }
   .in-bout #rcard { --rimGlow: #873b4c !important; --rimSoft: #532630 !important; }
   .in-bout .dialogue { min-height: auto; font-size: 15px; line-height: 1.48; }
-  .in-bout .dbox { min-height: 0; padding-bottom: 16px; }
+  .in-bout .dbox { min-height: 0; padding-bottom: 10px; }
   .in-bout .choices { gap: 8px; margin-top: 12px; }
   .in-bout .cal { display: none; }
   .in-bout .portrait-card.react { animation: portrait-bump .45s ease; }
@@ -1917,12 +1917,12 @@ const story = [
     { who:'johnny', mood:'s', txt:"I know what you said. I don’t have a choice if I want this to happen." },
     { who:'you', mood:'a', txt:"You already told everyone. You won’t work anything Charlie is booked on." },
     { who:'you', choice:true, label:"The line", prompt:"It’s Johnny’s first show, and Charlie is on it. What do you do?", options:[
-      { t:"Walk. You said what you said.", e:{ow:10, rp:3},
+      { t:"Walk. You said what you said.", f:'lineHeld', e:{ow:10, rp:3},
         lines:[
           { who:'you', mood:'d', txt:"I told you before you printed the card. I’m not on it if he is." },
           { who:'johnny', mood:'s', txt:"I know. I’ve got the hall paid for and six matches to fill. Can I at least tell them you had to work?" },
           { who:'you', mood:'n', txt:"Tell them I pulled out. I’ll take my name off the poster I shared." },
-          { who:'narr', txt:"You sit in the car for a while before starting it. The first message comes from somebody you didn’t even know was in the group chat. He says if you ever get a room and a ring, he’ll be there. Another wrestler texts the same thing before you get home." }
+          { who:'narr', txt:"You sit in the car for a while before starting it. Lucky Lachlan messages first. He says if you ever get a room and a ring, he’ll be there. Tex Wilde texts the same thing before you get home." }
         ],
         res:"You lose Johnny’s date. Two wrestlers offer to work a card of yours." },
       { t:"Do the show and deal with it after.", e:{rp:-4}, f:'didshow',
@@ -1937,7 +1937,7 @@ const story = [
     ]},
     { if:s=>s.f.didshow, who:'narr', post:{ venue:'johnny', win:'rand' } },
     { who:'you', choice:true, label:"After Johnny", prompt:careerDecisionPrompt, options:[
-      { t:"Put your own card together.", if:s=>careerOptions(s).promote, f:'promoteNext', res:"You ring the two people who said they’d work for you. Then you check what’s left after the bills. If this happens, it’s one room and one date. You want to see what you can do with that." },
+      { t:"Put your own card together.", if:s=>careerOptions(s).promote, f:'promoteNext', res:"You start with the people who might actually call back. If this happens, it’s one room and one date. First you need someone to help put the ring up and enough people to fill it." },
       { t:"Take fewer dates and keep working your day job.", if:s=>careerOptions(s).work, f:'limitedDates', res:"You write down the roads you’re still willing to drive and the people you’d still want in the ring with you. The list is shorter than you thought it would be." },
       { t:"Step away and leave the gear in the garage.", if:s=>!careerOptions(s).forced, f:'steppedAway', res:"You take your gear out of the boot. Saturday’s still blank on the calendar. You leave it that way." },
       { t:"Tell the bookers you’re finished in the ring.", if:s=>careerOptions(s).forced, f:'forcedRetirement', res:"You send the message before you can rewrite it as ‘maybe next month’. Then you switch your phone off and sit there for a while." }
@@ -1947,20 +1947,20 @@ const story = [
   /* ---------------- 8. OWN SHOW ---------------- */
   { stage:7, promotes:true, loc:'Your Own Card', place:'Home · Planning', bg:'home', steps:[
     { who:'narr', txt:"You’ve had enough of waiting on other people’s cards." },
-    { who:'narr', txt:"You start pricing what it would actually take to run your own show and pay people properly." },
+    { who:'narr', beats:cardCalls },
     { who:'wife', mood:'n', txt:"Venue. Insurance. Ring hire. A host. Posters. And that’s before anyone gets paid." },
-    { who:'you', mood:'d', txt:"And footage. People always ask if they’ll get a copy of their match." },
+    { who:'you', mood:'d', txt:s=>cardSupportText(s, true) },
     { who:'narr', txt:"Marlowe hears about it. He offers to cover part of the venue cost if he gets the footage to sell." },
     { who:'narr', txt:"A few wrestlers quietly warn you. He keeps early matches, the bad ones, and uses them later to keep people in line." },
     { if:s=>s.f.avtape, who:'you', mood:'a', txt:"You remember how many times he mentioned he was ‘helping you’ with that clip." },
     { who:'av', mood:'h', txt:"I’m just trying to help the scene. You know that." },
     { who:'you', choice:true, label:"Marlowe’s offer", prompt:"He’ll cover part of the venue. In return he wants the footage. What do you do?", options:[
       { t:"Turn Marlowe down. Fund it yourself.", e:{mon:-80, ow:8, rp:3}, f:'clean',
-        res:"Marlowe starts sending messages about who owes him. The wrestlers find out you paid for the room yourself and will let them keep their matches. Two people who were on the fence confirm they’ll work the show." },
-      { t:"Take Marlowe’s offer, but film your own copies and give them away free.", e:{mon:-40, ow:4, rp:2},
+        res:"Marlowe starts sending messages about who owes him. The wrestlers find out you paid for the room yourself and will let them keep their matches. You tell them everyone will get a copy of their own match." },
+      { t:"Take Marlowe’s offer, but film your own copies and give them away free.", f:'keptShowCopies', e:{mon:-40, ow:4, rp:2},
         res:"He pays his share straight to the venue. You cover the second camera. Every wrestler gets their match free the week after. Marlowe finds out at the venue. His face does something you’ll remember." },
-      { t:"Take it. Deal with the footage later.", e:{rp:-4, ow:-3},
-        res:"He pays the venue directly. Two wrestlers pull out the same week. They don’t say why. They don’t have to." }
+      { t:"Take it. Deal with the footage later.", f:'marloweShowRights', e:{rp:-4, ow:-3},
+        res:"He pays the venue directly and asks for every file, including the raw takes. You have to tell the wrestlers what you agreed to." }
     ]}
   ]},
   { stage:7, promotes:true, loc:'The Host', place:'Two weeks out', bg:'home', steps:[
@@ -1982,27 +1982,36 @@ const story = [
     { who:'narr', txt:"The venue still wants six hundred dollars, and insists on running the bar so they make money on drinks." },
     { who:'narr', txt:"Rival promotions find out Marlowe was ever involved. The posters you put up start getting ripped down." },
     { if:s=>!s.f.clean, who:'narr', txt:"One rival promoter is telling people the whole thing is a scam." },
-    { who:'wife', mood:'d', txt:"Six days out. The posters keep disappearing. Do we do this or not?" },
-    { who:'you', choice:true, label:"Show night", prompt:"A venue bill, sabotage, and a room you can’t control. Make the call.", options:[
-      { t:"Run it. Pay people. Give them their matches.", e:{mon:-90, ow:12, rp:6},
-        res:"You run it. The posters stay down, so you hand out fliers in the street yourself, like it’s Turnbuckle Union all over again. The room is three-quarters full. Every wrestler gets paid. The cause gets a cheque. You get a bar tab you didn’t order." },
-      { t:"Scale it back to something you can control.", e:{mon:-30, ow:6, rp:2},
-        res:"Six matches instead of nine. A smaller room. It’s tight and it works. Nobody gets rich, the cause still gets a cheque, and nobody gets hurt." },
+    { who:'wife', mood:'d', txt:s=>cardSupportText(s) },
+    { who:'you', choice:true, label:"Show night", prompt:cardDecisionPrompt, options:[
+      { t:"Run it. Pay people. Give them their matches.", if:s=>ownCardPlan(s).canRunFull,
+        e:s=>({mon:-ownCardPlan(s).fullCost, ow:12, rp:6}), res:s=>cardNightResult(s, true) },
+      { t:"Scale it back to something you can control.", if:s=>s.mon>=ownCardPlan(s).smallCost, f:'smallOwnCard',
+        e:s=>({mon:-ownCardPlan(s).smallCost, ow:6, rp:2}), res:s=>cardNightResult(s, false) },
       { t:"Cancel. The angles aren’t worth it.", e:{ow:-6, rp:-2}, f:'cancelledShow',
-        res:"You cancel. The venue keeps the deposit. The rivals call it proof. Your wife doesn’t say anything, which is how you know." }
+        res:s=>ownCardPlan(s).crew
+          ? ownCardPlan(s).crew.name + " asks if you want them to tell the others. You say you’ll do it. The venue keeps the deposit, but everyone who’d said yes hears it from you first."
+          : "You cancel. The venue keeps the deposit. By the time you finish ringing around, the rivals have already put up a screenshot of the old flyer." }
     ]}
   ]},
   { stage:7, promotes:true, loc:'Pack-Down', place:'Car park · 1am', bg:'street', steps:[
-    { if:s=>!s.f.cancelledShow, who:'narr', txt:"Ring out. Chairs stacked. Same as the first show you ever worked." },
+    { if:s=>!s.f.cancelledShow, who:'narr', txt:s=>{
+      const crew = ownCardPlan(s).crew;
+      return crew ? crew.name + " takes the last board. You’ve already sorted their petrol and checked that the people who wrestled got their envelopes. You remember how long you used to wait at the back door for one."
+        : "When the room empties, you thank the crew and pay them while the trailer is still there. The last board goes in and nobody has to wait by the promoter’s car.";
+    } },
     { if:s=>!s.f.cancelledShow, who:'narr', txt:"Somebody’s nan is still in the car park, telling a heel exactly what she thinks of him." },
     { if:s=>!s.f.cancelledShow, who:'you', mood:'h', txt:"Twelve hours, easy." },
     { if:s=>s.f.cancelledShow, who:'narr', txt:"You take the last flier down on the way home. Someone’s stuck another show over half of it. Doors at six. Different number at the bottom." },
     { if:s=>!s.f.cancelledShow, who:'narr', txt:"A week later the hall texts about another Saturday. You leave the message open. There’s a shift in the morning and you still haven’t sat down to count what the first show cost you." }
   ]},
   { stage:7, promotes:false, loc:'One More Saturday', place:'Kitchen table · Thursday night', bg:'home', steps:[
-    { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'narr', txt:"A promoter wants you on Saturday. Same drive. Same spot. He uses your real name in the message. First time that’s happened.",
-      byFlag:{ limitedDates:"A promoter wants you on Saturday. Same drive, same spot. You look at the list you made after Johnny’s show. His name isn’t on it. You turn the phone over and finish dinner." } },
-    { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'wife', mood:'n', txt:"Do you want the booking, or do you just want them to keep asking?" },
+    { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'narr', txt:s=>s.f.limitedDates
+      ? (s.f.didshow ? "Johnny sends you a cut of your match from his show. There’s no message with it. You watch just long enough to see yourself come through the curtain."
+        : "You scroll past Johnny’s next poster. It’s got Charlie in both corners of the picture. Before you put the phone down, somebody from the old circuit sends you a date.")
+      : "A promoter wants you on Saturday. Same drive. Same spot. He uses your real name in the message. First time that’s happened." },
+    { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'wife', mood:'n', txt:"Do you want the booking, or do you just want them to keep asking?",
+      byFlag:{limitedDates:"If you work it, are you going to be all right for Monday?"} },
     { if:s=>!s.f.limitedDates && !s.f.steppedAway && !s.f.forcedRetirement, who:'you', choice:true, label:"The Saturday booking", prompt:"The offer’s still on your phone when you come back to the kitchen. What do you say?", options:[
       { t:"Take it. Ask for someone new to work with.", e:{rp:4, bod:-3},
         res:"He puts you across from a kid who still puts tape on his boots before his gear. You decide to give him the first two minutes. He spends the entire drive home wanting to know whether he did all right." },
@@ -2011,7 +2020,16 @@ const story = [
       { t:"Ask for fuel money up front this time.", e:{bod:3, rp:-1},
         res:"He says the other bloke will do it for free. By dinner your name is off the card. You pick up the Saturday shift you’d been about to give away." }
     ]},
-    { who:'narr', txt:"There’s a local wrestling flier on the light pole outside the chemist. Somebody has taped it up crooked." }
+    { who:'narr', txt:"There’s a local wrestling flier on the light pole outside the chemist. Somebody has taped it up crooked." },
+    { if:s=>s.f.steppedAway, who:'narr', txt:walkAwayMemory },
+    { if:s=>s.f.limitedDates || s.f.forcedRetirement, who:'you', choice:true, label:"What you can still give", prompt:localDatePrompt, options:[
+      { t:"Work the short match, close to home.", if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=22 && s.mon>=12, f:'lastLocalMatch', e:{mon:-12},
+        res:s=>careerPartner(s) + " meets you at the curtain and goes through the finish. You show where you need the space to plant your feet. There’ll be enough time for that." },
+      { t:"Help from the floor and leave your gear at home.", if:s=>!!mentorContact(s), f:'cornerOnly', res:s=>mentorContact(s) + " calls before doors. You spend twenty minutes going over where to look if the crowd goes quiet. Then you take a chair where they can see you." },
+      { t:"Leave Saturday free.", res:"You let them know before they print the card. You take the boots out of the car while there’s still enough light to see into the boot." }
+    ]},
+    { if:s=>s.f.lastLocalMatch, who:'narr', bout:'lastLocal' },
+    { if:s=>s.f.lastLocalMatch, who:'narr', txt:"A kid at the door asks if you wrestle here every week. You can tell him you’ll be back when there’s somebody you want to work. That feels like enough." }
   ]}
 ];
 
@@ -2026,13 +2044,108 @@ function lingeringInjuries(state) {
   return Object.entries(state.injuries || {}).filter(([, load]) => load >= INJURY_THRESHOLD)
     .sort(([, left], [, right]) => right - left).map(([site]) => site);
 }
-function careerOptions(state) {
+function careerPartners(state) {
+  const peers = state.peers;
+  return ['Nate Vale', 'Cal Mercer', 'Dazza Blaze'].filter(name => peers[name] === 'trusted');
+}
+function stoodUpToJohnny(state) {
+  // Older careers already logged the choice before it had a flag.
+  return state.f.lineHeld || state.log.some(item => item.loc === 'The Line' && item.t === 'Walk. You said what you said.');
+}
+function ownCardPlan(state) {
+  const crew = state.f.tnt ? {name:'Crimson Star', task:'brings two regulars to load in and pack down'}
+    : state.f.lacedBoots ? {name:'Mick Doyle', task:'brings his van and a mate to move the boards'}
+    : state.f.trainedWithCobra ? {name:'Cobra', task:'checks the ring and brings two trainees for the lift'} : null;
+  const wrestlers = careerPartners(state);
+  if (stoodUpToJohnny(state)) wrestlers.push('Lucky Lachlan', 'Tex Wilde');
+  const lostToFootage = state.f.marloweShowRights
+    ? wrestlers.filter(name => ['Dazza Blaze', 'Nate Vale', 'Tex Wilde'].includes(name)) : [];
+  const confirmed = wrestlers.filter(name => !lostToFootage.includes(name));
+  const body = injuryRestrictions(state);
+  const crewCost = crew ? 0 : body.noLifting ? 45 : 25;
+  const smallCost = 30 + crewCost + (confirmed.length ? 0 : 20);
+  const fullCost = 90 + crewCost;
+  return { crew, crewCost, confirmed, lostToFootage, smallCost, fullCost,
+    canRunFull:confirmed.length >= 2 && state.mon >= fullCost };
+}
+function cardCalls(state) {
+  const ctx = {loc:'Your Own Card', place:'Home · Planning', bg:'home'};
+  const { crew, confirmed } = ownCardPlan(state);
+  const calls = [L('narr', 'You put the quote for the hall on the kitchen table and start ringing people. You start with the ones who said “any time”.', 'n', {ctx})];
+  const crewLines = {
+    'Crimson Star':['tnt', 'You came when nobody was coming. Send me the address. I’ll bring two of my regulars and we’ll get the ring up.'],
+    'Mick Doyle':['heavy', 'You got a loading bay? I’ll bring the van. I can get someone else to do the lifting with me. You’ve done enough of it.'],
+    Cobra:['cobra', 'Send me a photo of the boards before you book the ring. I’ll bring two of the trainees and we’ll go over it before doors.']
+  };
+  if (crew) {
+    const [who, text] = crewLines[crew.name];
+    calls.push(L(who, text, 'n', {ctx, nm:crew.name}));
+  }
+  const wrestlerLines = {
+    'Dazza Blaze':state.log.some(item => item.t === 'Back Dazza and give him the spot back')
+      ? 'You gave me back that spot when you could’ve kept it. Tell me where you need me.'
+      : 'If my name goes on your running order, I know you’ll tell me yourself if it comes off.',
+    'Nate Vale':'You gave me a near fall when nobody knew my name. Put me where you need me. Just tell me who I’m with before doors.',
+    'Cal Mercer':'I’m in. Leave me a few minutes before doors to go through the calls this time.',
+    'Lucky Lachlan':'When I said I’d work for you I meant it. What time do you need me?',
+    'Tex Wilde':'I can make it. If somebody films it, can I get my own match off them this time?'
+  };
+  const first = confirmed[0];
+  if (first) calls.push(L('opp', wrestlerLines[first], 'n', {ctx, nm:first}));
+  else calls.push(L('narr', 'A couple of them say they’ll check the roster and call back. You leave their lines on the running order blank.', 'n', {ctx}));
+  return calls;
+}
+function cardSupportText(state, initial = false) {
+  const plan = ownCardPlan(state);
+  const notes = [];
+  if (plan.crew) {
+    const origin = { 'Crimson Star':'You came out for him when the room was empty.', 'Mick Doyle':'He remembers who stopped to tie his boots.', Cobra:'He remembers the nights you drove out to the freight depot.' };
+    notes.push(plan.crew.name + ' ' + plan.crew.task + '. ' + origin[plan.crew.name]);
+  } else {
+    notes.push('Nobody’s offered to bring a crew. ' + (injuryRestrictions(state).noLifting
+      ? 'You’ll have to hire one from the start. Your body can’t cover the load-in.'
+      : 'You’ll need to pay for an extra pair of hands.'));
+  }
+  if (plan.confirmed.length) notes.push(plan.confirmed.join(', ') + (plan.confirmed.length === 1 ? ' says yes to a paid match.' : ' all say yes to a paid match.'));
+  if (!initial && state.f.keptShowCopies) notes.push('You show them the message promising everyone a copy. The names stay on the running order.');
+  if (plan.lostToFootage.length) notes.push(plan.lostToFootage.join(', ') + (plan.lostToFootage.length === 1 ? ' pulls out' : ' pull out') + ' once Marlowe gets the raw footage.');
+  if (initial && ['bumped','burned'].includes(state.peers['Dazza Blaze'])) notes.push('Dazza says he still remembers who took his spot. He leaves you to find someone else.');
+  if (initial && state.peers['Cal Mercer'] === 'overruled') notes.push('Cal asks who would get to call his match. The conversation ends there.');
+  if (initial && state.f.backedShane && state.f.fuelPromised) notes.push('Shane offers to share the flyer. There’s no mention of the twenty he owes you.');
+  return notes.join(' ');
+}
+function cardDecisionPrompt(state) {
+  const plan = ownCardPlan(state);
+  const costs = ['Smaller card $' + plan.smallCost + '.', 'Full card $' + plan.fullCost + '.'];
+  if (plan.confirmed.length < 2) costs.push('You need at least two confirmed wrestlers from your calls to commit to the full card.');
+  if (plan.crewCost) costs.push('That includes $' + plan.crewCost + ' for help with the ring.');
+  if (state.mon >= plan.smallCost && state.mon < plan.fullCost && plan.confirmed.length >= 2) costs.push('You can cover the smaller card on what’s left.');
+  if (state.mon < plan.smallCost) costs.push('There’s no cash for even the smaller card.');
+  return costs.join(' ');
+}
+function cardNightResult(state, full) {
+  const plan = ownCardPlan(state);
+  const loadIn = plan.crew ? plan.crew.name + ' gets the ring up. ' : 'The hired crew put the ring up. ';
+  const firstMatch = plan.confirmed.length ? plan.confirmed[0] + ' is dressed and ready before doors. '
+    : 'The local wrestlers you found at short notice make it in. ';
+  return loadIn + firstMatch + (full ? 'You keep the full running order, even after the posters go missing. '
+    : 'You cut the running order down and stop trying to fill every gap. ') +
+    'The wrestlers get their envelopes and the cause gets its cheque.';
+}
+function injuryRestrictions(state) {
   const lasting = lingeringInjuries(state);
-  const forced = state.bod <= 18 && (lasting.some(site => state.injuries[site] >= 9) || lasting.length >= 2);
+  const severe = site => (state.injuries?.[site] || 0) >= 9;
+  const forced = state.bod <= 18 && (lasting.length >= 2 || lasting.some(severe))
+    || state.bod <= 26 && severe('back') && (severe('shoulder') || severe('tailbone'));
+  return { forced, noLifting:state.bod < 30 || lasting.includes('back') || lasting.includes('shoulder'),
+    shortMatch:state.bod < 40 || lasting.length > 0, localOnly:lasting.includes('tailbone') || lasting.includes('back') };
+}
+function careerOptions(state) {
+  const body = injuryRestrictions(state), plan = ownCardPlan(state);
   return {
-    forced,
-    work:!forced && state.bod >= 22 && state.mon >= 30 && state.rp >= 30,
-    promote:state.mon >= 80 && state.rp >= 35 && state.ow >= 16
+    forced:body.forced,
+    work:!body.forced && state.bod >= 22 && state.mon >= 30 && (state.rp >= 30 || careerPartners(state).length > 0),
+    promote:state.mon >= 80 && state.rp >= 35 && (state.ow >= 16 || plan.confirmed.length >= 2)
   };
 }
 function careerDecisionPrompt(state) {
@@ -2042,14 +2155,38 @@ function careerDecisionPrompt(state) {
   else if (!options.work) {
     if (state.bod < 22) reasons.push('You can barely get through a shift as it is.');
     if (state.mon < 30) reasons.push('There isn’t thirty to spare for another booking.');
-    if (state.rp < 30) reasons.push('The bookers still aren’t calling often enough for you to pick your dates.');
+    if (state.rp < 30 && !careerPartners(state).length) reasons.push('Nobody you trust is offering a match you can afford to take.');
   }
   if (!options.promote) {
     if (state.mon < 80) reasons.push('You’re short of the eighty needed up front for a room.');
-    if (state.rp < 35 || state.ow < 16) reasons.push('There aren’t enough people willing to back a card with your name on it yet.');
+    if (state.rp < 35 || state.ow < 16 && ownCardPlan(state).confirmed.length < 2) reasons.push('There aren’t enough people willing to back a card with your name on it yet.');
   }
-  return 'Johnny put Charlie on the card. Now that his show is over, what do you want your next Saturday to look like?' +
+  const first = careerPartners(state)[0];
+  const message = first ? ' ' + first + ' has already asked what you’re doing next.' : '';
+  return 'Johnny put Charlie on the card. Now that his show is over, what do you want your next Saturday to look like?' + message +
     (reasons.length ? ' ' + reasons.join(' ') : '');
+}
+function mentorContact(state) {
+  return careerPartners(state).find(name => name !== 'Dazza Blaze') || (state.f.tnt ? 'Crimson Star' : state.f.trainedWithCobra ? 'Cobra' : '');
+}
+function careerPartner(state) {
+  return careerPartners(state)[0] || 'Tex Wilde';
+}
+function localDatePrompt(state) {
+  const body = injuryRestrictions(state);
+  const mentor = mentorContact(state);
+  if (state.f.forcedRetirement) return mentor
+    ? mentor + ' knows what you were told. The offer is a chair by the curtain and ten minutes with the next pair going out.'
+    : 'There’s still a booking message on your phone. They haven’t heard you’re finished in the ring.';
+  const limit = body.localOnly ? 'The long drive is out. You can still do a short match down the road.'
+    : body.shortMatch ? 'They can keep the match short and leave the lifts out.' : 'It’s a short slot at the hall down the road.';
+  return careerPartner(state) + ' has a date close to home. ' + limit + ' It costs $12 to get there.';
+}
+function walkAwayMemory(state) {
+  if (state.f.plannedAtHome) return 'You find the training envelope you made up after that first talk at the kitchen table. This Saturday you both decide where the money goes.';
+  if (state.f.fuelPromised) return 'You find a servo receipt tucked in the sun visor. Eight hours for one match. You leave it there and take the car somewhere the two of you actually want to go.';
+  if (state.f.didshow) return 'Johnny sends you the photo from his show. You’re glad there’s one of the two of you together. You save it and leave the message unanswered for now.';
+  return 'Some of the numbers you’ve stopped ringing belong to people you’ll miss. You keep those in your phone.';
 }
 function endingFor(state){
   const injuries = lingeringInjuries(state).map(site => INJURIES[site].injury);
@@ -2062,15 +2199,20 @@ function endingFor(state){
   const ranShow = state.f.showPath && !state.f.cancelledShow;
   if (ranShow) return { title:'Your Own Show', kick:'Ending · One card on your terms', text:
     (state.f.forcedRetirement ? 'Your gear stayed in the garage. ' : '') +
-    'You kept the running order. It has coffee on one corner and a note about who still needs a copy of their match. In the morning somebody from the card asks if you’ll run again. You say you’ll work out what it cost first.' + tail };
-  if (state.f.forcedRetirement) return { title:'The Body Keeps Score', kick:'Ending · Forced retirement', text:
-    'Somebody asks if you got a proper last match. You have to think back to which one it was. You remember going through the curtain, putting your gear in the boot and assuming you’d be doing it again next weekend.' + tail };
+    (state.f.smallOwnCard ? 'You kept the short running order with the crossed-out matches. ' : 'You kept the running order. ') + (ownCardPlan(state).confirmed.length
+      ? ownCardPlan(state).confirmed[0] + ' asks if you’ll run again. ' : 'The hall asks if you’ll run again. ') +
+    'You say you’ll work out what it cost first.' + tail };
+  if (state.f.forcedRetirement || state.f.lastLocalMatch && injuryRestrictions(state).forced) return { title:'The Body Keeps Score', kick:'Ending · Forced retirement', text:
+    (state.f.cornerOnly ? 'You watch from the floor with your coat still on. ' + mentorContact(state) + ' looks over after the finish. You give them a nod. For the first time in years you can see the whole match from where you’re sitting.'
+      : 'Somebody asks if you got a proper last match. You have to think back to which one it was. You remember going through the curtain, putting your gear in the boot and assuming you’d be doing it again next weekend.') + tail };
   if (state.f.steppedAway) return { title:'Saturday Is Yours', kick:'Ending · Walked away', text:
     'You can still hear the first room when you think about it. Thirty people, folding chairs, that nan yelling her lungs out. You keep the tapes. A few weeks later you open the boot at the shops and realise you’ve stopped expecting to see the gear bag.' + tail };
   if (state.f.cancelledShow) return { title:'The Room Stays Dark', kick:'Ending · Called off the show', text:
     'You send the last cancellation message. Someone offers to put the crew back together if you ever try again. You save the number and take the poster off the fridge.' + tail };
   return { title:'Still on the Card', kick:'Ending · Picking your dates', text:
-    'The next time someone rings, you ask who you’re working, what time you need to be there, and whether the trip makes sense. Some weeks the phone goes quiet. Other weeks you get a decent match and you’re still fit to clock in on Monday.' + tail };
+    (state.f.lastLocalMatch ? 'You and ' + careerPartner(state) + ' work the short slot. Afterwards you stick around to talk to the kids by the exit. On Monday, the gear is still in the boot and you make it through your shift.'
+      : state.f.cornerOnly ? 'You go to the hall with no kit. ' + mentorContact(state) + ' asks if you’ll come back next week and sit in on the calls. You say you’ll check the roster.'
+      : 'The next time someone rings, you ask who you’re working, what time you need to be there, and whether the trip makes sense. Some weeks the phone goes quiet. Other weeks you’re still fit to clock in on Monday.') + tail };
 }
 </script>
 <script>
@@ -2360,6 +2502,15 @@ function show(){
   if (sc.intro) sc.intro.forEach(k => { s.known[k] = true; });
   if (st.bout) {
     s.step++;
+    if (st.bout === 'lastLocal') {
+      const opp = careerPartner(s);
+      const ctx = {loc:'The Hall Down the Road', place:'Saturday · Short slot', bg:'hall'};
+      const match = makeBout({opp, caller:OPP_CALLERS[opp], finish:'loss', venue:'pcyc', ctx});
+      Object.assign(match.b, { format:'sprint', lastLocal:true, restricted:injuryRestrictions(s).shortMatch });
+      s.q = [match];
+      s.qi = 0;
+      return renderQ();
+    }
     if (st.bout === 'trainingDebut') {
       s.q = [makeTrainingDebut()];
       s.qi = 0;
@@ -2390,6 +2541,12 @@ function show(){
       heat:s.f.photoTan ? 1 : 0,
       wind:boutLimit(match.b.wind + (s.f.photoSinglet ? 1 : 0), 6) });
     s.q = redo ? [framehouseExpenses(ctx), match] : [match];
+    s.qi = 0;
+    return renderQ();
+  }
+  if (st.beats) {
+    s.step++;
+    s.q = st.beats(s);
     s.qi = 0;
     return renderQ();
   }
@@ -2433,7 +2590,7 @@ function renderLine(st, onCont){
   const box = $('choices'); box.innerHTML = '';
   box.appendChild(contButton('Continue', onCont || next));
   const variant = st.byFlag && Object.keys(st.byFlag).find(key => s.f[key]);
-  typeText(dl, variant ? st.byFlag[variant] : st.txt, null, st.slow);
+  typeText(dl, variant ? st.byFlag[variant] : typeof st.txt === 'function' ? st.txt(s) : st.txt, null, st.slow);
 }
 function next(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.step++; show(); }
 
@@ -2465,22 +2622,24 @@ function choose(st, o){
   if (st.label === 'After Johnny' && careerOptions(s).forced) s.f.forcedRetirement = true;
   if (o.f) s.f[o.f] = true;
   s.log.push({ stage: sc.stage, loc: ctx.loc, t: o.t });
+  const effects = typeof o.e === 'function' ? o.e(s) : o.e;
+  const resultText = typeof o.res === 'function' ? o.res(s) : o.res;
   if (o.lines?.length) {
     s.step++;
     s.qctx = { loc:ctx.loc, place:ctx.place, bg:ctx.bg, choice:st.label };
     s.q = o.lines.map(({ctx:lineCtx, ...line}) => ({ t:'line', ...line,
       ...(lineCtx ? { ctx:{...lineCtx, choice:st.label} } : {}) }));
-    s.q.push(R({ speaker:'Result', head:o.t, txt:o.res, e:o.e, tuition:o.tuition, impact:o.impact }));
+    s.q.push(R({ speaker:'Result', head:o.t, txt:resultText, e:effects, tuition:o.tuition, impact:o.impact }));
     s.qi = 0;
     return show();
   }
   const old = { mon:s.mon, bod:s.bod, rp:s.rp, ow:s.ow };
-  const e = o.e || {};
+  const e = effects || {};
   if (e.mon) s.mon += e.mon; if (e.bod) s.bod += e.bod; if (e.rp) s.rp += e.rp; if (e.ow) s.ow += e.ow;
   s.bod = Math.max(0, Math.min(100, s.bod));
   updateBars(old);
   const real = {}; STAT_KEYS.forEach(k => { if (s[k] !== old[k]) real[k] = s[k] - old[k]; });
-  s.res = { head:'You chose: ' + o.t, txt:o.res + recordImpact(o.impact), real };
+  s.res = { head:'You chose: ' + o.t, txt:resultText + recordImpact(o.impact), real };
   save();
   showResultView({ speaker:'Result', head:s.res.head, txt:s.res.txt, real, mood:moodFor(real), onCont:after });
   busy = false;
@@ -3681,7 +3840,10 @@ function finishBout(it, result) {
     head:b.tutorial ? 'First practice complete' : b.drill ? 'Drill complete' : draw ? 'Time-limit draw' : won ? 'Win by pinfall' : 'Loss by pinfall', txt:text,
     e:{ bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) }, w, ctx,
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
-  if (b.drill) return [recap];
+  if (b.drill || b.lastLocal) {
+    if (b.lastLocal) s.log.push({stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp});
+    return [recap];
+  }
   if (Object.hasOwn(OPP_CALLERS, it.opp)) {
     if (result.changedFinish) s.peers[it.opp] = 'burned';
     else if (b.spotResponse === 'take-spot') s.peers[it.opp] = 'overruled';
