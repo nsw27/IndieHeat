@@ -70,6 +70,11 @@ const BOUT_FORMATS = {
   tag: { label:'Tag match', call:'Johnny has the wrist tape ready. Only the wrestler the ref saw tag in can take the fall.' }
 };
 const boutLimit = (n, max) => Math.max(0, Math.min(n, max));
+const RING_POSITIONS = {centre:'Centre ring', ropes:'At the ropes', corner:'In the corner'};
+
+function nearRopes(b) {
+  return !b.tag && !b.drill && (b.position === 'ropes' || b.position === 'corner');
+}
 
 function nextBoutPhase(b) {
   if ((b.drill && !b.tutorial && b.interruptions !== 'shed') || b.format === 'sprint' || b.phase === 4) return 3;
@@ -159,6 +164,9 @@ function boutCue(b) {
     if (b.rookie) return 'Nate starts to reach for a cover and looks up to check with you. You can give him a believable two count before you take it home.';
     return 'The front row is leaning in. Your opponent raises two fingers to check whether you still want the near fall.';
   }
+  if (b.phase === 3 && b.format !== 'timed' && nearRopes(b)) {
+    return 'You’re still close to the ropes. If you go straight to the booked cover, the ref will have to break the count. Move to the centre or call for a short finish.';
+  }
   if (b.format === 'timed') return 'The timekeeper reaches for the hammer. The ref holds up an open hand. You’ve both got seconds before the bell.';
   if (b.drill) return 'Crimson Star slaps the apron. “Bring it home.” Your partner starts to set his feet for the pin you agreed to give him.';
   if (!b.trust) return 'The ref says “go home.” Your opponent won’t meet your eye. His grip tightens.';
@@ -230,8 +238,9 @@ function baseBoutOptions(b) {
     ['safe-bell', 'Call for a clean break and let time run']
   ];
   return [
-    ['booked', b.finish === 'win' ? 'Take the agreed cover' : 'Give him the agreed pin'],
-    ['safe', 'Call for a simple finish'],
+    ...(nearRopes(b) && b.coverBroken ? [] : [['booked', b.finish === 'win' ? 'Take the agreed cover' : 'Give him the agreed pin']]),
+    ['safe', nearRopes(b) ? 'Move in and call a simple finish' : 'Call for a simple finish'],
+    ...(nearRopes(b) && b.wind > 0 ? [['centre-cover', 'Move to centre ring for the booked finish']] : []),
     ...(b.drill || b.lastLocal ? [] : [['steal', 'Catch him in a surprise roll-up']])
   ];
 }
@@ -239,9 +248,22 @@ function baseBoutOptions(b) {
 function wrestleBeat(b, move) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
-  let text, motion = 'lock', result = null;
+  let text, motion = 'lock', result = null, holdPhase = false;
   const exchange = STORY_EXCHANGES[b.storySpot]?.moves[move];
-  if (move === 'call-comeback') {
+  if (move === 'centre-cover') {
+    b.position = 'centre';
+    b.wind--;
+    holdPhase = true;
+    text = 'You work the exchange a few feet in from the ropes. The referee checks there’s room for the count. You’ve spent a little energy, but the planned finish is still there.';
+  } else if (b.phase === 3 && move === 'booked' && nearRopes(b)) {
+    b.wind--;
+    holdPhase = true;
+    motion = 'rope-break';
+    b.coverBroken = true;
+    text = b.finish === 'win'
+      ? 'The second count lands. Then the ref catches his boot on the rope. You have to get back up and call it again.'
+      : 'Your boot is on the rope as he goes for the pin. The ref waves off the count. He looks over to ask where you want to call it again.';
+  } else if (move === 'call-comeback') {
     const worked = b.wind >= 2 && (b.trust >= 3 || b.agreedAdjustment);
     b.wind -= 2;
     b.heat += worked ? 3 : -1;
@@ -437,18 +459,22 @@ function wrestleBeat(b, move) {
   } else {
     let won = b.finish === 'win', rep = b.heat === 6 ? 4 : b.heat >= 4 ? 3 : b.heat >= 2 ? 2 : 1;
     if (move === 'steal') {
-      won = b.wind >= 2 && (b.heat >= 3 || b.trust >= 2);
+      won = !nearRopes(b) && b.wind >= 2 && (b.heat >= 3 || b.trust >= 2);
       rep = won ? -2 : -3;
       b.wear += won ? 1 : 3;
       text = won
         ? 'You catch both shoulders and get three. The crowd bites. Your opponent is already through the curtain telling the promoter you changed the finish.'
+        : nearRopes(b) ? 'He gets a boot on the rope. He knows what you tried, so he pulls you to the middle and takes the fall himself.'
         : 'He feels you change the grip, kicks out and stacks you hard. You hear three while you’re still trying to breathe.';
+      b.position = 'centre';
     } else if (move === 'safe') {
       if (!b.trust) won = false;
       rep = Math.min(rep, 2);
-      text = won
+      const reset = nearRopes(b) ? 'You move in far enough to get clear of the ropes. ' : '';
+      b.position = 'centre';
+      text = reset + (won
         ? 'You call a short cradle. He takes it. The ref counts three before anyone has to lift anybody.'
-        : 'You call a short finish and let him fold you into a cradle. You’ll be able to walk into work on Monday.';
+        : 'You call a short finish and let him fold you into a cradle. You’ll be able to walk into work on Monday.');
     } else if ((b.wind === 0 && !b.rehearsed) || !b.trust) {
       won = false; rep = 1; b.wear += 2;
       text = 'You’re half a beat out of sync. He waves off the planned spot, puts you on your back and gets the count. It looks a lot less graceful from the front row.';
@@ -471,7 +497,12 @@ function wrestleBeat(b, move) {
   b.wind = boutLimit(b.wind, 6);
   b.trust = boutLimit(b.trust, 4);
   if (move === 'slam' && motion === 'bump' && b.wear > wearBefore) b.impactSite = 'shoulder';
-  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, move };
+  if (!b.tag && !b.drill && !holdPhase && b.phase !== 3) {
+    if (move === 'frame' || move === 'frame-open') b.position = 'ropes';
+    else if (move === 'rush' || (b.phase === 1 && motion === 'bump')) b.position = 'corner';
+    else if (['lock','trained','flash','ropes','cutoff'].includes(move) || motion === 'slam') b.position = 'centre';
+  }
+  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }
