@@ -3342,7 +3342,10 @@ function genPost(cfg, scene){
 /* Post-match: winner celebrates or cuts a promo, loser storms or sells, then the hunt for your pay */
 function postBeats(v, won, opp, cfg, vague, ctx){
   const B = [], c = { opp, Opp:capF(opp) };
-  if (cfg.draw) B.push(L('narr', 'The ring announcer calls the draw. You and your opponent get a hand each raised while the people along the ropes ask for another minute.', null, { lm:'n' }));
+  if (cfg.changed && !cfg.tag) B.push(L('narr', won
+    ? 'Someone in the front row is holding up their phone to show their mate the count. Your opponent goes past without looking at you.'
+    : 'You reach for a handshake when you get up. Your opponent steps through the ropes and leaves you standing there.', null, { lm:won ? 'n' : 's' }));
+  else if (cfg.draw) B.push(L('narr', 'The ring announcer calls the draw. You and your opponent get a hand each raised while the people along the ropes ask for another minute.', null, { lm:'n' }));
   else if (cfg.tag) B.push(L('narr', won
     ? 'The ref raises both your hands. Johnny waits until you’re through the curtain to ask which part got the crowd up.'
     : 'You and Johnny stay at ringside long enough for the other team to take their applause. The ref gives you both a nod on the way out.', null, { lm:won ? 'h' : 'n' }));
@@ -3473,7 +3476,10 @@ function genOffers(stage){
       continue;
     }
     if (!reply) {
-      if (active && v === 'country' && s.f.circuitIn && !s.f.circuitDateShown) {
+      if (active && s.f['pinClipPending_' + v]) {
+        chosen.push({v, clipCard:true});
+        delete s.f['pinClipPending_' + v];
+      } else if (active && v === 'country' && s.f.circuitIn && !s.f.circuitDateShown) {
         chosen.push({v,circuitCard:true});
         s.f.circuitDateShown = true;
       } else if (active && (v === 'awf' || hasPublicTape && (s.known[v] || v === 'backyard' || v === 'stranger'))
@@ -3504,12 +3510,13 @@ function genOffers(stage){
     const j = ri(0, i);
     [weeks[i], weeks[j]] = [weeks[j], weeks[i]];
   }
-  const offers = chosen.map(({v, reply, held, circuitCard}, i) => ({
+  const offers = chosen.map(({v, reply, held, circuitCard, clipCard}, i) => ({
     id:'o' + i, v, w:i < 4 ? weeks[i] : ri(0,3), ...offerLabel(v),
-    flav:circuitCard ? 'The regulars reserved a date across from Rocco Steel. Same match they put on in the last hall.' : VENUES[v].flav,
-    reply, held, circuitCard
+    flav:clipCard ? 'Featured singles bout. The surprise pin clip sold the booker on giving you a longer slot.' :
+      circuitCard ? 'The regulars reserved a date across from Rocco Steel. Same match they put on in the last hall.' : VENUES[v].flav,
+    reply, held, circuitCard, clipCard
   }));
-  const fair = offers.find(o => o.v === 'av' && !o.reply && !o.vague);
+  const fair = offers.find(o => o.v === 'av' && !o.reply && !o.vague && !o.clipCard);
   if (fair) {
     if (!s.f.framehouseIndoorsNext) Object.assign(fair, {publicShow:true,
       name:'Framehouse Wrestling · Street fair', flav:'A ring beside the food trucks. Marlowe’s filming between the other acts.'});
@@ -3937,7 +3944,7 @@ function doOT(it, k){
 
 /* A booked show: make the call, work the match, then chase the envelope. */
 function chooseMatchFormat(house, offer){
-  const agreed = BOOKING_REPLIES[offer.reply]?.format;
+  const agreed = offer.clipCard ? 'feature' : BOOKING_REPLIES[offer.reply]?.format;
   if (agreed) {
     s.last.boutFormat = agreed;
     return agreed;
@@ -3953,7 +3960,7 @@ function chooseMatchFormat(house, offer){
 }
 
 function isJohnnyTagBooking(offer) {
-  return !offer.reply && offer.v === 'widebay' && s.tagTeam.active && !s.f.johnnyTurn && story[s.scene].loc === 'The Locals';
+  return !offer.reply && !offer.clipCard && offer.v === 'widebay' && s.tagTeam.active && !s.f.johnnyTurn && story[s.scene].loc === 'The Locals';
 }
 
 function matchPrepFor(cal, week) {
@@ -4275,7 +4282,15 @@ $('boutCamera').onclick = () => {
   updateBoutCamera();
 };
 
-function finishChoiceNote(b, key) {
+function canEarnClipDate(it) {
+  const { b, venue } = it;
+  const stage = curStage();
+  return it.w != null && !it.vague && b.production && b.production !== 'curfew' && !b.rookie
+    && stage < 7 && !s.f['pinClipUsed_' + venue];
+}
+
+function finishChoiceNote(it, key) {
+  const { b } = it;
   if (key === 'booked' && nearRopes(b)) return 'Rope break likely';
   if (key === 'pair-finish' || key === 'booked') {
     if (bookedFinishReady(b)) return 'Full sequence · Higher Rep if it lands';
@@ -4283,10 +4298,17 @@ function finishChoiceNote(b, key) {
     return b.trust ? 'Out of stamina · The finish can fall apart' : 'Partner won’t follow the call';
   }
   if (key === 'pair-simple') return b.tag.sync ? 'Same booked result · Less Rep' : 'Out of sync · The other team can take the fall';
-  if (key === 'safe') return !b.trust && b.finish === 'win' ? 'Avoid a hard landing · He can take the win' : 'Same booked result · Less Rep';
-  if (key === 'steal') return nearRopes(b) ? 'He can reach the rope · Breaks the agreement' : 'You could take the win · Costs standing either way';
-  if (key === 'pair-blind') return 'Puts you in for the pin · Costs Rep and tag sync';
-  if (key === 'last-pin') return 'You might take the win · Breaks the booked draw';
+  if (key === 'safe') return !b.trust && b.finish === 'win' ? 'Avoid a hard landing · He can take the win' : 'Same booked result · No extra wear, lower Rep';
+  if (['steal','last-pin','pair-blind'].includes(key)) {
+    const risk = b.tag ? 'Costs tag sync' : 'Burns trust';
+    const chance = surprisePinChance(b);
+    if (!chance) return (nearRopes(b) ? 'Rope break' : b.wind < 2 ? 'Too little stamina' : b.tag && !b.tag.lane ? 'Ref can’t see the tag' : 'No opening') + ' · ' + risk;
+    const odds = chance + '% to land · ';
+    if (b.heat < 4) return odds + 'Win at a Rep cost · ' + risk;
+    if (b.tag) return odds + 'Take the pin yourself, +3 Rep · ' + risk;
+    if (canEarnClipDate(it)) return odds + '+3 Rep and a featured return offer · ' + risk;
+    return odds + (b.storySpot === 'johnny' ? 'Take the belt, +3 Rep' : 'Steal the win, +3 Rep') + ' · ' + risk;
+  }
   if (key === 'safe-bell') return 'Protect the booked draw · Lower Rep';
   return '';
 }
@@ -4470,7 +4492,7 @@ function renderBout(it, animate = false) {
     title.className = 'bout-action-copy';
     title.textContent = label;
     const cost = key === 'audible' ? 'Catch your breath · crowd may cool' : key === 'centre-cover' ? '−1 stamina' :
-      key === 'frame' || key === 'frame-open' ? 'Works the ropes' : b.phase === 3 ? finishChoiceNote(b, key) : '';
+      key === 'frame' || key === 'frame-open' ? 'Works the ropes' : b.phase === 3 ? finishChoiceNote(it, key) : '';
     if (cost) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
@@ -4530,7 +4552,11 @@ function briefSatisfied(b) {
 function houseFeedback(it, result) {
   const { b, venue } = it;
   if (!b.production) return null;
-  const kept = briefSatisfied(b) && !result.changedFinish;
+  if (result.changedFinish) {
+    s.rel[venue] = Math.max(-4, (s.rel[venue] || 0) - 2);
+    return { text:'The booker waits until you’re through the curtain. “I need to know you’ll stick to the finish next time.”', rep:0 };
+  }
+  const kept = briefSatisfied(b);
   const [positive, negative] = b.production === 'camera' && b.format === 'sprint'
     ? ['The operator caught the opening exchange cleanly. He gives you a thumbs-up from the floor.', 'The operator missed the opening exchange. He has the count and little else.']
     : {
@@ -4616,6 +4642,11 @@ function finishBout(it, result) {
   }
   const feedback = b.storySpot === 'veteran' ? null : houseFeedback(it, result);
   if (feedback) text += ' ' + feedback.text;
+  if (won && result.changedFinish && b.heat >= 4 && !b.tag && canEarnClipDate(it)) {
+    s.f['pinClipUsed_' + it.venue] = true;
+    s.f['pinClipPending_' + it.venue] = true;
+    text += ' By the time you’re packing your bag, the clip is already on people’s phones. The booker says there’s a longer singles spot for you when the next dates come out. “They’re asking for you. I still need you to work the finish I give you.”';
+  }
   if (it.overbooked) text += ' ' + T.overbook;
   const impact = b.impactSite ? {[b.impactSite]:Math.min(4, b.wear)} :
     wear >= 6 ? {back:2} : b.wear >= 2 ? {back:1} : undefined;
@@ -4635,7 +4666,7 @@ function finishBout(it, result) {
   }
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   const backstage = { ...ctx, bg:'backstage' };
-  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp) }, it.vague, backstage);
+  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, changed:result.changedFinish, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp) }, it.vague, backstage);
   if (b.johnnyAngle) {
     beats.splice(0, 1,
       L('narr', 'You can still hear the boos through the curtain. Johnny is waiting by the tape bin with his hand out.', 'n', {ctx:backstage}),
@@ -4977,6 +5008,7 @@ function validBout(it) {
     && (it.reply == null || (validBookingReply(it.venue, it.reply) && !!BOOKING_REPLIES[it.reply].offer))
     && (b.ring == null || Object.hasOwn(BOUT_RINGS, b.ring))
     && (b.position == null || Object.hasOwn(RING_POSITIONS, b.position))
+    && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')
     && (b.scouted == null || typeof b.scouted === 'boolean')
     && (b.storySpot == null || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
@@ -5033,6 +5065,7 @@ function validState(x){
     if (m.returnInvited != null && typeof m.returnInvited !== 'boolean') return false;
     if (!m.offers.every(o => o && Object.hasOwn(SHOW_CARDS, o.v) && typeof o.name === 'string' && o.w >= 0 && o.w < 4
       && (o.held == null || typeof o.held === 'boolean')
+      && (o.clipCard == null || o.clipCard === true && !o.reply && !o.held && SHOW_CARDS[o.v].production !== 'curfew')
       && (o.publicShow == null || o.publicShow === true && o.v === 'av')
       && (o.reply == null || (validBookingReply(o.v, o.reply) && !!BOOKING_REPLIES[o.reply].offer)))) return false;
     if (m.notices !== undefined && (!Array.isArray(m.notices) || !m.notices.every(note => note

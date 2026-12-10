@@ -81,6 +81,24 @@ function bookedFinishReady(b) {
   return b.trust > 0 && (b.wind > 0 || b.rehearsed);
 }
 
+function surprisePinChance(b) {
+  if (nearRopes(b) || b.wind < 2) return 0;
+  if (b.tag) return b.tag.lane && b.heat >= 3 ? 45 + (b.heat - 3) * 10 + (b.wind - 2) * 5 : 0;
+  if (b.format === 'timed' && (b.trust < 2 || b.heat < 3)) return 0;
+  if (b.heat < 3 && b.trust < 2) return 0;
+  return Math.min(90, 35 + b.heat * 5 + (b.wind - 2) * 5 + b.trust * 5);
+}
+
+function surprisePinLands(b) {
+  b.pinRoll ??= Math.floor(Math.random() * 100);
+  return b.pinRoll < surprisePinChance(b);
+}
+
+function surprisePinRep(b, won) {
+  if (!won) return -3;
+  return b.heat >= 4 ? 3 : -1;
+}
+
 function nextBoutPhase(b) {
   if (b.phase === 4) return 3;
   if (b.format === 'sprint') return b.phase === 0 ? 1 : 3;
@@ -98,7 +116,8 @@ const BOUT_RINGS = {
 function startBout({ body, finish, caller, drill = false, tutorial = false, agreed = true }) {
   return {
     phase: drill && !tutorial ? 1 : 0, heat: 0, wind: body >= 75 ? 6 : body >= 45 ? 5 : 4,
-    trust: agreed ? 2 : 0, wear: 0, finish, caller, drill, tutorial, last: null
+    trust: agreed ? 2 : 0, wear: 0, finish, caller, drill, tutorial, last: null,
+    pinRoll: Math.floor(Math.random() * 100)
   };
 }
 
@@ -262,7 +281,7 @@ function baseBoutOptions(b) {
     ...(nearRopes(b) && b.coverBroken ? [] : [['booked', b.finish === 'win' ? 'Take the agreed cover' : 'Give him the agreed pin']]),
     ['safe', nearRopes(b) ? 'Move to centre and switch to a cradle' : 'Agree to a quick cradle'],
     ...(nearRopes(b) && b.wind > 0 ? [['centre-cover', 'Move to centre ring for the booked finish']] : []),
-    ...(b.drill || b.lastLocal ? [] : [['steal', 'Try to take the pin without his agreement']])
+    ...(b.drill || b.lastLocal || b.trainingDebut || b.finish === 'win' ? [] : [['steal', 'Try to take the pin without his agreement']])
   ];
 }
 
@@ -495,10 +514,10 @@ function wrestleBeat(b, move) {
     }
   } else if (b.format === 'timed') {
     const triedPin = move === 'last-pin';
-    const won = triedPin && b.wind >= 2 && b.trust >= 2 && b.heat >= 3;
+    const won = triedPin && surprisePinLands(b);
     const safe = move === 'safe-bell' || (!triedPin && (!b.wind || !b.trust));
-    const rep = triedPin ? -2 : safe ? 2 : b.heat >= 4 ? 4 : 3;
-    if (triedPin && !won) b.wear++;
+    const rep = triedPin ? surprisePinRep(b, won) : safe ? 2 : b.heat >= 4 ? 4 : 3;
+    if (triedPin) b.wear += won ? 1 : 2;
     if (!triedPin && !safe) {
       if (b.wind === 1) b.wear++;
       b.wind--;
@@ -513,8 +532,8 @@ function wrestleBeat(b, move) {
   } else {
     let fumbled = false, won = b.finish === 'win', rep = b.heat === 6 ? 4 : b.heat >= 4 ? 3 : b.heat >= 2 ? 2 : 1;
     if (move === 'steal') {
-      won = !nearRopes(b) && b.wind >= 2 && (b.heat >= 3 || b.trust >= 2);
-      rep = won ? -2 : -3;
+      won = surprisePinLands(b);
+      rep = surprisePinRep(b, won);
       b.wear += won ? 1 : 3;
       text = won
         ? 'You catch both shoulders and get three. The crowd bites. Your opponent is already through the curtain telling the promoter you changed the finish.'
@@ -689,11 +708,12 @@ function workTag(b, move) {
       let won = bookedWin;
       let rep = b.heat >= 5 ? 4 : b.heat >= 3 ? 3 : 2;
       if (blind) {
-        tag(); t.sync -= 2;
-        won = b.wind >= 2 && b.heat >= 3;
-        rep = -2;
+        won = surprisePinLands(b);
+        if (t.lane) tag();
+        t.sync -= 2;
+        rep = surprisePinRep(b, won);
         text = won ? 'The ref saw your blind tag. You take the three yourself. Johnny’s already waiting at the curtain.' :
-          'You make the blind tag but run straight into the other team’s cover. Johnny asks why you changed the call.';
+          'The other team takes the fall while you’re trying to take over. Johnny asks why you changed the call.';
       } else if (quick ? !t.sync : !bookedFinishReady(b)) {
         fumbled = true; won = false; rep = 1; t.sync--;
         text = 'The legal wrestler is a beat late to the agreed spot. The other team calls a simple finish and takes the fall.';
