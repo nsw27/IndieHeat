@@ -457,6 +457,12 @@
   .act.guilt b { color: #ffb089; }
   .act.home { border-color: #e0b060; background: linear-gradient(165deg, #3a2c18, #16110e); }
   .act.home b { color: #ffd9a0; }
+  .act.stay { border-color: #ff5a3c; background: linear-gradient(160deg, #6a1c28, #14080c); }
+  .act.stay b { color: #ffd4c8; }
+  .acts.fork { grid-template-columns: 1fr 1fr; }
+  .acts.fork .act { min-height: 108px; padding: 16px 16px 14px; }
+  .acts.fork .act b { font-size: 26px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  @media (max-width: 720px) { .acts.fork { grid-template-columns: 1fr; } }
 
   /* ---------- Locker room, phone and planning screens ---------- */
   .vn[data-scene="backstage"], .vn[data-desk="locker"] { --desk-rim: #e0aa7d; --desk-top: #33252a; --desk-line: #86604b; }
@@ -4344,7 +4350,7 @@ function postBeats(v, won, opp, cfg, vague, ctx){
     B.push(...promoterPay(v, vague, 'quiet', cfg));
   }
   if (ctx) B.forEach(b => { b.ctx = ctx; });
-  B.push(L('narr', circleLine(), null, { lm:'n', ctx:{ loc:'The car park', place:'You have to get home', bg:'street' } }));
+  B.push({ t:'door', ctx:{ loc:'The car park', place:'Boots still open', bg:'street' } });
   return B;
 }
 
@@ -4952,6 +4958,7 @@ function renderQ(){
   else if (it.t === 'ringside-promo') renderRingsidePromo(it);
   else if (it.t === 'clip-rematch') renderClipRematch(it);
   else if (it.t === 'pay') renderPayChoice(it);
+  else if (it.t === 'door') renderDoor(it);
   else if (it.t === 'return-date') renderReturnDate(it);
   else if (it.t === 'collect') renderDebtCollection(it);
   else if (it.t === 'backstage') renderBackstage(it);
@@ -5662,6 +5669,15 @@ function renderShowCall(it){
     : politics === 'drop'
     ? 'You still have the belt. ' + opp + ' was in the promoter’s ear before you parked.' + (hasPull() ? ' You can drop it, or you can keep it and live with what that makes you.' : ' You can refuse. You don’t have the pull to make the refusal stick.')
     : (history.trim() + ' ' + houseCall + (house && ['soft','tight'].includes(b.ring) ? ' ' + BOUT_RINGS[b.ring] : '') + note).trim();
+  if (s.f.heard && !b.earLine) {
+    const hot = !!(politics || rumble || b.liberty);
+    b.earLine = hot
+      ? ' You heard this in the car park last time. You aren’t surprised.'
+      : ' Nothing they said after the last show is about you tonight. You stayed for a plan that wasn’t yours.';
+    if (hot && b.trust < 4) b.trust += 1;
+    s.f.heard = false;
+  }
+  if (b.earLine) message += b.earLine;
   if (canDrive && !rumble && !politics && !s.mo.cal.some(c => c.home) && (s.monthN + it.w) % 3 === 0) message += ' ' + familyJab(it.w);
   const options = !canDrive ? [
     ['lift', 'Ride with the ring crew and help unload'],
@@ -6579,6 +6595,54 @@ function renderRingsidePromo(it) {
     : 'A phone on a tripod is still recording. The announcer offers you the microphone before the next match. Your opponent is close enough to hear you.');
 }
 
+function renderDoor(it) {
+  setBg('street');
+  setLoc('The car park', 'Boots still open');
+  setLeft('n');
+  hideRight();
+  const sp = $('speaker');
+  sp.textContent = 'After the bell';
+  sp.className = 'speaker';
+  setAccent('#e0b060');
+  const dl = $('dialogue');
+  dl.className = 'dialogue';
+  const box = $('choices');
+  box.replaceChildren();
+  const grid = document.createElement('div');
+  grid.className = 'acts fork';
+  const add = (cls, title, detail, stay) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'act ' + cls;
+    b.innerHTML = '<b></b><span></span>';
+    b.querySelector('b').textContent = title;
+    b.querySelector('span').textContent = detail;
+    b.onclick = () => takeDoor(it, stay);
+    grid.append(b);
+  };
+  add('home', 'Go home', 'The voices. The driveway. You hear the plan on Sunday, too late to use.', false);
+  add('stay', 'Stay for one', 'You hear next week. You still aren’t one of them. The little one will be asleep.', true);
+  box.append(grid);
+  typeText(dl, circleLine());
+}
+function takeDoor(it, stay) {
+  if (busy || s.q[s.qi] !== it) return;
+  stopTyping();
+  if (s.mo) {
+    if (stay) s.mo.stayedAfter = (s.mo.stayedAfter || 0) + 1;
+    else s.mo.leftAfter = (s.mo.leftAfter || 0) + 1;
+  }
+  if (stay) s.f.heard = true;
+  s.q.splice(s.qi, 1, R({
+    speaker:'After the bell', head:stay ? 'One drink' : 'The driveway',
+    txt:stay
+      ? 'You stay for one. They talk about next week with you standing there and not quite in it. You hear who wants the finish and who is throwing it stiff. On the drive home the little one is already asleep. You aren’t in the chat. You just won’t be surprised.'
+      : 'You go home. The little one gets the voices. By the time the headlights hit the driveway, they’ve moved on to next month. You’ll hear about it on Sunday. That’s too late.',
+    e:stay ? { bod:-1 } : { bod:1 }, mood:stay ? 'tired' : 'h', w:it.w,
+    ctx:stay ? { loc:'The locker room', place:'You still have to leave', bg:'backstage' } : { loc:'Home', place:'The voices', bg:'home' }
+  }));
+  renderQ();
+}
 function renderPayChoice(it) {
   hideRight();
   setLeft('tired');
@@ -6882,6 +6946,8 @@ function genMonthEnd(){
     }
   }
   if (!shows) { e.ca = -2; txt += ' ' + pick('idle', T.idle); if (!hadIncome && pay === due) txt += ' ' + T.broke; }
+  else if (mo.stayedAfter && !mo.leftAfter) txt += ' You stayed after the bell. You heard pieces of the plan. You still weren’t there when the chat finished it.';
+  else if (mo.stayedAfter) txt += ' Some nights you stayed for one. Some nights you made the driveway. Neither one put you in the circle.';
   else txt += ' The boys made the next plan after you left. You were already on the road.';
   const homes = mo.cal.filter(c => c.home).length;
   if (homes) txt += homes > 1
@@ -7156,7 +7222,8 @@ function validState(x){
         && typeof i.side === 'boolean' && typeof i.trial === 'boolean' && typeof i.didMonth === 'boolean')
       || (i.t === 'return-date' && !!i.ctx && !!x.mo && Object.hasOwn(SHOW_CARDS, i.v) && Number.isInteger(i.w) && i.w >= 0 && i.w < 4)
       || (i.t === 'pay' && Object.hasOwn(VENUES, i.v) && typeof i.won === 'boolean' && !!i.ctx
-        && (i.held == null || typeof i.held === 'boolean' && Object.hasOwn(SHOW_CARDS, i.v))));
+        && (i.held == null || typeof i.held === 'boolean' && Object.hasOwn(SHOW_CARDS, i.v)))
+      || (i.t === 'door' && i.ctx && typeof i.ctx.loc === 'string'));
     if (!x.q.every(okItem)) return false;
   }
   return true;
