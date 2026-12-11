@@ -152,3 +152,18 @@ Art style: animated / indie low-budget wrestler look. More characters and expres
 ---
 
 **Handover complete.** New agent: start by reading this file, checking the latest commit on main, and confirming the portrait integration before adding new beats.
+
+## Scene paintings (saved 2026-12-11)
+
+These are in `assets/moments/` and wired as painted backgrounds. Do not ask for them again.
+
+| File | Moment key | Where it plays |
+|---|---|---|
+| `lunch-poster.png` | lunchPoster | Opening lunch break, the flier on the pole |
+| `flyer-study.png` | flyerStudy | Wednesday night, the flier under the mail, the training call |
+| `mall-flyers.png` | mallFlyers | Shopping centre flyer handout |
+| `load-in.png` | loadIn | Kestrel Youth Hall, an hour before doors |
+| `deadline-drive.png` | deadlineDrive | The math on the road, and the interstate drive |
+| `bills.png` | bills | Pay week, end of the month |
+| `on-call.png` | onCall | Kitchen table after the show |
+
