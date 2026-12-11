@@ -668,6 +668,9 @@
   }
   .bout-art[data-house="hall"] { --mat: #8a919f; --apron: #334775; --rope: #b6c9f4; --wash: #3b506b; --audience: #a2b4c2; --lamp: #bbddff; }
   .bout-art[data-house="yard"] { --mat: #a08a66; --apron: #495848; --rope: #efb56f; --wash: #755436; --audience: #ca9979; --lamp: #ffd292; }
+  .bout-art[data-house="fair"] { --mat: #d7b56a; --apron: #8a4a28; --rope: #ffe08a; --wash: #c47a3a; --audience: #e7c09a; --lamp: #fff1b0; }
+  .bout-art[data-house="nightfair"] { --mat: #5c6474; --apron: #241c30; --rope: #ffb45a; --wash: #141824; --audience: #8a7a9a; --lamp: #ffb060; }
+  .bout-art[data-house="party"] { --mat: #e4d2a4; --apron: #c45a78; --rope: #8fd0ff; --wash: #f2c9d4; --audience: #f0d0a8; --lamp: #fff6d0; }
   .bout-art[data-house="convention"] { --mat: #8581b2; --apron: #624777; --rope: #d4bdff; --wash: #4d386f; --audience: #a597cb; --lamp: #e2adff; }
   .bout-art[data-house="shed"] { --mat: #9c7b68; --apron: #603031; --rope: #e88a72; --wash: #5f392a; --audience: #cb8c67; --lamp: #ffc280; }
   .bout-art[data-house="camera"] { --mat: #6f9294; --apron: #2d4e56; --rope: #a8d7d4; --wash: #284b50; --audience: #9ebabb; --lamp: #b8ffea; }
@@ -680,6 +683,8 @@
   .beam-tint { stop-color: var(--lamp); }
   .arena-architecture { display: none; }
   [data-house="club"] .arena-club, [data-house="hall"] .arena-hall, [data-house="yard"] .arena-yard,
+  [data-house="fair"] .arena-yard, [data-house="nightfair"] .arena-yard, [data-house="party"] .arena-yard,
+  [data-house="convention"] .arena-convention, [data-house="shed"] .arena-shed,
   [data-house="convention"] .arena-convention, [data-house="shed"] .arena-shed,
   [data-house="camera"] .arena-camera, [data-house="coast"] .arena-coast { display: inline; }
   .arena-structure { stroke: color-mix(in srgb, var(--rope) 56%, #1b1822); opacity: .52; }
@@ -757,6 +762,9 @@
   .bout-art[data-momentum="roaring"] .arena-fan-arm { opacity: .86; }
   .bout-art[data-momentum="quiet"] .arena-front-row .arena-fan:nth-child(4n+2) { opacity: .42; }
   .bout-art[data-house="yard"] .arena-back-row { opacity: .13; }
+  .bout-art[data-house="fair"] .arena-back-row, .bout-art[data-house="party"] .arena-back-row { opacity: .06; }
+  .bout-art[data-house="nightfair"] .arena-light { opacity: .9; }
+  .bout-art[data-house="fair"] .arena-light { opacity: .55; }
   .bout-art[data-cheer="true"] .arena-front-row .arena-fan:nth-child(2n+1) { animation: arena-cheer .58s ease-out both; }
   .bout-art[data-cheer="true"] .arena-front-row .arena-fan:nth-child(4n+3) { animation-delay: .09s; }
   @keyframes arena-cheer { 45% { transform: translateY(-5px) rotate(-4deg); } }
@@ -4345,7 +4353,7 @@ function postBeats(v, won, opp, cfg, vague, ctx){
     B.push(Math.random() < 0.5 ? L('narr', fillT(pick('oppW', T.oppWin), c)) : L(cfg.opponentFace || 'opp', pick('oppP', T.oppPromo), 'h', { nm:c.Opp, role:'Tonight’s opponent' }));
     B.push(Math.random() < 0.5 ? L('narr', pick('sell', T.sell), null, { lm:'s' }) : L('narr', pick('storm', T.storm), null, { lm:'a' }));
   }
-  if (cfg.ask) B.push({ t:'pay', v, won, vague, held:cfg.held, travelAdvance:cfg.travelAdvance });
+  if (cfg.ask) B.push({ t:'pay', v, won, vague, held:cfg.held, travelAdvance:cfg.travelAdvance, carny:cfg.carny });
   else {
     B.push(...promoterPay(v, vague, 'quiet', cfg));
   }
@@ -4390,15 +4398,18 @@ function promoterPay(v, vague, approach, terms = {}) {
       : 'There’s nothing left for you. Fifty dollars for parking, four hours driving and you still helped get the ring out.';
   } else if (cash) {
     text = `You count $${cash} in the envelope. Some of it will go straight back into the car or your gear.`;
+  } else if (terms.carny && CARNY[terms.carny]) {
+    text = CARNY[terms.carny].after;
+    if (terms.carny === 'party') e.mon = (e.mon || 0) + 20;
   } else {
     text = food ? pick('foodT', T.foodTxt) : 'Your name went on the poster. You helped get people through the door. There’s no money for you.';
   }
   if (withheld) text += ` The booker keeps $${withheld} for the trip they covered.`;
   if (short) text += ` You were quoted $${promised}. You write down the $${short} missing.`;
-  beats.push(R({ kind:cash ? 'env' : food ? 'food' : 'unpaid', speaker:'Pay',
-    head:short ? 'Short of what was promised' : cash ? 'An envelope' : food ? 'Leftover food' : 'Unpaid booking',
+  beats.push(R({ kind:cash || terms.carny === 'party' ? 'env' : food ? 'food' : 'unpaid', speaker:'Pay',
+    head:short ? 'Short of what was promised' : cash ? 'An envelope' : terms.carny === 'party' ? 'Twenty dollars and cake' : food ? 'Leftover food' : terms.carny ? 'Pack-down' : 'Unpaid booking',
     txt:text, e, debt, chips:!e.mon && !penalty && !body ? `<span class="chip flat">${food ? 'No cash · a feed' : 'No cash'}</span>` : undefined,
-    mood:short || !cash ? 's' : 'n' }));
+    mood:short || (!cash && terms.carny !== 'party') ? 's' : 'n' }));
   if (oldPay) {
     const remaining = payBalance(v) - oldPay;
     beats.push(R({ kind:'env', speaker:'Back pay', head:'Money from an earlier show',
@@ -4464,6 +4475,49 @@ const SHOW_BRIEFS = {
   curfew:'Finish before curfew', community:'Work a clean match', walkup:'Hold the walk-up crowd',
   local:'Get the crowd behind their wrestler', camera:'Give the camera its shot'
 };
+const CARNY = {
+  sun: {
+    name:'An outdoor show in the sun',
+    flav:'Three hours each way. The ring goes up on the oval before anyone is there. The crowd is whoever walks over from the sausage tent. Then you pack it down in the heat.',
+    call:'There’s no shade, and maybe thirty people, half of them still in the sausage line.',
+    head:'Up goes the ring',
+    day:'You leave before the kids are up. Three hours on the highway, then poles, boards and ropes on grass that hasn’t been mowed. The match is the short part. Most of the day is building a ring for a crowd that hasn’t arrived.',
+    fuel:22,
+    crowd:'The people who stayed saw it. The sausage line did not look up.',
+    after:'You pull the ring down while the sausage tent is already gone. The drive home is the same three hours. Your gear is still wet from the water you poured on your head.'
+  },
+  carnival: {
+    name:'A spot at the carnival',
+    flav:'Four hours in the car. The ring sits between the rides. People are there for the dodgems. You get a few minutes in the middle of a fourteen-hour day.',
+    call:'The bell is a whistle. The crowd is whoever isn’t on a ride.',
+    head:'Between the rides',
+    day:'The carnival wants a wrestling spot so the mid-way looks busy. You build the ring next to a generator. The music from the rides never stops. Your match is on the sheet between the petting zoo and the fireworks.',
+    fuel:24,
+    crowd:'A few kids stop. Their parents are watching the Ferris wheel.',
+    after:'Pack-down starts while the fireworks are still going. You coil ropes by phone light. Nobody who watched could tell you the finish. They were watching the sky.'
+  },
+  street: {
+    name:'A night market in the street',
+    flav:'The council closed a block. You build the ring under shop lights, work a match while people eat, then pull it down so the street can open in the morning.',
+    call:'You can hear the food stalls louder than the ring. A couple of people stop. Most keep walking.',
+    head:'The street is the venue',
+    day:'Four hours in, and the ring has to be up before the food stalls open. You tape the mats to the asphalt. The crowd is people walking past with noodles.',
+    fuel:22,
+    crowd:'Someone films ten seconds and walks off to get dumplings.',
+    after:'The council wants the street clear. You are still loading boards at midnight. The tank is the part of the day you’re sure about.'
+  },
+  party: {
+    name:'A kid’s birthday party',
+    flav:'A parent booked wrestlers. Three hours out, a ring in the backyard, twenty children and a cake. You still set it up and pack it down.',
+    call:'Keep it gentle. The birthday kid is in the front, and he already picked who the baddie is.',
+    head:'The birthday ring',
+    day:'The address is a house. The parent meets you at the gate and asks if you can keep it gentle. You build a ring between the clothesline and the fence. The crowd is kids in party hats and a few adults holding phones.',
+    fuel:18,
+    crowd:'The birthday kid boos at the right time. His aunt asks if this is your real job.',
+    after:'The parent puts twenty dollars in your hand and says the kids thought you were real. There’s cake on your gear bag. The ring still has to come down before you can leave.'
+  }
+};
+const CARNY_HOUSE = { sun:'fair', carnival:'fair', street:'nightfair', party:'party' };
 function returnPurse(v) { return v === 'widebay' ? 50 : v === 'av' ? 40 : 0; }
 function dueFare(o) { return o.loan ? 0 : offerFare(o); }
 function loanPrice(fare) { return fare + Math.max(8, Math.ceil(fare / 2)); }
@@ -4602,9 +4656,18 @@ function genOffers(stage, introductions = []){
       name:'Framehouse Wrestling · Street fair', flav:'A ring beside the food trucks. Marlowe’s filming between the other acts.'});
     s.f.framehouseIndoorsNext = !s.f.framehouseIndoorsNext;
   }
+  const carnyHosts = offers.filter(o => !o.reply && !o.held && !o.clipCard && !o.standby && !o.traineeLead && !o.circuitCard && !o.publicShow
+    && ['awf','pcyc','backyard','stranger','country','bcw'].includes(o.v));
+  const carnyKinds = s.monthN % 5 === 2 ? ['party'] : [ ['sun','carnival','street'][s.monthN % 3], ['sun','carnival','street'][(s.monthN + 1) % 3] ];
+  carnyHosts.slice(0, carnyKinds.length).forEach((o, i) => {
+    const kind = carnyKinds[i];
+    o.carny = kind;
+    o.name = CARNY[kind].name;
+    o.flav = CARNY[kind].flav;
+  });
   const rumbleHouses = ['awf','pcyc','backyard','stranger','country','widebay','bcw'];
   offers.forEach((o, i) => {
-    if (stage < 2 || o.reply || o.held || o.clipCard || o.standby || o.traineeLead || o.circuitCard || o.publicShow) return;
+    if (stage < 2 || o.reply || o.held || o.clipCard || o.standby || o.traineeLead || o.circuitCard || o.publicShow || o.carny) return;
     if (!rumbleHouses.includes(o.v) || (o.v === 'awf' && stage < 3)) return;
     if ((s.monthN + i) % 3 === 0) return;
     o.rumble = true;
@@ -5370,6 +5433,7 @@ function matchCard(opp, title, line, tone = '', tag = false) {
 
 function chooseMatchFormat(house, offer){
   if (offer.rumble) { s.last.boutFormat = 'rumble'; return 'rumble'; }
+  if (offer.carny) { s.last.boutFormat = 'sprint'; return 'sprint'; }
   const agreed = offer.clipCard ? 'feature' : offer.traineeLead ? 'sprint' : BOOKING_REPLIES[offer.reply]?.format;
   if (agreed) {
     s.last.boutFormat = agreed;
@@ -5419,7 +5483,7 @@ function circleLine() {
   return lines[(s.monthN + (s.mo?.wk || 0)) % lines.length];
 }
 function lockerPolitics(o, w, format, finish) {
-  if (o.rumble || format === 'rumble' || format === 'tag' || format === 'timed' || o.rematch || o.traineeLead || o.standby || o.circuitCard) return null;
+  if (o.carny || o.rumble || format === 'rumble' || format === 'tag' || format === 'timed' || o.rematch || o.traineeLead || o.standby || o.circuitCard) return null;
   if (s.monthN < 2 && !s.f.belt) return null;
   if (s.f.belt && (s.f.beltDue || (s.monthN + w) % 2 === 0)) return 'drop';
   const n = (s.monthN * 2 + w) % 5;
@@ -5505,7 +5569,7 @@ function genShow(w){
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const bookedWin = !o.traineeLead && !rookie && o.rematch?.plan !== 'grudge' && house.production !== 'local' && format !== 'timed' && Math.random() < winChance();
-  const bg = o.publicShow ? 'yard' : painted ? painted.scene : house.bg || (!o.vague && ['awf','bcw'].includes(o.v) ? V.bg : 'show');
+  const bg = o.carny === 'street' ? 'street' : o.carny ? 'yard' : o.publicShow ? 'yard' : painted ? painted.scene : house.bg || (!o.vague && ['awf','bcw'].includes(o.v) ? V.bg : 'show');
   const bout = makeBout({
     opp, caller:tag ? 'veteran' : OPP_CALLERS[opp], finish:format === 'timed' ? 'draw' : bookedWin ? 'win' : 'loss',
     venue:o.v, vague:o.vague, w, ctx:{ ...ctx, bg }, overbooked:mo.played >= 2
@@ -5515,6 +5579,10 @@ function genShow(w){
   bout.b.ring = V.ring;
   bout.b.production = house.production;
   if (o.publicShow) bout.b.interruptions = 'public';
+  if (o.carny) {
+    bout.b.carny = o.carny;
+    bout.b.heat = 1;
+  }
   bout.b.format = format;
   bout.b.rookie = rookie;
   bout.b.rehearsed = !!reply?.coached;
@@ -5532,7 +5600,7 @@ function genShow(w){
   if (tag) startTag(bout.b, s.tagTeam.sync, s.tagTeam.plan, s.tagTeam.shortcut);
   bout.b.politics = lockerPolitics(o, w, format, bout.b.finish);
   if (bout.b.politics) bout.b.finish = 'loss';
-  if (!tag && !rookie && !o.rematch && format !== 'rumble' && !bout.b.politics && s.monthN >= 2 && (s.monthN + w) % 2 === 1) bout.b.liberty = true;
+  if (!tag && !rookie && !o.rematch && format !== 'rumble' && o.carny !== 'party' && !bout.b.politics && s.monthN >= 2 && (s.monthN + w) % 2 === 1) bout.b.liberty = true;
   const prep = matchPrepFor(mo.cal, w);
   if (prep.drilled || prep.timing || prep.rested || prep.promo) {
     bout.b.prep = prep;
@@ -5542,6 +5610,7 @@ function genShow(w){
   }
   const call = { t:'call', w, ctx, bout, history, fare:dueFare(o) };
   const before = [];
+  if (o.carny && CARNY[o.carny]) before.push(R({ speaker:'The day of the show', head:CARNY[o.carny].head, txt:CARNY[o.carny].day, e:{ bod:-2, mon:-CARNY[o.carny].fuel }, mood:'tired', w, ctx }));
   const face = opponentFace(bout.b, opp);
   if (mo.cal.some(c => c.home) && s.f.familyHeard !== s.monthN) {
     s.f.familyHeard = s.monthN;
@@ -5678,6 +5747,7 @@ function renderShowCall(it){
     s.f.heard = false;
   }
   if (b.earLine) message += b.earLine;
+  if (b.carny && CARNY[b.carny]) message = CARNY[b.carny].call + ' ' + message;
   if (canDrive && !rumble && !politics && !s.mo.cal.some(c => c.home) && (s.monthN + it.w) % 3 === 0) message += ' ' + familyJab(it.w);
   const options = !canDrive ? [
     ['lift', 'Ride with the ring crew and help unload'],
@@ -6144,7 +6214,7 @@ function renderBout(it, animate = false) {
     if (plate.parentElement !== ringFrame) ringFrame.append(plate);
   }
   $('boutWindTitle').textContent = b.tag ? 'Your stamina' : 'Stamina';
-  art.dataset.house = b.interruptions === 'shed' ? 'shed' : b.interruptions === 'public' ? 'yard' : SHOW_CARDS[it.venue]?.theme || 'club';
+  art.dataset.house = b.carny && CARNY_HOUSE[b.carny] ? CARNY_HOUSE[b.carny] : b.interruptions === 'shed' ? 'shed' : b.interruptions === 'public' ? 'yard' : SHOW_CARDS[it.venue]?.theme || 'club';
   art.dataset.headbands = !!b.headbands;
   art.dataset.caller = b.caller;
   art.dataset.momentum = b.heat >= 6 ? 'roaring' : b.heat >= 4 ? 'loud' : 'quiet';
@@ -6428,6 +6498,7 @@ function finishBout(it, result) {
     text += ' By the time you’re packing your bag, the clip is already on people’s phones. The booker wants both of you back in for a word before you leave.';
   }
   if (it.overbooked) text += ' ' + T.overbook;
+  if (b.carny && CARNY[b.carny]) text += ' ' + CARNY[b.carny].crowd;
   const impact = b.impactSite ? {[b.impactSite]:Math.min(4, b.wear)} :
     wear >= 6 ? {back:2} : b.wear >= 2 ? {back:1} : undefined;
   const verdict = result.method === 'countout' ? 'Loss by count-out' : result.method === 'dq' ? 'Loss by disqualification' :
@@ -6453,7 +6524,7 @@ function finishBout(it, result) {
   }
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   const backstage = { ...ctx, bg:'backstage' };
-  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp) }, it.vague, backstage);
+  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny }, it.vague, backstage);
   if (b.johnnyAngle) {
     beats.splice(0, 1,
       L('narr', 'You can still hear the boos through the curtain. Robby is waiting by the tape bin with his hand out.', 'n', {ctx:backstage}),
@@ -6655,7 +6726,7 @@ function renderPayChoice(it) {
   const balance = payBalance(it.v);
   const early = it.v === 'widebay' && it.w == null && it.ctx.loc === 'Ternhaven';
   const promised = it.held ? returnPurse(it.v) : 0;
-  const cue = (SHOW_CARDS[it.v]?.pay || 'The promoter is by the door while the crew stack chairs.') +
+  const cue = (it.carny && CARNY[it.carny] ? CARNY[it.carny].after : (SHOW_CARDS[it.v]?.pay || 'The promoter is by the door while the crew stack chairs.')) +
     (early ? ' You’re still waiting for the promised fifty.'
       : promised ? ` The booker quoted $${promised} when they held the date.` : '');
   typeText(dialogue, cue + (balance ? ` There’s also $${balance} still owing from earlier shows.` : ''));
@@ -6671,7 +6742,7 @@ function renderPayChoice(it) {
     button.onclick = () => {
       if (!button.isConnected || s.q[s.qi] !== it) return;
       stopTyping();
-      const beats = promoterPay(it.v, it.vague, approach, { early, held:it.held, travelAdvance:it.travelAdvance });
+      const beats = promoterPay(it.v, it.vague, approach, { early, held:it.held, travelAdvance:it.travelAdvance, carny:it.carny });
       s.q.splice(s.qi, 1, ...beats.map(beat => ({ ...beat, ctx:it.ctx, w:it.w, look:'wrestler' })));
       save();
       renderQ();
@@ -6949,6 +7020,10 @@ function genMonthEnd(){
   else if (mo.stayedAfter && !mo.leftAfter) txt += ' You stayed after the bell. You heard pieces of the plan. You still weren’t there when the chat finished it.';
   else if (mo.stayedAfter) txt += ' Some nights you stayed for one. Some nights you made the driveway. Neither one put you in the circle.';
   else txt += ' The boys made the next plan after you left. You were already on the road.';
+  const carnies = mo.cal.filter(c => c.show && !c.missed && mo.offers.some(o => o.id === c.show && o.carny)).length;
+  if (carnies) txt += carnies > 1
+    ? ' Two of the days were a long drive, a ring to build, a short match, and a ring to pull down. The crowd was there for something else.'
+    : ' One day was a long drive, a ring to build, a short match, and a ring to pull down.';
   const homes = mo.cal.filter(c => c.home).length;
   if (homes) txt += homes > 1
     ? ' You made it to the kids more than once. The locker room would call that soft. They weren’t at the concert.'
