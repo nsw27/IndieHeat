@@ -488,8 +488,8 @@
   .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
   .act { text-align: left; text-transform: none; letter-spacing: 0; font-family: 'Atkinson Hyperlegible Next', system-ui, sans-serif; font-weight: 400; background: rgba(16,12,14,0.94); border: 1px solid rgba(255,255,255,0.16); box-shadow: none; padding: 12px 14px; border-radius: 10px; color: #e9e1dc; }
   .act b { display: block; font-family: 'Barlow Condensed', sans-serif; font-weight: 500; font-size: 16px; letter-spacing: 0.6px; color: #fff; margin-bottom: 3px; }
-  .act { display: grid; grid-template-columns: 36px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; }
-  .act .ico { grid-row: 1 / span 2; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: #241810; border: 1px solid var(--act-rim, #e7b088); color: var(--act-rim, #ffe0b8); }
+  .act { display: grid; grid-template-columns: 42px 1fr; grid-template-rows: auto auto auto; column-gap: 10px; align-items: center; }
+  .act .ico { grid-row: 1 / span 3; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: #241810; border: 1px solid var(--act-rim, #e7b088); color: var(--act-rim, #ffe0b8); }
   .act .ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .act b { grid-column: 2; margin: 0; }
   .act span { grid-column: 2; font-size: 13.5px; color: #f3e2d2; line-height: 1.35; }
@@ -1475,6 +1475,14 @@
     color: #fff; text-shadow: 2px 2px 0 #000, -1px 0 0 #000;
   }
   .act span { color: #fff1df; font-weight: 600; text-shadow: 1px 1px 0 #000a; }
+  .act .hits { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .act .hit { font-style: normal; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 3px; border: 2px solid #0a0608; color: #1a100c; }
+  .act .hit.money { background: #ffe08a; }
+  .act .hit.body { background: #ff8a78; }
+  .act .hit.rep { background: #ffb067; }
+  .act .hit.crowd { background: #c4b6ff; }
+  .act .hit.prep { background: #7ec8ea; }
+  .act .hit.warn { background: #ffd27a; }
   .act .ico {
     width: 42px; height: 42px; border-radius: 8px; border: 3px solid #0a0608;
     background: var(--act-rim); color: #1a100c; box-shadow: 2px 2px 0 #000;
@@ -4566,11 +4574,11 @@ const T = {
   board1:   'Your first proper month of bookings. Your phone has never been this popular. You can’t take them all.',
 };
 const ACTS = [
-  { k:'work',  t:'Clock in',     d:'Pays the week. What’s left is yours.' },
-  { k:'gym',   t:'Full bumps',   d:'$10. Gets you seen. Costs the body.' },
-  { k:'light', t:'Timing only',  d:'Sharpen the next match. Less wear.' },
-  { k:'rest',  t:'Rest up',      d:'Take the strain out before Saturday.' },
-  { k:'promo', t:'Film a promo', d:'Give the next crowd a reason to care.' },
+  { k:'work',  t:'Clock in',     d:'Pays the week. What’s left is yours.', hits:['+Money','−Body'] },
+  { k:'gym',   t:'Full bumps',   d:'Gets you seen. Costs the body.', hits:['−$10','−Body','+Rep'] },
+  { k:'light', t:'Timing only',  d:'Sharpen the next match. Less wear.', hits:['Prep'] },
+  { k:'rest',  t:'Rest up',      d:'Take the strain out before Saturday.', hits:['+Body'] },
+  { k:'promo', t:'Film a promo', d:'Give the next crowd a reason to care.', hits:['+Crowd Appeal'] },
 ];
 const ACT_ICON = {
   work:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>',
@@ -5509,24 +5517,26 @@ function renderGap(it){
     };
   const creditor = Object.keys(s.owed).find(v => payBalance(v));
   const acts = s.f.mustWork ? [ACTS[0]] : creditor ? [...ACTS, { k:'collect', t:'Chase an unpaid envelope',
-    d:'$' + payBalance(creditor) + ' still owed.' }] : [...ACTS];
+    d:'$' + payBalance(creditor) + ' still owed.', hits:['+Money'] }] : [...ACTS];
   if (!s.f.mustWork && curStage() >= 4 && !s.circuit && !s.mo.cal.some(c => c.gap === 'lawn')) acts.push({ k:'lawn', t:'Mow the lawn',
-    d:'No pay. Tara won’t start until it’s done.' });
+    d:'No pay. Tara won’t start until it’s done.', hits:['No pay','+Rep','−Body'] });
   if (!s.f.mustWork && s.f.loanOwe && s.mon >= s.f.loanOwe) acts.push({ k:'repay', t:'Pay back $' + s.f.loanOwe,
-    d:'Clears the money. The favour is separate.' });
+    d:'Clears the money. The favour is separate.', hits:['−Money'] });
   if (!s.f.mustWork && s.f.loanFavour) acts.push({ k:'favour', t:'Do the favour',
-    d:(s.f.loanFavour || 'Do what was asked.') + (s.f.loanOwe ? ' You still owe $' + s.f.loanOwe + '.' : '') });
+    d:(s.f.loanFavour || 'Do what was asked.') + (s.f.loanOwe ? ' You still owe $' + s.f.loanOwe + '.' : ''), hits:['Favour done','−Body'] });
   const ask = weekAsk(it.w);
   const home = ask && ask.kind === 'home';
   if (ask && !s.f.mustWork) acts.unshift(home
-    ? { k:'errand', t:'Go with them', d:'The card can wait. This is the part of the week you want.' }
-    : { k:'errand', t:'Do it. There’s no pay.', d:ask.name + ' will remember you turned up. The gym will not.' });
+    ? { k:'errand', t:'Go with them', d:'The card can wait. This is the part of the week you want.', hits:['+Body'] }
+    : { k:'errand', t:'Do it. There’s no pay.', d:ask.name + ' will remember you turned up. The gym will not.', hits:['No pay','+Rep'] });
   acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (a.k === 'errand' ? (home ? ' home' : ' guilt') : ''); b.dataset.k = a.k;
     const gymShort = a.k === 'gym' && s.mon < 10;
-    b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span>';
+    b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span><em class="hits"></em>';
     b.querySelector('.ico').innerHTML = ACT_ICON[a.k] || ACT_ICON.work;
     b.querySelector('b').textContent = a.t;
-    b.querySelector('span').textContent = gymShort ? '$10. You don’t have it.' : (details[a.k] || a.d);
+    b.querySelector('span').textContent = gymShort ? 'You don’t have the $10.' : (details[a.k] || a.d);
+    const hits = gymShort ? ['−$10'] : (a.hits || []);
+    b.querySelector('.hits').innerHTML = hits.map(h => '<i class="' + hitClass(h) + '">' + h + '</i>').join('');
     b.disabled = gymShort;
     b.onclick = () => { if (!gymShort) doGap(it, a.k, creditor); }; grid.appendChild(b); });
   box.append(lab, grid);
@@ -5548,6 +5558,15 @@ function renderGap(it){
     : next >= 0 ? 'Prep carries into your ' + WEEKW[next].toLowerCase() + ' weekend booking.'
     : 'There’s no show left this month. A shift is how you pay for the next one.';
   typeText(dl, prompt);
+}
+function hitClass(h){
+  if (/Money|\$/.test(h)) return 'hit money';
+  if (/Body/.test(h)) return 'hit body';
+  if (/Rep/.test(h)) return 'hit rep';
+  if (/Crowd/.test(h)) return 'hit crowd';
+  if (/Prep/.test(h)) return 'hit prep';
+  if (/Favour|No pay/.test(h)) return 'hit warn';
+  return 'hit';
 }
 function doGap(it, k, creditor){
   if (busy || s.q[s.qi] !== it) return;
