@@ -2246,24 +2246,24 @@ const story = [
           { who:'tnt', mood:'n', txt:"Fine. Tell your partner. He was counting on you for the extra round." }
         ],
         res:"You finish the five sessions. Petrol for the week is $24, on top of the block. On the day off you get your gear dry and have enough left to concentrate, and to make the day job on Monday." },
-      { t:"Take the extra shift and tell Crimson which session you’ll miss.", if:s=>hasCoaching(s), f:'trainingWork', e:{mon:45},
+      { t:"Take the extra shift and tell Crimson which session you’ll miss.", if:s=>hasCoaching(s), f:'trainingWork', e:{mon:22},
         lines:[
           { who:'you', mood:'n', txt:"I need that shift. I’ll be back the next session, but find him a partner for this one." },
           { who:'tnt', mood:'n', txt:"I can do that. If I need a pair for a short match, I’ll start with whoever got to go through it together." }
         ],
-        res:"The shift brings in $45. That’s wages the yard doesn’t pay. Your usual partner gets another run with someone else. You’ll have to introduce yourself properly before the first practice match." },
+        res:"The extra shift leaves $22 after rent and the week. That’s money the yard doesn’t pay. Your usual partner gets another run with someone else. You’ll have to introduce yourself properly before the first practice match." },
       { t:"Go to Sunday open practice.", if:s=>!hasCoaching(s), f:'openPractice', e:{mon:-8, bod:-2},
         lines:[
           { who:'tnt', mood:'n', txt:"Open practice is the ring and whoever turns up. I’m with the group that paid." },
           { who:'narr', txt:"You pay the bus fare and bump with whoever else didn’t buy a block. Nobody saves you a partner for next week." }
         ],
         res:"Eight dollars and two hours. You take some falls. You don’t get the coached reps, and the extra shift goes to somebody else." },
-      { t:"Take the extra shift and skip the yard.", if:s=>!hasCoaching(s), f:'trainingWork', e:{mon:45},
+      { t:"Take the extra shift and skip the yard.", if:s=>!hasCoaching(s), f:'trainingWork', e:{mon:22},
         lines:[
           { who:'you', mood:'n', txt:"I need the shift. I haven’t paid for a block, so I’m not holding a pair up." },
           { who:'tnt', mood:'n', txt:"Fair. The ones who paid are already on the board." }
         ],
-        res:"The shift brings in $45. The coached group keeps the yard. You’ll meet whoever is left on practice night." }
+        res:"The extra shift leaves $22 after rent and the week. The coached group keeps the yard. You’ll meet whoever is left on practice night." },
     ]},
     { who:'narr', txt:s => !hasCoaching(s) && s.f.trainingWork
         ? "The coached group takes the bumps without you. You hear about the rope marks and the Monday mornings. Your week was the shift, and the day job is the reason you can still pay for things."
@@ -2300,12 +2300,12 @@ const story = [
           { who:'you', mood:'d', txt:"I’ve got to get home. See you next session." }
         ],
         res:"You get home early enough to put your feet up. You’ve learnt where to stand if you want to get rid of a box of fliers." },
-      { t:"Give the stack back and take the paid shift.", e:{mon:45},
+      { t:"Give the stack back and take the paid shift.", e:{mon:22},
         lines:[
           { who:'you', mood:'n', txt:"Work’s short. I need the hours. Do you want these back in the car?" },
           { who:'tnt', mood:'n', txt:"Leave them here. I’ll give them to the next pair. We’ll do thirty seconds in the yard before you get in the ring next time." }
         ],
-        res:"The shift brings in $45. You leave the shopping centre with the same promo you came in with." }
+        res:"The extra shift leaves $22 after rent and the week. You leave the shopping centre with the same promo you came in with." },
     ]}
   ]},
   { stage:1, loc:'Practice Matches', place:'WAL · End of the course', bg:'trainingYard', steps:[
@@ -2434,8 +2434,8 @@ const story = [
     { who:'wife', mood:'h', txt:"In what?" },
     { who:'narr', txt:"You don’t have a good answer yet. Some of the boys can spend all Thursday putting up posters. You’re on the roster. They call that a lack of commitment, then ask if you can print the next lot at work and bring them in." },
     { who:'you', choice:true, label:"Balancing it", prompt:"Something has to give. What do you protect?", options:[
-      { t:"Pick up extra shifts at work.", e:{mon:90, bod:-3},
-        res:"Overtime puts ninety dollars in your pay. You can keep training. You start falling asleep in the car park before class." },
+      { t:"Pick up extra shifts at work.", e:{mon:40, bod:-3},
+        res:"A week of overtime. Rent and the car still come out first. Forty dollars is what’s left, and you start falling asleep in the car park before class." },
       { t:"Keep the gym and eat properly.", e:{mon:-30, bod:6},
         res:"Real food. Proper sleep. Your shoulder stops clicking. Your bank balance starts." },
       { t:"Only take shows close to home.", e:{rp:-2},
@@ -4423,10 +4423,24 @@ const SHOW_BRIEFS = {
 function returnPurse(v) { return v === 'widebay' ? 50 : v === 'av' ? 40 : 0; }
 function dueFare(o) { return o.loan ? 0 : offerFare(o); }
 function loanPrice(fare) { return fare + Math.max(8, Math.ceil(fare / 2)); }
+function storyPast(loc) {
+  const at = story.findIndex(sc => sc.loc === loc);
+  return at >= 0 && s.scene > at;
+}
+function loanIsReal() {
+  const who = s.f.loanWho;
+  if (!s.f.loanOwe && !s.f.loanFavour) return false;
+  if (who === 'johnny') return storyPast('Robby');
+  if (who === 'vet') return storyPast('Show Day');
+  if (who === 'tnt') return storyPast('WAL');
+  return false;
+}
 function fuelLender() {
-  if (s.f.loanBurned) return null;
-  if (s.f.tnt) return { who:'tnt', name:'Crimson Star', favour:'You take the unpaid falls in his next class.' };
-  return { who:'johnny', name:'Robby', favour:'Next time you share a locker room, his hand goes up.' };
+  const shut = who => s.f['loanShut_' + who];
+  if (storyPast('Robby') && !shut('johnny')) return { who:'johnny', name:'Robby', favour:'Next time you share a locker room, his hand goes up.' };
+  if (storyPast('Show Day') && (s.f.crew || s.f.crewSpokeUp) && !shut('vet')) return { who:'vet', name:'The Veteran', favour:'You do the next pack-down without being asked.' };
+  if (storyPast('WAL') && !shut('tnt')) return { who:'tnt', name:'Crimson Star', favour:'You take the unpaid falls on Sunday. He doesn’t keep an account. He says that, and he says this once.' };
+  return null;
 }
 function offerPayNote(v, held) {
   if (v === 'widebay') return '$50 quoted';
@@ -4613,6 +4627,10 @@ function renderBoard(){
 }
 function updateBoardUI(){
   const mo = s.mo; if (!mo) return;
+  if ((s.f.loanOwe || s.f.loanFavour) && !loanIsReal()) {
+    s.f.loanOwe = 0; s.f.loanFavour = ''; s.f.loanWho = '';
+    mo.offers.forEach(o => { if (!o.loan) return; o.loan = false; const i = mo.picked.indexOf(o.id); if (i >= 0) mo.picked.splice(i, 1); });
+  }
   const picked = mo.offers.filter(o => mo.picked.includes(o.id));
   const pickedWeeks = picked.map(o => o.w);
   const cash = Math.max(0, s.mon);
@@ -4691,7 +4709,7 @@ function askForFuel(o) {
     msg.append(note);
   } else {
     const note = document.createElement('p');
-    note.textContent = 'The last person you borrowed from has told people not to bother. This date is gone unless you earn it.';
+    note.textContent = 'Nobody you’ve actually worked with is covering this. The date goes to someone who can pay their own fuel.';
     msg.append(note);
   }
 }
@@ -4920,7 +4938,7 @@ function doGap(it, k, creditor){
     return renderQ();
   }
   if (k === 'repay' || k === 'favour') {
-    const name = s.f.loanName || 'He', who = s.f.loanWho || 'johnny';
+    const name = s.f.loanName || 'He', who = s.f.loanWho || 'tnt';
     const owe = s.f.loanOwe;
     if (k === 'repay') s.f.loanOwe = 0;
     else s.f.loanFavour = '';
@@ -6440,8 +6458,9 @@ function genMonthEnd(){
     if (age >= 3) {
       e.rp = (e.rp || 0) - 4;
       txt += ' ' + name + ' writes off the $' + s.f.loanOwe + ' and tells two bookers you’re a risk. That loan won’t come again.';
+      s.f['loanShut_' + (s.f.loanWho || '')] = true;
       s.f.loanOwe = 0;
-      s.f.loanBurned = true;
+      s.f.loanFavour = '';
     }
   }
   if (!shows) { e.ca = -2; txt += ' ' + pick('idle', T.idle); if (!hadIncome && pay === due) txt += ' ' + T.broke; }
