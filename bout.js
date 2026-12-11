@@ -79,7 +79,8 @@ const BOUT_FORMATS = {
   sprint: { label:'Short slot', call:'You’ve got time to open, turn the match around and go home. Make that middle exchange count.' },
   feature: { label:'Featured bout', call:'The booker has left room for a near fall before the finish. You can use the time or bring it home if either of you is spent.' },
   timed: { label:'Time limit', call:'The booker has called for a draw at the time limit. The bell ends it wherever you are in the count.' },
-  tag: { label:'Tag match', call:'Robby has the wrist tape ready. Only the wrestler the ref saw tag in can take the fall.' }
+  tag: { label:'Tag match', call:'Robby has the wrist tape ready. Only the wrestler the ref saw tag in can take the fall.' },
+  rumble: { label:'Rumble', call:'Your name is on the poster so the ring looks full. They mentioned a shine. Nobody wrote it down.' }
 };
 const boutLimit = (n, max) => Math.max(0, Math.min(n, max));
 const RING_POSITIONS = {centre:'Centre ring', ropes:'At the ropes', corner:'In the corner', floor:'Outside the ring'};
@@ -144,7 +145,7 @@ function surprisePinRep(won) {
 
 function nextBoutPhase(b) {
   if (b.phase === 4) return 3;
-  if (b.format === 'sprint') return b.phase === 0 ? 1 : 3;
+  if (b.format === 'sprint' || b.format === 'rumble') return b.phase === 0 ? 1 : 3;
   if (b.format === 'feature' && b.phase === 2 && b.last?.move !== 'wrap') return 4;
   return b.phase + 1;
 }
@@ -197,6 +198,12 @@ function prepareBout(b, approach) {
 
 function boutCue(b) {
   if (b.tag) return tagCue(b);
+  if (b.format === 'rumble') {
+    if (b.phase === 0) return 'The bell goes and two of them start calling their own spots. Yours was meant to be next. Nobody is looking at you.';
+    if (b.phase === 1) return 'He throws a forearm that was never agreed. It lands behind the ear. The ref is watching the pair who are still talking about their finish.';
+    return 'The ref wants bodies out. The one who threw the shot is posing on the middle rope. Your shine already happened to somebody else.';
+  }
+  if (b.liberty && b.phase === 1 && !b.libertyDealt) return 'He was supposed to feed you. He throws a shot you didn’t call, and he doesn’t pull it. He’s waiting to see if you’ll take the liberty.';
   const exchange = STORY_EXCHANGES[b.storySpot];
   if (exchange?.phase === b.phase) return exchange.cue;
   if (b.interruptions === 'shed') {
@@ -247,14 +254,14 @@ function boutCue(b) {
 }
 
 function canCallAudible(b) {
-  return !b.tag && !b.drill && !b.storySpot && !b.botchedSpot && !b.interruptions
+  return !b.tag && !b.drill && !b.storySpot && !b.botchedSpot && !b.interruptions && b.format !== 'rumble'
     && !b.audibleUsed && (b.phase === 1 || b.phase === 2)
     && (nearRopes(b) || b.wind <= 2 || b.trust <= 1);
 }
 
 function boutOptions(b) {
   const options = baseBoutOptions(b);
-  if (b.prep?.drilled && b.phase === (b.format === 'sprint' ? 0 : 2)) {
+  if (b.prep?.drilled && b.format !== 'rumble' && b.phase === (b.format === 'sprint' ? 0 : 2)) {
     options.push(['trained', b.tag ? 'Use the tag drill to clear the corner' :
       b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you drilled']);
   }
@@ -262,8 +269,83 @@ function boutOptions(b) {
   return options;
 }
 
+function rumblePlan(b, approach) {
+  if (approach === 'claim') {
+    b.trust = 1; b.heat = 1;
+    return 'You say you were promised a shine. Three of them are already talking about their own. One says “yeah, after mine.” Nobody writes yours down.';
+  }
+  if (approach === 'feed') {
+    b.trust = 3; b.heat = 0; b.fed = true;
+    return 'You let them talk. Your moment gets moved, then dropped. Somebody pats your shoulder and says you’ll look good taking the first elimination.';
+  }
+  b.trust = 0; b.heat = 2; b.hog = true;
+  return 'You tell them the elimination that gets the pop is yours. Two of them go quiet. One says “we’ll see.” The ref wasn’t in the room.';
+}
+function workLiberty(b, move) {
+  b.libertyDealt = true;
+  if (move === 'eat-stiff') {
+    b.wear += 3; b.wind -= 2; b.heat += 1; b.impactSite = 'elbow';
+    return { motion:'bump', result:null, text:'It isn’t worked. You sell it, because if you don’t he throws another. Your ear is ringing and he nods like you passed a test you never agreed to.' };
+  }
+  if (move === 'fire-stiff') {
+    b.wear += 2; b.heat += 2; b.trust -= 2; b.wind -= 1; b.impactSite = 'elbow';
+    return { motion:'strike', result:null, text:'You throw one back and you don’t pull it either. The room changes. He grins like this is what he came for. The ref steps in after the second one.' };
+  }
+  b.trust -= 1; b.heat -= 1;
+  return { motion:'lock', result:null, text:'You get the ref between you and say it out loud. He doesn’t throw another. On the way out he tells the locker room you can’t take a shot.' };
+}
+function workRumble(b, move) {
+  if (move === 'eat-stiff' || move === 'fire-stiff' || move === 'tell-ref') return workLiberty(b, move);
+  if (move === 'shine') {
+    b.heat += b.hog ? 2 : 1; b.trust += b.fed ? 1 : -1; b.wind -= 1; b.wear += 1;
+    return { motion:'strike', result:null, text:b.fed
+      ? 'You take the moment anyway. He cuts it off halfway and hits the move he was shouting about in the locker room. The pop is his. You were the landing.'
+      : 'You get three seconds. Then someone tags himself into your spot and your shine becomes his setup. A couple of people saw you. The rest were watching him.' };
+  }
+  if (move === 'feed-spot') {
+    b.heat -= 1; b.trust += 2; b.wear += 2; b.wind -= 1;
+    return { motion:'bump', result:null, text:'You feed him. He hits his move, the crowd pops, and he doesn’t give it back. You were on the poster so he had someone to do it to.' };
+  }
+  if (move === 'cover-up') {
+    b.wind += 1; b.wear += 1; b.trust -= 1;
+    return { motion:'bump', result:null, text:'You shell up. Somebody calls you scared on the way past and still clips you. Your shine doesn’t happen. Neither does his, and he hates you for that.' };
+  }
+  if (move === 'dump-out') {
+    b.wear += 1;
+    return { motion:'pin-loss', result:{ won:false, rep:b.fed ? 0 : 1 }, text:'You go over the top on the elimination they kept. Two people notice it was you. The rest are already calling the next spot.' };
+  }
+  if (move === 'stay-in') {
+    b.heat += 2; b.trust -= 2; b.wear += 1;
+    return { motion:'pin-win', result:{ won:true, rep:-1, changedFinish:true }, text:'You won’t go. You throw his spot out instead and take the pop he was saving. He’ll be telling this in the car, and he won’t be kind.' };
+  }
+  b.wear += 3; b.trust -= 2; b.impactSite = 'elbow';
+  return { motion:'strike', result:{ won:true, rep:-2, changedFinish:true }, text:'You put him out the way he was throwing them. The ref counts it because he has to. Backstage the word is that you take liberties. You did.' };
+}
+function rumbleOptions(b) {
+  if (b.phase === 0) return [
+    ['shine', 'Take your moment before they talk over it'],
+    ['feed-spot', 'Feed the bloke who’s been yelling about his spot'],
+    ['cover-up', 'Cover up. They’re not pulling anything.']
+  ];
+  if (b.phase === 1) return [
+    ['eat-stiff', 'Eat the shot and sell it'],
+    ['fire-stiff', 'Fire back. Make the next one real.'],
+    ['tell-ref', 'Get the ref in and call it a liberty']
+  ];
+  return [
+    ['dump-out', 'Take the elimination they promised'],
+    ['stay-in', 'Refuse to go. Take his spot.'],
+    ['stiff-out', 'Throw him out for real']
+  ];
+}
 function baseBoutOptions(b) {
   if (b.tag) return tagOptions(b);
+  if (b.format === 'rumble') return rumbleOptions(b);
+  if (b.liberty && b.phase === 1 && !b.libertyDealt) return [
+    ['eat-stiff', 'Eat the stiff shot and sell it'],
+    ['fire-stiff', 'Fire back. Don’t pull it.'],
+    ['tell-ref', 'Get the ref in and call the liberty']
+  ];
   const exchange = STORY_EXCHANGES[b.storySpot];
   if (exchange?.phase === b.phase) return Object.entries(exchange.moves).map(([key, move]) => [key, move.label]);
   if (b.interruptions === 'shed' && b.phase === 1) return [
@@ -344,6 +426,10 @@ function wrestleBeat(b, move) {
     holdPhase = true;
     motion = 'reset';
     text = 'You ask for a clean break. He gives you a moment to talk as you both move in from the ropes. You can hear the front row go quiet, but you’ve got your breath and you both know what’s next.';
+  } else if (b.format === 'rumble') {
+    ({text, motion, result} = workRumble(b, move));
+  } else if (b.liberty && b.phase === 1 && !b.libertyDealt && ['eat-stiff','fire-stiff','tell-ref'].includes(move)) {
+    ({text, motion, result} = workLiberty(b, move));
   } else if (move === 'centre-cover') {
     b.position = 'centre';
     b.wind--;
