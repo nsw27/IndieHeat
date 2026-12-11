@@ -1600,6 +1600,8 @@
       <input type="text" id="nameIn" maxlength="22" autocomplete="off" required>
       <label for="ringNameIn">Ring name <small>(optional)</small></label>
       <input type="text" id="ringNameIn" maxlength="22" autocomplete="off" placeholder="Leave blank to use your name">
+      <label for="mercNameIn">Masked heel <small>(optional)</small></label>
+      <input type="text" id="mercNameIn" maxlength="22" autocomplete="off" placeholder="The Merc">
       <p class="name-error" id="nameError" role="status" hidden></p>
       <div class="titlebtns">
         <button type="submit" id="beginBtn">Continue</button>
@@ -3601,11 +3603,12 @@ function endingFor(state){
    ===================================================================== */
 const $ = id => document.getElementById(id);
 function freshState(){
-  return { name:'', ringName:'', mon:220, tuition:0, bod:75, rp:10, ca:0, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], stageSeen:-1, layout:1,
+  return { name:'', ringName:'', mercName:'', mon:220, tuition:0, bod:75, rp:10, ca:0, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], stageSeen:-1, layout:1,
            known:{}, rel:{}, owed:{}, injuries:{}, peers:{}, clipCards:{}, tagTeam:{sync:2,plan:'none',active:false}, bookingReplies:{}, heldDate:null, backstage:{ seen:{}, pending:[] }, q:null, qi:0, qctx:null, res:null, mode:null, mo:null, monthN:0, last:{} };
 }
 let s = freshState();
 function billedName(state = s) { return state.ringName || state.name; }
+function mercName(state = s) { return (state.mercName || '').trim() || 'The Merc'; }
 const FAST = /[?&]fast\b/.test(location.search);   // test hook: instant text
 const STAT_KEYS = ['mon','bod','rp','ca','ow'];
 const barRolls = new WeakMap();
@@ -3687,6 +3690,7 @@ function start(){
   clearSave(startingCircuit ? CIRCUIT_SAVE_KEY : SAVE_KEY); s = freshState();
   s.name = name;
   s.ringName = $('ringNameIn').value.trim();
+  s.mercName = $('mercNameIn').value.trim();
   if (startingCircuit) {
     Object.assign(s, {mon:140, rp:18, ca:8, circuit:{shows:0, venues:[]}, known:{bcw:true,av:true}, stageSeen:6});
     s.f.hallMatchOnTape = true;
@@ -4008,7 +4012,7 @@ function setLeft(mood, handprint){
   const wrestling = current?.t === 'bout' && !current.b.drill;
   const mask = wrestling && current.b.mask;
   const role = mask ? 'The hood' : wrestling ? 'Wrestling tonight' : youRole();
-  const label = mask ? 'The Merc' : wrestling || current?.t === 'ringside-promo' ? billedName() : s.name;
+  const label = mask ? mercName() : wrestling || current?.t === 'ringside-promo' ? billedName() : s.name;
   $('pcard').classList.toggle('masked', mask);
   paintCard('L', 'you', leftMood, label, role, s.bod < 50, handprint);
 }
@@ -5095,7 +5099,7 @@ function renderBoard(){
   if (s.f.knewDouble) {
     const ring = document.createElement('p');
     ring.className = 'status-note heat';
-    ring.textContent = 'The Merc · ' + (s.f.ring || 0) + ' matches of ring time. The hood is how a night counts twice. The envelope never does.';
+    ring.textContent = mercName() + ' · ' + (s.f.ring || 0) + ' matches of ring time. The hood is how a night counts twice. The envelope never does.';
     box.append(ring);
   }
   if (mo.notices?.length) {
@@ -6258,7 +6262,7 @@ const MATCH_CALLS = {
 
 function crowdLine(b) {
   if (b.drill && !b.tutorial) return b.heat >= 3 ? 'The trainees start clapping' : 'Two people by the roller door';
-  if (b.mask) return ['', '', 'Boo.', 'BOO.', 'GET HIM OUT.', 'WHO IS THAT.', 'THE MERC. BOO.'][b.heat] || '';
+  if (b.mask) return ['', '', 'Boo.', 'BOO.', 'GET HIM OUT.', 'WHO IS THAT.', mercName().toUpperCase() + '. BOO.'][b.heat] || '';
   const name = billedName().split(' ')[0].toUpperCase();
   return ['', 'They’re watching.', 'Come on.', 'Clap. Clap. Clap.', 'LET’S GO.', 'ON THEIR FEET.', name + '. ' + name + '.'][b.heat] || '';
 }
@@ -6476,7 +6480,7 @@ function renderBout(it, animate = false) {
   stopTyping();
   $('skiphint').classList.remove('show');
   $('nextInd').classList.remove('show');
-  $('beat').textContent = b.mask ? 'The Merc' : b.tutorial ? 'First practice match' : boutLabel(b);
+  $('beat').textContent = b.mask ? mercName() : b.tutorial ? 'First practice match' : boutLabel(b);
   $('speaker').textContent = turn ? 'After the bell' : b.format === 'rumble' ? ['Your spot','A liberty','','Who goes out'][b.phase] : (b.tag ? TAG_PHASES : BOUT_PHASES)[b.phase];
   $('speaker').className = 'speaker';
   setAccent('#ac494b');
@@ -6497,7 +6501,7 @@ function renderBout(it, animate = false) {
     : { 0:'Shine · show them who to get behind', 1:'Heat · he takes the match', 2:'Comeback · you fight back', 4:'Hope spot · a near fall', 3:'Finish · take it home' };
   const STAGE_NAME = b.tag ? { 0:'In', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 2:'Comeback', 4:'Hope spot', 3:'Finish' };
   exchange.hidden = !!result;
-  exchange.textContent = (b.mask ? 'The Merc · ' : '') + (STAGE_JOB[b.phase] || 'The match');
+  exchange.textContent = (b.mask ? mercName() + ' · ' : '') + (STAGE_JOB[b.phase] || 'The match');
   document.body.dataset.stage = { 0:'shine', 1:'heat', 2:'comeback', 4:'hope', 3:'finish' }[b.phase] || '';
   const position = !b.tag && !b.drill && !turn ? b.position || 'centre' : '';
   const positionLabel = $('boutPosition');
@@ -6886,7 +6890,7 @@ function finishBout(it, result) {
     if (s.mo && w != null) s.mo.ringNight = (s.mo.ringNight || 0) + 1;
   }
   if (b.mask) {
-    if (jobbedHood) text = 'The hood comes off behind the curtain. You put their guy over. The crowd booed The Merc and never heard your name. Tonight counts as ' + (s.mo?.ringNight || 2) + ' matches of ring time. The envelope does not move.';
+    if (jobbedHood) text = 'The hood comes off behind the curtain. You put their guy over. The crowd booed ' + mercName() + ' and never heard your name. Tonight counts as ' + (s.mo?.ringNight || 2) + ' matches of ring time. The envelope does not move.';
     else {
       s.f.mercBurn = s.monthN;
       text = 'The hood comes off. You didn’t put their guy over. The promoter sees your face. That match doesn’t count, and the envelope is still the one from the first bell.';
@@ -6907,7 +6911,7 @@ function finishBout(it, result) {
     e:b.mask ? { bod:-wear, rp:jobbedHood ? 1 : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx,
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.drill || b.lastLocal || b.mask) {
-    if (b.lastLocal || b.mask) s.log.push({stage:curStage(), loc:ctx.loc, t:(b.mask ? 'The Merc' : recap.head) + ' vs ' + it.opp});
+    if (b.lastLocal || b.mask) s.log.push({stage:curStage(), loc:ctx.loc, t:(b.mask ? mercName() : recap.head) + ' vs ' + it.opp});
     return [recap];
   }
   if (Object.hasOwn(OPP_CALLERS, it.opp)) {
@@ -7138,7 +7142,7 @@ function renderDuty(it) {
     b.onclick = () => takeDuty(it, take);
     grid.append(b);
   };
-  add('stay', 'Wear the hood', s.f.knewDouble ? 'You know this one. The Merc. Another match. No extra money. The night counts twice.' : 'Go out again as The Merc. A heel. Don’t talk. The envelope stays the same.', true);
+  add('stay', 'Wear the hood', s.f.knewDouble ? 'You know this one. ' + mercName() + '. Another match. No extra money. The night counts twice.' : 'Go out again as ' + mercName() + '. A heel. Don’t talk. The envelope stays the same.', true);
   add('home', 'Keep it off', 'One match. One drive. The ring time stays one match.', false);
   box.append(grid);
   const done = s.f.mercCount || 0;
@@ -7146,7 +7150,7 @@ function renderDuty(it) {
     ? (done >= 3
       ? 'He doesn’t even hold the hood up anymore. It’s on the table. You figured this out weeks ago. Two matches, one envelope, and you get home after the little one is down.'
       : 'He’s short a heel for the second half. The hood is on the table. Same pay as the match you already worked. You get the ring time twice.')
-    : 'The promoter is short a heel. He holds up a hood. “Go out again. We’ll call you The Merc. Don’t talk. There’s no extra money in it.”');
+    : 'The promoter is short a heel. He holds up a hood. “Go out again. We’ll call you ' + mercName() + '. Don’t talk. There’s no extra money in it.”');
 }
 function takeDuty(it, take) {
   if (busy || s.q[s.qi] !== it) return;
@@ -7159,11 +7163,11 @@ function takeDuty(it, take) {
   s.f.mercCount = (s.f.mercCount || 0) + 1;
   if (s.mo) s.mo.merc = (s.mo.merc || 0) + 1;
   const opp = maskOpp(it.opp);
-  const bout = makeBout({ opp, caller:OPP_CALLERS[opp], finish:'loss', venue:it.v, vague:it.vague, w:it.w, ctx:{ ...it.ctx, place:'Second half · The Merc' } });
+  const bout = makeBout({ opp, caller:OPP_CALLERS[opp], finish:'loss', venue:it.v, vague:it.vague, w:it.w, ctx:{ ...it.ctx, place:'Second half · ' + mercName() } });
   bout.b.mask = true;
   bout.b.format = 'sprint';
   bout.b.wind = Math.max(1, (bout.b.wind || 2) - 2);
-  s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'The hood', txt:'You pull it on before anyone at the curtain can say your name. The locker room knows. The crowd is about to boo The Merc. The envelope does not get heavier.', e:{}, mood:'a', w:it.w, ctx:it.ctx, look:'wrestler' }), bout);
+  s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'The hood', txt:'You pull it on before anyone at the curtain can say your name. The locker room knows. The crowd is about to boo ' + mercName() + '. The envelope does not get heavier.', e:{}, mood:'a', w:it.w, ctx:it.ctx, look:'wrestler' }), bout);
   renderQ();
 }
 function renderPayChoice(it) {
@@ -7473,8 +7477,8 @@ function genMonthEnd(){
   else if (mo.stayedAfter) txt += ' Some nights you stayed for one. Some nights you made the driveway. Neither one put you in the circle.';
   else txt += ' The boys made the next plan after you left. You were already on the road.';
   if (mo.merc) txt += mo.merc > 1
-    ? ' You went out as The Merc more than once. The ring time doubled. The envelopes did not.'
-    : ' You went out once as The Merc. Same envelope. Another match in the book.';
+    ? ' You went out as ' + mercName() + ' more than once. The ring time doubled. The envelopes did not.'
+    : ' You went out once as ' + mercName() + '. Same envelope. Another match in the book.';
   const carnies = mo.cal.filter(c => c.show && !c.missed && mo.offers.some(o => o.id === c.show && o.carny)).length;
   if (carnies) txt += carnies > 1
     ? ' Two of the days were a long drive, a ring to build, a short match, and a ring to pull down. The crowd was there for something else.'
