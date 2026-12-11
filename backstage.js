@@ -15,7 +15,7 @@ const BACKSTAGE_ARCS = {
       prompt:'The crew texts at breakfast. The trailer will be there in twenty minutes. Your shift swap fell through. Work wants to know if you’re coming in.',
       options:[
         { label:'Get up and help unload as promised', text:'You give away the shift and make the back gate first. The crew remember who turned up when they sort out the next call sheet.', e:{bod:-5,rp:1}, rel:2, reply:'crew-return' },
-        { label:'Go back to your rostered shift', text:'You work the shift. They carry the boards in short-handed and call your mate for the next spare booking.', e:{mon:50,rp:-2}, rel:-3, reply:'crew-hold' }
+        { label:'Go back to your rostered shift', text:'You work the shift. They carry the boards in short-handed and call one of the boys for the next spare booking.', e:{mon:50,rp:-2}, rel:-3, reply:'crew-hold' }
       ]
     }
   },

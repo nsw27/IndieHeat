@@ -498,7 +498,7 @@ function wrestleBeat(b, move) {
     } else if (move === 'heel') {
       b.heat += 2; b.wind--;
       b.delivered = true;
-      text = 'You tell his corner they can carry him back to the car. His mates start the chant for him. The rest of the room picks it up.';
+      text = 'You tell his corner they can carry him back to the car. The boys he came with start the chant for him. The rest of the room picks it up.';
     } else if (move === 'frame-open') {
       b.wind--;
       b.heat += 2;
