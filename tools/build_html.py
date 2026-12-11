@@ -17,7 +17,8 @@ def portrait_data():
     for path in sorted(item for folder in ((ROOT / "assets").rglob("*.png"), (ROOT / "assets").rglob("*.jpg")) for item in folder):
         with Image.open(path) as source:
             image = source.convert("RGBA")
-            image.thumbnail((768, 768), Image.Resampling.LANCZOS)
+            limit = (1400, 900) if "moments" in path.as_posix() else (768, 768)
+            image.thumbnail(limit, Image.Resampling.LANCZOS)
             with io.BytesIO() as stream:
                 image.save(stream, format="WEBP", quality=93, method=6)
                 encoded = base64.b64encode(stream.getvalue()).decode("ascii")

@@ -2509,8 +2509,8 @@ const story = [
     { who:'narr', txt:"At least you get one practice match every week. Even on the weeks when all you can afford is Redgum, you get someone across from you and a finish to work towards. That’s what keeps you coming back." },
     { who:'narr', txt:"The shed has no air con. On a hot afternoon it’s forty degrees inside and the mats feel warm through your boots. They call it conditioning when they make the class go again after people have already run out of breath." },
     { who:'narr', txt:"Tara and Declan run Redgum. They’re married, they both wrestle, and they both book themselves on top of every show." },
-    { who:'narr', txt:"New people do the jobs. Trainees end up serving food, mowing lawns, babysitting." },
-    { who:'you', mood:'a', txt:"You came for ring time. You’re getting yard work." },
+    { who:'narr', ctx:{ loc:'Redgum', place:'The lawn out the front', bg:'mow' }, txt:"New people do the jobs. Trainees end up serving food, mowing lawns, babysitting. Tara points at the grass before she points at the ring. You’re mowing it. The session starts when the lawn is done." },
+    { who:'you', mood:'a', ctx:{ loc:'Redgum', place:'The lawn out the front', bg:'mow' }, txt:"You came for ring time. You’re pushing a mower." },
     { who:'narr', txt:"And there’s Leroy. You’ve heard he’s been making comments about your wife. When you go to front him about it, he points at a table that hasn’t needed moving all afternoon." },
     { who:'you', mood:'d', txt:"He doesn’t get to do both. Say that stuff and share a card with me." },
     { who:'leroy', mood:'h', txt:"Tell you what, mate. You grab that end and we’ll kill two birds." },
@@ -3504,6 +3504,7 @@ function revealPlace(name) {
   }, 1100);
 }
 function setBg(key){
+  if (MOMENTS[key]) { paintMoment(key); return; }
   if (PAINTED[key]) { paintVenue(key); return; }
   if (!Object.hasOwn(SCENES, key) || key === curBg) return;
   curBg = key; bgFlip = !bgFlip;
@@ -3520,6 +3521,33 @@ function setBg(key){
     view.innerHTML = SCENES[key]();
     view.firstElementChild.setAttribute('viewBox', crop);
   } else view.replaceChildren();
+  requestAnimationFrame(() => { on.classList.add('on'); off.classList.remove('on'); });
+  presentRoom();
+  revealPlace();
+}
+const MOMENTS = {
+  mow: { src:'assets/moments/mow-wide.png', portrait:'assets/moments/mow-tall.png', panel:'#243018', edge:'#d7e06a', ink:'#f7f3c8', pos:'center 62%' },
+  gymHurt: { src:'assets/moments/gym-worried.png', panel:'#1c140f', edge:'#e08050', ink:'#ffe0c4', pos:'center 42%' },
+  gymStrong: { src:'assets/moments/gym-mirror.png', panel:'#141820', edge:'#8eb4d4', ink:'#e4f0ff', pos:'center 28%' }
+};
+function paintMoment(key){
+  if (key === curBg || !MOMENTS[key]) return;
+  curBg = key; bgFlip = !bgFlip;
+  const art = MOMENTS[key];
+  $('vn').dataset.scene = key;
+  document.body.dataset.scene = key;
+  document.body.dataset.painted = '1';
+  applyLight('trainingYard');
+  $('vn').style.setProperty('--scene-panel', art.panel);
+  $('vn').style.setProperty('--scene-edge', art.edge);
+  $('vn').style.setProperty('--scene-ink', art.ink);
+  const on = bgFlip ? $('bgA') : $('bgB'), off = bgFlip ? $('bgB') : $('bgA');
+  const room = document.createElement('img');
+  room.src = artworkURL(art.src); room.alt = '';
+  room.style.objectPosition = art.pos;
+  on.replaceChildren(room); on.dataset.scene = key;
+  $('sceneView').replaceChildren();
+  $('sceneCard').classList.remove('has-view');
   requestAnimationFrame(() => { on.classList.add('on'); off.classList.remove('on'); });
   presentRoom();
   revealPlace();
@@ -3622,7 +3650,7 @@ function paintCard(side, who, mood, nm, role, hurt, handprint){
   const c = CAST[who], L = side === 'L', el = $(L ? 'portSvg' : 'portSvgR');
   const it = s.q && s.q[s.qi];
   if (L && !(it && (it.kind === 'wage' || it.kind === 'ot'))) $('pcard').classList.remove('slump');
-  const path = portraitPath(who, mood, L ? sceneLook() : null, handprint);
+  const path = (L && MOMENTS[curBg]?.portrait) || portraitPath(who, mood, L ? sceneLook() : null, handprint);
   const key = who + '|' + mood + '|' + hurt + '|' + path;
   if (key !== (L ? curPortKey : curPortKeyR)) {
     if (path) {
@@ -4817,9 +4845,9 @@ function renderCal(){
   const showName = w => { const id = board ? mo.picked.find(pid => mo.offers.find(x => x.id === pid).w === w) : mo.cal[w].show; const o = id && mo.offers.find(x => x.id === id); return o ? o.name : null; };
   let h = `<h4>This month · Month ${NUMW[(mo.n - 1) % 12]}</h4>`;
   for (let w = 0; w < 4; w++) {
-    const g = mo.cal[w].gap, sn = !mo.cal[w].missed && showName(w);
+    const cell = mo.cal[w], g = cell.gap, sn = !cell.missed && showName(w);
     const cls = 'wk' + (!board && mo.wk === w ? ' now' : '') + (!board && w < mo.wk ? ' done' : '');
-    h += `<div class="${cls}" id="calw${w}"><b>${WEEKW[w]}</b><span class="${g ? '' : 'free'}">${g ? GAPNAME[g] : 'Weeknights open'}</span><span class="${sn ? 'show' : 'free'}" data-show="1"></span></div>`;
+    h += `<div class="${cls}" id="calw${w}"><b>${WEEKW[w]}</b><span class="${g ? '' : 'free'}">${g ? (cell.mowed ? 'Mowed the lawn' : GAPNAME[g]) : 'Weeknights open'}</span><span class="${sn ? 'show' : 'free'}" data-show="1"></span></div>`;
   }
   el.innerHTML = h;
   for (let w = 0; w < 4; w++) {
@@ -4899,10 +4927,12 @@ function renderQRes(it){
     it.done = true; fresh = true;
     updateBars(old); save();
   }
+  if (it.plate) setBg(it.plate);
+  else if (it.impact && lingeringInjuries(s).length) setBg('gymHurt');
   let extra = null;
   if (it.kind === 'wage' || it.kind === 'ot') {
     extra = document.createElement('div'); extra.className = 'wage'; extra.id = 'wage';
-    extra.innerHTML = '<span id="wageN">$0</span><small>' + (it.kind === 'ot' ? 'Overtime pay' : 'Pay for the shift') + '</small>';
+    extra.innerHTML = '<span id="wageN">$0</span><small>' + (it.plate === 'mow' ? 'Left after the lawn' : it.kind === 'ot' ? 'Overtime pay' : 'Left after the week') + '</small>';
     rollWage(extra, it.amt, fresh);
     if (fresh) { const pc = $('pcard'); pc.classList.remove('slump'); void pc.offsetWidth; pc.classList.add('slump'); }
   }
@@ -4945,7 +4975,7 @@ function renderGap(it){
       promo:carried.promo ? 'The next crowd has seen your promo. Another keeps your name circulating.' : null
     };
   const creditor = Object.keys(s.owed).find(v => payBalance(v));
-  const acts = s.f.mustWork ? [ACTS[0]] : creditor ? [...ACTS, { k:'collect', t:'Chase an unpaid envelope',
+  const acts = s.f.mustWork ? [{ k:'work', t:'Mow the lawn', d:'The bills didn’t clear. This is the only cash that lands. The gym waits.' }] : creditor ? [...ACTS, { k:'collect', t:'Chase an unpaid envelope',
     d:creditorLabel(creditor) + ' · $' + payBalance(creditor) + ' outstanding' }] : [...ACTS];
   if (!s.f.mustWork && s.f.loanOwe && s.mon >= s.f.loanOwe) acts.push({ k:'repay', t:'Pay ' + s.f.loanName + ' the $' + s.f.loanOwe,
     d:'The debt ends tonight. A favour, if he still wants one, is separate.' });
@@ -4958,7 +4988,7 @@ function renderGap(it){
     b.disabled = gymShort;
     b.onclick = () => { if (!gymShort) doGap(it, a.k, creditor); }; grid.appendChild(b); });
   box.append(lab, grid);
-  const prompt = s.f.mustWork ? 'The bills didn’t clear. This week is a shift. The gym and the promo wait until you’ve been paid.' :
+  const prompt = s.f.mustWork ? 'The bills didn’t clear. Somebody needs a lawn done before Saturday, and you’re the one who can do it. There isn’t another way to make the week.' :
     standby ? 'Redgum asked you to bring your gear, but there’s no match promised. If you stay on ring crew, your prep carries into the next match you work.' :
     next === it.w ? 'You’re booked this Saturday. The fuel has to be in your pocket before you leave. A shift this week is money, and less time getting the match ready.'
     : next >= 0 ? 'Prep carries into your ' + WEEKW[next].toLowerCase() + ' weekend booking.'
@@ -4987,9 +5017,11 @@ function doGap(it, k, creditor){
     return renderQ();
   }
   busy = true;
+  const forced = k === 'work' && !!s.mo.cal[it.w] && s.f.mustWork;
   s.mo.cal[it.w].gap = k;
+  if (forced) s.mo.cal[it.w].mowed = true;
   if (k === 'work') s.f.mustWork = false;
-  s.q.splice(s.qi, 1, ...genGap(k, it.w));
+  s.q.splice(s.qi, 1, ...genGap(k, it.w, forced));
   busy = false; renderQ();
 }
 function creditorLabel(v){
@@ -5064,7 +5096,11 @@ function recordImpact(impact) {
   }
   return notes.length ? ' ' + notes.join(' ') : '';
 }
-function genGap(k, w){
+function genGap(k, w, forced){
+  if (k === 'work' && forced) {
+    const amt = 4 * ri(4, 6);
+    return [R({ kind:'wage', speaker:'Yard work', head:'The lawn', txt:'You don’t get a choice this week. The lawn has to be done before Saturday, and the mower bucks in the thick grass. Rent already came out of the day job. $' + amt + ' is what’s left.', e:{ mon:amt, bod:-2 }, amt, mood:'tired', plate:'mow', w, ctx:weekCtx(w, 'The Lawn', 'mow') })];
+  }
   if (k === 'work') {
     const amt = 4 * ri(4, 6);
     const B = [R({ kind:'wage', speaker:'Day Job', head:'What’s left this week', txt:pick('shift', T.shift) + ' Rent, food and the car come out of the pay first. $' + amt + ' is what’s left.', e:{ mon:amt, bod:-1 }, amt, mood:'tired', w, ctx:weekCtx(w, 'The Day Job', 'street') })];
@@ -5072,10 +5108,16 @@ function genGap(k, w){
     return B;
   }
   if (k === 'gym') {
-    const site = (s.injuries.elbow || 0) < INJURY_THRESHOLD ? 'elbow' : 'back';
-    return [R({kind:'gym', speaker:'Training', head:'Another round of bumps',
-      txt:'You’ve lost count by the time the trainer calls the last set. A regular asks if you can come early to the next show. You’ve already taken more falls tonight than you’ll take in the match.',
-      e:{bod:-2, mon:-10, rp:2}, impact:{[site]:2}, w, ctx:weekCtx(w,'Your Week','hall'), mood:'tired'})];
+    const hurt = lingeringInjuries(s).length > 0 || s.bod < 48;
+    const site = lingeringInjuries(s)[0] || ((s.injuries.elbow || 0) < INJURY_THRESHOLD ? 'elbow' : 'back');
+    const place = hurt ? 'gymHurt' : 'gymStrong';
+    return [R({kind:'gym', speaker:'The Gym', head:hurt ? 'It won’t settle' : 'The mirror',
+      txt:hurt
+        ? 'You sit on the bench and keep looking at the ' + INJURIES[site].name.toLowerCase() + '. The set can wait. This can’t. You wrap it, and you still feel it when you stand up.'
+        : 'Between sets you catch yourself in the mirror. The work is still there. You finish the round before you can talk yourself out of it.',
+      e:hurt ? {bod:-1, mon:-10} : {bod:-2, mon:-10, rp:2},
+      impact:hurt ? null : {[site]:2},
+      plate:place, w, ctx:weekCtx(w,'The Gym', place), mood:hurt ? 'hurt' : 'd'})];
   }
   if (k === 'light') return [R({kind:'light', speaker:'Training', head:'Call it before you move',
     txt:'You run the calls and footwork and sit out the extra falls. When the regular comes in to see who’s still training, you’re already changing your shoes.',
