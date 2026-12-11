@@ -456,6 +456,8 @@
   .match-card-names { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:8px; align-items:center; margin:4px 0; font:600 clamp(15px,2.4vw,24px)/1.13 'Barlow Condensed', sans-serif; overflow-wrap:anywhere; }
   .match-card-names span { color:var(--card-ink); font-size:11px; }
   .match-card-line { color:#e2cfc4; font-size:11px; line-height:1.3; }
+  .match-face { width: 72px; height: 92px; object-fit: cover; object-position: center top; border-radius: 8px; border: 2px solid var(--card-ink); margin: 0 auto 6px; display: block; background: #1a1214; }
+  #oppGlow { mix-blend-mode: multiply; }
   .booking-board .offers { grid-template-columns: 1fr; gap: 12px; }
   .booking-board .pr-slot { display: none; }
   .booking-board .offer { min-height: 0; border-top: 2px solid #8f6155; }
@@ -3872,6 +3874,52 @@ function applyLight(key) {
 function artworkURL(path) {
   return typeof OFFLINE_ART === 'undefined' ? path : OFFLINE_ART[path] || path;
 }
+
+const CARD_WRESTLERS = [
+  { id:'redblack', name:'The Red', file:'aggressive-red-black.png', pool:'card' },
+  { id:'redwhite', name:'The Showboat', file:'arrogant-red-white.png', pool:'card' },
+  { id:'royal', name:'The Crown', file:'royal-purple.png', pool:'card' },
+  { id:'menace', name:'The Vest', file:'menacing-purple.png', pool:'card' },
+  { id:'mohawk', name:'The Mohawk', file:'purple-mohawk.png', pool:'card' },
+  { id:'roar', name:'The Roar', file:'roaring-purple.png', pool:'card' },
+  { id:'punk', name:'The Mismatch', file:'mismatched-punk.png', pool:'card' },
+  { id:'kcrouch', name:'The Crouch', file:'k-crouch.png', pool:'card' },
+  { id:'kstand', name:'The Mullet', file:'k-stand.png', pool:'card' },
+  { id:'scarred', name:'The Scarred', file:'bcw-scarred.png', pool:'bcw' },
+  { id:'pizza', name:'The Singlet', file:'bcw-pizza.png', pool:'bcw' },
+  { id:'shorts', name:'The Shorts', file:'bcw-shorts.png', pool:'bcw' },
+  { id:'thumbs', name:'The Thumbs', file:'bcw-thumbs.png', pool:'bcw' },
+  { id:'red', name:'The Red Trunks', file:'bcw-red.png', pool:'bcw' },
+  { id:'fishnet', name:'The Fishnet', file:'bcw-fishnet.png', pool:'bcw' },
+  { id:'brace', name:'The Brace', file:'bcw-brace.png', pool:'bcw' }
+];
+const NAMED_FACE = {
+  'Al \u201cThe Duke\u201d Mercer':'scarred',
+  'Nico Voss':'redwhite',
+  'Brother Cade':'royal',
+  'Jet Palmer':'punk',
+  'Redgum Regular':'thumbs',
+  'The Big Guy':'mohawk',
+  'Mick \u201cThe Rig\u201d Doyle':'roar'
+};
+function cardWrestler(opp, venue) {
+  const named = NAMED_FACE[opp];
+  if (named) return CARD_WRESTLERS.find(w => w.id === named);
+  const redgum = venue === 'bcw' || /redgum/i.test(opp || '');
+  const pool = CARD_WRESTLERS.filter(w => w.pool === (redgum ? 'bcw' : 'card'));
+  const key = (opp || 'card') + '|' + (venue || '') + '|' + (s.monthN || 0);
+  let h = 0;
+  for (const c of key) h = (h * 33 + c.charCodeAt(0)) >>> 0;
+  return pool[h % pool.length];
+}
+function currentCardFace() {
+  const it = s.q && s.q[s.qi];
+  if (!it) return null;
+  const bout = it.t === 'bout' ? it : it.bout;
+  if (bout && bout.opp) return cardWrestler(bout.opp, bout.venue);
+  if (it.who === 'opp' || it.nm) return cardWrestler(it.nm || '', it.ctx && it.ctx.venue);
+  return null;
+}
 function portraitPath(who, mood, look, handprint) {
   if (who === 'you' && handprint) return "assets/bushido/training/Bushido's post-practice bruised portrait.png";
   if (who === 'you') {
@@ -3883,6 +3931,10 @@ function portraitPath(who, mood, look, handprint) {
     const comic = look === 'wrestler' && mood === 'a' && s.q?.[s.qi]?.t === 'bout' && set.comic;
     const face = won && set.win ? 'win' : lost && set.lost ? 'lost' : comic ? 'comic' : walking ? 'stride' : mood;
     return 'assets/bushido/' + look + '/' + (set[face] || set[mood] || set.n);
+  }
+  if (who === 'opp' || who === 'heavy') {
+    const face = currentCardFace();
+    if (face) return 'assets/wrestlers/' + face.file;
   }
   const art = CAST_ART[who];
   return art ? 'assets/' + art.folder + '/' + (art[mood] || art.n) : null;
@@ -5680,6 +5732,14 @@ function matchCard(opp, title, line, tone = '', tag = false) {
   opponent.textContent = opp;
   details.textContent = line;
   names.append(player, vs, opponent);
+  const face = cardWrestler(opp, (s.q && s.q[s.qi] && (s.q[s.qi].venue || (s.q[s.qi].bout && s.q[s.qi].bout.venue))) || '');
+  if (face) {
+    const pic = document.createElement('img');
+    pic.className = 'match-face';
+    pic.alt = '';
+    pic.src = artworkURL('assets/wrestlers/' + face.file);
+    card.append(pic);
+  }
   card.append(kicker, names, details);
   return card;
 }
@@ -5957,6 +6017,7 @@ function renderShowCall(it){
   const canDrive = it.fare === 0 || s.mon >= it.fare;
   setLeft('d');
   setRight(opponentFace(b, opp), ['burned','bumped','overruled'].includes(it.history) ? 'a' : it.history === 'trusted' ? 'h' : 'n', opp, 'Tonight’s opponent');
+  setOppGlow(opp, it.venue);
   $('speaker').className = 'speaker';
   setDesk('card');
   $('speaker').textContent = canDrive ? 'Before the bell' : 'Getting to the show';
@@ -6274,6 +6335,13 @@ for (const [pose, art] of Object.entries(bushidoMatchArt)) {
 }
 $('oppGlow').addEventListener('load', () => { $('oppGlow').dataset.ready = 'true'; updateBoutCamera(); });
 $('oppGlow').setAttribute('href', artworkURL('assets/opponent/red.jpg'));
+function setOppGlow(opp, venue) {
+  const face = cardWrestler(opp, venue);
+  if (!face) return;
+  const glow = $('oppGlow');
+  const href = artworkURL('assets/wrestlers/' + face.file);
+  if (glow.getAttribute('href') !== href) { glow.dataset.ready = ''; glow.setAttribute('href', href); }
+}
 
 function updateBoutCamera() {
   const art = $('boutArt');
@@ -6384,6 +6452,7 @@ function renderBout(it, animate = false) {
   else setLeft(playerHit ? 'hurt' : b.wind <= 2 ? 'tired' : 'd');
   if (turn) setRight('johnny', 'a');
   else setRight(opponentFace(b, it.opp), opponentHit ? 'hurt' : 'a', it.opp, b.drill ? 'Practice partner' : 'Tonight’s opponent');
+  if (!b.drill) setOppGlow(it.opp, it.venue);
   const art = $('boutArt'), johnny = b.tag?.legal === 'johnny';
   const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
   const phases = b.format === 'sprint' || b.format === 'rumble' ? [0, 1, 3] : b.format === 'feature' && !b.skippedNearFall ? [0, 1, 2, 4, 3] : [0, 1, 2, 3];
