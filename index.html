@@ -78,13 +78,16 @@
   .vn:not(.in-bout) .scenecard { flex: 0 0 auto; }
   .vn:not(.in-bout) .scenecard.has-view { min-height: 0; height: auto; margin-bottom: 8px; }
   .vn:not(.in-bout) .dbox { display: flex; flex-direction: column; flex: 1 1 140px; max-height: none; min-height: 120px; margin-top: 0; overflow: hidden; padding: 14px 18px 14px; }
+  .vn[data-desk="week"] .dbox { flex: 0 1 auto; min-height: 0; }
+  .vn[data-desk="week"] .dialogue { min-height: 0; flex: 0 1 auto; }
   .vn:not(.in-bout) .speaker { position: static; display: inline-flex; align-self: flex-start; margin: 0 0 8px; max-width: calc(100% - 8px); }
   .vn:not(.in-bout) .dialogue { flex: 1 1 auto; min-height: 4.2em; max-height: none; overflow: auto; overflow-wrap: break-word; font-size: 20px; line-height: 1.45; padding-bottom: 4px; scrollbar-width: thin; scrollbar-color: #e7b088 transparent; }
   .vn:not(.in-bout) .bar { height: 16px; border: 2px solid #e7b08866; border-radius: 2px; }
   .vn:not(.in-bout) .bar-label .val { font-size: 22px; }
   .vn:not(.in-bout) .choices { flex: 0 0 auto; min-height: 0; overflow: visible; margin-top: 8px; gap: 6px; }
   .vn:not(.in-bout) .choice-btn { padding-top: 8px; padding-bottom: 8px; }
-  .loc-lockup { position: relative; z-index: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+  .loc-lockup { position: relative; z-index: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .loc, .place { overflow: visible; }
   .loc-logo { display: block; height: 76px; width: 76px; object-fit: cover; border-radius: 14px; flex: 0 0 auto; border: 1px solid rgba(255,236,210,.7); box-shadow: 0 10px 22px #000c, 0 0 0 3px rgba(0,0,0,.35); }
   .loc-logo[hidden], .loc[hidden] { display: none; }
   .loc-lockup .place { margin-top: 0; }
@@ -150,7 +153,10 @@
   button { background: linear-gradient(165deg, #9d4134, #69291f); color: #fff; border: 1px solid #c67357; padding: 12px 22px; border-radius: 8px; cursor: pointer;
     font-size: 15.5px; font-family: 'Barlow Condensed', sans-serif; letter-spacing: 1.5px; text-transform: uppercase; text-align: center;
     box-shadow: 0 8px 22px rgba(150,10,10,0.35), inset 0 1px 0 rgba(255,255,255,0.18); transition: transform 0.15s, box-shadow 0.15s, filter 0.15s; }
+  ::selection { background: #f0c9a0; color: #1a100c; }
   button:hover, button:focus-visible { transform: translateY(-2px); filter: brightness(1.15); box-shadow: 0 12px 28px rgba(255,40,40,0.4), inset 0 1px 0 rgba(255,255,255,0.25); outline: none; }
+  .act:hover, .act:focus-visible, .choice-btn:hover, .choice-btn:focus-visible { color: #fff6ea; }
+  .act:hover b, .act:focus-visible b, .act:hover span, .act:focus-visible span { color: inherit; }
   button:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
   button:focus-visible { outline: 2px solid #ffd1a7; outline-offset: 3px; }
   button:disabled { filter: grayscale(0.8) brightness(0.6); cursor: not-allowed; transform: none; box-shadow: none; }
@@ -479,7 +485,12 @@
   .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
   .act { text-align: left; text-transform: none; letter-spacing: 0; font-family: 'Atkinson Hyperlegible Next', system-ui, sans-serif; font-weight: 400; background: rgba(16,12,14,0.94); border: 1px solid rgba(255,255,255,0.16); box-shadow: none; padding: 12px 14px; border-radius: 10px; color: #e9e1dc; }
   .act b { display: block; font-family: 'Barlow Condensed', sans-serif; font-weight: 500; font-size: 16px; letter-spacing: 0.6px; color: #fff; margin-bottom: 3px; }
-  .act span { font-size: 14px; color: color-mix(in srgb, var(--act-rim, #ffd7a8) 65%, #fff); line-height: 1.4; }
+  .act { display: grid; grid-template-columns: 36px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; }
+  .act .ico { grid-row: 1 / span 2; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: #241810; border: 1px solid var(--act-rim, #e7b088); color: var(--act-rim, #ffe0b8); }
+  .act .ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .act b { grid-column: 2; margin: 0; }
+  .act span { grid-column: 2; font-size: 13.5px; color: #f3e2d2; line-height: 1.35; }
+  .act::selection, .act *::selection { background: #f0c9a0; color: #1a100c; }
   .act.guilt { border-color: #e07050; background: linear-gradient(165deg, #4a221c, #1a1012); }
   .act.guilt b { color: #ffb089; }
   .act.home { border-color: #e0b060; background: linear-gradient(165deg, #3a2c18, #16110e); }
@@ -4486,12 +4497,24 @@ const T = {
   board1:   'Your first proper month of bookings. Your phone has never been this popular. You can’t take them all.',
 };
 const ACTS = [
-  { k:'work',  t:'Clock in at work',            d:'The wage covers rent and the week. What’s left is yours.' },
-  { k:'gym',   t:'Do the full bump session',   d:'Get a rehearsed exchange and be seen by the regulars. Costs $10 and adds wear.' },
-  { k:'light', t:'Work on timing only',        d:'Improve trust for the next match without taking the extra falls.' },
-  { k:'rest',  t:'Rest up',                     d:'Recover and take some of the strain out of the first rough spot.' },
-  { k:'promo', t:'Film a promo in the garage',  d:'Build Crowd Appeal and give the next crowd a reason to listen.' },
+  { k:'work',  t:'Clock in',     d:'Pays the week. What’s left is yours.' },
+  { k:'gym',   t:'Full bumps',   d:'$10. Gets you seen. Costs the body.' },
+  { k:'light', t:'Timing only',  d:'Sharpen the next match. Less wear.' },
+  { k:'rest',  t:'Rest up',      d:'Take the strain out before Saturday.' },
+  { k:'promo', t:'Film a promo', d:'Give the next crowd a reason to care.' },
 ];
+const ACT_ICON = {
+  work:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>',
+  gym:'<svg viewBox="0 0 24 24"><path d="M4 10v4M7 8v8M17 8v8M20 10v4M7 12h10"/></svg>',
+  light:'<svg viewBox="0 0 24 24"><path d="M5 16c2-4 4-6 7-6s5 2 7 6"/><path d="M12 6v2M8 8l1 1M16 8l-1 1"/></svg>',
+  rest:'<svg viewBox="0 0 24 24"><path d="M4 16h16M6 16v-3a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3M8 10V8"/></svg>',
+  promo:'<svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="12" rx="4"/><path d="M8 12H6a3 3 0 0 0 0 6h1M12 18v3"/></svg>',
+  lawn:'<svg viewBox="0 0 24 24"><path d="M4 16h10l2-4h4M6 16v3M12 16v3M5 12c2-3 4-3 6 0"/></svg>',
+  repay:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5c.6-1 4-1 4.5 1s-1 2-2.5 2-3 .5-2.5 1.5 4 .5 4.5 0"/></svg>',
+  favour:'<svg viewBox="0 0 24 24"><path d="M8 13l-2 2a3 3 0 0 0 4 4l6-6a3 3 0 0 0-4-4l-1 1"/><path d="M16 11l2-2a3 3 0 0 0-4-4l-6 6a3 3 0 0 0 4 4l1-1"/></svg>',
+  collect:'<svg viewBox="0 0 24 24"><path d="M4 8l8 5 8-5M4 8v8h16V8"/></svg>',
+  errand:'<svg viewBox="0 0 24 24"><path d="M5 16h14M7 16l1-5h8l1 5M9 11V8h6v3"/></svg>'
+};
 const GAPNAME = { work:'Day job', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
 
 /* ---------- Beat builders ---------- */
@@ -4766,7 +4789,7 @@ function fuelCrowd(fare) {
     else if (!hasCoaching(s) && !s.f.calledTonight) no = 'You never paid for a block, and you didn’t help pack the boards. He doesn’t keep an account.';
     else if (s.f.trainingWork && !s.f.trainingSix) no = 'You took the shift instead of his session. He tells you to take the shift again.';
     else if (big) no = 'He can cover a local tank. Not a long drive.';
-    push('tnt', 'Crimson Star', no, 'You take the unpaid falls on Sunday.');
+    push('tnt', 'Crimson Star', no, 'Sunday you take the falls and you don’t get paid for them.');
   }
   if (storyPast('Show Day')) {
     let no = '';
@@ -5097,7 +5120,7 @@ function askForFuel(o) {
     const borrow = document.createElement('button');
     borrow.type = 'button';
     borrow.className = 'choice-btn';
-    borrow.textContent = person.name + ' will cover it. You owe $' + owe + ', and a favour.';
+    borrow.textContent = 'Borrow $' + owe + ' from ' + person.name;
     borrow.onclick = () => {
       if (s.mo.picked.length >= SLOTS) { msg.textContent = 'Three dates is the limit. Drop one first.'; return; }
       const clash = s.mo.picked.find(pid => s.mo.offers.find(x => x.id === pid).w === o.w);
@@ -5113,7 +5136,7 @@ function askForFuel(o) {
       updateBoardUI(); save();
     };
     msg.append(borrow);
-    say(person.favour, false);
+    say('You pay the $' + owe + ' back. You also owe a favour: ' + person.favour, false);
   });
   if (!people.some(person => person.yes)) say('No one’s covering this. Work the week.', true);
   msg.append(pass);
@@ -5163,7 +5186,7 @@ function lockMonth(){
       { ctx:{ loc:o.name, place:'Your spot, given away', bg:'home' } }));
   }
   if (mo.offers.some(o => o.loan) && s.f.loanWho) {
-    q.push(L(s.f.loanWho, 'I’ll cover the fuel. You owe me $' + s.f.loanOwe + '. ' + s.f.loanFavour + ' Don’t leave it sitting.', 'd',
+    q.push(L(s.f.loanWho, 'I’ll cover the fuel. You owe me $' + s.f.loanOwe + '. The favour is separate: ' + s.f.loanFavour, 'd',
       { ctx:{ loc:'A favour', place:'Before the month starts', bg:'home' } }));
   }
   if (released) {
@@ -5417,13 +5440,13 @@ function renderGap(it){
     };
   const creditor = Object.keys(s.owed).find(v => payBalance(v));
   const acts = s.f.mustWork ? [ACTS[0]] : creditor ? [...ACTS, { k:'collect', t:'Chase an unpaid envelope',
-    d:creditorLabel(creditor) + ' · $' + payBalance(creditor) + ' outstanding' }] : [...ACTS];
-  if (!s.f.mustWork && curStage() >= 4 && !s.circuit && !s.mo.cal.some(c => c.gap === 'lawn')) acts.push({ k:'lawn', t:'Mow the Redgum lawn',
-    d:'No pay. Tara won’t start the session until the grass is done. You’ll be home after both kids are in bed.' });
-  if (!s.f.mustWork && s.f.loanOwe && s.mon >= s.f.loanOwe) acts.push({ k:'repay', t:'Pay ' + s.f.loanName + ' the $' + s.f.loanOwe,
-    d:'The debt ends tonight. A favour, if he still wants one, is separate.' });
-  if (!s.f.mustWork && s.f.loanFavour) acts.push({ k:'favour', t:'Do what ' + (s.f.loanName || 'he') + ' asked',
-    d:s.f.loanFavour + (s.f.loanOwe ? ' You still owe $' + s.f.loanOwe + '.' : '') });
+    d:'$' + payBalance(creditor) + ' still owed.' }] : [...ACTS];
+  if (!s.f.mustWork && curStage() >= 4 && !s.circuit && !s.mo.cal.some(c => c.gap === 'lawn')) acts.push({ k:'lawn', t:'Mow the lawn',
+    d:'No pay. Tara won’t start until it’s done.' });
+  if (!s.f.mustWork && s.f.loanOwe && s.mon >= s.f.loanOwe) acts.push({ k:'repay', t:'Pay back $' + s.f.loanOwe,
+    d:'Clears the money. The favour is separate.' });
+  if (!s.f.mustWork && s.f.loanFavour) acts.push({ k:'favour', t:'Do the favour',
+    d:(s.f.loanFavour || 'Do what was asked.') + (s.f.loanOwe ? ' You still owe $' + s.f.loanOwe + '.' : '') });
   const ask = weekAsk(it.w);
   const home = ask && ask.kind === 'home';
   if (ask && !s.f.mustWork) acts.unshift(home
@@ -5431,8 +5454,10 @@ function renderGap(it){
     : { k:'errand', t:'Do it. There’s no pay.', d:ask.name + ' will remember you turned up. The gym will not.' });
   acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (a.k === 'errand' ? (home ? ' home' : ' guilt') : ''); b.dataset.k = a.k;
     const gymShort = a.k === 'gym' && s.mon < 10;
-    b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = a.t;
-    b.querySelector('span').textContent = gymShort ? 'The session is $10. You don’t have it. A shift comes first.' : (details[a.k] || a.d);
+    b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span>';
+    b.querySelector('.ico').innerHTML = ACT_ICON[a.k] || ACT_ICON.work;
+    b.querySelector('b').textContent = a.t;
+    b.querySelector('span').textContent = gymShort ? '$10. You don’t have it.' : (details[a.k] || a.d);
     b.disabled = gymShort;
     b.onclick = () => { if (!gymShort) doGap(it, a.k, creditor); }; grid.appendChild(b); });
   box.append(lab, grid);

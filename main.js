@@ -57,8 +57,8 @@ function createWindow() {
   win.on('enter-full-screen', notifyFullscreen);
   win.on('leave-full-screen', notifyFullscreen);
   win.once('ready-to-show', () => {
-    if (saved.maximized === true) win.maximize();
-    if (saved.fullscreen === true) win.setFullScreen(true);
+    if (saved.fullscreen !== false) win.setFullScreen(true);
+    else if (saved.maximized === true) win.maximize();
     win.show();
   });
   win.on('close', () => {
