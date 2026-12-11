@@ -438,7 +438,10 @@
   .booking-board .choices { gap: 8px; margin-top: 10px; }
   .booking-board .dbox { min-height: 0; padding-top: 23px; padding-bottom: 12px; }
   .booking-board .dialogue { min-height: 0; font-size: 16px; line-height: 1.45; }
-  .boardmsg { min-height: 20px; font-size: 13px; color: #ffb3a8; }
+  .boardmsg { min-height: 0; font-size: 16px; color: #fff1df; display: grid; gap: 8px; }
+  .boardmsg:empty { display: none; }
+  .boardmsg p { margin: 0; line-height: 1.35; }
+  .boardmsg .choice-btn { min-height: 58px; }
   .shake { animation: shake 0.35s; } @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 
   /* ---------- Gap activities ---------- */
@@ -2157,7 +2160,7 @@ const CAR_PARK = { loc:'The Car Park', place:'Wattleford · Saturday night', bg:
 const FLYER_HANDOUT = { loc:'Wattleford Shopping Centre', place:'Outside the supermarket · Saturday afternoon', bg:'street' };
 const TRAINING_CALL = { loc:'The Training Call', place:'Home · Wednesday evening', bg:'home' };
 const KITCHEN_TABLE = { loc:'The Kitchen Table', place:'Home · After the show', bg:'home' };
-var COURSE_FEE = 1500, BLOCK_FEE = 400, TRIAL_FEE = 60, WEEK_PETROL = 24, SHIFT_WEEK_PAY = 80, SIDE_JOB_PAY = 200, MONTH_PAY = 800;
+var COURSE_FEE = 1500, BLOCK_FEE = 400, TRIAL_FEE = 60, WEEK_PETROL = 24, SHIFT_WEEK_PAY = 35, SIDE_JOB_PAY = 60, MONTH_PAY = 140;
 const story = [
   /* ---------------- 1. THE FLIER ---------------- */
   { stage:0, loc:'Wattleford', place:'The western suburbs · Thursday lunch break', bg:'lunchStreet', steps:[
@@ -4213,7 +4216,7 @@ const T = {
   board1:   'Your first proper month of bookings. Your phone has never been this popular. You can’t take them all.',
 };
 const ACTS = [
-  { k:'work',  t:'Clock in at work',            d:'Earn wages for training, fuel and gear.' },
+  { k:'work',  t:'Clock in at work',            d:'The wage covers rent and the week. What’s left is yours.' },
   { k:'gym',   t:'Do the full bump session',   d:'Get a rehearsed exchange and be seen by the regulars. Costs $10 and adds wear.' },
   { k:'light', t:'Work on timing only',        d:'Improve trust for the next match without taking the extra falls.' },
   { k:'rest',  t:'Rest up',                     d:'Recover and take some of the strain out of the first rough spot.' },
@@ -4362,7 +4365,7 @@ function promoterPay(v, vague, approach, terms = {}) {
 }
 
 /* ---------- Monthly booking board ---------- */
-const STANDBY_SHIFT_PAY = 55;
+const STANDBY_SHIFT_PAY = 22;
 const CIRCUIT_STANDBY_TEXT = `Bring gear and help with the ring. You’ll only wrestle if a spot opens. You’d give up a $${STANDBY_SHIFT_PAY} Saturday shift.`;
 const CIRCUIT_TRAINEES = {
   'Nate Vale':{venue:'backyard', ask:'Stay with Nate and help him set the ring down safely',
@@ -4418,6 +4421,13 @@ const SHOW_BRIEFS = {
   local:'Get the crowd behind their wrestler', camera:'Give the camera its shot'
 };
 function returnPurse(v) { return v === 'widebay' ? 50 : v === 'av' ? 40 : 0; }
+function dueFare(o) { return o.loan ? 0 : offerFare(o); }
+function loanPrice(fare) { return fare + Math.max(8, Math.ceil(fare / 2)); }
+function fuelLender() {
+  if (s.f.loanBurned) return null;
+  if (s.f.tnt) return { who:'tnt', name:'Crimson Star', favour:'You take the unpaid falls in his next class.' };
+  return { who:'johnny', name:'Robby', favour:'Next time you share a locker room, his hand goes up.' };
+}
 function offerPayNote(v, held) {
   if (v === 'widebay') return '$50 quoted';
   if (v === 'av') return held ? '$40 quoted' : '$30–50 quoted';
@@ -4606,45 +4616,109 @@ function updateBoardUI(){
   const picked = mo.offers.filter(o => mo.picked.includes(o.id));
   const pickedWeeks = picked.map(o => o.w);
   const cash = Math.max(0, s.mon);
-  const total = picked.reduce((sum, offer) => sum + offerFare(offer), 0);
+  const total = picked.reduce((sum, offer) => sum + dueFare(offer), 0);
   document.querySelectorAll('#offers .offer').forEach(b => {
     const o = mo.offers.find(x => x.id === b.dataset.id), sel = mo.picked.includes(o.id), clash = !sel && pickedWeeks.includes(o.w);
     const fare = offerFare(o);
-    const held = picked.filter(x => x.id !== o.id).reduce((sum, offer) => sum + offerFare(offer), 0);
-    const broke = !sel && cash < held + fare;
+    const held = picked.filter(x => x.id !== o.id).reduce((sum, offer) => sum + dueFare(offer), 0);
+    const broke = !sel && !o.passed && cash < held + fare;
     b.hidden = false;
-    b.disabled = broke;
-    b.classList.toggle('sel', sel); b.classList.toggle('clash', clash); b.classList.toggle('broke', broke);
+    b.disabled = !!o.passed;
+    b.classList.toggle('sel', sel); b.classList.toggle('clash', clash); b.classList.toggle('broke', broke || !!o.passed);
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
     const status = sel ? 'On your card' : clash ? 'Tap to swap this weekend' : o.held ? 'Held for you' : o.rematch ? REMATCH_PLANS[o.rematch.plan].title : o.clipCard ? 'Featured return' : o.reply ? 'Return offer' : SHOW_BRIEFS[SHOW_CARDS[o.v].production];
     const balance = payBalance(o.v);
-    b.querySelector('.st').textContent = broke ? 'Short $' + (held + fare - cash) + '. A shift pays it. You miss this date.' :
+    b.querySelector('.st').textContent = o.passed ? 'Gone. They put someone else on the poster.' :
+      o.loan ? 'Borrowed. You owe ' + s.f.loanName + ' $' + s.f.loanOwe + '.' :
+      broke ? 'You can’t pay the $' + fare + '. Tap it or the date goes to someone who can.' :
       o.standby ? (sel ? 'On your card · ' : '') + 'Standby · you give up the Saturday shift' :
       o.traineeLead ? (sel ? 'On your card · ' : '') + 'Late opening · no pay promised' :
       status + ' · ' + offerPayNote(o.v, o.held) + (balance ? ' · $' + balance + ' still owed' : '');
+    if (o.loan) b.querySelector('.fare').textContent = 'Owed';
   });
   $('boardCash').textContent = fmt('mon', cash);
-  $('boardPlanNote').textContent = picked.length
+  $('boardPlanNote').textContent = s.f.loanOwe
+    ? 'You owe ' + s.f.loanName + ' $' + s.f.loanOwe + '. Leave it and the price goes up.'
+    : picked.length
     ? total + ' in fuel comes out before you leave. ' + Math.max(0, cash - total) + ' stays in your pocket.'
-    : 'Fuel is due before you leave. If you can’t cover a date, work the weekend and let it go.';
+    : 'The day job pays the rent. This cash is what’s left. A show you can’t fuel goes to someone else.';
   const lb = $('lockBtn'); if (lb) lb.textContent = mo.picked.length ? 'Book ' + mo.picked.length + (mo.picked.length === 1 ? ' date' : ' dates') : 'Take no bookings';
   renderCal();
+}
+function askForFuel(o) {
+  const fare = offerFare(o), lender = s.f.loanOwe ? null : fuelLender();
+  const msg = $('boardMsg');
+  msg.replaceChildren();
+  const lead = document.createElement('p');
+  lead.textContent = 'You don’t have $' + fare + ' for ' + o.name + '. Leave it and they put someone else on the poster.';
+  msg.append(lead);
+  const pass = document.createElement('button');
+  pass.type = 'button';
+  pass.className = 'choice-btn';
+  pass.textContent = 'Let the date go';
+  pass.onclick = () => {
+    o.passed = true;
+    s.rel[o.v] = Math.max(-4, (s.rel[o.v] || 0) - 1);
+    s.f.missedDates = (s.f.missedDates || 0) + 1;
+    msg.textContent = o.name + ' is gone. You’ll see someone else’s name where yours was going.';
+    updateBoardUI(); save();
+  };
+  msg.append(pass);
+  if (lender) {
+    const owe = loanPrice(fare);
+    const borrow = document.createElement('button');
+    borrow.type = 'button';
+    borrow.className = 'choice-btn';
+    borrow.textContent = 'Borrow it from ' + lender.name + '. You owe $' + owe + ', and a favour.';
+    borrow.onclick = () => {
+      if (s.mo.picked.length >= SLOTS) { msg.textContent = 'Three dates is the limit. Drop one first.'; return; }
+      const clash = s.mo.picked.find(pid => s.mo.offers.find(x => x.id === pid).w === o.w);
+      if (clash) s.mo.picked.splice(s.mo.picked.indexOf(clash), 1);
+      o.loan = true;
+      s.f.loanWho = lender.who;
+      s.f.loanName = lender.name;
+      s.f.loanOwe = owe;
+      s.f.loanFavour = lender.favour;
+      s.f.loanMonth = s.monthN;
+      s.mo.picked.push(o.id);
+      msg.textContent = lender.name + ' pays the servo. You owe $' + owe + '. ' + lender.favour;
+      updateBoardUI(); save();
+    };
+    msg.append(borrow);
+  } else if (s.f.loanOwe) {
+    const note = document.createElement('p');
+    note.textContent = 'You already owe ' + s.f.loanName + ' $' + s.f.loanOwe + '. Nobody else is covering you.';
+    msg.append(note);
+  } else {
+    const note = document.createElement('p');
+    note.textContent = 'The last person you borrowed from has told people not to bother. This date is gone unless you earn it.';
+    msg.append(note);
+  }
 }
 function toggleOffer(id){
   if (s.mode !== 'board' || busy) return;
   const mo = s.mo, o = mo.offers.find(x => x.id === id); if (!o) return;
   const msg = $('boardMsg'); msg.textContent = '';
   const i = mo.picked.indexOf(id);
-  if (i >= 0) mo.picked.splice(i, 1);
+  if (i >= 0) {
+    mo.picked.splice(i, 1);
+    if (o.loan) {
+      o.loan = false;
+      s.f.loanOwe = 0;
+      s.f.loanFavour = '';
+      msg.textContent = (s.f.loanName || 'They') + ' takes the fuel money back. You’re not doing the show.';
+    }
+  }
   else {
     const clash = mo.picked.find(pid => mo.offers.find(x => x.id === pid).w === o.w);
+    if (o.passed) return;
     if (clash) { mo.picked.splice(mo.picked.indexOf(clash), 1); msg.textContent = 'Swapped. One show a weekend.'; }
     else if (mo.picked.length >= SLOTS) {
       msg.textContent = 'Three dates is the limit. Drop one first.';
       const b = document.querySelector(`#offers .offer[data-id="${id}"]`); if (b) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
       return;
-    } else if (s.mon < mo.picked.reduce((sum, pid) => sum + offerFare(mo.offers.find(x => x.id === pid)), 0) + offerFare(o)) {
-      msg.textContent = 'That date costs $' + offerFare(o) + ' before you leave. You don’t have it. Work a weekend.';
+    } else if (s.mon < mo.picked.reduce((sum, pid) => sum + dueFare(mo.offers.find(x => x.id === pid)), 0) + dueFare(o)) {
+      askForFuel(o);
       return;
     }
     mo.picked.push(id);
@@ -4661,6 +4735,14 @@ function lockMonth(){
   s.log.push({ stage:curStage(), loc:'Month ' + NUMW[(mo.n - 1) % 12], t:mo.picked.length ? 'Booked: ' + mo.picked.map(id => mo.offers.find(x => x.id === id).name).join('; ') : 'Took no bookings' });
   s.mode = 'month';
   const q = [];
+  for (const o of mo.offers.filter(x => x.passed)) {
+    q.push(L('narr', 'You don’t make ' + o.name + '. The booker puts someone else in the spot. The poster goes up without you.', 's',
+      { ctx:{ loc:o.name, place:'Your spot, given away', bg:'home' } }));
+  }
+  if (mo.offers.some(o => o.loan) && s.f.loanWho) {
+    q.push(L(s.f.loanWho, 'I’ll cover the fuel. You owe me $' + s.f.loanOwe + '. ' + s.f.loanFavour + ' Don’t leave it sitting.', 'd',
+      { ctx:{ loc:'A favour', place:'Before the month starts', bg:'home' } }));
+  }
   if (released) {
     s.rel[released.v] = Math.max(-4, (s.rel[released.v] || 0) - 1);
     q.push(L('narr', 'The booker fills the date they held for you. “I can’t keep a slot open next time unless you’re sure.”', 'n',
@@ -4811,7 +4893,11 @@ function renderGap(it){
     };
   const creditor = Object.keys(s.owed).find(v => payBalance(v));
   const acts = s.f.mustWork ? [ACTS[0]] : creditor ? [...ACTS, { k:'collect', t:'Chase an unpaid envelope',
-    d:creditorLabel(creditor) + ' · $' + payBalance(creditor) + ' outstanding' }] : ACTS;
+    d:creditorLabel(creditor) + ' · $' + payBalance(creditor) + ' outstanding' }] : [...ACTS];
+  if (!s.f.mustWork && s.f.loanOwe && s.mon >= s.f.loanOwe) acts.push({ k:'repay', t:'Pay ' + s.f.loanName + ' the $' + s.f.loanOwe,
+    d:'The debt ends tonight. A favour, if he still wants one, is separate.' });
+  if (!s.f.mustWork && s.f.loanFavour) acts.push({ k:'favour', t:'Do what ' + (s.f.loanName || 'he') + ' asked',
+    d:s.f.loanFavour + (s.f.loanOwe ? ' You still owe $' + s.f.loanOwe + '.' : '') });
   acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act'; b.dataset.k = a.k;
     const gymShort = a.k === 'gym' && s.mon < 10;
     b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = a.t;
@@ -4831,6 +4917,20 @@ function doGap(it, k, creditor){
   stopTyping();
   if (k === 'collect') {
     s.q[s.qi] = { t:'collect', v:creditor, w:it.w, ctx:weekCtx(it.w, 'An unpaid envelope', 'home') };
+    return renderQ();
+  }
+  if (k === 'repay' || k === 'favour') {
+    const name = s.f.loanName || 'He', who = s.f.loanWho || 'johnny';
+    const owe = s.f.loanOwe;
+    if (k === 'repay') s.f.loanOwe = 0;
+    else s.f.loanFavour = '';
+    const square = !s.f.loanOwe && !s.f.loanFavour;
+    s.q.splice(s.qi, 1, R({ speaker:name, who, head:k === 'repay' ? 'Debt paid' : 'The favour',
+      txt:k === 'repay'
+        ? 'You hand ' + name + ' $' + owe + '. ' + (s.f.loanFavour ? 'He takes it. “The other thing still stands.”' : 'He says you’re square.')
+        : 'You do what ' + name + ' asked. It costs you the night. ' + (s.f.loanOwe ? 'You still owe $' + s.f.loanOwe + '.' : 'The money’s already settled.'),
+      e:k === 'repay' ? { mon:-owe, rp:square ? 1 : 0 } : { bod:-2, rp:1 },
+      mood:square ? 'n' : 'tired', w:it.w, ctx:weekCtx(it.w, 'Settling up', 'home') }));
     return renderQ();
   }
   busy = true;
@@ -4913,8 +5013,8 @@ function recordImpact(impact) {
 }
 function genGap(k, w){
   if (k === 'work') {
-    const amt = 5 * ri(10, 14);   // $50–70
-    const B = [R({ kind:'wage', speaker:'Day Job', head:'Clocked in', txt:pick('shift', T.shift), e:{ mon:amt, bod:-1 }, amt, mood:'tired', w, ctx:weekCtx(w, 'The Day Job', 'street') })];
+    const amt = 4 * ri(4, 6);
+    const B = [R({ kind:'wage', speaker:'Day Job', head:'What’s left this week', txt:pick('shift', T.shift) + ' Rent, food and the car come out of the pay first. $' + amt + ' is what’s left.', e:{ mon:amt, bod:-1 }, amt, mood:'tired', w, ctx:weekCtx(w, 'The Day Job', 'street') })];
     if (w < 3 && !s.mo.cal[w + 1].gap) B.push({ t:'ot', w, ctx:weekCtx(w, 'The Day Job', 'street') });
     return B;
   }
@@ -4948,8 +5048,8 @@ function doOT(it, k){
   busy = true; stopTyping();
   if (k === 'stay') {
     s.mo.cal[it.w + 1].gap = 'ot';
-    const amt = 5 * ri(6, 9);   // $30–45
-    s.q.splice(s.qi, 1, R({ kind:'ot', speaker:'Overtime', head:'Stayed back', txt:pick('otT', T.otTxt), e:{ mon:amt, bod:-2 }, amt, mood:'tired', w:it.w, ctx:it.ctx }));
+    const amt = 4 * ri(2, 3);
+    s.q.splice(s.qi, 1, R({ kind:'ot', speaker:'Overtime', head:'What’s left of the overtime', txt:pick('otT', T.otTxt) + ' The extra hours mostly cover themselves. $' + amt + ' is left.', e:{ mon:amt, bod:-2 }, amt, mood:'tired', w:it.w, ctx:it.ctx }));
   } else s.q.splice(s.qi, 1, L('you', pick('home', T.home), 'tired', { w:it.w, ctx:it.ctx }));
   busy = false; renderQ();
 }
@@ -5056,7 +5156,7 @@ function genShow(w){
     if (prep.rested) bout.b.wind = boutLimit(bout.b.wind + 1, 6);
     if (prep.promo) bout.b.heat++;
   }
-  const call = { t:'call', w, ctx, bout, history, fare:offerFare(o) };
+  const call = { t:'call', w, ctx, bout, history, fare:dueFare(o) };
   if (!o.traineeLead) return [call];
   return [L('opp', 'I told them you could take the opener if you can get here. They want you to give the regular the fall, so catch him before doors.', 'n',
     {nm:o.traineeLead, role:'Passed you the opening', ctx:{...ctx, bg:'home'}, w}), call];
@@ -5097,8 +5197,8 @@ function renderCircuitStandby(it){
           {t:'circuit-crew', w:it.w, ctx}];
       } else if (key === 'shift') {
         cell.missed = cell.keptShift = true;
-        next = [R({...base, kind:'wage', speaker:'Day Job', head:'Worked Saturday', amt:STANDBY_SHIFT_PAY, e:{mon:STANDBY_SHIFT_PAY},
-          txt:'You tell Redgum you’re working before they load the trailer. Your name was never on the card. You get the shift and keep the petrol money.'})];
+        next = [R({...base, kind:'wage', speaker:'Day Job', head:'What’s left of Saturday', amt:STANDBY_SHIFT_PAY, e:{mon:STANDBY_SHIFT_PAY},
+          txt:'You tell Redgum you’re working. The Saturday shift covers the week’s costs and leaves $' + STANDBY_SHIFT_PAY + '. Your name was never on the card.'})];
       } else {
         cell.crewOnly = true;
         const trainee = CIRCUIT_TRAINEES[key];
@@ -6218,14 +6318,14 @@ function courseButtons(it){
         e:{ mon:pay, bod:body }, amt:pay, mood:'tired', ctx:{ loc:'The Day Job', place:'Before the block is paid', bg:'street' } }),
       back(patch));
   } });
-  if (it.shifts < 4) out.push(wageThen('Work an extra week of shifts.', SHIFT_WEEK_PAY, -2,
-    pick('shift', T.shift) + ' Crimson Star pairs the people who have already paid. Your name stays off that list until the money is in his hand.',
+  if (it.shifts < 4) out.push(wageThen('Work an extra week of shifts. $' + SHIFT_WEEK_PAY + ' left after the week’s costs.', SHIFT_WEEK_PAY, -2,
+    pick('shift', T.shift) + ' The wage pays the rent first. $' + SHIFT_WEEK_PAY + ' is what’s left, and Crimson Star has already paired the people who paid.',
     { shifts:it.shifts + 1 }));
-  if (!it.side) out.push(wageThen('Take the weekend cash job.', SIDE_JOB_PAY, -3,
-    'Saturday and Sunday go on a trailer and a loading dock. $' + SIDE_JOB_PAY + ' cash. The open mat runs without you, and the people who paid keep their pairs.',
+  if (!it.side) out.push(wageThen('Take the weekend cash job. $' + SIDE_JOB_PAY + ' left after food and petrol.', SIDE_JOB_PAY, -3,
+    'Saturday and Sunday go on a trailer and a loading dock. After food and petrol there’s $' + SIDE_JOB_PAY + '. The open mat runs without you.',
     { side:true }));
-  if (it.block === 1 && !it.didMonth) out.push(wageThen('Work a month of nights. The pairs won’t wait.', MONTH_PAY, -8,
-    'Night fill for a month. $' + MONTH_PAY + ', and the coached group has been meeting the whole time. You can feel it in the mornings before the day job starts.',
+  if (it.block === 1 && !it.didMonth) out.push(wageThen('Work a month of nights. $' + MONTH_PAY + ' left after living. The pairs won’t wait.', MONTH_PAY, -8,
+    'Night fill for a month. Rent, food and the car take the rest of it. $' + MONTH_PAY + ' is what’s left, and the coached group has been meeting the whole time.',
     { didMonth:true }));
   if (it.block === 1 && !s.f.triedOneOnOne && s.mon >= TRIAL_FEE) out.push({
     label:'Pay $' + TRIAL_FEE + ' for the one-on-one trial.',
@@ -6324,6 +6424,25 @@ function genMonthEnd(){
   if (pay < due) {
     s.f.mustWork = true;
     txt += ` You can cover $${pay} of $${due}. The rest doesn’t become a debt. The next free week is a shift, not the gym.`;
+  }
+  if (s.f.loanOwe && !s.f.loanBurned) {
+    const age = s.monthN - (s.f.loanMonth || s.monthN);
+    const name = s.f.loanName || 'They';
+    if (age >= 1) {
+      s.f.loanOwe += 8;
+      txt += ' ' + name + ' adds $8. The money has been out too long. You owe $' + s.f.loanOwe + '.';
+    }
+    if (age >= 2 && s.f.loanFavour) {
+      s.f.loanFavour = '';
+      e.rp = -3;
+      txt += ' ' + name + ' tells the locker room you take money and go quiet. The favour is gone. The debt isn’t.';
+    }
+    if (age >= 3) {
+      e.rp = (e.rp || 0) - 4;
+      txt += ' ' + name + ' writes off the $' + s.f.loanOwe + ' and tells two bookers you’re a risk. That loan won’t come again.';
+      s.f.loanOwe = 0;
+      s.f.loanBurned = true;
+    }
   }
   if (!shows) { e.ca = -2; txt += ' ' + pick('idle', T.idle); if (!hadIncome && pay === due) txt += ' ' + T.broke; }
   const payment = Math.max(0, Math.min(s.tuition, 150, s.mon + e.mon - 40));
@@ -6569,6 +6688,7 @@ function validState(x){
       || (i.t === 'call' && !!x.mo && i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && i.bout
         && validBout(i.bout) && Object.hasOwn(SHOW_CARDS, i.bout.venue) && (i.bout.b.format === 'tag' || Object.hasOwn(OPP_CALLERS, i.bout.opp))
         && (i.fare === offerFare({ v:i.bout.venue, reply:i.bout.reply })
+          || (i.fare === 0 && x.mo.offers.some(o => o.id === x.mo.cal[i.w].show && o.loan))
           || (i.bout.venue === 'widebay' && [28, 72].includes(i.fare))
           || (i.bout.venue === 'tntInter' && i.fare === 65)
           || (i.bout.venue === 'av' && i.fare === 14)
