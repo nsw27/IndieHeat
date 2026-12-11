@@ -1,6 +1,7 @@
 """Bundle the career and portrait artwork into one offline HTML file."""
 
 import argparse
+import re
 import base64
 import io
 import json
@@ -39,12 +40,12 @@ def build(output):
     portraits = json.dumps(portrait_data(), ensure_ascii=False).replace("<", r"\u003c")
     for filename in ("bout.js", "backstage.js"):
         script = (ROOT / filename).read_text(encoding="utf-8")
-        script_tag = f'<script src="{filename}"></script>'
-        if html.count(script_tag) != 1 or "</script" in script.lower():
+        match = re.search(rf'<script src="{re.escape(filename)}(?:\?[^"]*)?"></script>', html)
+        if not match or html.count(match.group(0)) != 1 or "</script" in script.lower():
             raise ValueError(f"Cannot inline {filename} in index.html")
         if filename == "bout.js":
             script = f"const OFFLINE_ART = {portraits};\n{script}"
-        html = html.replace(script_tag, f"<script>\n{script}\n</script>")
+        html = html.replace(match.group(0), f"<script>\n{script}\n</script>", 1)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(html, encoding="utf-8")
 
