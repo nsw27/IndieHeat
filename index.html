@@ -4696,6 +4696,12 @@ function renderBoard(){
       : 'You went to the promoter. One promoter heard, and took a date back.';
     box.append(heat);
   }
+  if (wayLine()) {
+    const way = document.createElement('p');
+    way.className = 'status-note' + (s.f.way === 'hand' || !s.f.way ? ' belt' : ' heat');
+    way.textContent = wayLine();
+    box.append(way);
+  }
   if (mo.notices?.length) {
     const notices = document.createElement('ul');
     notices.className = 'booking-notices';
@@ -5383,6 +5389,19 @@ function matchPrepFor(cal, week) {
   return { drilled:activities.has('gym'), timing:activities.has('light'), rested:activities.has('rest'), promo:activities.has('promo') };
 }
 
+function hasPull() { return s.ow >= 4; }
+function markWay(kind) {
+  const key = kind === 'political' ? 'wayOffice' : kind === 'shooter' ? 'wayShoot' : 'wayHand';
+  s.f[key] = (s.f[key] || 0) + 1;
+  const hand = s.f.wayHand || 0, office = s.f.wayOffice || 0, shoot = s.f.wayShoot || 0;
+  s.f.way = shoot > hand && shoot > office ? 'shooter' : office > hand && office > shoot ? 'political' : hand > 0 ? 'hand' : '';
+}
+function wayLine() {
+  if (s.f.way === 'shooter') return 'You’ve started throwing them for real. The room gets careful. The easy nights stop calling.';
+  if (s.f.way === 'political') return 'You’ve started going to the promoter. It only lands once you have pull. The handshake guys remember either way.';
+  if ((s.f.wayHand || 0) > 0) return 'The room is toxic. You still do the job. The other way is there when you want it.';
+  return '';
+}
 function lockerPolitics(o, w, format, finish) {
   if (o.rumble || format === 'rumble' || format === 'tag' || format === 'timed' || o.rematch || o.traineeLead || o.standby || o.circuitCard) return null;
   if (s.monthN < 2 && !s.f.belt) return null;
@@ -5397,45 +5416,55 @@ function settlePolitics(bout, approach) {
   const rel = n => { s.rel[v] = Math.max(-4, (s.rel[v] || 0) + n); };
   const burn = () => { if (Object.hasOwn(OPP_CALLERS, opp)) s.peers[opp] = 'burned'; };
   if (approach === 'do-finish') {
-    b.trust = 3; b.finish = 'loss'; rel(1);
-    return { head:'His finish', txt:opp + ' looks pleased with himself. The promoter nods like this was always the plan. You still have a place on the next card.', e:{ rp:1 } };
+    b.trust = 3; b.finish = 'loss'; rel(1); markWay('hand');
+    return { head:'His finish', txt:opp + ' looks pleased with himself. The promoter nods like this was always the plan. You don’t have the pull to move it, and you don’t try.', e:{ rp:1 } };
   }
   if (approach === 'old-finish') {
-    b.trust = 0; b.finish = 'win'; b.liberty = true; burn(); rel(-1);
-    return { head:'Not the new finish', txt:'You tell them you’re doing what was booked. ' + opp + ' goes quiet, then says he’ll see how it feels once the bell goes. The promoter says you made this difficult.', e:{ rp:-1 } };
+    if (!hasPull()) {
+      b.finish = 'loss'; b.trust = 0; b.liberty = true;
+      return { head:'They don’t hear you', txt:'You tell them the finish was already booked. Nobody here has to listen to you yet. ' + opp + ' nods at the promoter and says he’ll see how it feels.', e:{ rp:-1 } };
+    }
+    b.trust = 1; b.finish = 'win'; markWay('hand'); rel(1);
+    return { head:'The booked finish stands', txt:'You have enough pull to hold what was agreed. The promoter doesn’t like it. ' + opp + ' does it anyway.', e:{ rp:1 } };
   }
   if (approach === 'see-promoter') {
-    s.f.political = true;
-    if ((s.monthN + (bout.w || 0)) % 2 === 0) {
-      b.finish = 'win'; b.trust = 1; rel(-1);
-      return { head:'You got there first', txt:'You catch the promoter before the match. He changes it back, and he doesn’t like that you made him. ' + opp + ' finds out from someone else.', e:{ rp:-1, ow:1 } };
+    markWay('political');
+    if (!hasPull()) {
+      b.finish = 'loss'; b.trust = 0; b.liberty = true;
+      return { head:'No pull', txt:'You find the promoter. He already told ' + opp + ' the finish. “You don’t have any pull here,” he says. “Do the job.”', e:{ rp:-1 } };
     }
-    b.finish = 'loss'; b.trust = 0; b.liberty = true; rel(-2);
-    return { head:'He already decided', txt:'The promoter has already told ' + opp + ' the finish. He tells you not to bring politics into his building. ' + opp + ' smiles on the way to the curtain.', e:{ rp:-2 } };
+    s.f.political = true; b.finish = 'win'; b.trust = 1; rel(-1);
+    return { head:'You had the pull', txt:'You catch the promoter before the match. This time he changes it, because you can make the next card difficult. ' + opp + ' finds out from someone else.', e:{ rp:-1, ow:1 } };
   }
   if (approach === 'put-champ') {
-    b.finish = 'loss'; b.trust = 2; rel(1);
-    return { head:'The belt stays put', txt:opp + ' never takes the strap off his shoulder. You put him over. The promoter still calls it a title match on the microphone.', e:{ rp:1, ca:1 } };
+    b.finish = 'loss'; b.trust = 2; rel(1); markWay('hand');
+    return { head:'The belt stays put', txt:opp + ' never takes the strap off his shoulder. You put him over. You could have made a thing of it. You don’t.', e:{ rp:1, ca:1 } };
   }
   if (approach === 'want-belt') {
-    if (!s.f.political && s.monthN % 2 === 1) {
-      b.finish = 'win'; b.trust = 1; s.f.belt = v; s.f.beltName = opp; rel(-1);
-      return { head:'The belt changes hands', txt:'You tell the promoter a title match that doesn’t change hands is a lie. He looks at the door and gives it to you. ' + opp + ' is still arguing when you take the strap.', e:{ rp:1, ca:2, ow:1 } };
+    markWay('political');
+    if (!hasPull()) {
+      b.finish = 'loss'; b.trust = 0; b.liberty = true;
+      return { head:'No pull', txt:'You say a title match changes hands. The promoter almost laughs. “You don’t have the pull to put a belt on the line.” ' + opp + ' keeps it on his shoulder.', e:{ rp:-1 } };
     }
-    b.finish = 'loss'; b.trust = 0; b.liberty = true; s.f.political = true; rel(-2);
-    return { head:'He isn’t dropping', txt:opp + ' already told him no. The promoter says if you want the belt, take it in the ring and live with the heat. ' + opp + ' is not planning to lose.', e:{ rp:-1 } };
+    b.finish = 'win'; b.trust = 1; s.f.belt = v; s.f.beltName = opp; s.f.political = true; rel(-1);
+    return { head:'The belt changes hands', txt:'You have the pull, and you use it. The promoter puts the belt on the line. ' + opp + ' is still arguing when you take the strap.', e:{ rp:1, ca:2, ow:1 } };
   }
   if (approach === 'no-title') {
-    b.politics = ''; b.trust = 2;
-    return { head:'Just a match', txt:'The promoter takes the title off the announcement. ' + opp + ' keeps the belt in the bag. He still looks like he won something.', e:{ ca:-1 } };
+    b.politics = ''; b.trust = 2; markWay('hand');
+    return { head:'Just a match', txt:'You don’t have the pull to take the belt. You do have the sense not to pretend. The promoter takes the title off the announcement.', e:{ ca:-1 } };
   }
   if (approach === 'drop-belt') {
-    b.finish = 'loss'; b.trust = 3; s.f.belt = ''; s.f.beltName = ''; s.f.beltDue = 0; s.f.wontDrop = false; s.f.political = false; rel(2);
-    return { head:'You drop it', txt:'You tell them the belt goes. ' + opp + ' finally looks you in the eye. The promoter is grateful the way promoters are. He has a spot for you next month.', e:{ rp:2, ca:1 } };
+    b.finish = 'loss'; b.trust = 3; s.f.belt = ''; s.f.beltName = ''; s.f.beltDue = 0; s.f.wontDrop = false; s.f.political = false; rel(2); markWay('hand');
+    return { head:'You drop it', txt:'You could keep it. You don’t. ' + opp + ' finally looks you in the eye, and the promoter has a spot for the guy who does the job.', e:{ rp:2, ca:1 } };
   }
   if (approach === 'keep-belt') {
+    markWay('shooter');
+    if (!hasPull()) {
+      b.finish = 'loss'; b.trust = 0; b.liberty = true; s.f.belt = ''; s.f.beltName = ''; s.f.beltDue = 0;
+      return { head:'They take it', txt:'You say no. The promoter shrugs. “You don’t have the pull to keep it.” The belt goes in ' + opp + '’s bag before the bell.', e:{ rp:-2 } };
+    }
     b.finish = 'win'; b.trust = 0; b.liberty = true; s.f.political = true; s.f.wontDrop = true; burn(); rel(-2);
-    return { head:'You’re not dropping', txt:'You tell the promoter no. ' + opp + ' says he’ll take it off you then. The promoter says there are other champions who answer their phone. The belt is still yours when the bell goes.', e:{ rp:-2, ow:1 } };
+    return { head:'You’re not dropping', txt:'You have the pull, and you use it to keep the belt. ' + opp + ' says he’ll take it off you in the ring. The promoter tells two bookers you don’t do business.', e:{ rp:-2, ow:1 } };
   }
   if (s.f.beltDue || s.f.wontDrop) {
     b.finish = 'loss'; b.trust = 0; b.liberty = true;
@@ -5618,11 +5647,11 @@ function renderShowCall(it){
     : rumble
     ? 'It’s a rumble. They put your name down so the ring didn’t look empty. In the locker room everyone is calling their own spot. Yours was meant to be a shine. Nobody is listening.'
     : politics === 'finish'
-    ? opp + ' already spoke to the promoter. The finish you agreed is gone. He gets the pin. The promoter says it makes more sense, and he doesn’t look at you.'
+    ? opp + ' already spoke to the promoter. The finish you agreed is gone. He gets the pin.' + (hasPull() ? ' You have enough pull to hold the old finish, or to make the promoter say it again.' : ' You can argue. You don’t have any pull here, so nobody has to care.')
     : politics === 'title'
-    ? 'They billed it as a title match on the way in. ' + opp + ' has the belt in his bag and he already told the promoter he isn’t dropping it. Your name is on the poster so it looks like a title match.'
+    ? 'They billed it as a title match on the way in. ' + opp + ' has the belt in his bag and he already told the promoter he isn’t dropping it.' + (hasPull() ? ' You could make him put it on the line.' : ' You don’t have the pull to make that a real title match.')
     : politics === 'drop'
-    ? 'You still have the belt. ' + opp + ' was in the promoter’s ear before you parked. He wants it tonight. The promoter asks if you’re going to be difficult.'
+    ? 'You still have the belt. ' + opp + ' was in the promoter’s ear before you parked.' + (hasPull() ? ' You can drop it, or you can keep it and live with what that makes you.' : ' You can refuse. You don’t have the pull to make the refusal stick.')
     : (history.trim() + ' ' + houseCall + (house && ['soft','tight'].includes(b.ring) ? ' ' + BOUT_RINGS[b.ring] : '') + note).trim();
   if (canDrive && !rumble && !politics && !s.mo.cal.some(c => c.home) && (s.monthN + it.w) % 3 === 0) message += ' ' + familyJab(it.w);
   const options = !canDrive ? [
@@ -5633,16 +5662,16 @@ function renderShowCall(it){
     ['feed', 'Let them talk. Be the body.'],
     ['hog', 'Take the spot that gets the pop']
   ] : politics === 'finish' ? [
-    ['do-finish', 'Do the new finish. Keep the booking.'],
-    ['old-finish', 'Tell them you’re doing what was booked'],
-    ['see-promoter', 'Go to the promoter yourself']
+    ['do-finish', 'Do his finish. You don’t have the pull to move it.'],
+    ['old-finish', hasPull() ? 'Hold the finish that was booked' : 'Tell them what was booked. They don’t have to listen.'],
+    ['see-promoter', hasPull() ? 'You have the pull. Use it.' : 'Go to the promoter. You don’t have any pull yet.']
   ] : politics === 'title' ? [
-    ['put-champ', 'Put him over. The belt stays his.'],
-    ['want-belt', 'A title match changes hands, or it isn’t one'],
+    ['put-champ', 'Put him over. Don’t make it a thing.'],
+    ['want-belt', hasPull() ? 'You have the pull. Put the belt on the line.' : 'Tell him a title match changes hands. You can’t make him.'],
     ['no-title', 'Take the title off it']
   ] : politics === 'drop' ? [
-    ['drop-belt', 'Drop the title clean'],
-    ['keep-belt', 'Refuse. You’re not dropping it.'],
+    ['drop-belt', 'Drop it. You’re not that guy.'],
+    ['keep-belt', hasPull() ? 'You have the pull. Keep it.' : 'Refuse. You don’t have the pull to keep it.'],
     ['delay-belt', 'Tell him you’ll drop it next month']
   ] : [
     ['talk', 'Walk through the match together'],
@@ -5685,7 +5714,11 @@ function takeShowCall(it, approach){
     s.mo.played++;
     const lift = approach === 'lift';
     if (bout.b.format === 'rumble' && !lift) {
-      s.q.splice(s.qi, 1, R({ ...payoff, head:'Nobody wrote it down', txt:rumblePlan(bout.b, approach), e:{ mon:-it.fare }, look:'wrestler', mood:'a' }), bout);
+      if (approach === 'hog') markWay('political');
+      if (approach === 'feed' || approach === 'claim') markWay('hand');
+      let rumbleTxt = rumblePlan(bout.b, approach);
+      if (approach === 'hog' && !hasPull()) rumbleTxt += ' You don’t have the pull to make them write your spot down. They let you say it.';
+      s.q.splice(s.qi, 1, R({ ...payoff, head:'Nobody wrote it down', txt:rumbleTxt, e:{ mon:-it.fare }, look:'wrestler', mood:'a' }), bout);
     } else if (bout.b.politics && approach !== 'talk' && approach !== 'check' && approach !== 'fire') {
       const dealt = settlePolitics(bout, approach);
       s.q.splice(s.qi, 1, R({ ...payoff, speaker:'The Promoter', head:dealt.head, txt:dealt.txt, e:Object.assign({ mon:-it.fare }, dealt.e), look:'wrestler', mood:'a' }), bout);
@@ -6209,6 +6242,9 @@ function renderBout(it, animate = false) {
     button.append(hint, title);
     button.onclick = () => {
       if (!button.isConnected || s.q[s.qi] !== it || !wrestleBeat(b, key)) return;
+      if (!b.wayMarked && ['fire-stiff','stiff-out'].includes(key)) { b.wayMarked = true; markWay('shooter'); }
+      else if (!b.wayMarked && key === 'stay-in') { b.wayMarked = true; markWay('political'); }
+      else if (!b.wayMarked && ['eat-stiff','dump-out','feed-spot'].includes(key)) { b.wayMarked = true; markWay('hand'); }
       $('ringFrame').dataset.call = button.dataset.tactic;
       save();
       const { motion, move, result } = b.last;
