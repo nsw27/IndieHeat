@@ -1,5 +1,7 @@
 # Indie Heat — Design & Handover Document
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-11  
+**Baseline:** 0.3.38 (2026-12-11). Tag `baseline` and release [v0.3.38](https://github.com/nsw27/IndieHeat/releases/tag/v0.3.38). Wife portraits cropped and in. Fiction disclaimer on the title screen. Crimson Star charges and uses you; the pettiness starts at Redgum. Next work builds from this.
+
 **Repo:** https://github.com/nsw27/IndieHeat  
 **Preview:** https://htmlpreview.github.io/?https://github.com/nsw27/IndieHeat/blob/main/index.html  
 **Match mockup:** https://htmlpreview.github.io/?https://github.com/nsw27/IndieHeat/blob/main/match.html
