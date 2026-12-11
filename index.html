@@ -442,6 +442,7 @@
   .boardmsg:empty { display: none; }
   .boardmsg p { margin: 0; line-height: 1.35; }
   .boardmsg .choice-btn { min-height: 58px; }
+  .boardmsg .no { color: #e7c2ae; }
   .shake { animation: shake 0.35s; } @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 
   /* ---------- Gap activities ---------- */
@@ -4435,12 +4436,38 @@ function loanIsReal() {
   if (who === 'tnt') return storyPast('WAL');
   return false;
 }
-function fuelLender() {
+function fuelCrowd(fare) {
+  const people = [];
   const shut = who => s.f['loanShut_' + who];
-  if (storyPast('Robby') && !shut('johnny')) return { who:'johnny', name:'Robby', favour:'Next time you share a locker room, his hand goes up.' };
-  if (storyPast('Show Day') && (s.f.crew || s.f.crewSpokeUp) && !shut('vet')) return { who:'vet', name:'The Veteran', favour:'You do the next pack-down without being asked.' };
-  if (storyPast('WAL') && !shut('tnt')) return { who:'tnt', name:'Crimson Star', favour:'You take the unpaid falls on Sunday. He doesn’t keep an account. He says that, and he says this once.' };
-  return null;
+  const skint = { tnt:s.monthN % 2 === 0, vet:s.monthN % 3 === 0, johnny:s.monthN % 2 === 1 };
+  const big = fare > 30;
+  const push = (who, name, no, favour) => people.push(no ? { who, name, no } : { who, name, favour, yes:true });
+  if (storyPast('WAL')) {
+    let no = '';
+    if (shut('tnt')) no = 'He already told people you don’t pay what you owe.';
+    else if (skint.tnt) no = 'Yard rent is due. He hasn’t got a spare tank.';
+    else if (!hasCoaching(s) && !s.f.calledTonight) no = 'You never paid for a block, and you didn’t help pack the boards. He doesn’t keep an account.';
+    else if (s.f.trainingWork && !s.f.trainingSix) no = 'You took the shift instead of his session. He tells you to take the shift again.';
+    else if (big) no = 'He can cover a local tank. Not a long drive.';
+    push('tnt', 'Crimson Star', no, 'You take the unpaid falls on Sunday.');
+  }
+  if (storyPast('Show Day')) {
+    let no = '';
+    if (shut('vet')) no = 'He told the locker room not to lend you anything.';
+    else if (!s.f.crew) no = s.f.crewSpokeUp ? 'You made a speech. He wanted a hand on the boards. He won’t fund the petrol.' : 'You watched the ring go up. He’s not paying for your fuel.';
+    else if (skint.vet) no = 'His rego is due. He can’t cover yours as well.';
+    else if (big) no = 'He’ll spot a local tank. A coastal drive is your problem.';
+    push('vet', 'The Veteran', no, 'You do the next pack-down without being asked.');
+  }
+  if (storyPast('Robby')) {
+    let no = '';
+    if (shut('johnny')) no = 'He’s done covering you.';
+    else if (storyPast('The Split') && !s.f.walked) no = 'You stayed when he walked. He tells you to ask that promotion for the petrol.';
+    else if (skint.johnny) no = 'He’s driving to his own show. His tank gets filled first.';
+    else if (big) no = 'He can spare a local tank. Not the coastal one.';
+    push('johnny', 'Robby', no, 'Next time you share a locker room, his hand goes up.');
+  }
+  return people;
 }
 function offerPayNote(v, held) {
   if (v === 'widebay') return '$50 quoted';
@@ -4664,54 +4691,62 @@ function updateBoardUI(){
   renderCal();
 }
 function askForFuel(o) {
-  const fare = offerFare(o), lender = s.f.loanOwe ? null : fuelLender();
+  const fare = offerFare(o);
   const msg = $('boardMsg');
   msg.replaceChildren();
   const lead = document.createElement('p');
-  lead.textContent = 'You don’t have $' + fare + ' for ' + o.name + '. Leave it and they put someone else on the poster.';
+  lead.textContent = 'You don’t have $' + fare + ' for ' + o.name + '. If nobody covers the fuel, the spot goes to someone who can get there, and that week is a shift.';
   msg.append(lead);
+  const say = (text, refusal) => {
+    const p = document.createElement('p');
+    p.className = refusal ? 'no' : '';
+    p.textContent = text;
+    msg.append(p);
+  };
   const pass = document.createElement('button');
   pass.type = 'button';
   pass.className = 'choice-btn';
-  pass.textContent = 'Let the date go';
+  pass.textContent = 'Let the date go and work that week';
   pass.onclick = () => {
     o.passed = true;
     s.rel[o.v] = Math.max(-4, (s.rel[o.v] || 0) - 1);
     s.f.missedDates = (s.f.missedDates || 0) + 1;
-    msg.textContent = o.name + ' is gone. You’ll see someone else’s name where yours was going.';
+    msg.textContent = o.name + ' booked someone else. The week is yours to work.';
     updateBoardUI(); save();
   };
-  msg.append(pass);
-  if (lender) {
+  if (s.f.loanOwe || s.f.loanFavour) {
+    say((s.f.loanName || 'They') + ' still has ' + (s.f.loanOwe ? '$' + s.f.loanOwe : 'a favour') + ' out with you. Nobody else will add to that.', true);
+    msg.append(pass);
+    return;
+  }
+  const people = fuelCrowd(fare);
+  if (!people.length) say('You don’t know anyone who could cover a tank yet.', true);
+  people.forEach(person => {
+    if (!person.yes) { say(person.name + ': ' + person.no, true); return; }
     const owe = loanPrice(fare);
     const borrow = document.createElement('button');
     borrow.type = 'button';
     borrow.className = 'choice-btn';
-    borrow.textContent = 'Borrow it from ' + lender.name + '. You owe $' + owe + ', and a favour.';
+    borrow.textContent = person.name + ' will cover it. You owe $' + owe + ', and a favour.';
     borrow.onclick = () => {
       if (s.mo.picked.length >= SLOTS) { msg.textContent = 'Three dates is the limit. Drop one first.'; return; }
       const clash = s.mo.picked.find(pid => s.mo.offers.find(x => x.id === pid).w === o.w);
       if (clash) s.mo.picked.splice(s.mo.picked.indexOf(clash), 1);
       o.loan = true;
-      s.f.loanWho = lender.who;
-      s.f.loanName = lender.name;
+      s.f.loanWho = person.who;
+      s.f.loanName = person.name;
       s.f.loanOwe = owe;
-      s.f.loanFavour = lender.favour;
+      s.f.loanFavour = person.favour;
       s.f.loanMonth = s.monthN;
       s.mo.picked.push(o.id);
-      msg.textContent = lender.name + ' pays the servo. You owe $' + owe + '. ' + lender.favour;
+      msg.textContent = person.name + ' pays the servo. You owe $' + owe + '. ' + person.favour;
       updateBoardUI(); save();
     };
     msg.append(borrow);
-  } else if (s.f.loanOwe) {
-    const note = document.createElement('p');
-    note.textContent = 'You already owe ' + s.f.loanName + ' $' + s.f.loanOwe + '. Nobody else is covering you.';
-    msg.append(note);
-  } else {
-    const note = document.createElement('p');
-    note.textContent = 'Nobody you’ve actually worked with is covering this. The date goes to someone who can pay their own fuel.';
-    msg.append(note);
-  }
+    say(person.favour, false);
+  });
+  if (!people.some(person => person.yes)) say('No one’s covering this. Work the week.', true);
+  msg.append(pass);
 }
 function toggleOffer(id){
   if (s.mode !== 'board' || busy) return;
