@@ -210,6 +210,7 @@
   .portrait-card.masked { box-shadow: 0 0 0 3px #ff5a3c, 4px 5px 0 #000; }
   .portrait-card.masked .pn { color: #ffb0a8; }
   .portrait-card.masked .pr::before { content: 'Hood · '; }
+  .portrait-card.masked .shade { background: linear-gradient(180deg, #12060ae8 0%, #12060a99 22%, transparent 46%), linear-gradient(180deg, transparent 55%, rgba(0,0,0,0.88) 100%); }
   .plate .pr { font-size: 11.5px; letter-spacing: 1.6px; text-transform: uppercase; color: #e6c9c3; opacity: 0.9; }
   .portrait-card .mood { position: static; align-self: flex-start; margin: 0 0 6px; max-width: 100%; font-size: 10.5px; letter-spacing: .6px; line-height: 1.2; text-transform: uppercase; padding: 3px 8px; border-radius: 20px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.2); color: #f6eadf; cursor: help; }
 
@@ -4777,6 +4778,12 @@ function renderBoard(){
     way.textContent = wayLine();
     box.append(way);
   }
+  if (s.f.knewDouble) {
+    const ring = document.createElement('p');
+    ring.className = 'status-note heat';
+    ring.textContent = 'The Merc · ' + (s.f.ring || 0) + ' matches of ring time. The hood is how a night counts twice. The envelope never does.';
+    box.append(ring);
+  }
   if (mo.notices?.length) {
     const notices = document.createElement('ul');
     notices.className = 'booking-notices';
@@ -6494,7 +6501,7 @@ function finishBout(it, result) {
       : won ? ' Robby hands you the belt. He makes sure the camera sees it before he lets go.'
       : ' Robby takes the belt and walks out alone. You can still hear people chanting for the rematch.';
   }
-  const feedback = b.storySpot === 'veteran' ? null : houseFeedback(it, result);
+  const feedback = b.mask || b.storySpot === 'veteran' ? null : houseFeedback(it, result);
   if (feedback) text += ' ' + feedback.text;
   const clipReturn = won && result.changedFinish && b.heat >= 4 && !b.tag && canEarnClipDate(it);
   const repairWorked = it.rematchPlan === 'repair' && !result.changedFinish && !result.fumbled && b.trust >= 2;
@@ -6504,9 +6511,18 @@ function finishBout(it, result) {
     text += ' By the time you’re packing your bag, the clip is already on people’s phones. The booker wants both of you back in for a word before you leave.';
   }
   if (it.overbooked) text += ' ' + T.overbook;
-  if (b.mask) text = result.changedFinish
-    ? 'The hood comes off. You didn’t put their guy over. The promoter sees your face, and he doesn’t smile. The envelope is still the one from the first match.'
-    : 'The hood comes off behind the curtain. You put their guy over. The crowd never got your name. Another match in the book. The envelope doesn’t move.';
+  const jobbedHood = b.mask && !result.changedFinish && !won;
+  if (!b.drill && !b.lastLocal && (!b.mask || jobbedHood)) {
+    s.f.ring = (s.f.ring || 0) + 1;
+    if (s.mo && w != null) s.mo.ringNight = (s.mo.ringNight || 0) + 1;
+  }
+  if (b.mask) {
+    if (jobbedHood) text = 'The hood comes off behind the curtain. You put their guy over. The crowd booed The Merc and never heard your name. Tonight counts as ' + (s.mo?.ringNight || 2) + ' matches of ring time. The envelope does not move.';
+    else {
+      s.f.mercBurn = s.monthN;
+      text = 'The hood comes off. You didn’t put their guy over. The promoter sees your face. That match doesn’t count, and the envelope is still the one from the first bell.';
+    }
+  }
   if (b.carny && CARNY[b.carny]) text += ' ' + CARNY[b.carny].crowd;
   const impact = b.impactSite ? {[b.impactSite]:Math.min(4, b.wear)} :
     wear >= 6 ? {back:2} : b.wear >= 2 ? {back:1} : undefined;
@@ -6519,7 +6535,7 @@ function finishBout(it, result) {
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
       line:finishLine},
-    e:{ bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx,
+    e:b.mask ? { bod:-wear, rp:jobbedHood ? 1 : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx,
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.drill || b.lastLocal || b.mask) {
     if (b.lastLocal || b.mask) s.log.push({stage:curStage(), loc:ctx.loc, t:(b.mask ? 'The Merc' : recap.head) + ' vs ' + it.opp});
@@ -6534,7 +6550,7 @@ function finishBout(it, result) {
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   const backstage = { ...ctx, bg:'backstage' };
   const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny }, it.vague, backstage);
-  if (!b.tag && !b.storySpot && !it.vague && w != null && s.mo) beats.unshift({ t:'duty', v:it.venue, opp:it.opp, vague:!!it.vague, ctx:backstage });
+  if (!b.tag && !b.storySpot && !it.vague && w != null && s.mo && s.f.mercBurn !== s.monthN) beats.unshift({ t:'duty', v:it.venue, opp:it.opp, vague:!!it.vague, ctx:backstage });
   if (b.johnnyAngle) {
     beats.splice(0, 1,
       L('narr', 'You can still hear the boos through the curtain. Robby is waiting by the tape bin with his hand out.', 'n', {ctx:backstage}),
@@ -6753,28 +6769,32 @@ function renderDuty(it) {
     b.onclick = () => takeDuty(it, take);
     grid.append(b);
   };
-  add('stay', 'Wear the hood', s.f.knewDouble ? 'You know this one. Another match as The Merc. No extra money.' : 'Go out again as The Merc. Another match in the book. The envelope stays the same.', true);
-  add('home', 'Keep it off', 'One match. One drive. Someone else can have the ring time.', false);
+  add('stay', 'Wear the hood', s.f.knewDouble ? 'You know this one. The Merc. Another match. No extra money. The night counts twice.' : 'Go out again as The Merc. A heel. Don’t talk. The envelope stays the same.', true);
+  add('home', 'Keep it off', 'One match. One drive. The ring time stays one match.', false);
   box.append(grid);
+  const done = s.f.mercCount || 0;
   typeText(dl, s.f.knewDouble
-    ? 'He’s short a heel for the second half. The hood is on the table. Same pay as the match you already worked, which is to say none of it is new.'
+    ? (done >= 3
+      ? 'He doesn’t even hold the hood up anymore. It’s on the table. You figured this out weeks ago. Two matches, one envelope, and you get home after the little one is down.'
+      : 'He’s short a heel for the second half. The hood is on the table. Same pay as the match you already worked. You get the ring time twice.')
     : 'The promoter is short a heel. He holds up a hood. “Go out again. We’ll call you The Merc. Don’t talk. There’s no extra money in it.”');
 }
 function takeDuty(it, take) {
   if (busy || s.q[s.qi] !== it) return;
   stopTyping();
   if (!take) {
-    s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'One match', txt:'You leave the hood on the table. He finds someone who wants the ring time more than the money. You still only worked once.', e:{}, mood:'n', w:it.w, ctx:it.ctx }));
+    s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'One match', txt:'You leave the hood on the table. Tonight stays one match. The ring time stays one match too.', e:{}, mood:'n', w:it.w, ctx:it.ctx }));
     return renderQ();
   }
   s.f.knewDouble = true;
+  s.f.mercCount = (s.f.mercCount || 0) + 1;
   if (s.mo) s.mo.merc = (s.mo.merc || 0) + 1;
   const opp = maskOpp(it.opp);
   const bout = makeBout({ opp, caller:OPP_CALLERS[opp], finish:'loss', venue:it.v, vague:it.vague, w:it.w, ctx:{ ...it.ctx, place:'Second half · The Merc' } });
   bout.b.mask = true;
   bout.b.format = 'sprint';
   bout.b.wind = Math.max(1, (bout.b.wind || 2) - 2);
-  s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'The hood', txt:'You pull it on before anyone at the curtain can say your name. The locker room knows. The crowd is about to meet The Merc. The envelope does not get heavier.', e:{}, mood:'a', w:it.w, ctx:it.ctx, look:'wrestler' }), bout);
+  s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'The hood', txt:'You pull it on before anyone at the curtain can say your name. The locker room knows. The crowd is about to boo The Merc. The envelope does not get heavier.', e:{}, mood:'a', w:it.w, ctx:it.ctx, look:'wrestler' }), bout);
   renderQ();
 }
 function renderPayChoice(it) {
@@ -7083,6 +7103,9 @@ function genMonthEnd(){
   else if (mo.stayedAfter && !mo.leftAfter) txt += ' You stayed after the bell. You heard pieces of the plan. You still weren’t there when the chat finished it.';
   else if (mo.stayedAfter) txt += ' Some nights you stayed for one. Some nights you made the driveway. Neither one put you in the circle.';
   else txt += ' The boys made the next plan after you left. You were already on the road.';
+  if (mo.merc) txt += mo.merc > 1
+    ? ' You went out as The Merc more than once. The ring time doubled. The envelopes did not.'
+    : ' You went out once as The Merc. Same envelope. Another match in the book.';
   const carnies = mo.cal.filter(c => c.show && !c.missed && mo.offers.some(o => o.id === c.show && o.carny)).length;
   if (carnies) txt += carnies > 1
     ? ' Two of the days were a long drive, a ring to build, a short match, and a ring to pull down. The crowd was there for something else.'
@@ -7092,9 +7115,6 @@ function genMonthEnd(){
     ? ' You made it to the kids more than once. The locker room would call that soft. They weren’t at the concert.'
     : ' You made one night for the kids. That’s the part of the month that was actually yours.';
   const freebies = mo.cal.filter(c => c.gap === 'errand' || c.gap === 'lawn').length;
-  if (mo.merc) txt += mo.merc > 1
-    ? ' You wore the hood ' + mo.merc + ' times. Twice the matches on those nights. The envelope never noticed.'
-    : ' You wore the hood once. Another match. The same envelope.';
   if (freebies) txt += freebies > 1
     ? ' You gave away ' + freebies + ' weeks. Nobody put cash in your hand for any of them.'
     : ' One week went on a favour. The bills do not care that you were helpful.';
