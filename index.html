@@ -430,6 +430,9 @@
   .booking-notices { list-style: none; display: grid; gap: 4px; padding: 7px 9px; font-size: 11px; line-height: 1.4;
     background: #301e21; color: #ecd9d0; border-left: 2px solid #d69174; border-radius: 4px; }
   .booking-notices strong { color: #ffccb4; }
+  .status-note { margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.4; }
+  .status-note.belt { color: #ffe7bd; background: linear-gradient(90deg, #4a3414, #24180e); border: 1px solid #e0b060; }
+  .status-note.heat { color: #ffd0c4; background: #3a1818; border: 1px solid #e07050; }
   .booking-board .boardmsg:empty { display: none; }
   .booking-board .offer .of { font-size: 12px; line-height: 1.3; }
   .booking-board .cal .wk { min-height: 25px; padding: 4px 7px; gap: 0 5px; grid-template-columns: 45px minmax(0, 1fr); font-size: 11px; }
@@ -3798,7 +3801,7 @@ function updateTimeline(stage){
       el.classList.toggle('now', month === s.monthN);
       el.classList.toggle('locked', month > s.monthN);
     }
-    $('chapLbl').textContent = `The Circuit · Month ${s.monthN} of ${CIRCUIT_MONTHS}`;
+    $('chapLbl').textContent = `The Circuit · Month ${s.monthN} of ${CIRCUIT_MONTHS}` + (s.f.belt ? (s.f.beltDue ? ' · Belt due' : ' · Champion') : '');
     $('chapProg').style.width = ((s.monthN - 1 + Math.max(0, s.mo?.wk || 0) / 4) / CIRCUIT_MONTHS * 100) + '%';
     $('beat').textContent = '';
     return;
@@ -3809,7 +3812,7 @@ function updateTimeline(stage){
     el.title = locked ? 'Locked chapter' : st.name;
     el.setAttribute('aria-label', locked ? 'Locked chapter' : 'Chapter ' + (i + 1) + ': ' + st.name);
     el.querySelector('.tl-name').textContent = locked ? '???' : st.name; });
-  $('chapLbl').textContent = `Chapter ${stage + 1} · ${STAGES[stage].name}`;
+  $('chapLbl').textContent = `Chapter ${stage + 1} · ${STAGES[stage].name}` + (s.f.belt ? (s.f.beltDue ? ' · Belt due' : ' · Champion') : '');
   let total = 0, done = 0;
   story.forEach((sc, i) => { if (sc.stage !== stage) return; total += sc.steps.length; if (i < s.scene) done += sc.steps.length; else if (i === s.scene) done += s.step; });
   $('chapProg').style.width = (total ? done / total * 100 : 0) + '%';
@@ -4601,6 +4604,10 @@ function genOffers(stage, introductions = []){
     o.name = o.name.replace(/ · Rumble$/, '') + ' · Rumble';
     o.flav = 'They called it a spot. It’s a rumble, so the poster has enough names. Someone said you’d get a shine. In the locker room everyone is already talking about their own.';
   });
+  if ((s.f.political || s.f.wontDrop) && offers.length > 2) {
+    const cut = offers.findLastIndex(o => !o.reply && !o.held && !o.standby && !o.traineeLead && !o.circuitCard && !o.clipCard);
+    if (cut > 0) offers.splice(cut, 1);
+  }
   return { offers:offers.sort((a,b) => a.w - b.w), notices };
 }
 
@@ -4672,6 +4679,23 @@ function renderBoard(){
   const btn = document.createElement('button'); btn.id = 'lockBtn'; btn.textContent = 'Lock In the Month'; btn.onclick = lockMonth;
   const row = document.createElement('div'); row.className = 'row'; row.appendChild(btn);
   box.append(purse, messages, grid);
+  if (s.f.belt) {
+    const belt = document.createElement('p');
+    belt.className = 'status-note belt';
+    const where = VENUES[s.f.belt]?.name || 'the last show';
+    belt.textContent = s.f.beltDue
+      ? 'The belt is still yours. You told them this was the month it changed hands.'
+      : 'The belt from ' + where + ' is in your bag. Somebody on this list wants it.';
+    box.append(belt);
+  }
+  if (s.f.wontDrop || s.f.political) {
+    const heat = document.createElement('p');
+    heat.className = 'status-note heat';
+    heat.textContent = s.f.wontDrop
+      ? 'You wouldn’t drop the belt. One date came off the list, and the ones left already know.'
+      : 'You went to the promoter. One promoter heard, and took a date back.';
+    box.append(heat);
+  }
   if (mo.notices?.length) {
     const notices = document.createElement('ul');
     notices.className = 'booking-notices';
@@ -5472,8 +5496,20 @@ function genShow(w){
     if (prep.promo) bout.b.heat++;
   }
   const call = { t:'call', w, ctx, bout, history, fare:dueFare(o) };
-  if (!o.traineeLead) return [call];
-  return [L('opp', 'I told them you could take the opener if you can get here. They want you to give the regular the fall, so catch him before doors.', 'n',
+  const before = [];
+  const face = opponentFace(bout.b, opp);
+  if (mo.cal.some(c => c.home) && s.f.familyHeard !== s.monthN) {
+    s.f.familyHeard = s.monthN;
+    before.push(L(face, familyJab(w), 'a', { nm:opp, role:'Thinks a family makes you soft', ctx, w }));
+  }
+  if (s.f.belt && bout.b.politics !== 'drop') {
+    before.push(L(face, s.f.beltDue
+      ? 'That belt was supposed to be mine this month. You said so where I could hear it.'
+      : 'Nice strap. I had one. I dropped it when I was told. You’re still carrying yours like it means something.',
+      'a', { nm:opp, role:'Looking at the belt', ctx, w }));
+  }
+  if (!o.traineeLead) return [...before, call];
+  return [...before, L('opp', 'I told them you could take the opener if you can get here. They want you to give the regular the fall, so catch him before doors.', 'n',
     {nm:o.traineeLead, role:'Passed you the opening', ctx:{...ctx, bg:'home'}, w}), call];
 }
 
@@ -5588,7 +5624,7 @@ function renderShowCall(it){
     : politics === 'drop'
     ? 'You still have the belt. ' + opp + ' was in the promoter’s ear before you parked. He wants it tonight. The promoter asks if you’re going to be difficult.'
     : (history.trim() + ' ' + houseCall + (house && ['soft','tight'].includes(b.ring) ? ' ' + BOUT_RINGS[b.ring] : '') + note).trim();
-  if (canDrive && (s.mo.cal.some(c => c.home) || (!rumble && !politics && (s.monthN + it.w) % 3 === 0))) message += ' ' + familyJab(it.w);
+  if (canDrive && !rumble && !politics && !s.mo.cal.some(c => c.home) && (s.monthN + it.w) % 3 === 0) message += ' ' + familyJab(it.w);
   const options = !canDrive ? [
     ['lift', 'Ride with the ring crew and help unload'],
     ['pull', 'Call the promoter and pull out']
