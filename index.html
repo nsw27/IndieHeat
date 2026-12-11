@@ -452,6 +452,8 @@
   .act span { font-size: 13px; color: #cdbfba; line-height: 1.45; }
   .act.guilt { border-color: #e07050; background: linear-gradient(165deg, #4a221c, #1a1012); }
   .act.guilt b { color: #ffb089; }
+  .act.home { border-color: #e0b060; background: linear-gradient(165deg, #3a2c18, #16110e); }
+  .act.home b { color: #ffd9a0; }
 
   /* ---------- Locker room, phone and planning screens ---------- */
   .vn[data-scene="backstage"], .vn[data-desk="locker"] { --desk-rim: #e0aa7d; --desk-top: #33252a; --desk-line: #86604b; }
@@ -4254,7 +4256,7 @@ const ACTS = [
   { k:'rest',  t:'Rest up',                     d:'Recover and take some of the strain out of the first rough spot.' },
   { k:'promo', t:'Film a promo in the garage',  d:'Build Crowd Appeal and give the next crowd a reason to listen.' },
 ];
-const GAPNAME = { work:'Day job', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free' };
+const GAPNAME = { work:'Day job', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
 
 /* ---------- Beat builders ---------- */
 const L = (who, txt, mood, extra) => Object.assign({ t:'line', who, txt, mood }, extra || {});
@@ -4970,22 +4972,19 @@ function rollWage(el, amt, animate){
 function errandPool(w) {
   const n = s.monthN, sharp = who => (s.f['errandNo_' + who] || 0) >= 2, used = who => (s.f['errandYes_' + who] || 0) > 0;
   const list = [];
-  const put = (who, name, ask, done, snub) => list.push({ who, name, ask, done, snub });
+  const put = (who, name, ask, done, snub, kind) => list.push({ who, name, ask, done, snub, kind });
   const home = [
-    { ask:'The older one is in the concert on Thursday. I already told them you’d be in the front row. It starts at six and it does not finish early.',
-      done:'You sit through every song. There is no pay in it. By the time you get them home the little one is asleep in the car and the weeknight is gone.',
-      snub:'You don’t go. She films it on her phone and doesn’t send it to you.' },
-    { ask:'One of the little one’s friends is having a party. I said you’d take them and stay. The other parents are staying.',
-      done:'You stand in someone’s backyard with a sausage and twenty children. Nobody pays you. You get home after both of them should have been in bed.',
-      snub:'You don’t take them. She does the party, and the little one asks why the other dads were there.' },
-    { ask:'They want you to take them out. The pool, then food. I already told them you were free.',
-      done:'You do the pool and the food. It costs you the night. They have a good time. The gym does not.',
-      snub:'You tell her you can’t. She takes them anyway, and she is quiet about it for the rest of the week.' }
+    { ask:'The older one is in the concert on Thursday. They keep checking you’ll be in the front row. It starts at six.',
+      done:'They find you in the third row and sing the rest of it straight at you. You forget the card. Somebody at the show will call that soft. They weren’t there.',
+      snub:'You miss it. She sends a photo of the bow. You’re glad they had the night, and you wish you’d been the one clapping.' },
+    { ask:'One of the little one’s friends is having a party. They want you on sausage duty. They already told their friend you do the best ones.',
+      done:'You stand in a backyard with a sausage and twenty children, and the little one keeps bringing friends over to meet you. You wouldn’t trade it for a drill.',
+      snub:'You can’t get there. She takes them, and the little one saves you a piece of cake in a napkin. It’s a bit crushed. It’s still cake.' },
+    { ask:'They want the pool, then food, and they want it to be you. She’s already got the towels in the car.',
+      done:'You do the pool and the chips in the car after. The little one falls asleep on your arm. The gym does not get this, and it doesn’t need to.',
+      snub:'You miss the pool. They go anyway and come home with wet hair and a story they’re saving until you sit down.' }
   ][(n + w) % 3];
-  put('wife', 'Your Wife',
-    sharp('wife') ? 'The kids asked if you were coming this time. I told them you were. Don’t make me tell them again.' : home.ask,
-    home.done,
-    sharp('wife') ? 'You say no again. She stops telling the kids you’ll be the one who turns up.' : home.snub);
+  put('wife', 'Your Wife', home.ask, home.done, home.snub, 'home');
   if (storyPast('WAL')) put('tnt', 'Crimson Star',
     used('tnt') ? 'Same as last time. The ropes are at my place. You know where the trailer is.'
       : 'The ropes are at my place and the trailer doesn’t load itself. I did this for years before anyone paid me.',
@@ -4998,7 +4997,7 @@ function errandPool(w) {
     sharp('vet') ? 'He tells the locker room you watch the ring go up and leave when it has to come down.'
       : 'The chairs go back without you. He doesn’t save you a seat next time.');
   if (s.f.trainedWithCobra) put('cobra', 'El Dragon',
-    'A kid’s at the station at eight. I told him the bloke in the car would be you. Bring him to the mat.',
+    'A kid’s at the station at eight. His mother won’t bring him anymore. I told him the bloke in the car would be you. Yours still get picked up.',
     'You find the kid under the clock and drive him across town. El Dragon is already on the mat. He doesn’t ask what it cost you.',
     'The kid waits. Someone else gets him. El Dragon doesn’t offer you the next look.');
   if (storyPast('Moving North')) {
@@ -5036,14 +5035,35 @@ function weekAsk(w) {
 }
 function snubAsk(ask, beats) {
   if (!ask) return beats;
+  const line = beats && beats[0];
+  if (ask.kind === 'home') {
+    if (line && typeof line.txt === 'string') line.txt += ' ' + ask.snub;
+    return beats;
+  }
   s.f['errandNo_' + ask.who] = (s.f['errandNo_' + ask.who] || 0) + 1;
   const hit = s.f['errandNo_' + ask.who] >= 2 ? 2 : 1;
-  const line = beats && beats[0];
   if (line && typeof line.txt === 'string') {
     line.txt += ' ' + ask.snub;
     line.e = Object.assign({}, line.e || {}, { rp:(line.e && line.e.rp || 0) - hit });
   }
   return beats;
+}
+const FAMILY_WEAK = {
+  tnt:' He looks at the kids on your lock screen. “I had a house. She kept it. I stopped going home and the yard stayed.”',
+  vet:' “My girl used to sit at ringside. She doesn’t come now. Don’t let yours make you the one who leaves early.”',
+  johnny:' “You’ve got people to get back to. That’s why they can still ask you. Mine stopped answering.”',
+  leroy:' “Wife and kids. I tried that. The shed’s the only thing that stayed.”',
+  cobra:' “Don’t look at me like you’ve still got all of yours. Enjoy it while they pick up.”',
+  av:' “I don’t film the ones who leave for school concerts. They don’t look hungry.”',
+  promo:' “Blokes with families always need the money and never stay for the beers. You’ll do the drive.”'
+};
+function familyJab(w) {
+  const lines = [
+    'He sees the drawing in your bag. “Cute. I had a boy that age. He doesn’t use my name now. You’ll work twice as hard and still go home to them. That’s the weakness.”',
+    '“My wife left during a title run. Best six months of my career.” He says it like advice. “Don’t let them make you soft.”',
+    '“You still train around their week.” He shakes his head. “I don’t have anyone left to book around. That’s why I’m still here.”'
+  ];
+  return lines[(s.monthN + (w || 0)) % lines.length];
 }
 
 /* Gaps between shows: one tap */
@@ -5078,8 +5098,11 @@ function renderGap(it){
   if (!s.f.mustWork && s.f.loanFavour) acts.push({ k:'favour', t:'Do what ' + (s.f.loanName || 'he') + ' asked',
     d:s.f.loanFavour + (s.f.loanOwe ? ' You still owe $' + s.f.loanOwe + '.' : '') });
   const ask = weekAsk(it.w);
-  if (ask && !s.f.mustWork) acts.unshift({ k:'errand', t:'Do it. There’s no pay.', d:ask.name + ' will remember you turned up. The gym will not.' });
-  acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (a.k === 'errand' ? ' guilt' : ''); b.dataset.k = a.k;
+  const home = ask && ask.kind === 'home';
+  if (ask && !s.f.mustWork) acts.unshift(home
+    ? { k:'errand', t:'Go with them', d:'The card can wait. This is the part of the week you want.' }
+    : { k:'errand', t:'Do it. There’s no pay.', d:ask.name + ' will remember you turned up. The gym will not.' });
+  acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (a.k === 'errand' ? (home ? ' home' : ' guilt') : ''); b.dataset.k = a.k;
     const gymShort = a.k === 'gym' && s.mon < 10;
     b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = a.t;
     b.querySelector('span').textContent = gymShort ? 'The session is $10. You don’t have it. A shift comes first.' : (details[a.k] || a.d);
@@ -5087,14 +5110,17 @@ function renderGap(it){
     b.onclick = () => { if (!gymShort) doGap(it, a.k, creditor); }; grid.appendChild(b); });
   box.append(lab, grid);
   if (ask && !s.f.mustWork) {
-    setRight(ask.who, 'd', ask.name, 'Wants it for nothing');
+    setRight(ask.who, home ? 'h' : 'd', ask.name, home ? 'Wants you there' : 'Wants it for nothing');
     sp.textContent = ask.name;
     setAccent(CAST[ask.who].rim);
-    setLoc(ask.name, 'Unpaid');
+    setLoc(ask.name, home ? 'With the kids' : 'Unpaid');
   }
+  const weak = ask && !home ? (FAMILY_WEAK[ask.who] || '') : '';
   const prompt = ask && s.f.mustWork
-    ? ask.name + ' still wanted you. “' + ask.ask + '” The bills came first. You tell them you can’t.'
-    : ask ? ask.ask + ' Say yes and the week is gone. Nobody pays you. Say no and they remember.'
+    ? (home
+      ? 'She was going to take you with them. “' + ask.ask + '” The bills take the week. She says she’ll send photos, and she means it.'
+      : ask.name + ' still wanted you. “' + ask.ask + '” The bills came first. You tell them you can’t.' + weak)
+    : ask ? (home ? ask.ask : ask.ask + ' Say yes and the week is gone. Nobody pays you. Say no and they remember.' + weak)
     : s.f.mustWork ? 'The bills didn’t clear. This week is a shift at the real job. The gym, the promo and the shed wait until you’ve been paid.' :
     standby ? 'Redgum asked you to bring your gear, but there’s no match promised. If you stay on ring crew, your prep carries into the next match you work.' :
     next === it.w ? 'You’re booked this Saturday. The fuel has to be in your pocket before you leave. A shift this week is money, and less time getting the match ready.'
@@ -5112,9 +5138,13 @@ function doGap(it, k, creditor){
   const ask = weekAsk(it.w);
   if (k === 'errand' && ask) {
     busy = true;
-    s.mo.cal[it.w].gap = 'errand';
+    const homeNight = ask.kind === 'home';
+    s.mo.cal[it.w].gap = homeNight ? 'home' : 'errand';
+    if (homeNight) s.mo.cal[it.w].home = true;
     s.f['errandYes_' + ask.who] = (s.f['errandYes_' + ask.who] || 0) + 1;
-    s.q.splice(s.qi, 1, R({ speaker:ask.name, who:ask.who, head:'No pay', txt:ask.done, e:{bod:-1, rp:1}, mood:'tired', w:it.w, ctx:weekCtx(it.w, ask.name, 'street') }));
+    s.q.splice(s.qi, 1, R({ speaker:ask.name, who:ask.who, head:homeNight ? 'You were there' : 'No pay', txt:ask.done,
+      e:homeNight ? { bod:2 } : { bod:-1, rp:1 }, mood:homeNight ? 'h' : 'tired', w:it.w,
+      ctx:weekCtx(it.w, ask.name, homeNight ? 'home' : 'street') }));
     busy = false;
     return renderQ();
   }
@@ -5214,17 +5244,17 @@ function recordImpact(impact) {
   return notes.length ? ' ' + notes.join(' ') : '';
 }
 function familyNight(k){
-  if (k === 'gym') return ' Your wife has both kids through tea. You get in after the little one is down, and your back argues when you go to lift her.';
-  if (k === 'promo') return ' The older one watches from the garage door until your wife calls them in. You finish the promo to an empty driveway.';
+  if (k === 'gym') return ' You get home after tea. The little one is still up, and she lets you have the end of the story.';
+  if (k === 'promo') return ' The older one watches from the garage until the promo’s done, then makes you do the ending again for them.';
   if (k === 'rest') return ' You do the voices at bedtime. Both of them stay awake for it.';
-  if (k === 'work') return ' The shift is what covers the week. You still miss the bath.';
-  if (k === 'light') return ' You’re home before the stories. You’re too cooked to do the funny voices, and the little one notices.';
+  if (k === 'work') return ' You get home in time for the end of the bath. She saved you the funny voices.';
+  if (k === 'light') return ' You’re home for the stories. The little one makes you do the funny voices twice.';
   return '';
 }
 function genGap(k, w){
   if (k === 'lawn') {
     return [R({ kind:'lawn', speaker:'Redgum', head:'No pay', txt:'Tara points at the grass before she points at the ring. There is no envelope. You already paid to train. The mower bucks, your shoulder goes, and the session only starts when she says the lawn is done.', e:{bod:-2, rp:1}, mood:'tired', plate:'mow', w, ctx:weekCtx(w, 'Redgum', 'mow') }),
-      L('wife', 'The kids ate without you. The little one wanted the voices. I told her you were cutting grass for the shed, and they weren’t paying you.', 'd', { w, ctx:weekCtx(w, 'Home', 'home') })];
+      L('wife', 'The kids ate. I did the voices. The little one says you can do them tomorrow. Don’t let that shed have another night for nothing.', 'h', { w, ctx:weekCtx(w, 'Home', 'home') })];
   }
   if (k === 'work') {
     const amt = 4 * ri(4, 6);
@@ -5238,7 +5268,7 @@ function genGap(k, w){
     const place = hurt ? 'gymHurt' : 'gymStrong';
     return [R({kind:'gym', speaker:'The Gym', head:hurt ? 'It won’t settle' : 'The mirror',
       txt:hurt
-        ? 'You sit on the bench and keep looking at the ' + INJURIES[site].name.toLowerCase() + '. The set can wait. This can’t. You wrap it, and you still feel it when you stand up. At home you can’t lift the little one. Your wife does it, and doesn’t say much.'
+        ? 'You sit on the bench and keep looking at the ' + INJURIES[site].name.toLowerCase() + '. The set can wait. This can’t. You wrap it, and you still feel it when you stand up. At home she lifts the little one and tells you to sit. She isn’t angry. She wants the arm to be an arm again.'
         : 'Between sets you catch yourself in the mirror. The work is still there. You finish the round before you can talk yourself out of it.' + familyNight('gym'),
       e:hurt ? {bod:-1, mon:-10} : {bod:-2, mon:-10, rp:2},
       impact:hurt ? null : {[site]:2},
@@ -5546,7 +5576,7 @@ function renderShowCall(it){
     : BOUT_FORMATS[b.format] ? ' ' + BOUT_FORMATS[b.format].call : '';
   const rumble = b.format === 'rumble';
   const politics = b.politics;
-  const message = !canDrive
+  let message = !canDrive
     ? 'You’re booked across from ' + opp + ', but you’re short of the $' + it.fare + ' for ' + fareDescription(bout.venue) + '. The ring crew has room in the van if you can help unload.' +
       (returnPurse(bout.venue) || VENUES[bout.venue].parking ? ' The booker says the trip comes out of any envelope.' : '')
     : rumble
@@ -5558,6 +5588,7 @@ function renderShowCall(it){
     : politics === 'drop'
     ? 'You still have the belt. ' + opp + ' was in the promoter’s ear before you parked. He wants it tonight. The promoter asks if you’re going to be difficult.'
     : (history.trim() + ' ' + houseCall + (house && ['soft','tight'].includes(b.ring) ? ' ' + BOUT_RINGS[b.ring] : '') + note).trim();
+  if (canDrive && (s.mo.cal.some(c => c.home) || (!rumble && !politics && (s.monthN + it.w) % 3 === 0))) message += ' ' + familyJab(it.w);
   const options = !canDrive ? [
     ['lift', 'Ride with the ring crew and help unload'],
     ['pull', 'Call the promoter and pull out']
@@ -6770,6 +6801,10 @@ function genMonthEnd(){
     }
   }
   if (!shows) { e.ca = -2; txt += ' ' + pick('idle', T.idle); if (!hadIncome && pay === due) txt += ' ' + T.broke; }
+  const homes = mo.cal.filter(c => c.home).length;
+  if (homes) txt += homes > 1
+    ? ' You made it to the kids more than once. The locker room would call that soft. They weren’t at the concert.'
+    : ' You made one night for the kids. That’s the part of the month that was actually yours.';
   const freebies = mo.cal.filter(c => c.gap === 'errand' || c.gap === 'lawn').length;
   if (freebies) txt += freebies > 1
     ? ' You gave away ' + freebies + ' weeks. Nobody put cash in your hand for any of them.'
