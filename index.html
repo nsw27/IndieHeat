@@ -3948,8 +3948,13 @@ function currentCardFace() {
   if (it.who === 'opp' || it.nm) return cardWrestler(it.nm || '', it.ctx && it.ctx.venue);
   return null;
 }
+const MERC_ART = { n:'bust.png', d:'stand.png', h:'taunt.png', a:'reach.png', s:'bust.png', hurt:'bust.png', tired:'stand.png' };
+const MERC_RING = { stance:'stand-ring.png', reach:'reach-ring.png', guard:'taunt-ring.png' };
 function portraitPath(who, mood, look, handprint) {
   if (who === 'you' && handprint) return "assets/bushido/training/Bushido's post-practice bruised portrait.png";
+  if (who === 'you' && s.q?.[s.qi]?.t === 'bout' && s.q[s.qi].b?.mask) {
+    return 'assets/merc/' + (MERC_ART[mood] || MERC_ART.n);
+  }
   if (who === 'you') {
     const set = PLAYER_ART[look];
     const last = s.q && s.q[s.qi];
@@ -6536,6 +6541,24 @@ function renderBout(it, animate = false) {
   art.dataset.legal = b.tag?.legal || '';
   art.dataset.turn = String(turn);
   art.dataset.bushidoGear = 'true';
+  if (b.mask) {
+    for (const [pose, file] of Object.entries(MERC_RING)) {
+      const href = artworkURL('assets/merc/' + file);
+      if (bushidoMatchArt[pose].getAttribute('href') !== href) {
+        bushidoMatchArt[pose].dataset.ready = '';
+        bushidoMatchArt[pose].setAttribute('href', href);
+      }
+    }
+  } else {
+    for (const [pose, file] of Object.entries(bushidoMatchFile)) {
+      if (pose === 'fist' || pose === 'open') continue;
+      const href = artworkURL('assets/bushido/match/' + file + '.png');
+      if (bushidoMatchArt[pose].getAttribute('href') !== href) {
+        bushidoMatchArt[pose].dataset.ready = '';
+        bushidoMatchArt[pose].setAttribute('href', href);
+      }
+    }
+  }
   art.dataset.drill = String(!!b.drill);
   art.dataset.exchange = ['opening','pressure','comeback','finish','near-fall'][b.phase];
   $('boutYou').classList.toggle('bout-player', !johnny);
