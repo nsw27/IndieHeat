@@ -4344,6 +4344,7 @@ function postBeats(v, won, opp, cfg, vague, ctx){
     B.push(...promoterPay(v, vague, 'quiet', cfg));
   }
   if (ctx) B.forEach(b => { b.ctx = ctx; });
+  B.push(L('narr', circleLine(), null, { lm:'n', ctx:{ loc:'The car park', place:'You have to get home', bg:'street' } }));
   return B;
 }
 
@@ -5397,10 +5398,18 @@ function markWay(kind) {
   s.f.way = shoot > hand && shoot > office ? 'shooter' : office > hand && office > shoot ? 'political' : hand > 0 ? 'hand' : '';
 }
 function wayLine() {
-  if (s.f.way === 'shooter') return 'You’ve started throwing them for real. The room gets careful. The easy nights stop calling.';
-  if (s.f.way === 'political') return 'You’ve started going to the promoter. It only lands once you have pull. The handshake guys remember either way.';
-  if ((s.f.wayHand || 0) > 0) return 'The room is toxic. You still do the job. The other way is there when you want it.';
+  if (s.f.way === 'shooter') return 'You’ve started throwing them for real. They’re careful in the ring. You’re still not in the chat where the next finish gets made. You had to get home.';
+  if (s.f.way === 'political') return 'You can move one finish when you have the pull. Then you leave. The circle is the people who don’t have a Monday shift.';
+  if ((s.f.wayHand || 0) > 0) return 'You do the job and you go home. That is the distance. It does not close.';
   return '';
+}
+function circleLine() {
+  const lines = [
+    'The boys are still in the locker room when you get to the car. Someone says they’re getting food. You’ve got a drive, and two kids who wanted the voices. By the time you’re on the highway, the group chat has already decided next month.',
+    'You could stay for one beer. You don’t. The real job is Monday, and the little one does the countdown when the headlights hit the driveway. Whatever they settle after you leave, you hear about it on Sunday.',
+    'They make the plan in the car park with the boot still open. You’re in it until someone says “after this.” You have to be home. The circle closes one sentence after you go.'
+  ];
+  return lines[(s.monthN + (s.mo?.wk || 0)) % lines.length];
 }
 function lockerPolitics(o, w, format, finish) {
   if (o.rumble || format === 'rumble' || format === 'tag' || format === 'timed' || o.rematch || o.traineeLead || o.standby || o.circuitCard) return null;
@@ -5434,7 +5443,7 @@ function settlePolitics(bout, approach) {
       return { head:'No pull', txt:'You find the promoter. He already told ' + opp + ' the finish. “You don’t have any pull here,” he says. “Do the job.”', e:{ rp:-1 } };
     }
     s.f.political = true; b.finish = 'win'; b.trust = 1; rel(-1);
-    return { head:'You had the pull', txt:'You catch the promoter before the match. This time he changes it, because you can make the next card difficult. ' + opp + ' finds out from someone else.', e:{ rp:-1, ow:1 } };
+    return { head:'You had the pull', txt:'You catch the promoter before the match. This time he changes the one finish, because you can make the next card difficult. Then you have to leave. They keep talking. The next plan is made without you.', e:{ rp:-1, ow:1 } };
   }
   if (approach === 'put-champ') {
     b.finish = 'loss'; b.trust = 2; rel(1); markWay('hand');
@@ -5447,7 +5456,7 @@ function settlePolitics(bout, approach) {
       return { head:'No pull', txt:'You say a title match changes hands. The promoter almost laughs. “You don’t have the pull to put a belt on the line.” ' + opp + ' keeps it on his shoulder.', e:{ rp:-1 } };
     }
     b.finish = 'win'; b.trust = 1; s.f.belt = v; s.f.beltName = opp; s.f.political = true; rel(-1);
-    return { head:'The belt changes hands', txt:'You have the pull, and you use it. The promoter puts the belt on the line. ' + opp + ' is still arguing when you take the strap.', e:{ rp:1, ca:2, ow:1 } };
+    return { head:'The belt changes hands', txt:'You have the pull, and you use it on this one match. The promoter puts the belt on the line. Then the boys go for food, and you go home. You hear who is challenging you on Sunday.', e:{ rp:1, ca:2, ow:1 } };
   }
   if (approach === 'no-title') {
     b.politics = ''; b.trust = 2; markWay('hand');
@@ -5464,7 +5473,7 @@ function settlePolitics(bout, approach) {
       return { head:'They take it', txt:'You say no. The promoter shrugs. “You don’t have the pull to keep it.” The belt goes in ' + opp + '’s bag before the bell.', e:{ rp:-2 } };
     }
     b.finish = 'win'; b.trust = 0; b.liberty = true; s.f.political = true; s.f.wontDrop = true; burn(); rel(-2);
-    return { head:'You’re not dropping', txt:'You have the pull, and you use it to keep the belt. ' + opp + ' says he’ll take it off you in the ring. The promoter tells two bookers you don’t do business.', e:{ rp:-2, ow:1 } };
+    return { head:'You’re not dropping', txt:'You have the pull to keep the belt tonight. You still don’t get the beers. The ones who live this are in the room when your headlights hit the road. The promoter tells two bookers you don’t do business.', e:{ rp:-2, ow:1 } };
   }
   if (s.f.beltDue || s.f.wontDrop) {
     b.finish = 'loss'; b.trust = 0; b.liberty = true;
@@ -5647,7 +5656,7 @@ function renderShowCall(it){
     : rumble
     ? 'It’s a rumble. They put your name down so the ring didn’t look empty. In the locker room everyone is calling their own spot. Yours was meant to be a shine. Nobody is listening.'
     : politics === 'finish'
-    ? opp + ' already spoke to the promoter. The finish you agreed is gone. He gets the pin.' + (hasPull() ? ' You have enough pull to hold the old finish, or to make the promoter say it again.' : ' You can argue. You don’t have any pull here, so nobody has to care.')
+    ? opp + ' already spoke to the promoter. The finish you agreed is gone. He gets the pin.' + (hasPull() ? ' You have enough pull to hold this one finish. You still won’t be there when they make the next one.' : ' You can argue. You don’t have any pull here, and you have to be home.')
     : politics === 'title'
     ? 'They billed it as a title match on the way in. ' + opp + ' has the belt in his bag and he already told the promoter he isn’t dropping it.' + (hasPull() ? ' You could make him put it on the line.' : ' You don’t have the pull to make that a real title match.')
     : politics === 'drop'
@@ -6873,6 +6882,7 @@ function genMonthEnd(){
     }
   }
   if (!shows) { e.ca = -2; txt += ' ' + pick('idle', T.idle); if (!hadIncome && pay === due) txt += ' ' + T.broke; }
+  else txt += ' The boys made the next plan after you left. You were already on the road.';
   const homes = mo.cal.filter(c => c.home).length;
   if (homes) txt += homes > 1
     ? ' You made it to the kids more than once. The locker room would call that soft. They weren’t at the concert.'
