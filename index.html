@@ -755,7 +755,29 @@
   .practice-coach strong { color: #a7d7dc; margin-right: 6px; }
   .tag-status { font-size: 11px; color: #a9d9e8; letter-spacing: .3px; }
   .bout-crowd { color: var(--audience); transition: opacity .35s; }
-  .arena-fan { transform-box: fill-box; transform-origin: center bottom; }
+  .arena-fan { transform-box: fill-box; transform-origin: center bottom; animation: crowd-sway 2.6s ease-in-out infinite; }
+  .arena-fan:nth-child(3n) { animation-delay: -.7s; }
+  .arena-fan:nth-child(3n+1) { animation-delay: -1.4s; }
+  @keyframes crowd-sway { 50% { transform: translateY(-1.6px); } }
+  .bout-art[data-momentum="quiet"] .arena-fan { animation: none; }
+  .bout-art[data-momentum="stirring"] .arena-fan-arm { opacity: .5; }
+  .bout-art[data-momentum="loud"] .arena-front-row .arena-fan,
+  .bout-art[data-momentum="roaring"] .arena-front-row .arena-fan { animation: crowd-jump .46s ease-in-out infinite; }
+  @keyframes crowd-jump { 40% { transform: translateY(-5px); } }
+  .crowd-sign { pointer-events: none; }
+  .crowd-sign text { font: 700 5.2px/1 'Barlow Condensed', sans-serif; fill: #2a1612; }
+  .crowd-bar { position: absolute; left: 0; right: 0; top: 6px; z-index: 5; display: flex; justify-content: center; pointer-events: none; }
+  .crowd-bar[hidden] { display: none; }
+  .crowd-bar b {
+    max-width: calc(100% - 16px); background: #f6e6d4; color: #2a1612;
+    border: 2px solid #1a100e; box-shadow: 3px 3px 0 #000; border-radius: 2px;
+    padding: 2px 12px 3px; font: 800 clamp(15px, 2.5vw, 26px)/1.1 'Barlow Condensed', sans-serif;
+    letter-spacing: .05em; text-transform: uppercase; text-align: center;
+  }
+  .ring-frame[data-crowd="hot"] .crowd-bar b { background: #ffe08a; }
+  .ring-frame[data-crowd="boo"] .crowd-bar b { background: #ff8d78; }
+  .ring-frame[data-pop="true"] .crowd-bar b { animation: crowd-pop .32s ease-out; }
+  @keyframes crowd-pop { from { transform: scale(.84) rotate(-2deg); } }
   .arena-fan:nth-child(4n+1) { color: color-mix(in srgb, var(--audience) 65%, #f2d1b0); }
   .arena-fan:nth-child(4n+3) { color: color-mix(in srgb, var(--audience) 62%, #79668d); }
   .arena-back-row { opacity: .47; }
@@ -1765,6 +1787,7 @@
                 <path d="M12 138Q250 152 488 138" stroke="#3c7ec8" stroke-width="5"/>
               </g>
               </svg>
+              <div class="crowd-bar" id="crowdBar" hidden><b id="crowdChant"></b></div>
               <div class="pin-count" id="pinCount" aria-hidden="true" hidden><span>1</span><span>2</span><span>3</span></div>
               <img class="ref-plate" id="refPlate" alt="Referee" hidden>
               <div class="ring-cue" id="ringCue" aria-hidden="true" hidden></div>
@@ -5934,7 +5957,10 @@ function buildRingCrowd() {
       const arm = i % 3 === 1 ? `<path class="arena-fan-arm" d="M${x+3} ${top+height*.77}l-5-7 1-6"/>` : '';
       const bandY = top + height / 2 - 8 * Math.min(width / 24, height / 29);
       const band = name === 'front' && [11,12,13].includes(i) ? `<path class="arena-headband" d="M${(x+width/2-3).toFixed(1)} ${bandY.toFixed(1)}h6"/>` : '';
-      return `<g class="arena-fan"><use href="#arenaFan" x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${width}" height="${height.toFixed(1)}"/>${arm}${band}</g>`;
+      const sign = name === 'front' && [3, 13, 21].includes(i)
+        ? `<g class="crowd-sign" transform="translate(${(x + 1).toFixed(1)} ${(top - 9).toFixed(1)})"><rect width="22" height="9" rx="1" fill="#f6e6d4" stroke="#1a100e" stroke-width=".7"/><text class="sign-word" x="11" y="6.6" text-anchor="middle"></text></g>`
+        : '';
+      return `<g class="arena-fan"><use href="#arenaFan" x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${width}" height="${height.toFixed(1)}"/>${arm}${band}${sign}</g>`;
     });
     return `<g class="arena-${name}-row">${fans.join('')}</g>`;
   };
@@ -5950,7 +5976,7 @@ function showBoutLayout(visible) {
   $('matchPrompt').hidden = !visible;
   $('ringBoard').hidden = !visible;
   $('refPlate').hidden = !visible;
-  if (!visible) { delete document.body.dataset.momentum; delete document.body.dataset.stage; $('callFace').hidden = true; }
+  if (!visible) { delete document.body.dataset.momentum; delete document.body.dataset.stage; $('callFace').hidden = true; $('crowdBar').hidden = true; }
   $('vn').classList.toggle('in-bout', visible);
 }
 
@@ -5981,6 +6007,12 @@ const MATCH_CALLS = {
   public: {1:'A spectator is climbing onto the apron.'}
 };
 
+function crowdLine(b) {
+  if (b.drill && !b.tutorial) return b.heat >= 3 ? 'The trainees start clapping' : 'Two people by the roller door';
+  if (b.mask) return ['', '', 'Boo.', 'BOO.', 'GET HIM OUT.', 'WHO IS THAT.', 'THE MERC. BOO.'][b.heat] || '';
+  const name = billedName().split(' ')[0].toUpperCase();
+  return ['', 'They’re watching.', 'Oi. Come on.', 'Clap. Clap. Clap.', 'LET’S GO.', 'ON THEIR FEET.', name + '. ' + name + '.'][b.heat] || '';
+}
 function ringsideCall(b) {
   const incident = MATCH_CALLS[b.interruptions || b.storySpot]?.[b.phase];
   if (incident) return incident;
@@ -6294,7 +6326,7 @@ function renderBout(it, animate = false) {
   art.dataset.house = b.carny && CARNY_HOUSE[b.carny] ? CARNY_HOUSE[b.carny] : b.interruptions === 'shed' ? 'shed' : b.interruptions === 'public' ? 'yard' : SHOW_CARDS[it.venue]?.theme || 'club';
   art.dataset.headbands = !!b.headbands;
   art.dataset.caller = b.caller;
-  art.dataset.momentum = b.heat >= 6 ? 'roaring' : b.heat >= 4 ? 'loud' : 'quiet';
+  art.dataset.momentum = b.heat >= 6 ? 'roaring' : b.heat >= 4 ? 'loud' : b.heat >= 2 ? 'stirring' : 'quiet';
   document.body.dataset.momentum = art.dataset.momentum;
   art.dataset.interruption = !last && b.interruptions === 'shed' && b.phase === 1 ? 'dog'
     : !last && b.interruptions === 'shed' && b.phase === 2 ? 'spectator'
@@ -6333,6 +6365,18 @@ function renderBout(it, animate = false) {
   $('boutTrust').value = b.trust;
   $('boutTrustLabel').textContent = ['Gone', 'Low', 'Fair', 'Good', 'Strong'][b.trust];
   $('boutCrowdLabel').textContent = b.drill && !b.tutorial ? 'Watching the drill' : ['Quiet','Watching','Stirring','Clapping','Loud','On their feet','Roaring'][b.heat];
+  const counting = last && last.holdPhase;
+  const chant = counting ? 'Count it' : crowdLine(b);
+  const crowdBar = $('crowdBar');
+  crowdBar.hidden = !chant;
+  $('crowdChant').textContent = chant;
+  const signWord = b.mask ? ['','','BOO','BOO','OUT','BOO','NO'][b.heat]
+    : ['','','OI','YES','GO','UP','YES'][b.heat];
+  document.querySelectorAll('.sign-word').forEach(node => { node.textContent = signWord || ''; });
+  ringFrame.dataset.crowd = b.mask && b.heat >= 2 ? 'boo' : b.heat >= 4 ? 'hot' : '';
+  if (animate && last && b.heat > last.heatBefore) {
+    ringFrame.dataset.pop = 'true';
+  } else delete ringFrame.dataset.pop;
   $('boutWindLabel').textContent = b.wind >= 4 ? 'Ready' : b.wind >= 2 ? 'Fading' : b.wind === 1 ? 'Gassed' : 'Spent';
   const dialogue = $('dialogue'), choices = $('choices'), ringCue = $('ringCue');
   const headline = last ? ringsideReaction(b) : ringsideCall(b);
