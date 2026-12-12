@@ -8207,12 +8207,24 @@ for (const [pose, art] of Object.entries(bushidoMatchArt)) {
 // Use the same identity as the nameplate; never flash someone from the previous bout.
 let ringOpponentImage, ringOpponentPath;
 const robbyPartnerArt = $('robbyPartnerArt');
-const robbyRingImage = new Image();
-robbyRingImage.onload = () => {
-  robbyPartnerArt.setAttribute('href', robbyRingImage.src);
-  robbyPartnerArt.dataset.ready = 'true';
-};
-robbyRingImage.src = artworkURL(castArt('johnny', 'd'));
+let robbyRingImage;
+function setRingPartnerMood(mood) {
+  const href = artworkURL(castArt('johnny', mood));
+  if (robbyPartnerArt.dataset.requested === href) return;
+  robbyPartnerArt.dataset.requested = href;
+  delete robbyPartnerArt.dataset.ready;
+  const image = new Image();
+  robbyRingImage = image;
+  image.onload = () => {
+    if (robbyRingImage !== image) return;
+    robbyPartnerArt.setAttribute('href', href);
+    robbyPartnerArt.dataset.ready = 'true';
+  };
+  image.src = href;
+}
+function traineeRingPose(motion) {
+  return ['strike', 'slam', 'near-opp', 'pin-win'].includes(motion) ? 'scared' : 'ready';
+}
 function setRingOpponent(path) {
   const glow = $('oppGlow');
   const href = path ? artworkURL(path) : '';
@@ -8311,7 +8323,7 @@ function updateBoutCamera() {
   if (training) {
     const acting = ['lock', 'strike', 'slam', 'bump'].includes(motion);
     art.dataset.trainPose = acting ? 'open' : 'fist';
-    art.dataset.trainee = ['strike', 'slam', 'near-opp', 'pin-win'].includes(motion) ? 'scared' : 'ready';
+    art.dataset.trainee = traineeRingPose(motion);
     delete art.dataset.bushidoPose;
     delete art.dataset.oppArt;
   } else {
@@ -8576,12 +8588,16 @@ function renderBout(it, animate = false) {
   const playerHit = last && ['bump','near-you','pin-loss'].includes(last.motion);
   const opponentHit = last && ['strike','slam','near-opp','pin-win'].includes(last.motion);
   if (turn) setLeft('hurt');
-  else if (b.tag?.legal === 'johnny') paintCard('L', 'johnny', result && playerHit ? 'hurt' : 'd', 'Robby', 'Legal wrestler');
+  else if (b.tag?.legal === 'johnny') {
+    const partnerMood = result && playerHit ? 'hurt' : 'd';
+    paintCard('L', 'johnny', partnerMood, 'Robby', 'Legal wrestler');
+    setRingPartnerMood(partnerMood);
+  }
   else setLeft(result && !result.won && !result.draw ? 'hurt' : result?.won ? 'win' : playerHit && !b.mask ? 'a' : b.drill ? 'n' : 'd');
   const who = turn ? 'johnny' : opponentFace(b, it.opp);
   const mood = turn ? 'a' : opponentHit ? 'hurt' : who === 'johnny' ? 'd' : 'a';
   const opponent = turn ? CAST.johnny.name : it.opp;
-  setRight(who, mood, opponent, b.drill ? 'Practice partner' : turn ? 'Former tag partner' : 'Tonight’s opponent');
+  if (!b.drill) setRight(who, mood, opponent, turn ? 'Former tag partner' : 'Tonight’s opponent');
   setRingOpponent(b.drill ? null : opponentArtwork(opponent, who, mood));
   const art = $('boutArt'), johnny = b.tag?.legal === 'johnny';
   const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
@@ -8760,6 +8776,7 @@ function renderBout(it, animate = false) {
   if (!turn && last && (animate || result || last.holdPhase)) {
     art.dataset.motion = !animate && result?.extraSpot && !result.method && !result.draw ? (result.won ? 'pin-win' : 'pin-loss') : ending === 'elimination' ? (result.won ? 'strike' : 'bump') : last.motion;
   }
+  if (b.drill) setRight('trainee', traineeRingPose(art.dataset.motion) === 'scared' ? 'hurt' : 'n', opponent, 'Practice partner');
   clearTimeout(renderBout.poseTimer);
   const pose = resultPoseFor(b,result,ending,turn);
   const playerCanBeDown = !turn && !(b.mask && b.drill) && b.tag?.legal !== 'johnny' && b.storySpot !== 'recoveryHeel';
