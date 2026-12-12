@@ -1912,6 +1912,7 @@
           <div id="matchPrompt" class="match-prompt" aria-live="polite" hidden></div>
           <details id="boutDetails" class="bout-details" hidden><summary id="boutDetailsLabel">Full call</summary></details>
           <div class="dialogue" id="dialogue"></div>
+          <aside class="bout-payoff" id="boutPayoff" aria-label="Ringside reactions" hidden></aside>
           <div class="next-ind" id="nextInd">▼</div>
         </div>
         <div class="choices" id="choices"></div>
@@ -6396,6 +6397,7 @@ function showBoutLayout(visible) {
   $('matchPrompt').hidden = !visible;
   $('ringBoard').hidden = !visible;
   $('refPlate').hidden = !visible;
+  $('boutPayoff').hidden = true;
   if (!visible) { delete document.body.dataset.momentum; delete document.body.dataset.stage; $('crowdBar').hidden = true; }
   $('vn').classList.toggle('in-bout', visible);
 }
@@ -6625,6 +6627,85 @@ function updateBoutCamera() {
     art.dataset.oppArt = $('oppGlow').dataset.ready === 'true' ? 'true' : '';
   }
   $('boutCamera').setAttribute('aria-pressed', String(keepWideView));
+}
+
+/* Ringside reactions reflect the work just done, not a second random result. */
+function matchPayoff(it) {
+  const { b, opp } = it, a = b.last;
+  if (s.circuit || b.turnDisplayed) return [];
+  if (!a) {
+    if (b.phase !== 0) return [];
+    if (b.tutorial) return [['You think','The other trainees have stopped talking. It’s worse than an audience: they know what the move’s supposed to look like.']];
+    if (b.trainingDebut) return [['At the door','The booker from Kestrel Youth Hall stands where he can see the ring without taking a seat.']];
+    if (b.storySpot === 'veteran') return [['At the curtain','Two wrestlers who’ve worked Tex before stop taping their wrists to watch the opening.']];
+    return [];
+  }
+  const { result, move, motion, heatBefore, trustBefore } = a;
+  const heatUp = b.heat > heatBefore;
+  const ringside = [];
+  if (result) {
+    if (b.tutorial) return [['Crimson Star', result.fumbled || result.extraSpot === 'missed'
+      ? '“Forget the extra move. Get to the pin together first.”'
+      : '“You made them believe you might get out, then still gave him the pin. That’s the job.”']];
+    if (result.changedFinish) {
+      if (result.won && b.heat >= 4) ringside.push(['The crowd','Someone at the rail is already playing the pin back on their phone. They don’t know why he’s still on the mat looking at you.']);
+      const returnPossible = result.won && b.heat >= 4 && !b.tag && canEarnClipDate(it);
+      ringside.push(returnPossible
+        ? ['The booker','He waves you both over. He’s seen the crowd, but he wants to hear what each of you agreed to.']
+        : [opp, result.method === 'countout' ? '“You could’ve told me before you left me out there.”'
+          : '“That wasn’t what we agreed.” He says it low enough for you, not the crowd.']);
+    } else if (b.mask) {
+      if (b.heelCharacter && b.heat >= 3 && !result.won) ringside.push(['At the curtain','A wrestler you barely know holds the curtain and tells you to keep the hood handy. They could hear the boos from the tape table.']);
+      else ringside.push(['You think','You wait until you’re out of sight before you touch the mask. Nobody on the other side of the curtain has to know it was you.']);
+    } else if (result.fumbled || result.extraSpot === 'missed') {
+      ringside.push(['At the curtain','One of the wrestlers who was laughing a second ago puts the tape down. He’s watching to see if you can stand without help.']);
+    } else if (b.trainingDebut || b.production && !b.interruptions && !it.vague) {
+      const delivered = !b.trainingDebut && briefSatisfied(b);
+      ringside.push(b.trainingDebut
+        ? ['At the door','The Kestrel booker stays for the count. When you look again, he’s back in the hallway. You can’t tell what he made of it.']
+        : delivered ? ['The booker','He waits for the count, then points back at the ring as if to say: that’s the bit I asked for.']
+          : ['The booker','He saw the finish. He’s still got the running order folded open on the note he gave you before the bell.']);
+    }
+    return ringside;
+  }
+  if (b.cutoffState === 'cut' && a.holdPhase && move !== 'wait-crowd') {
+    ringside.push([opp, b.storySpot === 'veteran' ? '“That was your bit.” He doesn’t bother looking at the front row.' :
+      '“Bring it home.” He says it with his back to the referee.']);
+    ringside.push(['You think', b.heat >= 3 ? 'They’re still clapping for me. He can’t pretend he didn’t hear that.' :
+      'It’s gone quiet. If I push now, I need a reason he’ll buy.']);
+    return ringside;
+  }
+  if (move === 'wait-crowd') return [['You think',heatUp
+    ? 'It isn’t just the kids at the rail anymore. Now I can go.'
+    : heatBefore >= 4 ? 'I had them. I felt the room sit down before I looked up.' : 'That bought my lungs a second, not the crowd.']];
+  if (motion === 'near-you' || motion === 'near-opp') return [['The crowd', heatUp
+    ? 'A kid counts three anyway. The woman beside him is already arguing that the shoulder was up.'
+    : 'A couple of people count along. The back row doesn’t get out of its seats.']];
+  if (trustBefore > b.trust && !b.drill && !b.tag && move !== 'wait-crowd') {
+    ringside.push([opp, '“Give me a second next time.” He turns to the front row before they can see him say it.']);
+  }
+  if (heatUp && !b.drill) {
+    const room = b.mask ? (b.phase === 2 ? 'Someone yells for the babyface to hit you again. They aren’t saying your name.' : 'A bloke at the rail takes a step towards you before his mate pulls him back into his seat.')
+      : b.phase === 0 ? 'The front row stops looking at the aisle. A couple of people turn their chairs towards you.'
+      : b.phase === 5 ? 'You see a kid grab the rail as you start to get up.'
+      : b.phase === 6 ? 'A woman at the rail tells the heel to get off you. Two seats down, someone starts clapping.'
+      : b.phase === 2 ? 'The first noise comes from the rail. It makes it all the way to the back wall before you look up.'
+      : 'The rail rattles. You can hear the people in the front row over the noise of the mat.';
+    ringside.push(['The crowd',room]);
+  }
+  return ringside;
+}
+
+function showMatchPayoff(it) {
+  const box = $('boutPayoff');
+  const lines = matchPayoff(it);
+  box.replaceChildren(...lines.map(([label, line]) => {
+    const p = document.createElement('p'), name = document.createElement('b');
+    name.textContent = label;
+    p.append(name, document.createTextNode(line));
+    return p;
+  }));
+  box.hidden = !lines.length;
 }
 
 function ringImpact(b, last, turn) {
@@ -6881,7 +6962,7 @@ function renderBout(it, animate = false) {
     showboat:'From the opener: cut him off while he’s arguing with the front row.'
   }[b.caller] : headline;
   const showCallInFull = !!last || canReadComeback(b) || b.phase === 5 || b.phase === 6;
-  if (showCallInFull) $('dbox').insertBefore(dialogue, $('nextInd'));
+  if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
   $('boutDetails').hidden = showCallInFull;
   $('boutDetailsLabel').textContent = 'Full call';
@@ -6892,6 +6973,7 @@ function renderBout(it, animate = false) {
   dialogue.textContent = turn
     ? 'The announcer says both of you get a shot at the belt. You put out a hand. Robby drops you from behind while the crowd is still working out whether you’re teammates.'
     : last ? last.text : boutCue(b);
+  showMatchPayoff(it);
   const disruption = {
     dog:'Dog in the ring', spectator:'Spectator down', gate:'Spectator on the apron'
   }[art.dataset.interruption];

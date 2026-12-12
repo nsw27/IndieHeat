@@ -87,6 +87,36 @@ const widths = [[360,640],[390,844],[768,900],[1366,768],[1920,1080]];
           await page.screenshot({path:`${process.env.SCREENSHOTS}/${width}-${screen}.png`,animations:'disabled'});
         }
       }
+      // Play actual choices, then check the attributed reactions, not just meters.
+      if (width === 390 || width === 1366) {
+        const fixture = async (type) => page.evaluate(type => {
+          s=freshState(); s.name='Alex'; s.ringName='Blue Comet'; s.babyfaceNamed=true;
+          const tex = type === 'cut';
+          const it = makeBout({opp:tex?'Tex Wilde':'Rocco Steel',caller:'veteran',finish:'loss',venue:tex?'av':'bcw',w:1,
+            ctx:{loc:'Saturday show',bg:'show'}});
+          Object.assign(it.b,{phase:type==='finish'?3:2,heat:3,wind:3,production:tex?'camera':type==='finish'?'local':undefined});
+          if (tex) it.b.storySpot='veteran';
+          if (type==='finish') it.b.delivered=true;
+          s.q=[it];s.qi=0;buildTimeline();show();
+        },type);
+        const choose = label => page.getByRole('button',{name:label,exact:false}).first().click();
+        const voice = async label => assert.ok((await page.locator('#boutPayoff b').allTextContents()).includes(label));
+        await fixture('cut');
+        await choose('Take the one hope spot he agreed to');
+        await voice('Tex Wilde'); await voice('You think');
+        await fixture('crowd');
+        await choose('Stay down one beat and listen');
+        await voice('You think'); assert.match(await page.locator('#boutPayoff').innerText(), /kids at the rail/);
+        await choose('Make the comeback call');
+        await choose('Get up and work a quick comeback');
+        await voice('The crowd');
+        await fixture('finish');
+        await choose('Work the agreed pin sequence');
+        await voice('The booker');
+        assert.ok(await page.locator('#dialogue').isVisible());
+        await page.locator('#choices [data-primary=cont]').scrollIntoViewIfNeeded();
+        console.log(width+'×'+height+': crowd, private thought, opponent and booker reactions verified from actual choices');
+      }
       assert.deepEqual(errors, [], width+'×'+height+' browser errors');
       console.log(width+'×'+height+': 8 screens, matching portrait/ring/card artwork and reachable choices');
       await page.close();
