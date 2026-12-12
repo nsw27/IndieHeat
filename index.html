@@ -89,6 +89,18 @@
   .loc-lockup { position: relative; z-index: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
   .loc, .place { overflow: visible; }
   .loc-logo { display: block; height: 76px; width: 76px; object-fit: cover; border-radius: 14px; flex: 0 0 auto; border: 1px solid rgba(255,236,210,.7); box-shadow: 0 10px 22px #000c, 0 0 0 3px rgba(0,0,0,.35); }
+  .loc-mark { display:block; border:0; padding:0; background:none; box-shadow:none; min-width:44px; min-height:44px; flex:0 0 auto; }
+  .loc-mark[hidden] { display:none; }
+  .loc-mark:disabled { opacity:1; cursor:default; }
+  #vn .loc-mark .loc-logo { display:block; }
+  .loc-mark:focus-visible, .offer-logo-link:focus-visible, .psvg[data-person]:focus-visible { outline:3px solid #ffca86; outline-offset:-3px; }
+  .offer-shell { position:relative; min-width:0; }
+  .offer-shell .offer { width:100%; height:100%; }
+  .offer-shell .offer .offer-logo { visibility:hidden; }
+  .offer-logo-link { position:absolute; top:18px; left:19px; z-index:2; width:46px; height:46px; padding:0; border:0; box-shadow:none; background:none; }
+  .offer-logo-link img { display:block; width:100%; height:100%; object-fit:cover; border:1px solid #ffd4af80; border-radius:7px; }
+  .psvg[data-person] { cursor:pointer; }
+  #rcard:has(#portSvgR[data-person]) .plate { pointer-events:none; }
   .loc-logo[hidden], .loc[hidden] { display: none; }
   .loc-lockup .place { margin-top: 0; }
   .screen { display: none; min-height: 0; }
@@ -642,6 +654,14 @@
   .file-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
   .file-tools .menu-act { border-color: #e2b08a; color: #fff6ee; background: #4a332c; }
   .recap-nav[hidden], #pauseTools[hidden] { display:none; }
+  .promotion-grid { display:grid; gap:10px; }
+  .promotion-card { border:1px solid #875950; border-left:4px solid #b49473; background:#171014; padding:9px 12px; overflow-wrap:anywhere; }
+  .promotion-card[data-offer="true"] { border-left-color:#ffca86; }
+  .promotion-card h3 { margin:0 0 3px; font-size:17px; }
+  .promotion-card p { margin:3px 0; font-size:14px; line-height:1.42; }
+  .promotion-card .promotion-meta { color:#efbd94; font-weight:bold; font-size:13px; }
+  .promotion-card ul { margin:5px 0 0; padding-left:17px; }
+  .board-guide { min-height:40px; padding:5px 10px; align-self:start; }
   .recap-nav { display:flex; gap:8px; flex-wrap:wrap; }
   .people-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:10px; }
   .person-card { display:grid; grid-template-columns:54px minmax(0,1fr); gap:9px; border:1px solid #875950; background:#171014; padding:9px; overflow-wrap:anywhere; }
@@ -1747,7 +1767,7 @@
         <div class="cal" id="cal" hidden></div>
       </div>
       <div class="main">
-        <div class="scenecard" id="sceneCard"><div class="scene-view" id="sceneView" aria-hidden="true"></div><div class="loc-lockup"><img class="loc-logo" id="locLogo" alt="" hidden><div class="loc" id="loc">Training</div><div class="place" id="place"></div></div><div class="beat" id="beat"></div></div>
+        <div class="scenecard" id="sceneCard"><div class="scene-view" id="sceneView" aria-hidden="true"></div><div class="loc-lockup"><button id="locMarkLink" class="loc-mark" type="button" aria-haspopup="dialog" hidden><img class="loc-logo" id="locLogo" alt="" hidden></button><div class="loc" id="loc">Training</div><div class="place" id="place"></div></div><div class="beat" id="beat"></div></div>
           <div id="ringBoard" class="ring-board" hidden>
             <div class="ring-frame" id="ringFrame">
               <div class="bout-score">
@@ -2044,6 +2064,7 @@
     <div class="recap-nav" id="notebookViews" aria-label="Pause pages">
       <button id="viewRecap" type="button" aria-controls="recapBody" aria-pressed="true">Career recap</button>
       <button id="viewPeople" type="button" aria-controls="peopleBody" aria-pressed="false">People</button>
+      <button id="viewPromotions" type="button" aria-controls="promotionsBody" aria-pressed="false">Promotions</button>
       <button id="viewDetails" type="button" aria-controls="notebookBody" aria-pressed="false">Stats &amp; notebook</button>
     </div>
     <div class="file-tools" id="pauseTools">
@@ -2055,6 +2076,7 @@
     <p class="file-status" id="notebookFileStatus" role="status"></p>
     <section id="recapBody" aria-label="Your career so far" hidden></section>
     <section id="peopleBody" aria-label="People you’ve met" hidden></section>
+    <section id="promotionsBody" aria-label="Promotions and dates" hidden></section>
     <div id="notebookBody"></div>
   </div>
 </dialog>
@@ -4127,9 +4149,14 @@ function logoFor(name, place){
   return null;
 }
 function showMark(src, alt){
-  const logo = $('locLogo'), loc = $('loc');
+  const logo = $('locLogo'), loc = $('loc'), link=$('locMarkLink');
+  const v=Object.keys(VENUE_ART).find(v=>VENUE_ART[v].scene===curBg && PAINTED[curBg]?.logo===src) ||
+    ({'assets/promos/wal.jpg':'awf','assets/promos/redgum.jpg':'bcw','assets/promos/framehouse.jpg':'av','assets/promos/clw.jpg':'widebay','assets/promos/kestrel.jpg':'pcyc'})[src];
   loc.hidden = true;
-  logo.hidden = false;
+  logo.hidden = false;link.hidden=false;
+  link.disabled=!v||!!s?.circuit;
+  link.onclick=link.disabled?null:()=>openNotebook('promotions',{venue:v,presented:true});
+  link.setAttribute('aria-label',link.disabled?(alt||'Promotion'):'About '+ROOM_GUIDE[v][0]);
   if (logo.dataset.src !== src) { logo.src = artworkURL(src); logo.dataset.src = src; }
   logo.alt = alt || 'Promotion';
 }
@@ -4147,6 +4174,7 @@ function setLoc(name, place){
   else if (!$('locLogo').hidden && PAINTED[curBg]?.logo) return;
   else {
     $('locLogo').hidden = true;
+    $('locMarkLink').hidden = true;
     $('loc').hidden = false;
     $('loc').textContent = name || '';
   }
@@ -4467,10 +4495,23 @@ function setLeft(mood, handprint){
 function setRight(who, mood, nm, role){
   const c = CAST[who];
   paintCard('R', who, mood || 'n', nm || c.name, role || c.role, false);
+  const portrait=$('portSvgR'), id=!s.circuit && identifyStoryPerson(who,nm||c.name);
+  if(id){
+    portrait.dataset.person=id;portrait.tabIndex=0;portrait.setAttribute('role','button');
+    portrait.setAttribute('aria-label','About '+STORY_PEOPLE[id].name);portrait.setAttribute('aria-haspopup','dialog');
+    portrait.onclick=()=>{meetStoryPerson(who,nm||c.name);openNotebook('people',{person:id});};
+    portrait.onkeydown=ev=>{if(!ev.repeat && (ev.key==='Enter'||ev.key===' ')){ev.preventDefault();ev.stopPropagation();portrait.click();}};
+  }else clearPortraitBio();
   $('prSlot').classList.add('open'); $('prSlot').setAttribute('aria-hidden', 'false');
   $('pcard').classList.add('quiet');
 }
+function clearPortraitBio(){
+  const portrait=$('portSvgR');delete portrait.dataset.person;
+  for(const attr of ['tabindex','role','aria-label','aria-haspopup'])portrait.removeAttribute(attr);
+  portrait.onclick=null;portrait.onkeydown=null;
+}
 function hideRight(){
+  clearPortraitBio();
   $('prSlot').classList.remove('open'); $('prSlot').setAttribute('aria-hidden', 'true');
   $('pcard').classList.remove('quiet'); curPortKeyR = '';
 }
@@ -5249,6 +5290,7 @@ function genPost(cfg, scene){
     }
     return [it];
   }
+  recordStoryVenue(cfg.venue,won?'Won the match':'Lost the match');
   const beats = postBeats(cfg.venue, won, cfg.opp || pick('opp', OPPS), cfg, false, null);
   if (cfg.venue === 'av') beats.unshift(R({speaker:'Show costs',head:'What the night cost',
     txt:'The fuel, parking, food and gear came to fifty before you walked through the curtain. You count the receipts before you look for an envelope.',
@@ -5696,12 +5738,25 @@ function renderBoard(){
       b.classList.add('has-mark');
       b.prepend(logo);
     }
-    grid.appendChild(b);
+    if(!s.circuit && b.classList.contains('has-mark')) {
+      const shell=document.createElement('div'), link=document.createElement('button');
+      shell.className='offer-shell';link.className='offer-logo-link';link.type='button';
+      link.setAttribute('aria-haspopup','dialog');link.setAttribute('aria-label','About '+o.name);
+      const image=b.querySelector('.offer-logo').cloneNode();image.removeAttribute('class');image.alt='';
+      link.append(image);link.onclick=()=>openNotebook('promotions',{venue:o.v,offerId:o.id});
+      shell.append(b,link);grid.append(shell);
+    } else grid.append(b);
   });
   const msg = document.createElement('div'); msg.className = 'boardmsg'; msg.id = 'boardMsg';
   const btn = document.createElement('button'); btn.id = 'lockBtn'; btn.textContent = 'Lock In the Month'; btn.onclick = lockMonth;
   const row = document.createElement('div'); row.className = 'row'; row.appendChild(btn);
-  box.append(purse, messages, grid);
+  box.append(purse);
+  if (!s.circuit) {
+    const guide=document.createElement('button');
+    guide.type='button';guide.className='board-guide';guide.textContent='Promotions guide';
+    guide.setAttribute('aria-haspopup','dialog');guide.onclick=()=>openNotebook('promotions');box.append(guide);
+  }
+  box.append(messages,grid);
   if (s.f.belt) {
     const belt = document.createElement('p');
     belt.className = 'status-note belt';
@@ -8334,6 +8389,7 @@ function houseFeedback(it, result) {
 
 function finishBout(it, result) {
   const { b, ctx, w } = it, { won, draw } = result;
+  if (!b.drill && b.storySpot!=='recoveryHeel' && !b.lastLocal) recordStoryVenue(it.venue,draw?'Time-limit draw':result.method==='countout'?'Count-out loss':result.method==='dq'?'Disqualification loss':won?'Won the match':'Lost the match');
   const rep = result.changedFinish && !result.method ? surprisePinRep(won) : result.rep;
   const appeal = matchCrowdAppeal(b, result);
   const wear = (b.drill || b.storySpot === 'recoveryHeel' ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0);
@@ -9266,6 +9322,9 @@ function validState(x){
   if (x.mercName !== undefined && (typeof x.mercName !== 'string' || x.mercName.length > 22)) return false;
   if (x.babyfaceNamed != null && typeof x.babyfaceNamed !== 'boolean') return false;
   if (x.layout != null && x.layout !== 1) return false;
+  if (x.venueHistory != null && (x.circuit || typeof x.venueHistory!=='object' || Array.isArray(x.venueHistory) ||
+    !Object.entries(x.venueHistory).every(([v,h])=>Object.hasOwn(SHOW_CARDS,v) && h &&
+      Number.isSafeInteger(h.count) && h.count>0 && ['Won the match','Lost the match','Time-limit draw','Count-out loss','Disqualification loss'].includes(h.last)))) return false;
   if (x.peopleMet != null && (x.circuit || typeof x.peopleMet!=='object' || Array.isArray(x.peopleMet) ||
     !Object.entries(x.peopleMet).every(([id,met])=>Object.hasOwn(STORY_PEOPLE,id) && met===true))) return false;
   if (x.chapterPending != null && (x.circuit || !Number.isInteger(x.chapterPending) || x.chapterPending!==x.stageSeen ||
@@ -9632,7 +9691,7 @@ function personConnection(id,state) {
   if(id==='av'&&f.warOwned) return 'You paid for your own camera and gave wrestlers their matches.';
   return {trusted:'Would work with you again.',burned:'Remembers you changing the finish.',bumped:'Remembers losing a slot.',overruled:'Remembers you taking over the match.'}[state.peers?.[name]] || '';
 }
-function renderCareerPeople(state) {
+function renderCareerPeople(state,focus) {
   const panel=$('peopleBody'), seen=peopleForCareer(state);
   panel.replaceChildren();
   const h=document.createElement('h3');h.textContent='People you’ve met';panel.append(h);
@@ -9640,9 +9699,13 @@ function renderCareerPeople(state) {
     ? 'A quick reminder of who’s who and where you stand with them.'
     : 'No profiles yet. People are added when you meet them in Story Mode.';
   panel.append(lead);
+  if(focus?.person){
+    const all=document.createElement('button');all.type='button';all.textContent='All people';
+    all.onclick=()=>{renderCareerPeople(state);$('viewPeople').focus();};panel.append(all);
+  }
   const grid=document.createElement('div');grid.className='people-grid';panel.append(grid);
   for(const [id,person] of Object.entries(STORY_PEOPLE)) {
-    if(!seen.has(id))continue;
+    if(!seen.has(id) || focus?.person && id!==focus.person)continue;
     const card=document.createElement('article'), portrait=document.createElement('figure'), text=document.createElement('div');
     card.className='person-card'; card.dataset.person=id;
     portrait.setAttribute('aria-hidden','true');
@@ -9661,8 +9724,80 @@ function renderCareerPeople(state) {
     card.append(portrait,text);grid.append(card);
   }
 }
+const ROOM_GUIDE={
+  awf:['WAL','Crimson Star','Hall curfew. Get the crowd into a short match and have a clear finish ready before the caretaker takes the keys.'],
+  pcyc:['Kestrel Youth Hall','Kestrel’s booker','An early family crowd and a hard cutoff. Keep the finish simple enough for the kids to follow.'],
+  backyard:['Backyard fundraiser','The raffle organiser','Families came for the raffle as much as the wrestling. Give them a clear story and watch your footing on the borrowed ring.'],
+  stranger:['An unfamiliar hall','An unfamiliar booker','The finish time is strict. Check the smaller ring before committing to a long exchange.'],
+  tntInter:['Art & Comic Expo','Crimson Star','Most people are walking between stalls. Give them a reason to stop during your opening, not halfway through the match.'],
+  bcw:['Redgum Circuit Wrestling','Tara and the Redgum crew','The regular’s mates are already in the front row. Give the local wrestler someone to beat and the room a reason to get loud.'],
+  av:['Framehouse Wrestling','Marlowe','The camera matters here. Bring the comeback into the lit corner instead of working behind the pillar.'],
+  country:['The country hall','The Country Promoter','The local footy club knows your opponent. Give them a reason to shout without making the match hard to follow.'],
+  widebay:['Coastal League Wrestling · Ternhaven','The Ternhaven promoter','Families know the booker and watch from close to the ring. Keep the finish readable. The drive and the load-in make this a long day.']
+};
+function recordStoryVenue(v,last) {
+  if (s.circuit || !Object.hasOwn(ROOM_GUIDE,v)) return;
+  const history=s.venueHistory ||= {};
+  history[v]={count:(history[v]?.count || 0)+1,last};
+}
+function renderCareerPromotions(state,focus) {
+  const body=$('promotionsBody');body.replaceChildren();
+  const heading=label=>{const h=document.createElement('h3');h.textContent=label;body.append(h);};
+  const visible=(state.mo?.offers || []).filter(o=>!focus?.venue || o.v===focus.venue && (!focus.offerId || o.id===focus.offerId)), picked=state.mo?.picked || [];
+  const known=Object.keys(ROOM_GUIDE).filter(v=>focus?.venue?v===focus.venue:state.known?.[v] || state.venueHistory?.[v] || state.owed?.[v] || state.heldDate===v);
+  heading('Promotions guide');
+  if(focus?.venue){
+    const all=document.createElement('button');all.type='button';all.textContent='All promotions';
+    all.onclick=()=>{renderCareerPromotions(state);$('viewPromotions').focus();};body.append(all);
+  }
+  const explainer=document.createElement('p');explainer.textContent='Compare this month’s dates, then see the rooms you know. A quote is not a paid envelope.';body.append(explainer);
+  if (!visible.length && !known.length) {
+    const empty=document.createElement('p');empty.textContent='No rooms yet. The guide fills in as you get introductions, see offers and work shows.';body.append(empty);return;
+  }
+  const row=()=>{const grid=document.createElement('div');grid.className='promotion-grid';body.append(grid);return grid;};
+  const card=(grid,v,o)=>{
+    const named=!!state.known?.[v] || focus?.presented===true || v==='backyard' || v==='stranger';
+    const house=ROOM_GUIDE[v], history=state.venueHistory?.[v];
+    if (!house || !VENUES[v]) return;
+    const label=o?.name || (named?house[0]:VENUES[v].vague);
+    const article=document.createElement('article');article.className='promotion-card';article.dataset.venue=v;article.dataset.offer=String(!!o);
+    const title=document.createElement('h3');title.textContent=label;article.append(title);
+    const line=(copy,css)=>{const p=document.createElement('p');p.textContent=copy;if(css)p.className=css;article.append(p);};
+    if(o){
+      const selected=picked.includes(o.id), cell=state.mo.cal[o.w];
+      const status=o.passed?'Date gone':selected && cell.missed?'Pulled out':selected && cell.crewOnly?'Ring crew only':
+        state.mode==='month' && o.w<state.mo.wk?'Past weekend':selected?'On your calendar':state.mode==='board'?'Available':'Not taken';
+      line(WEEKW[o.w]+' weekend · '+status,'promotion-meta');
+      const extra=bookingExtra(o);
+      const costs=(dueFare(o) ? fmt('mon',dueFare(o))+' upfront' : 'No cash due upfront')+(extra?' · '+fmt('mon',extra)+' extra on the day':'');
+      line(costs+' · '+(o.standby||o.traineeLead?'No pay promised':o.carny==='party'?'$20 from the party':offerPayNote(v,o.held)));
+      if(o.loan) line('The travel advance covers the upfront cost. You still owe the advance.');
+      if(o.publicShow) line('This date is outdoors between acts. Make the comeback clear before the cameras and foot traffic move on.');
+    } else {
+      const active=recapStage(state)>=VENUES[v].stages[0] && recapStage(state)<=VENUES[v].stages[1];
+      line(active?(offerFare({v})?fmt('mon',offerFare({v}))+' usual upfront cost':'Usually no upfront cost')+' · '+offerPayNote(v,false):
+        'Past stop · No date in this chapter','promotion-meta');
+      if(state.heldDate===v) line('The booker is holding a date for you.');
+    }
+    if(named && !o?.vague) line('Contact: '+house[1]+'.');
+    if(named && !o?.vague && !o?.publicShow) line(house[2]);
+    if(state.f['holdAfterFinish_'+v]>=state.monthN && state.f['holdAfterFinish_'+v]) line('On hold after a repeated changed finish. You can still work elsewhere.');
+    const owed=payBalance(v,state);
+    if(owed) line(fmt('mon',owed)+' still owed from an envelope.');
+    if(history) line(history.count+(history.count===1?' match worked':' matches worked')+' · Last: '+history.last);
+    grid.append(article);
+  };
+  if(visible.length) {
+    heading('This month’s dates');
+    const grid=row();
+    for(const offer of [...visible].sort((a,b)=>a.w-b.w))card(grid,offer.v,offer);
+  }
+  const shown=new Set(visible.map(o=>o.v));
+  const others=known.filter(v=>!shown.has(v));
+  if(others.length){heading('Other rooms you know');const grid=row();for(const v of others)card(grid,v,null);}
+}
 function setNotebookView(view) {
-  const panes={recap:['recapBody','viewRecap'],people:['peopleBody','viewPeople'],details:['notebookBody','viewDetails']};
+  const panes={recap:['recapBody','viewRecap'],people:['peopleBody','viewPeople'],promotions:['promotionsBody','viewPromotions'],details:['notebookBody','viewDetails']};
   for(const [name,[body,button]] of Object.entries(panes)){
     $(body).hidden=name!==view;
     $(button).setAttribute('aria-pressed',String(name===view));
@@ -9702,13 +9837,14 @@ function renderCareerRecap(state) {
 function openSavedRecap() {
   const state=loadSave(), dialog=$('careerNotebook');
   if(!state || dialog.open || !$('title').classList.contains('active'))return;
+  titleNotebookState=state;
   $('notebookTitle').textContent='Career recap';$('notebookClose').textContent='Close recap';
   $('pauseLead').textContent=state.name+' · Saved career';
   $('pauseTools').hidden=true;$('notebookFileStatus').hidden=true;$('notebookViews').hidden=false;$('viewDetails').hidden=true;
-  renderCareerRecap(state);renderCareerPeople(state);setNotebookView('recap');
+  renderCareerRecap(state);renderCareerPeople(state);renderCareerPromotions(state);setNotebookView('recap');
   dialog.showModal();dialog.scrollTop=0;
 }
-function openNotebook() {
+function openNotebook(initialView, focus) {
   const dialog = $('careerNotebook'), body = $('notebookBody');
   if (dialog.open || !($('play').classList.contains('active') || $('chapter').classList.contains('active'))) return;
   save();
@@ -9719,8 +9855,8 @@ function openNotebook() {
   $('pauseTools').hidden=false;$('notebookFileStatus').hidden=false;$('notebookViews').hidden=!!s.circuit;
   $('notebookFileStatus').textContent = '';
   $('viewDetails').hidden=false;
-  if(!s.circuit) {renderCareerRecap(s);renderCareerPeople(s);}
-  setNotebookView(s.circuit?'details':'recap');
+  if(!s.circuit) {renderCareerRecap(s);renderCareerPeople(s,focus);renderCareerPromotions(s,focus);}
+  setNotebookView(s.circuit?'details':['promotions','people'].includes(initialView)?initialView:'recap');
   const addList = (label, lines) => {
     if (!lines.length) return;
     const title = document.createElement('h3'), list = document.createElement('ul');
@@ -9794,7 +9930,9 @@ function openNotebook() {
 $('notebookBtn').addEventListener('click', openNotebook);
 $('savedRecapBtn').addEventListener('click',openSavedRecap);
 $('viewRecap').onclick=()=>setNotebookView('recap');
-$('viewPeople').onclick=()=>setNotebookView('people');
+let titleNotebookState=null;
+$('viewPeople').onclick=()=>{renderCareerPeople($('title').classList.contains('active')?titleNotebookState:s);setNotebookView('people');};
+$('viewPromotions').onclick=()=>{renderCareerPromotions($('title').classList.contains('active')?titleNotebookState:s);setNotebookView('promotions');};
 $('viewDetails').onclick=()=>setNotebookView('details');
 $('returnToTitle').onclick = () => {
   save(); stopTyping(); $('careerNotebook').close(); showScreen('title'); initTitle();

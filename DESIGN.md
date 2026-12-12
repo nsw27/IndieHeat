@@ -174,3 +174,7 @@ Story dialogue is player-paced: tapping text reveals it; Continue (or the advanc
 Career recap is available in Story Mode’s pause menu and from the title on an existing save. It derives a current goal, reached milestones and the five latest logged actions from the same save; it adds no save fields, does not advance a chapter, and can be opened from the title without loading the career into play. Stats and the full notebook remain in their own view.
 
 The People page in the career recap identifies Story Mode characters as spoken introductions or named matches are shown. Known older saves backfill confirmed introductions and route evidence; the roster and relationship notes do not reveal unplayed scenes. Portraits use the same character mapping as dialogue and matches; people without artwork use initials. The title-screen recap can show People without starting the career.
+
+Story Mode’s Promotions guide is in the title/pause recap and linked on the booking board. It reads live offer cost, extras, quotes, calendar status and outstanding pay from the booking data. Named bookers and crowd advice only appear for introduced rooms; anonymous offers retain their mystery. New completed bouts record the latest outcome and count per promotion without inventing totals for older saves.
+
+The active promotion logo opens the matching guide entry, and booking tile logos open their own offer without toggling the reservation. Named speaking portraits open the People card directly; opening and dismissing either overlay leaves the story and calendar where they were.
