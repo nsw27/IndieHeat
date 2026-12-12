@@ -3378,7 +3378,7 @@ const story = [
       { t:"Let them have it. Avoid the drama.", e:{rp:-2, bod:1},
         res:"You agree to give them the fall. Robby stops arguing and heads out to tape his wrists." }
     ]},
-    { who:'narr', post:{ venue:'widebay', win:'heldline', tag:true, johnnyAngle:true } },
+    { who:'narr', post:{ venue:'widebay', win:'heldline', tag:true, johnnyAngle:true, entranceRib:true } },
     { who:'narr', selfPromoPayoff:true, month:true },
     { if:s=>s.f.johnnyTurn, who:'you', choice:true, label:"One belt", prompt:"The booker has put you and Robby in a singles title match. Robby wants to grab the ropes on a cover while the ref looks away. He asks you to pass the plan on. How much of it will you go along with?", options:[
       { t:"Tell the ref to watch Robby’s side of the ring.", f:'readJohnny', res:"You tell the ref to watch for Robby’s hand on the ropes. Robby sets the spare tape between you on the bench and shuts his bag." },
@@ -4798,6 +4798,17 @@ function show(){
     s.qi = 0;
     return renderQ();
   }
+  if (st.post?.entranceRib && !s.f.entranceRibSeen) {
+    s.f.entranceRibSeen=true;
+    s.q=[
+      L('narr','You and Robby are at the curtain waiting for your usual riff. Out of the PA comes a sugary girl-group pop hook, complete with handclaps. The bloke who asked for your USB is grinning at his mate. He hasn’t even put his hand on the controls.',null,{ctx:ENTRANCE_RIB_CTX,sceneBeat:'entranceRib'}),
+      L('johnny','Well? You know the steps, or are we making them up?', 'h',{ctx:ENTRANCE_RIB_CTX}),
+      {t:'entrance-rib',ctx:ENTRANCE_RIB_CTX}
+    ];
+    s.qi=0;
+    playCues(['ribPop']);
+    return renderQ();
+  }
   if (st.post) { s.step++; s.q = genPost(st.post, sc); s.qi = 0; s.qctx = { loc:sc.loc, place:sc.place || '', bg:sc.bg }; return show(); }
   if (st.month) { s.step++; openMonth(); return show(); }
   if (!$('play').classList.contains('active')) showScreen('play');
@@ -4841,6 +4852,7 @@ const STORY_BEATS = {
   medicalPause:['The road stops','The call you weren’t expecting','An unplanned break from the ring. No booking is worth rushing it.','Take it in'],
   recoveryWeeks:['At home','The first weeks','No driving to shows. No bumps. Nobody can tell you when the phone will ring again.','Keep going'],
   recoveryReturn:['A few months later','An opening, not a deadline','The first offer is close to home. You can say no to the match.','Hear the offer'],
+  entranceRib:['The entrance','That’s not your song','Ternhaven · Right before the bell','Look at Robby'],
   daybreakPoster:['Daybreak Pro Wrestling','Revised show poster','Leroy has been added to Robby’s card.', 'Hear Robby out']
 };
 function showStoryBeat(key, line){
@@ -5186,6 +5198,10 @@ function genPost(cfg, scene){
     const it = makeBout({opp, caller:'veteran', finish:won ? 'win' : 'loss', venue:cfg.venue, ctx});
     startTag(it.b, s.tagTeam.sync, s.tagTeam.plan, s.tagTeam.shortcut);
     it.b.johnnyAngle = !!cfg.johnnyAngle;
+    if (cfg.entranceRib && s.f.entranceRibChoice==='dance') {
+      it.b.entranceRibDance=true;
+      it.b.heat=boutLimit(it.b.heat+2,6);
+    }
     if (cfg.venue === 'widebay' && scene.loc === 'Ternhaven') {
       return [R({ speaker:'The drive north', head:'Eighty dollars in the tank', txt:'Four hours up and four back. Before your match there are posters to put up, chairs to set and a ring to build. You’ll still be there when it comes down.', e:{mon:-80}, ctx, mood:'tired' }), it];
     }
@@ -5977,6 +5993,7 @@ function renderQ(){
   else if (it.t === 'recovery-story') renderRecoveryStory(it);
   else if (it.t === 'redgum-bell') renderRedgumPressure(it);
   else if (it.t === 'redgum-poster-reply') renderRedgumPosterReply(it);
+  else if (it.t === 'entrance-rib') renderEntranceRib(it);
   else if (it.t === 'self-promo') renderSelfPromo(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
@@ -6702,6 +6719,36 @@ function settlePolitics(bout, approach) {
   }
   b.finish = 'win'; b.trust = 1; s.f.beltDue = 1;
   return { head:'Next month', txt:'You tell the promoter you’ll drop it the next time you’re both on the card. He agrees, because ' + opp + ' is standing right there and heard you. Next time, he will collect.', e:{ rp:0 } };
+}
+const ENTRANCE_RIB_CTX={loc:'The wrong entrance music',place:'Ternhaven · At the curtain',bg:'show'};
+function renderEntranceRib(it) {
+  hideRight(); setLeft('d'); setAccent(CAST.you.rim); showStoryBeat(null,false);
+  const dl=$('dialogue'), box=$('choices');
+  $('speaker').textContent='Your Call'; $('speaker').className='speaker';
+  dl.className='dialogue'; box.replaceChildren();
+  for (const [key,label] of [['dance','Grab Robby and dance out together'],['reset','Ask for your usual music and start again']]) {
+    const btn=document.createElement('button'); btn.type='button'; btn.className='choice-btn'; btn.textContent=label;
+    btn.onclick=()=>{
+      if (busy || !btn.isConnected || it!==s.q[s.qi]) return;
+      if (typing) {finishTyping();return;}
+      busy=true;
+      s.f.entranceRibChoice=key;
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
+      const dance=key==='dance';
+      if(dance) playCues(['clap','cheer']);
+      const lines=dance ? [
+        L('narr','You clap twice on the beat. Robby points at you like that was the signal all along. You go left, he goes right, and you nearly take each other out. The front row laughs, then the whole room starts clapping in time.',null,{ctx:it.ctx}),
+        L('johnny','We’re telling everyone we rehearsed that.', 'h',{ctx:it.ctx}),
+        R({speaker:'The crowd',head:'Leave that track on',ctx:it.ctx,e:{ca:1},
+          txt:'The bloke on sound reaches for the fader. The front row boos him for trying to stop it. Let them have the chorus. You’ve got their attention before the bell. The match starts with +2 Heat.'})
+      ] : [
+        L('narr','You make the cut sign. He lets it run another bar until Robby points straight at the sound desk. The right riff comes on. You walk out together while the room settles.',null,{ctx:it.ctx})
+      ];
+      s.q.splice(s.qi,1,...lines); busy=false; renderQ();
+    };
+    box.append(btn);
+  }
+  typeText(dl,'The chorus is about to come round again. The crowd can see you both from the aisle.');
 }
 const REDGUM_POST_CTX={loc:'Your wrestling page',place:'After the Redgum show · At home',bg:'home'};
 function renderRedgumPosterReply(it) {
@@ -8906,6 +8953,7 @@ const SOUND_CUES = {
   lock:   { notes:[165,110], wave:'sine', gap:.045, length:.09, level:.045 },
   strike: { notes:[194,84], wave:'triangle', gap:.03, length:.057, level:.075 },
   slam:   { notes:[122,57], wave:'sine', gap:.046, length:.23, level:.10 },
+  ribPop: { notes:[523.25,659.25,783.99,659.25,698.46,880,783.99,523.25], wave:'triangle', gap:.115, length:.18, level:.06 },
   tag:    { notes:[495,585], wave:'triangle', gap:.038, length:.085, level:.048 },
   ropes:  { notes:[181,147,116], wave:'triangle', gap:.037, length:.08, level:.035 },
   mat:    { notes:[82], wave:'sine', gap:0, length:.19, level:.09 }
@@ -9013,6 +9061,7 @@ function validBout(it) {
     && (b.position == null || Object.hasOwn(RING_POSITIONS, b.position))
     && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')
+    && (b.entranceRibDance == null || b.entranceRibDance === true && !!b.tag && it.venue === 'widebay' && !!b.johnnyAngle)
     && (b.heelCut == null || typeof b.heelCut === 'boolean')
     && (b.cutoffState == null || ['cut','recovered','conceded'].includes(b.cutoffState))
     && (b.comebackWaited == null || typeof b.comebackWaited === 'boolean')
@@ -9165,6 +9214,7 @@ function validState(x){
         && Number.isInteger(i.shifts) && i.shifts >= 0 && i.shifts <= 4
         && typeof i.side === 'boolean' && typeof i.trial === 'boolean' && typeof i.didMonth === 'boolean')
       || (i.t === 'redgum-bell' && !x.circuit && x.f.redgumBellPressure === true && !!i.ctx)
+      || (i.t === 'entrance-rib' && !x.circuit && x.f.entranceRibSeen === true && !x.f.entranceRibChoice && !!i.ctx)
       || (i.t === 'redgum-poster-reply' && !x.circuit && x.f.redgumPosterReplySeen === true && !x.f.redgumPosterReply && !!i.ctx)
       || (i.t === 'self-promo' && !x.circuit && x.f.selfPromoSeen === true && !x.f.selfPromoRoute && !!i.ctx)
       || (i.t === 'recovery-story' && !x.circuit && x.f.recoveryStory === true && !!i.ctx && ['away','return'].includes(i.part))

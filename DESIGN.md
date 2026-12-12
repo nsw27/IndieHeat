@@ -156,3 +156,7 @@ After the press-route kitchen night, the player can post a chef-hat edit of the 
 ### Story Mode: career callbacks
 
 The interstate entrance debacle pays off with the coast hall’s soundcheck. A player who runs their own show uses a corrected running order at the door; the press family, chef-poster gag, and headband fans can return without claiming the promoter is booked to wrestle. Players who do not promote can get a smaller callback outside the chemist. A cancelled card skips the doors scene entirely. These are save-safe one-shot queues on existing story steps; booking outcomes, costs and chapter coordinates are unchanged.
+
+### Story Mode: wrong entrance music
+
+Before the Ternhaven match against the visiting team, someone intentionally plays a pop cue to rib the pair. Dance with Robby for +1 Crowd Appeal and +2 opening Heat in that same tag match, or restart the entrance without a penalty. The dance changes the first exchange’s crowd cue but not the agreed finish. Audio is a short original synth motif with text description, and follows the existing mute setting.

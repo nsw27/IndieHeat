@@ -1131,6 +1131,7 @@ function wrestleBeat(b, move) {
 }
 
 function tagCue(b) {
+  if (b.phase === 0 && b.entranceRibDance) return 'They’re still clapping the beat as you take the first lock-up. Robby grins from the apron. The visitors are already sick of hearing it.';
   const t = b.tag, you = t.legal === 'you';
   if (b.phase === 0) return 'The ref asks who’s starting. Robby’s got one boot through the ropes and is waiting for your call.';
   if (b.phase === 1) return (you ? 'They’ve cut you off.' : 'They’ve cut Robby off.') +
