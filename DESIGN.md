@@ -146,3 +146,7 @@ Merch and fan recognition already earned remain after the match comes off.
 ### Story Mode: Redgum local press
 
 At the poster choice, the player can pitch a human-interest story to the local paper (+3 Crowd Appeal). It earns a front page and brings readers through the door, not a match booking. The kitchen assignment, merch and conditional short-slot paths remain intact. The branch pays off at the counter and later on the road: Redgum’s attempt to repeat it goes nowhere, while another booker asks the player for tape. Existing scene indices are unchanged; the two conditional queues are saved and play once.
+
+### Story Mode: getting yourself over after Redgum
+
+Later, after the interstate run and the first Ternhaven card, buy a $120 fictional veteran video, take a free podcast, do both, or save the travel money. The veteran stumbles through the saved billed name. The video travels farther (+2 Crowd Appeal); the podcast earns smaller recognition (+1 Crowd Appeal and +1 Rep) and links match footage. Neither buys a booking. Chosen publicity comes back at the Ternhaven merch table. Saves preserve the choice, receipt, and follow-up without changing authored scene indices.

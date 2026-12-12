@@ -3364,7 +3364,7 @@ const story = [
     { if:s=>s.f.deanOn, who:'narr', txt:"Someone in the Redgum chat fills you in. Dean didn’t just have one bad night. He’s still trashing the show. All that talk about having changed was to get a spot." }
   ]},
   { stage:6, loc:'The Locals', place:'Ternhaven · Tag match night', bg:'bay', steps:[
-    { who:'narr', txt:"You and Robby are the regulars here. The other team is only in for this one show.",
+    { who:'narr', selfPromoStart:true, txt:"You and Robby are the regulars here. The other team is only in for this one show.",
       byFlag:{
         fuelUpFront:"You and Robby are the regulars here. At the car park someone asks about a lift next month and offers to pay before you even mention petrol. The other team is only in for tonight.",
         fuelConfronted:"You and Robby are the regulars here. One of the boys tells you he heard you’re ‘strict about the fuel’. You look at the four hours on your trip meter. The visiting team goes past with their bags.",
@@ -3379,7 +3379,7 @@ const story = [
         res:"You agree to give them the fall. Robby stops arguing and heads out to tape his wrists." }
     ]},
     { who:'narr', post:{ venue:'widebay', win:'heldline', tag:true, johnnyAngle:true } },
-    { who:'narr', month:true },
+    { who:'narr', selfPromoPayoff:true, month:true },
     { if:s=>s.f.johnnyTurn, who:'you', choice:true, label:"One belt", prompt:"The booker has put you and Robby in a singles title match. Robby wants to grab the ropes on a cover while the ref looks away. He asks you to pass the plan on. How much of it will you go along with?", options:[
       { t:"Tell the ref to watch Robby’s side of the ring.", f:'readJohnny', res:"You tell the ref to watch for Robby’s hand on the ropes. Robby sets the spare tape between you on the bench and shuts his bag." },
       { t:"Give Robby the opening. Call for a clean finish when it matters.", f:'gaveJohnnyRoom', res:"You agree to give him room to tease the rope grab. You ask him to keep his hands off them for the finish." },
@@ -4589,6 +4589,26 @@ function show(){
       L('narr', 'At the next hall, a booker from a different town shows you your clipping on his phone. Somebody sent it to him. He asks for your tape and tells you who’s taking names for a short opener next month. You send the tape before you get back in the car.', 'n', {ctx})
     ];
     s.qi = 0;
+    return renderQ();
+  }
+  if (st.selfPromoStart && !s.f.selfPromoSeen) {
+    s.f.selfPromoSeen = true;
+    s.q = [
+      L('narr','You’ve worked a few more towns. In Ternhaven you’re a regular, but most people outside that hall still don’t know your name. You start looking for ways to reach them without waiting on another booker. You film a promo in the car, watch it back and delete it. Then you open a retired wrestler’s video order page. In the next tab there’s a message from a small wrestling podcast.',null,{ctx:SELF_PROMO_HOME}),
+      {t:'self-promo',ctx:SELF_PROMO_HOME}
+    ];
+    s.qi=0;
+    return renderQ();
+  }
+  if (st.selfPromoPayoff && !s.f.selfPromoFollowed && ['clip','podcast','both'].includes(s.f.selfPromoRoute)) {
+    s.f.selfPromoFollowed=true;
+    const ctx={loc:'Ternhaven',place:'After the tag match · By the merch table',bg:'show'};
+    s.q=[L('narr', s.f.selfPromoRoute==='both'
+      ? 'A bloke at the table does Mack’s version of your name. The woman next to him gives him the right one. She heard you say it on the podcast. He laughs, apologises and asks where they can see you wrestle next.'
+      : s.f.selfPromoRoute==='clip'
+      ? 'Someone at the table says your name the way Mack did. You give him the right one while he’s still laughing. He asks where he can see you actually wrestle. You point him to your next date.'
+      : 'A listener waits by the merch table. She says she heard what you said about looking after the new bloke. She watched for it tonight. Before she goes, she asks where you’re on next.',null,{ctx})];
+    s.qi=0;
     return renderQ();
   }
   if (sc.loc === 'Ternhaven' && st.label === 'Petrol money' && !s.f.recoveryStory) {
@@ -5889,6 +5909,7 @@ function renderQ(){
   else if (it.t === 'injury-review') renderInjuryReview(it);
   else if (it.t === 'recovery-story') renderRecoveryStory(it);
   else if (it.t === 'redgum-bell') renderRedgumPressure(it);
+  else if (it.t === 'self-promo') renderSelfPromo(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
     const b = it.b;
@@ -6613,6 +6634,58 @@ function settlePolitics(bout, approach) {
   }
   b.finish = 'win'; b.trust = 1; s.f.beltDue = 1;
   return { head:'Next month', txt:'You tell the promoter you’ll drop it the next time you’re both on the card. He agrees, because ' + opp + ' is standing right there and heard you. Next time, he will collect.', e:{ rp:0 } };
+}
+const SELF_PROMO_HOME={loc:'Getting your name out',place:'Home · Between coast shows',bg:'home'};
+const VETERAN_CLIP_COST=120;
+function muddledRingName(name) {
+  const pieces=(name.trim() || 'Rookie').split(/(\s+)/u);
+  return pieces.map((word,i)=>{
+    if (/^\s+$/u.test(word)) return word;
+    const letters=Array.from(word);
+    const start=letters.shift();
+    return start+'-'+start.toLowerCase()+(i%4===0?'uh':'eh')+letters.join('');
+  }).join('');
+}
+function renderSelfPromo(it) {
+  hideRight(); setLeft('d'); setAccent(CAST.you.rim); showStoryBeat(null,false);
+  const dl=$('dialogue'), box=$('choices');
+  $('speaker').textContent='Your Call'; $('speaker').className='speaker';
+  dl.className='dialogue'; box.replaceChildren();
+  const choices=[
+    ['clip','Pay $'+VETERAN_CLIP_COST+' for Mack “The Wreck” Malloy’s video','A former TV headliner. You get a clip to share. Nobody’s promising ring time.'],
+    ['podcast','Do the local wrestling podcast','Free. You’ll have to give a stranger a reason to remember you.'],
+    ['both','Do both · $'+VETERAN_CLIP_COST,'Take both shots. The podcast is still free, but the clip comes out of your travel money.'],
+    ['skip','Keep your money. Leave it this week.','No extra exposure. Keep the cash for getting to shows.']
+  ];
+  for (const [key,label,preview] of choices) {
+    const costs=key==='clip'||key==='both', short=costs && s.mon<VETERAN_CLIP_COST;
+    const btn=document.createElement('button'); btn.type='button'; btn.className='choice-btn'; btn.disabled=short;
+    btn.textContent=label;
+    const note=document.createElement('span'); note.className='choice-preview';
+    note.textContent=short?'You have $'+s.mon+'. '+preview:preview; btn.append(note);
+    btn.onclick=()=>{
+      if (short || busy || !btn.isConnected || it!==s.q[s.qi]) return;
+      if (typing) {finishTyping();return;}
+      busy=true;
+      s.f.selfPromoRoute=key;
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
+      const lines=[];
+      const clipCtx={loc:'Mack Malloy’s shout-out',place:'Phone · Recorded video',bg:'home'};
+      const micCtx={loc:'The Folding Chair Podcast',place:'Spare room · On the mic',bg:'home'};
+      if (costs) lines.push(
+        R({speaker:'Video order',head:'Paid for the clip',txt:'The payment goes through. You type your ring name again in the instructions, just to be safe.',e:{mon:-VETERAN_CLIP_COST},ctx:SELF_PROMO_HOME}),
+        L('narr','Mack props the phone against a mug. He squints at the notes. “Get out there and make ’em remember '+muddledRingName(billedName())+'.” He tries it once more off-camera. That take’s in the clip too.',null,{ctx:clipCtx}),
+        R({speaker:'The clip',head:'They did remember it',txt:'The wrong name is in the comments before you’ve put the right one in the caption. People share it. None of them is a booker offering you a match.',e:{ca:2},ctx:clipCtx}));
+      if (key==='podcast'||key==='both') lines.push(
+        L('narr','The host asks why you’d still drive to a show if you might spend it stacking chairs. He waits long enough for you to give him a real answer.',null,{ctx:micCtx}),
+        L('you','I want somebody to trust me with a match. If the new bloke forgets what comes next, I want to be the person who can get him through it. I don’t know how to prove that from the kitchen.', 'n',{ctx:micCtx}),
+        R({speaker:'The podcast',head:'They left that bit in',txt:'The host puts your match footage in the show notes. You send the episode to a mate and hear yourself say your name right at the start.',e:{ca:1,rp:1},ctx:micCtx}));
+      if (!lines.length) lines.push(L('narr','You close both tabs. The money stays in the account. It doesn’t feel like progress tonight, but you can still afford the next drive.',null,{ctx:it.ctx}));
+      s.q.splice(s.qi,1,...lines); busy=false; renderQ();
+    };
+    box.append(btn);
+  }
+  typeText(dl,'You can’t talk the booker into giving you a spot. Can you give people a reason to ask for you?');
 }
 const REDGUM_BELL={loc:'Redgum',place:'Dressing room · Before the short slot',bg:'backstage'};
 function redgumPressureOpening(){
@@ -8993,6 +9066,7 @@ function validState(x){
         && Number.isInteger(i.shifts) && i.shifts >= 0 && i.shifts <= 4
         && typeof i.side === 'boolean' && typeof i.trial === 'boolean' && typeof i.didMonth === 'boolean')
       || (i.t === 'redgum-bell' && !x.circuit && x.f.redgumBellPressure === true && !!i.ctx)
+      || (i.t === 'self-promo' && !x.circuit && x.f.selfPromoSeen === true && !x.f.selfPromoRoute && !!i.ctx)
       || (i.t === 'recovery-story' && !x.circuit && x.f.recoveryStory === true && !!i.ctx && ['away','return'].includes(i.part))
       || (i.t === 'injury-review' && !x.circuit && !!i.ctx && !!x.mo && Number.isInteger(i.w)
         && i.w >= 0 && i.w < 4 && (i.confirm == null || typeof i.confirm === 'boolean'))
