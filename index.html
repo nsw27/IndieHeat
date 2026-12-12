@@ -2399,6 +2399,7 @@ const CAR_PARK = { loc:'The Car Park', place:'Wattleford · Saturday night', bg:
 const FLYER_HANDOUT = { loc:'Wattleford Shopping Centre', place:'Outside the supermarket · Saturday afternoon', bg:'mallFlyers' };
 const HOME_TRAINING_CALL = { loc:'The Training Call', place:'Home · Before Sunday’s seminar', bg:'flyerStudy' };
 const TRAINING_CALL = { loc:'The Training Call', place:'Home · Wednesday evening', bg:'flyerStudy' };
+const KESTREL_TUNEUP_COST = 38; // $30 short session, $8 return bus fare.
 const KITCHEN_TABLE = { loc:'The Kitchen Table', place:'Home · After the show', bg:'onCall' };
 var COURSE_FEE = 1500, BLOCK_FEE = 400, TRIAL_FEE = 60, WEEK_PETROL = 24, SHIFT_WEEK_PAY = 35, SIDE_JOB_PAY = 60, MONTH_PAY = 140;
 const story = [
@@ -2701,9 +2702,13 @@ const story = [
     { who:'you', mood:'d', txt:"It’s an investment." },
     { who:'wife', mood:'h', txt:"In what? You came home last week too sore to lift the little one into bed." },
     { who:'narr', txt:"You don’t have a good answer yet. Some of the boys can spend all Thursday putting up posters. You’re rostered on at work. They call that a lack of commitment, then ask if you can print the next lot at work and bring them in." },
-    { who:'you', choice:true, label:"Balancing it", prompt:"Something has to give. What do you protect?", options:[
-      { t:"Pick up extra shifts at work.", e:{mon:40, bod:-3},
-        res:"A week of overtime. Rent and the car still come out first. Forty dollars is what’s left. You fall asleep in the car park, and both kids are down before you get a story in." },
+    { who:'you', choice:true, label:"Balancing it", prompt:"Work can give you extra shifts, but one overlaps the Kestrel trial. You can cover the bills now and give up that spot, or keep the booking and make room somewhere else. What do you protect?", options:[
+      { t:"Take the extra shifts and give up the Kestrel trial date.", f:'missedKestrelShift', e:{mon:40, bod:-3},
+        lines:[
+          { who:'you', mood:'s', txt:"I can’t make the trial Saturday. I’m telling you now so you can ring someone else. If you ever need cover, I’m still interested." },
+          { who:'promo', nm:'Kestrel Booker', role:'Booking the youth hall', mood:'n', txt:"Thanks for the heads-up. I’ll fill it. I’m not holding the spot, but send me a message before the next card." }
+        ],
+        res:"The overtime leaves forty dollars after the bills. The updated card goes up without you. You still have the booker’s number, but you’ll have to earn another look." },
       { t:"Keep the gym and eat properly.", e:{mon:-30, bod:6},
         res:"Real food. Proper sleep. Your shoulder stops clicking. You still miss a Saturday with them, and there’s thirty dollars less in the bank." },
       { t:"Only take shows close to home.", e:{rp:-2},
@@ -2713,29 +2718,59 @@ const story = [
 
   /* ---------------- 4. FIRST BOOKINGS ---------------- */
   { stage:3, loc:'The Hall Card', intro:['pcyc'], place:'Wattleford · Booking for Saturday, 7pm', bg:'show', steps:[
-    { who:'narr', txt:"Kestrel Youth Hall is the basketball hall down the road in Wattleford. On Saturday nights the youth club clears the court and hires it out for wrestling. You’re booked for seven this Saturday. Your name is on the draft card. Spelled right, even.",
+    { who:'narr', ctx:s=>s.f.missedKestrelShift ? {loc:'Home',place:'After the missed trial · Your phone',bg:'home'} : null, txt:"Kestrel Youth Hall is the basketball hall down the road in Wattleford. On Saturday nights the youth club clears the court and hires it out for wrestling. You’re booked for seven this Saturday. Your name is on the draft card. Spelled right, even.",
       byFlag:{
+        missedKestrelShift:"The Kestrel trial went ahead while you were on shift. Someone else took the slot and kept it. The booker said to get in touch before the next card. This is the first week you’re actually free.",
         rushedDebut:"Kestrel Youth Hall, the basketball hall down the road in Wattleford, has wrestling this Saturday. The booker remembers your two minutes at WAL. The booker asks the veteran to keep the finish simple until he’s seen you work a full match.",
         earlyDebut:"Kestrel Youth Hall, the basketball hall down the road in Wattleford, has wrestling this Saturday. A bloke who saw your WAL debut asks which match you’re in when he sees the flyer."
       } },
-    { who:'promo', mood:'h', txt:"You’re on second. Veteran across from you. Cut a promo for the page by Wednesday." },
-    { who:'narr', ctx:{loc:'Home',place:'Garage · Before Wednesday’s deadline',bg:'home'}, txt:"You set your phone up in the garage. No lights worth a damn. It takes four takes before it doesn’t sound like you’re reading." },
-    { who:'you', mood:'d', ctx:{loc:'Home',place:'Garage · Before Wednesday’s deadline',bg:'home'}, txt:"He’s tough. I can make a match of it if I wrestle smart. I don’t need to promise a win to get people interested." },
-    { who:'you', choice:true, label:"How do you approach the promo?", ctx:{loc:'Home',place:'Garage · Before Wednesday’s deadline',bg:'home'}, prompt:"The promoter wants the promo online by Wednesday. What do you say to get people in the door?", options:[
-      { t:"Name the day, the place and the challenge, with no promises.", e:{rp:6},
+    { who:'promo', nm:'Kestrel Booker', role:'Booking the youth hall', mood:'h',
+      ctx:s=>s.f.missedKestrelShift ? {loc:'Home',place:'After the missed trial · Your phone',bg:'home'} : null, txt:s=>s.f.missedKestrelShift
+      ? "I haven’t got another advertised spot. I can give you a short trial before the main card if a regular vouches for you. Or help us set up and bring your gear. If my reserve drops out, I’ll have someone I’ve actually met."
+      : "You’re on second. Veteran across from you. Cut a promo for the page by Wednesday." },
+    { who:'narr', ctx:{loc:'Home',place:'Garage · Before Wednesday’s deadline',bg:'home'}, txt:s=>s.f.missedKestrelShift
+      ? "You find the old booking message beside a photo of the new card. You don’t recognise the person they put in your place. Crimson says you’ve missed enough ring time that he wants to see your timing before he puts his name to yours. A short session with a regular is $30, plus the $8 bus fare. He’ll tell you what needs work. It isn’t a booking fee."
+      : "You set your phone up in the garage. No lights worth a damn. It takes four takes before it doesn’t sound like you’re reading." },
+    { who:'you', mood:'d', ctx:{loc:'Home',place:'Garage · Before Wednesday’s deadline',bg:'home'}, txt:s=>s.f.missedKestrelShift
+      ? "I’m not asking him to move the card for me. I’m asking what it takes to get another crack."
+      : "He’s tough. I can make a match of it if I wrestle smart. I don’t need to promise a win to get people interested." },
+    { who:'you', choice:true, label:"How do you approach the promo?",
+      promptTitle:s=>s.f.missedKestrelShift ? 'Earn another look' : 'How do you approach the promo?',
+      ctx:s=>({loc:'Home',place:s.f.missedKestrelShift ? 'After the missed trial' : 'Garage · Before Wednesday’s deadline',bg:'home'}), prompt:s=>s.f.missedKestrelShift
+        ? "The old date is gone. Do you pay for a tune-up and try to earn a recommendation, or spend the afternoon on ring crew and stay ready if a spot opens?"
+        : "The promoter wants the promo online by Wednesday. What do you say to get people in the door?", options:[
+      { t:`Pay $${KESTREL_TUNEUP_COST} for the tune-up and the bus.`, f:'kestrelMakeupPractice',
+        if:s=>s.f.missedKestrelShift && s.mon>=KESTREL_TUNEUP_COST, e:{mon:-KESTREL_TUNEUP_COST,rp:2},
+        lines:[
+          { who:'narr', ctx:{loc:'WAL',place:'Backyard · Paid tune-up',bg:'trainingYard'}, txt:"You work the first two exchanges with a regular while Crimson watches. You get lost once, come back to the wrist, and reach the finish together. Crimson sends the booker a short message: ‘He’ll listen out there.’" }
+        ],
+        resultCtx:{loc:'Kestrel Youth Hall',place:'A later Saturday · Make-up trial',bg:'kestrelHall'}, resultHead:'Another look',
+        res:"The booker makes room for a short, unadvertised trial on the next card. You still have to show him you can work a match. At least this time the regular has seen you reset." },
+      { t:"Help put up the ring and stay ready in case a space opens.", f:'kestrelMakeupCrew', if:s=>s.f.missedKestrelShift, e:{bod:-2,rp:1},
+        lines:[
+          { who:'narr', ctx:{loc:'Kestrel Youth Hall',place:'A later Saturday · Ring crew',bg:'loadIn'}, txt:"You spend the afternoon on boards and chairs. Nobody owes you a bout for that. Just before doors, the reserve calls in sick. The booker sees your boots by the trailer and asks if you can be ready in ten." }
+        ],
+        resultCtx:{loc:'Kestrel Youth Hall',place:'A later Saturday · Standby called',bg:'kestrelHall'}, resultHead:'A spot opens',
+        res:"You get a trial after all. It isn’t the advertised slot you gave up, and there’s no extra pay for setting up the ring. You still get a match to show the next booker." },
+      { t:"Name the day, the place and the challenge, with no promises.", if:s=>!s.f.missedKestrelShift, e:{rp:6},
         res:"Clean promo. You hit the day, the place, why he’s tough, and that you’ll wrestle smart. No promises. People who know notice." },
-      { t:"Just say you’re going to win.", e:{rp:-3},
+      { t:"Just say you’re going to win.", if:s=>!s.f.missedKestrelShift, e:{rp:-3},
         res:"You promised the victory. A couple of the boys look at you. One of them mutters that you shouldn’t do that unless it’s locked." },
-      { t:"Keep it short: “See you Saturday.”", e:{rp:1},
+      { t:"Keep it short: “See you Saturday.”", if:s=>!s.f.missedKestrelShift, e:{rp:1},
         res:"Safe. Forgettable. Doesn’t hurt you. Doesn’t help much either." }
     ]}
   ]},
   { stage:3, loc:'The Plan', place:'Kestrel Youth Hall · An hour before doors', bg:'loadIn', steps:[
-    { who:'narr', txt:"An hour before doors. The promoter tells you the veteran is going over. You go looking for him to agree how." },
+    { who:'narr', txt:s=>s.f.kestrelMakeupCrew
+      ? "You’ve got ten minutes to change. The booker says the veteran is going over. Find him before he warms up and get a clear cue for the finish."
+      : s.f.kestrelMakeupPractice
+        ? "The booker put you in a short slot on the later card. The veteran gets the pin. He’s heard you worked with Crimson again. Go find him and agree how you’ll get there."
+        : "An hour before doors. The promoter tells you the veteran is going over. You go looking for him to agree how." },
     { who:'narr', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, txt:"He’s outside, smoking, in no hurry at all." },
     { who:'opp', mood:'a', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, nm:'The Veteran', role:'Your opponent tonight', txt:"We’ll call it in the ring. I know what I’m doing." },
     { who:'narr', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, txt:"Calling it in the ring can work when both people know what to listen for. Right now, he hasn’t even given you a cue for the finish." },
-    { who:'you', choice:true, label:"Match plan", ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, prompt:"Doors open in forty minutes. How do you handle him?", options:[
+    { who:'you', choice:true, label:"Match plan", ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'},
+      prompt:s=>s.f.kestrelMakeupCrew ? "You don’t have long before the replacement match. How do you handle him?" : "How do you handle him before doors?", options:[
       { t:"Push for a basic structure.", e:{rp:2}, f:'debutPlan',
         res:"He gives you a few spots and a finish. On his way out he stops to show you the signal for when he wants you to stay down." },
       { t:"Let him call it.", e:{},
@@ -2805,9 +2840,9 @@ const story = [
     { if:s=>!s.f.skippedCobra, who:'you', mood:'hurt', handprint:true, ctx:SWITCHYARD_SESSION, txt:"Five purple marks already. That’s enough ring time for tonight." },
     { who:'narr', sceneBeat:'redgumProof',
       ctx:{loc:'Redgum',place:'Shed · After practice, before the camera',bg:'redgumShed'},
-      txt:"Tara clears a strip of wall beside the ring. Marlowe wants a picture for the teaser he’ll cut before your first filmed match. It’s the first thing people will see on their phone.\n\nYou’ve put the work in. Then the light comes on and you can’t remember where you put your shirt." },
+      txt:"Tara clears a strip of wall beside the ring. Marlowe wants a picture for the teaser he’ll cut before your first filmed match. It’s the first thing people will see on their phone.\n\nIn the mirror that morning, your shoulders looked too small. Under the light it’s your stomach you can’t stop checking. You try to square up like this is a lock-up. You’ve spent months getting stronger, but in your head the thing you need to fix just moves somewhere else." },
     { who:'leroy', mood:'h', ctx:{loc:'Redgum',place:'Shed · After practice, before the camera',bg:'redgumShed'}, txt:"Look at him sucking it in. Go on, brother, you can breathe between photos." },
-    { who:'narr', ctx:{loc:'Redgum',place:'Shed · After practice, before the camera',bg:'redgumShed'}, txt:"You almost say something back. His name’s already on every poster in the shed. Yours isn’t. You ask the photographer for a minute and look at the test shot without everyone looking over your shoulder." },
+    { who:'narr', ctx:{loc:'Redgum',place:'Shed · After practice, before the camera',bg:'redgumShed'}, txt:"One of the older wrestlers tells you not to stand next to him for the group shot. He says it as a joke. Then he tells you how much he charges to get rookies ‘looking right for the card’. You had almost been about to ask him what you were doing wrong. You ask the photographer for a minute instead." },
     { who:'you', choice:true, label:"The photo", sceneBeat:'redgumProof',
       ctx:{loc:'Redgum',place:'Shed · Looking at the test shot',bg:'redgumShed'},
       prompt:"The light’s washing you out. Eighteen dollars buys some tan and a bit more contrast. A plain shot still gets your face on the card. Or you can wear the singlet you’d actually be comfortable wrestling in. Which picture do you want people meeting before they meet you?", options:[
@@ -2821,11 +2856,22 @@ const story = [
         lines:[{ who:'you', mood:'d', txt:"This is what I’m comfortable working in tonight. If it’s good enough for the match it can go on the card." }],
         res:"Your shoulders drop once the singlet’s on. You ask Marlowe to use that shot. If somebody comes to see the bloke on the flyer, you don’t have to step through the curtain dressed as somebody else." }
     ]},
-    { who:'narr', txt:"Thursday night. The roller door is still shut and the thermometer says forty. One trainee has sat down beside the water bottles. The trainer wants another conditioning round before practice matches." },
-    { who:'you', choice:true, label:"The last round in the shed", prompt:"Your practice match is next. The trainer’s already calling everyone back to the ropes.", options:[
+    { who:'narr', txt:"Thursday night. The roller door’s shut and the thermometer says forty. You miss a cue in front of everyone and spend the water break replaying it. The veteran from the photos says he does thirty-five-dollar sessions for blokes who ‘aren’t ready to be seen yet’. He mentions putting a word in about your next booking. He doesn’t say where or when." },
+    { who:'you', choice:true, label:"The last round in the shed", prompt:"You’ve got a practice match in a minute. The trainer wants another conditioning round. The veteran wants a yes about his paid session before you go out.", options:[
       { t:"Sit out the last round and save what you have for practice.", f:'shedTookBreak', e:{},
         lines:[{ who:'you', mood:'d', txt:"I’m sitting this one out. I want to be able to look after the other bloke when we get in." }],
         res:"The trainer makes a note of who sat down. You still get your match, and you’ve kept enough in reserve to work it." },
+      { t:"Ask for one thing to fix. Don’t buy the extra session.", f:'shedAskedForCue', e:{},
+        lines:[
+          { who:'you', mood:'d', txt:"Forget the photo. In the drill just now, which call did I miss?" },
+          { who:'trainee', mood:'n', txt:"When I took the wrist. I’ll squeeze once this time. If I lose it, give me the wrist back." }
+        ],
+        res:"The veteran shrugs and goes to talk to somebody else. You sit the last round out and agree on one cue with the person you’re actually working. It’s the first useful answer you’ve had all afternoon." },
+      { t:"Pay the veteran $35 to watch a private session.", f:'shedBoughtPitch', if:s=>s.mon>=35, e:{mon:-35},
+        lines:[
+          { who:'narr', txt:"You hand it over. He sends another pair in first and takes you aside to run drills. When you slow down he tells you that’s why you need another session. When you ask about the booking, he says that isn’t his decision." }
+        ],
+        res:"You get an extra session but not the booking he hinted at. The thirty-five is gone. You still have to get through the practice match with the partner you’ve got." },
       { t:"Do the last round so the trainer can’t say you quit.", f:'shedDidExtra', e:{bod:-3},
         lines:[{ who:'narr', txt:"You finish the round. When the trainer calls your name for the match, your shirt is sticking to the ropes just from leaning against them." }],
         res:"The trainer stops watching you. Your partner asks if you need a minute before the bell." }
@@ -3085,7 +3131,11 @@ const story = [
   { stage:5, loc:'The Kitchen', place:'Redgum · The next poster’s show', bg:'kitchen', steps:[
     { who:'pwife', mood:'n', txt:"You’re on kitchen tonight. Serving food. We need the help." },
     { who:'you', mood:'s', txt:"…The kitchen." },
-    { who:'narr', txt:"A couple of people who saw the poster clock you behind the counter with plates." },
+    { who:'narr', txt:s=>s.f.shedBoughtPitch
+      ? "A couple of people recognise you from the poster. You remember the veteran saying you weren’t ready to be seen. The kid asking for a photo hasn’t asked if you’ve got a match."
+      : s.f.shedAskedForCue
+        ? "A couple of people recognise you from the poster. One asks how you knew when to get up in the last match. You think of the squeeze at the wrist. Nobody asks what you weigh."
+        : "A couple of people who saw the poster clock you behind the counter with plates." },
     { who:'narr', txt:"One of them looks properly confused. You’re the guy from the front of the flyer, handing out sausages." },
     { who:'you', choice:true, label:"Kitchen", prompt:"Your face is on the front of the poster, but nobody’s offered you a match. Tara’s handed you a tray of sausages. What do you do?", options:[
       { t:"Just do it. Don’t make it weird.", e:{rp:2, bod:-2},
@@ -4449,7 +4499,9 @@ function show(){
     if (st.bout === 'shedPractice') {
       const ctx = {loc:'Redgum Practice', place:'Training shed · Forty degrees', bg:'shed'};
       const match = makeBout({opp:'Redgum Trainee', caller:'veteran', drill:true, finish:'loss', ctx});
-      Object.assign(match.b, {phase:0, interruptions:'shed', wind:s.f.shedDidExtra ? 2 : 4});
+      Object.assign(match.b, {phase:0, interruptions:'shed',
+        wind:s.f.shedDidExtra || s.f.shedBoughtPitch ? 2 : 4});
+      if (s.f.shedAskedForCue) match.b.trust = Math.min(4,match.b.trust+1);
       s.q = [match];
       s.qi = 0;
       return renderQ();
@@ -4511,9 +4563,11 @@ function show(){
     if (resetDrill) Object.assign(match.b, {storySpot:'reset', rehearsed:!!s.f.trainingSix});
     if (st.bout === 'debut') {
       match.b.hallAudition = true;
-      if (s.f.paidBookingPhoto) match.b.heat = 1;
-      match.b.trust = boutLimit(match.b.trust + (s.f.extraPractice ? 1 : 0) - (s.f.rushedDebut ? 1 : 0), 4);
-      if (s.f.extraPractice) match.b.rehearsed = true;
+      if (s.f.paidBookingPhoto && !s.f.missedKestrelShift) match.b.heat = 1;
+      match.b.trust = boutLimit(match.b.trust + (s.f.extraPractice ? 1 : 0) - (s.f.rushedDebut ? 1 : 0) + (s.f.kestrelMakeupPractice ? 1 : 0), 4);
+      if (s.f.extraPractice || s.f.kestrelMakeupPractice) match.b.rehearsed = true;
+      if (s.f.kestrelMakeupCrew) match.b.wind = Math.max(1,match.b.wind - 1);
+      if (s.f.missedKestrelShift) match.ctx.place = 'Kestrel Youth Hall · Make-up trial';
       if (s.f.studiedReset) match.b.prep = {drilled:true,rested:false,promo:false};
     }
     if (redo) Object.assign(match.b, { botchedSpot:true, ring:'tight', production:'camera',
@@ -4608,7 +4662,7 @@ function renderChoice(st){
   sp.textContent = 'Your Call'; sp.className = 'speaker'; setAccent(CAST.you.rim);
   dl.className = 'dialogue';
   const box = $('choices'); box.innerHTML = '';
-  const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = st.label;
+  const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = st.promptTitle ? st.promptTitle(s) : st.label;
   box.append(lab);
   st.options.filter(o => !o.if || o.if(s)).forEach(o => {
     const effects = typeof o.e === 'function' ? null : o.e;
@@ -4638,9 +4692,10 @@ function choose(st, o){
   const resultText = typeof o.res === 'function' ? o.res(s) : o.res;
   if (o.lines?.length) {
     s.step++;
-    s.qctx = { loc:ctx.loc, place:ctx.place, bg:ctx.bg, choice:st.label };
+    const choice = st.promptTitle ? st.promptTitle(s) : st.label;
+    s.qctx = { loc:ctx.loc, place:ctx.place, bg:ctx.bg, choice };
     s.q = o.lines.map(({ctx:lineCtx, ...line}) => ({ t:'line', ...line,
-      ...(lineCtx ? { ctx:{...lineCtx, choice:st.label} } : {}) }));
+      ...(lineCtx ? { ctx:{...lineCtx, choice} } : {}) }));
     s.q.push(R({ speaker:'Result', head:o.resultHead || o.t, txt:resultText, e:effects, tuition:o.tuition, impact:o.impact, ctx:o.resultCtx }));
     s.qi = 0;
     return show();
@@ -6292,6 +6347,7 @@ function genShow(w){
   }
   bout.b.format = format;
   bout.b.rookie = rookie;
+  if (rookie && !s.circuit && !tag && (curStage() >= 4 || s.rp >= MATCH_STAT_THRESHOLDS.rep)) bout.b.faceCoach = true;
   bout.b.rehearsed = !!reply?.coached;
   bout.b.trust = rookie ? (reply.coached ? 3 : 1)
     : history === 'burned' ? 0 : history === 'bumped' || history === 'overruled' ? 1 : history === 'trusted' ? 3 : 2;
@@ -6494,7 +6550,7 @@ function renderShowCall(it){
     ['keep-belt', hasPull() ? 'You have the pull. Keep it.' : 'Refuse. You don’t have the pull to keep it.'],
     ['delay-belt', 'Tell him you’ll drop it next month']
   ] : [
-    ['talk', 'Walk through the match together'],
+    ['talk', b.faceCoach ? 'Walk the rookie through the calls before doors' : 'Walk through the match together'],
     ['check', 'Check the ring and watch the opener'],
     ['fire', 'Work the aisle before the bell']
   ];
@@ -6645,6 +6701,8 @@ function crowdLine(b) {
   const practice = practiceSite(b);
   if (practice === 'yard') return b.heat >= 3 ? 'The trainees start clapping. Crimson Star watches the timing.' : 'Crimson Star and the trainees watch from the apron.';
   if (practice === 'shed') return b.heat >= 3 ? 'The trainees start clapping.' : 'The Redgum trainees watch from the wall.';
+  if (b.heelLed && b.heelCued) return b.heelSupport >= 3 ? 'The babyface has the room' : 'A few cheer for the babyface';
+  if (b.heelLed && b.heelSupport >= 3) return b.heelSupport >= 4 ? 'UP! UP!' : 'Clapping for the babyface';
   if (b.mask) return ['', '', 'Boo.', 'BOO.', 'GET HIM OUT.', 'WHO IS THAT.', maskLabel().toUpperCase() + '. BOO.'][b.heat] || '';
   const name = billedName().split(' ')[0].toUpperCase();
   return ['', 'They’re watching.', 'Come on.', 'Clap. Clap. Clap.', 'LET’S GO.', 'ON THEIR FEET.', name.length > 16 ? name + '!' : name + '. ' + name + '.'][b.heat] || '';
@@ -6655,6 +6713,7 @@ function ringsideCall(b) {
   const cut = heelCutHeadline(b);
   if (cut) return cut;
   if (heelMayCut(b) && b.heelCut) return 'He’s calling for the pin before you’ve had a comeback.';
+  if (b.heelLed || b.faceCoach && rookieMentorExchange(b)) return boutCue(b);
   if (b.mask && b.heelCharacter && HEEL_EXCHANGES[b.phase]) return {
     0:'Give the front row a reason to boo.',
     1:b.heat >= 3 ? 'The front row is clapping. Cut them off or call the comeback?' : 'The room’s quiet. Give them a reason to want a fightback.',
@@ -6875,7 +6934,7 @@ function matchPayoff(it) {
         : [opp, result.method === 'countout' ? '“You could’ve told me before you left me out there.”'
           : '“That wasn’t what we agreed.” He says it low enough for you, not the crowd.']);
     } else if (b.mask) {
-      if (b.heelCharacter && b.heat >= 3 && !result.won) ringside.push(['At the curtain','A wrestler you barely know holds the curtain and tells you to keep the hood handy. They could hear the boos from the tape table.']);
+      if (heelEarnedReturn(b,result)) ringside.push(['At the curtain','A wrestler you barely know holds the curtain and tells you to keep the hood handy. They could hear the boos from the tape table.']);
       else ringside.push(['You think','You wait until you’re out of sight before you touch the mask. Nobody on the other side of the curtain has to know it was you.']);
     } else if (b.drill && (result.fumbled || result.extraSpot === 'missed')) {
       ringside.push(['At the apron','Your partner checks you’re all right before the next pair gets in.']);
@@ -7017,7 +7076,7 @@ function renderBout(it, animate = false) {
   const phases = boutPhaseOrder(b);
   const current = phases.indexOf(b.phase);
   const STAGE_JOB = b.mask && b.heelCharacter
-    ? { 0:'Shine · give them a babyface to cheer', 1:'Heat · give them a reason to boo', 2:'Comeback · feed the babyface', 4:'Hope spot · make them believe', 3:'Finish · give them the booked pin' }
+    ? { 0:'Shine · give the babyface the first exchange', 1:'Heat · take control and listen', 5:'Hope · leave a small opening', 6:'Cutoff · take control again', 2:'Comeback · call it for the babyface', 4:'Near fall · decide if they need a close count', 3:'Finish · give them the booked pin' }
     : b.format === 'rumble'
     ? { 0:'They promised you a shine', 1:'Someone throws it for real', 3:'The pop was never yours' }
     : b.heelCharacter ? { 0:'Opening · give them someone to back', 1:'Heat · take over and listen', 5:'Hope · leave a small opening', 6:'Cutoff · take control again', 2:'Comeback · cue the babyface', 4:'Near fall · make them believe', 3:'Finish · give them the booked pin' }
@@ -7092,6 +7151,8 @@ function renderBout(it, animate = false) {
   }
   const prepStatus = $('prepStatus');
   const prepLabels = [];
+  if (b.faceCoach) prepLabels.push('You’re calling for the rookie');
+  if (b.heelLed) prepLabels.push('Babyface support: ' + {quiet:'quiet',building:'clapping is building',ready:'on their feet'}[heelCrowdRead(b)]);
   if (b.weekFatigue) prepLabels.push({shifts:'Tired from shifts',weights:'Heavy gym legs',conditioning:'Conditioning slipped'}[b.weekFatigue]);
   if (b.prep?.drilled) prepLabels.push('Training drill ready');
   if (b.prep?.timing) prepLabels.push('Timing rehearsed');
@@ -7177,7 +7238,7 @@ function renderBout(it, animate = false) {
   const signWord = b.mask ? ['','','BOO','BOO','OUT','BOO','NO'][b.heat]
     : ['','','HEY','YES','GO','UP','YES'][b.heat];
   document.querySelectorAll('.sign-word').forEach(node => { node.textContent = signWord || ''; });
-  ringFrame.dataset.crowd = b.mask && b.heat >= 2 ? 'boo' : b.heat >= 4 ? 'hot' : '';
+  ringFrame.dataset.crowd = b.mask && !b.heelCued && b.heat >= 2 ? 'boo' : b.heat >= 4 ? 'hot' : '';
   if (animate && last && b.heat > last.heatBefore) {
     ringFrame.dataset.pop = 'true';
   } else delete ringFrame.dataset.pop;
@@ -7239,7 +7300,7 @@ function renderBout(it, animate = false) {
     }
     if (payoff.childElementCount) choices.append(payoff);
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : 'Through the curtain';
-    choices.append(contButton(last.result ? next : last.move === 'wait-crowd' ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    choices.append(contButton(last.result ? next : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     return;
   }
   for (const [index, [key, label]] of boutOptions(b).entries()) {
@@ -7258,6 +7319,12 @@ function renderBout(it, animate = false) {
     const cost = key === 'known-chant' ? 'Opened by Crowd Appeal' :
       ['rep-cue','rep-opening'].includes(key) ? 'Opened by Rep and partner trust' :
       key === 'body-rebound' ? 'Opened by Body and current stamina' :
+      key === 'mentor-full-call' && !(b.rehearsed && b.trust >= 2) ? 'Unrehearsed · They may lose the sequence' :
+      key === 'mentor-recover' ? 'Return to a hold they know · Rebuild Trust' :
+      key === 'heel-listen' ? 'Listen once · A ready crowd can cool' :
+      key === 'heel-call-big' ? 'More stamina and wear · Best when they’re already up' :
+      key === 'heel-call-steady' ? 'Low wear · Give them a clean opening' :
+      key === 'heel-finish-simple' ? 'Keep the booked result without the extra move' :
       key === 'wait-crowd' ? 'Recover a little stamina · Available once' :
       key === 'slam' && canReadComeback(b) ? 'Costs stamina · Risky if you’re already tired' :
       key === 'flash' && canReadComeback(b) ? 'Less stamina than a lift' :
@@ -7277,7 +7344,9 @@ function renderBout(it, animate = false) {
     }
     button.append(hint, title);
     button.onclick = () => {
-      if (!button.isConnected || s.q[s.qi] !== it || !wrestleBeat(b, key)) return;
+      if (!button.isConnected || s.q[s.qi] !== it) return;
+      if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); return; }
+      if (!wrestleBeat(b,key)) return;
       if (!b.wayMarked && ['fire-stiff','stiff-out'].includes(key)) { b.wayMarked = true; markWay('shooter'); }
       else if (!b.wayMarked && key === 'stay-in') { b.wayMarked = true; markWay('political'); }
       else if (!b.wayMarked && ['eat-stiff','dump-out','feed-spot'].includes(key)) { b.wayMarked = true; markWay('hand'); }
@@ -7289,10 +7358,10 @@ function renderBout(it, animate = false) {
       const pin = ending === 'pin';
       const kick = motion === 'near-you' || motion === 'near-opp';
       const crowdCue = !result && b.heat > b.last.heatBefore
-        ? b.mask ? ['boo'] : b.heat >= 4 ? ['cheer'] : b.heat >= 2 ? ['clap','clap'] : []
+        ? b.heelLed && b.heelCued ? (b.heelSupport >= 3 ? ['cheer'] : ['clap']) : b.mask ? ['boo'] : b.heat >= 4 ? ['cheer'] : b.heat >= 2 ? ['clap','clap'] : []
         : [];
       const cue = ending === 'elimination' ? (result.won ? ['mat','bell','cheer'] : ['mat'])
-        : pin ? ['count', 'count', 'count', result.won ? 'cheer' : 'boo']
+        : pin ? ['count', 'count', 'count', result.won || b.heelLed && b.heelCued && b.heelSupport >= 3 ? 'cheer' : 'boo']
         : kick ? ['count', 'count']
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
         : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
@@ -7389,7 +7458,8 @@ function finishBout(it, result) {
   if (b.hallAudition) {
     s.f.hallMatchOnTape = true;
     text += '\n\nThe camera stayed on through the whole match. Now you can send a booker a full bout in front of a crowd, along with the photo and the gear you’ll turn up in.';
-    if (s.f.paidBookingPhoto) text += ' The bloke who printed the flyer asks if you can send him the same shot for another card.';
+    if (s.f.paidBookingPhoto && !s.f.missedKestrelShift) text += ' The bloke who printed the flyer asks if you can send him the same shot for another card.';
+    if (s.f.missedKestrelShift) text += ' You missed the first date, but you’ve got the footage now. The next booker can watch the match instead of asking why your name came off the flyer.';
   }
   if (b.storySpot === 'expo') s.f.expoHeldCrowd = b.heat >= 4;
   if (b.storySpot === 'veteran') {
@@ -7410,6 +7480,7 @@ function finishBout(it, result) {
     text += '\n\nDazza waits for you behind the curtain and puts his hand out. “That’s how I wanted to work it.”';
   }
   if (b.rookie) {
+    if (b.rookieReset === 'recovered') text += '\n\nNate finds you after the match. “When I stopped, I thought I’d stuffed it. I knew what you meant when you gave me the wrist.”';
     if (b.gaveNearFall && !result.changedFinish && !won) {
       s.peers[it.opp] = 'trusted';
       text += '\n\nNate’s still asking whether the crowd bought his near fall. He finally believes it when someone by the door tells him they thought he had you.';
@@ -7453,7 +7524,7 @@ function finishBout(it, result) {
   if (b.mask) {
     if (jobbedHood) {
       text = 'The hood comes off behind the curtain. You put their guy over. The crowd booed ' + maskLabel() + ' and never heard your name. That makes two matches tonight. The envelope does not move.';
-      if (b.heelCharacter && b.heat >= 3 && !result.fumbled) {
+      if (heelEarnedReturn(b,result)) {
         s.f.heelRegular = true;
         text += '\n\nThe booker asks if you’ll bring the hood next time. The crowd was still booing when the babyface came through the curtain.';
       } else if (b.heelCharacter) {
@@ -7479,7 +7550,7 @@ function finishBout(it, result) {
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
       line:finishLine},
-    e:b.mask ? { bod:-wear, rp:jobbedHood ? (b.heelCharacter && b.heat >= 3 && !result.fumbled ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx,
+    e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx,
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.drill || b.lastLocal || b.mask) {
     if (b.lastLocal || b.mask) s.log.push({stage:curStage(), loc:ctx.loc, t:(b.mask ? maskLabel() : recap.head) + ' vs ' + it.opp});
@@ -7751,11 +7822,11 @@ function takeDuty(it, take) {
   const opp = maskOpp(it.opp);
   const bout = makeBout({ opp, caller:OPP_CALLERS[opp], finish:'loss', venue:it.v, vague:it.vague, w:it.w, ctx:{ ...it.ctx, place:'Second half · ' + mercName() } });
   bout.b.mask = true;
-  bout.b.format = heelCharacter && s.f.heelRegular ? 'feature' : 'sprint';
+  bout.b.format = heelCharacter ? (s.f.heelRegular ? 'feature' : undefined) : 'sprint';
   bout.b.wind = Math.max(1, (bout.b.wind || 2) - 2);
-  if (heelCharacter) Object.assign(bout.b, { heelCharacter:true, heat:1, wear:1 });
+  if (heelCharacter) Object.assign(bout.b, { heelCharacter:true, heelLed:true, heelSupport:0, heat:1, wear:1 });
   s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'The hood', txt:heelCharacter
-    ? 'The announcer has the name ' + mercName() + '. At the curtain you and the babyface agree how you’ll cut off their first escape and cue the real comeback later. Get the crowd loud, then let them see the other wrestler take the match back.'
+    ? 'The announcer has the name ' + mercName() + '. You tell the babyface to take the opening. You’ll take over, give them a glimpse of an escape, then cut it off. You’ll listen for the crowd and call the real comeback yourself. Their pin is booked; how you get there is your job.'
     : 'The announcer has the name ' + mercName() + '. The locker room knows who’s under the hood. The crowd doesn’t. Give the babyface the booked pin.', e:{}, mood:'a', w:it.w, ctx:it.ctx, look:'wrestler' }), bout);
   renderQ();
 }
@@ -8226,6 +8297,13 @@ function validBout(it) {
     && (b.comebackWaited == null || typeof b.comebackWaited === 'boolean')
     && (b.careerAccess == null || b.sixBeat && !b.drill && typeof b.careerAccess === 'object'
       && ['crowd','rep','body'].every(stat => typeof b.careerAccess[stat] === 'boolean'))
+    && (b.faceCoach == null || b.faceCoach === true && b.rookie === true && !b.mask && !b.tag && !b.drill)
+    && (b.rookieReset == null || b.faceCoach === true && ['lost','recovered','improvised'].includes(b.rookieReset))
+    && (b.heelLed == null || b.heelLed === true && b.mask === true && b.heelCharacter === true && b.sixBeat === true
+      && (b.format == null || b.format === 'feature')
+      && Number.isInteger(b.heelSupport) && b.heelSupport >= 0 && b.heelSupport <= 4
+      && (b.heelWaited == null || typeof b.heelWaited === 'boolean')
+      && (b.heelCued == null || typeof b.heelCued === 'boolean'))
     && (b.weekFatigue == null || Object.hasOwn(ROUTINE_LINES,b.weekFatigue) && b.weekFatigue !== 'rusty')
     && (b.weekRust == null || typeof b.weekRust === 'boolean')
     && (b.headbands == null || typeof b.headbands === 'boolean')
@@ -8245,6 +8323,8 @@ function validBout(it) {
         ? b.last.result === null && !b.tag && !b.drill
           && (b.phase === 3 && (b.last.move === 'centre-cover' || b.last.move === 'booked' && b.last.motion === 'rope-break')
             || (b.phase === 1 || b.phase === 2) && b.audibleUsed === true && b.last.move === 'audible' && b.last.motion === 'reset'
+            || b.faceCoach && b.phase === 1 && b.rookieReset === 'lost' && b.last.move === 'mentor-full-call' && b.last.motion === 'lock'
+            || b.heelLed && b.phase === 2 && b.heelWaited === true && b.last.move === 'heel-listen' && b.last.motion === 'lock'
             || canReadComeback(b) && b.comebackWaited === true && b.last.move === 'wait-crowd' && b.last.motion === 'lock'
             || heelMayCut(b) && b.cutoffState === 'cut' && ['call-comeback','give-hope','sell-through'].includes(b.last.move) && b.last.motion === 'bump')
         : b.phase !== 3 ? b.last.result === null : typeof b.last.result?.won === 'boolean' && Number.isInteger(b.last.result.rep)

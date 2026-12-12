@@ -80,3 +80,10 @@ Rules that follow from that:
 - Follow the player's actual route, not a default playthrough. Check whether they paid for coaching, wrestled a show, went to the expo, worked with Robby in singles, helped Connor take the title, or already ran the charity card. Press photos and kitchen duty do not mean the player wrestled that night.
 - Use explicit scene context when a beat moves from the ring or venue to a car park, garage or day job. On resume, the result should render at the same location.
 - Keep authored scene and step order stable for old saves. When you change a callback, check both the route that earned it and the routes that skipped it. `tools/check_story_continuity.cjs` exercises these cases through the game screens.
+
+### Calling the match and getting back on the card
+
+- A full heel character calls all six beats from their first booking. Booing the heel is not the same as backing the babyface. One optional listen at the comeback can build or lose the crowd; it never advances that beat without the heel calling the actual comeback. The booked pin still belongs to the babyface. A quick under-the-hood fill-in is a separate booking.
+- The more experienced babyface leads a rookie through the same match beats. Planning before doors and giving one clear call in the ring are different from doing the entire match for them. A rookie losing their place holds the current beat until the player resets or works around it.
+- A missed required booking should leave a real mark without deleting a career milestone. At Kestrel, the advertised trial is gone. A paid tune-up and recommendation, or a no-cash afternoon on standby crew, can get the player to a later trial and the full match tape.
+- Body condition measures readiness; it does not measure attractiveness or worth. A trainer can sell a useful session with a clear goal. A veteran can also sell reassurance or hint at bookings he cannot actually give. The player should be able to ask for specific feedback without buying the pitch.

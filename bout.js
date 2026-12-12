@@ -216,6 +216,7 @@ function prepareBout(b, approach) {
   if (approach === 'talk') {
     b.trust = boutLimit(b.trust + 1, 4);
     b.rehearsed = true;
+    if (b.faceCoach) return 'You give the rookie three calls to remember, not ten moves: take over at the wrist, cut off the reach, then give you one opening. If either of you gets lost, squeeze once and come back to the same hold.';
     if (b.tag) {
       b.tag.sync = boutLimit(b.tag.sync + 1, 4);
       return 'You and Robby agree who should be legal for the finish. Then you show the ref which corner you’ll be working from.';
@@ -266,7 +267,101 @@ function heelCutHeadline(b) {
   return b.heat >= 3 ? 'He cut you off. The crowd’s still calling for you.' : 'He cut you off. The room’s gone quiet.';
 }
 
+function heelCrowdRead(b) {
+  return b.heelSupport >= 4 ? 'ready' : b.heelSupport >= 2 ? 'building' : 'quiet';
+}
+function heelLedExchange(b) {
+  if (!b.heelLed) return null;
+  if (b.phase === 0) return {
+    cue:'You’re calling the match. Give the babyface the first clean exchange so the room has someone to get behind.',
+    moves:{
+      'heel-shine-arm':{label:'Call a clean escape and give them the first exchange', support:2, trust:1, motion:'bump',
+        text:'You call the escape from the hold. You take the fall and let them stand where the front row can see them. The kid by the post has already picked a side.'},
+      'heel-shine-cheat':{label:'Pull the handshake, then let them catch you clean', support:1, heat:2, wind:-1, motion:'bump',
+        text:'You pull the handshake. They catch you trying a second shortcut and you go down. The crowd boos you; a few start clapping for the babyface.'}
+    }
+  };
+  if (b.phase === 1) return {
+    cue:'Take over now. Keep an ear on whether they’re only booing you or starting to call for the babyface.',
+    moves:{
+      'heel-heat-hold':{label:'Take the wrist and slow it down', support:1, heat:1, wind:1, trust:1, motion:'lock',
+        text:'You take the wrist and stay in the middle. You call the next opening under your breath. They can hear you; the crowd can only see them trying to reach the ropes.'},
+      'heel-heat-shortcut':{label:'Take a cheap shot where the front row can see', heat:2, wind:-1, trust:-1, motion:'strike',
+        text:'You take the cheap shot where half the room can see it. They boo you. That doesn’t mean they’re asking for the babyface yet.'}
+    }
+  };
+  if (b.phase === 2) {
+    const read = heelCrowdRead(b);
+    return {
+      cue:({quiet:'They’ll boo you, but nobody’s calling your partner back up yet. A clear opening can get them there.',
+        building:'A few are clapping for the babyface. You can give it one beat to spread, or call the comeback now.',
+        ready:'They’re already up for the babyface. Call it now and the comeback lands on their noise. Waiting can lose it.'})[read],
+      moves:{
+        ...(!b.heelWaited ? {'heel-listen':{label:'Hold for one beat and listen'}} : {}),
+        'heel-call-steady':{label:'Call a simple comeback and feed it in the middle'},
+        ...(b.wind >= 2 && b.trust >= 2 ? {'heel-call-big':{label:'Call the running comeback and sell the big fall'}} : {})
+      }
+    };
+  }
+  if (b.phase === 4) return {
+    cue:'You’ve given them the comeback. Decide whether the room needs one close count or is ready for the finish.',
+    moves:{
+      ...(b.wind >= 1 && b.trust >= 2 ? {'heel-close-two':{label:'Let them cover and lift a shoulder just before three',
+        heat:2, wind:-1, motion:'near-you', text:'You whisper “two” and let them hook the leg. Your shoulder comes up on the last beat. Someone at the rail is already yelling that it was three.'}} : {}),
+      'heel-go-home':{label:'Tell the referee you’re ready for the booked pin', wind:1, trust:1,
+        text:'You call it before either of you rushes. The ref passes it on. Your partner gets to set their feet for the finish.'}
+    }
+  };
+  if (b.phase === 3) return {
+    cue:'The comeback’s done. You called it, they took over, and now the pin belongs to them.',
+    moves:{
+      'heel-finish-booked':{label:'Feed the last exchange and take the booked pin'},
+      ...(b.wind <= 1 || b.trust <= 1 ? {'heel-finish-simple':{label:'Call a simple cover instead of forcing the last move'}} : {})
+    }
+  };
+  return null;
+}
+function heelEarnedReturn(b, result) {
+  return !!(b.heelCharacter && !result.won && !result.changedFinish && !result.fumbled &&
+    b.heat >= 3 && (!b.heelLed || b.heelCued && b.heelSupport >= 3));
+}
+function rookieMentorExchange(b) {
+  if (!b.faceCoach) return null;
+  if (b.phase === 1 && b.rookieReset === 'lost') return {
+    cue:'The rookie’s lost their place. Stay the babyface, but give them one call they can follow.',
+    moves:{'mentor-recover':{label:'Go back to the hold and give them one clear call'},
+      'mentor-follow':{label:'Let them finish the exchange on instinct'}}
+  };
+  if (b.phase === 1) return {
+    cue:b.rehearsed ? 'You rehearsed where they take control. Let them hear the cue you agreed on.'
+      : 'They’re waiting for you to tell them how to take control. Keep the call clear if you haven’t run it together.',
+    moves:{'mentor-short-call':{label:'Call one simple hold so the rookie can take over'},
+      'mentor-full-call':{label:'Call the full sequence and see if they can follow'}}
+  };
+  if (b.phase === 5) return {
+    cue:'Give the crowd a glimpse of you getting free. You’re also feeding the rookie their next cue.',
+    moves:{'mentor-hope':{label:'Reach for the ropes and quietly call the cutoff',heat:1,trust:1,motion:'lock',
+      text:'You reach where the front row can see. Before you get there, you tell the rookie where to take the wrist. They’re ready for it this time.'}}
+  };
+  if (b.phase === 6) return {
+    cue:'Give them the cutoff you just called. The crowd needs to see the rookie take it back.',
+    moves:{'mentor-feed-cut':{label:'Take their cutoff and give them a second to settle',heat:1,wind:1,trust:1,motion:'bump',
+      text:'You take the cutoff and stay down. They can tell it worked by the noise. You wait for them to get their feet underneath them before the next call.'}}
+  };
+  if (b.phase === 2) return {
+    cue:'The room wants the babyface back up. Call a comeback the rookie can follow.',
+    moves:{'mentor-comeback':{label:'Call a simple comeback they can feed',heat:2,trust:1,motion:'strike',
+      text:'You call one exchange at a time. They feed the first without having to ask what comes next. The crowd sees your comeback, not the work you’re doing to get them through it.'},
+      ...(b.rehearsed && b.trust>=2 && b.wind>=2 ? {'mentor-rehearsed':{label:'Call the longer comeback you rehearsed',heat:3,wind:-2,wear:1,motion:'strike',
+        text:'They hear the call you rehearsed and give you the full opening. You leave just enough room for them to get up before you hit the next beat. Both of you are in step.'}} : {})}
+  };
+  return null;
+}
 function boutExchange(b) {
+  const mentor = rookieMentorExchange(b);
+  if (mentor) return mentor;
+  const heel = heelLedExchange(b);
+  if (heel) return heel;
   if (hasPlannedCutoff(b) && (b.phase === 5 || b.phase === 6))
     return (b.phase === 5 ? PLANNED_HOPE : PLANNED_CUTOFF)[b.mask ? 'heel' : 'face'];
   if (heelMayCut(b) && b.cutoffState === 'cut') return {
@@ -415,11 +510,11 @@ function matchStatOptions(b) {
 function boutOptions(b) {
   const options = baseBoutOptions(b);
   options.push(...matchStatOptions(b));
-  if (!heelMayCut(b) && b.prep?.drilled && b.format !== 'rumble' && b.phase === (b.format === 'sprint' ? 0 : 2)) {
+  if (!b.heelLed && !b.faceCoach && !heelMayCut(b) && b.prep?.drilled && b.format !== 'rumble' && b.phase === (b.format === 'sprint' ? 0 : 2)) {
     options.push(['trained', b.tag ? 'Use the tag drill to clear the corner' :
       b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you drilled']);
   }
-  if (canCallAudible(b)) options.push(['audible', 'Ask for a reset in centre ring']);
+  if (!b.heelLed && !b.faceCoach && canCallAudible(b)) options.push(['audible', 'Ask for a reset in centre ring']);
   return options;
 }
 
@@ -577,7 +672,59 @@ function wrestleBeat(b, move) {
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   let text, motion = 'lock', result = null, holdPhase = false;
   const exchange = boutExchange(b)?.moves[move];
-  if (move === 'known-chant') {
+  if (b.faceCoach && move === 'mentor-full-call') {
+    if (b.rehearsed && b.trust >= 2) {
+      b.heat += 2; b.wind--; b.trust++;
+      text = 'They recognise the sequence. You give the same cue you gave them before doors, and let them take control without having to ask again.';
+    } else {
+      b.rookieReset = 'lost'; b.heat--; b.trust--; holdPhase = true;
+      text = 'They reach for the wrong arm, stop, and look down. They’ve lost their place. You haven’t moved past the exchange yet. You can still give them a way back.';
+    }
+  } else if (b.faceCoach && ['mentor-short-call','mentor-recover','mentor-follow'].includes(move)) {
+    b.position = 'centre';
+    if (move === 'mentor-short-call') {
+      b.trust++; b.heat++;
+      text = 'You call one hold and let them take it. They know exactly where to put their feet. From the seats it looks like they took control on their own.';
+    } else if (move === 'mentor-recover') {
+      b.rookieReset = 'recovered'; b.trust += 2;
+      text = 'You give the wrist and squeeze once. They remember the hold, then where to go from it. You let them look like the one who took control back.';
+    } else {
+      b.rookieReset = 'improvised'; b.heat--; b.wear++;
+      text = 'They grab the first hold they can find. You take it and wait for them to get steady. It gets you through, but the first row saw you both stop.';
+    }
+  } else if (b.heelLed && move === 'heel-listen') {
+    const read = heelCrowdRead(b);
+    b.heelWaited = true;
+    b.wind++;
+    if (read === 'building') b.heelSupport++;
+    if (read === 'ready') { b.heelSupport--; b.heat--; }
+    holdPhase = true;
+    text = {quiet:'You buy a breath in the hold. They’re still not calling for your partner. Don’t make them wait for noise that isn’t there.',
+      building:'The clapping spreads to the next row. Your partner hears it and squeezes your wrist. Now you can give them the call.',
+      ready:'You hold a beat too long. The first row starts sitting. The comeback is still yours to call, but some of the noise has gone.'}[read];
+  } else if (b.heelLed && ['heel-call-steady','heel-call-big'].includes(move)) {
+    const big = move === 'heel-call-big', read = heelCrowdRead(b);
+    b.heelCued = true;
+    b.delivered = true;
+    b.position = 'centre';
+    b.wind -= big ? 2 : b.wind > 0 ? 1 : 0;
+    b.wear += big ? 1 : 0;
+    b.trust++;
+    b.heat += read === 'ready' ? (big ? 3 : 2) : read === 'building' ? 2 : 1;
+    b.heelSupport += read === 'quiet' ? 1 : 0;
+    motion = 'bump';
+    text = (big ? 'You call the run and get upright just long enough to give them a clean target. You take the big fall in the middle.'
+      : 'You give them the cue, leave a clear opening and sell the short exchange. No lift, no scramble.') +
+      (read === 'ready' ? ' The clap turns into a roar when they finally get you down.'
+        : read === 'building' ? ' The next row joins in when they see who’s in charge now.' : ' You hear a few people come with them on the last shot.');
+  } else if (b.heelLed && ['heel-finish-booked','heel-finish-simple'].includes(move)) {
+    const simple = move === 'heel-finish-simple', clean = simple || bookedFinishReady(b);
+    motion = 'pin-loss';
+    result = {won:false,rep:clean ? (simple ? 1 : 3) : -1,fumbled:!clean};
+    text = simple ? 'You tell them to cover you without the extra move. They do. The ref counts three. You keep the finish without making your partner carry a tired exchange.'
+      : clean ? 'You call the last exchange and give them room to hit the finish clean. They hook the leg and you stay down for the three.'
+        : 'You’re out of step on the last move. The babyface changes the cover and gets the three, but you both feel the finish catch.';
+  } else if (move === 'known-chant') {
     b.heat += b.heat < 3 ? 2 : 1;
     b.wind--;
     text = 'You give the regulars the cue from the clip they keep sharing. One calls your name; the rest of the row learns it before you even lock up.';
@@ -696,6 +843,8 @@ function wrestleBeat(b, move) {
     b.wear += exchange.wear || 0;
     if (exchange.position) b.position = exchange.position;
     text = exchange.text;
+    if (b.heelLed) b.heelSupport += exchange.support ??
+      (['hope-feed','cut-visible'].includes(move) || move === 'hope-tease' && trustBefore >= 2 ? 1 : 0);
     motion = exchange.motion || (exchange.wear ? 'bump' : 'lock');
   } else if (move === 'trained') {
     b.prep.drilled = false;
@@ -933,6 +1082,7 @@ function wrestleBeat(b, move) {
     b.wear--;
     text += ' The rest paid off. You shake it off without carrying the whole knock into tomorrow.';
   }
+  if (b.heelLed) b.heelSupport = boutLimit(b.heelSupport,4);
   b.heat = boutLimit(b.heat, 6);
   b.wind = boutLimit(b.wind, 6);
   b.trust = boutLimit(b.trust, 4);
