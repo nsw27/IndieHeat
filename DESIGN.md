@@ -142,3 +142,7 @@ opponent's trust without displacing a booker's regulars. The scene portrays
 meal restriction as a source of distress and a cancelled match, not an
 appearance system: no size targets, instructions or competitive rewards.
 Merch and fan recognition already earned remain after the match comes off.
+
+### Story Mode: Redgum local press
+
+At the poster choice, the player can pitch a human-interest story to the local paper (+3 Crowd Appeal). It earns a front page and brings readers through the door, not a match booking. The kitchen assignment, merch and conditional short-slot paths remain intact. The branch pays off at the counter and later on the road: Redgum’s attempt to repeat it goes nowhere, while another booker asks the player for tape. Existing scene indices are unchanged; the two conditional queues are saved and play once.

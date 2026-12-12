@@ -3162,7 +3162,16 @@ const story = [
     { if:s=>s.f.supa, who:'narr', txt:"A kid at the servo asks if you’re the one from Art & Comic Expo. You say yes like it happens all the time.",
       byFlag:{expoHeldCrowd:"At the servo a kid in a costume points at you and starts counting to three. That’s the part he remembers from the convention. His dad still has your photo on his phone."} },
     { who:'narr', sceneBeat:'redgumPoster', txt:"You stop outside the shed. Your name is the biggest thing on the new poster. You look for a match time, but there isn’t a running order yet.\n\nYou’ve spent months asking people to put your face on a card. Now you have to remind yourself that being the face on the wall isn’t the same as being booked in the ring." },
-    { who:'you', choice:true, label:"How do you take the poster spot?", prompt:"The new poster’s in the group chat. A couple of regulars have read it without saying a word. Do you share it yourself or let Redgum do the talking?", options:[
+    { who:'you', choice:true, label:"How do you take the poster spot?", prompt:"Your face is on the new poster, but there’s no running order yet. The regulars aren’t offering you more ring time. How do you use the attention you do have?", options:[
+      { t:"Pitch your story to the local paper.", f:'redgumPressPitch', e:{ca:3},
+        preview:"Bring new people to the show. The poster still doesn’t guarantee a match.",
+        lines:[
+          { who:'narr', ctx:{loc:'The local paper',place:'Lunch break · Before the show',bg:'lunchStreet'}, txt:"You ring the newsroom on your lunch break. You’ve spent months asking a booker for a chance. Maybe there’s somebody else you can ask." },
+          { who:'you', mood:'n', ctx:{loc:'The local paper',place:'Lunch break · Before the show',bg:'lunchStreet'}, txt:"I run a small business. I’ve got kids. Most blokes my age aren’t learning to take their first bump in a backyard. I’m on the poster for Redgum this Saturday. I can put you in touch with the club, too." },
+          { who:'narr', ctx:{loc:'The local paper',place:'Shopfront · Friday morning',bg:'lunchStreet'}, txt:"You go in for a coffee. There you are, above the fold. FIRST BELL, SECOND ACT. The address and show time are under your photo. You send the club a picture before you even order." }
+        ],
+        resultHead:"You made the front page",
+        res:"People who’ve never been to a show now know your name and where to go on Saturday. You still don’t have a match time." },
       { t:"Lean into it. It’s visibility.", e:{rp:4},
         res:"You don’t complain. Front and centre is front and centre. Some of the boys notice." },
       { t:"Stay quiet about it.", e:{rp:2},
@@ -3202,14 +3211,18 @@ const story = [
     ]}
   ]},
   { stage:5, loc:'The Kitchen', place:'Redgum · The next poster’s show', bg:'kitchen', steps:[
-    { who:'pwife', mood:'n', txt:"You’re on kitchen tonight. Serving food. We need the help." },
+    { who:'pwife', redgumPressCounter:true, mood:'n', txt:"You’re on kitchen tonight. Serving food. We need the help." },
     { who:'you', mood:'s', txt:"…The kitchen." },
-    { who:'narr', txt:s=>s.f.shedBoughtPitch
+    { who:'narr', txt:s=>s.f.redgumPressPitch
+      ? "A bloke unfolds the paper on the counter. He taps your photo, looks up and asks what time you’re on. His daughter has already spotted the apron."
+      : s.f.shedBoughtPitch
       ? "A couple of people recognise you from the poster. You remember the veteran saying you weren’t ready to be seen. The kid asking for a photo hasn’t asked if you’ve got a match."
       : s.f.shedAskedForCue
         ? "A couple of people recognise you from the poster. One asks how you knew when to get up in the last match. You think of the squeeze at the wrist. Nobody asks what you weigh."
         : "A couple of people who saw the poster clock you behind the counter with plates." },
-    { who:'narr', txt:"One of them looks properly confused. You’re the guy from the front of the flyer, handing out sausages." },
+    { who:'narr', txt:s=>s.f.redgumPressPitch
+      ? "You tell them there’s no match booked for you tonight. The bloke had paid for three tickets. He folds the paper carefully and asks your name again so he can keep an eye out for you next time."
+      : "One of them looks properly confused. You’re the guy from the front of the flyer, handing out sausages." },
     { who:'you', choice:true, label:"Kitchen", prompt:"Your face is on the front of the poster, but nobody’s offered you a match. Tara’s handed you a tray of sausages. What do you do?", options:[
       { t:"Just do it. Don’t make it weird.", e:{rp:2, bod:-2},
         res:"You serve the food. A few people comment. You shrug it off. The contrast is the joke whether you want it or not." },
@@ -3230,7 +3243,7 @@ const story = [
 
   /* ---------------- 7. TERNHAVEN ---------------- */
   { stage:6, loc:'Robby', place:'Interstate · On the road', bg:'deadlineDrive', steps:[
-    { who:'narr', ctx:{loc:'Interstate show',place:'After the drive · In the ring',bg:'show'}, txt:"You and Robby are both booked as the blokes the crowd should get behind. You shake hands and wait for the bell. During his first cover, Robby grins at the front row while quietly grabbing a handful of his opponent’s tights. They still cheer him. Half your work in the corner is getting him to let go." },
+    { who:'narr', redgumPressFollowup:true, ctx:{loc:'Interstate show',place:'After the drive · In the ring',bg:'show'}, txt:"You and Robby are both booked as the blokes the crowd should get behind. You shake hands and wait for the bell. During his first cover, Robby grins at the front row while quietly grabbing a handful of his opponent’s tights. They still cheer him. Half your work in the corner is getting him to let go." },
     { who:'johnny', mood:'h', txt:"Seven hours’ drive for a ten-minute match. Best deal in sport." },
     { who:'narr', txt:"You take dates out of state to get away from the local scene. Long drives. The odd flight." },
     { who:'narr', txt:"The veterans still say there used to be women waiting at the guardrail after every show. You look at the room you’ve got. Mostly blokes in old wrestling shirts arguing about who worked a match in 2004. Two of the bigger lads in the front row have brought a folding chair each because they know this hall runs out. They’ve paid again this week. They can tell when they’ve seen the same match three times." },
@@ -4557,6 +4570,27 @@ function show(){
   const sc = story[s.scene], st = sc.steps[s.step];
   if (sc.stage !== s.stageSeen) { s.stageSeen = sc.stage; return chapterCard(sc); }
   if (sc.intro) sc.intro.forEach(k => { s.known[k] = true; });
+  if (s.f.redgumPressPitch && st.redgumPressCounter && !s.f.redgumPressCounterSeen) {
+    s.f.redgumPressCounterSeen = true;
+    const ctx = {loc:'The Kitchen',place:'Redgum · Before doors',bg:'kitchen'};
+    s.q = [
+      L('pwife', 'Next time it goes through us. My phone’s full of people asking when you’re wrestling. The club paid for this hall.', 'a', {ctx}),
+      L('you', 'I put Redgum in the piece. The address, the time, everything. Am I on anywhere?', 'n', {ctx}),
+      L('pwife', 'I’ve got the card sorted. Talk to me when we’ve packed down.', 'n', {ctx})
+    ];
+    s.qi = 0;
+    return renderQ();
+  }
+  if (s.f.redgumPressPitch && st.redgumPressFollowup && !s.f.redgumPressFollowupSeen) {
+    s.f.redgumPressFollowupSeen = true;
+    const ctx = {loc:'On the road',place:'Interstate · A few weeks later',bg:'deadlineDrive'};
+    s.q = [
+      L('narr', 'Redgum rings the paper about doing a front page of its own. The reporter asks who it’s about. They send a poster and a list of champions. There’s no follow-up story.', 'n', {ctx}),
+      L('narr', 'At the next hall, a booker from a different town shows you your clipping on his phone. Somebody sent it to him. He asks for your tape and tells you who’s taking names for a short opener next month. You send the tape before you get back in the car.', 'n', {ctx})
+    ];
+    s.qi = 0;
+    return renderQ();
+  }
   if (sc.loc === 'Ternhaven' && st.label === 'Petrol money' && !s.f.recoveryStory) {
     s.f.recoveryStory = true;
     s.q = storyRecoveryOpening();
