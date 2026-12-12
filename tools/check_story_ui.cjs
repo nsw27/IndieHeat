@@ -117,6 +117,39 @@ const widths = [[360,640],[390,844],[768,900],[1366,768],[1920,1080]];
         await page.locator('#choices [data-primary=cont]').scrollIntoViewIfNeeded();
         console.log(width+'×'+height+': crowd, private thought, opponent and booker reactions verified from actual choices');
       }
+      if (width === 360 || width === 1366) {
+        const pacing = await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+        pacing.on('pageerror', e => errors.push(e.message));
+        const normal = new URL(url); normal.searchParams.delete('fast');
+        await pacing.goto(normal.toString());
+        await pacing.evaluate(() => {
+          s=freshState(); s.name='Alex'; s.babyfaceNamed=true;
+          s.scene=story.findIndex(scene=>scene.loc==='The Veteran’s Plan');
+          s.stageSeen=story[s.scene].stage;
+          s.step=story[s.scene].steps.findIndex(step=>step.label==='Psychology');
+          buildTimeline(); show();
+        });
+        const option = pacing.getByRole('button',{name:'Push for a more even structure.'});
+        await option.click();
+        assert.ok(await pacing.evaluate(()=>!s.res && !typing && s.rp===10),'First tap should only reveal the setup');
+        await option.click();
+        await pacing.evaluate(() => {
+          $('dbox').click(); $('dbox').click();
+          document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true}));
+        });
+        assert.ok(await pacing.evaluate(()=>!!s.res && !typing && s.rp===14),'The payoff must stay put');
+        await pacing.reload();
+        await pacing.locator('#contBtn').click();
+        await pacing.evaluate(()=>finishTyping());
+        const advance = pacing.locator('#choices [data-primary=cont]');
+        await advance.scrollIntoViewIfNeeded();
+        assert.ok(await pacing.locator('#resultHeading').isVisible());
+        const end = await advance.boundingBox();
+        assert.ok(end && end.y >= 0 && end.y+end.height<=height+1,'Continue must be fully reachable');
+        await advance.click();
+        assert.ok(await pacing.evaluate(()=>!s.res && s.rp===14),'Continue closes the payoff without repeating stat changes');
+        await pacing.close();
+      }
       assert.deepEqual(errors, [], width+'×'+height+' browser errors');
       console.log(width+'×'+height+': 8 screens, matching portrait/ring/card artwork and reachable choices');
       await page.close();

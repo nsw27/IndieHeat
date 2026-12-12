@@ -1909,6 +1909,7 @@
             <div class="skiphint" id="skiphint">Advance to show all</div>
           </div>
           <h2 class="desk-heading" id="deskHeading" hidden></h2>
+          <h2 class="result-head" id="resultHeading" hidden></h2>
           <div id="matchPrompt" class="match-prompt" aria-live="polite" hidden></div>
           <details id="boutDetails" class="bout-details" hidden><summary id="boutDetailsLabel">Full call</summary></details>
           <div class="dialogue" id="dialogue"></div>
@@ -4304,6 +4305,8 @@ function setDesk(kind, title = ''){
   const vn = $('vn'), heading = $('deskHeading');
   vn.querySelector('.main').scrollTop = 0;
   $('dialogue').scrollTop = 0;
+  delete vn.dataset.payoff;
+  $('resultHeading').hidden = true;
   delete $('choices').dataset.arrival;
   delete heading.dataset.arrival;
   delete $('dialogue').dataset.reveal;
@@ -4484,7 +4487,10 @@ function leaveChapter(){ if (!$('chapter').classList.contains('active')) return;
 
 function contButton(label, fn){
   const b = document.createElement('button'); b.textContent = label; b.dataset.primary = 'cont';
-  b.onclick = () => { if (b.isConnected) fn(); };   // a button that has already been replaced does nothing
+  b.onclick = ev => {
+    if (!b.isConnected || ($('vn').dataset.payoff && ev.detail > 1)) return;
+    fn();
+  };
   const row = document.createElement('div'); row.className = 'row'; row.appendChild(b); return row;
 }
 function renderLine(st, onCont){
@@ -4521,9 +4527,9 @@ function renderChoice(st){
     option.className = 'choice-btn';
     option.textContent = short ? o.t + ' · need $' + cost + ', you have $' + s.mon : o.t;
     option.disabled = short;
-    option.onclick = () => {
-      if (short || busy || !option.isConnected) return;
-      if (typing) finishTyping();
+    option.onclick = ev => {
+      if (short || busy || !option.isConnected || ev.detail > 1) return;
+      if (typing) { finishTyping(); return; }
       busy = true;
       choose(st, o);
     };
@@ -4571,13 +4577,17 @@ function showResultView(o){
   hideRight(); setLeft(o.mood || 'n');
   const sp = $('speaker'); sp.textContent = o.speaker || 'Result'; sp.className = 'speaker'; setAccent(o.accent || '#ffcc44');
   const dl = $('dialogue'); dl.className = 'dialogue res';
+  const vn = $('vn'), heading = $('resultHeading');
+  vn.dataset.payoff = 'story';
+  vn.querySelector('.main').scrollTop = 0;
+  $('dbox').scrollTop = 0;
+  heading.textContent = o.head || '';
+  heading.hidden = !o.head;
   const box = $('choices'); box.innerHTML = '';
   delete box.dataset.arrival;
   if (o.fresh) box.dataset.arrival = o.extra?.dataset.tone === 'win' ? 'reward' :
     o.extra?.dataset.tone === 'changed' || o.real?.bod <= -5 || o.real?.rp < 0 ? 'setback' :
     o.real?.mon > 0 || o.real?.ca > 0 || o.real?.rp > 0 ? 'reward' : 'result';
-  const head = document.createElement('div'); head.className = 'result-head'; head.textContent = o.head;
-  if (o.head) box.appendChild(head);
   if (o.extra) box.appendChild(o.extra);
   const chips = document.createElement('div'); chips.className = 'chips';
   const noCash = ['<span class="chip flat">No cash</span>', '<span class="chip flat">No cash · a feed</span>'];
@@ -5545,9 +5555,9 @@ function renderQRes(it){
   }
   if (it.matchCard) {
     const {opp, tone, line, tag, masked} = it.matchCard;
-    extra = matchCard(opp, it.head, line, tone, tag, 'opp', masked ? maskLabel() : billedName());
+    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName());
   }
-  showResultView({ speaker:it.speaker, head:it.matchCard ? '' : it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, accent:it.accent, onCont:nextQ });
+  showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, accent:it.accent, onCont:nextQ });
 }
 function rollWage(el, amt, animate){
   const n = el.querySelector('#wageN');
@@ -6775,6 +6785,9 @@ function finishChoiceNote(it, key) {
 function renderBout(it, animate = false) {
   const b = it.b, last = b.last, result = last?.result;
   const turn = !!b.turnDisplayed;
+  $('resultHeading').hidden = true;
+  if (last) $('vn').dataset.payoff = 'match';
+  else delete $('vn').dataset.payoff;
   stopTyping();
   $('skiphint').classList.remove('show');
   $('nextInd').classList.remove('show');
@@ -7164,61 +7177,61 @@ function finishBout(it, result) {
   }
   if (b.hallAudition) {
     s.f.hallMatchOnTape = true;
-    text += ' The camera stayed on through the whole match. Now you can send a booker a full bout in front of a crowd, along with the photo and the gear you’ll turn up in.';
+    text += '\n\nThe camera stayed on through the whole match. Now you can send a booker a full bout in front of a crowd, along with the photo and the gear you’ll turn up in.';
     if (s.f.paidBookingPhoto) text += ' The bloke who printed the flyer asks if you can send him the same shot for another card.';
   }
   if (b.storySpot === 'expo') s.f.expoHeldCrowd = b.heat >= 4;
   if (b.storySpot === 'veteran') {
     s.f.veteranRoom = !!b.delivered && !result.changedFinish;
-    text += b.delivered ? ' Tex admits they wanted to see you get back up. He offers a hand before he leaves.' :
-      ' Tex asks whether you’ll do the same match next time. You can already hear how he’ll tell it back here.';
+    text += b.delivered ? '\n\nTex admits they wanted to see you get back up. He offers a hand before he leaves.' :
+      '\n\nTex asks whether you’ll do the same match next time. You can already hear how he’ll tell it back here.';
   }
   const rushed = b.trainingDebut && s.f.rushedDebut;
   if (rushed) {
-    text += ' Crimson Star tells you to get more ring time before you put that match on a tape. The booker from Kestrel Youth Hall was watching from the door.';
+    text += '\n\nCrimson Star tells you to get more ring time before you put that match on a tape. The booker from Kestrel Youth Hall was watching from the door.';
     s.rel.awf = Math.max(-4, (s.rel.awf || 0) - 1);
   } else if (b.trainingDebut && !result.changedFinish && b.trust >= 2) {
-    text += ' Crimson Star leaves your name on the next draft card. He liked that you gave the regular a match.';
+    text += '\n\nCrimson Star leaves your name on the next draft card. He liked that you gave the regular a match.';
     s.rel.awf = (s.rel.awf || 0) + 1;
   }
   if (it.reply === 'slot-rematch' && !result.changedFinish && b.trust >= 3 && won === (b.finish === 'win')) {
     s.peers[it.opp] = 'trusted';
-    text += ' Dazza waits for you behind the curtain and puts his hand out. “That’s how I wanted to work it.”';
+    text += '\n\nDazza waits for you behind the curtain and puts his hand out. “That’s how I wanted to work it.”';
   }
   if (b.rookie) {
     if (b.gaveNearFall && !result.changedFinish && !won) {
       s.peers[it.opp] = 'trusted';
-      text += ' Nate’s still asking whether the crowd bought his near fall. He finally believes it when somebody outside asks for a rematch.';
+      text += '\n\nNate’s still asking whether the crowd bought his near fall. He finally believes it when somebody outside asks for a rematch.';
     } else {
-      text += ' Nate checks the clip on someone’s phone, looking for the stretch where he was supposed to have you in trouble.';
+      text += '\n\nNate checks the clip on someone’s phone, looking for the stretch where he was supposed to have you in trouble.';
     }
   }
-  if (b.spotResponse === 'shorten-spot') text += ' Back at the curtain, Cal says thanks for giving him his moment. He wants to call the reset with you next time.';
-  if (b.spotResponse === 'take-spot') text += ' Cal says the crowd woke up. Then he asks if there was any point agreeing on spots when you were going to call them anyway.';
-  if (b.spotResponse === 'retry-spot') text += ' Cal takes a while to get his breath. “Next time, give me two tries,” he says. “That was plenty.”';
+  if (b.spotResponse === 'shorten-spot') text += '\n\nBack at the curtain, Cal says thanks for giving him his moment. He wants to call the reset with you next time.';
+  if (b.spotResponse === 'take-spot') text += '\n\nCal says the crowd woke up. Then he asks if there was any point agreeing on spots when you were going to call them anyway.';
+  if (b.spotResponse === 'retry-spot') text += '\n\nCal takes a while to get his breath. “Next time, give me two tries,” he says. “That was plenty.”';
   if (b.tag) {
     s.tagTeam.sync = b.tag.sync;
     s.tagTeam.active = !b.johnnyAngle;
     if (b.tag.shortcut) s.tagTeam.shortcut = b.tag.shortcut;
     if (b.johnnyAngle) s.f.johnnyTurn = true;
-    text += result.changedFinish ? ' Robby wants to know what happened to the call you agreed on.' :
-      b.tag.sync >= 3 ? ' Robby says the corner work felt easy tonight.' :
-      ' Robby wants to go over the tags before you take another date.';
+    text += result.changedFinish ? '\n\nRobby wants to know what happened to the call you agreed on.' :
+      b.tag.sync >= 3 ? '\n\nRobby says the corner work felt easy tonight.' :
+      '\n\nRobby wants to go over the tags before you take another date.';
   }
   if (b.storySpot === 'johnny') {
     s.f.johnnyTitleWon = won;
-    text += result.changedFinish ? ' Robby says you can explain that finish to the booker this time.'
-      : won ? ' Robby hands you the belt. He makes sure the camera sees it before he lets go.'
-      : ' Robby takes the belt and walks out alone. You can still hear people chanting for the rematch.';
+    text += result.changedFinish ? '\n\nRobby says you can explain that finish to the booker this time.'
+      : won ? '\n\nRobby hands you the belt. He makes sure the camera sees it before he lets go.'
+      : '\n\nRobby takes the belt and walks out alone. You can still hear people chanting for the rematch.';
   }
   const feedback = b.mask || b.storySpot === 'veteran' ? null : houseFeedback(it, result);
-  if (feedback) text += ' ' + feedback.text;
+  if (feedback) text += '\n\n' + feedback.text;
   const clipReturn = won && result.changedFinish && b.heat >= 4 && !b.tag && canEarnClipDate(it);
   const repairWorked = it.rematchPlan === 'repair' && !result.changedFinish && !result.fumbled && b.trust >= 2;
-  if (repairWorked) text += ' He sticks around until you’re through the curtain. “If I’m on next month, I’ll work with you.”';
+  if (repairWorked) text += '\n\nHe sticks around until you’re through the curtain. “If I’m on next month, I’ll work with you.”';
   if (clipReturn) {
     s.f['pinClipUsed_' + it.venue] = true;
-    text += ' By the time you’re packing your bag, the clip is already on people’s phones. The booker wants both of you back in for a word before you leave.';
+    text += '\n\nBy the time you’re packing your bag, the clip is already on people’s phones. The booker wants both of you back in for a word before you leave.';
   }
   if (it.overbooked) text += ' ' + T.overbook;
   const jobbedHood = b.mask && !result.changedFinish && !won;
@@ -7231,9 +7244,9 @@ function finishBout(it, result) {
       text = 'The hood comes off behind the curtain. You put their guy over. The crowd booed ' + maskLabel() + ' and never heard your name. Tonight counts as ' + (s.mo?.ringNight || 2) + ' matches of ring time. The envelope does not move.';
       if (b.heelCharacter && b.heat >= 3 && !result.fumbled) {
         s.f.heelRegular = true;
-        text += ' The booker asks if you’ll bring the hood next time. The crowd was still booing when the babyface came through the curtain.';
+        text += '\n\nThe booker asks if you’ll bring the hood next time. The crowd was still booing when the babyface came through the curtain.';
       } else if (b.heelCharacter) {
-        text += ' The referee saw every shortcut. The crowd didn’t. The booker only thanks you for filling the spot.';
+        text += '\n\nThe referee saw every shortcut. The crowd didn’t. The booker only thanks you for filling the spot.';
       }
     } else {
       s.f.mercBurn = s.monthN;
@@ -8383,9 +8396,11 @@ if (desktop) {
 }
 
 /* ---------- Input ---------- */
-$('dbox').addEventListener('click', () => {
-  if ($('vn').classList.contains('in-bout')) return;
+$('dbox').addEventListener('click', ev => {
+  if ($('vn').classList.contains('in-bout') || ev.target.closest('button, a, summary')) return;
   if (typing) { finishTyping(); return; }
+  // Let players tap to reveal the writing, then stop. Payoffs advance only on Continue.
+  if ($('vn').dataset.payoff) return;
   const b = $('choices').querySelector('button[data-primary="cont"]'); if (b) b.click();
 });
 document.addEventListener('keydown', ev => {
@@ -8405,6 +8420,8 @@ document.addEventListener('keydown', ev => {
     return;
   }
   if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  // Held keys otherwise repeat into the new screen, skipping the result.
+  if (ev.repeat && !['INPUT','TEXTAREA','SELECT'].includes(tag) && !a?.isContentEditable) { ev.preventDefault(); return; }
   if (tag === 'SELECT' || tag === 'BUTTON' || tag === 'TEXTAREA' || tag === 'SUMMARY') return;
   if (inMatch) {
     const next = $('choices').querySelector('[data-primary="cont"]');
@@ -8412,7 +8429,11 @@ document.addEventListener('keydown', ev => {
     return;
   }
   if (tag === 'INPUT') { if (ev.key === 'Enter' && $('name').classList.contains('active')) { ev.preventDefault(); start(); } return; }
-  if ($('play').classList.contains('active')) { ev.preventDefault(); $('dbox').click(); }
+  if ($('play').classList.contains('active')) {
+    ev.preventDefault();
+    if ($('vn').dataset.payoff) $('choices').querySelector('button[data-primary="cont"]')?.click();
+    else $('dbox').click();
+  }
   else if ($('chapter').classList.contains('active')) { ev.preventDefault(); leaveChapter(); }
 });
 
