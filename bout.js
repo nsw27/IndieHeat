@@ -18,7 +18,7 @@ const BOUT_CALLERS = {
   }
 };
 
-const BOUT_PHASES = ['The shine', 'The heat', 'The comeback', 'The finish', 'The hope spot'];
+const BOUT_PHASES = ['The shine', 'The heat', 'The comeback', 'The finish', 'The near fall'];
 const TAG_PHASES = ['First man in', 'Cut off', 'The hot tag', 'The finish'];
 const INTERRUPTION_CALLS = {
   'call-owner': { trust:1, wind:1, text:'You call to the owners. One finally comes over with the leash. Your partner gets up when you nod. At least neither of you had to guess when the match had stopped.' },
@@ -196,6 +196,37 @@ function prepareBout(b, approach) {
   return 'You work the aisle on the way out until one row starts a chant and the next one joins in. You’re already breathing harder when the bell goes.';
 }
 
+// A masked worker who commits to the character leads the villain's side of the match.
+const HEEL_EXCHANGES = {
+  0:{ cue:'The crowd doesn’t know either of you yet. Give them a reason to take the other wrestler’s side.', moves:{
+    'heel-handshake':{label:'Offer a handshake, then pull it away', heat:2, wind:-1, text:'The babyface takes a step forward. You pull your hand away so the front row can see it. They were ready to shake too, by the sound of it.'},
+    'heel-lock':{label:'Start with the agreed lock-up', trust:1, text:'You show the babyface exactly where you want to take the first hold. The two of you are in step. The front row is still deciding who to cheer.'}
+  }},
+  1:{ cue:'The babyface gets a foot under them. The front row is waiting to see if they get back up.', moves:{
+    'heel-cutoff':{label:'Cut off their comeback where the crowd can see', heat:2, wind:-2, wear:1, motion:'strike', position:'centre', text:'You leave them up just long enough for the front row to stand. Then you cut them off and make sure everyone catches your grin.'},
+    'heel-fake-break':{label:'Take a cheap shot during the rope break', heat:1, trust:-1, wind:-1, motion:'strike', position:'ropes', text:'You back off on four and take one cheap shot as the ref steps between you. The front row saw it. Your partner whispers that you’ve still got to give them time for the finish.'},
+    'heel-feed':{label:'Give the babyface space to fight back', heat:1, trust:1, motion:'bump', position:'centre', text:'You call for the next shot where only your partner can hear and give them room to throw it. Someone at the rail pounds the apron when they see you go down.'}
+  }},
+  2:{ cue:'They want to see the babyface turn it around. You’re the one who has to give them that opening.', moves:{
+    'heel-take-powder':{label:'Back off and let the boos carry the beat', heat:1, wind:1, trust:-1, position:'ropes', text:'You slide away as the crowd starts to believe the babyface has your number. You get your breath. They have to wait a little longer for the payoff.'},
+    'heel-take-come-back':{label:'Feed their comeback and fall in the middle', heat:2, wind:-1, trust:1, wear:1, motion:'bump', position:'centre', text:'You call the comeback, get up where the crowd can see you, and give the babyface room to take over. The crowd gets louder every time you hit the mat.'}
+  }}
+};
+function boutExchange(b) {
+  if (b.mask && b.heelCharacter && HEEL_EXCHANGES[b.phase]) {
+    const beat = HEEL_EXCHANGES[b.phase];
+    if (b.phase === 1) return {...beat, cue:b.heat >= 3
+      ? 'The front row claps as the babyface gets a foot under them. You can cut off this first attempt and build the heat, or cue the full comeback now.'
+      : 'A few people are watching, but nobody’s calling for the babyface to get up yet. Show them a glimpse of a fightback, then give them a reason to want more.'};
+    if (b.phase === 2) return {...beat, cue:b.heat >= 3
+      ? 'The clapping has spread past the rail. Give the babyface the call and leave them an opening, or risk cooling the room by backing off.'
+      : 'The rail is still quiet. Don’t wait forever for a chant. Call a clear opening and make their first shot count.'};
+    return beat;
+  }
+  const story = STORY_EXCHANGES[b.storySpot];
+  return story?.phase === b.phase ? story : null;
+}
+
 function boutCue(b) {
   if (b.tag) return tagCue(b);
   if (b.format === 'rumble') {
@@ -204,8 +235,8 @@ function boutCue(b) {
     return 'The ref wants bodies out. The one who threw the shot is posing on the middle rope. Your shine already happened to somebody else.';
   }
   if (b.liberty && b.phase === 1 && !b.libertyDealt) return 'He was supposed to feed you. He throws a shot you didn’t call, and he doesn’t pull it. He’s waiting to see if you’ll take the liberty.';
-  const exchange = STORY_EXCHANGES[b.storySpot];
-  if (exchange?.phase === b.phase) return exchange.cue;
+  const exchange = boutExchange(b);
+  if (exchange) return exchange.cue;
   if (b.interruptions === 'shed') {
     if (b.phase === 0) return 'The air in the shed hasn’t moved since warm-up. Your partner wipes his face and tells you he’s ready. The owners watch from the corner.';
     if (b.phase === 1) return 'Their dog hops in while your partner’s still selling on the mat and tries to mount him. He puts a hand up. The owners are laughing too hard to call the dog out.';
@@ -346,8 +377,8 @@ function baseBoutOptions(b) {
     ['fire-stiff', 'Fire back. Don’t pull it.'],
     ['tell-ref', 'Get the ref in and call the liberty']
   ];
-  const exchange = STORY_EXCHANGES[b.storySpot];
-  if (exchange?.phase === b.phase) return Object.entries(exchange.moves).map(([key, move]) => [key, move.label]);
+  const exchange = boutExchange(b);
+  if (exchange) return Object.entries(exchange.moves).map(([key, move]) => [key, move.label]);
   if (b.interruptions === 'shed' && b.phase === 1) return [
     ['call-owner', 'Ask the owners to call the dog out'],
     ['reset-dog', 'Help your partner up and wait in the corner'],
@@ -416,7 +447,7 @@ function wrestleBeat(b, move) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   let text, motion = 'lock', result = null, holdPhase = false;
-  const exchange = STORY_EXCHANGES[b.storySpot]?.moves[move];
+  const exchange = boutExchange(b)?.moves[move];
   if (move === 'audible') {
     b.audibleUsed = true;
     b.position = 'centre';

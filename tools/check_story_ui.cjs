@@ -1,0 +1,95 @@
+// Launch the source locally (python3 -m http.server 8768), then run:
+// NODE_PATH=/path/to/node_modules CHROMIUM=/path/to/chromium node tools/check_story_ui.cjs
+// Playwright is a test-only dependency. This script never reads a player's saves.
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const url = process.env.GAME_URL || 'http://127.0.0.1:8768/';
+const widths = [[360,640],[390,844],[768,900],[1366,768],[1920,1080]];
+
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || undefined, headless: true, args: ['--no-sandbox']
+  });
+  try {
+    for (const [width, height] of widths) {
+      const page = await browser.newPage({ viewport:{width,height}, reducedMotion:'reduce' });
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
+      for (const screen of ['talk','practice','robby','veteran','tag','finish','board','week']) {
+        await page.evaluate(screen => {
+          s = freshState();
+          s.name = 'Alexander Montgomery'; s.ringName = 'The Longest Name on the Card'; s.babyfaceNamed = true;
+          s.known = {widebay:true,bcw:true}; s.f.heelCurious = true;
+          $('nm').textContent = s.name; buildTimeline();
+          const ctx = {loc:'The long road back to Ternhaven',place:'Ternhaven · Openweight title',bg:'show'};
+          const drill = screen === 'practice';
+          const match = makeBout({opp:screen === 'robby' ? 'Robby' : drill ? 'Training Partner' : 'Tex Wilde',
+            caller:'veteran',finish:'loss',drill,tutorial:drill,w:0,venue:'widebay',ctx});
+          if (screen === 'robby') match.b.storySpot = 'johnny';
+          if (screen === 'tag') { startTag(match.b, 3); match.b.tag.legal = 'johnny'; }
+          if (screen === 'finish') Object.assign(match.b,{phase:3,format:'feature',production:'walkup',
+            prep:{drilled:true,timing:true,rested:true,promo:true},trust:3,wind:4});
+          if (screen === 'board') { openMonth(); show(); return; }
+          if (screen === 'week') { openMonth(); s.mode = 'month'; }
+          const line = 'The electricity bill came today. We can pay it, or you can drive out and help set up the ring for a match no one has promised you. Tell me which before they put my name on the invoice.';
+          s.q = [screen === 'talk' ? L('wife',line,'a',{ctx,nm:'A deliberately long name for the speaker'})
+            : screen === 'week' ? {t:'gap',w:0,ctx} : match];
+          s.qi = 0; show();
+          if (screen === 'finish') $('boutDetails').open = true;
+        },screen);
+        const match = ['practice','robby','veteran','tag','finish'].includes(screen);
+        if (screen === 'robby' || screen === 'veteran' || screen === 'tag') {
+          await page.waitForFunction(() => $('oppGlow').dataset.ready === 'true');
+          const [portrait, ring, card] = await page.evaluate(() => {
+            const it = s.q[s.qi];
+            return [$('portSvgR').querySelector('img').getAttribute('src'), $('oppGlow').getAttribute('href'),
+              matchCard(it.opp,'Test card','Booked match').querySelector('img').getAttribute('src')];
+          });
+          assert.equal(portrait, ring, screen + ' ring / profile');
+          if (screen === 'robby') {
+            assert.match(portrait, /assets\/robby\//);
+            assert.match(card, /assets\/robby\//);
+          } else assert.equal(card, ring);
+        }
+        const geometry = await page.evaluate(() => {
+          const panel = id => $(id).getBoundingClientRect();
+          const speaker = panel('speaker'), hint = panel('skiphint');
+          const main = $('vn').querySelector('.main');
+          const overlaps = (a,b) => a.width && b.width && a.height && b.height &&
+            Math.min(a.right,b.right)-Math.max(a.left,b.left) > 2 &&
+            Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top) > 2;
+          return {
+            ringSize: panel('boutArt').height, coach: getComputedStyle($('practiceCoach')).display,
+            speakerClash: overlaps(speaker,hint), callClash: overlaps(panel('ringBoard'),panel('dbox')),
+            buttonClash: overlaps(panel('choices'),panel('dbox')),
+            horizontalOverflow: Math.max(0, ...['dialogue','choices','speaker','dbox'].map(id=>{
+              const x=panel(id), frame=main.getBoundingClientRect();
+              return x.width ? Math.max(frame.left-x.left,x.right-frame.right) : 0;
+            }))
+          };
+        });
+        const at = width+'×'+height+' '+screen;
+        assert.ok(!geometry.speakerClash && !geometry.buttonClash, at+' text overlaps');
+        assert.ok(geometry.horizontalOverflow <= 2, at+' horizontal overflow: '+geometry.horizontalOverflow);
+        if (match) {
+          assert.ok(geometry.ringSize >= 100, at+' squeezed ring');
+          assert.ok(!geometry.callClash, at+' call overlaps ring');
+          assert.equal(geometry.coach !== 'none', screen === 'practice', at+' wrong coach visibility');
+        }
+        const last = page.locator('#choices button:visible').last();
+        await last.scrollIntoViewIfNeeded();
+        const box = await last.boundingBox();
+        assert.ok(box && box.y >= 0 && box.y+box.height <= height+1, at+' bottom action unreachable');
+        if (process.env.SCREENSHOTS && ['talk','robby','finish'].includes(screen)) {
+          await page.evaluate(() => { $('vn').querySelector('.main').scrollTop = 0; });
+          await page.screenshot({path:`${process.env.SCREENSHOTS}/${width}-${screen}.png`,animations:'disabled'});
+        }
+      }
+      assert.deepEqual(errors, [], width+'×'+height+' browser errors');
+      console.log(width+'×'+height+': 8 screens, matching portrait/ring/card artwork and reachable choices');
+      await page.close();
+    }
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode=1; });
