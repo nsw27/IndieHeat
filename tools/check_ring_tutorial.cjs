@@ -39,7 +39,7 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8768/';
       assert.match(await page.locator('#practiceBeat').innerText(),/Shine → Heat/);
       await click('Next exchange');
       assert.match(await active.innerText(),/Heat/i);
-      await click(/^Take the bump and sell it/);
+      await click(/^Step into his forearm and go down/);
       await click('Next exchange');
       assert.match(await active.innerText(),/Hope/i);
       await click(/^Reach for the rope and make/);
