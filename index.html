@@ -3003,7 +3003,7 @@ const story = [
     ]},
     { who:'narr', bout:'shedPractice' },
     { who:'narr', txt:"After practice, Riley Knox points at the apron. He says he can jump onto it from the ground. He’s got his debut circled on the whiteboard and wants you to try first while the others watch." },
-    { who:'you', choice:true, label:"Riley’s dare", prompt:"The match is over. Riley keeps asking if you’re scared of a little jump.", options:[
+    { who:'you', choice:true, favourBeat:"tape", label:"Riley’s dare", prompt:"The match is over. Riley keeps asking if you’re scared of a little jump.", options:[
       { t:"Refuse and tell Riley to leave it alone.", f:'refusedApronJump', e:{},
         lines:[
           { who:'you', mood:'n', txt:"I’m not doing it. If you want people to see what you can do, save it for your match." },
@@ -3378,7 +3378,7 @@ const story = [
         lines:[{ who:'narr', txt:"He says ‘cheers for the lift’ on the way out. The next time he messages, you leave him on read." }],
         res:"You absorb the cost. Shane never sends his twenty. Neither passenger gets another seat." }
     ]},
-    { who:'you', choice:true, label:"Who can work every month?", prompt:"The promoter is putting the people who mocked the show into the group chat to help with bookings. You’ve seen what that group does when they get the pencil. Kip Rainer and Mara Holt live nearby, train every week, and keep asking how they can get a match.", options:[
+    { who:'you', choice:true, favourBeat:"collect", label:"Who can work every month?", prompt:"The promoter is putting the people who mocked the show into the group chat to help with bookings. You’ve seen what that group does when they get the pencil. Kip Rainer and Mara Holt live nearby, train every week, and keep asking how they can get a match.", options:[
       { t:"Warn him, then give Kip and Mara some ring time.", f:'builtLocals', e:{bod:-2,ow:3},
         lines:[
           { who:'you', mood:'d', txt:"Put those blokes in charge and they’ll book each other. If we can’t drive four hours up here, the people who live ten minutes away are the ones who can still put a show on." },
@@ -3568,7 +3568,7 @@ const story = [
   /* ---------------- 8. OWN SHOW ---------------- */
   { stage:7, promotes:true, loc:'Your Own Card', place:'Home · Planning Wrestling Amongst Revolution (WAR)', bg:'home', steps:[
     { who:'narr', txt:"You’ve had enough of waiting on other people’s cards." },
-    { who:'narr', beats:cardCalls },
+    { who:'narr', favourBeat:'share', beats:cardCalls },
     { who:'wife', mood:'n', txt:"Venue. Insurance. Ring hire. A host. Posters. And that’s before anyone gets paid." },
     { who:'you', mood:'d', txt:s=>cardSupportText(s, true) },
     { who:'narr', txt:"Marlowe hears about it. He offers to cover part of the venue cost if he gets the footage to sell." },
@@ -3784,6 +3784,7 @@ function ownCardPlan(state) {
   const wrestlers = careerPartners(state);
   if (state.f.circuitOut && !stoodUpToJohnny(state)) wrestlers.push('Lucky Lachlan');
   if (state.f.builtLocals) wrestlers.push('Kip Rainer');
+  if (state.f.favour_share==='guarantee') wrestlers.push('Shane Danger');
   if (stoodUpToJohnny(state)) wrestlers.push('Lucky Lachlan');
   if (stoodUpToJohnny(state) || state.f.veteranRoom) wrestlers.push('Tex Wilde');
   const lostToFootage = (state.f.marloweShowRights || state.f.charityLeverage || state.f.warMarloweCut)
@@ -3791,8 +3792,9 @@ function ownCardPlan(state) {
   const confirmed = wrestlers.filter(name => !lostToFootage.includes(name));
   const body = injuryRestrictions(state);
   const crewCost = crew ? 0 : body.noLifting ? 45 : 25;
-  const smallCost = 30 + crewCost + (confirmed.length ? 0 : 20);
-  const fullCost = 90 + crewCost;
+  const shaneGuarantee=state.f.favour_share==='guarantee'?20:0;
+  const smallCost = 30 + crewCost + shaneGuarantee + (confirmed.length ? 0 : 20);
+  const fullCost = 90 + crewCost + shaneGuarantee;
   return { crew, crewCost, confirmed, lostToFootage, smallCost, fullCost,
     canRunFull:confirmed.length >= 2 && state.mon >= fullCost };
 }
@@ -3819,7 +3821,8 @@ function cardCalls(state) {
     'Tex Wilde': state.f.warOwned
       ? 'You gave me my match off the webseries. I’ll work. Send me the address.'
       : 'I can make it. If somebody films it, can I get my own match off them this time?',
-    'Kip Rainer':'Mara and I can do the match we ran before doors up north. Put us on early. We’ll already be there to move chairs.'
+    'Kip Rainer':'Mara and I can do the match we ran before doors up north. Put us on early. We’ll already be there to move chairs.',
+    'Shane Danger':'I shared it, like I said. Put my name on the flyer before you run it again. You remember the extra twenty.'
   };
   const first = confirmed[0];
   if (first) calls.push(L('opp', wrestlerLines[first], 'n', {ctx, nm:first}));
@@ -3844,7 +3847,8 @@ function cardSupportText(state, initial = false) {
   if (initial && state.peers['Cal Mercer'] === 'overruled') notes.push('Cal asks who would get to call his match. The conversation ends there.');
   if (initial && state.f.warOwned) notes.push('You already paid for the webseries camera and gave them their matches.');
   if (initial && state.f.hostBacked) notes.push('The host from the charity show says she’ll work if Marlowe isn’t in the building.');
-  if (initial && state.f.backedShane && state.f.fuelPromised) notes.push('Shane offers to share the flyer. There’s no mention of the twenty he owes you.');
+  if (state.f.favour_share==='guarantee') notes.push('Shane is on the card. His extra $20 is in the budget. The petrol money he owes hasn’t come back.');
+  if (initial && state.f.favour_share==='no') notes.push('Shane hasn’t shared the flyer since you said there wasn’t a spot in it for him.');
   return notes.join(' ');
 }
 function cardDecisionPrompt(state) {
@@ -4693,6 +4697,13 @@ function show(){
   }
   if (s.chapterPending === sc.stage) return chapterCard(sc);
   if (sc.intro) sc.intro.forEach(k => { s.known[k] = true; });
+  if (st.favourBeat && !s.f['favour_'+st.favourBeat] && (st.favourBeat==='tape' ||
+      st.favourBeat==='collect' && s.f.favour_tape==='take' ||
+      st.favourBeat==='share' && s.f.backedShane && s.f.fuelPromised)) {
+    s.q=favourOpening(st.favourBeat);
+    s.qi=0;
+    return renderQ();
+  }
   if (st.careerEcho) {
     const seen='careerEcho_'+st.careerEcho;
     if (!s.f[seen]) {
@@ -6093,6 +6104,7 @@ function renderQ(){
   else if (it.t === 'redgum-poster-reply') renderRedgumPosterReply(it);
   else if (it.t === 'entrance-rib') renderEntranceRib(it);
   else if (it.t === 'corner-night') renderCornerNight(it);
+  else if (it.t === 'favour-choice') renderFavourChoice(it);
   else if (it.t === 'comeback-practice') renderComebackPractice(it);
   else if (it.t === 'self-promo') renderSelfPromo(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
@@ -6847,6 +6859,55 @@ function settlePolitics(bout, approach) {
   }
   b.finish = 'win'; b.trust = 1; s.f.beltDue = 1;
   return { head:'Next month', txt:'You tell the promoter you’ll drop it the next time you’re both on the card. He agrees, because ' + opp + ' is standing right there and heard you. Next time, he will collect.', e:{ rp:0 } };
+}
+const FAVOUR_BEATS={
+  tape:{ctx:{loc:'Redgum',place:'The shed · After the practice match',bg:'shed'}, who:'Rocco Steel',
+    intro:'Your tape has come off and is stuck to the mat. Rocco points at a spare roll in his bag. “Take it, mate. You look like you’ve had enough of tonight.”',
+    ask:'It’s a spare roll of tape. He hasn’t asked you for anything.',
+    choices:[
+      ['take','Take the tape and thank him','He waves you off when you offer to give the rest back. “Keep it. You’d do the same.”',{}],
+      ['pass','Thank him and buy your own next time','You put the loose end of the old roll in the bin. Rocco shrugs and zips up his bag.',{}]
+    ]},
+  collect:{ctx:{loc:'Ternhaven',place:'After the coast card · By the boards',bg:'bay'}, who:'Rocco Steel',
+    intro:'Rocco stops you at the trailer. “Remember that time I looked after you at the shed? Tell the coast booker I’m worth putting above those trainees. From you, he’ll listen.”',
+    ask:'He wants you to recommend him for a better spot than Kip and Mara. It was a roll of tape.',
+    choices:[
+      ['back','Put his name forward like he asked','He thanks you before you’ve finished the message. Kip sees Rocco walking around with the draft running order. He asks if the locals still get a go.',{ow:1,rp:-1}],
+      ['work','Tell him to come help the locals train first','He asks what he gets for doing that. When you say a chance to show what he can do, he remembers he’s rostered on that night.',{}],
+      ['no','Say the tape didn’t buy him a spot','Rocco tells someone you’re hard work, then asks them to carry his bag. You still have time to give the booker the local names.',{}]
+    ]},
+  share:{ctx:{loc:'Your Own Card',place:'Home · Making the first flyer',bg:'home'}, who:'Shane Danger',
+    intro:'Shane offers to put your flyer in all his groups. Then he asks where his match is on it. “Put me up near the top and add twenty to my pay. Then I’ll push it properly.”',
+    ask:'You helped him get the money he was promised up north. He still owes you petrol. Now he wants a guaranteed spot and more money than the others.',
+    choices:[
+      ['guarantee','Book Shane and put the extra $20 in his envelope','He shares the flyer after you confirm the spot and the money in writing. His match is on your running order. The extra twenty comes out of your show budget if it runs.',{}],
+      ['no','Thank him for the offer. Don’t buy the share.','He leaves the flyer unread. Later that night he shares a poster for a card he’s on. The old petrol transfer still hasn’t come through.',{}]
+    ]}
+};
+function favourOpening(key) {
+  const f=FAVOUR_BEATS[key];
+  return [L('narr',f.intro,null,{ctx:f.ctx}),{t:'favour-choice',key,ctx:f.ctx}];
+}
+function renderFavourChoice(it) {
+  const f=FAVOUR_BEATS[it.key];
+  hideRight();setLeft('d');setAccent(CAST.you.rim);
+  $('speaker').textContent='Your Call';$('speaker').className='speaker';
+  const dl=$('dialogue'),box=$('choices');
+  dl.className='dialogue';box.replaceChildren();
+  for(const [key,label,txt,e] of f.choices){
+    const btn=document.createElement('button');btn.type='button';btn.className='choice-btn';btn.textContent=label;
+    btn.onclick=()=>{
+      if(busy||!btn.isConnected||s.q[s.qi]!==it)return;
+      if(typing){finishTyping();return;}
+      busy=true;
+      s.f['favour_'+it.key]=key;
+      meetStoryPerson(null,f.who);
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
+      const result=R({speaker:f.who,head:it.key==='tape'?'Back at the shed':it.key==='collect'?'What the favour was worth':'The flyer',txt,e,ctx:it.ctx});
+      s.q.splice(s.qi,1,result);busy=false;renderQ();
+    };box.append(btn);
+  }
+  typeText(dl,f.ask);
 }
 function renderComebackPractice(it) {
   hideRight();setLeft('d');setAccent(CAST.you.rim);
@@ -9503,6 +9564,8 @@ function validState(x){
         && Number.isInteger(i.shifts) && i.shifts >= 0 && i.shifts <= 4
         && typeof i.side === 'boolean' && typeof i.trial === 'boolean' && typeof i.didMonth === 'boolean')
       || (i.t === 'redgum-bell' && !x.circuit && x.f.redgumBellPressure === true && !!i.ctx)
+      || (i.t === 'favour-choice' && !x.circuit && !!i.ctx && Object.hasOwn(FAVOUR_BEATS,i.key) && !x.f['favour_'+i.key]
+        && (i.key==='tape' || i.key==='collect' && x.f.favour_tape==='take' || i.key==='share' && x.f.backedShane && x.f.fuelPromised))
       || (i.t === 'comeback-practice' && !x.circuit && x.f.comebackLesson==='note' && !!x.mo && !!i.ctx
         && Number.isInteger(i.w) && i.w>=0 && i.w<4 && x.mo.cal[i.w].gap==='comeback')
       || (i.t === 'corner-night' && !x.circuit && x.f.cornerNightStarted === true && !x.f.cornerNightChoice && !!x.mo && !!i.ctx
@@ -9770,6 +9833,8 @@ function personConnection(id,state) {
   if(id==='tnt'&&(f.paidFirstBlock||f.paidFullCourse)) return 'You’ve paid for a block of training with him.';
   if(id==='cobra'&&f.trainedWithCobra) return 'You trained at his open mat.';
   if(id==='nate'&&f.cornerNightChoice==='cue') return 'You gave him the cue he asked for from ringside. The trainer noticed.';
+  if(id==='rocco'&&f.favour_collect) return 'He brought up the tape he gave you when he wanted a better spot on the coast card.';
+  if(id==='shane'&&f.favour_share) return f.favour_share==='guarantee'?'He agreed to share your flyer once you guaranteed his spot and extra pay.':'He stopped offering to share your flyer once you told him it didn’t buy him a spot.';
   if(id==='av'&&f.warOwned) return 'You paid for your own camera and gave wrestlers their matches.';
   return {trusted:'Would work with you again.',burned:'Remembers you changing the finish.',bumped:'Remembers losing a slot.',overruled:'Remembers you taking over the match.'}[state.peers?.[name]] || '';
 }
