@@ -87,3 +87,16 @@ Rules that follow from that:
 - The more experienced babyface leads a rookie through the same match beats. Planning before doors and giving one clear call in the ring are different from doing the entire match for them. A rookie losing their place holds the current beat until the player resets or works around it.
 - A missed required booking should leave a real mark without deleting a career milestone. At Kestrel, the advertised trial is gone. A paid tune-up and recommendation, or a no-cash afternoon on standby crew, can get the player to a later trial and the full match tape.
 - Body condition measures readiness; it does not measure attractiveness or worth. A trainer can sell a useful session with a clear goal. A veteran can also sell reassurance or hint at bookings he cannot actually give. The player should be able to ask for specific feedback without buying the pitch.
+
+### Story Mode decision readability
+
+The week screen names the next accepted booking, shows cash due before travel
+(and any shortfall), and recalls prep already banked. Standby is not a match
+promise. Separate the immediate effect from the possible match-day payoff:
+preview actual costs and capped stat gains, distinguish the weights room from
+ring rehearsal, and warn when overtime uses next week's activity rather than
+the booked weekend. Preview and resolution should share their inputs. Keep big
+story choices' notes factual and spoiler-free: show what the player gives up,
+not the surprise in the resulting scene. Use Pause / Save as a reference for
+career stats, temporary match stats and the wrestling beats; Body measures
+physical condition, never attractiveness or the wrestler's perceived worth.

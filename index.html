@@ -645,6 +645,14 @@
     display: flex; align-items: center; gap: 12px; margin: 0 0 8px; padding: 8px 12px;
     background: #f6e6d4; color: #2a1612; border: 2px solid #2a1612; border-radius: 3px; box-shadow: 3px 3px 0 #0008;
   }
+  .week-brief {
+    padding: 7px 10px; margin: 0 0 8px; border-left: 3px solid #e2a852;
+    background: #281d23; color: #fff3e2; font-size: .87rem; line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .choice-preview { display: block; margin-top: 4px; color: inherit; font-size: .84em; font-weight: 400; text-transform: none; }
+  .week-brief strong, .week-brief span { display: block; }
+  .week-brief span { color: #f2d4b1; }
   .sheet-lesson[hidden] { display: none; }
   .sheet-lesson p { margin: 0; flex: 1; font-size: 14.5px; line-height: 1.4; }
   .sheet-lesson button { min-height: 36px; padding: 4px 12px; background: #2a140e; color: #fff6ea; border-color: #2a140e; }
@@ -2704,12 +2712,14 @@ const story = [
     { who:'narr', txt:"You don’t have a good answer yet. Some of the boys can spend all Thursday putting up posters. You’re rostered on at work. They call that a lack of commitment, then ask if you can print the next lot at work and bring them in." },
     { who:'you', choice:true, label:"Balancing it", prompt:"Work can give you extra shifts, but one overlaps the Kestrel trial. You can cover the bills now and give up that spot, or keep the booking and make room somewhere else. What do you protect?", options:[
       { t:"Take the extra shifts and give up the Kestrel trial date.", f:'missedKestrelShift', e:{mon:40, bod:-3},
+        preview:'$40 after bills · −3 Body · Give up the advertised trial.',
         lines:[
           { who:'you', mood:'s', txt:"I can’t make the trial Saturday. I’m telling you now so you can ring someone else. If you ever need cover, I’m still interested." },
           { who:'promo', nm:'Kestrel Booker', role:'Booking the youth hall', mood:'n', txt:"Thanks for the heads-up. I’ll fill it. I’m not holding the spot, but send me a message before the next card." }
         ],
         res:"The overtime leaves forty dollars after the bills. The updated card goes up without you. You still have the booker’s number, but you’ll have to earn another look." },
       { t:"Keep the gym and eat properly.", e:{mon:-30, bod:6},
+        preview:"$30 to look after yourself · Keep the Kestrel date.",
         res:"Real food. Proper sleep. Your shoulder stops clicking. You still miss a Saturday with them, and there’s thirty dollars less in the bank." },
       { t:"Only take shows close to home.", e:{rp:-2},
         res:"You turn down the four-hour drives. The fuel money stays home. So does your name. You make bedtime twice that month." }
@@ -2741,12 +2751,14 @@ const story = [
         : "The promoter wants the promo online by Wednesday. What do you say to get people in the door?", options:[
       { t:`Pay $${KESTREL_TUNEUP_COST} for the tune-up and the bus.`, f:'kestrelMakeupPractice',
         if:s=>s.f.missedKestrelShift && s.mon>=KESTREL_TUNEUP_COST, e:{mon:-KESTREL_TUNEUP_COST,rp:2},
+        preview:'Pay for coaching and a chance to earn a reference, not a guaranteed booking.',
         lines:[
           { who:'narr', ctx:{loc:'WAL',place:'Backyard · Paid tune-up',bg:'trainingYard'}, txt:"You work the first two exchanges with a regular while Crimson watches. You get lost once, come back to the wrist, and reach the finish together. Crimson sends the booker a short message: ‘He’ll listen out there.’" }
         ],
         resultCtx:{loc:'Kestrel Youth Hall',place:'A later Saturday · Make-up trial',bg:'kestrelHall'}, resultHead:'Another look',
         res:"The booker makes room for a short, unadvertised trial on the next card. You still have to show him you can work a match. At least this time the regular has seen you reset." },
       { t:"Help put up the ring and stay ready in case a space opens.", f:'kestrelMakeupCrew', if:s=>s.f.missedKestrelShift, e:{bod:-2,rp:1},
+        preview:'No travel or training fee here · Ring crew costs time and 2 Body.',
         lines:[
           { who:'narr', ctx:{loc:'Kestrel Youth Hall',place:'A later Saturday · Ring crew',bg:'loadIn'}, txt:"You spend the afternoon on boards and chairs. Nobody owes you a bout for that. Just before doors, the reserve calls in sick. The booker sees your boots by the trailer and asks if you can be ready in ten." }
         ],
@@ -2868,6 +2880,7 @@ const story = [
         ],
         res:"The veteran shrugs and goes to talk to somebody else. You sit the last round out and agree on one cue with the person you’re actually working. It’s the first useful answer you’ve had all afternoon." },
       { t:"Pay the veteran $35 to watch a private session.", f:'shedBoughtPitch', if:s=>s.mon>=35, e:{mon:-35},
+        preview:'$35 for the session · No named show, opponent or date.',
         lines:[
           { who:'narr', txt:"You hand it over. He sends another pair in first and takes you aside to run drills. When you slow down he tells you that’s why you need another session. When you ask about the booking, he says that isn’t his decision." }
         ],
@@ -4671,6 +4684,12 @@ function renderChoice(st){
     const option = document.createElement('button');
     option.className = 'choice-btn';
     option.textContent = short ? o.t + ' · need $' + cost + ', you have $' + s.mon : o.t;
+    if (!short && o.preview) {
+      const note = document.createElement('span');
+      note.className = 'choice-preview';
+      note.textContent = o.preview;
+      option.append(note);
+    }
     option.disabled = short;
     option.onclick = ev => {
       if (short || busy || !option.isConnected || ev.detail > 1) return;
@@ -5854,6 +5873,73 @@ const ROUTINE_LINES = {
   conditioning: 'It’s been three weeks without weights or hard drills. You start with one less Stamina.',
   rusty: 'You haven’t run the calls lately. You start with one less Trust. Walk through the match together to build it back.'
 };
+const STORY_SHIFT_PAY = [16, 24], STORY_REST_GAIN = [5, 7], STORY_OT_PAY = [8, 12];
+function storyRoutineChoice(k, w) {
+  const r = weekRoutine(s.recentWeeks, s.mo.cal, w);
+  const injured = s.bod < 48 || lingeringInjuries(s).length > 0;
+  if (k === 'work') return { worn:r.shifts > 0 || s.bod < 55, pay:STORY_SHIFT_PAY };
+  if (k === 'weights') {
+    const heavy = !injured && r.weights > 0 && !r.recovery;
+    return { injured, heavy, e:{mon:-10, bod:injured ? 0 : heavy ? -2 : 3} };
+  }
+  if (k === 'gym') return { injured, e:injured ? {mon:-10,bod:-1} : {mon:-10,bod:-2,rp:2} };
+  if (k === 'promo') return { e:{ca:2} };
+  return {};
+}
+function storyWeekPreview(k, w, next, carried) {
+  const a = storyRoutineChoice(k,w);
+  const capped = (n, stat) => boutLimit(s[stat] + n, 100) - s[stat];
+  const body = n => n ? (n > 0 ? '+' : '−') + Math.abs(n) + ' Body' : 'Body unchanged';
+  const timeline = s.mo.cal.map((c,i) => i === w ? {...c, gap:k, ringLight:k === 'gym' && a.injured} : c);
+  const load = next === w ? routineLoad(s.recentWeeks,timeline,w) : null;
+  const d = {
+    work:load?.spent === 'shifts' ? 'Stacked shifts can cost 1 starting Stamina this weekend.' : 'Cash after bills. The night goes to work, not rehearsing.',
+    gym:a.injured ? 'Walk through the calls without taking falls. Timing prep; no Rep gain.' :
+      carried.drilled ? 'The drill is already ready. More falls add wear; the regulars still notice.' : 'Rehearse exchanges. The regulars see you put in the work.',
+    weights:a.injured ? 'You can warm up, but you’re too banged up for a full set.' :
+      a.heavy ? 'Another heavy session before you’ve recovered.' : 'Conditioning, not match rehearsal.',
+    light:carried.timing ? 'Timing prep is already banked. Run the calls without adding wear.' :
+      'Rehearse the calls without taking falls. Helps starting Trust.',
+    rest:carried.rested ? 'You already banked the match rest bonus. This still helps your Body.' :
+      'Recover without spending cash. Rest prep helps starting Stamina.',
+    promo:carried.promo ? 'Another promo builds your following; the opening crowd boost doesn’t stack.' :
+      'Build your following and give your next room a reason to react.'
+  }[k];
+  if (k === 'work') return {d,hits:['+$'+a.pay[0]+'–$'+a.pay[1],body(capped(a.worn ? -2 : -1,'bod'))]};
+  if (k === 'rest') {
+    const [min,max] = STORY_REST_GAIN.map(n => capped(n,'bod'));
+    return {d,hits:[min === max ? body(min) : '+'+min+'–'+max+' Body']};
+  }
+  if (k === 'light') return {d,hits:['Timing prep']};
+  if (!a.e) return null;
+  const hits = [];
+  if (a.e.mon) hits.push('−$'+Math.abs(a.e.mon));
+  if (Object.hasOwn(a.e,'bod')) hits.push(body(capped(a.e.bod,'bod')));
+  if (a.e.rp) hits.push('+'+a.e.rp+' Rep');
+  if (k === 'promo') {
+    const gain = capped(a.e.ca,'ca');
+    hits.push(gain ? '+'+gain+' Crowd Appeal' : 'Crowd Appeal maxed');
+  }
+  return {d,hits};
+}
+function storyWeekBrief(offer, week, prep) {
+  const el = document.createElement('aside');
+  el.className = 'week-brief';
+  el.setAttribute('aria-label','Your next booking and match preparation');
+  const heading = document.createElement('strong'), text = document.createElement('span');
+  const banked = [prep.drilled && 'ring drill',prep.timing && 'timing',prep.rested && 'rest',prep.promo && 'promo'].filter(Boolean);
+  if (offer) {
+    const fare = dueFare(offer), short = fare-s.mon;
+    heading.textContent = WEEKW[week]+' weekend · '+offer.name+(offer.standby ? ' · Standby' : '');
+    text.textContent = (fare ? '$'+fare+' upfront · '+(short > 0 ? '$'+short+' short right now' : '$'+(s.mon-fare)+' left if you put it aside')
+      : 'No cash due for travel upfront') + '. ' + (banked.length ? 'Prep saved: '+banked.join(', ')+'.' : 'No match prep saved yet.');
+  } else {
+    heading.textContent = 'No booking left this month';
+    text.textContent = 'Use the time to recover, cover bills, keep training or give fans something to follow.';
+  }
+  el.append(heading,text);
+  return el;
+}
 function renderGap(it){
   const cell = s.mo.cal[it.w];
   if (cell.gap === 'ot') { s.q[s.qi] = L('narr', pick('eaten', T.eaten), null, { lm:'tired', w:it.w, ctx:weekCtx(it.w, 'Day Job', s.circuit ? 'street' : 'dayJob') }); return 'redo'; }
@@ -5866,7 +5952,8 @@ function renderGap(it){
   const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = 'How do you spend the weeknights?';
   const grid = document.createElement('div'); grid.className = 'acts'; grid.id = 'acts';
   const next = s.mo.cal.findIndex((week, w) => w >= it.w && week.show && !week.missed);
-  const standby = s.mo.offers.find(o => o.id === s.mo.cal[next]?.show)?.standby;
+  const nextOffer = s.mo.offers.find(o => o.id === s.mo.cal[next]?.show);
+  const standby = nextOffer?.standby;
   const carried = matchPrepFor(s.mo.cal, it.w);
   const details = next < 0
     ? { rest:'Recover before the next month.', promo:'Keep your name in circulation.' }
@@ -5880,13 +5967,8 @@ function renderGap(it){
     d:'$' + payBalance(creditor) + ' still owed.', hits:['+Money'] }] : [...ACTS];
   const routine = s.circuit ? null : weekRoutine(s.recentWeeks,s.mo.cal,it.w);
   if (routine && !s.f.mustWork) {
-    acts.splice(1, 1, {...ACTS[1], t:'Train in the ring'},
-      {k:'weights', t:'Lift at the gym',
-        d:routine.weights >= 1 && !routine.recovery ? 'Another heavy week. Your legs need recovery more than another set.' :
-          'Build conditioning. Doesn’t rehearse your match.',
-        hits:s.bod < 48 || lingeringInjuries(s).length ? ['−$10'] : routine.weights >= 1 && !routine.recovery ? ['−$10','−Body'] : ['−$10','+Body']});
-    if (routine.shifts) details.work = 'Covers the bills. Stacking shifts can leave you flat at the bell.';
-    if (routine.conditioned) details.weights = 'It’s been a while since you conditioned. Ease back into it.';
+    acts.splice(1, 1, {...ACTS[1], t:'Train in the ring'}, {k:'weights', t:'Lift at the gym'});
+    acts[3] = {...ACTS[2], t:'Rehearse timing'};
   }
   if (!s.f.mustWork && curStage() >= 4 && !s.circuit && !s.mo.cal.some(c => c.gap === 'lawn')) acts.push({ k:'lawn', t:'Mow the lawn',
     d:'No pay. Tara won’t start until it’s done.', hits:['No pay','+Rep','−Body'] });
@@ -5904,12 +5986,15 @@ function renderGap(it){
     b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span><em class="hits"></em>';
     b.querySelector('.ico').innerHTML = ACT_ICON[a.k] || ACT_ICON.work;
     b.querySelector('b').textContent = a.t;
-    b.querySelector('span').textContent = gymShort ? 'You don’t have the $10.' : (details[a.k] || a.d);
-    const hits = gymShort ? ['−$10'] : (a.hits || []);
+    const preview = routine ? storyWeekPreview(a.k,it.w,next,carried) : null;
+    b.querySelector('span').textContent = gymShort ? 'You don’t have the $10.' : (preview?.d || details[a.k] || a.d);
+    const hits = gymShort ? ['−$10'] : (preview?.hits || a.hits || []);
     b.querySelector('.hits').innerHTML = hits.map(h => '<i class="' + hitClass(h) + '">' + h + '</i>').join('');
     b.disabled = gymShort;
     b.onclick = () => { if (!gymShort) doGap(it, a.k, creditor); }; grid.appendChild(b); });
-  box.append(lab, grid);
+  box.append(lab);
+  if (!s.circuit) box.append(storyWeekBrief(nextOffer,next,carried));
+  box.append(grid);
   if (ask && !s.f.mustWork) {
     setRight(ask.who, home ? 'h' : 'd', ask.name, home ? 'Wants you there' : 'Wants it for nothing');
     sp.textContent = ask.name;
@@ -6067,10 +6152,9 @@ function genGap(k, w){
       L('wife', 'The kids ate. I did the voices. The little one says you can do them tomorrow. Don’t let that shed have another night for nothing.', 'h', { w, ctx:weekCtx(w, 'Home', 'home') })];
   }
   if (k === 'work' && !s.circuit) {
-    const amt = 4 * ri(4, 6);
-    const routine = weekRoutine(s.recentWeeks,s.mo.cal,w);
+    const {pay, worn} = storyRoutineChoice(k,w);
+    const amt = 4 * ri(pay[0]/4,pay[1]/4);
     const next = s.mo.cal.findIndex((c,i) => i >= w && c.show && !c.missed);
-    const worn = routine.shifts > 0 || s.bod < 55;
     const thought = worn
       ? 'You put your weight on the pallet jack for a second. The pay will clear. You’re less sure your legs will come back by Saturday.'
       : next < 0
@@ -6084,15 +6168,13 @@ function genGap(k, w){
     return beats;
   }
   if (k === 'weights') {
-    const r = weekRoutine(s.recentWeeks,s.mo.cal,w);
-    const hurt = s.bod < 48 || lingeringInjuries(s).length > 0;
-    const tooMuch = !hurt && r.weights > 0 && !r.recovery;
+    const {injured:hurt,heavy:tooMuch,e} = storyRoutineChoice(k,w);
     const place = hurt || tooMuch ? 'gymHurt' : 'gymStrong';
     return [R({kind:'weights',speaker:'Weights Gym',head:hurt ? 'Leave it on the rack' : tooMuch ? 'Heavy legs' : 'A clean set',
       txt:hurt ? 'You feel it on the warm-up. You put the weight back rather than taking that into the ring.'
         : tooMuch ? 'Last week’s work is still in your legs. The bar comes up, but slower. You cut the last set. A recovery week would do more for Saturday than another session.'
         : 'The last rep moves as cleanly as the first. You rack it there. You walk out steadier, not wrecked. Good for your gas tank; still no substitute for running the match with someone.',
-      e:{mon:-10,bod:hurt ? 0 : tooMuch ? -2 : 3},plate:place,mood:hurt ? 'hurt' : tooMuch ? 'tired' : 'd',
+      e,plate:place,mood:hurt ? 'hurt' : tooMuch ? 'tired' : 'd',
       w,ctx:weekCtx(w,'Weights Gym',place)})];
   }
   if (k === 'work') {
@@ -6110,7 +6192,7 @@ function genGap(k, w){
       return [R({kind:'gym',speaker:'Wrestling Training',head:hurt ? 'Sit out the falls' : 'Run it again',
         txt:hurt ? 'You watch the first pair and call the change from the apron. When it’s your turn, you mark the footwork but sit out the falls. You’re not earning points with the regulars tonight; you are keeping the timing.'
           : 'Your partner calls the cutoff under his breath. The first time you’re early. The second time you hear him and give him the rope. One of the regulars stops packing the gear to watch the run-through.' + familyNight('gym'),
-        e:hurt ? {mon:-10,bod:-1} : {mon:-10,bod:-2,rp:2},impact:hurt ? null : {[site]:2},
+        e:storyRoutineChoice(k,w).e,impact:hurt ? null : {[site]:2},
         w,ctx,mood:hurt ? 'hurt' : 'd'})];
     }
     const place = hurt ? 'gymHurt' : 'gymStrong';
@@ -6125,7 +6207,7 @@ function genGap(k, w){
   if (k === 'light') return [R({kind:'light', speaker:'Training', head:'Call it before you move',
     txt:'You run the calls and footwork and sit out the extra falls. When the regular comes in to see who’s still training, you’re already changing your shoes.' + familyNight('light'),
     w, ctx:s.circuit ? weekCtx(w,'Your Week','hall') : weekCtx(w,'Wrestling Training','trainingHall'), mood:'n'})];
-  const map = { rest:['Rest', 'Rested up', 'rest', { bod:ri(5, 7) }, 'n', 'home'], promo:['Promo', 'Filmed a promo', 'promo', { ca:2 }, 'h', 'home'] }[k];
+  const map = { rest:['Rest', 'Rested up', 'rest', { bod:ri(...STORY_REST_GAIN) }, 'n', 'home'], promo:['Promo', 'Filmed a promo', 'promo', storyRoutineChoice('promo',w).e, 'h', 'home'] }[k];
   return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + familyNight(k), e:map[3], mood:map[4], w, ctx:weekCtx(w, 'Your Week', map[5]) })];
 }
 function renderOT(it){
@@ -6134,7 +6216,7 @@ function renderOT(it){
   const dl = $('dialogue'); dl.className = 'dialogue';
   const box = $('choices'); box.innerHTML = '';
   const grid = document.createElement('div'); grid.className = 'acts'; grid.id = 'otActs';
-  [['stay', 'Stay back for overtime', 'Next week’s weeknights go to work too.'], ['home', 'Clock off and go home', 'Back on the normal roster next week.']].forEach(([k, t, d]) => {
+  [['stay', 'Stay back for overtime', s.circuit ? 'Next week’s weeknights go to work too.' : '+$'+STORY_OT_PAY[0]+'–$'+STORY_OT_PAY[1]+' after bills · −2 Body. Gives up next week’s training, rest or promo, not a booked weekend.'], ['home', 'Clock off and go home', 'Back on the normal roster next week.']].forEach(([k, t, d]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'act'; b.dataset.k = k;
     b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = t; b.querySelector('span').textContent = d;
     b.onclick = () => doOT(it, k); grid.appendChild(b); });
@@ -6147,7 +6229,7 @@ function doOT(it, k){
   busy = true; stopTyping();
   if (k === 'stay') {
     s.mo.cal[it.w + 1].gap = 'ot';
-    const amt = 4 * ri(2, 3);
+    const amt = 4 * ri(STORY_OT_PAY[0]/4,STORY_OT_PAY[1]/4);
     s.q.splice(s.qi, 1, R({ kind:'ot', speaker:'Overtime', head:'What’s left of the overtime', txt:pick('otT', T.otTxt) + (s.circuit ? '' : ' The cleaner clocks out before you do. You see next week’s ring session on your phone and take it off the calendar.') + ' The extra hours mostly cover themselves. $' + amt + ' is left.', e:{ mon:amt, bod:-2 }, amt, mood:'tired', w:it.w, ctx:it.ctx }));
   } else s.q.splice(s.qi, 1, L('you', pick('home', T.home), 'tired', { w:it.w,
     ctx:s.circuit ? it.ctx : weekCtx(it.w,'Home','home') }));
@@ -8560,13 +8642,42 @@ function openNotebook() {
     body.append(title, list);
   };
   const currentOffers = s.mo?.offers.filter(o => s.mo.picked.includes(o.id)) || [];
+  if (!s.circuit) {
+    const bout = s.q?.[s.qi]?.b || s.q?.[s.qi]?.bout?.b;
+    addList('What your stats do', [
+      ['Cash ' + fmt('mon',s.mon), STAT_NOTE.mon[1]],
+      ['Body ' + s.bod, 'Physical condition, not appearance or wrestling skill. ' + STAT_NOTE.bod[1]],
+      ['Rep ' + s.rp, STAT_NOTE.rp[1]],
+      ['Crowd Appeal ' + s.ca, STAT_NOTE.ca[1]],
+      ...(s.owSeen ? [['Locker-room pull ' + s.ow, STAT_NOTE.ow[1]]] : []),
+      ...(bout ? [['Stamina', 'Energy for this match. A good Body score doesn’t erase tired legs.'],
+        ['Trust', 'How willing your partner is to work with you in this match. Not the same as career Rep.'],
+        ['Crowd Heat', 'The reaction in this room right now, not your long-term following.']] : [])
+    ]);
+    if (s.f.missedKestrelShift && curStage() <= 3) addList('Kestrel trial', [
+      ['Original date:', 'You gave it up for the shift. That slot was filled.'],
+      s.f.hallMatchOnTape ? ['What came of it:', 'You have a full public match to show the next booker.']
+        : s.f.kestrelMakeupPractice ? ['Way back:', 'Crimson vouched for your timing. Work the short trial on the later card.']
+        : s.f.kestrelMakeupCrew ? ['Way back:', 'You helped on ring crew and the reserve slot opened. Work the later trial.']
+        : ['Way back:', 'Ask about the next card. If you can’t afford a tune-up, offer to help with the ring and bring your gear.']
+    ]);
+    if (bout && !bout.drill && bout.format !== 'rumble') addList('The six planned beats', [
+      ['Shine:', 'The babyface gives the room a reason to get behind them.'],
+      ['Heat:', 'The heel takes control. Give the crowd time to want it back.'],
+      ['Hope:', 'A brief fight back. It isn’t the full comeback yet.'],
+      ['Cut-off:', 'The heel shuts that brief rally down.'],
+      ['Comeback:', 'The babyface gets a sustained rally. Listen for when the room wants it.'],
+      ['Finish:', 'Bring it home on the agreed result. A convincing near fall isn’t the finish.']
+    ]);
+  }
   addList('Standing', [
     ...(s.ringName && s.ringName !== s.name ? [['Ring name', s.ringName]] : []),
-    ['Rep ' + s.rp, 'Your standing with wrestlers and bookers. Keeping the agreed finish helps earn their trust.'],
-    ['Crowd Appeal ' + s.ca, 'Fan interest from matches and promos. A following can bring more offers, even when the room is cold towards you.']
+    ...(s.circuit ? [['Rep ' + s.rp, 'Your standing with wrestlers and bookers. Keeping the agreed finish helps earn their trust.'],
+      ['Crowd Appeal ' + s.ca, 'Fan interest from matches and promos. A following can bring more offers, even when the room is cold towards you.']] : [])
   ]);
   addList('This month', currentOffers.map(o => [WEEKW[o.w] + ' weekend', o.name
-    + (s.mo.cal[o.w].missed ? ' · Pulled out' : ' · ' + fmt('mon', offerFare(o)) + ' upfront')]));
+    + (s.mo.cal[o.w].missed ? ' · Pulled out' : s.circuit ? ' · ' + fmt('mon', offerFare(o)) + ' upfront'
+      : dueFare(o) ? ' · ' + fmt('mon', dueFare(o)) + ' upfront' : ' · No travel cash due upfront')]));
   const lastDeals = Object.keys(s.owed).filter(v => payBalance(v) > 0);
   addList('Unpaid envelopes', lastDeals.map(v => [creditorLabel(v), fmt('mon', payBalance(v)) + ' still owed']));
   const followUps = s.backstage.pending.map(deal => [creditorLabel(deal.v), BACKSTAGE_ARCS[deal.arc].offer.title + ' · Awaiting a reply']);
