@@ -6,6 +6,8 @@
 **Preview:** https://htmlpreview.github.io/?https://github.com/nsw27/IndieHeat/blob/main/index.html  
 **Match mockup:** https://htmlpreview.github.io/?https://github.com/nsw27/IndieHeat/blob/main/match.html
 
+**Before any visual or layout work, read [DESIGN.md](DESIGN.md).** New visual rules go in `ui.css`, built from its tokens. After adding portrait art, run `python3 tools/frame_portraits.py`.
+
 This document captures the full vision, story beats, systems, art status, and open work for the indie wrestling career visual novel *Indie Heat*. It is written so a new agent can continue without re-deriving the design.
 
 ---
@@ -32,7 +34,7 @@ Tone: grounded, cynical, specific, and funny in a dry way. Real experiences from
 - Layout must fit on one normal laptop screen without scrolling to reach choices.
 - Story progression UI must not name future promotions or paths. Use vague chapter titles and “???” for future timeline steps. Own-show interest bar appears only once it first moves.
 - Typing text effect. Click to skip. Result/payoff screen after every meaningful choice so the choice has weight.
-- Visual flair: glowing/flashing/shaking bars, pulsing hover on buttons, film grain / haze / light beams on scenes, floating +/− numbers on stat changes.
+- Visual flair: glowing/flashing/shaking bars, pulsing hover on buttons, film grain / haze / light beams on scenes, floating +/− numbers on stat changes. These are in place; do not add more effects to fix a layout. See DESIGN.md.
 
 ---
 

@@ -1,0 +1,191 @@
+/* =====================================================================
+   Indie Heat — visual system and composition layer
+   ---------------------------------------------------------------------
+   This file loads after the inline <style> in index.html, so its rules win.
+   It holds the design tokens and the screen composition rules.
+   Read DESIGN.md before changing layout. New visual rules go here, built
+   from the tokens below, instead of another override at the bottom of
+   index.html.
+   ===================================================================== */
+
+:root {
+  /* Spacing: 4px base. Use these, never one-off pixel gaps. */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
+
+  /* Type scale */
+  --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 19px; --fs-xl: 24px; --fs-2xl: 32px;
+  --fs-display: clamp(44px, 6.4vw, 86px);
+  --ff-display: 'Barlow Condensed', Impact, 'Arial Narrow', sans-serif;
+  --ff-body: 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', sans-serif;
+
+  /* Colour: one ground, one edge, one accent. */
+  --c-ground: #120c0e;          /* panels */
+  --c-ground-2: #1e1416;        /* raised panels */
+  --c-scrim: rgba(12, 8, 10, .86);
+  --c-edge: #e7b088;            /* poster border, the house frame colour */
+  --c-edge-soft: rgba(231, 176, 136, .45);
+  --c-accent: #ff8659;          /* logo orange: primary action, current state */
+  --c-accent-ink: #2a140e;      /* text on accent fills */
+  --c-hot: #ff4a3a;             /* danger, damage, live */
+  --c-ink: #fff6ea;             /* main text */
+  --c-ink-2: #ecdccd;           /* secondary text */
+  --c-ink-3: #b8a69a;           /* labels, hints */
+
+  /* Shape */
+  --r-sm: 3px; --r-md: 6px;
+  --bw: 2px;                    /* standard border width */
+  --shadow-hard: 4px 4px 0 #000;
+  --shadow-soft: 0 18px 40px rgba(0, 0, 0, .55);
+
+  /* Portrait framing (see frameArt in index.html and DESIGN.md) */
+  --frame-zoom: 1.65;           /* figure height shown = card height x zoom: 1.65 is a waist-up medium shot */
+}
+
+/* ---------------------------------------------------------------------
+   1. Portrait framing
+   Cut-out portraits carry a measured box (portrait-frames.js). Every
+   framed figure is scaled by its own height and pinned by the top of
+   its head, so faces sit at the same size and eye line in every card.
+   --------------------------------------------------------------------- */
+.psvg { container-type: size; }
+.vn:not(.in-bout) .psvg img.framed,
+.vn:not(.in-bout):not(.booking-board):not([data-desk]) .psvg img.framed {
+  position: absolute; display: block; max-width: none;
+  height: auto; object-fit: fill; object-position: 0 0;
+  width: calc(var(--frame-zoom) * 100cqh / (var(--ar) * var(--fh)));
+  left: 50%;
+  top: var(--pad);
+  transform: translate(calc(var(--cx) * -100%), calc(var(--fy) * -100%));
+}
+.vn:not(.in-bout) .flip .psvg img.framed,
+.vn:not(.in-bout):not(.booking-board):not([data-desk]) .flip .psvg img.framed {
+  transform: translate(calc((1 - var(--cx)) * -100%), calc(var(--fy) * -100%)) scaleX(-1);
+}
+/* Desk and booking cards are short and wide: show more of the figure. */
+.vn:where([data-desk], .booking-board) .psvg img.framed { --frame-zoom: 1.25; }
+
+/* ---------------------------------------------------------------------
+   2. Title screen
+   The copy owns the left 46%, the hero owns the right. The copy never
+   runs over the art: it is narrower and sits on a stronger scrim.
+   --------------------------------------------------------------------- */
+@media (min-width: 881px) {
+  .poster::after {
+    background: linear-gradient(90deg, #181218 0%, #181218f2 34%, #18121899 48%, transparent 62%);
+  }
+  .poster-copy { max-width: min(560px, 46%); padding: clamp(32px, 5vw, 72px); }
+  .poster-art { right: -4%; }
+  .poster .disclaimer { max-width: 440px; }
+  .poster .titlebtns { gap: var(--sp-3); }
+}
+
+/* ---------------------------------------------------------------------
+   3. Name and Circuit cards sit in the middle of the screen
+   --------------------------------------------------------------------- */
+#name.active, #circuitMenu.active { display: flex; align-items: center; justify-content: center; height: 100%; }
+#name .namecard, #circuitMenu .namecard {
+  background: linear-gradient(160deg, #2a1c1ef2, #140e10f5 70%);
+  border: var(--bw) solid var(--c-edge); border-top-width: 6px; border-radius: var(--r-sm);
+  box-shadow: var(--shadow-hard), var(--shadow-soft);
+}
+
+/* ---------------------------------------------------------------------
+   4. Chapter card: a lower-third title, not a box over the painting's subject
+   --------------------------------------------------------------------- */
+@media (min-width: 881px) {
+  #chapter.active { align-items: flex-end; justify-content: flex-start; padding: 0 0 clamp(24px, 7vh, 72px) clamp(8px, 2vw, 32px); }
+  #chapter .chapter {
+    margin: 0; max-width: 560px; text-align: left;
+    padding: var(--sp-6) var(--sp-6) var(--sp-5);
+    border: 0; border-left: 6px solid var(--c-accent); border-radius: var(--r-sm);
+    background: linear-gradient(100deg, var(--c-scrim) 0%, rgba(12, 8, 10, .74) 72%, rgba(12, 8, 10, .4) 100%);
+    box-shadow: var(--shadow-soft);
+    backdrop-filter: blur(3px);
+  }
+  #chapter.active .chapter::before { display: none; }
+  #chapter .chapter .ct { font-size: var(--fs-display); line-height: .95; margin: var(--sp-2) 0 var(--sp-3); }
+  #chapter .chapter .cs { margin: 0 0 var(--sp-4); max-width: 46ch; }
+  #chapter .chapter .goal { margin: 0 0 var(--sp-5); }
+  #chapter .chapter br { display: none; }
+  #chapter .chapter #chBtn { display: block; }
+}
+
+/* ---------------------------------------------------------------------
+   5. Scene composition (story scenes, desktop)
+   The painting is the stage. The dialogue box sits at the bottom and is
+   as tall as its text, so the scene shows above it. The location title
+   rides on the dialogue box as its caption.
+   --------------------------------------------------------------------- */
+@media (min-width: 881px) {
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .main { justify-content: flex-end; }
+
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .scenecard,
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .scenecard.has-view {
+    align-self: flex-start; max-width: 100%;
+    margin: 0 0 var(--sp-2); padding: var(--sp-2) var(--sp-5) var(--sp-2) var(--sp-4);
+    align-items: center; gap: var(--sp-4);
+    background: linear-gradient(90deg, var(--c-scrim) 0%, rgba(12, 8, 10, .78) 70%, rgba(12, 8, 10, 0) 100%);
+    border-left: 4px solid var(--scene-edge, var(--c-edge));
+    border-radius: var(--r-sm);
+  }
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .loc-logo { width: 44px; height: 44px; border-radius: var(--r-sm); align-self: center; }
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .loc { font-size: var(--fs-xl); letter-spacing: .06em; color: var(--c-ink); text-shadow: none; }
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .scenecard.has-view .place,
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .place {
+    font-family: var(--ff-body); font-size: var(--fs-sm); font-style: normal; font-weight: 600;
+    letter-spacing: .02em; text-transform: none; color: var(--scene-ink, var(--c-ink-2)); text-shadow: none;
+  }
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .beat {
+    max-width: none; padding-left: var(--sp-4); border-left: 1px solid var(--c-edge-soft);
+    color: var(--c-ink-3); font-size: var(--fs-xs); letter-spacing: .08em; text-shadow: none;
+  }
+
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .dbox {
+    flex: 0 1 auto;
+    min-height: 0; max-height: 46vh;
+    padding: var(--sp-4) var(--sp-5) var(--sp-4);
+    background: linear-gradient(180deg, rgba(22, 15, 17, .93), rgba(12, 8, 10, .95));
+    border: var(--bw) solid var(--scene-edge, var(--c-edge)); border-radius: var(--r-sm);
+    box-shadow: var(--shadow-hard), var(--shadow-soft);
+  }
+  /* Room for about four lines, so the box does not jump as text types in. */
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .dialogue {
+    flex: 0 1 auto; min-height: 5.9em; max-width: 68ch; font-size: 20px; line-height: 1.45;
+  }
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .dialogue.narr { font-size: 20px; }
+
+  /* Portraits fill their column; the cards line up with the dialogue box. */
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .portrait-card {
+    border: var(--bw) solid var(--c-edge-soft); border-radius: var(--r-sm);
+    box-shadow: var(--shadow-hard), 0 0 30px var(--rimGlow, rgba(255, 40, 40, .3));
+  }
+  .vn:not(.in-bout):not([data-desk]):not(.booking-board) .pr-slot.open .portrait-card { border-color: var(--c-edge); }
+}
+
+/* ---------------------------------------------------------------------
+   6. Choices
+   Choices are equal. Colour must not hint that one option is better, so
+   every choice uses the same frame. Position-based colours are removed.
+   --------------------------------------------------------------------- */
+.vn:not(.in-bout):not([data-desk]):not(.booking-board) .choices .choice-btn,
+.vn:not(.in-bout):not([data-desk]):not(.booking-board) .choices .choice-btn:nth-of-type(n) { --ink: var(--c-accent); }
+.vn:not(.in-bout):not([data-desk]):not(.booking-board) .choice-btn {
+  background: linear-gradient(165deg, #2c1c1c, #160e10);
+  border: var(--bw) solid var(--c-edge-soft); border-left: 6px solid var(--ink);
+  border-radius: var(--r-sm); box-shadow: var(--shadow-hard);
+  min-height: 52px; font-size: var(--fs-md); color: var(--c-ink);
+}
+.vn:not(.in-bout):not([data-desk]):not(.booking-board) .choice-btn:is(:hover, :focus-visible) {
+  background: var(--ink); color: var(--c-accent-ink); border-color: var(--c-ink);
+}
+.vn[data-desk] .choices .choice-btn:nth-of-type(n) { --ink: var(--desk-rim, var(--c-accent)); }
+.vn:not(.in-bout) .choices { gap: var(--sp-2); }
+
+/* ---------------------------------------------------------------------
+   7. HUD: one line, quieter, so the scene reads first
+   --------------------------------------------------------------------- */
+@media (min-width: 881px) {
+  #play.active .hud { padding: var(--sp-2) var(--sp-4); gap: var(--sp-4); border-width: var(--bw); }
+  #play.active .hud .who .g { font-size: 20px; text-shadow: none; }
+  #play.active .hud .chapbar { margin-top: var(--sp-1); height: 6px; }
+}

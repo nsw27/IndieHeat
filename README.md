@@ -30,4 +30,4 @@ The Windows build writes the portable executable to `dist/windows/IndieHeat-Wind
 
 ## Portraits
 
-`PLAYER_ART` and `CAST_ART` in `index.html` map contexts and moods to PNGs under `assets/`. Characters awaiting supplied art use the existing drawn portraits.
+`PLAYER_ART` and `CAST_ART` in `index.html` map contexts and moods to PNGs under `assets/`. Characters awaiting supplied art use the existing drawn portraits. After adding or changing portrait art, run `python3 tools/frame_portraits.py` so the game can frame the new figure. Visual rules are in `DESIGN.md` and `ui.css`.

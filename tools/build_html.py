@@ -37,8 +37,13 @@ def build(output):
     if "</script" in licenses.lower():
         raise ValueError("Cannot inline font licenses in index.html")
     html = html.replace("</head>", '<script type="text/plain" id="font-licenses">\n' + licenses + "\n</script>\n</head>", 1)
+    link = '<link rel="stylesheet" href="ui.css">'
+    stylesheet = (ROOT / "ui.css").read_text(encoding="utf-8")
+    if html.count(link) != 1 or "</style" in stylesheet.lower():
+        raise ValueError("Cannot inline ui.css in index.html")
+    html = html.replace(link, "<style>\n" + stylesheet + "\n</style>", 1)
     portraits = json.dumps(portrait_data(), ensure_ascii=False).replace("<", r"\u003c")
-    for filename in ("bout.js", "backstage.js"):
+    for filename in ("portrait-frames.js", "bout.js", "backstage.js"):
         script = (ROOT / filename).read_text(encoding="utf-8")
         match = re.search(rf'<script src="{re.escape(filename)}(?:\?[^"]*)?"></script>', html)
         if not match or html.count(match.group(0)) != 1 or "</script" in script.lower():
