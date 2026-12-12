@@ -1,0 +1,74 @@
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
+  try {
+    for (const viewport of [{width:1366,height:768},{width:390,height:844}]) {
+      const page=await browser.newPage({viewport,reducedMotion:'reduce'});
+      page.on('pageerror',e=>console.error(e));
+      await page.goto(process.env.GAME_URL || 'http://127.0.0.1:8931/?fast=1');
+      const seed=async(mon,bod)=>page.evaluate(({mon,bod})=>{
+        s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,mon,bod});
+        s.scene=story.findIndex(sc=>sc.loc==='Art & Comic Expo'); s.step=3; s.stageSeen=story[s.scene].stage;
+        buildTimeline();updateBars();show();
+      },{mon,bod});
+      const choose=regex=>page.getByRole('button',{name:regex});
+      const next=async()=>choose(/^Continue$/).click();
+      const view=()=>page.evaluate(()=>[s.mon,s.bod,s.q?.[s.qi]?.b?.wind??null]);
+      const resume=async()=>{ await page.reload(); await next(); };
+      await seed(40,19);
+      assert.ok(await choose(/Pay for parking/).isDisabled());
+      assert.match(await choose(/Take overtime/).innerText(), /1 extra shift.*Earn \$20.*−3 Body/);
+      await choose(/Take overtime/).click();
+      assert.equal(await page.locator('body').getAttribute('data-scene'),'dayJob');
+      await resume();
+      assert.deepEqual(await view(),[40,19,null]);
+      await next();
+      assert.equal(await page.locator('body').getAttribute('data-scene'),'road');
+      await next();
+      assert.deepEqual(await view(),[10,16,null]);
+      await resume();
+      assert.deepEqual(await view(),[10,16,null]); // don't pay overtime or parking twice
+      await next();
+      assert.deepEqual(await view(),[10,16,2]);
+      assert.match(await page.locator('#prepStatus').innerText(),/Tired from shifts/);
+      await resume();
+      assert.deepEqual(await view(),[10,16,2]);
+      const carry=await page.evaluate(()=>{
+        const it=s.q[s.qi];it.b.wear=2;
+        s.q=finishBout(it,{won:false,rep:3});s.qi=0;renderQ();
+        const after=s.bod;
+        closeMonth();openMonth();
+        return {after,carry:s.bod,callback:attendedExpo(s),base:storyBaseStamina(s.bod)};
+      });
+      assert.deepEqual(carry,{after:12,carry:12,callback:true,base:3});
+      await seed(65,48);
+      assert.equal(await choose(/Take overtime/).count(),0);
+      await choose(/^Pay for parking/).click();await next();await next();
+      assert.deepEqual(await view(),[15,48,5]);
+      await seed(0,28);
+      assert.match(await choose(/Take overtime/).innerText(),/3 extra shifts.*Earn \$60.*−9 Body/);
+      await choose(/Take overtime/).click();await next();await next();await next();
+      assert.deepEqual(await view(),[10,19,2]);
+      await seed(40,19);
+      await choose(/Skip this date/).click();
+      assert.deepEqual(await view(),[40,22,null]);
+      assert.equal(await page.evaluate(()=>attendedExpo(s)),false);
+      const amounts=await page.evaluate(()=>{
+        s=freshState();s.bod=24;openMonth();
+        const a=storyRoutineChoice('weights',0);
+        applyEffects(a.e);
+        const bodyAfterWeights=s.bod, stamina=storyBaseStamina(s.bod);
+        const ring=storyRoutineChoice('gym',0);
+        s.injuries.back=10;
+        const damaged=storyRoutineChoice('weights',0);
+        const worked=genGap('work',0)[0].e;
+        return [a.light,a.e,bodyAfterWeights,stamina,ring.e,damaged.e,worked.bod,worked.mon];
+      });
+      assert.deepEqual(amounts.slice(0,-1),[true,{mon:-10,bod:1},25,4,{mon:-10,bod:-1},{mon:-10,bod:0},-2]);
+      assert.ok(amounts.at(-1)>=32);
+      console.log(viewport.width+'px: direct, overtime, broke and skip routes; mid-route resume, ledger, retained Body and distinct week activities pass.');
+      await page.close();
+    }
+  } finally { await browser.close(); }
+})().catch(e=>{console.error(e);process.exitCode=1;});

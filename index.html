@@ -2472,7 +2472,7 @@ const MOOD_NOTE = {
 };
 const STAT_NOTE = {
   mon: ['Money', 'Cash on hand. Training, fuel and rent come out of this.'],
-  bod: ['Body', `How beaten up you are. At ${MATCH_STAT_THRESHOLDS.body} or more, a healthy wrestler can spring into a running comeback if they still have the stamina. Injuries can rule it out.`],
+  bod: ['Body', `Physical condition carries from week to week and sets your starting Stamina. Rest and sensible conditioning help; overtime and hard falls take a toll. At ${MATCH_STAT_THRESHOLDS.body} or more, a healthy wrestler can spring into a running comeback if they still have the stamina. Injuries can rule it out.`],
   rp: ['Rep', `What wrestlers and bookers think of you. At ${MATCH_STAT_THRESHOLDS.rep} or more, a partner who still trusts you can give you a clearer cue or restore an interrupted comeback.`],
   ca: ['Crowd Appeal', `Who comes to see you. At ${MATCH_STAT_THRESHOLDS.crowd} or more, you can call on regulars in eligible openers. Crowd Heat is what this room is doing right now.`],
   ow: ['Locker-room pull', 'How much say you have once you are in the promotion.']
@@ -2596,6 +2596,12 @@ const TRAINING_CALL = { loc:'The Training Call', place:'Home · Wednesday evenin
 const KESTREL_TUNEUP_COST = 38; // $30 short session, $8 return bus fare.
 const KITCHEN_TABLE = { loc:'The Kitchen Table', place:'Home · After the show', bg:'onCall' };
 var COURSE_FEE = 1500, BLOCK_FEE = 400, TRIAL_FEE = 60, WEEK_PETROL = 24, SHIFT_WEEK_PAY = 35, SIDE_JOB_PAY = 60, MONTH_PAY = 140;
+const EXPO_PARKING = 50, EXPO_OT_NET = 20, EXPO_OT_BODY = 3;
+function expoOvertime(state) {
+  const shifts = Math.ceil(Math.max(0,EXPO_PARKING-state.mon)/EXPO_OT_NET);
+  return {shifts, earned:shifts*EXPO_OT_NET, body:Math.min(state.bod,shifts*EXPO_OT_BODY)};
+}
+function attendedExpo(state) { return !!(state.f.supa || state.f.expoOvertime); }
 const story = [
   /* ---------------- 1. THE FLIER ---------------- */
   { stage:0, loc:'Wattleford', place:'The western suburbs · Thursday lunch break', bg:'lunchPoster', steps:[
@@ -2992,17 +2998,35 @@ const story = [
     { who:'wife', mood:'d', txt:"He saw you get up fine in the video. Then he saw how long it took you to get out of the car today. I think that’s the part he can’t square." },
     { who:'you', mood:'s', txt:"I wanted him to see that the crowd cared whether I got back up. He just wanted me to stop landing on my back. I don’t know what to say to that." }
   ]},
-  { stage:3, loc:'Art & Comic Expo', intro:['tntInter'], place:'Larkhaven · Convention centre', bg:'show', steps:[
-    { who:'narr', txt:"Crimson Star calls. Art & Comic Expo in Larkhaven. He’s running the ring. It’s interstate. This is how it goes once you’re not in his yard every Sunday. He still wants you on the date. He still wants the ropes in the boot." },
-    { who:'tnt', mood:'h', txt:"Crowd’s huge. Most of them have never seen wrestling live. Could be the best thing you do all year." },
-    { who:'tnt', mood:'n', txt:"Two hours each way. The convention car park’s fifty dollars. If I get anything for the wrestlers it’ll be a fifty, but leave room in the boot for the rope bags either way." },
-    { who:'you', choice:true, label:"Art & Comic Expo", prompt:"Four hours on the road, fifty for parking, and a chance at fifty back. Do you go?", options:[
-      { t:"Pay for parking and work the convention.", e:{mon:-50, rp:7}, f:'supa',
-        res:"They need you on the floor before the public comes in. You carry the rope bags and set up between the stalls. By the time they call you over, there are more people in the aisle than you’ve ever worked in front of." },
-      { t:"Pass. Get more ring time first.", e:{rp:-1, bod:3},
-        res:"Someone else gets the spot. You see the photos online. It looks incredible. You do another Sunday at WAL and tell yourself the timing was wrong." }
+  { stage:3, loc:'Art & Comic Expo', intro:['tntInter'], place:'Before the trip · At home', bg:'home', steps:[
+    { who:'narr', txt:"Crimson Star rings from the convention centre in Larkhaven. He’s running the wrestling ring between the stalls. If you come, you’ll help get it up, then wrestle in front of people who didn’t buy a ticket for wrestling." },
+    { who:'tnt', mood:'h', txt:"Some of them have never watched a match. You’ve got to make them put their shopping down and stay. That’s a different job from wrestling in front of regulars." },
+    { who:'tnt', mood:'n', txt:"Two hours each way. Parking’s $50 upfront. I might have $50 for you at the end, but don’t count on it to get here. Leave room in the boot for the rope bags." },
+    { who:'you', choice:true, label:"Art & Comic Expo", prompt:s=>{
+      const short=EXPO_PARKING-s.mon;
+      return short>0
+        ? 'You have $'+s.mon+'. You’re $'+short+' short for parking. There’s overtime available before the trip, on the nights you’d normally train or rest.'
+        : 'You can cover the $50 parking now. It’s four hours on the road and the pay isn’t guaranteed. Is the chance to work a new crowd worth it?';
+    }, options:[
+      { t:"Pay for parking and work the convention.", e:{mon:-EXPO_PARKING, rp:7}, f:'supa',
+        preview:'Pay $50 upfront. No extra shifts; bring the Body you have now.',
+        lines:[{ who:'narr', ctx:{loc:'The drive to Larkhaven',place:'Convention morning · On the road',bg:'road'}, txt:"The rope bags are in the boot before sun-up. You put the parking money aside so you don’t have to touch the rest on the drive." }],
+        resultCtx:{loc:'Art & Comic Expo',place:'Larkhaven · Before the doors open',bg:'convention'}, resultHead:'Your spot at the convention',
+        res:"You pay for parking and help set the ring up between the stalls. By the time Crimson calls you over, people are already leaning over the rail to ask when it starts." },
+      { t:"Take overtime to cover parking, then wrestle.", if:s=>s.mon<EXPO_PARKING, f:'expoOvertime',
+        preview:s=>{const a=expoOvertime(s);return (a.shifts===1?'1 extra shift':a.shifts+' extra shifts')+' · Earn $'+a.earned+' · Pay $50 parking · '+(a.body?'−'+a.body+' Body':'Body already at 0')+' · Start the match tired.';},
+        e:s=>{const a=expoOvertime(s);return {mon:a.earned-EXPO_PARKING,bod:-a.body,rp:7};},
+        lines:[
+          { who:'narr', ctx:{loc:'Day Job',place:'Before the convention · Overtime',bg:'dayJob'}, txt:"At knock-off, the others walk past the time clock and you stay. By the time you get home, the gym bag’s still where you left it. You count your hours against the parking fee, then try to get to sleep before the drive." },
+          { who:'narr', ctx:{loc:'The drive to Larkhaven',place:'Convention morning · On the road',bg:'road'}, txt:"You’ve got enough to park. Getting out of the car after two hours tells you what the money cost. You take a minute to straighten up before you reach for the rope bags." }
+        ],
+        resultCtx:{loc:'Art & Comic Expo',place:'Larkhaven · Before the doors open',bg:'convention'}, resultHead:'Overtime paid for the trip',
+        res:s=>{const a=expoOvertime(s);return 'The extra '+(a.shifts===1?'shift leaves':'shifts leave')+' $'+a.earned+' after costs. Parking takes $50. You have $'+(s.mon+a.earned-EXPO_PARKING)+' left. Crimson asks how your legs feel. You tell him you’ll keep the match simple. He says that’s fine; the people coming past the stalls only need a reason to stop.';} },
+      { t:"Skip this date and give your body a break.", e:{rp:-1, bod:3},
+        preview:'Keep your cash and recover up to 3 Body. Someone else gets the convention match.',
+        res:"Crimson fills your spot. You see the photos on Sunday and wish you’d been there, but the money is still in your account and you can move a little easier. The next chance won’t have to start with a parking bill." }
     ]},
-    { if:s=>s.f.supa, who:'narr', bout:'expo' },
+    { if:s=>attendedExpo(s), who:'narr', bout:'expo' },
     { who:'narr', month:true },
     { if:s=>s.f.expoHeldCrowd, who:'tnt', mood:'n', txt:"I keep thinking about the convention. Something else starts up two aisles over and the kids stay to count the fall. Remember what they could see from where they stood." }
   ]},
@@ -3288,9 +3312,9 @@ const story = [
   ]},
   { stage:5, loc:'Front of the Poster', place:'Redgum · Back in Gannet Creek', bg:'shed', steps:[
     { who:'narr', txt:s=>"You’ve been working out and getting known on Marlowe’s shows. " +
-      (s.f.supa ? "The Art & Comic Expo date with Crimson Star helped too. " : "") +
+      (attendedExpo(s) ? "The Art & Comic Expo date with Crimson Star helped too. " : "") +
       "People are starting to recognise the name." },
-    { if:s=>s.f.supa, who:'narr', txt:"A kid at the servo asks if you’re the one from Art & Comic Expo. You say yes like it happens all the time.",
+    { if:s=>attendedExpo(s), who:'narr', txt:"A kid at the servo asks if you’re the one from Art & Comic Expo. You say yes like it happens all the time.",
       byFlag:{expoHeldCrowd:"At the servo a kid in a costume points at you and starts counting to three. That’s the part he remembers from the convention. His dad still has your photo on his phone."} },
     { who:'narr', sceneBeat:'redgumPoster', txt:"You stop outside the shed. Your name is the biggest thing on the new poster. You look for a match time, but there isn’t a running order yet.\n\nYou’ve spent months asking people to put your face on a card. Now you have to remind yourself that being the face on the wall isn’t the same as being booked in the ring." },
     { who:'you', choice:true, label:"How do you take the poster spot?", prompt:"Your face is on the new poster, but there’s no running order yet. The regulars aren’t offering you more ring time. How do you use the attention you do have?", options:[
@@ -4934,6 +4958,10 @@ function show(){
       Object.assign(match.b, { production:expo ? 'walkup' : 'camera', ring:expo ? 'cold' : 'tight',
         storySpot:expo ? 'expo' : 'veteran', trust:expo || s.f.pushed ? 3 : 2, rehearsed:!expo && !!s.f.pushed,
         agreedAdjustment:!expo && !!s.f.veteranAdjust });
+      if (expo && s.f.expoOvertime) {
+        match.b.wind = Math.max(1,match.b.wind-1);
+        match.b.weekFatigue = 'shifts';
+      }
       s.q = expo ? [match] : [framehouseExpenses(ctx), match];
       s.qi = 0;
       return renderQ();
@@ -5088,7 +5116,7 @@ function renderChoice(st){
     if (!short && o.preview) {
       const note = document.createElement('span');
       note.className = 'choice-preview';
-      note.textContent = o.preview;
+      note.textContent = typeof o.preview === 'function' ? o.preview(s) : o.preview;
       option.append(note);
     }
     option.disabled = short;
@@ -6425,8 +6453,10 @@ function storyRoutineChoice(k, w) {
   const injured = s.bod < 48 || lingeringInjuries(s).length > 0;
   if (k === 'work') return { worn:r.shifts > 0 || s.bod < 55, pay:STORY_SHIFT_PAY };
   if (k === 'weights') {
-    const heavy = !injured && r.weights > 0 && !r.recovery;
-    return { injured, heavy, e:{mon:-10, bod:injured ? 0 : heavy ? -2 : 3} };
+    const hurt = s.bod < 18 || lingeringInjuries(s).length > 0;
+    const heavy = !hurt && r.weights > 0 && !r.recovery;
+    const light = !hurt && !heavy && s.bod < 48;
+    return { injured:hurt, heavy, light, e:{mon:-10, bod:hurt ? 0 : heavy ? -2 : light ? 1 : 3} };
   }
   if (k === 'gym') return { injured, e:injured ? {mon:-10,bod:-1} : {mon:-10,bod:-2,rp:2} };
   if (k === 'promo') return { e:{ca:2} };
@@ -6443,7 +6473,8 @@ function storyWeekPreview(k, w, next, carried) {
     gym:a.injured ? 'Walk through the calls without taking falls. Timing prep; no Rep gain.' :
       carried.drilled ? 'The drill is already ready. More falls add wear; the regulars still notice.' : 'Rehearse exchanges. The regulars see you put in the work.',
     weights:a.injured ? 'You can warm up, but you’re too banged up for a full set.' :
-      a.heavy ? 'Another heavy session before you’ve recovered.' : 'Conditioning, not match rehearsal.',
+      a.heavy ? 'Another session before you’ve recovered.' :
+      a.light ? 'Light conditioning to build back slowly. It won’t rehearse a match.' : 'Build conditioning, not match timing.',
     light:carried.timing ? 'Timing prep is already banked. Run the calls without adding wear.' :
       'Rehearse the calls without taking falls. Helps starting Trust.',
     rest:carried.rested ? 'You already banked the match rest bonus. This still helps your Body.' :
@@ -6484,7 +6515,9 @@ function storyWeekBrief(offer, week, prep) {
     heading.textContent = 'No booking left this month';
     text.textContent = 'Use the time to recover, cover bills, keep training or give fans something to follow.';
   }
-  el.append(heading,text);
+  const body = document.createElement('span');
+  body.textContent = 'Body '+s.bod+'/100 · '+storyBaseStamina(s.bod)+'/6 base Stamina for the next match, before rest or fatigue.';
+  el.append(heading,text,body);
   return el;
 }
 function renderGap(it){
@@ -6751,11 +6784,12 @@ function genGap(k, w){
     return beats;
   }
   if (k === 'weights') {
-    const {injured:hurt,heavy:tooMuch,e} = storyRoutineChoice(k,w);
+    const {injured:hurt,heavy:tooMuch,light,e} = storyRoutineChoice(k,w);
     const place = hurt || tooMuch ? 'gymHurt' : 'gymStrong';
     return [R({kind:'weights',speaker:'Weights Gym',head:hurt ? 'Leave it on the rack' : tooMuch ? 'Heavy legs' : 'A clean set',
-      txt:hurt ? 'You feel the injury on the warm-up. In the gym mirror you’re still looking for what needs fixing, but this isn’t about how you look. You put the weight back rather than making the injury worse before the match.'
+      txt:hurt ? 'The warm-up tells you how little you have left. In the mirror you’re still looking for what needs fixing, but this isn’t about how you look. You rack the weight rather than making it worse before the match.'
         : tooMuch ? 'Last week’s work is still in your legs. The bar comes up slower. You catch your reflection between sets and your first thought is that you haven’t done enough. Your legs are telling you the opposite. You cut the last set; rest will do more for Saturday than another session.'
+        : light ? 'You keep the weights light and stop while your last rep still looks like the first. You leave a little steadier. The work is starting to come back, but you still need ring practice to put a match together.'
         : 'The last rep moves as cleanly as the first. You rack it there. You walk out steadier, not wrecked. Good for your gas tank; still no substitute for running the match with someone.',
       e,plate:place,mood:hurt ? 'hurt' : tooMuch ? 'tired' : 'd',
       w,ctx:weekCtx(w,'Weights Gym',place)})];
@@ -7725,9 +7759,15 @@ function takeShowCall(it, approach){
   $('choices').querySelector('button')?.focus({ preventScroll:true });
 }
 
+// Body persists across bookings. This is the base before any match-specific preparation or fatigue.
+function storyBaseStamina(body) {
+  return body < 10 ? 2 : body < 25 ? 3 : body < 45 ? 4 : body < 75 ? 5 : 6;
+}
 function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed = true, venue, vague = false, w, ctx, overbooked = false }) {
-  const b = startBout({ body: s.bod - (overbooked ? 18 : 0), finish, caller, drill, tutorial, agreed });
+  const body = s.bod - (overbooked ? 18 : 0);
+  const b = startBout({ body, finish, caller, drill, tutorial, agreed });
   b.sixBeat = !s.circuit;
+  if (b.sixBeat) b.wind = storyBaseStamina(body);
   if (b.sixBeat && !drill) b.careerAccess = matchStatAccess({
     crowd:s.ca, rep:s.rp, body:s.bod - (overbooked ? 18 : 0),
     restricted:injuryRestrictions(s).shortMatch
