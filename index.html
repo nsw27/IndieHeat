@@ -2013,6 +2013,23 @@ function crowd(y, rows, seed, col){ const r = rng(seed); let g = '';
 function lightCone(x, y, x1, x2, yb, color, op, id){ return `<polygon points="${x-12},${y} ${x+12},${y} ${x2},${yb} ${x1},${yb}" fill="url(#${id})" opacity="${op}"/>`; }
 
 const SCENES = {
+  dayJob() {
+    const racks = [0,1,2,3].map(i => {
+      const x = 130 + i * 340;
+      return `<path d="M${x} 165v570m265-570v570" stroke="#354752" stroke-width="19"/>
+        <path d="M${x} 345h265m-265 185h265m-265 170h265" stroke="#ad7948" stroke-width="13"/>
+        <path d="M${x+18} 249h94v90h-94zm111-37h107v127h-107zm-113 210h146v100h-146zm158-13h66v113h-66zm-152 180h107v104h-107z"
+              fill="#9b8064" stroke="#392e2b" stroke-width="5"/>
+        <path d="M${x+55} 249v39m112-77v52m-107 153v45m11 123v46" stroke="#e2b78c" stroke-width="11"/>`;
+    }).join('');
+    return svgWrap(`<rect width="1600" height="900" fill="#1c2a34"/>
+      <path d="M0 157h1600v538H0Z" fill="#57636a"/><path d="M0 698h1600v202H0Z" fill="#333c46"/>
+      <path d="M190 95h290m170 0h300m170 0h290" stroke="#f4e9ce" stroke-width="17"/>
+      ${racks}<path d="M0 806h1600" stroke="#c9a049" stroke-width="9" stroke-dasharray="130 20"/>
+      <path d="M612 770h328v39H612zm68 43h30v24h-30zm187 0h30v24h-30z" fill="#191f25"/>
+      <circle cx="1480" cy="200" r="49" fill="#e1dcce" stroke="#222d36" stroke-width="9"/>
+      <path d="M1480 166v34l21 13" fill="none" stroke="#222d36" stroke-width="6"/>`);
+  },
   yard() {
     const u = 'yd' + (++_uid);
     const lights = Array.from({length:15}, (_, i) => '<circle cx="' + (70 + i*104) + '" cy="' + (320 + Math.sin(i/14*Math.PI)*54) + '" r="7" fill="#ffe8b1"/>').join('');
@@ -2483,8 +2500,13 @@ const story = [
         ],
         res:"The extra shift leaves $22 after rent and the week. The coached group keeps the yard. You’ll meet whoever is left on practice night." },
     ]},
-    { who:'narr', txt:s => !hasCoaching(s) && s.f.trainingWork
-        ? "The coached group takes the bumps without you. You hear about the rope marks and the Monday mornings. Your week was the shift, and the day job is the reason you can still pay for things."
+    { who:'narr',
+      ctx:s=>s.f.trainingWork ? {loc:'Day Job',place:'While the yard is open',bg:'dayJob'} : null,
+      lm:s=>s.f.trainingWork ? 'tired' : 'n',
+      txt:s => !hasCoaching(s) && s.f.trainingWork
+        ? "Your phone lights up while you’re signing off on the last pallet. A clip from the yard: someone’s already got the escape they were drilling. You watch it twice in the break room. This shift keeps the bills paid. It can’t give you the reps back."
+        : s.f.trainingWork
+        ? "On break, you trace the escape with one hand under the table. Your usual partner’s running it with someone else tonight. You’ll have petrol money on practice night. You won’t have the same timing."
         : "The ropes leave red lines across your back that turn purple. Over the first few weeks you take hundreds of bumps. Drop, get up, go to the back of the line. You haven’t worked a match yet. Getting out of bed for your actual job is already a two-part process." },
     { who:'narr', txt:s=>!hasCoaching(s) && s.f.trainingWork
         ? "Next time you make it to open practice, you catch your thigh on the apron sliding in. The bruise hangs around for two months."
@@ -3834,6 +3856,7 @@ function resetPlayUI(){
 
 /* ---------- Background ---------- */
 const SCENE_CROPS = {
+  dayJob:'40 100 1520 610',
   lunchStreet:'405 330 820 246',
   trainingYard:'505 515 835 270',
   home:'120 90 1360 380',
@@ -3866,7 +3889,14 @@ function showMark(src, alt){
   logo.alt = alt || 'Promotion';
 }
 function setLoc(name, place){
-  if (place !== undefined) $('place').textContent = place || '';
+  const activity = !s?.circuit && (
+    curBg === 'dayJob' ? 'Day Job' :
+    ['gymStrong','gymHurt'].includes(curBg) ? 'Weights Gym' :
+    ['trainingYard','trainingHall'].includes(curBg) && !$('vn').classList.contains('in-bout') ? 'Wrestling Training' : ''
+  );
+  $('vn').dataset.activity = activity ? (curBg === 'dayJob' ? 'job' : activity === 'Weights Gym' ? 'gym' : 'ring') : '';
+  if (place !== undefined) $('place').textContent = activity && name !== activity
+    ? activity + (place ? ' · ' + place : '') : place || '';
   const hit = logoFor(name, place);
   if (hit) showMark(hit[0], hit[1]);
   else if (!$('locLogo').hidden && PAINTED[curBg]?.logo) return;
@@ -4023,6 +4053,7 @@ const VENUE_ART = {
   widebay: { scene:'coastHall', mark:'CLW' }
 };
 const PAINTED = {
+  trainingHall: { room:'assets/venues/backyard-room.jpg', ring:'assets/venues/backyard-ring.jpg', panel:'#291b14', edge:'#edab62', ink:'#ffdfbb' },
   walHall: { room:'assets/venues/wal-room.jpg', ring:'assets/venues/wal-ring.jpg', logo:'assets/promos/wal.jpg', mark:'WAL', panel:'#24160f', edge:'#e07048', ink:'#ffd0b4' },
   kestrelHall: { room:'assets/venues/kestrel-room.jpg', ring:'assets/venues/kestrel-ring.jpg', logo:'assets/promos/kestrel.jpg', mark:'KESTREL', panel:'#1a2430', edge:'#7aa0c8', ink:'#d5e6f6' },
   backyardShow: { room:'assets/venues/backyard-room.jpg', ring:'assets/venues/backyard-ring.jpg', logo:'assets/promos/wal.jpg', mark:'WAL', panel:'#24180f', edge:'#e09a48', ink:'#ffd7a8' },
@@ -4038,7 +4069,7 @@ const LIGHT = {
   walHall:'fluoro', kestrelHall:'gym', backyardShow:'string', hiredHall:'harsh', convention:'spots',
   redgumShed:'bulb', framehouse:'camera', countryHall:'window', coastHall:'dusk',
   hall:'fluoro', show:'spots', shed:'bulb', switchyard:'bulb', yard:'string', bay:'dusk',
-  trainingYard:'string', home:'window', street:'harsh', lunchStreet:'window',
+  trainingHall:'string', dayJob:'fluoro', trainingYard:'string', home:'window', street:'harsh', lunchStreet:'window',
   backstage:'bulb', kitchen:'harsh', road:'window', venue:'spots'
 };
 function applyLight(key) {
@@ -4139,9 +4170,10 @@ function portraitPath(who, mood, look, handprint, billed) {
 function sceneLook() {
   const it = s.q && s.q[s.qi];
   if (it && (it.kind === 'wage' || it.kind === 'ot' || it.t === 'ot')) return 'work';
+  if (curBg === 'dayJob') return 'work';
   if (it && it.t === 'bout') return it.b.drill ? 'training' : 'wrestler';
   if (it && it.look) return it.look;
-  if (['hall', 'switchyard', 'trainingYard'].includes(curBg) || it?.kind === 'gym') return 'training';
+  if (['hall', 'switchyard', 'trainingYard', 'trainingHall', 'gymStrong','gymHurt'].includes(curBg) || it?.kind === 'gym') return 'training';
   if (curStage() >= 3 && ['show','shed','bay','backstage'].includes(curBg)) return 'wrestler';
   return 'casual';
 }
@@ -4181,7 +4213,8 @@ function setLeft(mood, handprint){
   const current = s.q?.[s.qi];
   const wrestling = current?.t === 'bout' && !current.b.drill;
   const mask = wrestling && current.b.mask;
-  const role = mask ? 'The hood' : wrestling ? 'Wrestling tonight' : youRole();
+  const role = mask ? 'The hood' : wrestling ? 'Wrestling tonight' :
+    ({job:'On the clock',gym:'Strength and conditioning',ring:'Learning the match'}[$('vn').dataset.activity] || youRole());
   const label = mask ? maskLabel() : wrestling || current?.b?.tutorial || current?.t === 'ringside-promo' ? billedName() : s.name;
   $('pcard').classList.toggle('masked', mask);
   paintCard('L', 'you', leftMood, label, role, s.bod < 50, handprint);
@@ -4470,7 +4503,7 @@ function show(){
   if (st.month) { s.step++; openMonth(); return show(); }
   if (!$('play').classList.contains('active')) showScreen('play');
   if (s.step === 0) leftMood = 'n';
-  const ctx = st.ctx || sc;
+  const ctx = (typeof st.ctx === 'function' ? st.ctx(s) : st.ctx) || sc;
   setBg(ctx.bg);
   setLoc(ctx.loc, ctx.place || '');
   updateTimeline(sc.stage);
@@ -4500,7 +4533,7 @@ function contButton(label, fn){
 }
 function renderLine(st, onCont){
   const who = st.who, narr = who === 'narr', you = who === 'you';
-  if (narr || you) { setLeft(you ? (st.mood || 'n') : null, you && st.handprint); hideRight(); }
+  if (narr || you) { setLeft(you ? (st.mood || 'n') : typeof st.lm === 'function' ? st.lm(s) : null, you && st.handprint); hideRight(); }
   else { setLeft(null); setRight(who, st.mood, st.nm, st.role); }
   const sp = $('speaker'), dl = $('dialogue');
   sp.textContent = narr ? 'Narration' : you ? (st.nm || s.name) : (st.nm || CAST[who].name);
@@ -4770,7 +4803,7 @@ const ACT_ICON = {
   collect:'<svg viewBox="0 0 24 24"><path d="M4 8l8 5 8-5M4 8v8h16V8"/></svg>',
   errand:'<svg viewBox="0 0 24 24"><path d="M5 16h14M7 16l1-5h8l1 5M9 11V8h6v3"/></svg>'
 };
-const GAPNAME = { work:'Day job', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
+const GAPNAME = { work:'Day job', weights:'Weights gym', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
 
 /* ---------- Beat builders ---------- */
 const L = (who, txt, mood, extra) => Object.assign({ t:'line', who, txt, mood }, extra || {});
@@ -5454,7 +5487,10 @@ function lockMonth(){
   s.q = q; s.qi = 0; s.qctx = { loc:'This Month', place:'', bg:'home' };
   save(); show();
 }
-function closeMonth(){ s.mode = null; s.mo = null; renderCal(); }
+function closeMonth(){
+  if (!s.circuit && s.mo) s.recentWeeks = s.mo.cal.slice(-3).map(c => c.ringLight ? 'light' : c.gap || null);
+  s.mode = null; s.mo = null; renderCal();
+}
 function weekCtx(w, loc, bg){ return { loc, place:WEEKW[w] + ' week', bg }; }
 
 function renderCal(){
@@ -5672,9 +5708,34 @@ function familyJab(w) {
 }
 
 /* Gaps between shows: one tap */
+// Use the same recent weeks for previews and the booked match. No per-render stat changes.
+function weekRoutine(prior, cal, week, includeToday = false) {
+  const recent = [...(prior || []), ...cal.slice(0, week + Number(includeToday)).map(c => c.ringLight ? 'light' : c.gap)].slice(-3);
+  return {
+    shifts: recent.filter(k => k === 'work' || k === 'ot').length,
+    weights: recent.filter(k => k === 'weights').length,
+    recovery: recent.lastIndexOf('rest') > Math.max(recent.lastIndexOf('work'),recent.lastIndexOf('ot'),recent.lastIndexOf('weights')),
+    weeks: recent.length,
+    ring: recent.some(k => k === 'gym' || k === 'light'),
+    conditioned: recent.length === 3 && !recent.some(k => k === 'weights' || k === 'gym')
+  };
+}
+function routineLoad(prior, cal, week) {
+  const r = weekRoutine(prior, cal, week, true);
+  return {
+    spent: !r.recovery && r.shifts >= 2 ? 'shifts' : !r.recovery && r.weights >= 2 ? 'weights' : r.conditioned ? 'conditioning' : '',
+    rusty: r.weeks === 3 && !r.ring
+  };
+}
+const ROUTINE_LINES = {
+  shifts: 'The shifts are still in your legs. You start with one less Stamina.',
+  weights: 'Your legs are still heavy from stacking weight sessions. You start with one less Stamina.',
+  conditioning: 'It’s been three weeks without weights or hard drills. You start with one less Stamina.',
+  rusty: 'You haven’t run the calls lately. You start with one less Trust. Walk through the match together to build it back.'
+};
 function renderGap(it){
   const cell = s.mo.cal[it.w];
-  if (cell.gap === 'ot') { s.q[s.qi] = L('narr', pick('eaten', T.eaten), null, { lm:'tired', w:it.w, ctx:weekCtx(it.w, 'The Day Job', 'street') }); return 'redo'; }
+  if (cell.gap === 'ot') { s.q[s.qi] = L('narr', pick('eaten', T.eaten), null, { lm:'tired', w:it.w, ctx:weekCtx(it.w, 'Day Job', s.circuit ? 'street' : 'dayJob') }); return 'redo'; }
   s.qctx = weekCtx(it.w, 'Your Week', 'home');
   setLoc(s.qctx.loc, s.qctx.place); setBg('home');
   hideRight(); setLeft('n');
@@ -5696,6 +5757,16 @@ function renderGap(it){
   const creditor = Object.keys(s.owed).find(v => payBalance(v));
   const acts = s.f.mustWork ? [ACTS[0]] : creditor ? [...ACTS, { k:'collect', t:'Chase an unpaid envelope',
     d:'$' + payBalance(creditor) + ' still owed.', hits:['+Money'] }] : [...ACTS];
+  const routine = s.circuit ? null : weekRoutine(s.recentWeeks,s.mo.cal,it.w);
+  if (routine && !s.f.mustWork) {
+    acts.splice(1, 1, {...ACTS[1], t:'Train in the ring'},
+      {k:'weights', t:'Lift at the gym',
+        d:routine.weights >= 1 && !routine.recovery ? 'Another heavy week. Your legs need recovery more than another set.' :
+          'Build conditioning. Doesn’t rehearse your match.',
+        hits:s.bod < 48 || lingeringInjuries(s).length ? ['−$10'] : routine.weights >= 1 && !routine.recovery ? ['−$10','−Body'] : ['−$10','+Body']});
+    if (routine.shifts) details.work = 'Covers the bills. Stacking shifts can leave you flat at the bell.';
+    if (routine.conditioned) details.weights = 'It’s been a while since you conditioned. Ease back into it.';
+  }
   if (!s.f.mustWork && curStage() >= 4 && !s.circuit && !s.mo.cal.some(c => c.gap === 'lawn')) acts.push({ k:'lawn', t:'Mow the lawn',
     d:'No pay. Tara won’t start until it’s done.', hits:['No pay','+Rep','−Body'] });
   if (!s.f.mustWork && s.f.loanOwe && s.mon >= s.f.loanOwe) acts.push({ k:'repay', t:'Pay back $' + s.f.loanOwe,
@@ -5708,7 +5779,7 @@ function renderGap(it){
     ? { k:'errand', t:'Go with them', d:'The card can wait. This is the part of the week you want.', hits:['+Body'] }
     : { k:'errand', t:'Do it. There’s no pay.', d:ask.name + ' will remember you turned up. The gym will not.', hits:['No pay','+Rep'] });
   acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (a.k === 'errand' ? (home ? ' home' : ' guilt') : ''); b.dataset.k = a.k;
-    const gymShort = a.k === 'gym' && s.mon < 10;
+    const gymShort = ['gym','weights'].includes(a.k) && s.mon < 10;
     b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span><em class="hits"></em>';
     b.querySelector('.ico').innerHTML = ACT_ICON[a.k] || ACT_ICON.work;
     b.querySelector('b').textContent = a.t;
@@ -5785,7 +5856,7 @@ function doGap(it, k, creditor){
   s.mo.cal[it.w].gap = k;
   if (k === 'work') s.f.mustWork = false;
   const beats = genGap(k, it.w);
-  if (ask && !broke && ['work','gym','light','rest','promo','lawn'].includes(k)) snubAsk(ask, beats);
+  if (ask && !broke && ['work','gym','weights','light','rest','promo','lawn'].includes(k)) snubAsk(ask, beats);
   s.q.splice(s.qi, 1, ...beats);
   busy = false; renderQ();
 }
@@ -5874,6 +5945,35 @@ function genGap(k, w){
     return [R({ kind:'lawn', speaker:'Redgum', head:'No pay', txt:'Tara points at the grass before she points at the ring. There is no envelope. You already paid to train. The mower bucks, your shoulder goes, and the session only starts when she says the lawn is done.', e:{bod:-2, rp:1}, mood:'tired', plate:'mow', w, ctx:weekCtx(w, 'Redgum', 'mow') }),
       L('wife', 'The kids ate. I did the voices. The little one says you can do them tomorrow. Don’t let that shed have another night for nothing.', 'h', { w, ctx:weekCtx(w, 'Home', 'home') })];
   }
+  if (k === 'work' && !s.circuit) {
+    const amt = 4 * ri(4, 6);
+    const routine = weekRoutine(s.recentWeeks,s.mo.cal,w);
+    const next = s.mo.cal.findIndex((c,i) => i >= w && c.show && !c.missed);
+    const worn = routine.shifts > 0 || s.bod < 55;
+    const thought = worn
+      ? 'You put your weight on the pallet jack for a second. The pay will clear. You’re less sure your legs will come back by Saturday.'
+      : next < 0
+      ? 'You hit your target before smoko. Nobody here cares how clean your comeback looked. There’s something almost nice about knowing exactly what counts as a good shift.'
+      : 'The scanner chirps. In your head it’s the bell. Then you look at the petrol gauge on the way to lunch and remember what this shift buys.';
+    const ctx = weekCtx(w,'Day Job','dayJob');
+    const beats = [R({kind:'wage',speaker:'Day Job',head:worn ? 'Running on the shift' : 'Clocking off',
+      txt:'The last pallet goes through before knock-off. ' + thought + ' Rent, food and the car come out first. $' + amt + ' is what’s left.',
+      e:{mon:amt,bod:worn ? -2 : -1},amt,mood:worn ? 'tired' : 'n',w,ctx})];
+    if (w < 3 && !s.mo.cal[w+1].gap) beats.push({t:'ot',w,ctx});
+    return beats;
+  }
+  if (k === 'weights') {
+    const r = weekRoutine(s.recentWeeks,s.mo.cal,w);
+    const hurt = s.bod < 48 || lingeringInjuries(s).length > 0;
+    const tooMuch = !hurt && r.weights > 0 && !r.recovery;
+    const place = hurt || tooMuch ? 'gymHurt' : 'gymStrong';
+    return [R({kind:'weights',speaker:'Weights Gym',head:hurt ? 'Leave it on the rack' : tooMuch ? 'Heavy legs' : 'A clean set',
+      txt:hurt ? 'You feel it on the warm-up. You put the weight back rather than taking that into the ring.'
+        : tooMuch ? 'Last week’s work is still in your legs. The bar comes up, but slower. You cut the last set. A recovery week would do more for Saturday than another session.'
+        : 'The last rep moves as cleanly as the first. You rack it there. You walk out steadier, not wrecked. Good for your gas tank; still no substitute for running the match with someone.',
+      e:{mon:-10,bod:hurt ? 0 : tooMuch ? -2 : 3},plate:place,mood:hurt ? 'hurt' : tooMuch ? 'tired' : 'd',
+      w,ctx:weekCtx(w,'Weights Gym',place)})];
+  }
   if (k === 'work') {
     const amt = 4 * ri(4, 6);
     const B = [R({ kind:'wage', speaker:'Day Job', head:'What’s left this week', txt:pick('shift', T.shift) + ' Rent, food and the car come out of the pay first. $' + amt + ' is what’s left.' + familyNight('work'), e:{ mon:amt, bod:-1 }, amt, mood:'tired', w, ctx:weekCtx(w, 'The Day Job', 'street') })];
@@ -5883,6 +5983,15 @@ function genGap(k, w){
   if (k === 'gym') {
     const hurt = lingeringInjuries(s).length > 0 || s.bod < 48;
     const site = lingeringInjuries(s)[0] || ((s.injuries.elbow || 0) < INJURY_THRESHOLD ? 'elbow' : 'back');
+    if (!s.circuit) {
+      if (hurt) s.mo.cal[w].ringLight = true;
+      const ctx = weekCtx(w,'Wrestling Training','trainingHall');
+      return [R({kind:'gym',speaker:'Wrestling Training',head:hurt ? 'Sit out the falls' : 'Run it again',
+        txt:hurt ? 'You watch the first pair and call the change from the apron. When it’s your turn, you mark the footwork but sit out the falls. You’re not earning points with the regulars tonight; you are keeping the timing.'
+          : 'Your partner calls the cutoff under his breath. The first time you’re early. The second time you hear him and give him the rope. One of the regulars stops packing the gear to watch the run-through.' + familyNight('gym'),
+        e:hurt ? {mon:-10,bod:-1} : {mon:-10,bod:-2,rp:2},impact:hurt ? null : {[site]:2},
+        w,ctx,mood:hurt ? 'hurt' : 'd'})];
+    }
     const place = hurt ? 'gymHurt' : 'gymStrong';
     return [R({kind:'gym', speaker:'The Gym', head:hurt ? 'It won’t settle' : 'The mirror',
       txt:hurt
@@ -5894,7 +6003,7 @@ function genGap(k, w){
   }
   if (k === 'light') return [R({kind:'light', speaker:'Training', head:'Call it before you move',
     txt:'You run the calls and footwork and sit out the extra falls. When the regular comes in to see who’s still training, you’re already changing your shoes.' + familyNight('light'),
-    w, ctx:weekCtx(w,'Your Week','hall'), mood:'n'})];
+    w, ctx:s.circuit ? weekCtx(w,'Your Week','hall') : weekCtx(w,'Wrestling Training','trainingHall'), mood:'n'})];
   const map = { rest:['Rest', 'Rested up', 'rest', { bod:ri(5, 7) }, 'n', 'home'], promo:['Promo', 'Filmed a promo', 'promo', { ca:2 }, 'h', 'home'] }[k];
   return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + familyNight(k), e:map[3], mood:map[4], w, ctx:weekCtx(w, 'Your Week', map[5]) })];
 }
@@ -5909,7 +6018,8 @@ function renderOT(it){
     b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = t; b.querySelector('span').textContent = d;
     b.onclick = () => doOT(it, k); grid.appendChild(b); });
   box.append(grid);
-  typeText(dl, pick('otAsk', T.otAsk));
+  typeText(dl, pick('otAsk', T.otAsk) + (s.circuit ? '' :
+    ' You can see the number on the fuel receipt in your head. You can also see next week’s ring session disappearing from the calendar.'));
 }
 function doOT(it, k){
   if (busy || s.q[s.qi] !== it) return;
@@ -5917,8 +6027,9 @@ function doOT(it, k){
   if (k === 'stay') {
     s.mo.cal[it.w + 1].gap = 'ot';
     const amt = 4 * ri(2, 3);
-    s.q.splice(s.qi, 1, R({ kind:'ot', speaker:'Overtime', head:'What’s left of the overtime', txt:pick('otT', T.otTxt) + ' The extra hours mostly cover themselves. $' + amt + ' is left.', e:{ mon:amt, bod:-2 }, amt, mood:'tired', w:it.w, ctx:it.ctx }));
-  } else s.q.splice(s.qi, 1, L('you', pick('home', T.home), 'tired', { w:it.w, ctx:it.ctx }));
+    s.q.splice(s.qi, 1, R({ kind:'ot', speaker:'Overtime', head:'What’s left of the overtime', txt:pick('otT', T.otTxt) + (s.circuit ? '' : ' The cleaner clocks out before you do. You see next week’s ring session on your phone and take it off the calendar.') + ' The extra hours mostly cover themselves. $' + amt + ' is left.', e:{ mon:amt, bod:-2 }, amt, mood:'tired', w:it.w, ctx:it.ctx }));
+  } else s.q.splice(s.qi, 1, L('you', pick('home', T.home), 'tired', { w:it.w,
+    ctx:s.circuit ? it.ctx : weekCtx(it.w,'Home','home') }));
   busy = false; renderQ();
 }
 
@@ -5987,7 +6098,7 @@ function matchPrepFor(cal, week) {
   let first = week;
   // A show you actually worked closes the window. Missed bookings leave the prep available.
   while (first > 0 && (!cal[first - 1].show || cal[first - 1].missed || cal[first - 1].crewOnly)) first--;
-  const activities = new Set(cal.slice(first, week + 1).map(cell => cell.gap));
+  const activities = new Set(cal.slice(first, week + 1).map(cell => cell.ringLight && cell.gap === 'gym' ? 'light' : cell.gap));
   return { drilled:activities.has('gym'), timing:activities.has('light'), rested:activities.has('rest'), promo:activities.has('promo') };
 }
 
@@ -6143,6 +6254,17 @@ function genShow(w){
     if (prep.rested) bout.b.wind = boutLimit(bout.b.wind + 1, 6);
     if (prep.promo) bout.b.heat++;
   }
+  if (!s.circuit && !tag && !rookie && !bout.b.politics && format !== 'rumble') {
+    const {spent,rusty} = routineLoad(s.recentWeeks,mo.cal,w);
+    if (spent && bout.b.wind > 1) {
+      bout.b.wind--;
+      bout.b.weekFatigue = spent;
+    }
+    if (rusty && bout.b.trust > 0) {
+      bout.b.trust--;
+      bout.b.weekRust = true;
+    }
+  }
   const call = { t:'call', w, ctx, bout, history, fare:dueFare(o) };
   const before = [];
   if (o.carny && CARNY[o.carny]) before.push(R({ speaker:'The day of the show', head:CARNY[o.carny].head, txt:CARNY[o.carny].day, e:{ bod:-2, mon:-CARNY[o.carny].fuel }, mood:'tired', w, ctx }));
@@ -6282,6 +6404,8 @@ function renderShowCall(it){
     s.f.heard = false;
   }
   if (b.earLine) message += b.earLine;
+  if (canDrive && b.weekFatigue) message += ' ' + ROUTINE_LINES[b.weekFatigue];
+  if (canDrive && b.weekRust) message += ' ' + ROUTINE_LINES.rusty;
   if (b.carny && CARNY[b.carny]) message = CARNY[b.carny].call + ' ' + message;
   if (canDrive && !rumble && !politics && !s.mo.cal.some(c => c.home) && (s.monthN + it.w) % 3 === 0) message += ' ' + familyJab(it.w);
   const options = !canDrive ? [
@@ -6889,6 +7013,7 @@ function renderBout(it, animate = false) {
   }
   const prepStatus = $('prepStatus');
   const prepLabels = [];
+  if (b.weekFatigue) prepLabels.push({shifts:'Tired from shifts',weights:'Heavy gym legs',conditioning:'Conditioning slipped'}[b.weekFatigue]);
   if (b.prep?.drilled) prepLabels.push('Training drill ready');
   if (b.prep?.timing) prepLabels.push('Timing rehearsed');
   if (b.flare) prepLabels.push(INJURIES[b.flare].name + ' flaring up');
@@ -7719,7 +7844,7 @@ function courseButtons(it){
     s.log.push({ stage:curStage(), loc:it.ctx.loc, t:label });
     s.q.splice(s.qi, 1,
       R({ kind:'wage', speaker: pay === SIDE_JOB_PAY ? 'Side Job' : 'Day Job', head:label, txt:text,
-        e:{ mon:pay, bod:body }, amt:pay, mood:'tired', ctx:{ loc:'The Day Job', place:'Before the block is paid', bg:'street' } }),
+        e:{ mon:pay, bod:body }, amt:pay, mood:'tired', ctx:{ loc:'The Day Job', place:'Before the block is paid', bg:'dayJob' } }),
       back(patch));
   } });
   if (it.shifts < 4) out.push(wageThen('Work an extra week of shifts. $' + SHIFT_WEEK_PAY + ' left after the week’s costs.', SHIFT_WEEK_PAY, -2,
@@ -8012,6 +8137,8 @@ function validBout(it) {
     && (b.comebackWaited == null || typeof b.comebackWaited === 'boolean')
     && (b.careerAccess == null || b.sixBeat && !b.drill && typeof b.careerAccess === 'object'
       && ['crowd','rep','body'].every(stat => typeof b.careerAccess[stat] === 'boolean'))
+    && (b.weekFatigue == null || Object.hasOwn(ROUTINE_LINES,b.weekFatigue) && b.weekFatigue !== 'rusty')
+    && (b.weekRust == null || typeof b.weekRust === 'boolean')
     && (b.headbands == null || typeof b.headbands === 'boolean')
     && (b.scouted == null || typeof b.scouted === 'boolean')
     && (b.storySpot == null || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
@@ -8046,6 +8173,8 @@ function validState(x){
       || !Array.isArray(run.venues) || run.venues.length > run.shows || new Set(run.venues).size !== run.venues.length
       || !run.venues.every(v => Object.hasOwn(SHOW_CARDS, v))) return false;
   }
+  if (x.recentWeeks != null && (!Array.isArray(x.recentWeeks) || x.recentWeeks.length > 3 ||
+    !x.recentWeeks.every(k => k === null || Object.hasOwn(GAPNAME,k)))) return false;
   if (x.ringName !== undefined && (typeof x.ringName !== 'string' || x.ringName.length > 22)) return false;
   if (x.mercName !== undefined && (typeof x.mercName !== 'string' || x.mercName.length > 22)) return false;
   if (x.babyfaceNamed != null && typeof x.babyfaceNamed !== 'boolean') return false;
@@ -8101,7 +8230,7 @@ function validState(x){
       && typeof note.name === 'string' && (note.returned === false ? Object.hasOwn(SHOW_CARDS, note.v)
         : validBookingReply(note.v, note.reply) && (note.closed === true || !!BOOKING_REPLIES[note.reply].notice))))) return false;
     if (!m.picked.every(id => m.offers.some(o => o.id === id))) return false;
-    if (!m.cal.every(c => c && (c.show == null || m.offers.some(o => o.id === c.show))
+    if (!m.cal.every(c => c && (c.ringLight == null || c.ringLight === true && c.gap === 'gym') && (c.show == null || m.offers.some(o => o.id === c.show))
       && (c.crewOnly == null && c.keptShift == null || x.circuit && m.offers.some(o => o.id === c.show && o.standby)
         && (c.crewOnly === true && c.keptShift == null || c.keptShift === true && c.missed === true && c.crewOnly == null)))) return false;
     if (x.mode === 'month' && !x.q) return false;
