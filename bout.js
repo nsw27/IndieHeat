@@ -146,7 +146,8 @@ function surprisePinRep(won) {
 function nextBoutPhase(b) {
   if (b.phase === 4) return 3;
   if (b.format === 'sprint' || b.format === 'rumble') return b.phase === 0 ? 1 : 3;
-  if (b.format === 'feature' && b.phase === 2 && b.last?.move !== 'wrap') return 4;
+  if (b.phase === 2 && (b.last?.move === 'wrap' || b.cutoffState === 'conceded')) return 3;
+  if (b.format === 'feature' && b.phase === 2) return 4;
   return b.phase + 1;
 }
 
@@ -212,7 +213,35 @@ const HEEL_EXCHANGES = {
     'heel-take-come-back':{label:'Feed their comeback and fall in the middle', heat:2, wind:-1, trust:1, wear:1, motion:'bump', position:'centre', text:'You call the comeback, get up where the crowd can see you, and give the babyface room to take over. The crowd gets louder every time you hit the mat.'}
   }}
 };
+// An agreed hope spot is not the same as a heel taking away the comeback.
+function heelMayCut(b) {
+  return b.phase === 2 && !b.tag && !b.drill && !b.mask && !b.interruptions
+    && !['sprint','rumble','timed'].includes(b.format)
+    && (b.storySpot === 'veteran' || (b.heelCut === true && !b.storySpot && !b.politics && !b.liberty));
+}
+
+function heelCutHeadline(b) {
+  if (!heelMayCut(b) || b.cutoffState !== 'cut') return '';
+  return b.heat >= 3 ? 'He cut you off. The crowd’s still calling for you.' : 'He cut you off. The room’s gone quiet.';
+}
+
 function boutExchange(b) {
+  if (heelMayCut(b) && b.cutoffState === 'cut') return {
+    cue: heelCutHeadline(b) + ' You can ask for one clear opening, call a quick counter if you have the breath, or go straight to the booked finish.',
+    moves:{
+      'ask-opening': {label:'Quietly ask him for one clean opening'},
+      'quick-counter': {label:'Take a quick counter while they’re still with you'},
+      'concede-cut': {label:'Let him take it straight to the booked finish'}
+    }
+  };
+  if (heelMayCut(b) && !b.storySpot) return {
+    cue: 'He squeezes your wrist and calls for the finish already. He’s standing between you and the front row. You can ask for the comeback you planned or give him a smaller opening to work with.',
+    moves:{
+      'call-comeback': {label:'Call the comeback before he brings it home'},
+      'give-hope': {label:'Give the front row one glimpse of a fightback'},
+      'concede-cut': {label:'Let him take it straight to the booked finish'}
+    }
+  };
   if (b.mask && b.heelCharacter && HEEL_EXCHANGES[b.phase]) {
     const beat = HEEL_EXCHANGES[b.phase];
     if (b.phase === 1) return {...beat, cue:b.heat >= 3
@@ -286,13 +315,13 @@ function boutCue(b) {
 
 function canCallAudible(b) {
   return !b.tag && !b.drill && !b.storySpot && !b.botchedSpot && !b.interruptions && b.format !== 'rumble'
-    && !b.audibleUsed && (b.phase === 1 || b.phase === 2)
+    && !b.audibleUsed && !heelMayCut(b) && (b.phase === 1 || b.phase === 2)
     && (nearRopes(b) || b.wind <= 2 || b.trust <= 1);
 }
 
 function boutOptions(b) {
   const options = baseBoutOptions(b);
-  if (b.prep?.drilled && b.format !== 'rumble' && b.phase === (b.format === 'sprint' ? 0 : 2)) {
+  if (!heelMayCut(b) && b.prep?.drilled && b.format !== 'rumble' && b.phase === (b.format === 'sprint' ? 0 : 2)) {
     options.push(['trained', b.tag ? 'Use the tag drill to clear the corner' :
       b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you drilled']);
   }
@@ -484,16 +513,45 @@ function wrestleBeat(b, move) {
     text = b.finish === 'win'
       ? 'The second count lands. Then the ref catches his boot on the rope. You have to get back up and call it again.'
       : 'Your boot is on the rope as he goes for the pin. The ref waves off the count. He looks over to ask where you want to call it again.';
-  } else if (move === 'call-comeback') {
-    const worked = b.wind >= 2 && (b.trust >= 3 || b.agreedAdjustment);
-    b.wind -= 2;
-    b.heat += worked ? 3 : -1;
-    b.trust += worked ? 0 : -1;
-    b.wear += worked ? 0 : 1;
-    b.delivered = worked;
-    motion = worked ? 'strike' : 'bump';
-    text = worked ? 'He hears your call and leaves just enough space. You come up where the front row can see it. He has to wait for the noise to settle before he can cut you off.'
-      : 'He reaches you before you finish the call. You take the landing and hear him say that wasn’t what you planned.';
+  } else if (heelMayCut(b) && ['call-comeback','give-hope','sell-through','ask-opening','quick-counter','concede-cut'].includes(move)) {
+    if (move === 'concede-cut') {
+      b.cutoffState = 'conceded';
+      b.position = 'centre';
+      b.wind++;
+      b.heat--;
+      text = 'You nod to bring it home. The ref moves in for the agreed finish. A few people sit back before the count.';
+    } else if (move === 'ask-opening' || move === 'quick-counter') {
+      const counter = move === 'quick-counter';
+      const works = counter ? b.wind >= 2 && b.heat >= 3 : b.wind >= 1 && (b.trust >= 2 || b.heat >= 3);
+      b.cutoffState = works ? 'recovered' : 'conceded';
+      b.delivered = works;
+      b.position = 'centre';
+      if (counter) { b.wind -= 2; b.trust--; if (!works) b.wear++; }
+      else if (works) { b.wind--; b.trust++; }
+      b.heat += works ? 2 : -1;
+      motion = works ? 'strike' : 'bump';
+      text = works ? (counter
+        ? 'You slip the next hold without throwing anything real. The front row gets the comeback it wanted. He follows you into the middle, but he doesn’t look pleased.'
+        : 'You ask him to leave you one opening. He hears the front row and gives it to you. You take the exchange in the middle, then nod for the booked finish.')
+        : 'He keeps hold until the referee steps close to call the finish. The comeback is gone. You can still give them the ending you agreed to.';
+    } else {
+      const called = move === 'call-comeback';
+      const worked = called && b.wind >= 2 && (b.trust >= 3 || b.agreedAdjustment);
+      b.delivered = worked;
+      b.cutoffState = worked ? 'recovered' : 'cut';
+      b.position = 'centre';
+      if (called) b.wind -= 2;
+      else if (move === 'sell-through') b.wind += 2;
+      b.heat += worked ? 3 : move === 'give-hope' ? 1 : -1;
+      if (!worked && called) { b.trust--; b.wear++; }
+      if (move === 'give-hope') b.trust++;
+      motion = worked ? 'strike' : 'bump';
+      holdPhase = !worked;
+      text = worked ? 'He hears your call and gives you space. You take over where the crowd can see it, then leave him the booked finish.'
+        : move === 'give-hope' ? 'You get a foot under you and the front row gets up with you. He takes you straight back down. That was a hope spot, not a comeback.'
+        : move === 'sell-through' ? 'You stay down long enough to get your breath. He starts looking at the ref for the finish. If you want a comeback, this is your last opening.'
+        : 'He takes you down before you finish the call and says to bring it home. You still have one chance to get the comeback back.';
+    }
   } else if (exchange) {
     b.heat += exchange.heat || 0;
     b.wind += exchange.wind || 0;

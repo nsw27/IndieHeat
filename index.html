@@ -6115,6 +6115,11 @@ function genShow(w){
   bout.b.politics = lockerPolitics(o, w, format, bout.b.finish);
   if (bout.b.politics) bout.b.finish = 'loss';
   if (!tag && !rookie && !o.rematch && format !== 'rumble' && o.carny !== 'party' && !bout.b.politics && s.monthN >= 2 && (s.monthN + w) % 2 === 1) bout.b.liberty = true;
+  // These heels protect their own time; don't pile this on top of a bespoke incident.
+  if (!s.circuit && ['Rocco Steel','Brayden “The Bull” Hart'].includes(opp) &&
+      !tag && !rookie && !o.rematch && !o.carny && !o.publicShow && !bout.b.liberty &&
+      !bout.b.politics && !['curfew','camera'].includes(house.production) && history !== 'trusted' &&
+      (format == null || format === 'feature')) bout.b.heelCut = true;
   const prep = matchPrepFor(mo.cal, w);
   if (prep.drilled || prep.timing || prep.rested || prep.promo) {
     bout.b.prep = prep;
@@ -6428,6 +6433,9 @@ function crowdLine(b) {
   return ['', 'They’re watching.', 'Come on.', 'Clap. Clap. Clap.', 'LET’S GO.', 'ON THEIR FEET.', name + '. ' + name + '.'][b.heat] || '';
 }
 function ringsideCall(b) {
+  const cut = heelCutHeadline(b);
+  if (cut) return cut;
+  if (heelMayCut(b) && b.heelCut) return 'He’s calling for the pin before you’ve had a comeback.';
   if (b.mask && b.heelCharacter && HEEL_EXCHANGES[b.phase]) return {
     0:'Give the front row a reason to boo.',
     1:b.heat >= 3 ? 'The front row is clapping. Cut them off or call the comeback?' : 'The room’s quiet. Give them a reason to want a fightback.',
@@ -6488,6 +6496,9 @@ function ringsideReaction(b) {
   if (last.result?.draw) return 'Time expires';
   if (last.motion === 'rope-break') return 'Rope break · no fall';
   if (last.move === 'centre-cover') return 'Clear of the ropes';
+  if (last.holdPhase && b.cutoffState === 'cut') return 'Comeback cut short';
+  if (['ask-opening','quick-counter'].includes(last.move)) return b.delivered ? 'Comeback lands' : 'The heel keeps control';
+  if (last.move === 'concede-cut') return 'Straight to the booked finish';
   if (last.move === 'pair-stop-shortcut') return 'You wave Robby off. Clean tag.';
   if (last.motion === 'tag') return b.tag?.legal === 'johnny' ? 'Robby tags in' : 'You tag in';
   if (b.tag?.legal === 'johnny' && last.motion === 'bump') return 'Robby hits the mat';
@@ -6691,7 +6702,8 @@ function renderBout(it, animate = false) {
     : { 0:'Shine · show them who to get behind', 1:'Heat · he takes the match', 2:'Comeback · you fight back', 4:'Near fall · almost three', 3:'Finish · take it home' };
   const STAGE_NAME = b.tag ? { 0:'In', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 2:'Comeback', 4:'Near fall', 3:'Finish' };
   exchange.hidden = !!result;
-  exchange.textContent = (b.mask ? maskLabel() + ' · ' : '') + (STAGE_JOB[b.phase] || 'The match');
+  exchange.textContent = heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
+    : (b.mask ? maskLabel() + ' · ' : '') + (STAGE_JOB[b.phase] || 'The match');
   document.body.dataset.stage = { 0:'shine', 1:'heat', 2:'comeback', 4:'hope', 3:'finish' }[b.phase] || '';
   const position = !b.tag && !b.drill && !turn ? b.position || 'centre' : '';
   const positionLabel = $('boutPosition');
@@ -6833,7 +6845,7 @@ function renderBout(it, animate = false) {
   $('boutTrust').value = b.trust;
   $('boutTrustLabel').textContent = ['Gone', 'Low', 'Fair', 'Good', 'Strong'][b.trust];
   $('boutCrowdLabel').textContent = b.drill && !b.tutorial ? 'Watching the drill' : ['Quiet','Watching','Stirring','Clapping','Loud','On their feet','Roaring'][b.heat];
-  const counting = last && last.holdPhase;
+  const counting = last?.motion === 'rope-break';
   const chant = counting ? 'Count it' : crowdLine(b);
   const crowdBar = $('crowdBar');
   crowdBar.hidden = !chant;
@@ -6898,7 +6910,7 @@ function renderBout(it, animate = false) {
     }
     if (payoff.childElementCount) choices.append(payoff);
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : 'Through the curtain';
-    choices.append(contButton(last.result ? next : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    choices.append(contButton(last.result ? next : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     return;
   }
   for (const [index, [key, label]] of boutOptions(b).entries()) {
@@ -6914,7 +6926,10 @@ function renderBout(it, animate = false) {
     const title = document.createElement('span');
     title.className = 'bout-action-copy';
     title.textContent = label;
-    const cost = key === 'audible' ? 'Catch your breath · crowd may cool' : key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
+    const cost = key === 'quick-counter' ? 'Needs breath and a crowd still behind you · Risks partner trust' :
+      key === 'ask-opening' ? 'Needs a moment to breathe and a crowd or partner still with you' :
+      key === 'concede-cut' ? 'Save stamina · Give up the comeback and near fall' :
+      key === 'audible' ? 'Catch your breath · crowd may cool' : key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
       key === 'frame' || key === 'frame-open' ? 'Works the ropes' : b.phase === 3 ? finishChoiceNote(it, key) : '';
     if (cost) {
       const note = document.createElement('small');
@@ -7856,6 +7871,8 @@ function validBout(it) {
     && (b.position == null || Object.hasOwn(RING_POSITIONS, b.position))
     && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')
+    && (b.heelCut == null || typeof b.heelCut === 'boolean')
+    && (b.cutoffState == null || ['cut','recovered','conceded'].includes(b.cutoffState))
     && (b.headbands == null || typeof b.headbands === 'boolean')
     && (b.scouted == null || typeof b.scouted === 'boolean')
     && (b.storySpot == null || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
@@ -7870,7 +7887,8 @@ function validBout(it) {
       && (b.last.holdPhase === true
         ? b.last.result === null && !b.tag && !b.drill
           && (b.phase === 3 && (b.last.move === 'centre-cover' || b.last.move === 'booked' && b.last.motion === 'rope-break')
-            || (b.phase === 1 || b.phase === 2) && b.audibleUsed === true && b.last.move === 'audible' && b.last.motion === 'reset')
+            || (b.phase === 1 || b.phase === 2) && b.audibleUsed === true && b.last.move === 'audible' && b.last.motion === 'reset'
+            || heelMayCut(b) && b.cutoffState === 'cut' && ['call-comeback','give-hope','sell-through'].includes(b.last.move) && b.last.motion === 'bump')
         : b.phase !== 3 ? b.last.result === null : typeof b.last.result?.won === 'boolean' && Number.isInteger(b.last.result.rep)
           && (b.last.result.method == null || ['countout','dq'].includes(b.last.result.method) && !b.last.result.won && !b.last.result.draw && b.last.result.changedFinish === true)
           && (b.last.result.extraSpot == null || ['landed','missed'].includes(b.last.result.extraSpot)))));
