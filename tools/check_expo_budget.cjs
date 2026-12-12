@@ -38,7 +38,7 @@ const {chromium}=require('playwright');
       const resume=async()=>{ await page.reload(); await next(); };
       await seed(40,19);
       assert.ok(await choose(/Pay for parking/).isDisabled());
-      assert.match(await choose(/Take overtime/).innerText(), /1 extra shift.*Earn \$20.*−3 Body/);
+      assert.match(await choose(/Take overtime/).innerText(), /1 extra shift.*Earn \$32.*−3 Body/);
       await choose(/Take overtime/).click();
       assert.equal(await page.locator('body').getAttribute('data-scene'),'dayJob');
       await resume();
@@ -46,14 +46,14 @@ const {chromium}=require('playwright');
       await next();
       assert.equal(await page.locator('body').getAttribute('data-scene'),'road');
       await next();
-      assert.deepEqual(await view(),[10,16,null]);
+      assert.deepEqual(await view(),[22,16,null]);
       await resume();
-      assert.deepEqual(await view(),[10,16,null]); // don't pay overtime or parking twice
+      assert.deepEqual(await view(),[22,16,null]); // don't pay overtime or parking twice
       await next(); await entrance({reload:true});
-      assert.deepEqual(await view(),[10,16,2]);
+      assert.deepEqual(await view(),[22,16,2]);
       assert.match(await page.locator('#prepStatus').innerText(),/Tired from shifts/);
       await resume();
-      assert.deepEqual(await view(),[10,16,2]);
+      assert.deepEqual(await view(),[22,16,2]);
       const carry=await page.evaluate(()=>{
         const it=s.q[s.qi];it.b.wear=2;
         it.b.heat=5;
@@ -72,9 +72,9 @@ const {chromium}=require('playwright');
       await choose(/^Pay for parking/).click();await next();await next();await entrance();
       assert.deepEqual(await view(),[15,48,5]);
       await seed(0,28);
-      assert.match(await choose(/Take overtime/).innerText(),/3 extra shifts.*Earn \$60.*−9 Body/);
+      assert.match(await choose(/Take overtime/).innerText(),/2 extra shifts.*Earn \$64.*−6 Body/);
       await choose(/Take overtime/).click();await next();await next();await next();await entrance();
-      assert.deepEqual(await view(),[10,19,2]);
+      assert.deepEqual(await view(),[14,22,2]);
       await seed(40,19);
       await choose(/Skip this date/).click();
       assert.deepEqual(await view(),[40,22,null]);
@@ -91,7 +91,7 @@ const {chromium}=require('playwright');
         return [a.light,a.e,bodyAfterWeights,stamina,ring.e,damaged.e,worked.bod,worked.mon];
       });
       assert.deepEqual(amounts.slice(0,-1),[true,{mon:-10,bod:1},25,4,{mon:-10,bod:-1},{mon:-10,bod:0},-2]);
-      assert.ok(amounts.at(-1)>=32);
+      assert.ok(amounts.at(-1)>=56);
       console.log(viewport.width+'px: direct, overtime, broke and skip routes; mid-route resume, ledger, retained Body and illustrated entrance, noise cue, crowd payoff and distinct week activities pass.');
       await page.close();
     }

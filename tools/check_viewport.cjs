@@ -60,6 +60,7 @@ const sizes=[[360,640],[390,844],[844,390],[720,540],[1024,576],[1366,768],[1638
         Object.assign(match.b,{phase:3,format:'feature',production:'walkup',prep:{drilled:true,timing:true,rested:true,promo:true},trust:3,wind:4,heat:6});
         s=freshState();s.name='Alex';s.babyfaceNamed=true;buildTimeline();s.q=[match];s.qi=0;show();
       });
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       await noShellScroll();await assertInside('#boutArt');
       assert.ok((await page.locator('#boutArt').boundingBox()).height>=(height<420?80:100),at+' collapsed ring');
       const last=page.locator('#choices button:visible').last();await last.scrollIntoViewIfNeeded();
