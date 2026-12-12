@@ -43,12 +43,14 @@ const url=process.env.GAME_URL||'http://127.0.0.1:8768/';
       assert.match(await read(),practice ? /later card/ : /ten minutes/);
       for(let i=0;i<4;i++)await advance();
       await read();await page.getByRole('button',{name:/Push for a basic structure/}).click();await advance();
-      await advance();await advance();
+      assert.match(await read(),/Your hands still won’t settle/);
+      for (let i=0; i<5 && !await page.evaluate(()=>s.q?.[s.qi]?.t==='bout'); i++) await advance();
+      assert.equal(await page.evaluate(()=>s.q?.[s.qi]?.t),'bout','Both make-up routes should reach a real match');
       const b=await page.evaluate(()=>{
         const {b,ctx,opp}=s.q[s.qi];
         return {opp,place:ctx.place,rehearsed:!!b.rehearsed, finish:b.finish, trial:b.hallAudition};
       });
-      assert.deepEqual(b,{opp:'The Veteran',place:'Kestrel Youth Hall · Make-up trial',rehearsed:practice,finish:'loss',trial:true});
+      assert.deepEqual(b,{opp:'Gabe Ward',place:'Kestrel Youth Hall · Make-up trial',rehearsed:practice,finish:'loss',trial:true});
       const filmed=await page.evaluate(()=>{
         const state=s.q[s.qi];
         const result=finishBout(state,{won:false,rep:3});

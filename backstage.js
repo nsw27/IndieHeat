@@ -33,9 +33,9 @@ const BACKSTAGE_ARCS = {
       title:'That clip is everywhere',
       prompt:'The page cut your line over footage of another wrestler missing a catch. It looks like you’re calling him unsafe. They want you to wait until after the next advert runs.',
       options:[
-        { label:'Insist they pull the clip tonight', text:'The clip comes down. The wrestler messages “cheers”. The promoter takes your name out of the next feature.', e:{rp:1}, rel:-1 },
-        { label:'Put your own correction up', text:'You post what the line was actually about. The wrestler shares it. The booker asks why they had to find out in the comments.', e:{rp:1}, rel:-3, reply:'clip-hold' },
-        { label:'Leave the clip up and keep the feature', text:'The clip keeps getting shared. At the next show, two wrestlers check where your phone is before they’ll talk about the match.', e:{rp:-3,ca:3} }
+        { label:'Insist they pull the clip tonight', preview:'Get the bad clip taken down · Lose the feature', text:'The clip comes down. The wrestler messages “cheers”. The promoter takes your name out of the next feature.', e:{rp:1}, rel:-1 },
+        { label:'Put your own correction up', preview:'Reach people who saw the clip · Risk your next booking', text:'You post what the line was actually about. The wrestler shares it. The booker asks why they had to find out in the comments.', e:{rp:1,ca:2}, rel:-3, reply:'clip-hold' },
+        { label:'Leave the clip up and keep the feature', preview:'Keep the attention · Damage your standing in the locker room', text:'The clip keeps getting shared. At the next show, two wrestlers check where your phone is before they’ll talk about the match.', e:{rp:-3,ca:3} }
       ]
     }
   },
@@ -107,8 +107,8 @@ const BACKSTAGE_ARCS = {
       title:'The door count is short',
       prompt:'You sold a few to people from work. The promoter texts that the poster is already printed. They want twenty dollars for the unsold tickets or an answer right now.',
       options:[
-        { label:'Pay the twenty and keep the booking', text:'Your name stays up. You’ve paid to sell their tickets and you’ll pay again to get to the show. They still expect you on the ring crew.', e:{mon:-20}, rel:1, reply:'ticket-return' },
-        { label:'Return the tickets and challenge the demand', text:'You show them the original message. They take the tickets and call someone else for the spot.', e:{rp:-1}, rel:-3, reply:'ticket-hold' }
+        { label:'Pay the twenty and keep the booking', preview:'Keep the offer · Travel and ring crew still on you', text:'Your name stays up. You’ve paid to sell their tickets and you’ll pay again to get to the show. They still expect you on the ring crew.', e:{mon:-20}, rel:1, reply:'ticket-return' },
+        { label:'Return the tickets and challenge the demand', preview:'Keep the $20 · Risk losing the offer', text:'You show them the original message. They take the tickets and call someone else for the spot.', e:{rp:-1}, rel:-3, reply:'ticket-hold' }
       ]
     }
   }

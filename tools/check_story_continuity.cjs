@@ -120,14 +120,15 @@ const url=process.env.GAME_URL||'http://127.0.0.1:8768/';
           unbeaten:johnnyLaunch(state)[0].txt,
           singles:johnnyLaunch({...state,f:{johnnyTurn:true}})[0].txt,
           commercial:cardNightResult({...state,f:{charitySalvaged:true}},false),
-          charity:cardNightResult({...state,f:{charityCalled:true}},false),
+          cancelledCharity:cardNightResult({...state,f:{charityCalled:true}},false),
           postCosts:genPost({venue:'av',win:false,opp:'Redgum Regular',quiet:true},story.find(x=>x.loc==='Marlowe’s Show'))[0].txt
         };
       });
       assert.doesNotMatch(callbacks.unbeaten,/singles/);
       assert.match(callbacks.singles,/singles/);
       assert.match(callbacks.commercial,/hire bill/);
-      assert.match(callbacks.charity,/cause gets its cheque/);
+      assert.match(callbacks.cancelledCharity,/hire bill/);
+      assert.doesNotMatch(callbacks.cancelledCharity,/cause gets its cheque/);
       assert.match(callbacks.postCosts,/came to fifty before/);
       assert.deepEqual(errors,[]);
       console.log(viewport.width+'×'+viewport.height+': '+coverage.chapters+' chapters, '+coverage.scenes+' scenes, '+coverage.steps+' authored steps checked; yard, shed, promo resume, Redgum, title and charity routes passed.');
