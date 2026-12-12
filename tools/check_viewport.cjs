@@ -90,7 +90,8 @@ const sizes=[[360,640],[390,844],[844,390],[720,540],[1024,576],[1366,768],[1638
         recap.ctx=ctx;s.q=[recap];s.qi=0;show();
       });
       assert.match(await page.locator('#place').textContent(),/Behind the curtain/);
-      assert.equal(await page.locator('#momentPanel').isVisible(),false,at+' injury summoned gym art');
+      for (const selector of ['#momentPanel','#practiceCoach','#prepStatus','#boutBrief','#tagStatus'])
+        assert.equal(await page.locator(selector).isVisible(),false,at+' stale art or coaching '+selector);
       await assertInside('#choices [data-primary=cont]');await noShellScroll();
       await shot('aftermath');
       await page.evaluate(()=>{showScreen('end');$('endTitle').textContent='You kept your spot';
