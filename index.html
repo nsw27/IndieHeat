@@ -1067,7 +1067,8 @@
   .ring-frame[data-hit="true"] .bout-outcome { animation: verdict-in .23s .18s ease-out both; }
   .ring-frame[data-counting="true"] .bout-outcome { animation-delay: 2.05s; }
   @keyframes verdict-in { from { opacity: 0; transform: translateY(85%); } to { opacity: 1; transform: none; } }
-  .ring-frame:has(.bout-outcome:not([hidden])) .bout-steps { margin-left: auto; }
+  /* Keep the match beats in the same strip during the result. */
+  .ring-frame:has(.bout-outcome:not([hidden])) .bout-steps { margin-left: 0; }
   .in-bout .bout-steps { gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
   .in-bout .bout-step {
     width: auto; height: auto; padding: 1px 6px;
@@ -2011,7 +2012,8 @@
                     <image id="trainOpen" x="18" y="14" width="178" height="180" preserveAspectRatio="xMidYMax meet"/>
                   </g>
                   <g id="boutResultPose">
-                    <ellipse id="boutResultShadow" fill="#211927" opacity=".61"/>
+                    <ellipse id="boutResultShadow" fill="#211927" opacity=".42"/>
+                    <ellipse id="boutGroundContact" fill="#211927" opacity=".44" visibility="hidden"/>
                     <image id="boutResultArt" preserveAspectRatio="xMidYMax meet"/>
                   </g>
                   <ellipse id="paintedContact" class="painted-contact" cx="328" cy="121" rx="30" ry="4.2" fill="#201925" opacity=".64"/>
@@ -2069,7 +2071,7 @@
             <div class="bout-meters">
               <label class="bout-meter"><span><span id="boutCrowdTitle">Crowd</span> <b id="boutCrowdLabel"></b></span><meter id="boutHeat" min="0" max="6"></meter></label>
               <label class="bout-meter"><span><span id="boutWindTitle">Stamina</span> <b id="boutWindLabel"></b></span><meter id="boutWind" min="0" max="6"></meter></label>
-              <label class="bout-meter"><span>Partner trust <b id="boutTrustLabel"></b></span><meter id="boutTrust" min="0" max="4"></meter></label>
+              <label class="bout-meter"><span><span id="boutTrustTitle">Opponent trust</span> <b id="boutTrustLabel"></b></span><meter id="boutTrust" min="0" max="4"></meter></label>
               <label class="bout-meter" id="supportMeter" hidden><span>Babyface support <b id="boutSupportLabel"></b></span><meter id="boutSupport" min="0" max="4"></meter></label>
             </div>
           </div>
@@ -2949,26 +2951,26 @@ const story = [
         resultCtx:{loc:'Kestrel Youth Hall',place:'A later Saturday · Standby called',bg:'kestrelHall'}, resultHead:'A spot opens',
         res:"You get a trial after all. It isn’t the advertised slot you gave up, and there’s no extra pay for setting up the ring. You still get a match to show the next booker." },
       { t:"Name the day, the place and the challenge, with no promises.", if:s=>!s.f.missedKestrelShift, e:{rp:6},
-        res:"Clean promo. You hit the day, the place, why he’s tough, and that you’ll wrestle smart. No promises. People who know notice." },
+        res:"The promoter can share that clip as it is: the date and venue are clear, and you’ve given people a reason to see what happens. You don’t promise a win you haven’t been asked to deliver." },
       { t:"Just say you’re going to win.", if:s=>!s.f.missedKestrelShift, e:{rp:-3},
         res:"You promised the victory. A couple of the boys look at you. One of them mutters that you shouldn’t do that unless it’s locked." },
       { t:"Keep it short: “See you Saturday.”", if:s=>!s.f.missedKestrelShift, e:{rp:1},
-        res:"Safe. Forgettable. Doesn’t hurt you. Doesn’t help much either." }
+        res:"The promoter keeps the clip because it has the date. But it doesn’t say who you’re facing or why anyone should buy a ticket to see you." }
     ]}
   ]},
   { stage:3, loc:'The Plan', place:'Kestrel Youth Hall · An hour before doors', bg:'loadIn', steps:[
     { who:'narr', txt:s=>s.f.kestrelMakeupCrew
-      ? "You’ve got ten minutes to change. The booker says the veteran is going over. Find him before he warms up and get a clear cue for the finish."
+      ? "You’ve got ten minutes to change. The promoter has picked the veteran to win. Find him before he warms up and agree on a signal for the final move."
       : s.f.kestrelMakeupPractice
         ? "The booker put you in a short slot on the later card. The veteran gets the pin. He’s heard you worked with Crimson again. Go find him and agree how you’ll get there."
-        : "An hour before doors. The promoter tells you the veteran is going over. You go looking for him to agree how." },
-    { who:'narr', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, txt:"He’s outside, smoking, in no hurry at all." },
-    { who:'opp', mood:'a', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, nm:'The Veteran', role:'Your opponent tonight', txt:"We’ll call it in the ring. I know what I’m doing." },
-    { who:'narr', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, txt:"Calling it in the ring can work when both people know what to listen for. Right now, he hasn’t even given you a cue for the finish." },
+        : "An hour before doors. The promoter tells you the veteran is meant to pin you. He hasn’t said how the match will get to that pin, so you go looking for your opponent." },
+    { who:'narr', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, txt:"You find Gabe Ward smoking by the side door. He’s worked this hall for years. When you ask what he wants to do in the ring, he finishes his cigarette before he answers." },
+    { who:'opp', mood:'a', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, nm:'Gabe Ward', role:'Your opponent tonight', txt:"The promoter wants me to win. I’ll tell you what comes next once we’re out there." },
+    { who:'narr', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, txt:"Some experienced wrestlers decide the moves as they go, using quiet cues the audience can’t hear. That works if both of you know the signals. So far Gabe’s only told you who wins." },
     { who:'you', choice:true, label:"Match plan", ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'},
       prompt:s=>s.f.kestrelMakeupCrew ? "You don’t have long before the replacement match. How do you handle him?" : "How do you handle him before doors?", options:[
-      { t:"Push for a basic structure.", preview:'Get a few agreed spots and a finish before you walk out.', e:{rp:2}, f:'debutPlan',
-        res:"He gives you a few spots and a finish. On his way out he stops to show you the signal for when he wants you to stay down." },
+      { t:"Push for a basic structure.", preview:'Agree on a few key moves and how you’ll get to the pin.', e:{rp:2}, f:'debutPlan',
+        res:"You agree on the opening, when you’ll start fighting back, and the move he’ll use to pin you. Before he goes inside, he shows you the signal for when to stay down." },
       { t:"Let him call it.", preview:'Keep the peace now, but go in without a cue.', e:{},
         res:"He nods and goes back to his cigarette. You’ve agreed to lose, but you still don’t know how he wants to get there." },
       { t:"Offer to ask the promoter for a different opponent.", preview:'Make it clear you won’t go out without a plan. He may take it personally.', e:{rp:1}, f:'debutPlan',
@@ -2977,16 +2979,18 @@ const story = [
     { who:'narr', ctx:{loc:'Kestrel Youth Hall',place:'Backstage · Your match is next',bg:'curtainNerves'}, txt:s=>s.f.debutPlan
       ? "You sit with your wrists taped and go over the signal he gave you. You can hear chairs scrape as the next row fills. For once you know what to do when they call your name. Your hands still won’t settle."
       : "You sit with your wrists taped. Out front, someone drags another row of chairs across the court. You know how the match ends. It’s everything between your name and the finish that you’re trying not to think about." },
-    { who:'narr', ctx:{loc:'Kestrel Youth Hall',place:'At the curtain · Your match is next',bg:'kestrelHall'}, txt:"Through the curtain you can see the first two rows. The veteran is already holding the ropes open." },
+    { who:'narr', ctx:{loc:'Kestrel Youth Hall',place:'At the curtain · Your match is next',bg:'kestrelHall'}, txt:"Through the curtain you can see the first two rows. Gabe is already holding the ropes open." },
     { who:'narr', ctx:{loc:'Kestrel Youth Hall',place:'In the ring · Before the bell',bg:'kestrelHall'}, txt:"Your boot brushes the bottom rope as you climb in. The ref checks his watch." },
     { who:'narr', bout:'debut' }
   ]},
   { stage:3, loc:'After the Debut', place:'Home · Sunday', bg:'home', steps:[
-    { who:'narr', txt:"Your wife made it to the Kestrel match. She sat with a friend and clapped in the right places. The kids were with a sitter. After that it got harder. A sitter, the drive, a Saturday that already belonged to the kids." },
-    { who:'wife', mood:'n', txt:"I want to come. I do. We can’t keep asking the same person to take both of them, and I can’t do four hours in the car with them on a Saturday." },
-    { who:'narr', txt:"Friends are the same. One makes it. The next time there’s a birthday, or work, or it’s just too far. You send the footage home. Your dad watches the bump and asks if you’re all right. Your mum sees you sore on Sunday and doesn’t want to see the rest." },
-    { who:'wife', mood:'d', txt:"They don’t enjoy it. They see you limping and they think it’s going to be the one that puts you in hospital. I don’t know how to tell them it’s meant to look like that." },
-    { who:'you', mood:'s', txt:"Nobody at home is glad I’m doing this. They just want me in one piece." }
+    { who:'narr', txt:s=>s.f.kestrelMakeupCrew
+      ? "You went to Kestrel to set up the ring, not to wrestle. By the time you got a last-minute spot, there was no way your wife could get the kids looked after and make it to the hall. On Sunday you pull up the video so she can see what she missed."
+      : "Your wife got a sitter for Kestrel and came with a friend. From the ring you spotted her clapping. On Sunday you start to mention the next show and realise it’s another whole Saturday to work out, not just another ten minutes in a ring." },
+    { who:'wife', mood:'n', txt:"I want to see you wrestle. I just can’t get a sitter for every show, and I’m not doing a four-hour drive with the kids every other Saturday." },
+    { who:'narr', txt:"You show your grandfather the Kestrel footage on your phone. When you hit the mat, he asks you to rewind. Not because he liked it. He wants to see where your head landed. He watches the rest with his arms folded. When it ends, he says he hated watching you get thrown about." },
+    { who:'wife', mood:'d', txt:"He saw you get up fine in the video. Then he saw how long it took you to get out of the car today. I think that’s the part he can’t square." },
+    { who:'you', mood:'s', txt:"I wanted him to see that the crowd cared whether I got back up. He just wanted me to stop landing on my back. I don’t know what to say to that." }
   ]},
   { stage:3, loc:'Art & Comic Expo', intro:['tntInter'], place:'Larkhaven · Convention centre', bg:'show', steps:[
     { who:'narr', txt:"Crimson Star calls. Art & Comic Expo in Larkhaven. He’s running the ring. It’s interstate. This is how it goes once you’re not in his yard every Sunday. He still wants you on the date. He still wants the ropes in the boot." },
@@ -4476,6 +4480,7 @@ const NAMED_FACE = {
   'The Big Guy':'mohawk',
   'Mick “The Rig” Doyle':'roar',
   'Rocco Steel':'brace',
+  'Gabe Ward':'redwhite',
   'Lucky Lachlan':'thumbs',
   'Redgum regulars':'red'
 };
@@ -4938,7 +4943,7 @@ function show(){
     const drill = tutorial || resetDrill || st.bout === 'drill';
     const redo = st.bout === 'redo';
     const ctx = { loc:tutorial ? 'First Practice Match' : resetDrill ? 'Lost in the Sequence' : drill ? 'Called in the Ring' : redo ? 'One More Go' : 'Kestrel Youth Hall', place:drill ? sc.place || '' : 'In the ring · Before the bell', bg:drill ? sc.bg : 'show' };
-    const match = makeBout({ opp:drill ? 'Training Partner' : redo ? 'Cal Mercer' : 'The Veteran',
+    const match = makeBout({ opp:drill ? 'Training Partner' : redo ? 'Cal Mercer' : 'Gabe Ward',
       caller:redo ? 'showboat' : 'veteran', drill, tutorial, finish:'loss', agreed:drill || redo || !!s.f.debutPlan,
       venue:drill ? null : redo ? 'av' : 'pcyc', ctx });
     if (drill && hasSecondBlock(s) && !s.f.lateSecondBlock && !(s.f.paidFullCourse && s.f.lateToBlock)) match.b.trust++;
@@ -4952,6 +4957,7 @@ function show(){
     if (resetDrill) Object.assign(match.b, {storySpot:'reset', rehearsed:!!s.f.trainingSix});
     if (st.bout === 'debut') {
       match.b.hallAudition = true;
+      match.b.kestrelPlanTalked = !!s.f.debutPlan;
       if (s.f.paidBookingPhoto && !s.f.missedKestrelShift) match.b.heat = 1;
       match.b.trust = boutLimit(match.b.trust + (s.f.extraPractice ? 1 : 0) - (s.f.rushedDebut ? 1 : 0) + (s.f.kestrelMakeupPractice ? 1 : 0), 4);
       if (s.f.extraPractice || s.f.kestrelMakeupPractice) match.b.rehearsed = true;
@@ -5264,6 +5270,22 @@ const OPP_CALLERS = {
   'Shane Danger':'showboat', 'Tex Wilde':'veteran', 'Dazza Blaze':'showboat', 'Nate Vale':'veteran',
   'Cal Mercer':'showboat'
 };
+function lastSinglesOpponent(state) {
+  if (state.lastSinglesOpponent) return state.lastSinglesOpponent;
+  // Earlier saves already have match result lines. Ignore crew, feedback and tag cards.
+  for (let i=state.log.length-1;i>=0;i--) {
+    const m=/^(?:Win by pinfall|Loss by pinfall|Time-limit draw|Loss by count-out|Loss by disqualification) vs (.+)$/.exec(state.log[i].t);
+    if (m && !/Team|Challengers|Visitors/.test(m[1])) return m[1];
+  }
+  return '';
+}
+function chooseFreshOpponent(pool, previous) {
+  const old = previous && opponentArtwork(previous);
+  const others = pool.filter(name => name !== previous);
+  const distinct = others.filter(name => opponentArtwork(name) !== old);
+  const candidates = distinct.length ? distinct : others.length ? others : pool;
+  return candidates[Math.floor(Math.random()*candidates.length)];
+}
 const OPPS = Object.keys(OPP_CALLERS).filter(opp => !['Nate Vale','Cal Mercer'].includes(opp));
 
 /* ---------- Text pools ---------- */
@@ -5393,7 +5415,9 @@ function genPost(cfg, scene){
   }
   recordStoryVenue(cfg.venue,won?'Won the match':'Lost the match');
   const ctx = afterMatchContext({loc:scene.loc},false);
-  const beats = postBeats(cfg.venue, won, cfg.opp || pick('opp', OPPS), cfg, false, ctx);
+  const opp = cfg.opp || chooseFreshOpponent(OPPS,lastSinglesOpponent(s));
+  s.lastSinglesOpponent = opp;
+  const beats = postBeats(cfg.venue, won, opp, cfg, false, ctx);
   if (cfg.venue === 'av') beats.unshift(R({speaker:'Show costs',head:'What the night cost',
     txt:'The fuel, parking, food and gear came to fifty before you walked through the curtain. You count the receipts before you look for an envelope.',
     e:{mon:-offerFare({v:'av'})},ctx,mood:'tired'}));
@@ -6206,6 +6230,7 @@ function renderQ(){
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
     const b = it.b;
+    if (b.hallAudition && b.kestrelPlanTalked == null) b.kestrelPlanTalked = !!s.f.debutPlan;
     if (b.flare === undefined) {
       const opening = b.phase === (b.drill && !b.tutorial && !b.interruptions ? 1 : 0);
       b.flare = opening && !b.last && !b.prep?.rested && s.bod <= 62 ? lingeringInjuries(s)[0] || null : null;
@@ -7122,10 +7147,10 @@ function renderRedgumPosterReply(it) {
           ? 'You edit the poster, keeping the same photo and giant ring name. The only thing you add is a tall white chef’s hat, tilted over one eyebrow. You post it on your own wrestling page.'
           : 'You leave the poster alone. You write a short post on your own page so anyone who bought a ticket can see it.',null,{ctx:it.ctx}),
         L('you',chef
-          ? 'Sorry to anyone who came expecting to see me wrestle. The poster gave you that impression and I helped spread it. Thanks for coming anyway. Hope the sausages were all right.'
+          ? 'Sorry to anyone who came expecting to see me wrestle. The poster gave you that impression and I helped spread it. Thanks for coming anyway. Hope the chips were all right.'
           : 'Sorry if you bought a ticket expecting a match from me. I shared the poster and I should’ve made it clearer that I wasn’t booked for a match. Thanks for coming and asking for me.', 'n',{ctx:it.ctx}),
         R({speaker:'Your wrestling page',head:chef?'The chef poster gets shared':'The fans get an answer',ctx:it.ctx,e:chef?{ca:1}:{},
-          txt:chef?'The dad from the counter comments, “Sausages were fine. Still wanted to see you wrestle.” Redgum asks you to take the picture down. You leave it up.':'The dad from the counter replies that he’s glad someone explained. He asks you to share the next date once you know you’re actually on.'})
+          txt:chef?'The dad from the counter comments, “Chips were fine. Still wanted to see you wrestle.” Redgum asks you to take the picture down. You leave it up.':'The dad from the counter replies that he’s glad someone explained. He asks you to share the next date once you know you’re actually on.'})
       ];
       s.q.splice(s.qi,1,...lines); busy=false; renderQ();
     };
@@ -7357,7 +7382,9 @@ function genShow(w){
   const opponents = [...OPPS];
   if (s.peers['Nate Vale'] === 'trusted') opponents.push('Nate Vale');
   if (s.peers['Cal Mercer']) opponents.push('Cal Mercer');
-  const opp = tag ? 'Ternhaven Challengers' : o.circuitCard ? 'Rocco Steel' : o.rematch?.opp || reply?.opponent || pick('opp', opponents);
+  const previous = lastSinglesOpponent(s);
+  const called = o.rematch?.opp || reply?.opponent || (o.circuitCard ? 'Rocco Steel' : '');
+  const opp = tag ? 'Ternhaven Challengers' : called || chooseFreshOpponent(opponents, previous);
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const bookedWin = !o.traineeLead && !rookie && o.rematch?.plan !== 'grudge' && house.production !== 'local' && format !== 'timed' && Math.random() < winChance();
@@ -7793,7 +7820,7 @@ function crowdLine(b) {
 }
 function ringsideCall(b) {
   if (b.phase === 5) return b.mask ? 'Make them believe the babyface can get away.' : 'Give them a glimpse of you fighting back.';
-  if (b.phase === 6) return b.mask ? 'Cut off the first fightback, not the whole match.' : 'Take the planned cutoff. You’ll get the real comeback next.';
+  if (b.phase === 6) return b.mask ? 'Cut off the first fightback, not the whole match.' : 'Let him stop your first attempt. You’ll get another chance to fight back.';
   const cut = heelCutHeadline(b);
   if (cut) return cut;
   if (heelMayCut(b) && b.heelCut) return 'He’s calling for the pin before you’ve had a comeback.';
@@ -7974,7 +8001,7 @@ function resultPoseFor(b, result, ending, turn) {
   return result.won ? 'result-win' : b.wear >= 4 && b.impactSite ? 'result-hurt' : 'result-loss';
 }
 const RING_RESULT_BOXES = {
-  'result-win':[153,24,77,106], 'result-loss':[111,89,145,41], 'result-hurt':[129,60,102,72],
+  'result-win':[153,24,77,106], 'result-loss':[127,95,140,41], 'result-hurt':[140,64,102,72],
   'training-win':[105,46,84,112], 'training-loss':[63,114,156,43]
 };
 function setSvgArt(image,path,{x,y,width,height}) {
@@ -7988,7 +8015,12 @@ function renderResultPose(key) {
   const [x,y,width,height]=RING_RESULT_BOXES[key];
   setSvgArt($('boutResultArt'),'assets/bushido/match/'+key+'.webp',{x,y,width,height});
   const shadow=$('boutResultShadow'), down=key.endsWith('loss') || key.endsWith('hurt');
-  for (const [attr,value] of Object.entries({cx:x+width/2,cy:y+height,rx:width*(down ? .40 : .33),ry:down?4.5:3.3})) shadow.setAttribute(attr,value);
+  const horizontal=key.endsWith('loss'), floor=y+height;
+  // Ground shadow overlaps the pose: shoulders/hips for a flat fall, feet otherwise.
+  for (const [attr,value] of Object.entries({cx:x+width*(horizontal ? .42 : .50),cy:floor-(horizontal?9:1),rx:width*(horizontal ? .36 : .33),ry:horizontal?4:2.6,opacity:down ? .30 : .42})) shadow.setAttribute(attr,value);
+  const contact=$('boutGroundContact');
+  contact.setAttribute('visibility',horizontal?'visible':'hidden');
+  for(const [attr,value] of Object.entries({cx:x+width*.27,cy:floor-10,rx:width*.14,ry:2.7})) contact.setAttribute(attr,value);
   art.dataset.resultPose=key;
 }
 function renderRingReferee(b, venue) {
@@ -8003,7 +8035,7 @@ function updateBoutCamera() {
   const art = $('boutArt');
   const motion = art.dataset.motion || '';
   const bushidoGear = art.dataset.bushidoGear === 'true';
-  const wide = keepWideView || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
+  const wide = keepWideView || art.dataset.resultPose || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
     || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   const training = art.dataset.drill === 'true';
   if (training) {
@@ -8035,7 +8067,8 @@ function updateBoutCamera() {
   } else {
     delete art.dataset.trainPose;
     delete art.dataset.trainee;
-    const painted = bushidoGear && art.dataset.turn !== 'true' && !art.dataset.legal && !/^(pin-|near-|rope-break|walkout|tag)/.test(motion);
+    const painted = bushidoGear && art.dataset.turn !== 'true' && art.dataset.legal !== 'johnny' &&
+      (!art.dataset.legal || /^(pin-|near-)/.test(motion)) && !/^(walkout|tag)/.test(motion);
     if (painted && bushidoMatchArt[pose].dataset.ready === 'true') art.dataset.bushidoPose = pose;
     else delete art.dataset.bushidoPose;
     art.dataset.oppArt = $('oppGlow').dataset.ready === 'true' ? 'true' : '';
@@ -8195,7 +8228,8 @@ function matchCrowdAppeal(b, result) {
   if (b.drill) return 0;
   if (result.changedFinish) return result.won ? (b.heat >= 4 ? 6 : 1) : -1;
   if (b.heat < 2) return -1;
-  return (b.heat >= 5 ? 3 : b.heat >= 4 ? 2 : 1) + Number(result.won) + Number(result.extraSpot === 'landed');
+  return (b.heat >= 5 ? 3 : b.heat >= 4 ? 2 : 1) + Number(result.won) + Number(result.extraSpot === 'landed') +
+    Number(!!b.comebackStandout && !result.fumbled);
 }
 
 function finishChoiceNote(it, key) {
@@ -8203,7 +8237,7 @@ function finishChoiceNote(it, key) {
   if (key === 'safe-singles') return 'Keep the booked winner · No extra wear · Less Rep and Crowd';
   if (key === 'booked' && nearRopes(b)) return 'Rope break likely';
   if (key === 'pair-finish' || key === 'booked') {
-    if (bookedFinishReady(b)) return 'Keeps the booked winner · Builds Rep';
+    if (bookedFinishReady(b)) return 'Keep the agreed winner · Gain 3 Rep if the finish goes cleanly';
     if (b.tag) return b.tag.sync ? 'Legal wrestler is spent · The finish can fall apart' : 'Out of sync · The other team can take the fall';
     return b.trust ? 'Out of stamina · The finish can fall apart' : 'Partner won’t follow the call';
   }
@@ -8320,8 +8354,8 @@ function renderBout(it, animate = false) {
     0:'Opening · Let them catch you without a fall',1:'Heat · Work the room, not your body',3:'Finish · Give them the agreed pin'
   });
   const STAGE_NAME = b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
-  exchange.hidden = !!result;
-  exchange.textContent = heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
+  exchange.hidden = false;
+  exchange.textContent = result ? (b.drill ? 'Practice complete' : 'Match complete') : heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
     : (b.mask ? maskLabel() + ' · ' : '') + (STAGE_JOB[b.phase] || 'The match');
   document.body.dataset.stage = { 0:'shine', 1:'heat', 5:'hope', 6:'heat', 2:'comeback', 4:'hope', 3:'finish' }[b.phase] || '';
   const position = !b.tag && !b.drill && !turn ? b.position || 'centre' : '';
@@ -8341,6 +8375,7 @@ function renderBout(it, animate = false) {
     else if (result.fumbled) outcome.textContent += ' · Finish broke down';
     else if (['safe','safe-singles','pair-simple'].includes(last.move)) outcome.textContent += ' · Quick finish';
   }
+  const plainBeat = {0:'Opening: give fans someone to root for',1:'Your opponent takes control',5:'A brief chance to get back up',6:'Your opponent stops the first fightback',2:'The big fightback',4:'A pin that nearly reaches three',3:'How the match ends'};
   steps.replaceChildren(...phases.map((phase, i) => {
     const step = document.createElement('span');
     step.className = 'bout-step';
@@ -8349,6 +8384,7 @@ function renderBout(it, animate = false) {
       mark.textContent = String(i + 1);
       mark.setAttribute('aria-hidden','true');
       step.setAttribute('role','listitem');
+      if (!b.tag && plainBeat[phase]) step.title = plainBeat[phase];
       if (i === current && !result) step.setAttribute('aria-current','step');
       step.append(mark, document.createTextNode(STAGE_NAME[phase] || ''));
     } else step.textContent = STAGE_NAME[phase] || '';
@@ -8456,6 +8492,7 @@ function renderBout(it, animate = false) {
     plate.classList.remove('pop');
   }
   $('boutWindTitle').textContent = b.tag ? 'Your stamina' : 'Stamina';
+  $('boutTrustTitle').textContent = b.drill || b.tag ? 'Partner trust' : 'Opponent trust';
   art.dataset.house = practiceSite(b) || (b.carny && CARNY_HOUSE[b.carny] ? CARNY_HOUSE[b.carny] : b.interruptions === 'public' ? 'yard' : SHOW_CARDS[it.venue]?.theme || 'club');
   art.dataset.headbands = !!b.headbands;
   art.dataset.caller = b.caller;
@@ -8474,12 +8511,19 @@ function renderBout(it, animate = false) {
   }
   clearTimeout(renderBout.poseTimer);
   const pose = resultPoseFor(b,result,ending,turn);
-  renderResultPose(animate ? '' : pose);
+  const bushidoCanBeDown = !turn && !b.mask && b.tag?.legal !== 'johnny' && b.storySpot !== 'recoveryHeel';
+  const downOnMat = bushidoCanBeDown && (last?.motion === 'near-you' || ending === 'pin' && !result.won ||
+    last?.move === 'wait-crowd' || !last && b.phase === 2 && b.comebackWaited);
+  const livePose = downOnMat ? (b.drill ? 'training-loss' : 'result-loss') : '';
+  renderResultPose(animate ? livePose : pose || livePose);
   renderRingReferee(b,it.venue);
   updateBoutCamera();
-  if (animate && pose) renderBout.poseTimer = setTimeout(() => {
-    if (s.q[s.qi] === it && $('vn').classList.contains('in-bout')) renderResultPose(pose);
-  }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 920);
+  if (animate && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
+    if (s.q[s.qi] === it && $('vn').classList.contains('in-bout')) {
+      renderResultPose(pose);
+      updateBoutCamera();
+    }
+  }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2140);
   if (animate && !pinCount.hidden) ringFrame.dataset.counting = 'true';
   if (animate && last) {
     ringFrame.dataset.hit = 'true';
@@ -8530,7 +8574,7 @@ function renderBout(it, animate = false) {
   $('matchPrompt').hidden = !!last && !turn;
   const read = canUseScoutedRead(b);
   $('matchPrompt').textContent = turn ? 'You both get a shot at the singles title.' : last ? '' : read ? {
-    veteran:'From the opener: sell his forearm and let the boos build.',
+    veteran:'You saw his opening earlier. Make his forearm strike look convincing and give the crowd time to boo.',
     bully:'From the opener: take the rope where the referee can see your boot.',
     showboat:'From the opener: cut him off while he’s arguing with the front row.'
   }[b.caller] : headline;
@@ -8582,6 +8626,15 @@ function renderBout(it, animate = false) {
       chip.textContent = label + (delta > 0 ? ' +' : ' −') + Math.abs(delta);
       payoff.append(chip);
     }
+    if (!b.drill && !b.mask) {
+      const wearAdded = b.wear - (last.wearBefore ?? b.wear);
+      for (const [label,style] of [[wearAdded > 0 ? 'Body −'+wearAdded+' after match' : '', 'down'],
+        [last.move === 'slam' && last.motion === 'slam' && b.comebackStandout ? 'Crowd Appeal +1 after match if you keep the agreed result' : '', 'up']]) {
+        if (!label) continue;
+        const chip=document.createElement('span');
+        chip.className='chip '+style; chip.textContent=label; payoff.append(chip);
+      }
+    }
     if (payoff.childElementCount) choices.append(payoff);
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : 'Through the curtain';
     choices.append(contButton(last.result ? next : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
@@ -8614,9 +8667,7 @@ function renderBout(it, animate = false) {
       key === 'feed-his-reel' ? 'Costs 2 stamina and adds wear · The cheers mostly go to him' :
       key === 'trade-his-reel' ? 'Protect your comeback · Costs 1 stamina' :
       key === 'rehearsed-comeback' ? 'Use the rising crowd · 1 stamina · No lift' :
-      key === 'wait-crowd' ? 'Recover a little stamina · Available once' :
-      key === 'slam' && canReadComeback(b) ? 'Costs stamina · Risky if you’re already tired' :
-      key === 'flash' && canReadComeback(b) ? 'Quick fightback · Costs 1 Stamina' :
+      key === 'wait-crowd' ? matchChoiceHint(b,key) :
       key === 'quick-counter' ? 'Needs breath and a crowd still behind you · Risks partner trust' :
       key === 'ask-opening' ? 'Needs a moment to breathe and a crowd or partner still with you' :
       key === 'concede-cut' ? 'Get a breath · Give up the comeback and near fall' :
@@ -8725,6 +8776,7 @@ function afterMatchContext(ctx, drill) {
 
 function finishBout(it, result) {
   const { b, ctx, w } = it, { won, draw } = result;
+  if (!b.drill && !b.tag && !b.mask) s.lastSinglesOpponent = it.opp;
   if (!b.drill && b.storySpot!=='recoveryHeel' && !b.lastLocal) recordStoryVenue(it.venue,draw?'Time-limit draw':result.method==='countout'?'Count-out loss':result.method==='dq'?'Disqualification loss':won?'Won the match':'Lost the match');
   const rep = result.changedFinish && !result.method ? surprisePinRep(won) : result.rep;
   const appeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'?1:0));
@@ -8740,6 +8792,8 @@ function finishBout(it, result) {
   else if (result.changedFinish) text = 'The bell goes. The argument makes it through the curtain before you do.';
   else if (appeal >= 2) text = 'You can still hear the front row from behind the curtain. Someone on the next match leans out to see what happened.';
   else text = 'The ring announcer is already calling the next match by the time you get off the apron.';
+  if (b.comebackStandout && !result.fumbled && !result.changedFinish && !result.draw && !b.drill && !b.mask)
+    text += '\n\nTwo people near the curtain are still talking about that slam. They remember it even after the pin.';
   if (b.headbands && result.method !== 'countout') text += ' You spotted those blue headbands from the ring. It’s funny how easy it was to pick them out in a room that size.';
   if (b.drill && !b.storySpot && b.interruptions !== 'shed') s.f[b.tutorial ? 'firstPracticeReady' : 'calledPracticeReady'] = b.trust >= 3 && b.wear <= 1 && (!b.tutorial || b.heat >= 2);
   if (b.interruptions === 'shed') {
@@ -8754,7 +8808,7 @@ function finishBout(it, result) {
   }
   if (b.hallAudition) {
     s.f.hallMatchOnTape = true;
-    text += '\n\nThe camera stayed on through the whole match. Now you can send a booker a full bout in front of a crowd, along with the photo and the gear you’ll turn up in.';
+    text += '\n\nThe camera caught the whole match. Now you can send promoters the video and a photo of yourself in the gear you’ll wear. They can see how you work with an opponent in front of a crowd.';
     if (s.f.paidBookingPhoto && !s.f.missedKestrelShift) text += ' The bloke who printed the flyer asks if you can send him the same shot for another card.';
     if (s.f.missedKestrelShift) text += ' You missed the first date, but you’ve got the footage now. The next booker can watch the match instead of asking why your name came off the flyer.';
   }
@@ -8846,7 +8900,7 @@ function finishBout(it, result) {
     ending === 'countout' ? 'You walked out on the booked finish' : result.method === 'dq' ? 'The referee ended the match' :
     result.changedFinish ? 'Finish changed in the ring' : result.fumbled ? 'The planned finish broke down' :
     ['safe-singles','pair-simple'].includes(b.last?.move) ? 'Simpler cover · Booked result kept' : b.tagFinishReset && !result.changedFinish && !result.fumbled && !result.extraSpot ? 'Finish reset · Booked result kept' :
-    repairWorked ? 'You earned back his trust' : result.extraSpot === 'landed' ? 'Extra spot landed · Booked result kept' : 'Booked finish delivered';
+    repairWorked ? 'You earned back his trust' : result.extraSpot === 'landed' ? 'Extra spot landed · Booked result kept' : draw ? 'Kept the agreed draw' : won ? 'Won as agreed' : 'Lost as agreed · the promoter can count on you';
   const recap = R({ kind:'match', impact, speaker:b.drill ? 'Training' : 'After the bell',
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
@@ -9669,6 +9723,7 @@ function validState(x){
       || !Array.isArray(run.venues) || run.venues.length > run.shows || new Set(run.venues).size !== run.venues.length
       || !run.venues.every(v => Object.hasOwn(SHOW_CARDS, v))) return false;
   }
+  if (x.lastSinglesOpponent != null && (typeof x.lastSinglesOpponent !== 'string' || x.lastSinglesOpponent.length > 80)) return false;
   if (x.recentWeeks != null && (!Array.isArray(x.recentWeeks) || x.recentWeeks.length > 3 ||
     !x.recentWeeks.every(k => k === null || Object.hasOwn(GAPNAME,k)))) return false;
   if (x.ringName !== undefined && (typeof x.ringName !== 'string' || x.ringName.length > 22)) return false;

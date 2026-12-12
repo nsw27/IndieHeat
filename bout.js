@@ -473,7 +473,7 @@ function boutCue(b) {
       const room = {
         quiet: 'A few people are watching but nobody’s calling for you. Give them something small to get behind.',
         building: 'Two kids are clapping and a few more are picking it up. One beat might be enough for the whole row.',
-        ready: 'The front row is on its feet. The heel gives you the nod. Go now or the moment will pass.'
+        ready: 'The front row is already cheering for you. Your opponent nods to tell you it’s time to fight back. If you wait, that reaction can fade.'
       }[comebackCrowd(b)];
       return room + (b.wind < 3 ? ' Your legs feel heavy. You don’t need a lift to turn this around.' : '');
     }
@@ -551,7 +551,7 @@ function boutOptions(b) {
   if (canSimplifySingles(b)) options.push(['safe-singles','Call a simple cover and keep the booked result']);
   if (!b.heelLed && !b.faceCoach && !heelMayCut(b) && b.prep?.drilled && b.format !== 'rumble' && b.phase === (b.format === 'sprint' ? 0 : 2)) {
     options.push(['trained', b.tag ? 'Use the tag drill to clear the corner' :
-      b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you drilled']);
+      b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you practised']);
   }
   if (!b.heelLed && !b.faceCoach && canCallAudible(b)) options.push(['audible', 'Ask for a reset in centre ring']);
   return options;
@@ -583,8 +583,15 @@ function matchChoiceHint(b, key) {
     case 'ropes': return b.ring === 'tight' && !b.checked ?
       'Try to catch a breath · The ref may miss the break' : 'Buy a breath · An abrupt break can cool the Crowd';
     case 'cutoff': return 'Fight for a quick reaction · Risk taking the bump instead';
-    case 'slam': return 'Big Crowd reaction if it lands · Needs 3 Stamina and Trust';
-    case 'flash': return 'Quick fightback, no lift · Costs 1 Stamina';
+    case 'slam': {
+      if (b.ring === 'soft' && !b.checked) return 'Unsafe on this mat · Costs 2 Stamina and 3 Body';
+      if (b.wind < 3 || !b.trust) return 'You need 3 Stamina and some Trust · A failed lift hurts';
+      return b.drill ? '−3 Stamina · Practise the lift' : '−3 Stamina · −1 Body · +1 lasting Crowd Appeal if the agreed finish holds';
+    }
+    case 'flash': return '−1 Stamina · Builds Crowd and Trust without a lift';
+    case 'wait-crowd': return (b.wind < 6 ? '+1 Stamina' : 'Stamina already full') + ({
+      ready:' · Crowd −2: they’re already up', building:' · Crowd +2: let the clap spread', quiet:' · Crowd can cool: they aren’t with you yet'
+    })[comebackCrowd(b)] + ' · Same exchange';
     case 'frame': return 'Hit the camera mark · Needs 2 Stamina and Trust';
     case 'wrap': return 'Get a breath · Go straight to the finish';
     case 'breath': return 'Recover up to 2 Stamina · A quiet Crowd can drift';
@@ -598,7 +605,8 @@ function matchChoiceHint(b, key) {
     case 'dump-out': return 'Keep the agreed elimination · You lose';
     case 'stay-in': return 'Change the winner · Costs Rep and Trust';
     case 'stiff-out': return 'Force the elimination · Costs Rep, Trust and Body';
-    case 'trained': return 'Use your preparation once · Keep the exchange simple';
+    case 'trained': return b.tag || b.phase !== 2 ? 'Use the move you practised · One use' :
+      (b.wind < 6 ? '+1 Stamina · ' : '') + 'Builds Trust without a lift · Uses your practice advantage';
     case 'heel-finish-booked': return 'Give them the booked win · Needs breath and Trust for a clean finish';
     case 'mentor-short-call': return 'A clear cue for the rookie · Build Trust';
     case 'mentor-full-call': return 'Use the sequence you rehearsed · Costs 1 Stamina';
@@ -738,9 +746,9 @@ function baseBoutOptions(b) {
     ['cutoff', 'Cut him off while he’s open']
   ];
   if (canReadComeback(b)) return [
-    b.wind > 0 ? ['flash', 'Get up and work a quick comeback'] : ['steady-comeback', 'Keep your feet and work a simple turnaround'],
+    b.wind > 0 ? ['flash', 'Fight back with a quick escape'] : ['steady-comeback', 'Keep your feet and work a simple turnaround'],
     ...(b.wind > 0 ? [['slam', 'Call the big slam']] : []),
-    ...(!b.comebackWaited ? [['wait-crowd', 'Stay down one beat and listen']]
+    ...(!b.comebackWaited ? [['wait-crowd', 'Stay down and catch your breath']]
       : b.wind > 0 ? [['steady-comeback', 'Keep your feet and work a simple turnaround']] : [])
   ];
   if (b.phase === 2) return [
@@ -1004,6 +1012,7 @@ function wrestleBeat(b, move) {
     } else {
       b.heat++;
       b.trust++;
+      if (b.phase === 2) b.wind++;
       motion = 'strike';
       if (b.format === 'sprint' && b.production === 'camera') b.delivered = true;
       text = b.format === 'sprint'
@@ -1169,6 +1178,7 @@ function wrestleBeat(b, move) {
     } else if (move === 'slam' && b.wind >= 3 && b.trust > 0) {
       if (!b.drill && canReadComeback(b) && comebackCrowd(b)==='quiet')b.earlyComeback=true;
       b.wind -= 3; b.heat += canReadComeback(b) && comebackCrowd(b) === 'quiet' ? 1 : 3; b.wear++; motion = 'slam';
+      if (!b.drill && !b.mask) b.comebackStandout = true;
       text = b.drill
         ? 'Your partner pushes off when you call it. You turn him over clean.'
         : b.ring === 'soft'
@@ -1248,7 +1258,10 @@ function wrestleBeat(b, move) {
     } else {
       text = won
         ? 'You take the last exchange at the pace you agreed. He leaves you room to hook the leg. One. Two. Three.'
-        : 'You feed the last exchange the way you called it backstage. He hits the finish, hooks the leg and you stay down for three.';
+        : b.drill ? 'You give him the opening you practised. He pulls up one of your legs to hold your shoulders down. You let the referee count to three.'
+        : b.kestrelPlanTalked === false
+          ? 'You knew he was meant to win, but you never agreed on the final move. He calls it quietly now. You follow his lead and let him pin you for three.'
+          : 'You give him a clear opening for his finishing move. He pulls up one leg and holds your shoulders down. You let the ref count to three.';
     }
     motion = won ? 'pin-win' : 'pin-loss';
     result = { won, rep, fumbled };
@@ -1281,7 +1294,7 @@ function wrestleBeat(b, move) {
       .replace('while he argues with the group at the apron', 'while he gives the group at the apron something to watch')
       .replace('the way you called it backstage', 'the way you called it at the apron');
   }
-  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, ...tagBefore, ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
+  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }
