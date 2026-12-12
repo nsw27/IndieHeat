@@ -1631,6 +1631,7 @@
       <div class="goal" id="chGoal"></div><br>
       <button id="chBtn" onclick="leaveChapter()">Begin Chapter</button>
     </div>
+    <figure class="moment-panel chapter-moment" id="chapterMoment" hidden><img alt=""></figure>
   </div>
   <div id="play" class="screen">
     <div class="hud">
@@ -1909,6 +1910,7 @@
               <label class="bout-meter"><span>Partner trust <b id="boutTrustLabel"></b></span><meter id="boutTrust" min="0" max="4"></meter></label>
             </div>
           </div>
+        <figure class="moment-panel" id="momentPanel" hidden><img alt=""></figure>
         <div class="dbox" id="dbox">
           <div class="speaker" id="speaker">—</div>
           <div class="skiphint" id="skiphint">Click to skip</div>
@@ -3841,6 +3843,7 @@ function setBg(key){
   if (PAINTED[key]) { paintVenue(key); return; }
   if (!Object.hasOwn(SCENES, key) || key === curBg) return;
   curBg = key; bgFlip = !bgFlip;
+  syncMoment(null);
   $('vn').dataset.scene = key;
   document.body.dataset.scene = key;
   document.body.dataset.painted = '';
@@ -3870,10 +3873,22 @@ const MOMENTS = {
   bills: { src:'assets/moments/bills.png', panel:'#2a1c16', edge:'#c4895a', ink:'#f6d7b0', pos:'center 40%' },
   onCall: { src:'assets/moments/on-call.png', panel:'#1c1820', edge:'#d0a070', ink:'#f3dcc4', pos:'center 42%' }
 };
+/* Key moments are their own comic panel, not a background (ui.css, Moment panels). */
+function syncMoment(art){
+  document.body.dataset.moment = art ? '1' : '';
+  for (const id of ['momentPanel', 'chapterMoment']) {
+    const fig = $(id);
+    fig.hidden = !art;
+    if (!art) { fig.firstElementChild.removeAttribute('src'); continue; }
+    fig.firstElementChild.src = artworkURL(art.src);
+    fig.classList.remove('slam'); void fig.offsetWidth; fig.classList.add('slam');
+  }
+}
 function paintMoment(key){
   if (key === curBg || !MOMENTS[key]) return;
   curBg = key; bgFlip = !bgFlip;
   const art = MOMENTS[key];
+  syncMoment(art);
   $('vn').dataset.scene = key;
   document.body.dataset.scene = key;
   document.body.dataset.painted = '1';
@@ -3895,6 +3910,7 @@ function paintMoment(key){
 function paintVenue(key){
   if (key === curBg) return;
   curBg = key; bgFlip = !bgFlip;
+  syncMoment(null);
   const art = PAINTED[key];
   $('vn').dataset.scene = key;
   document.body.dataset.scene = key;
@@ -4116,6 +4132,7 @@ function showCallFace() {
     let img = slot.querySelector('img');
     if (!img) { img = document.createElement('img'); img.alt = ''; slot.replaceChildren(img); }
     if (img.getAttribute('src') !== art.getAttribute('src')) img.src = art.src;
+    img.className = art.className; img.style.cssText = art.style.cssText;   // carry the framing box
   } else slot.replaceChildren(art.cloneNode(true));
   $('callFaceName').textContent = $('rname').textContent;
   face.hidden = false;
@@ -4126,7 +4143,7 @@ function hideRight(){
 }
 function youRole(){ return ['Fan in the crowd','Trainee','Trainee','Rookie','Newcomer','Working wrestler','Working wrestler','Working wrestler'][curStage()] || 'Wrestler'; }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
-function setAccent(hex){ const b = $('dbox'); b.style.setProperty('--accent', hex); b.style.setProperty('--accentD', shadeHex(hex, -0.6)); b.style.setProperty('--accentGlow', hexA(hex, 0.45)); }
+function setAccent(hex){ const b = $('dbox'); b.dataset.side = ''; b.style.setProperty('--accent', hex); b.style.setProperty('--accentD', shadeHex(hex, -0.6)); b.style.setProperty('--accentGlow', hexA(hex, 0.45)); }
 
 /* ---------- Stat bars ---------- */
 function widthOf(k, v){
@@ -4424,6 +4441,7 @@ function renderLine(st, onCont){
   sp.textContent = narr ? 'Narration' : you ? (st.nm || s.name) : (st.nm || CAST[who].name);
   sp.className = 'speaker' + (narr ? ' narr' : '');
   setAccent(narr || you ? CAST.you.rim : CAST[who].rim);
+  $('dbox').dataset.side = narr ? 'narr' : you ? 'you' : 'them';
   dl.className = 'dialogue' + (narr ? ' narr' : '');
   const box = $('choices'); box.innerHTML = '';
   box.appendChild(contButton('Continue', onCont || next));

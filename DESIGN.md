@@ -11,6 +11,21 @@ Read this before changing anything that is drawn on screen. These rules exist be
   - Type: `--fs-xs` 12 · `--fs-sm` 14 · `--fs-md` 16 · `--fs-lg` 19 · `--fs-xl` 24 · `--fs-2xl` 32 · `--fs-display`.
   - Colour: `--c-ground`, `--c-scrim`, `--c-edge` (the poster frame colour), `--c-accent` (logo orange), `--c-hot` (damage, danger), `--c-ink`, `--c-ink-2`, `--c-ink-3`.
   - Shape: `--r-sm` 3px for frames and buttons, `--r-md` 6px only for small chips. `--shadow-hard` (comic offset) for anything you click or read; `--shadow-soft` only to lift a panel off a painting.
+  - Comic print: `--c-line` (ink), `--c-paper`, `--c-paper-ink`, `--c-caption` (caption yellow), `--c-caption-ink`, `--panel-line`, `--panel-shadow`, `--panel-shadow-sm`, `--halftone`, `--halftone-light`, `--dot`.
+
+## 1a. The look: a printed comic
+
+The game is a comic book about a wrestler. Every screen should read like a page of one. That identity comes from a few rules used everywhere, not from extra effects.
+
+- **Everything you read is a panel.** Square corners, a 3px ink line (`--panel-line`) and a hard ink drop shadow. Art panels (portraits, moment panels, the chapter cover, the title poster) also get a paper gutter ring: `--panel-shadow`.
+- **The dialogue box has three looks, set by `data-side` on `#dbox`** (`renderLine` sets it; `setAccent` clears it):
+  - `you` / `them`: a **paper speech bubble** with a tail toward the speaker (player left, them right).
+  - `narr`: a **yellow caption box**.
+  - none (results, Your Call, weeknights, phone): a **dark ink panel** with a light halftone.
+- **Names and places are caption tags.** Speaker names are an ink tab on the box's top edge. The location is a yellow tag, tilted a degree. Portrait names are yellow, skewed plates.
+- **Halftone is the texture.** Dark panels carry `--halftone-light`; the painting behind gets a faint `--halftone` screen. Do not add grain, blur or glow to make something "comic"; use line, flat colour and dots.
+- **Yellow means read me, orange means press me.** Caption yellow is for captions, tags and impact bursts. The house orange (`--c-accent`) is the one primary action (Continue). Choices are equal paper cards that fill yellow on hover.
+- **Tilt sparingly.** Only small tags and moment panels tilt, and never more than 2 degrees.
 
 ## 2. Composition: the painting is the stage
 
@@ -19,6 +34,8 @@ Every story screen has three layers. Keep them in this order of importance.
 1. **The scene painting** (full screen background). It carries the place, the time and the mood.
 2. **The people**: the player portrait on the left, the person they talk to on the right.
 3. **The words**: the dialogue box at the bottom, with the location caption riding on top of it.
+
+**Key moments are not backgrounds.** Art in `assets/moments/` shows a story beat (the flier on the pole, the mall, the bills), so the player has to see all of it. When a scene's background is a moment, the game shows it as its own framed **moment panel** above the dialogue (`#momentPanel`, `syncMoment` in `index.html`, ui.css section 5), whole and uncropped, and blurs the backdrop behind it. If a chapter opens on a moment, the chapter card shows it as the cover art beside the title. Never set a moment as a full-screen background with UI over it.
 
 Rules that follow from that:
 
@@ -33,15 +50,16 @@ Rules that follow from that:
 - Portrait art is a cut-out PNG with transparency. **Run `python3 tools/frame_portraits.py` after adding or changing portrait art.** It measures the figure in each image and writes `portrait-frames.js`.
 - The game frames each portrait from that measurement (`frameArt` in `index.html`, section 1 of `ui.css`): the figure is scaled by its own height and pinned by the top of the head, so every character's face is the same size at the same eye line. `--frame-zoom` controls the shot: 1.65 is a waist-up medium shot for dialogue cards, 1.25 shows more body for the short desk cards.
 - **Do not set `object-position` or `transform: scale()` on a portrait to fix one image.** If one image frames badly, the art needs trimming, or the measured box is wrong. Re-run the tool.
-- Scene paintings (`assets/moments/`) are full-bleed with `object-fit: cover`. When you add one, check where its subject is, and keep UI out of that area.
+- Moments (`assets/moments/`) are shown whole in a moment panel (`object-fit: contain`), so nothing is cropped. Venue paintings (`assets/venues/`) are the full-bleed backgrounds; keep UI out of their subject.
+- Match portraits (the fighter strips, the call face) use the same measured framing, closer in (`--frame-zoom` about 2.1 to 2.3), so heads are never cut off.
 - Player always on the left, facing right. Anyone they talk to on the right (cards flip with `.flip`).
 
 ## 4. Buttons and choices
 
 - **All story choices look the same.** Colour must not hint that one option is better (the game never reveals what a choice does). Do not colour choices by position.
 - Colour carries meaning only where the meaning is real: weeknight activity cards are coloured by kind (gym, rest, work, promo), stat bars by stat.
-- One primary action per screen in the light `Continue` style. Everything else is secondary.
-- Minimum height 44px, visible focus ring, hard comic shadow, `--r-sm` corners.
+- One primary action per screen: the orange `Continue`. Everything else is secondary.
+- Minimum height 44px, visible focus ring, ink line, hard ink shadow, square corners. Buttons lift on hover and press in when clicked.
 
 ## 5. Type
 
@@ -53,4 +71,5 @@ Rules that follow from that:
 
 - Look at the screen at 1366×768, 1920×1080 and a phone (390×844) before you call it done.
 - Check a narration line, a two-person conversation, a choice screen, the booking board, a weeknight, a match and the chapter card.
-- Ask: can I see the painting? Are both faces clear and the same size? Is any box bigger than what's in it? Does anything overlap the art's subject?
+- Ask: can I see the painting? Are both faces clear and the same size? Is any box bigger than what's in it? Does anything overlap the art's subject? Is every moment shown whole in its own panel? Does every box look like part of the same comic?
+- On a phone (620px and under) the face sits beside the stats and the story column scrolls inside itself if it has to. Nothing may draw over the stats.
