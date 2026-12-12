@@ -17,3 +17,7 @@ Review base: 9320a7db42b8aa79e0e6b686502d7fde7d01cec1. This is a source review, 
 - At 360×640 the practice crowd strip could nearly eat the ring. A one-line training chant preserves ring space. The match-result prose also no longer collapses to zero height when a reaction card is present.
 - The broad test sweep also surfaced old assertions for the newspaper headline and renamed comeback buttons. Tests now verify the current presentation and the same outcomes, including opening the right weekly-choice group when a screen uses tabs.
 - Practice trainees and Robby now use the same active pose in the roster portrait and the ring. Reproduced the stale reaction on an unchanged baseline and verified the ready, live-hit and losing legal-tag poses against Chromium.
+
+### 2 am Brisbane: save recovery
+- A write failure used to leave Pause saying “Saved” and allow Main menu/Quit to discard the only current copy. The active game now warns immediately, explains the failure in Pause, and asks before leaving without saving. Download a copy from Pause exports the current session rather than rereading the older on-disk save.
+- Verified in Chromium with failed writes injected after a real new Story career and a Circuit run: the old file stayed intact, the exported file had current stats, declining to leave kept the session, and a later successful write cleared the warning. Native Electron/Windows failure behaviour and the OS close button are not covered by this test.

@@ -1779,7 +1779,7 @@
     <div class="hud">
       <div class="who"><div class="g" id="nm">—</div><div class="chap" id="chapLbl">Chapter 1</div></div>
       <div class="hud-actions">
-        <button class="mute" id="notebookBtn" type="button" aria-haspopup="dialog" title="Pause. Your place is saved.">Pause / Save</button>
+        <button class="mute" id="notebookBtn" type="button" aria-haspopup="dialog" title="Pause and save your place.">Pause / Save</button>
         <button class="mute" id="muteBtn" onclick="toggleMute()" aria-pressed="false">Sound: On</button>
       </div>
       <div class="chapter-progress" style="flex:1; min-width:0;">
@@ -1787,6 +1787,7 @@
         <div class="chapbar"><div id="chapProg"></div></div>
       </div>
     </div>
+    <p class="save-warning" id="saveWarning" role="status" hidden>Progress not saved. Open Pause / Save to download a copy.</p>
     <div class="sheet-lesson" id="sheetLesson" hidden>
       <p>Point at a stat, or the word on a portrait. A note will say what it means.</p>
       <button type="button" id="sheetLessonOk">Got it</button>
@@ -9948,6 +9949,7 @@ function toggleMute(){
 const SAVE_KEY = 'indieheat.save', CIRCUIT_SAVE_KEY = 'indieheat.circuit.save', SAVE_V = 3;
 const LEGACY_MAIN_SAVE_KEY = 'indieheat.save.main-v4';
 let saveProblem = false;
+let saveWriteFailed = false;
 let legacyMainSave = false;
 function saveKey(state = s){ return state.circuit ? CIRCUIT_SAVE_KEY : SAVE_KEY; }
 function readCareer(key) {
@@ -9964,8 +9966,24 @@ function storeCareer(key, raw) {
   }
   localStorage.setItem(key,raw);
 }
+function careerSnapshot() {
+  return JSON.stringify({v:SAVE_V, at:Date.now(), s});
+}
 function save(){
-  try { if (s.scene >= story.length) return; storeCareer(saveKey(), JSON.stringify({ v:SAVE_V, at:Date.now(), s })); } catch (e) {}
+  if (s.scene >= story.length) return !saveWriteFailed;
+  try {
+    storeCareer(saveKey(), careerSnapshot());
+    saveWriteFailed = false;
+  } catch (e) { saveWriteFailed = true; }
+  const warning = $('saveWarning');
+  if (warning.hidden === saveWriteFailed) warning.hidden = !saveWriteFailed;
+  return !saveWriteFailed;
+}
+const SAVE_RESCUE = 'Progress isn’t saved. Download a copy before you leave.';
+function saveBeforeLeaving() {
+  if (save()) return true;
+  $('pauseLead').textContent = SAVE_RESCUE;
+  return confirm('Your latest progress could not be saved. Leave anyway? Choose Cancel to stay and download a copy.');
 }
 function clearSave(key = saveKey()){
   try {
@@ -10645,9 +10663,11 @@ function openSavedRecap() {
 function openNotebook(initialView, focus) {
   const dialog = $('careerNotebook'), body = $('notebookBody');
   if (dialog.open || !($('play').classList.contains('active') || $('chapter').classList.contains('active'))) return;
-  save();
+  const saved = save();
   const chapter = s.circuit ? `The Circuit · month ${s.monthN}` : `Chapter ${Math.max(0, s.stageSeen) + 1}`;
-  $('pauseLead').textContent = `Saved. ${s.name || 'Your career'} · ${chapter}. Resume to carry on, Main menu to leave, or Quit to close the game.`;
+  $('pauseLead').textContent = saved
+    ? `Saved. ${s.name || 'Your career'} · ${chapter}. Resume to carry on, Main menu to leave, or Quit to close the game.`
+    : SAVE_RESCUE;
   body.replaceChildren();
   $('notebookTitle').textContent='Paused';$('notebookClose').textContent='Resume';
   $('pauseTools').hidden=false;$('notebookFileStatus').hidden=false;$('notebookViews').hidden=!!s.circuit;
@@ -10733,12 +10753,16 @@ $('viewPeople').onclick=()=>{renderCareerPeople($('title').classList.contains('a
 $('viewPromotions').onclick=()=>{renderCareerPromotions($('title').classList.contains('active')?titleNotebookState:s);setNotebookView('promotions');};
 $('viewDetails').onclick=()=>setNotebookView('details');
 $('returnToTitle').onclick = () => {
-  save(); stopTyping(); $('careerNotebook').close(); showScreen('title'); initTitle();
+  if (!saveBeforeLeaving()) return;
+  stopTyping(); $('careerNotebook').close(); showScreen('title'); initTitle();
   $(s.circuit ? 'circuitBtn' : 'contBtn').focus();
 };
 function quitGame() {
-  const inCareer = $('play').classList.contains('active') || $('chapter').classList.contains('active') || $('careerNotebook').open;
-  if (inCareer) { save(); stopTyping(); }
+  const inCareer = $('play').classList.contains('active') || $('chapter').classList.contains('active');
+  if (inCareer) {
+    if (!saveBeforeLeaving()) return;
+    stopTyping();
+  }
   try { $('careerNotebook').close(); } catch (e) {}
   if (window.indieHeatDesktop && typeof window.indieHeatDesktop.quit === 'function') {
     window.indieHeatDesktop.quit();
@@ -10760,10 +10784,10 @@ $('quitFromPause').onclick = quitGame;
 
 let selectedSave;
 let fileRequest = 0;
-function downloadSave(status, key = SAVE_KEY) {
+function downloadSave(status, key = SAVE_KEY, current = false) {
   let url;
   try {
-    const raw = readCareer(key);
+    const raw = current ? careerSnapshot() : readCareer(key);
     if (!raw) {
       status.textContent = 'There’s no career to download yet.';
       return;
@@ -10807,7 +10831,7 @@ $('openSaveFolder').onclick = async () => {
 filesDialog.addEventListener('close', resetImport);
 $('exportCareer').onclick = () => downloadSave(fileStatus);
 $('exportCircuit').onclick = () => downloadSave(fileStatus, CIRCUIT_SAVE_KEY);
-$('downloadCareer').onclick = () => downloadSave($('notebookFileStatus'), saveKey());
+$('downloadCareer').onclick = () => downloadSave($('notebookFileStatus'), saveKey(), true);
 $('chooseCareer').onclick = () => {
   resetImport();
   fileInput.click();
