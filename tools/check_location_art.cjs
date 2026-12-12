@@ -40,7 +40,7 @@ const {chromium}=require('playwright');
    await page.getByRole('button',{name:'Continue',exact:true}).click();assert.equal(await page.locator('#momentPanel').isVisible(),false);
    await page.evaluate(()=>{const call=s.q[s.qi];s.q=[call.bout];s.qi=0;show();});
    assert.equal(await page.locator('#boutArt').getAttribute('data-house'),'party');
-   assert.equal(await page.locator('body').getAttribute('data-scene'),'yard');
+   assert.equal(await page.locator('body').getAttribute('data-scene'),'partyLawn');
    await page.evaluate(()=>{const it=s.q[s.qi];s.q=finishBout(it,{won:true,draw:false,rep:3});s.qi=0;show();});
    assert.match(await page.locator('#place').textContent(),/Front lawn/);
    assert.doesNotMatch(await page.locator('#dialogue').textContent(),/curtain/);

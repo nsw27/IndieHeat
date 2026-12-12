@@ -4,6 +4,7 @@ const path = require('node:path');
 
 let mainWindow;
 let toggleFullscreen;
+let isFullscreen;
 const DISPLAY_SETTINGS_VERSION = 2;
 
 const CAREER_FILES = new Map([
@@ -89,13 +90,17 @@ function createWindow() {
   // Legacy files recorded the observed mode, even when fullscreen failed to apply.
   // Try fullscreen again once on upgrade; remember deliberate opt-outs from now on.
   let preferredFullscreen = saved.version !== DISPLAY_SETTINGS_VERSION || saved.fullscreen !== false;
+  const windows = process.platform === 'win32';
   const win = new BrowserWindow({
     ...windowBounds(saved.bounds, area),
     minWidth: Math.min(720, area.width),
     minHeight: Math.min(540, area.height),
     icon: path.join(__dirname, app.isPackaged ? 'IndieHeat.ico' : 'dist/IndieHeat.ico'),
     autoHideMenuBar: true,
-    fullscreen: preferredFullscreen,
+    // Windows applies startup fullscreen only after the native window is visible.
+    fullscreen: !windows && preferredFullscreen,
+    // No Windows title bar in the independent, bounds-based fallback.
+    frame: !windows,
     show: false,
     title: 'Indie Heat',
     backgroundColor: '#171219',
@@ -107,11 +112,75 @@ function createWindow() {
     }
   });
   mainWindow = win;
-  toggleFullscreen = () => {
-    preferredFullscreen = !win.isFullScreen();
-    win.setFullScreen(preferredFullscreen);
-  };
   const contents = win.webContents;
+  let modeRevision = 0;
+  let pending = false;
+  let borderlessFallback = false;
+  let restoreMaximized = !preferredFullscreen && saved.maximized === true;
+  let restoreBounds = windowBounds(saved.bounds, area);
+  let opened = false;
+  const fillsMonitor = () => {
+    const bounds = win.getBounds();
+    const monitor = screen.getDisplayMatching(bounds).bounds;
+    return ['x', 'y', 'width', 'height'].every(key => Math.abs(bounds[key] - monitor[key]) <= 2);
+  };
+  isFullscreen = () => (win.isFullScreen() || borderlessFallback) &&
+    (!windows || fillsMonitor());
+  const notifyFullscreen = () => contents.send('indie-heat:fullscreen-changed', isFullscreen());
+  function applyFullscreen(enter) {
+    const revision = ++modeRevision;
+    pending = windows && enter;
+    if (!enter && borderlessFallback) {
+      borderlessFallback = false;
+      win.setAlwaysOnTop(false);
+    }
+    const targetDisplay = windows && enter ? screen.getDisplayMatching(win.getBounds()) : null;
+    // No automatic fallback to maximized: it uses the work area and leaves
+    // the taskbar showing. Restore maximized only as a deliberate windowed mode.
+    if (windows && enter && win.isMaximized()) win.unmaximize();
+    win.setFullScreen(enter);
+    if (!windows || !enter) {
+      if (windows && !enter) {
+        win.setBounds(restoreBounds);
+        if (restoreMaximized) win.maximize();
+      }
+      notifyFullscreen();
+      return;
+    }
+    setTimeout(() => {
+      if (revision !== modeRevision || win.isDestroyed()) return;
+      if (isFullscreen()) {
+        pending = false;
+        notifyFullscreen();
+        return;
+      }
+      // Electron's kiosk/native routes share the Windows fullscreen path.
+      // Step outside it: place the frameless shell on the whole display, then
+      // cover the taskbar only while this window has keyboard focus.
+      if (win.isFullScreen()) win.setFullScreen(false);
+      if (win.isMaximized()) win.unmaximize();
+      borderlessFallback = true;
+      win.setBounds(targetDisplay.bounds);
+      win.setAlwaysOnTop(win.isFocused(), 'screen-saver');
+      pending = false;
+      if (!isFullscreen()) {
+        borderlessFallback = false;
+        win.setAlwaysOnTop(false);
+        win.setBounds(restoreBounds);
+        if (restoreMaximized) win.maximize();
+      }
+      notifyFullscreen();
+    }, 250);
+  }
+  toggleFullscreen = () => {
+    const enter = pending ? !preferredFullscreen : !isFullscreen();
+    if (windows && enter && !pending) {
+      restoreBounds = win.getNormalBounds();
+      restoreMaximized = win.isMaximized();
+    }
+    preferredFullscreen = enter;
+    applyFullscreen(enter);
+  };
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   contents.on('will-navigate', event => event.preventDefault());
   contents.on('before-input-event', (event, input) => {
@@ -120,21 +189,27 @@ function createWindow() {
       toggleFullscreen();
     }
   });
-  const notifyFullscreen = () => contents.send('indie-heat:fullscreen-changed', win.isFullScreen());
   win.on('enter-full-screen', notifyFullscreen);
   win.on('leave-full-screen', notifyFullscreen);
+  // On Windows bounds may settle after Electron emits the fullscreen event.
+  if (windows) {
+    win.on('focus', () => { if (borderlessFallback) win.setAlwaysOnTop(true, 'screen-saver'); });
+    win.on('blur', () => { if (borderlessFallback) win.setAlwaysOnTop(false); });
+    win.on('resize', () => { if (opened) notifyFullscreen(); });
+    win.on('move', () => { if (opened && preferredFullscreen) notifyFullscreen(); });
+  }
   win.once('ready-to-show', () => {
+    opened = true;
     win.show();
-    // Some window managers defer native fullscreen until the window is visible.
-    if (preferredFullscreen && !win.isFullScreen()) win.setFullScreen(true);
-    else if (!preferredFullscreen && saved.maximized === true) win.maximize();
+    if (preferredFullscreen && !isFullscreen()) applyFullscreen(true);
+    else if (!preferredFullscreen && restoreMaximized) win.maximize();
     notifyFullscreen();
   });
   win.on('close', () => {
     const state = {
       version: DISPLAY_SETTINGS_VERSION,
-      bounds: win.getNormalBounds(),
-      maximized: !preferredFullscreen && win.isMaximized(),
+      bounds: windows && preferredFullscreen ? restoreBounds : win.getNormalBounds(),
+      maximized: windows && preferredFullscreen ? restoreMaximized : win.isMaximized(),
       fullscreen: preferredFullscreen
     };
     try {
@@ -145,7 +220,7 @@ function createWindow() {
       console.warn('Could not save window settings', error.message);
     }
   });
-  win.on('closed', () => { mainWindow = toggleFullscreen = undefined; });
+  win.on('closed', () => { mainWindow = toggleFullscreen = isFullscreen = undefined; });
   win.loadFile(app.isPackaged ? 'IndieHeat.html' : 'index.html').catch(error => {
     dialog.showErrorBox('Indie Heat could not start', error.message);
     app.quit();
@@ -163,7 +238,7 @@ if (!app.requestSingleInstanceLock()) {
     ? {path:saveDirectory,portable:portableSaves} : null);
   ipcMain.handle('indie-heat:open-save-folder', event => event.sender === mainWindow?.webContents && saveDirectory
     ? shell.openPath(saveDirectory) : 'Save folder unavailable.');
-  ipcMain.handle('indie-heat:get-fullscreen', event => event.sender === mainWindow?.webContents && mainWindow.isFullScreen());
+  ipcMain.handle('indie-heat:get-fullscreen', event => event.sender === mainWindow?.webContents && isFullscreen());
   ipcMain.handle('indie-heat:toggle-fullscreen', event => {
     if (mainWindow && event.sender === mainWindow.webContents) toggleFullscreen();
   });

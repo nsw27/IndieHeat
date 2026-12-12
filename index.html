@@ -1801,6 +1801,7 @@
       <div class="who"><div class="g" id="nm">—</div><div class="chap" id="chapLbl">Chapter 1</div></div>
       <div class="hud-actions">
         <button class="mute" id="notebookBtn" type="button" aria-haspopup="dialog" title="Pause and save your place.">Pause / Save</button>
+        <button class="mute" data-desktop-fullscreen data-hud-fullscreen type="button" title="Toggle fullscreen (F11 or Alt+Enter)" hidden>Fullscreen</button>
         <button class="mute" id="muteBtn" onclick="toggleMute()" aria-pressed="false">Sound: On</button>
       </div>
       <div class="chapter-progress" style="flex:1; min-width:0;">
@@ -4511,7 +4512,7 @@ const PLAYER_ART = {
   casual: { n:'Bushido in burgundy and denim.png', h:'Bushido in burgundy and denim.png', a:'Puzzled Bushido with a questioning shrug.png', d:'Steady gaze, quiet resolve.png', s:'Bushido’s Quiet Wallet Worry.png' },
   training: { n:'Bushido’s focused ready stance.png', d:'Bushido’s focused dumbbell curl.png', a:'Bushido’s Fierce Sideward Glare.png', h:'Bushido’s delighted thumbs-up portrait.png', s:'Bewildered Bushido with a questioning gesture.png', hurt:'Sweaty Bushido Finding Balance.png', tired:'Exhausted lifter catching his breath.png', stride:'Rear-view Bushido stride.png' },
   work: { n:'Bushido in a Tailored Navy Suit.png', tired:'Weary gentleman at day’s end.png' },
-  wrestler: { n:'Determined Bushido Tightens His Glove-6.png', d:'Determined Bushido Tightens His Glove-6.png', h:'Bushido’s spontaneous belly laugh-1.png', a:'Angry Bushido Fighter Points Ringside-1.png', comic:'Angry Bushido comic portrait-5.png', s:'Bushido’s Dramatic Facepalm-3.png', hurt:'Bushido in Defeat-1.png', tired:'Bushido in Defeat-1.png', win:'Bushido warrior’s triumphant victory pose-4.png', laugh:'Laughing Bushido in comic style-7.png', lost:'Bushido’s Confused Samurai Tattoo Portrait-2.png' }
+  wrestler: { n:'Determined Bushido Tightens His Glove-6.png', d:'Determined Bushido Tightens His Glove-6.png', h:'Laughing Bushido in comic style-7.png', a:'Angry Bushido Fighter Points Ringside-1.png', comic:'Angry Bushido comic portrait-5.png', s:'Bushido’s Dramatic Facepalm-3.png', hurt:'Bushido in Defeat-1.png', tired:'Bushido in Defeat-1.png', win:'Bushido warrior’s triumphant victory pose-4.png', laugh:'Laughing Bushido in comic style-7.png', lost:'Bushido’s Confused Samurai Tattoo Portrait-2.png' }
 };
 const CAST_ART = {
   pwife: { folder:'story-cast', n:'tara.png', a:'tara-angry.png' },
@@ -4538,6 +4539,7 @@ const VENUE_ART = {
   widebay: { scene:'coastHall', mark:'CLW' }
 };
 const PAINTED = {
+  partyLawn: {room:'assets/moments/party-ring-setup.webp',panel:'#20251d',edge:'#c4b272',ink:'#faefd1'},
   dayJob: { room:'assets/venues/day-job-office.webp', panel:'#1c232a', edge:'#9bb8c7', ink:'#f1e9db' },
   trainingHall: { room:'assets/venues/backyard-room.jpg', ring:'assets/venues/backyard-ring.jpg', panel:'#291b14', edge:'#edab62', ink:'#ffdfbb' },
   walHall: { room:'assets/venues/wal-community-hall.webp', ring:'assets/venues/wal-community-hall.webp', logo:'assets/promos/wal.jpg', mark:'WAL', panel:'#24160f', edge:'#e07048', ink:'#ffd0b4' },
@@ -4552,6 +4554,7 @@ const PAINTED = {
   coastHall: { room:'assets/venues/coast-room.jpg', ring:'assets/venues/coast-ring.jpg', logo:'assets/promos/clw.jpg', mark:'CLW', panel:'#102028', edge:'#3a90a8', ink:'#c8e8f2' }
 };
 const LIGHT = {
+  partyLawn:'window',
   walHall:'fluoro', kestrelHall:'gym', backyardShow:'string', hiredHall:'harsh', convention:'spots',
   redgumShed:'bulb', framehouse:'camera', countryHall:'window', coastHall:'dusk',
   hall:'fluoro', show:'spots', shed:'bulb', switchyard:'bulb', yard:'string', bay:'dusk',
@@ -4652,7 +4655,7 @@ const MERC_ART = { n:'bust.png', d:'stand.png', h:'taunt.png', a:'reach.png', s:
 const MERC_RING = { stance:'stand-ring.png', reach:'reach-ring.png', guard:'taunt-ring.png' };
 function portraitPath(who, mood, look, handprint, billed) {
   if (who === 'you' && handprint) return "assets/bushido/training/Bushido's post-practice bruised portrait.png";
-  if (who === 'you' && s.q?.[s.qi]?.t === 'bout' && s.q[s.qi].b?.mask) {
+  if (who === 'you' && usesMaskBilling(s.q?.[s.qi])) {
     return 'assets/merc/' + (MERC_ART[mood] || MERC_ART.n);
   }
   if (who === 'you') {
@@ -4678,6 +4681,8 @@ function sceneLook() {
   if (it && (it.kind === 'wage' || it.kind === 'ot' || it.t === 'ot')) return 'work';
   if (curBg === 'dayJob') return 'work';
   if (it && it.t === 'bout') return it.b.drill ? 'training' : 'wrestler';
+  if (curBg === 'partySetup') return 'casual';
+  if (usesRingBilling(it)) return 'wrestler';
   if (it && it.look) return it.look;
   if (['expoWaiting','paidPromoShoot','garagePromoShoot','entranceDance','entranceLaugh'].includes(curBg)) return 'wrestler';
   if (['hall', 'switchyard', 'trainingYard', 'trainingHall', 'gymStrong','gymHurt'].includes(curBg) || it?.kind === 'gym') return 'training';
@@ -4717,15 +4722,29 @@ function paintCard(side, who, mood, nm, role, hurt, handprint){
   moodEl.dataset.note = 'mood:' + (MOOD_NOTE[mood] ? mood : 'n');
   moodEl.tabIndex = 0;
 }
+function usesMaskBilling(it) {
+  return !!(it?.b?.mask || it?.bout?.b?.mask || it?.matchCard?.masked || it?.maskBilling);
+}
+function usesRingBilling(it) {
+  return !!(it?.ringBilling || it?.matchCard || it?.t === 'bout' || it?.t === 'call' ||
+    it?.t === 'ringside-promo' || isPartyScene(it));
+}
+function activeRingBilling(it) { return usesMaskBilling(it) ? maskLabel() : billedName(); }
+function syncCareerBilling(it) {
+  $('nm').textContent = usesRingBilling(it) ? activeRingBilling(it) : billedName();
+}
 function setLeft(mood, handprint){
   if (mood) leftMood = mood;
   const current = s.q?.[s.qi];
-  const wrestling = current?.t === 'bout' && !current.b.drill;
+  const wrestling = current?.t === 'bout' || current?.t === 'call' || isPartyScene(current);
   const recap = current?.t === 'res' && current.matchCard;
-  const mask = !!(wrestling && current.b.mask || recap?.masked);
-  const role = recap ? 'After the bell' : mask ? 'The hood' : wrestling ? 'Wrestling tonight' :
-    ({job:'On the clock',gym:'Strength and conditioning',ring:'Learning the match'}[$('vn').dataset.activity] || youRole());
-  const label = mask ? maskLabel() : wrestling || recap || current?.b?.tutorial || current?.t === 'ringside-promo' ? billedName() : s.name;
+  const mask = usesMaskBilling(current);
+  const partyRole = isPartyScene(current) ? current.ctx?.bg === 'partySetup' ? 'Ring setup'
+    : current.t === 'pay' || current.kind === 'env' ? 'Pack-down'
+    : current.t === 'line' ? 'Ringside' : 'Wrestling today' : '';
+  const role = recap ? 'After the bell' : mask ? 'The hood' : partyRole || (wrestling ? 'Wrestling tonight' :
+    ({job:'On the clock',gym:'Strength and conditioning',ring:'Learning the match'}[$('vn').dataset.activity] || youRole()));
+  const label = usesRingBilling(current) ? activeRingBilling(current) : s.name;
   $('pcard').classList.toggle('masked', mask);
   paintCard('L', 'you', leftMood, label, role, s.bod < 50, handprint);
 }
@@ -4919,6 +4938,7 @@ function makeTrainingDebut(){
 }
 
 function show(){
+  syncCareerBilling();
   busy = false;
   showBoutLayout(false);
   setDesk();
@@ -5225,7 +5245,7 @@ function renderLine(st, onCont){
   if (narr || you) { setLeft(you ? (st.mood || 'n') : typeof st.lm === 'function' ? st.lm(s) : null, you && st.handprint); hideRight(); }
   else { setLeft(null); setRight(who, st.mood, st.nm, st.role); }
   const sp = $('speaker'), dl = $('dialogue');
-  sp.textContent = narr ? 'Narration' : you ? (st.nm || s.name) : (st.nm || CAST[who].name);
+  sp.textContent = narr ? 'Narration' : you ? (st.nm || (usesRingBilling(st) ? activeRingBilling(st) : s.name)) : (st.nm || CAST[who].name);
   sp.className = 'speaker' + (narr ? ' narr' : '');
   setAccent(narr || you ? CAST.you.rim : CAST[who].rim);
   $('dbox').dataset.side = narr ? 'narr' : you ? 'you' : 'them';
@@ -5723,7 +5743,7 @@ function postBeats(v, won, opp, cfg, vague, ctx){
     B.push(Math.random() < 0.5 ? L('narr', pick('sell', T.sell), null, { lm:'s' }) : L('narr', pick('storm', T.storm), null, { lm:'a' }));
   }
   // Ring action wraps up before we cut backstage for the envelope.
-  if (ctx) B.forEach(beat => { beat.ctx = cfg.quiet ? ctx : {...ctx, place:'Ringside · After the bell', bg:'show'}; });
+  if (ctx) B.forEach(beat => { beat.ctx = cfg.quiet ? ctx : {...ctx, place:'Ringside · After the bell', bg:'show'}; beat.ringBilling = !cfg.quiet; });
   const bellBeats = B.length;
   if (cfg.ask) B.push({ t:'pay', v, won, vague, held:cfg.held, travelAdvance:cfg.travelAdvance, carny:cfg.carny });
   else {
@@ -5890,6 +5910,22 @@ const CARNY = {
     after:'The parent puts twenty dollars in your hand and says the kids thought you were real. There’s cake on your gear bag. The ring still has to come down before you can leave.'
   }
 };
+// A saved queue can outlive a venue-art change. Repair the rendered context
+// from the booking/scene identity, without replaying results or changing money.
+function isPartyScene(beat) {
+  if (!beat) return false;
+  return !!(beat.partyRingside || beat.carny === 'party' || beat.b?.carny === 'party' ||
+    beat.bout?.b?.carny === 'party' || beat.ctx?.bg === 'partySetup' ||
+    /kid[’']s birthday party/i.test(beat.ctx?.loc || ''));
+}
+function partyScreenContext(beat) {
+  if (!isPartyScene(beat) || beat.ctx?.bg === 'home') return beat.ctx;
+  if (beat.ctx?.bg === 'partySetup') return beat.ctx;
+  const place = beat.t === 'call' || beat.speaker === 'Before the bell' ? 'Front lawn · Before the bell'
+    : beat.t === 'pay' || beat.kind === 'env' ? 'By the driveway · Pack-down'
+    : beat.t === 'bout' ? 'Front lawn · In the ring' : 'Front lawn · After the bell';
+  return {loc:CARNY.party.name,place,bg:'partyLawn'};
+}
 const CARNY_HOUSE = { sun:'fair', carnival:'fair', street:'nightfair', party:'party' };
 function returnPurse(v) { return v === 'widebay' ? 50 : v === 'av' ? 40 : 0; }
 function dueFare(o) { return o.loan ? 0 : offerFare(o); }
@@ -6577,11 +6613,13 @@ function renderQ(){
   const phone = it.t === 'collect' || (it.t === 'res' && it.speaker === 'Your phone');
   const work = it.t === 'ot' || (it.t === 'res' && ['wage', 'ot'].includes(it.kind));
   setDesk(phone ? 'phone' : work ? 'work' : it.t === 'gap' ? 'week' : it.t === 'ringside-promo' ? 'mic' : undefined);
-  if (it.ctx) s.qctx = it.ctx;
+  const context = partyScreenContext(it);
+  if (context) s.qctx = context;
+  syncCareerBilling(it);
   if (s.mo && it.w != null) s.mo.wk = it.w;
   if (s.mo && it.wEnd) s.mo.wk = 4;
   const savedContext = s.qctx || {};
-  const c = it.t === 'res' && it.kind === 'match' && !it.expoRingside && !it.partyRingside
+  const c = it.t === 'res' && it.kind === 'match' && !it.expoRingside && !isPartyScene(it)
     ? afterMatchContext(savedContext, it.look === 'training') : savedContext;
   const painted = it.t === 'bout' && !it.b.carny && it.venue && !it.vague && VENUE_ART[it.venue];
   if (painted) setBg(VENUE_ART[it.venue].scene);
@@ -6633,7 +6671,7 @@ function renderQRes(it){
     if (!s.circuit && it.firstPayEligible && real.mon > 0 && !s.f.paidInRing) {
       s.f.paidInRing = true;
       it.head = it.debt ? 'Your first pay, still short' : 'Your first wrestling pay';
-      it.plate = 'firstPay';
+      if (!isPartyScene(it)) it.plate = 'firstPay';
       it.txt += '\n\nYou slip it into the pocket that isn’t full of petrol receipts. It’s not profit. It’s just the first time the thing you’ve been paying to do has paid you back.';
     }
     it.txt += recordImpact(it.impact) + recordBumps(it.bumps, it.bumpRecovery || 0, it.kind === 'match' ? 4 : 0);
@@ -7878,7 +7916,9 @@ function genShow(w){
   const mo = s.mo, o = mo.offers.find(x => x.id === mo.cal[w].show), V = VENUES[o.v];
   const house = SHOW_CARDS[o.v];
   const painted = !o.vague && VENUE_ART[o.v];
-  const ctx = { loc:o.name, place:WEEKW[w] + ' weekend · Saturday', bg:o.vague ? 'backstage' : painted ? painted.scene : house.bg || V.bg };
+  const party = o.carny === 'party';
+  const ctx = party ? {loc:CARNY.party.name,place:'Front lawn · Before the bell',bg:'partyLawn'}
+    : { loc:o.name, place:WEEKW[w] + ' weekend · Saturday', bg:o.vague ? 'backstage' : painted ? painted.scene : house.bg || V.bg };
   if (!s.circuit) {
     const injuryCtx = {...ctx, place:WEEKW[w]+' weekend · Off the card', bg:'home'};
     if (bookerHold(o.v)) {
@@ -7893,7 +7933,7 @@ function genShow(w){
   }
   if (o.standby) return [{t:'circuit-standby', w, ctx:{...ctx, bg:'home'}}];
   const reply = BOOKING_REPLIES[o.reply];
-  const tag = isJohnnyTagBooking(o);
+  const tag = !party && isJohnnyTagBooking(o);
   const format = tag ? 'tag' : chooseMatchFormat(house, o);
   const opponents = [...OPPS];
   if (s.peers['Nate Vale'] === 'trusted') opponents.push('Nate Vale');
@@ -7904,15 +7944,15 @@ function genShow(w){
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const bookedWin = !o.traineeLead && !rookie && o.rematch?.plan !== 'grudge' && house.production !== 'local' && format !== 'timed' && Math.random() < winChance();
-  const bg = o.carny === 'street' ? 'street' : o.carny ? 'yard' : o.publicShow ? 'yard' : painted ? painted.scene : house.bg || (!o.vague && ['awf','bcw'].includes(o.v) ? V.bg : 'show');
+  const bg = party ? 'partyLawn' : o.carny === 'street' ? 'street' : o.carny ? 'yard' : o.publicShow ? 'yard' : painted ? painted.scene : house.bg || (!o.vague && ['awf','bcw'].includes(o.v) ? V.bg : 'show');
   const bout = makeBout({
     opp, caller:tag ? 'veteran' : OPP_CALLERS[opp], finish:format === 'timed' ? 'draw' : bookedWin ? 'win' : 'loss',
     venue:o.v, vague:o.vague, w, ctx:{ ...ctx, bg }, overbooked:mo.played >= 2
   });
   bout.reply = o.reply;
   bout.held = o.held;
-  bout.b.ring = V.ring;
-  bout.b.production = house.production;
+  bout.b.ring = party ? 'tight' : V.ring;
+  bout.b.production = party ? 'curfew' : house.production;
   if (o.publicShow) bout.b.interruptions = 'public';
   if (o.carny) {
     bout.b.carny = o.carny;
@@ -7977,11 +8017,11 @@ function genShow(w){
   }
   if (o.carny && CARNY[o.carny]) before.push(R({ speaker:'The day of the show', head:CARNY[o.carny].head, txt:CARNY[o.carny].day, e:{ bod:-2, mon:-bookingExtra(o) }, mood:'tired', w, ctx:o.carny==='party'?{...ctx,place:'At the house · Setting up on the front lawn',bg:'partySetup'}:ctx }));
   const face = opponentFace(bout.b, opp);
-  if (mo.cal.some(c => c.home) && s.f.familyHeard !== s.monthN) {
+  if (!party && mo.cal.some(c => c.home) && s.f.familyHeard !== s.monthN) {
     s.f.familyHeard = s.monthN;
     before.push(L(face, familyJab(w), 'a', { nm:opp, role:'Thinks a family makes you soft', ctx, w }));
   }
-  if (s.f.belt && bout.b.politics !== 'drop') {
+  if (!party && s.f.belt && bout.b.politics !== 'drop') {
     before.push(L(face, s.f.beltDue
       ? 'That belt was supposed to be mine this month. You said so where I could hear it.'
       : 'Nice strap. I had one. I dropped it when I was told. You’re still carrying yours like it means something.',
@@ -8078,7 +8118,7 @@ function showCallChoiceRead(it, approach) {
   const b = it.bout.b, canCall = hasPull();
   return ({
     talk: 'Rehearse the finish · Start with more Trust' + (!s.circuit && s.sk < 30 ? ' · +1 Skill' : ''),
-    check: 'Check the mat and ropes · Learn the venue’s quirks' +
+    check: (b.carny === 'party' ? 'Learn the ring’s edges · ' + (b.wind < 6 ? '+1 Starting Stamina' : 'Already at full Stamina') : 'Check the mat and ropes · Learn the venue’s quirks') +
       (!b.tag && b.format !== 'sprint' ? ' and scout the opening' : ''),
     fire: 'Start with +2 Crowd · Costs 1 Stamina',
     photo: 'Give up the warm-up chat. Keep the finish and '+(b.production==='camera'?'hit the camera corner for a usable clip.':'get the crowd up for a usable photo.'),
@@ -8156,7 +8196,12 @@ function renderShowCall(it){
   if (canDrive && b.bumpFatigue) message += ' The falls are still with you. You start with one less Stamina.';
   if (canDrive && b.weekFatigue) message += ' ' + ROUTINE_LINES[b.weekFatigue];
   if (canDrive && b.weekRust) message += ' ' + ROUTINE_LINES.rusty;
-  if (b.carny && CARNY[b.carny]) message = CARNY[b.carny].call + ' ' + message;
+  if (b.carny === 'party' && canDrive) {
+    message = 'The birthday kid’s already picked the baddie. The parent wants the match done in time for cake. There’s one short exchange to win the kids over before the agreed pin.';
+    if (b.bumpFatigue) message += ' The falls are still with you: start with one less Stamina.';
+    if (b.weekFatigue) message += ' ' + ROUTINE_LINES[b.weekFatigue];
+    if (b.weekRust) message += ' ' + ROUTINE_LINES.rusty;
+  } else if (b.carny && CARNY[b.carny]) message = CARNY[b.carny].call + ' ' + message;
   if (canDrive && !rumble && !politics && !s.mo.cal.some(c => c.home) && (s.monthN + it.w) % 3 === 0) message += ' ' + familyJab(it.w);
   const options = !canDrive ? [
     ['lift', 'Ride with the ring crew and help unload'],
@@ -8184,9 +8229,9 @@ function renderShowCall(it){
       ['reel-no','Stick to the match you were booked for']
     ] : [
     ['talk', b.faceCoach ? 'Walk the rookie through the calls before doors' : 'Walk through the match together'],
-    ['check', 'Check the ring and watch the opener'],
-    ['fire', 'Work the aisle before the bell'],
-    ...(hasRingsideCamera(it) ? [['photo', b.production === 'camera' ? 'Talk to the ringside camera operator' : 'Talk to the ringside photographer']] : [])
+    ['check', b.carny === 'party' ? 'Warm up and check the ropes' : 'Check the ring and watch the opener'],
+    ['fire', b.carny === 'party' ? 'Get the kids chanting before the bell' : 'Work the aisle before the bell'],
+    ...(b.carny !== 'party' && hasRingsideCamera(it) ? [['photo', b.production === 'camera' ? 'Talk to the ringside camera operator' : 'Talk to the ringside photographer']] : [])
     ])
   ];
   const dl = $('dialogue'), box = $('choices');
@@ -8216,7 +8261,7 @@ function renderShowCall(it){
 
 function takeShowCall(it, approach){
   const { bout, ctx, w } = it;
-  const payoff = { speaker:'Before the bell', w, ctx };
+  const payoff = { speaker:'Before the bell', ringBilling:true, w, ctx:partyScreenContext(it) || ctx };
   if (approach === 'pull') {
     s.mo.cal[w].missed = true;
     if (bout.held) s.rel[bout.venue] = Math.max(-4, (s.rel[bout.venue] || 0) - 1);
@@ -8253,7 +8298,14 @@ function takeShowCall(it, approach){
       setup = bout.b.production === 'camera'
         ? 'You ask the camera operator where the light is good and when they’ll be on your side. They’ll send you a clip if you give them a clean exchange. You skip the extra run-through with your opponent.'
         : 'You learn the photographer’s name, ask where they’ll be and offer to credit their work. They’ll watch for your crowd moment. You skip the extra run-through with your opponent.';
-    } else setup=prepareBout(bout.b, approach);
+    } else {
+      setup=prepareBout(bout.b, approach);
+      if (bout.b.carny === 'party' && approach === 'check') {
+        bout.b.wind = boutLimit(bout.b.wind + 1, 6);
+        setup = 'The ref shows you which corner is close to the chairs. You take the rest of the minute to warm up instead of rushing straight into gear.';
+      }
+      if (bout.b.carny === 'party' && approach === 'fire') setup = 'You get the birthday kid to start the chant. The rest join in before the ref calls you over. You’re already breathing hard when the bell goes.';
+    }
     if(!s.circuit && s.f.comebackLesson==='trained' && canReadComeback({...bout.b,phase:2})){
       bout.b.comebackRehearsed=true;
       setup+=' You tell him you’ve been working on the timing. Listen for the clap to spread before you come up.';
@@ -9412,6 +9464,7 @@ function advanceBout(it) {
 }
 
 function briefLabel(b) {
+  if (b.carny === 'party') return 'Finish in time for cake';
   if (b.production === 'camera') return b.format === 'sprint' ? 'Get the opening on camera' : 'Get the comeback on camera';
   return SHOW_BRIEFS[b.production];
 }
@@ -9608,7 +9661,7 @@ function finishBout(it, result) {
     ...(expo ? {expoRingside:true} : b.carny === 'party' ? {partyRingside:true} : {}),
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
       line:finishLine},
-    e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'yard'} : afterMatchContext(ctx,b.drill),
+    e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.storySpot === 'recoveryHeel') {
     recap.txt += '\n\nYou head home with enough in your legs to get out of the car. The first show back is done. You don’t have to make the next one bigger.';
@@ -9625,6 +9678,8 @@ function finishBout(it, result) {
     else if (!b.rookie && rep >= 3 && b.trust >= 3) s.peers[it.opp] = 'trusted';
   }
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
+  if (b.carny === 'party') return [recap, {t:'pay', v:it.venue, won, carny:'party', w,
+    travelAdvance:it.travelAdvance, ctx:{loc:CARNY.party.name,place:'By the driveway · Pack-down',bg:'partyLawn'}}];
   const backstage = expo ? {...ctx,place:'Larkhaven · Crew table after the match',bg:'convention'} : afterMatchContext(ctx,false);
   const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, ending, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny }, it.vague, backstage);
   if (expo) {
@@ -9921,9 +9976,51 @@ function takeDuty(it, take) {
     : 'The announcer has the name ' + mercName() + '. The locker room knows who’s under the hood. The crowd doesn’t. Give the babyface the booked pin.', e:{}, mood:'a', w:it.w, ctx:it.ctx, look:'wrestler' }), bout);
   renderQ();
 }
+const PARTY_PAY = 20;
+function renderPartyAftershow(it) {
+  const body = $('dialogue'), options = $('choices');
+  const withheld = Math.min(PARTY_PAY, it.travelAdvance || 0);
+  const cash = PARTY_PAY - withheld;
+  const ctx = partyScreenContext(it);
+  $('speaker').textContent = 'After the show';
+  $('speaker').className = 'speaker';
+  $('beat').textContent = 'Pack-down';
+  setAccent('#cf9969');
+  body.className = 'dialogue';
+  options.replaceChildren();
+  const choices = [
+    ['rest','Finish your share, then head home','Save your back · No extra Body cost','An early night',
+      'You stack the last of your boards and call it. On the drive back your back is still stiff, but you didn’t make it worse trying to be the last one there.',{},0],
+    ['crew','Stay and help the crew load the trailer','More goodwill with the booker · −2 Body','The last load',
+      'Two people are stuck with the last of the gear. You stay and take the heavy end. The booker notices who was still there when the trailer shut.',{bod:-2},2],
+    ['photos','Take a few photos with the kids','+2 Crowd Appeal · −1 Body','The photo they keep',
+      'You stay in gear and crouch for a round of photos. It takes longer than you think: the kid who was too shy the first time wants another go. Your knees feel it, but the kids go home with a wrestler they’ll remember.',{ca:2,bod:-1},0]
+  ];
+  for (const [key,label,hint,head,txt,impact,rel] of choices) {
+    const button = document.createElement('button');
+    button.type='button'; button.className='choice-btn'; button.dataset.partyChoice=key; button.textContent=label;
+    appendChoicePreview(button,hint);
+    button.onclick=()=>{
+      if (!button.isConnected || s.q[s.qi] !== it) return;
+      stopTyping();
+      if (rel) s.rel[it.v] = (s.rel[it.v] || 0) + rel;
+      s.log.push({stage:curStage(),loc:ctx.loc,t:label});
+      s.q.splice(s.qi,1,R({kind:'env',speaker:'After the show',head,txt,
+        e:{...impact,mon:cash},firstPayEligible:cash>0,mood:key==='photos'?'d':key==='crew'?'tired':'n',ctx,w:it.w,ringBilling:true}));
+      // Older queued party bookings ended in a generic locker-room fork.
+      if (s.q[s.qi+1]?.t === 'door') s.q.splice(s.qi+1,1);
+      renderQ();
+    };
+    options.append(button);
+  }
+  typeText(body, 'The parent thanks you and settles the agreed $20.' +
+    (withheld ? ' $'+withheld+' goes back to the crew for the lift. ' : ' ') +
+    'You’ve done your share of pack-down. The crew are still loading the trailer, and a few kids are hanging around hoping for a photo. How do you spend the last bit of the afternoon?');
+}
 function renderPayChoice(it) {
   hideRight();
   setLeft('tired');
+  if (it.carny === 'party') return renderPartyAftershow(it);
   $('speaker').textContent = 'After the show';
   $('speaker').className = 'speaker';
   setAccent('#bd7950');
@@ -11325,11 +11422,14 @@ importButton.onclick = () => {
 const desktop = window.indieHeatDesktop;
 if (desktop) {
   const buttons = [...document.querySelectorAll('[data-desktop-fullscreen]')];
-  const paintFullscreen = enabled => buttons.forEach(button => {
-    button.textContent = enabled ? 'Exit fullscreen' : 'Fullscreen';
-    button.hidden = false;
-    button.onclick = () => desktop.toggleFullscreen();
-  });
+  const paintFullscreen = enabled => {
+    document.documentElement.toggleAttribute('data-desktop-windowed', !enabled);
+    buttons.forEach(button => {
+      button.textContent = enabled ? 'Exit fullscreen' : 'Fullscreen';
+      button.hidden = false;
+      button.onclick = () => desktop.toggleFullscreen();
+    });
+  };
   paintFullscreen(false);
   desktop.onFullscreenChanged(paintFullscreen);
   desktop.getFullscreen().then(paintFullscreen).catch(() => {});
