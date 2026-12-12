@@ -23,7 +23,7 @@ const url=process.env.GAME_URL||'http://127.0.0.1:8768/';
       await advance();await advance();
       assert.match(await read(),/card goes up without you/);
       const pay=await page.evaluate(()=>s.mon);
-      assert.equal(pay,cash+40);
+      assert.equal(pay,cash+50);
       await advance();
       await page.locator('#chBtn').click();
       assert.match(await read(),/Someone else took the slot/);

@@ -44,7 +44,7 @@ const {chromium}=require('playwright');
       };
       await seed(40,19);
       assert.ok(await choose(/Pay for parking/).isDisabled());
-      await expectExpoImpacts(/One extra client session/,32,3);
+      await expectExpoImpacts(/One extra client session/,50,3);
       await choose(/Take overtime/).click();
       assert.equal(await page.locator('body').getAttribute('data-scene'),'dayJob');
       await resume();
@@ -52,14 +52,14 @@ const {chromium}=require('playwright');
       await next();
       assert.equal(await page.locator('body').getAttribute('data-scene'),'road');
       await next();
-      assert.deepEqual(await view(),[22,16,null]);
+      assert.deepEqual(await view(),[40,16,null]);
       await resume();
-      assert.deepEqual(await view(),[22,16,null]); // don't pay overtime or parking twice
+      assert.deepEqual(await view(),[40,16,null]); // don't pay overtime or parking twice
       await next(); await entrance({reload:true});
-      assert.deepEqual(await view(),[22,16,2]);
+      assert.deepEqual(await view(),[40,16,2]);
       assert.match(await page.locator('#prepStatus').innerText(),/Tired from shifts/);
       await resume();
-      assert.deepEqual(await view(),[22,16,2]);
+      assert.deepEqual(await view(),[40,16,2]);
       const carry=await page.evaluate(()=>{
         const it=s.q[s.qi];it.b.wear=2;
         it.b.heat=5;
@@ -78,9 +78,9 @@ const {chromium}=require('playwright');
       await choose(/^Pay for parking/).click();await next();await next();await entrance();
       assert.deepEqual(await view(),[15,48,5]);
       await seed(0,28);
-      await expectExpoImpacts(/2 extra client sessions/,64,6);
+      await expectExpoImpacts(/One extra client session/,50,3);
       await choose(/Take overtime/).click();await next();await next();await next();await entrance();
-      assert.deepEqual(await view(),[14,22,2]);
+      assert.deepEqual(await view(),[0,25,3]);
       await seed(40,19);
       await choose(/Skip this date/).click();
       assert.deepEqual(await view(),[40,22,null]);
@@ -97,7 +97,7 @@ const {chromium}=require('playwright');
         return [a.e,bodyAfterWeights,stamina,ring.e,damaged.limited,worked.bod,worked.mon];
       });
       assert.deepEqual(amounts.slice(0,-1),[{bod:2},26,4,{},true,-2]);
-      assert.ok(amounts.at(-1)>=56);
+      assert.equal(amounts.at(-1),100);
       console.log(viewport.width+'px: direct, overtime, broke and skip routes; mid-route resume, ledger, retained Body and illustrated entrance, noise cue, crowd payoff and distinct week activities pass.');
       await page.close();
     }
