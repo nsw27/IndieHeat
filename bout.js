@@ -526,9 +526,24 @@ function matchStatOptions(b) {
   return choices;
 }
 
+function canUseScoutedRead(b) {
+  return b.sixBeat && b.scouted && b.phase===1 && !b.tag && !b.drill && !b.mask && !b.politics
+    && !b.rookie && !b.botchedSpot && !b.interruptions && !b.storySpot && (!b.liberty || b.libertyDealt)
+    && ['veteran','bully','showboat'].includes(b.caller);
+}
+function scoutedReadLabel(b) {
+  return {veteran:'Give him the forearm you spotted',bully:'Get a boot to the rope before he crowds you',showboat:'Catch him turning to the front row'}[b.caller];
+}
+function canSimplifySingles(b) {
+  return b.sixBeat && b.phase===3 && !b.tag && !b.drill && !b.mask && !b.politics
+    && !['timed','rumble'].includes(b.format) && !b.storySpot && !nearRopes(b)
+    && b.wind===0 && b.trust>0 && !bookedFinishReady(b);
+}
 function boutOptions(b) {
   const options = baseBoutOptions(b);
   options.push(...matchStatOptions(b));
+  if (canUseScoutedRead(b)) options.push(['read-opening',scoutedReadLabel(b)]);
+  if (canSimplifySingles(b)) options.push(['safe-singles','Call a simple cover and keep the booked result']);
   if (!b.heelLed && !b.faceCoach && !heelMayCut(b) && b.prep?.drilled && b.format !== 'rumble' && b.phase === (b.format === 'sprint' ? 0 : 2)) {
     options.push(['trained', b.tag ? 'Use the tag drill to clear the corner' :
       b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you drilled']);
@@ -814,6 +829,26 @@ function wrestleBeat(b, move) {
     result = {won:false, rep:-3, changedFinish:true, method:'countout'};
     text = b.tag ? 'You walk away from the ring. Robby comes after you, arguing while the ref counts to ten. The other team gets the match.' :
       'You step through the ropes and keep walking. The referee gets to ten. Your opponent is still in the ring waiting for an explanation.';
+  } else if (move === 'read-opening') {
+    b.trust++;
+    if (b.caller==='veteran') {
+      b.heat++; motion='bump';
+      text='You recognise the forearm he uses to take over. You give him your shoulder, sell it cleanly, and keep enough breath to get back up when he calls you.';
+    } else if (b.caller==='bully') {
+      b.wind++; b.position='ropes';
+      text='You get a boot to the bottom rope before he can close the gap. The ref gets between you. You use the break to breathe, but the next exchange still starts by the ropes.';
+    } else {
+      b.heat+=2; b.wind--; motion='strike';
+      text='He turns to mug at the front row. You catch the opening just as you saw earlier. The crowd comes with you. It costs you a step to get there.';
+    }
+  } else if (move === 'safe-singles') {
+    const won=b.finish==='win';
+    b.heat--;
+    motion=won?'pin-win':'pin-loss';
+    result={won,rep:1};
+    if (b.format==='sprint' && b.production==='curfew') b.delivered=true;
+    text=won ? 'You tell him you haven’t got the sequence in your legs. He gives you the simple cover in the middle. Same winner, no last lift.'
+      : 'He hears the call. Instead of making you run it again, he gives the ref a clean, simple cover. The booked winner still gets three.';
   } else if (move === 'extra-finish') {
     ({text, motion, result} = workExtraFinish(b));
   } else if (b.phase === 3 && move === 'booked' && nearRopes(b)) {

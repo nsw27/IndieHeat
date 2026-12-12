@@ -5146,13 +5146,14 @@ const ACT_ICON = {
   light:'<svg viewBox="0 0 24 24"><path d="M5 16c2-4 4-6 7-6s5 2 7 6"/><path d="M12 6v2M8 8l1 1M16 8l-1 1"/></svg>',
   rest:'<svg viewBox="0 0 24 24"><path d="M4 16h16M6 16v-3a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3M8 10V8"/></svg>',
   promo:'<svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="12" rx="4"/><path d="M8 12H6a3 3 0 0 0 0 6h1M12 18v3"/></svg>',
+  tape:'<svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>',
   lawn:'<svg viewBox="0 0 24 24"><path d="M4 16h10l2-4h4M6 16v3M12 16v3M5 12c2-3 4-3 6 0"/></svg>',
   repay:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5c.6-1 4-1 4.5 1s-1 2-2.5 2-3 .5-2.5 1.5 4 .5 4.5 0"/></svg>',
   favour:'<svg viewBox="0 0 24 24"><path d="M8 13l-2 2a3 3 0 0 0 4 4l6-6a3 3 0 0 0-4-4l-1 1"/><path d="M16 11l2-2a3 3 0 0 0-4-4l-6 6a3 3 0 0 0 4 4l1-1"/></svg>',
   collect:'<svg viewBox="0 0 24 24"><path d="M4 8l8 5 8-5M4 8v8h16V8"/></svg>',
   errand:'<svg viewBox="0 0 24 24"><path d="M5 16h14M7 16l1-5h8l1 5M9 11V8h6v3"/></svg>'
 };
-const GAPNAME = { work:'Day job', weights:'Weights gym', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
+const GAPNAME = { work:'Day job', weights:'Weights gym', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', tape:'Tape study', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
 
 /* ---------- Beat builders ---------- */
 const L = (who, txt, mood, extra) => Object.assign({ t:'line', who, txt, mood }, extra || {});
@@ -6227,6 +6228,7 @@ function storyWeekPreview(k, w, next, carried) {
     return {d,hits:[min === max ? body(min) : '+'+min+'–'+max+' Body']};
   }
   if (k === 'light') return {d,hits:['Timing prep']};
+  if (k === 'tape') return {d:'See how the regulars take control. Read their opening in your next ordinary singles match.',hits:['Scouting prep']};
   if (!a.e) return null;
   const hits = [];
   if (a.e.mon) hits.push('−$'+Math.abs(a.e.mon));
@@ -6243,7 +6245,7 @@ function storyWeekBrief(offer, week, prep) {
   el.className = 'week-brief';
   el.setAttribute('aria-label','Your next booking and match preparation');
   const heading = document.createElement('strong'), text = document.createElement('span');
-  const banked = [prep.drilled && 'ring drill',prep.timing && 'timing',prep.rested && 'rest',prep.promo && 'promo'].filter(Boolean);
+  const banked = [prep.drilled && 'ring drill',prep.timing && 'timing',prep.rested && 'rest',prep.promo && 'promo',prep.scout && 'tape study'].filter(Boolean);
   if (offer) {
     const fare = dueFare(offer), short = fare-s.mon;
     heading.textContent = WEEKW[week]+' weekend · '+offer.name+(offer.standby ? ' · Standby' : '');
@@ -6286,6 +6288,9 @@ function renderGap(it){
     acts.splice(1, 1, {...ACTS[1], t:'Train in the ring'}, {k:'weights', t:'Lift at the gym'});
     acts[3] = {...ACTS[2], t:'Rehearse timing'};
   }
+  if (routine && !s.f.mustWork && nextOffer && !nextOffer.rumble && !nextOffer.publicShow && !nextOffer.carny &&
+      !nextOffer.standby && !nextOffer.rematch && !isJohnnyTagBooking(nextOffer) && !carried.scout &&
+      (curStage()>=3 || s.f.hallMatchOnTape)) acts.push({k:'tape',t:'Watch match tape'});
   if (!s.f.mustWork && curStage() >= 4 && !s.circuit && !s.mo.cal.some(c => c.gap === 'lawn')) acts.push({ k:'lawn', t:'Mow the lawn',
     d:'No pay. Tara won’t start until it’s done.', hits:['No pay','+Rep','−Body'] });
   if (!s.f.mustWork && s.f.loanOwe && s.mon >= s.f.loanOwe) acts.push({ k:'repay', t:'Pay back $' + s.f.loanOwe,
@@ -6387,7 +6392,7 @@ function doGap(it, k, creditor){
   s.mo.cal[it.w].gap = k;
   if (k === 'work') s.f.mustWork = false;
   const beats = genGap(k, it.w);
-  if (ask && !broke && ['work','gym','weights','light','rest','promo','lawn'].includes(k)) snubAsk(ask, beats);
+  if (ask && !broke && ['work','gym','weights','light','rest','promo','tape','lawn'].includes(k)) snubAsk(ask, beats);
   s.q.splice(s.qi, 1, ...beats);
   busy = false; renderQ();
 }
@@ -6472,6 +6477,9 @@ function familyNight(k){
   return '';
 }
 function genGap(k, w){
+  if (k==='tape') return [R({kind:'tape',speaker:'Tape study',head:'Watch what he does before the move',
+    txt:'You replay the bit before the regular takes over. A step to the ropes. A look to the front row. A forearm his partner can see coming. You jot down what to watch for. It’s a read, not a rehearsal. The tape won’t help if somebody goes off script.',
+    w,ctx:weekCtx(w,'Match Tape','home'),mood:'n'})];
   if (k === 'lawn') {
     return [R({ kind:'lawn', speaker:'Redgum', head:'No pay', txt:'Tara points at the grass before she points at the ring. There is no envelope. You already paid to train. The mower bucks, your shoulder goes, and the session only starts when she says the lawn is done.', e:{bod:-2, rp:1}, mood:'tired', plate:'mow', w, ctx:weekCtx(w, 'Redgum', 'mow') }),
       L('wife', 'The kids ate. I did the voices. The little one says you can do them tomorrow. Don’t let that shed have another night for nothing.', 'h', { w, ctx:weekCtx(w, 'Home', 'home') })];
@@ -6628,7 +6636,7 @@ function matchPrepFor(cal, week) {
   // A show you actually worked closes the window. Missed bookings leave the prep available.
   while (first > 0 && (!cal[first - 1].show || cal[first - 1].missed || cal[first - 1].crewOnly)) first--;
   const activities = new Set(cal.slice(first, week + 1).map(cell => cell.ringLight && cell.gap === 'gym' ? 'light' : cell.gap));
-  return { drilled:activities.has('gym'), timing:activities.has('light'), rested:activities.has('rest'), promo:activities.has('promo') };
+  return { drilled:activities.has('gym'), timing:activities.has('light'), rested:activities.has('rest'), promo:activities.has('promo'), ...(activities.has('tape')?{scout:true}:{}) };
 }
 
 function hasPull() { return s.ow >= 4; }
@@ -7055,6 +7063,10 @@ function genShow(w){
     if (prep.rested) bout.b.wind = boutLimit(bout.b.wind + 1, 6);
     if (prep.promo) bout.b.heat++;
   }
+  if (!s.circuit && prep.scout && !tag && !rookie && !bout.b.politics && !bout.b.interruptions && !bout.b.storySpot && format!=='rumble') {
+    bout.b.scouted=true;
+    bout.b.tapeScout=true;
+  }
   if (!s.circuit && !tag && !rookie && !bout.b.politics && format !== 'rumble') {
     const {spent,rusty} = routineLoad(s.recentWeeks,mo.cal,w);
     if (spent && bout.b.wind > 1) {
@@ -7210,6 +7222,7 @@ function renderShowCall(it){
     s.f.heard = false;
   }
   if (b.earLine) message += b.earLine;
+  if (canDrive && b.tapeScout) message += ' You saw this regular’s opening on tape. If he sticks to the match, you’ll have a chance to read his first cutoff.';
   if (canDrive && b.weekFatigue) message += ' ' + ROUTINE_LINES[b.weekFatigue];
   if (canDrive && b.weekRust) message += ' ' + ROUTINE_LINES.rusty;
   if (b.carny && CARNY[b.carny]) message = CARNY[b.carny].call + ' ' + message;
@@ -7714,6 +7727,7 @@ function matchCrowdAppeal(b, result) {
 
 function finishChoiceNote(it, key) {
   const { b } = it;
+  if (key === 'safe-singles') return 'Keep the booked winner · No extra wear · Less Rep and Crowd';
   if (key === 'booked' && nearRopes(b)) return 'Rope break likely';
   if (key === 'pair-finish' || key === 'booked') {
     if (bookedFinishReady(b)) return 'Keeps the booked winner · Builds Rep';
@@ -7851,7 +7865,7 @@ function renderBout(it, animate = false) {
     if (result.changedFinish) outcome.textContent += ' · Finish changed';
     else if (result.extraSpot === 'landed') outcome.textContent += ' · Extra spot lands';
     else if (result.fumbled) outcome.textContent += ' · Finish broke down';
-    else if (['safe','pair-simple'].includes(last.move)) outcome.textContent += ' · Quick finish';
+    else if (['safe','safe-singles','pair-simple'].includes(last.move)) outcome.textContent += ' · Quick finish';
   }
   steps.replaceChildren(...phases.map((phase, i) => {
     const step = document.createElement('span');
@@ -7920,6 +7934,7 @@ function renderBout(it, animate = false) {
   }
   const prepStatus = $('prepStatus');
   const prepLabels = [];
+  if (b.tapeScout && b.phase<=1) prepLabels.push('Tape study · Opponent scouted');
   if (b.entranceRibDance && b.phase===0 && !last) prepLabels.push('Dance entrance · +2 opening Heat');
   if (b.faceCoach) prepLabels.push('You’re calling for the rookie');
 
@@ -8028,13 +8043,13 @@ function renderBout(it, animate = false) {
   const dialogue = $('dialogue'), choices = $('choices'), ringCue = $('ringCue');
   const headline = last ? ringsideReaction(b) : ringsideCall(b);
   $('matchPrompt').hidden = !!last && !turn;
-  const read = b.scouted && b.phase === 1 && !b.botchedSpot && !b.rookie && !b.interruptions && !b.storySpot;
+  const read = canUseScoutedRead(b);
   $('matchPrompt').textContent = turn ? 'You both get a shot at the singles title.' : last ? '' : read ? {
     veteran:'From the opener: sell his forearm and let the boos build.',
     bully:'From the opener: take the rope where the referee can see your boot.',
     showboat:'From the opener: cut him off while he’s arguing with the front row.'
   }[b.caller] : headline;
-  const showCallInFull = !!last || canReadComeback(b) || b.phase === 5 || b.phase === 6;
+  const showCallInFull = !!last || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6;
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
   $('boutDetails').hidden = showCallInFull;
@@ -8102,6 +8117,7 @@ function renderBout(it, animate = false) {
     title.textContent = label;
     const cost = (b.tag && !s.circuit ? tagChoiceRead(b,key) : '') || (b.tutorial ? practiceChoiceNote(b,key) : '') || (key === 'known-chant' ? 'Opened by Crowd Appeal' :
       ['rep-cue','rep-opening'].includes(key) ? 'Opened by Rep and partner trust' :
+      key === 'read-opening' ? ({veteran:'Builds Trust · No stamina cost',bully:'Get a breath · Stay by the ropes',showboat:'Bigger crowd reaction · Costs 1 stamina'})[b.caller] :
       key === 'body-rebound' ? 'Opened by Body and current stamina' :
       key === 'mentor-full-call' && !(b.rehearsed && b.trust >= 2) ? 'Unrehearsed · They may lose the sequence' :
       key === 'mentor-recover' ? 'Return to a hold they know · Rebuild Trust' :
@@ -8330,7 +8346,7 @@ function finishBout(it, result) {
   const finishLine = ending === 'elimination' ? (won ? 'Last wrestler left in the ring · Booked elimination changed' : 'Over the top rope · Booked elimination kept') :
     ending === 'countout' ? 'You walked out on the booked finish' : result.method === 'dq' ? 'The referee ended the match' :
     result.changedFinish ? 'Finish changed in the ring' : result.fumbled ? 'The planned finish broke down' :
-    b.last?.move==='pair-simple' ? 'Simpler cover · Booked result kept' : b.tagFinishReset && !result.changedFinish && !result.fumbled && !result.extraSpot ? 'Finish reset · Booked result kept' :
+    ['safe-singles','pair-simple'].includes(b.last?.move) ? 'Simpler cover · Booked result kept' : b.tagFinishReset && !result.changedFinish && !result.fumbled && !result.extraSpot ? 'Finish reset · Booked result kept' :
     repairWorked ? 'You earned back his trust' : result.extraSpot === 'landed' ? 'Extra spot landed · Booked result kept' : 'Booked finish delivered';
   const recap = R({ kind:'match', impact, speaker:b.drill ? 'Training' : 'After the bell',
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
@@ -9101,6 +9117,7 @@ function validBout(it) {
     && (b.weekRust == null || typeof b.weekRust === 'boolean')
     && (b.headbands == null || typeof b.headbands === 'boolean')
     && (b.scouted == null || typeof b.scouted === 'boolean')
+    && (b.tapeScout == null || b.tapeScout === true && b.scouted === true && b.sixBeat === true && !b.tag)
     && (b.storySpot == null || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
     && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production)
     && (b.format == null || (!b.drill && Object.hasOwn(BOUT_FORMATS, b.format)))
