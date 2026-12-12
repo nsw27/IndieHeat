@@ -670,6 +670,7 @@ function baseBoutOptions(b) {
 function wrestleBeat(b, move) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
+  const supportBefore = b.heelLed ? b.heelSupport : undefined;
   let text, motion = 'lock', result = null, holdPhase = false;
   const exchange = boutExchange(b)?.moves[move];
   if (b.faceCoach && move === 'mentor-full-call') {
@@ -1099,7 +1100,7 @@ function wrestleBeat(b, move) {
       .replace('while he argues with the group at the apron', 'while he gives the group at the apron something to watch')
       .replace('the way you called it backstage', 'the way you called it at the apron');
   }
-  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, move, holdPhase };
+  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }

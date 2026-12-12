@@ -100,3 +100,10 @@ story choices' notes factual and spoiler-free: show what the player gives up,
 not the surprise in the resulting scene. Use Pause / Save as a reference for
 career stats, temporary match stats and the wrestling beats; Body measures
 physical condition, never attractiveness or the wrestler's perceived worth.
+
+Story practice teaches at the point of play: highlight the current planned beat,
+put the practical hint alongside the coach, and show actual changes before
+letting the player move to the next exchange. The numbered strip follows the
+bout's authored phase order, including a featured near fall only when present.
+Keep the heel's general crowd heat separate from support for the babyface.
+A held exchange is not a new beat; preserve that distinction through a reload.
