@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const url = process.env.GAME_URL || 'http://127.0.0.1:8768/';
-const widths = [[360,640],[390,844],[768,900],[1366,768],[1920,1080]];
+const widths = [[360,640],[390,844],[720,540],[768,900],[900,620],[1024,576],[1280,720],[1366,768],[1920,1080]];
 
 (async () => {
   const browser = await chromium.launch({
@@ -21,7 +21,8 @@ const widths = [[360,640],[390,844],[768,900],[1366,768],[1920,1080]];
         await page.evaluate(screen => {
           s = freshState();
           s.name = 'Alexander Montgomery'; s.ringName = 'The Longest Name on the Card'; s.babyfaceNamed = true;
-          s.known = {widebay:true,bcw:true}; s.f.heelCurious = true;
+          s.known = {widebay:true,bcw:true}; s.f.heelCurious = true; s.owSeen = true;
+          $('row-ow').classList.remove('locked'); updateBars(null);
           $('nm').textContent = s.name; buildTimeline();
           const ctx = {loc:'The long road back to Ternhaven',place:'Ternhaven · Openweight title',bg:'show'};
           const drill = screen === 'practice';
@@ -30,7 +31,7 @@ const widths = [[360,640],[390,844],[768,900],[1366,768],[1920,1080]];
           if (screen === 'robby') match.b.storySpot = 'johnny';
           if (screen === 'tag') { startTag(match.b, 3); match.b.tag.legal = 'johnny'; }
           if (screen === 'finish') Object.assign(match.b,{phase:3,format:'feature',production:'walkup',
-            prep:{drilled:true,timing:true,rested:true,promo:true},trust:3,wind:4});
+            prep:{drilled:true,timing:true,rested:true,promo:true},trust:3,wind:4,heat:6});
           if (screen === 'board') { openMonth(); show(); return; }
           if (screen === 'week') { openMonth(); s.mode = 'month'; }
           const line = 'The electricity bill came today. We can pay it, or you can drive out and help set up the ring for a match no one has promised you. Tell me which before they put my name on the invoice.';
@@ -64,6 +65,9 @@ const widths = [[360,640],[390,844],[768,900],[1366,768],[1920,1080]];
             ringSize: panel('boutArt').height, coach: getComputedStyle($('practiceCoach')).display,
             speakerClash: overlaps(speaker,hint), callClash: overlaps(panel('ringBoard'),panel('dbox')),
             buttonClash: overlaps(panel('choices'),panel('dbox')),
+            railClash: overlaps(panel('pcard'),panel('bars')),
+            chantClash: overlaps(panel('crowdBar'),panel('boutArt')),
+            clippedStats: $('bars').offsetWidth && $('bars').scrollWidth-$('bars').clientWidth,
             horizontalOverflow: Math.max(0, ...['dialogue','choices','speaker','dbox'].map(id=>{
               const x=panel(id), frame=main.getBoundingClientRect();
               return x.width ? Math.max(frame.left-x.left,x.right-frame.right) : 0;
@@ -73,7 +77,12 @@ const widths = [[360,640],[390,844],[768,900],[1366,768],[1920,1080]];
         const at = width+'×'+height+' '+screen;
         assert.ok(!geometry.speakerClash && !geometry.buttonClash, at+' text overlaps');
         assert.ok(geometry.horizontalOverflow <= 2, at+' horizontal overflow: '+geometry.horizontalOverflow);
+        if (!match && width >= 700) {
+          assert.ok(!geometry.railClash, at+' portrait overlaps career stats');
+          assert.ok(geometry.clippedStats <= 2, at+' cut-off stat text');
+        }
         if (match) {
+          assert.ok(!geometry.chantClash, at+' chant overlaps ring art');
           assert.ok(geometry.ringSize >= 100, at+' squeezed ring');
           assert.ok(!geometry.callClash, at+' call overlaps ring');
           assert.equal(geometry.coach !== 'none', screen === 'practice', at+' wrong coach visibility');
