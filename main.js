@@ -57,7 +57,9 @@ function createWindow() {
   win.on('enter-full-screen', notifyFullscreen);
   win.on('leave-full-screen', notifyFullscreen);
   win.once('ready-to-show', () => {
-    win.setFullScreen(true);
+    // Default to fullscreen on first launch, but respect a player's windowed choice.
+    if (saved.fullscreen !== false) win.setFullScreen(true);
+    else if (saved.maximized === true) win.maximize();
     win.show();
   });
   win.on('close', () => {
