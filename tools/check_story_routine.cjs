@@ -62,6 +62,7 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8768/';
       assert.ok(await page.locator('#acts [data-k="weights"]').isDisabled());
       assert.equal(await hits('promo'), '+1 Crowd Appeal');
       await page.locator('#notebookBtn').click();
+      await page.getByRole('button',{name:'Stats & notebook'}).click();
       assert.match(await page.locator('#notebookBody').innerText(), /Physical condition, not appearance or wrestling skill/);
       assert.match(await page.locator('#notebookBody').innerText(), /Crowd Heat.*right now/);
       await page.evaluate(() => $('careerNotebook').close());
