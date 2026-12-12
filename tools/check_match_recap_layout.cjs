@@ -29,7 +29,7 @@ const { chromium } = require('playwright');
            leftName:q('.recap-player b').textContent,rightName:q('.recap-opponent b').textContent,
            leftSrc:q('.recap-player img').getAttribute('src'),rightSrc:q('.recap-opponent img').getAttribute('src'),
            sidebarSrc:q('#portSvg img')?.getAttribute('src'), skillNumber:q('#skL').textContent,
-           continuation:r(q('#choices button')), page:q('#game').scrollWidth, rw:r(q('#game')).w
+           continuation:r(q('#choices button')), rewards:r(q('.recap-rewards')), icons:document.querySelectorAll('.recap-stat-icon').length, lights:document.querySelectorAll('.recap-light-rail i').length, page:q('#game').scrollWidth, rw:r(q('#game')).w
          };
        });
        assert.ok(current.skill.y>=current.rail.y && current.skill.b<=current.rail.b+1,'entire Skill card visible');
@@ -44,8 +44,13 @@ const { chromium } = require('playwright');
        else assert.match(current.leftSrc,/merc\/bust/);
        if(current.sidebarSrc) assert.equal(current.sidebarSrc,current.leftSrc);
        assert.ok(current.continuation.b<=height+1&&current.continuation.h>19,'Continue fits');
+       assert.equal(current.icons,3,'earned changes have icons');assert.equal(current.lights,10);
+       if(width>=1024) assert.ok(Math.abs(current.rewards.y+current.rewards.h/2-current.continuation.y-current.continuation.h/2)<4 && current.rewards.x+current.rewards.w<current.continuation.x,'rewards and Continue share the footer');
        assert.ok(current.page<=current.rw+1,'no page overflow');
      }
+     await page.evaluate(()=>{const it=s.q[s.qi];it.head='Loss by pinfall';it.matchCard.tone='';show();});
+     assert.equal(await page.locator('.recap-crown').count(),0,'no victory crown on a loss');
+     assert.equal(await page.locator('.recap-verdict').textContent(),'Loss by pinfall');
      assert.deepEqual(errors,[]);
      if(process.env.CAPTURE&&width===2048) {await page.waitForTimeout(600);await page.screenshot({path:process.env.CAPTURE});}
      await page.close(); console.log(width+'×'+height+': Skill visible, balanced recap with matching art, Continue fits.');
