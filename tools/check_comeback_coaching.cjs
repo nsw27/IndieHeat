@@ -24,13 +24,15 @@ const {chromium}=require('playwright');
         }
         buildTimeline();updateBars(null);show();
       },kind);
-      await seed('match');await press(/quick comeback/);await press('Next exchange');await press(/Work the agreed pin/);await press('Through the curtain');
+      await seed('match');await press(/quick escape|quick comeback/);await press('Next exchange');await press(/Work the agreed pin/);await press('Through the curtain');
       await press('Continue');assert.match(await dialogue(),/got up before they wanted you up/);
       await press('Continue');assert.match(await dialogue(),/wait for the second row/);
       for(const key of ['grind','leave','cue']){
         await seed('gap');
         const money=await page.evaluate(()=>s.mon);
         const body=await page.evaluate(()=>s.bod);
+        const prepTab=page.getByRole('button',{name:/Requests & prep/});
+        if(await prepTab.isVisible()) await prepTab.click();
         await page.locator('[data-k=comeback]').click();assert.match(await dialogue(),/no explanation/);
         await press('Continue');await page.reload();await press('Continue');
         await press(key==='grind'?/grind out/:key==='leave'?/Sit the rest out/:/Find a partner/);

@@ -54,7 +54,8 @@ const widths = [[360,640],[390,844],[720,540],[768,900],[900,620],[1024,576],[12
             assert.match(card, /assets\/robby\//);
           } else assert.equal(card, ring);
         }
-        const geometry = await page.evaluate(() => {
+        const geometry = await page.evaluate(async () => {
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
           const panel = id => $(id).getBoundingClientRect();
           const speaker = panel('speaker'), hint = panel('skiphint');
           const main = $('vn').querySelector('.main');
@@ -114,10 +115,10 @@ const widths = [[360,640],[390,844],[720,540],[768,900],[900,620],[1024,576],[12
         await choose('Take the one hope spot he agreed to');
         await voice('Tex Wilde'); await voice('You think');
         await fixture('crowd');
-        await choose('Stay down one beat and listen');
+        await choose('Stay down and catch your breath');
         await voice('You think'); assert.match(await page.locator('#boutPayoff').innerText(), /kids at the rail/);
         await choose('Make the comeback call');
-        await choose('Get up and work a quick comeback');
+        await choose('Fight back with a quick escape');
         await voice('The crowd');
         await fixture('finish');
         await choose('Work the agreed pin sequence');

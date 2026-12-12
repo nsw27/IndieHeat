@@ -24,7 +24,7 @@ const {chromium}=require('playwright');
       await press('Continue');
       assert.match(await dialogue(),/small business.*kids/);
       await press('Continue');
-      assert.match(await dialogue(),/FIRST BELL, SECOND ACT/);
+      assert.match(await dialogue(),/From Local Business Man and Dad to Wrestling Star/i);
       await press('Continue');
       assert.equal(await page.locator('#resultHeading').textContent(),'You made the front page');
       assert.equal(await page.evaluate(()=>s.ca),before+3);

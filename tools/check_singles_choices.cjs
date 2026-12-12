@@ -17,6 +17,8 @@ const {chromium}=require('playwright');
         s.q=[{t:'gap',w:2,ctx:weekCtx(2,'Your Week','home')},{t:'show',w:2}];s.qi=0;
         updateBars(null);buildTimeline();show();
       });
+      const prepTab=page.getByRole('button',{name:/Requests & prep/});
+      if(await prepTab.isVisible()) await prepTab.click();
       await page.locator('[data-k=tape]').click();
       assert.equal(await page.locator('#resultHeading').textContent(),'Watch what he does before the move');
       assert.deepEqual(await page.evaluate(()=>[s.mon,s.mo.cal[2].gap]),[300,'tape']);

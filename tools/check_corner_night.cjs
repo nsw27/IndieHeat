@@ -24,6 +24,8 @@ const {chromium}=require('playwright');
       for(const branch of ['cue','clap','wait']) {
         await gap({});
         const before=await page.evaluate(()=>[s.mon,s.bod,s.rp,s.ca]);
+        const prepTab=page.getByRole('button',{name:/Requests & prep/});
+        if(await prepTab.isVisible()) await prepTab.click();
         await corner.click();
         assert.match(await page.locator('#dialogue').textContent(),/tap your knee once/);
         await press('Continue');

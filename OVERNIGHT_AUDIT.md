@@ -11,3 +11,8 @@ Review base: 9320a7db42b8aa79e0e6b686502d7fde7d01cec1. This is a source review, 
 - Weekly planner: four fixtures (reported Body 20 week, overloaded planner, healthy week, and low cash), eight viewport sizes. Weekly outcomes verified through the browser on desktop and mobile layouts.
 - Branch coverage: all active authored choices under seven cash states and five route fixtures, plus actual play-through of the repaired cash gates and finale callbacks. Expo attendance, overtime, decline, cash settlement, and selected match and promo routes tested.
 - Still needed: native Windows fullscreen and save-folder validation, complete chapter-by-chapter playthroughs from both fresh and older saves, more checks of the busiest cards and side routes at small sizes, and the wider visual pass. A seeded branch sweep is not a full human playthrough.
+
+### Layout regressions found in the wider sweep
+- At 720×540 the paid promo-photo choice sat beneath the screen and could not be clicked, even after scrolling. Short-window story beats now use a bounded reading pane and keep the choice grid inside the play frame. Verified the pitch, both photo routes, save/resume, and the paced reply.
+- At 360×640 the practice crowd strip could nearly eat the ring. A one-line training chant preserves ring space. The match-result prose also no longer collapses to zero height when a reaction card is present.
+- The broad test sweep also surfaced old assertions for the newspaper headline and renamed comeback buttons. Tests now verify the current presentation and the same outcomes, including opening the right weekly-choice group when a screen uses tabs.

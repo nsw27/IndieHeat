@@ -34,7 +34,7 @@ const {chromium}=require('playwright');
         const before=await page.evaluate(()=>{const b=s.q[s.qi].b;return [b.wind,b.trust,b.wear]});
         if(branch==='all')await press('Give him the run of moves he asked for');
         else if(branch==='trade')await press('Give him the one move, then take your opening');
-        else if(branch==='shortchange')await press('Get up and work a quick comeback');
+        else if(branch==='shortchange')await press('Fight back with a quick escape');
         else {
           assert.equal(await page.getByRole('button',{name:/run of moves|take your opening/}).count(),0);
           continue;
