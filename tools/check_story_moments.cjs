@@ -6,7 +6,7 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8768/';
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
   try {
     for (const [width,height,paid] of [[360,640,false],[720,540,true],[1366,768,true]]) {
-      const page = await browser.newPage({ viewport:{width,height},reducedMotion:'reduce' });
+      const page = await browser.newPage({ viewport:{width,height},reducedMotion:'no-preference' });
       const errors = []; page.on('pageerror',e=>errors.push(e.message));
       await page.goto(url);
       const seed = label => page.evaluate(label => {
@@ -72,7 +72,7 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8768/';
       assert.match(await read(),/same as being booked/);
       await verifyPanel('redgumPoster');
       await press('Decide whether to share it');
-      assert.match(await read(),/share it yourself/);
+      assert.match(await read(),/How do you use the attention/);
       await seed('daybreakPoster'); await read(); await verifyPanel('daybreakPoster');
       await press('Hear Robby out'); assert.match(await read(),/full card/);
       assert.ok(!(await panel.isVisible()));
