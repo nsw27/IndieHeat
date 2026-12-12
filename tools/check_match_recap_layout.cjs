@@ -39,6 +39,7 @@ const { chromium } = require('playwright');
        assert.ok(current.left.x+current.left.w<=current.vs.x+current.vs.w/2&&current.vs.x+current.vs.w/2<=current.right.x,'VS stands between identities');
        assert.ok(current.vs.w>=19,'readable VS');
        assert.match(await page.locator('.recap-verdict').textContent(),/ wins!$/);
+       assert.equal(await page.locator('#pcard').evaluate(el=>el.classList.contains('masked')),masked);
        assert.equal(current.rightName,'Shane Danger');assert.match(current.rightSrc,/shane-ring.png$/);
        if(!masked) assert.match(current.leftSrc,/Determined Bushido/);
        else assert.match(current.leftSrc,/merc\/bust/);

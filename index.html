@@ -4714,7 +4714,7 @@ function setLeft(mood, handprint){
   const current = s.q?.[s.qi];
   const wrestling = current?.t === 'bout' && !current.b.drill;
   const recap = current?.t === 'res' && current.matchCard;
-  const mask = wrestling && current.b.mask || recap?.masked;
+  const mask = !!(wrestling && current.b.mask || recap?.masked);
   const role = recap ? 'After the bell' : mask ? 'The hood' : wrestling ? 'Wrestling tonight' :
     ({job:'On the clock',gym:'Strength and conditioning',ring:'Learning the match'}[$('vn').dataset.activity] || youRole());
   const label = mask ? maskLabel() : wrestling || recap || current?.b?.tutorial || current?.t === 'ringside-promo' ? billedName() : s.name;
@@ -6174,7 +6174,10 @@ function renderBoard(){
   msg.tabIndex = -1;
   msg.setAttribute('aria-live','polite');
   const btn = document.createElement('button'); btn.id = 'lockBtn'; btn.textContent = 'Lock In the Month'; btn.onclick = lockMonth;
-  const row = document.createElement('div'); row.className = 'row'; row.appendChild(btn);
+  const row = document.createElement('div'); row.className = 'row booking-footer-row';
+  const count = document.createElement('span');
+  count.className = 'booking-picked'; count.id = 'bookingPicked'; count.setAttribute('aria-live','polite');
+  row.append(count,btn);
   const controls = document.createElement('div');
   controls.className = 'booking-controls';
   const details = document.createElement('button');
@@ -6189,6 +6192,36 @@ function renderBoard(){
     details.textContent = on ? 'Hide offer details' : 'Show offer details';
   };
   controls.append(details);
+  let filterEmpty;
+  if (!s.circuit && mo.offers.length > 1) {
+    const label = document.createElement('label'), prompt = document.createElement('span'), filter = document.createElement('select');
+    const noOffers = document.createElement('p');
+    label.className = 'offer-filter';
+    prompt.textContent = 'Show offers';
+    filter.id = 'offerWeekendFilter';
+    filter.setAttribute('aria-label','Show booking offers by weekend');
+    filter.setAttribute('aria-controls','offers');
+    filter.add(new Option('All weekends','all'));
+    WEEKW.forEach((week,w)=>filter.add(new Option(week+' weekend',String(w))));
+    noOffers.className = 'booking-notices filter-empty';
+    noOffers.hidden = true;
+    noOffers.setAttribute('role','status');
+    filter.onchange = () => {
+      grid.dataset.week = filter.value;
+      let visible = 0;
+      for (const item of grid.children) {
+        const button = item.matches('.offer') ? item : item.querySelector('.offer');
+        const offer = mo.offers.find(o=>o.id===button?.dataset.id);
+        item.hidden = filter.value !== 'all' && String(offer?.w) !== filter.value;
+        if (!item.hidden) visible++;
+      }
+      noOffers.hidden = visible !== 0;
+      noOffers.textContent = visible ? '' : 'No offers this weekend. Choose another weekend or view them all.';
+      list.scrollTop = 0;
+    };
+    label.append(prompt,filter); controls.prepend(label);
+    filterEmpty = noOffers;
+  }
   box.append(purse,controls,list);
   if (!s.circuit) {
     const guide=document.createElement('button');
@@ -6196,6 +6229,7 @@ function renderBoard(){
     guide.setAttribute('aria-haspopup','dialog');guide.onclick=()=>openNotebook('promotions');controls.append(guide);
   }
   list.append(msg,grid);
+  if (filterEmpty) list.append(filterEmpty);
   if (!mo.offers.length) {
     const empty = document.createElement('p');
     empty.className = 'booking-notices';
@@ -6314,7 +6348,6 @@ function updateBoardUI(){
     const fare = offerFare(o);
     const { short } = bookingPlan(o);
     const broke = !sel && !o.passed && short > 0;
-    b.hidden = false;
     b.disabled = !!o.passed || (!sel && injuryHold(o.w));
     b.classList.toggle('sel', sel); b.classList.toggle('clash', clash); b.classList.toggle('broke', broke || !!o.passed);
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
@@ -6350,6 +6383,7 @@ function updateBoardUI(){
     const extras = picked.reduce((sum,o)=>sum+bookingExtra(o),0), reserve = total + extras;
     $('boardReserve').textContent = fmt('mon',reserve);
     $('boardLeft').textContent = cash >= reserve ? fmt('mon',cash-reserve) : '$'+(reserve-cash)+' short';
+    $('boardLeft').parentElement.dataset.balance = cash >= reserve ? 'ready' : 'short';
     $('boardWeekends').replaceChildren(...WEEKW.map((week,w)=>{
       const cell = document.createElement('span'), name = document.createElement('small');
       const offer = picked.find(o=>o.w===w);
@@ -6366,6 +6400,7 @@ function updateBoardUI(){
     $('boardPlanNote').textContent = notes.join(' ');
   }
   const lb = $('lockBtn'); if (lb) lb.textContent = mo.picked.length ? 'Book ' + mo.picked.length + (mo.picked.length === 1 ? ' date' : ' dates') : 'Take no bookings';
+  if ($('bookingPicked')) $('bookingPicked').textContent = picked.length+' / '+SLOTS+' dates selected';
   renderCal();
 }
 function askForFuel(o) {
@@ -6861,7 +6896,13 @@ function storyWeekBrief(offer, week, prep) {
   }
   const body = document.createElement('span');
   body.textContent = 'Body '+s.bod+'/100 · '+storyBaseStamina(s.bod)+'/6 base Stamina for the next match, before rest or fatigue.';
-  el.append(heading,text,body);
+  const next = document.createElement('div'), costs = document.createElement('div'), condition = document.createElement('div');
+  next.className = 'week-brief-date'; costs.className = 'week-brief-prep'; condition.className = 'week-brief-body';
+  const label = (str) => { const node=document.createElement('small'); node.textContent=str; return node; };
+  next.append(label('Next booking'), heading);
+  costs.append(label('Travel & prep'), text); costs.hidden = !offer;
+  condition.append(label('Ring condition'), body);
+  el.append(next,costs,condition);
   return el;
 }
 function weekChoiceTabs(box,grid,buttons) {
