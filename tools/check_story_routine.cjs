@@ -68,7 +68,7 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8768/';
       await seed([],98);
       assert.equal(await hits('rest'), '+2 Body');
       await seed();
-      assert.match(await hits('work'), /\+\$16–\$24/);
+      assert.match(await hits('work'), /\+\$32–\$48/);
       assert.match(await hits('weights'), /\+3 Body/);
       const tidy = await choose('weights','Weights Gym','gymStrong');
       assert.equal(tidy.body,81); assert.equal(tidy.money,290);

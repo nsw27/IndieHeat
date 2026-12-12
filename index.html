@@ -3841,6 +3841,8 @@ function endingFor(state){
     (state.f.smallOwnCard ? 'You kept the short running order with the crossed-out matches. ' : 'You kept the running order. ') + (ownCardPlan(state).confirmed.length
       ? ownCardPlan(state).confirmed[0] + ' asks if you’ll run again. ' : 'The hall asks if you’ll run again. ') +
     'You say you’ll work out what it cost first.' + tail };
+  if (state.f.injuryExit) return { title:'Boots by the Door', kick:'Early ending · Stepped away injured', text:
+    'The booker takes you off the card. You send a second message to say it isn’t just this Saturday. A trainee asks if you’ll still watch their match next week. You tell them to send the whole thing, not just their finish. For once the boots can stay where they are.' + tail };
   if (state.f.forcedRetirement || state.f.lastLocalMatch && injuryRestrictions(state).forced) return { title:'The Body Keeps Score', kick:'Ending · Forced retirement', text:
     (state.f.cornerOnly ? 'You watch from the floor with your coat still on. ' + mentorContact(state) + ' looks over after the finish. You give them a nod. For the first time in years you can see the whole match from where you’re sitting.'
       : 'Somebody asks if you got a proper last match. You have to think back to which one it was. You remember going through the curtain, putting your gear in the boot and assuming you’d be doing it again next weekend.') + tail };
@@ -4526,6 +4528,7 @@ function show(){
   showBoutLayout(false);
   setDesk();
   $('vn').classList.toggle('booking-board', s.mode === 'board');
+  if (!s.circuit && s.f.injuryExit === true) return ending();
   if (s.res) return renderStoryResult();          // a story result screen was open (e.g. after a refresh)
   if (s.mode === 'board') return renderBoard();
   if (s.q && s.qi < s.q.length) return renderQ();
@@ -5301,6 +5304,21 @@ function offerPayNote(v, held) {
   return 'Unpaid';
 }
 
+function bookerHold(v) { const until = s.f['holdAfterFinish_'+v]; return !s.circuit && !!until && until >= s.monthN; }
+function injuryHold(w) { return !s.circuit && s.monthN*4+w < (s.f.injuryHoldUntil || 0); }
+function finishWarning(it, result) {
+  if (s.circuit || !s.mo || it.w == null || it.b.tag || it.b.mask ||
+    it.b.format === 'rumble' || !result.changedFinish || result.method ||
+    !['steal','last-pin'].includes(it.b.last?.move)) return '';
+  const key = 'finishWarning_'+it.venue;
+  if (!s.f[key]) {
+    s.f[key] = true;
+    return '\n\nThe booker meets you at the curtain. “You agreed to a finish and tried to take it yourself. Do that on my card again and I’m not booking you next month.”';
+  }
+  s.f[key] = false;
+  s.f['holdAfterFinish_'+it.venue] = s.monthN + 1;
+  return '\n\nThe booker takes you off their cards for the rest of this month and the next. “I warned you about changing the finish. Don’t ask me for a date next month.” Other promotions can still book you.';
+}
 function genOffers(stage, introductions = []){
   const chosen = [], notices = [], pool = [];
   const trainee = s.circuit?.traineeHelped;
@@ -5313,6 +5331,11 @@ function genOffers(stage, introductions = []){
     if (stage < venue.stages[0]) continue;
     const active = stage <= venue.stages[1] && !(v === 'widebay' && s.f.walked) && !(v === 'av' && s.f.clean);
     const key = s.bookingReplies[v], reply = BOOKING_REPLIES[key];
+    if (bookerHold(v)) {
+      notices.push({v, name:offerLabel(v).name, finishHold:true});
+      if (s.heldDate === v) s.heldDate = null;
+      continue;
+    }
     if (s.heldDate === v) {
       s.heldDate = null;
       if (active && (!reply || reply.offer)) {
@@ -5514,7 +5537,8 @@ function renderBoard(){
     for (const note of mo.notices) {
       const item = document.createElement('li'), venue = document.createElement('strong');
       venue.textContent = note.name + '. ';
-      const text = note.returned === false
+      const text = note.finishHold ? 'This promotion is sitting you out after another broken finish. You can take other dates. They’ll consider you again after this month.' :
+        note.returned === false
         ? (BOOKING_REPLIES[note.reply]?.notice || 'The date they were holding for you fell through.') + ' They’ve released you from it.'
         : note.closed ? 'That return date fell through when the show came off the calendar.' : BOOKING_REPLIES[note.reply].notice;
       item.append(venue, text);
@@ -5580,7 +5604,7 @@ function updateBoardUI(){
     const { short } = bookingPlan(o);
     const broke = !sel && !o.passed && short > 0;
     b.hidden = false;
-    b.disabled = !!o.passed;
+    b.disabled = !!o.passed || (!sel && injuryHold(o.w));
     b.classList.toggle('sel', sel); b.classList.toggle('clash', clash); b.classList.toggle('broke', broke || !!o.passed);
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
     const status = sel ? 'On your card' : clash ? 'Tap to swap this weekend' : o.held ? 'Held for you' : o.rematch ? REMATCH_PLANS[o.rematch.plan].title : o.clipCard ? 'Featured return' : o.reply ? 'Return offer' : SHOW_BRIEFS[SHOW_CARDS[o.v].production];
@@ -5589,6 +5613,7 @@ function updateBoardUI(){
       b.querySelector('.fare').textContent = o.loan ? '$0 now · advance' : fare ? '$'+fare+' upfront' : '$0 upfront';
       drawBookingDeal(b,o);
       b.querySelector('.st').textContent = o.passed ? 'Date gone · someone else is booked.' :
+        injuryHold(o.w) ? 'Off this weekend for recovery.' :
         o.loan ? 'On your card · '+s.f.loanName+' covered travel. You owe $'+s.f.loanOwe+' and a favour.' :
         broke ? '$'+short+' short'+(clash ? ' even after replacing the other show.' : ' after setting aside your other fares.')+' Tap for options.' :
         o.standby ? (sel ? 'On your card · ' : '')+'Bring gear; you can still keep the Saturday shift instead.' :
@@ -5622,6 +5647,7 @@ function updateBoardUI(){
       return cell;
     }));
     const notes = ['One show per weekend. Pick up to '+SLOTS+' dates.'];
+    if (injuryRestrictions(s).forced) notes.push('Your injuries may keep you off a card. Give yourself time to recover before the bell.');
     if (picked.length === SLOTS) notes.push('A third worked show adds wear and can leave you with less stamina.');
     if (extras) notes.push('$'+extras+' of this is due on show days.');
     if (s.f.loanOwe) notes.push('Borrowed travel is separate: $'+s.f.loanOwe+' and a favour owed to '+s.f.loanName+'.');
@@ -5698,7 +5724,7 @@ function toggleOffer(id){
   if (mo.picked.includes(id)) msg.textContent = removeBoardPick(o);
   else {
     const {replacing,short} = bookingPlan(o);
-    if (o.passed) return;
+    if (o.passed || injuryHold(o.w)) return;
     if (!replacing && mo.picked.length >= SLOTS) {
       msg.textContent = 'Three dates is the limit. Drop one first.';
       const b = document.querySelector(`#offers .offer[data-id="${id}"]`); if (b) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
@@ -5805,6 +5831,7 @@ function renderQ(){
   else if (it.t === 'gap') { if (renderGap(it) === 'redo') return renderQ(); }
   else if (it.t === 'ot') renderOT(it);
   else if (it.t === 'call') renderShowCall(it);
+  else if (it.t === 'injury-review') renderInjuryReview(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
     const b = it.b;
@@ -5996,7 +6023,7 @@ const ROUTINE_LINES = {
   conditioning: 'It’s been three weeks without weights or hard drills. You start with one less Stamina.',
   rusty: 'You haven’t run the calls lately. You start with one less Trust. Walk through the match together to build it back.'
 };
-const STORY_SHIFT_PAY = [16, 24], STORY_REST_GAIN = [5, 7], STORY_OT_PAY = [8, 12];
+const STORY_SHIFT_PAY = [32, 48], STORY_REST_GAIN = [5, 7], STORY_OT_PAY = [16, 24], CIRCUIT_OT_PAY = [8, 12];
 function storyRoutineChoice(k, w) {
   const r = weekRoutine(s.recentWeeks, s.mo.cal, w);
   const injured = s.bod < 48 || lingeringInjuries(s).length > 0;
@@ -6016,7 +6043,7 @@ function storyWeekPreview(k, w, next, carried) {
   const timeline = s.mo.cal.map((c,i) => i === w ? {...c, gap:k, ringLight:k === 'gym' && a.injured} : c);
   const load = next === w ? routineLoad(s.recentWeeks,timeline,w) : null;
   const d = {
-    work:load?.spent === 'shifts' ? 'Stacked shifts can cost 1 starting Stamina this weekend.' : 'Cash after bills. The night goes to work, not rehearsing.',
+    work:load?.spent === 'shifts' ? 'Stacked shifts can cost 1 starting Stamina this weekend.' : 'Cash after weekly costs. The night goes to work, not rehearsing.',
     gym:a.injured ? 'Walk through the calls without taking falls. Timing prep; no Rep gain.' :
       carried.drilled ? 'The drill is already ready. More falls add wear; the regulars still notice.' : 'Rehearse exchanges. The regulars see you put in the work.',
     weights:a.injured ? 'You can warm up, but you’re too banged up for a full set.' :
@@ -6116,7 +6143,16 @@ function renderGap(it){
     b.disabled = gymShort;
     b.onclick = () => { if (!gymShort) doGap(it, a.k, creditor); }; grid.appendChild(b); });
   box.append(lab);
-  if (!s.circuit) box.append(storyWeekBrief(nextOffer,next,carried));
+  if (!s.circuit) {
+    box.append(storyWeekBrief(nextOffer,next,carried));
+    if (nextOffer && (injuryRestrictions(s).forced || injuryHold(next))) {
+      const warning = document.createElement('p');
+      warning.className = 'booking-notice';
+      warning.textContent = injuryHold(next) ? 'That weekend falls during recovery. You won’t be wrestling.'
+        : 'Your injuries are severe. If you don’t recover enough before the show, you’ll come off the card.';
+      box.append(warning);
+    }
+  }
   box.append(grid);
   if (ask && !s.f.mustWork) {
     setRight(ask.who, home ? 'h' : 'd', ask.name, home ? 'Wants you there' : 'Wants it for nothing');
@@ -6285,7 +6321,7 @@ function genGap(k, w){
       : 'The scanner chirps. In your head it’s the bell. Then you look at the petrol gauge on the way to lunch and remember what this shift buys.';
     const ctx = weekCtx(w,'Day Job','dayJob');
     const beats = [R({kind:'wage',speaker:'Day Job',head:worn ? 'Running on the shift' : 'Clocking off',
-      txt:'The last pallet goes through before knock-off. ' + thought + ' Rent, food and the car come out first. $' + amt + ' is what’s left.',
+      txt:'The last pallet goes through before knock-off. ' + thought + ' Food and getting to work come out first. $' + amt + ' goes into your wallet. The month’s bills are still coming.',
       e:{mon:amt,bod:worn ? -2 : -1},amt,mood:worn ? 'tired' : 'n',w,ctx})];
     if (w < 3 && !s.mo.cal[w+1].gap) beats.push({t:'ot',w,ctx});
     return beats;
@@ -6339,7 +6375,7 @@ function renderOT(it){
   const dl = $('dialogue'); dl.className = 'dialogue';
   const box = $('choices'); box.innerHTML = '';
   const grid = document.createElement('div'); grid.className = 'acts'; grid.id = 'otActs';
-  [['stay', 'Stay back for overtime', s.circuit ? 'Next week’s weeknights go to work too.' : '+$'+STORY_OT_PAY[0]+'–$'+STORY_OT_PAY[1]+' after bills · −2 Body. Gives up next week’s training, rest or promo, not a booked weekend.'], ['home', 'Clock off and go home', 'Back on the normal roster next week.']].forEach(([k, t, d]) => {
+  [['stay', 'Stay back for overtime', s.circuit ? 'Next week’s weeknights go to work too.' : '+$'+STORY_OT_PAY[0]+'–$'+STORY_OT_PAY[1]+' after weekly costs · −2 Body. Gives up next week’s training, rest or promo, not a booked weekend.'], ['home', 'Clock off and go home', 'Back on the normal roster next week.']].forEach(([k, t, d]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'act'; b.dataset.k = k;
     b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = t; b.querySelector('span').textContent = d;
     b.onclick = () => doOT(it, k); grid.appendChild(b); });
@@ -6352,7 +6388,8 @@ function doOT(it, k){
   busy = true; stopTyping();
   if (k === 'stay') {
     s.mo.cal[it.w + 1].gap = 'ot';
-    const amt = 4 * ri(STORY_OT_PAY[0]/4,STORY_OT_PAY[1]/4);
+    const pay = s.circuit ? CIRCUIT_OT_PAY : STORY_OT_PAY;
+    const amt = 4 * ri(pay[0]/4,pay[1]/4);
     s.q.splice(s.qi, 1, R({ kind:'ot', speaker:'Overtime', head:'What’s left of the overtime', txt:pick('otT', T.otTxt) + (s.circuit ? '' : ' The cleaner clocks out before you do. You see next week’s ring session on your phone and take it off the calendar.') + ' The extra hours mostly cover themselves. $' + amt + ' is left.', e:{ mon:amt, bod:-2 }, amt, mood:'tired', w:it.w, ctx:it.ctx }));
   } else s.q.splice(s.qi, 1, L('you', pick('home', T.home), 'tired', { w:it.w,
     ctx:s.circuit ? it.ctx : weekCtx(it.w,'Home','home') }));
@@ -6520,11 +6557,56 @@ function settlePolitics(bout, approach) {
   b.finish = 'win'; b.trust = 1; s.f.beltDue = 1;
   return { head:'Next month', txt:'You tell the promoter you’ll drop it the next time you’re both on the card. He agrees, because ' + opp + ' is standing right there and heard you. Next time, he will collect.', e:{ rp:0 } };
 }
+function renderInjuryReview(it) {
+  hideRight(); setLeft('hurt');
+  $('speaker').textContent = 'Off the card';
+  $('speaker').className = 'speaker';
+  const dl = $('dialogue'), box = $('choices');
+  dl.className = 'dialogue';
+  box.replaceChildren();
+  const body = lingeringInjuries(s).map(site=>INJURIES[site].name.toLowerCase()).join(', ');
+  const text = it.confirm
+    ? 'This ends the career here. You can still change your mind and take time out instead.'
+    : 'You can’t take falls tonight. The injuries ('+body+') haven’t settled. The booker will replace you. You can sit out this weekend and the next to recover, or decide that this is your last card.';
+  for (const [key,label] of it.confirm ? [['leave','Finish this career'],['back','Go back']] :
+    [['recover','Take two weekends out and stay in the game'],['review','Consider stepping away for good']]) {
+    const row = contButton(label,()=>{
+      if (busy || s.q[s.qi] !== it) return;
+      if (typing) {finishTyping();return;}
+      if (key === 'review' || key === 'back') { it.confirm = key === 'review'; return renderQ(); }
+      s.mo.cal[it.w].missed = true;
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:key === 'leave' ? 'Stopped wrestling after serious injuries' : 'Took time out to recover'});
+      if (key === 'leave') { s.f.injuryExit = true; save(); return ending(); }
+      s.f.injuryHoldUntil = s.monthN*4+it.w+2;
+      for (const site of lingeringInjuries(s)) s.injuries[site] = Math.max(0,s.injuries[site]-4);
+      s.q[s.qi] = R({kind:'rest',speaker:'Recovery',head:'Two weekends off',
+        txt:'You call before anyone prints the poster. You leave your gear at home. This weekend and the next are off, not your entire career. You can still work, rest or film a promo in the meantime.',
+        e:{bod:14},w:it.w,ctx:it.ctx,mood:'hurt'});
+      return renderQ();
+    });
+    row.firstChild.classList.add('choice-btn');
+    delete row.firstChild.dataset.primary;
+    box.append(row.firstChild);
+  }
+  typeText(dl,text);
+}
 function genShow(w){
   const mo = s.mo, o = mo.offers.find(x => x.id === mo.cal[w].show), V = VENUES[o.v];
   const house = SHOW_CARDS[o.v];
   const painted = !o.vague && VENUE_ART[o.v];
   const ctx = { loc:o.name, place:WEEKW[w] + ' weekend · Saturday', bg:o.vague ? 'backstage' : painted ? painted.scene : house.bg || V.bg };
+  if (!s.circuit) {
+    const injuryCtx = {...ctx, place:WEEKW[w]+' weekend · Off the card', bg:'home'};
+    if (bookerHold(o.v)) {
+      s.mo.cal[w].missed = true;
+      return [L('narr','The booker takes you off the card after the finish you changed. You haven’t paid for the trip. Other promotions are still open.',null,{w,ctx:injuryCtx})];
+    }
+    if (injuryHold(w)) {
+      s.mo.cal[w].missed = true;
+      return [L('narr','You’re still sitting out this weekend. The booker keeps your name off the card. You don’t pay to travel to a match you can’t work.',null,{w,ctx:injuryCtx})];
+    }
+    if (injuryRestrictions(s).forced) return [{t:'injury-review',w,ctx:injuryCtx}];
+  }
   if (o.standby) return [{t:'circuit-standby', w, ctx:{...ctx, bg:'home'}}];
   const reply = BOOKING_REPLIES[o.reply];
   const tag = isJohnnyTagBooking(o);
@@ -7819,6 +7901,7 @@ function finishBout(it, result) {
     }
   }
   if (b.carny && CARNY[b.carny]) text += ' ' + CARNY[b.carny].crowd;
+  text += finishWarning(it,result);
   const impact = b.impactSite ? {[b.impactSite]:Math.min(4, b.wear)} :
     wear >= 6 ? {back:2} : b.wear >= 2 ? {back:1} : undefined;
   const ending = matchEnding(b,result);
@@ -8680,7 +8763,7 @@ function validState(x){
       && (o.publicShow == null || o.publicShow === true && o.v === 'av')
       && (o.reply == null || (validBookingReply(o.v, o.reply) && !!BOOKING_REPLIES[o.reply].offer)))) return false;
     if (m.notices !== undefined && (!Array.isArray(m.notices) || !m.notices.every(note => note
-      && typeof note.name === 'string' && (note.returned === false ? Object.hasOwn(SHOW_CARDS, note.v)
+      && typeof note.name === 'string' && (note.finishHold === true ? !x.circuit && Object.hasOwn(SHOW_CARDS,note.v) : note.returned === false ? Object.hasOwn(SHOW_CARDS, note.v)
         : validBookingReply(note.v, note.reply) && (note.closed === true || !!BOOKING_REPLIES[note.reply].notice))))) return false;
     if (!m.picked.every(id => m.offers.some(o => o.id === id))) return false;
     if (!m.cal.every(c => c && (c.ringLight == null || c.ringLight === true && c.gap === 'gym') && (c.show == null || m.offers.some(o => o.id === c.show))
@@ -8726,6 +8809,8 @@ function validState(x){
         && (i.block === 1 || i.block === 2)
         && Number.isInteger(i.shifts) && i.shifts >= 0 && i.shifts <= 4
         && typeof i.side === 'boolean' && typeof i.trial === 'boolean' && typeof i.didMonth === 'boolean')
+      || (i.t === 'injury-review' && !x.circuit && !!i.ctx && !!x.mo && Number.isInteger(i.w)
+        && i.w >= 0 && i.w < 4 && (i.confirm == null || typeof i.confirm === 'boolean'))
       || (i.t === 'return-date' && !!i.ctx && !!x.mo && Object.hasOwn(SHOW_CARDS, i.v) && Number.isInteger(i.w) && i.w >= 0 && i.w < 4)
       || (i.t === 'pay' && Object.hasOwn(VENUES, i.v) && typeof i.won === 'boolean' && !!i.ctx
         && (i.held == null || typeof i.held === 'boolean' && Object.hasOwn(SHOW_CARDS, i.v)))
@@ -8881,6 +8966,13 @@ function openNotebook() {
     + (s.mo.cal[o.w].missed ? ' · Pulled out' : s.circuit ? ' · ' + fmt('mon', offerFare(o)) + ' upfront'
       : dueFare(o) ? ' · ' + fmt('mon', dueFare(o)) + ' upfront' : ' · No travel cash due upfront')]));
   const lastDeals = Object.keys(s.owed).filter(v => payBalance(v) > 0);
+  if (!s.circuit) {
+    const holds = Object.keys(SHOW_CARDS).filter(v=>bookerHold(v));
+    addList('Bookings on hold', holds.map(v=>[offerLabel(v).name, 'No date from this booker this month after a repeated broken finish. Other promotions can still book you.']));
+    if (s.mo && s.monthN*4 + Math.max(0,s.mo.wk) < (s.f.injuryHoldUntil || 0)) {
+      addList('Recovery', [['Off the card', 'You’re sitting out for recovery. Free weekends and weeknight activities are still yours.']]);
+    }
+  }
   addList('Unpaid envelopes', lastDeals.map(v => [creditorLabel(v), fmt('mon', payBalance(v)) + ' still owed']));
   const followUps = s.backstage.pending.map(deal => [creditorLabel(deal.v), BACKSTAGE_ARCS[deal.arc].offer.title + ' · Awaiting a reply']);
   if (s.heldDate) followUps.unshift([creditorLabel(s.heldDate), 'A date is being held for you']);

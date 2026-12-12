@@ -113,3 +113,16 @@ pay. Quotes never count as cash. Include known show-day incidentals in the
 estimate, but keep them separate from the fares that gate a booking. For a
 same-weekend swap, subtract the other retained fares only. Don't remove the
 old booking or cancel its advance until the replacement has been accepted.
+
+Career setbacks are not random game overs. One deliberate attempt to steal an
+agreed finish at a monthly booking earns a warning from that booker. Repeating
+it at the same promotion puts its dates on hold through the following month;
+other bookers remain available. Don't count a medical withdrawal, an agreed
+angle, a fumbled finish or ordinary losses as misconduct. Severe persistent
+injuries prevent the next optional match before travel. Sitting out two
+weekends is a recovery route, not a forced ending. Choosing to retire from
+that screen requires a second explicit confirmation. Keep these Story-only.
+
+Story's weekly shift leaves $32–$48 after immediate costs, and overtime adds
+$16–$24 while committing the following weeknights. Month-end bills are still
+charged separately; don't describe them as already deducted from these wages.
