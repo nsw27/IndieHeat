@@ -192,3 +192,9 @@ Backstage favours now return in other chapters. Taking Rocco’s spare tape is o
 - Location, lighting and art come from the scene or an explicit moment plate, not from a stat. Route after-bell recap/pay backstage, any remaining ring action to ringside, and keep gym mirror art in the gym. Check save/resume on transitional screens.
 - For match choices, preview a known cost, requirement or trade-off on the card. Keep uncertain outcomes and career consequences for the result. Hover/focus must change both ink and fill, with a steady high-contrast state for reduced motion.
 - Run `tools/check_viewport.cjs`, `tools/check_scene_continuity.cjs`, `tools/check_match_choice_intent.cjs`, `tools/check_ring_framing.cjs` and `tools/check_desktop_window.cjs` before packaging. Browser entry checks do not replace a fullscreen smoke test on real Windows.
+
+### Match and Redgum artwork
+
+The pin result art is a held shot after the count, not an animation pose: use practice clothes for a drill, normal ring gear for a routine win or loss, and the hurt loss only when the bout records a specific impact and high wear. Never replace Merc, tag, draw, walk-out or rumble results with these Bushido cut-outs. Referee illustrations stay behind the fighters and use separate practice, hall and club art. Their use is visual only; the match caller and counting rules have not changed.
+
+Keep the front-page art on the chosen press branch, the canteen art at the counter, the pre-debut nerves before the entrance, and the blue-headband high-fives at the guardrail after the Redgum match. Reuse the contained scene panel instead of forcing an image into an adjacent moment. Run `node tools/check_new_art.cjs` against source and standalone HTML to cover these selections.

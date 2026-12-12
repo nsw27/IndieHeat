@@ -5,6 +5,7 @@ import re
 import base64
 import io
 import json
+from itertools import chain
 from pathlib import Path
 
 from PIL import Image
@@ -15,7 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def portrait_data():
     portraits = {}
-    for path in sorted(item for folder in ((ROOT / "assets").rglob("*.png"), (ROOT / "assets").rglob("*.jpg")) for item in folder):
+    assets = ROOT / "assets"
+    for path in sorted(chain.from_iterable(assets.rglob("*" + ext) for ext in (".png", ".jpg", ".webp"))):
+        if path.suffix == ".webp":
+            portraits[path.relative_to(ROOT).as_posix()] = "data:image/webp;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+            continue
         with Image.open(path) as source:
             image = source.convert("RGBA")
             limit = (1400, 900) if "moments" in path.as_posix() else (768, 768)
