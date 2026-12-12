@@ -643,6 +643,14 @@
   .file-tools .menu-act { border-color: #e2b08a; color: #fff6ee; background: #4a332c; }
   .recap-nav[hidden], #pauseTools[hidden] { display:none; }
   .recap-nav { display:flex; gap:8px; flex-wrap:wrap; }
+  .people-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:10px; }
+  .person-card { display:grid; grid-template-columns:54px minmax(0,1fr); gap:9px; border:1px solid #875950; background:#171014; padding:9px; overflow-wrap:anywhere; }
+  .person-card figure { width:54px; height:67px; border:1px solid #875950; margin:0; background:#342129; display:grid; place-items:center; color:#ffca86; font-size:14px; font-weight:bold; overflow:hidden; }
+  .person-card img { width:100%; height:100%; object-fit:cover; object-position:center 22%; }
+  .person-card h3 { margin:0; font-size:16px; }
+  .person-card p { margin:3px 0; font-size:13px; line-height:1.4; }
+  .person-role { color:#efbd94; }
+  .person-link { border-top:1px solid #634947; padding-top:4px; color:#e8ccae; }
   .recap-nav button { min-height:42px; text-align:center; flex:1 1 135px; padding:6px 8px; }
   .recap-nav button[aria-pressed="true"] { background:#f6e6d4; color:#2a1612; border-color:#f6e6d4; }
   .recap-card { background:#171014; border:1px solid #875950; border-left:4px solid #ffca86; padding:10px 13px; margin:10px 0; overflow-wrap:anywhere; }
@@ -2035,6 +2043,7 @@
     <p class="pause-lead" id="pauseLead">Your place is saved on this device.</p>
     <div class="recap-nav" id="notebookViews" aria-label="Pause pages">
       <button id="viewRecap" type="button" aria-controls="recapBody" aria-pressed="true">Career recap</button>
+      <button id="viewPeople" type="button" aria-controls="peopleBody" aria-pressed="false">People</button>
       <button id="viewDetails" type="button" aria-controls="notebookBody" aria-pressed="false">Stats &amp; notebook</button>
     </div>
     <div class="file-tools" id="pauseTools">
@@ -2045,6 +2054,7 @@
     </div>
     <p class="file-status" id="notebookFileStatus" role="status"></p>
     <section id="recapBody" aria-label="Your career so far" hidden></section>
+    <section id="peopleBody" aria-label="People you’ve met" hidden></section>
     <div id="notebookBody"></div>
   </div>
 </dialog>
@@ -4898,6 +4908,7 @@ function showStoryBeat(key, line){
 }
 function renderLine(st, onCont){
   const who = st.who, narr = who === 'narr', you = who === 'you';
+  meetStoryPerson(st.who, st.nm);
   if (narr || you) { setLeft(you ? (st.mood || 'n') : typeof st.lm === 'function' ? st.lm(s) : null, you && st.handprint); hideRight(); }
   else { setLeft(null); setRight(who, st.mood, st.nm, st.role); }
   const sp = $('speaker'), dl = $('dialogue');
@@ -7260,6 +7271,7 @@ function boutLabel(b){
 
 function renderShowCall(it){
   const { bout } = it, { opp, b } = bout;
+  meetStoryPerson(null,opp);
   const canDrive = it.fare === 0 || s.mon >= it.fare;
   setLeft('d');
   setRight(opponentFace(b, opp), ['burned','bumped','overruled'].includes(it.history) ? 'a' : it.history === 'trusted' ? 'h' : 'n', opp, 'Tonight’s opponent');
@@ -7894,6 +7906,7 @@ function practiceChoiceNote(b, key) {
   })[key] || '';
 }
 function renderBout(it, animate = false) {
+  meetStoryPerson(null,it.opp);
   const b = it.b, last = b.last, result = last?.result;
   const turn = !!b.turnDisplayed;
   $('resultHeading').hidden = true;
@@ -9253,6 +9266,8 @@ function validState(x){
   if (x.mercName !== undefined && (typeof x.mercName !== 'string' || x.mercName.length > 22)) return false;
   if (x.babyfaceNamed != null && typeof x.babyfaceNamed !== 'boolean') return false;
   if (x.layout != null && x.layout !== 1) return false;
+  if (x.peopleMet != null && (x.circuit || typeof x.peopleMet!=='object' || Array.isArray(x.peopleMet) ||
+    !Object.entries(x.peopleMet).every(([id,met])=>Object.hasOwn(STORY_PEOPLE,id) && met===true))) return false;
   if (x.chapterPending != null && (x.circuit || !Number.isInteger(x.chapterPending) || x.chapterPending!==x.stageSeen ||
     x.chapterPending!==story[x.scene]?.stage || x.q || x.res || x.mode)) return false;
   for (const k of STAT_KEYS) if (k !== 'ca' && !Number.isFinite(x[k])) return false;
@@ -9533,11 +9548,126 @@ function recapMilestones(state) {
   if (stage>=6 && (f.steppedAway || f.forcedRetirement)) rows.push(['Stepping away','You decided to stop taking matches.']);
   return rows;
 }
-function setNotebookView(recap) {
-  $('recapBody').hidden=!recap;
-  $('notebookBody').hidden=recap;
-  $('viewRecap').setAttribute('aria-pressed',String(recap));
-  $('viewDetails').setAttribute('aria-pressed',String(!recap));
+const STORY_PEOPLE = {
+  wife:{name:'Your wife',cast:'wife',role:'At home',bio:'She wants you to have something for yourself. She also sees what the miles, fees and missed Saturdays cost.'},
+  tnt:{name:'Crimson Star',cast:'tnt',role:'WAL trainer',bio:'Runs practice in his backyard. He teaches you how to hear the crowd and take a call, not just how to hit a move.'},
+  cobra:{name:'El Dragon',cast:'cobra',role:'Dragon Den trainer',bio:'His open mat is in the freight district. He cares whether you can keep your partner safe when a spot goes wrong.'},
+  pwife:{name:'Tara',cast:'pwife',role:'Redgum co-owner',bio:'Helps run the shed, the shows and whatever else needs doing before doors.'},
+  leroy:{name:'Leroy',cast:'leroy',role:'Redgum trainee',bio:'A familiar face around the shed. He knows who has been putting the chairs away and who has made it onto the poster.'},
+  av:{name:'Marlowe',cast:'av',role:'Framehouse promoter',bio:'Runs the cards with a camera nearby. He talks about getting your name out and wants to know what will look good on tape.'},
+  johnny:{name:'Robby',cast:'johnny',role:'Wrestler',bio:'He’s willing to spend half a day in a car for ten minutes in the ring. He’s usually got a joke about it by the time you turn off the highway.'},
+  kestrel:{name:'Kestrel Booker',role:'Books the youth hall',bio:'He wants a full match on tape and a photo in the gear you’ll wear. His early slot is a trial, not an automatic place on the roster.'},
+  terno:{name:'Ternhaven Promoter',role:'Runs the coast shows',bio:'He’s putting on shows a long way from the city. Getting the boards in and putting up the posters are part of the deal.'},
+  nate:{name:'Nate Vale',wrestler:true,role:'Rookie wrestler',bio:'Still learning which person to listen to once the bell goes. He’d rather have one cue he can remember than ten spots he can’t.'},
+  cal:{name:'Cal Mercer',wrestler:true,role:'Wrestler',bio:'Wants enough room to call his side of a match. He remembers whether his partner gives him that room.'},
+  dazza:{name:'Dazza Blaze',wrestler:true,role:'Wrestler',bio:'Scraps for slots on small cards. If you give someone else his match, he’ll notice.'},
+  tex:{name:'Tex Wilde',wrestler:true,role:'Veteran wrestler',bio:'He’ll talk the opening through before doors. He wants partners who can listen when the crowd changes the pace.'},
+  rocco:{name:'Rocco Steel',wrestler:true,role:'Redgum regular',bio:'Established on the local card, with his own shirts on the merch table. He expects people to make room for him.'},
+  lachlan:{name:'Lucky Lachlan',wrestler:true,role:'Wrestler',bio:'Knows how long to hold a look at the front row before it turns into something he can work with.'},
+  shane:{name:'Shane Danger',wrestler:true,role:'Travelling wrestler',bio:'Does the coast drives and helps carry the ring in. Travel money and show money are never quite the same discussion.'},
+  declan:{name:'Cleric Declan',wrestler:true,role:'Wrestler',bio:'He has the entrance and the finish worked out. He’s less interested in the wrestling in between.'},
+  connor:{name:'Connor',role:'Coast regular',bio:'He’ll ask for a slot for someone he knows. He takes it personally when the answer is no.'},
+  kip:{name:'Kip Rainer',role:'Ternhaven trainee',bio:'Lives near the hall. He can be there when the travelling crew can’t make the drive.'},
+  mara:{name:'Mara Holt',role:'Ternhaven trainee',bio:'Trains locally and wants ring time, not another month of watching the same visitors work.'},
+  mack:{name:'Mack “The Wreck” Malloy',role:'Retired TV wrestler',bio:'Sells recorded shout-outs. He can get people to share a clip even if he doesn’t quite get the name right.'}
+};
+const STORY_FACE_KEYS=new Set(['wife','tnt','cobra','pwife','leroy','av','johnny']);
+function identifyStoryPerson(who,name) {
+  if (name) {
+    if (name==='Voice on the phone') return '';
+    const key=Object.keys(STORY_PEOPLE).find(id=>STORY_PEOPLE[id].name===name);
+    if(key)return key;
+    // Generic faces are reused for named visitors; never infer identity from them.
+    if (STORY_FACE_KEYS.has(who) && CAST[who]?.name!==name) return '';
+  }
+  return STORY_FACE_KEYS.has(who) ? who : '';
+}
+function meetStoryPerson(who,name) {
+  if (s.circuit) return;
+  const id=identifyStoryPerson(who,name);
+  if(id)(s.peopleMet ||= {})[id]=true;
+}
+function peopleForCareer(state) {
+  const known=new Set(Object.keys(state.peopleMet || {})), f=state.f, current=story[state.scene];
+  // Older saves: backfill only mandatory spoken introductions that the career
+  // has already walked past. Conditional routes require their own saved evidence.
+  for(let i=0;i<=state.scene;i++) {
+    const sc=story[i];
+    if (sc.stage>state.stageSeen || typeof sc.promotes==='boolean' && sc.promotes!==!!(f.showPath??f.promoteNext)) continue;
+    const steps=sc.steps.slice(0,i===state.scene?state.step:sc.steps.length);
+    for(const st of steps) {
+      if(st.if || st.choice || st.beats || st.bout || st.post || !st.txt)continue;
+      const id=identifyStoryPerson(st.who,st.nm);
+      if(id)known.add(id);
+    }
+  }
+  if(f.paidFirstBlock||f.paidFullCourse)known.add('tnt');
+  if(f.trainedWithCobra)known.add('cobra');
+  if(f.cornerNightChoice)known.add('nate');
+  if(f.phoneBookingPhoto||f.paidBookingPhoto) {
+    if(current?.stage>=3 || f.missedKestrelShift || f.hallMatchOnTape)known.add('kestrel');
+  }
+  if(f.builtLocals){known.add('kip');known.add('mara');}
+  if(f.selfPromoRoute==='clip'||f.selfPromoRoute==='both') {
+    const it=state.q?.[state.qi];
+    if(f.selfPromoFollowed || !it || it.ctx?.loc!=='Getting your name out')known.add('mack');
+  }
+  if(f.johnnyTurn||f.entranceRibChoice)known.add('johnny');
+  for(const [name] of Object.entries(state.peers || {})) {
+    const id=identifyStoryPerson(null,name);if(id)known.add(id);
+  }
+  return known;
+}
+function personConnection(id,state) {
+  const f=state.f, name=STORY_PEOPLE[id].name;
+  if(id==='johnny'){
+    if(f.johnnyTurn) return 'He turned on you after the tag match when the singles title was announced.';
+    if(f.entranceRibChoice==='dance') return 'You danced out together when someone played the wrong song.';
+    if(state.tagTeam?.active) return 'You’re working together as a tag team.';
+  }
+  if(id==='pwife'&&f.redgumPosterReply) return 'You were on the Redgum poster but worked the kitchen. You answered the fans who asked what happened.';
+  if(id==='tnt'&&(f.paidFirstBlock||f.paidFullCourse)) return 'You’ve paid for a block of training with him.';
+  if(id==='cobra'&&f.trainedWithCobra) return 'You trained at his open mat.';
+  if(id==='nate'&&f.cornerNightChoice==='cue') return 'You gave him the cue he asked for from ringside. The trainer noticed.';
+  if(id==='av'&&f.warOwned) return 'You paid for your own camera and gave wrestlers their matches.';
+  return {trusted:'Would work with you again.',burned:'Remembers you changing the finish.',bumped:'Remembers losing a slot.',overruled:'Remembers you taking over the match.'}[state.peers?.[name]] || '';
+}
+function renderCareerPeople(state) {
+  const panel=$('peopleBody'), seen=peopleForCareer(state);
+  panel.replaceChildren();
+  const h=document.createElement('h3');h.textContent='People you’ve met';panel.append(h);
+  const lead=document.createElement('p'); lead.textContent=seen.size
+    ? 'A quick reminder of who’s who and where you stand with them.'
+    : 'No profiles yet. People are added when you meet them in Story Mode.';
+  panel.append(lead);
+  const grid=document.createElement('div');grid.className='people-grid';panel.append(grid);
+  for(const [id,person] of Object.entries(STORY_PEOPLE)) {
+    if(!seen.has(id))continue;
+    const card=document.createElement('article'), portrait=document.createElement('figure'), text=document.createElement('div');
+    card.className='person-card'; card.dataset.person=id;
+    portrait.setAttribute('aria-hidden','true');
+    const file=person.cast?castArt(person.cast,'n'):person.wrestler?opponentArtwork(person.name):null;
+    const placeholder=()=>{portrait.textContent=person.name.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('');};
+    if(file) {
+      const img=new Image();img.alt='';img.loading='lazy';img.addEventListener('error',placeholder,{once:true});
+      img.src=artworkURL(file);portrait.append(img);
+    } else placeholder();
+    const name=document.createElement('h3');name.textContent=person.name;
+    const role=document.createElement('p');role.className='person-role';role.textContent=person.role;
+    const bio=document.createElement('p');bio.textContent=person.bio;
+    text.append(name,role,bio);
+    const note=personConnection(id,state);
+    if(note){const p=document.createElement('p');p.className='person-link';p.textContent=note;text.append(p);}
+    card.append(portrait,text);grid.append(card);
+  }
+}
+function setNotebookView(view) {
+  const panes={recap:['recapBody','viewRecap'],people:['peopleBody','viewPeople'],details:['notebookBody','viewDetails']};
+  for(const [name,[body,button]] of Object.entries(panes)){
+    $(body).hidden=name!==view;
+    $(button).setAttribute('aria-pressed',String(name===view));
+  }
+  $('careerNotebook').scrollTop=0;
 }
 function renderCareerRecap(state) {
   const body=$('recapBody'), current=document.createElement('section');
@@ -9574,8 +9704,8 @@ function openSavedRecap() {
   if(!state || dialog.open || !$('title').classList.contains('active'))return;
   $('notebookTitle').textContent='Career recap';$('notebookClose').textContent='Close recap';
   $('pauseLead').textContent=state.name+' · Saved career';
-  $('pauseTools').hidden=true;$('notebookFileStatus').hidden=true;$('notebookViews').hidden=true;
-  renderCareerRecap(state);setNotebookView(true);
+  $('pauseTools').hidden=true;$('notebookFileStatus').hidden=true;$('notebookViews').hidden=false;$('viewDetails').hidden=true;
+  renderCareerRecap(state);renderCareerPeople(state);setNotebookView('recap');
   dialog.showModal();dialog.scrollTop=0;
 }
 function openNotebook() {
@@ -9588,8 +9718,9 @@ function openNotebook() {
   $('notebookTitle').textContent='Paused';$('notebookClose').textContent='Resume';
   $('pauseTools').hidden=false;$('notebookFileStatus').hidden=false;$('notebookViews').hidden=!!s.circuit;
   $('notebookFileStatus').textContent = '';
-  if(!s.circuit) renderCareerRecap(s);
-  setNotebookView(!s.circuit);
+  $('viewDetails').hidden=false;
+  if(!s.circuit) {renderCareerRecap(s);renderCareerPeople(s);}
+  setNotebookView(s.circuit?'details':'recap');
   const addList = (label, lines) => {
     if (!lines.length) return;
     const title = document.createElement('h3'), list = document.createElement('ul');
@@ -9662,8 +9793,9 @@ function openNotebook() {
 
 $('notebookBtn').addEventListener('click', openNotebook);
 $('savedRecapBtn').addEventListener('click',openSavedRecap);
-$('viewRecap').onclick=()=>setNotebookView(true);
-$('viewDetails').onclick=()=>setNotebookView(false);
+$('viewRecap').onclick=()=>setNotebookView('recap');
+$('viewPeople').onclick=()=>setNotebookView('people');
+$('viewDetails').onclick=()=>setNotebookView('details');
 $('returnToTitle').onclick = () => {
   save(); stopTyping(); $('careerNotebook').close(); showScreen('title'); initTitle();
   $(s.circuit ? 'circuitBtn' : 'contBtn').focus();
