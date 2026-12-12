@@ -60,7 +60,7 @@ const BACKSTAGE_ARCS = {
   rookie: {
     offer: {
       title:'Someone’s first proper match',
-      prompt:'The booker wants you to work with Nate Vale next time. He can do the holds in training. He’s never heard a room go dead while he’s trying to remember his next spot.',
+      prompt:'The booker wants you to work with Nate Vale next time. He can do the holds in training. He knows the moves. He’s never had to remember which one comes next with twenty people staring and nobody clapping.',
       options:[
         { label:'Tell Nate you’ll work with him', text:'Nate asks who calls the match. You say you’ll work that out before doors.', e:{}, follow:true },
         { label:'Ask the booker to find someone else', text:'Nate puts his gear back in the bag. The booker says he’ll ring around.', e:{} }
@@ -68,9 +68,9 @@ const BACKSTAGE_ARCS = {
     },
     callback: {
       title:'Nate wants a run-through',
-      prompt:'Nate’s asked for your night off to practise the near fall. The booker’s happy to put him over as long as there’s something in the match for the kids to believe.',
+      prompt:'Nate wants to rehearse the bit where it looks like he’s lost, then he gets a shoulder up just in time. It’s your night off. The booker’s happy for him to win if the kids get a real fright before he does.',
       options:[
-        { label:'Give up the night off and rehearse it', text:'You work the near fall until Nate stops looking for the ref before the kick-out. He’ll know your signal on the night.', e:{bod:-3}, reply:'rookie-rehearsed' },
+        { label:'Give up the night off and rehearse it', text:'You rehearse the almost-pin until Nate waits for your cue instead of staring at the ref. On his last try you almost believe he’s out of it, and you’re the one holding him down.', e:{bod:-3}, reply:'rookie-rehearsed' },
         { label:'Have him meet you before doors', text:'Nate has the finish in a text. The two of you will have to call the rest with people watching.', e:{}, reply:'rookie-live' }
       ]
     }

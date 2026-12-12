@@ -2,7 +2,7 @@
    booked finish. An unagreed pin has its own risk. */
 const BOUT_CALLERS = {
   veteran: {
-    cue: 'He whispers “feed me”: step towards him so he can meet you with the forearm you agreed on. Then take the fall and stay down for a beat.',
+    cue: 'He whispers “feed me”. He wants you to step in so he can meet you with the forearm you talked through before the bell. Take the fall and give the crowd a second to react.',
     best: 'sell',
     payoff: 'You step in on his cue and go down on the forearm. You stay down just long enough for the boos, and he checks you’re all right before he picks you up.'
   },
@@ -40,7 +40,7 @@ const STORY_EXCHANGES = {
         'return-rope':{label:'Claim the ropes the second they take your wrist',heat:1,trust:2,
           text:'You get one heel on the rope and shout for the ref like you’re stuck in a trap. Your opponent lets go. The kids at the rail are already telling him not to fall for it again.'}
       }},
-    1:{cue:'Get heat from the shortcut, not from asking for a bigger fall. The babyface can try to rally without picking you up.',
+    1:{cue:'Make the crowd boo the shortcut. You don’t need to ask your opponent for a bigger fall to get them there. Leave the fan favourite a way back into it without having to lift you.',
       moves:{
         'return-leverage':{label:'Reach for the rope behind the ref’s back',heat:2,trust:1,
           text:'The second the ref looks at your opponent, you take the rope for leverage. Half the room stands to point it out. You let go just as the ref turns. Your partner gives them one short rally.'},
