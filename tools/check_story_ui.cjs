@@ -127,7 +127,7 @@ const widths = [[360,640],[390,844],[720,540],[768,900],[900,620],[1024,576],[12
         console.log(width+'×'+height+': crowd, private thought, opponent and booker reactions verified from actual choices');
       }
       if (width === 360 || width === 1366) {
-        const pacing = await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+        const pacing = await browser.newPage({viewport:{width,height},reducedMotion:'no-preference'});
         pacing.on('pageerror', e => errors.push(e.message));
         const normal = new URL(url); normal.searchParams.delete('fast');
         await pacing.goto(normal.toString());
