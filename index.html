@@ -1807,6 +1807,7 @@
         <div class="bar-row" id="row-bod" data-note="bod" tabindex="0"><div class="bar-label"><span>Body<span class="hint" id="bodH"></span></span><span class="val" id="bodL">75</span></div><div class="bar"><div class="ghost" id="bodG"></div><div id="bodBar" class="fill body"></div></div></div>
         <div class="bar-row" id="row-rp" data-note="rp" tabindex="0"><div class="bar-label"><span>Rep<span class="hint" id="rpH"></span></span><span class="val" id="rpL">10</span></div><div class="bar"><div class="ghost" id="rpG"></div><div id="rpBar" class="fill rep"></div></div></div>
         <div class="bar-row" id="row-ca" data-note="ca" tabindex="0"><div class="bar-label"><span>Crowd Appeal<span class="hint" id="caH"></span></span><span class="val" id="caL">0</span></div><div class="bar"><div class="ghost" id="caG"></div><div id="caBar" class="fill appeal"></div></div></div>
+        <div class="bar-row" id="row-sk" data-note="sk" tabindex="0" hidden><div class="bar-label"><span>Skill<span class="hint" id="skH"></span></span><span class="val" id="skL">0</span></div><div class="bar"><div class="ghost" id="skG"></div><div id="skBar" class="fill skill"></div></div></div>
         <div class="bar-row locked" id="row-ow" data-note="ow" tabindex="0"><div class="bar-label"><span>Locker-room pull<span class="hint" id="owH"></span></span><span class="val" id="owL">0</span></div><div class="bar"><div class="ghost" id="owG"></div><div id="owBar" class="fill own"></div></div></div>
         <div class="cal" id="cal" hidden></div>
       </div>
@@ -2479,6 +2480,7 @@ const STAT_NOTE = {
   bod: ['Body', `Physical condition carries from week to week and sets your starting Stamina. Rest and sensible conditioning help; overtime and hard falls take a toll. At ${MATCH_STAT_THRESHOLDS.body} or more, a healthy wrestler can spring into a running comeback if they still have the stamina. Injuries can rule it out.`],
   rp: ['Rep', `What wrestlers and bookers think of you. At ${MATCH_STAT_THRESHOLDS.rep} or more, a partner who still trusts you can give you a clearer cue or restore an interrupted comeback.`],
   ca: ['Crowd Appeal', `Who comes to see you. At ${MATCH_STAT_THRESHOLDS.crowd} or more, you can call on regulars in eligible openers. Crowd Heat is what this room is doing right now.`],
+  sk: ['Skill', 'What you can do in the ring, not how people rate you. Drills, tape and rehearsals help you learn. At 8 Skill you can redirect a hold; at 18 you can chain a no-lift comeback in suitable singles matches. Moves cost match Stamina, not permanent Skill.'],
   ow: ['Locker-room pull', 'How much say you have once you are in the promotion.']
 };
 function noteFor(key){
@@ -2681,7 +2683,7 @@ const story = [
         ? "Five three-hour sessions are on the board. Crimson says he’ll open the yard for a sixth if there are enough pairs. That’s fifteen hours, eighteen if you do them all, before the drive home. Petrol for the week is $24 on top of the block you already paid, and work wants an answer about an extra shift."
         : "The coached group is already paired. You didn’t pay for a block, so Sunday open practice is what’s left. Two hours, no partner saved, and the bus fare is yours. Work wants that day for an extra shift.",
       options:[
-      { t:"Do all six sessions. Give up the extra shift.", if:s=>hasCoaching(s), f:'trainingSix', e:{bod:-4, rp:2, mon:-WEEK_PETROL}, impact:{elbow:2}, bumps:72,
+      { t:"Do all six sessions. Give up the extra shift.", if:s=>hasCoaching(s), f:'trainingSix', e:{bod:-4, rp:2, mon:-WEEK_PETROL, sk:3}, impact:{elbow:2}, bumps:72,
         lines:[
           { who:'tnt', mood:'n', txt:"Six means the extra rounds. Paying gives you mat time. It doesn’t buy a partner, a practice match or a spot on the card." },
           { who:'narr', txt:"On the sixth day most of them put their gear away. You go down over and over in the empty yard. Near the end Crimson watches you run one reset and tells you to look up. That one correction will stick longer than the extra rounds." }
@@ -2689,7 +2691,7 @@ const story = [
         res:s => (s.f.lateToBlock
           ? "Eighteen hours, but the partner you wanted was already paired with someone who paid on week one. "
           : "Eighteen hours in the yard. ") + "Petrol is $24 on top of the block, and the extra shift never lands in your pay. You’ve learnt a cue you can use if you’re picked for a practice match. Nobody’s promised you one." },
-      { t:"Do the five. Keep the sixth day clear.", if:s=>hasCoaching(s), f:'trainingFive', e:{bod:-1, mon:-WEEK_PETROL}, bumps:48,
+      { t:"Do the five. Keep the sixth day clear.", if:s=>hasCoaching(s), f:'trainingFive', e:{bod:-1, mon:-WEEK_PETROL, sk:2}, bumps:48,
         lines:[
           { who:'you', mood:'n', txt:"I'll do fifteen hours. On the sixth day I need to get the washing done and sit down before I do it all again." },
           { who:'tnt', mood:'n', txt:"Fine. Tell your partner. He was counting on you for the extra round." }
@@ -2701,7 +2703,7 @@ const story = [
           { who:'tnt', mood:'n', txt:"I can do that. If I need a pair for a short match, I’ll start with whoever got to go through it together." }
         ],
         res:"You finish the client call and send the amended contract. There’s $50 extra after work costs, and your back is stiff from sitting. That’s money the yard doesn’t pay. Your usual partner gets another run with someone else. If Crimson picks you for a practice match, you’ll have to introduce yourself properly." },
-      { t:"Go to Sunday open practice.", if:s=>!hasCoaching(s), f:'openPractice', e:{mon:-8, bod:-2}, bumps:12,
+      { t:"Go to Sunday open practice.", if:s=>!hasCoaching(s), f:'openPractice', e:{mon:-8, bod:-2, sk:1}, bumps:12,
         lines:[
           { who:'tnt', mood:'n', txt:"Open practice is the ring and whoever turns up. I’m with the group that paid." },
           { who:'narr', txt:"You pay the bus fare and bump with whoever else didn’t buy a block. Nobody saves you a partner for next week." }
@@ -2728,12 +2730,12 @@ const story = [
     { who:'tnt', mood:'d', txt:s=>hasCoaching(s) ? "Again. They’ll be watching whether you can take it." : "Sit out if you need to. I’m with the paid group today." },
     { who:'you', mood:'hurt', txt:"I can get up. Give me a second." },
     { who:'you', choice:true, label:"How hard do you train?", prompt:"A veteran calls a hard match a little car crash. Tonight you’ve taken more falls than you’d take in several matches, and the only person watching left half an hour ago. Which reps are worth coming back sore for?", options:[
-      { t:"Go hard. Take every bump they’ll give you.", e:{bod:-8, rp:5}, impact:{back:3, elbow:2}, bumps:126,
+      { t:"Go hard. Take every bump they’ll give you.", e:{bod:-8, rp:5, sk:1}, impact:{back:3, elbow:2}, bumps:126,
         res:"By the last round you’re practising being tired, not getting better at falling. A couple of regulars finally notice you stayed. They call it commitment. They won’t be the ones getting out of your car tomorrow." },
-      { t:"Sit out the extra rounds.", e:{bod:-2, rp:-1}, bumps:24,
+      { t:"Sit out the extra rounds.", e:{bod:-2, rp:-1, sk:1}, bumps:24,
         preview:"Less wear. The trainer notices you stopped and pairs the ones who stayed.",
         res:"You’ve already done the drills. When you sit out the extra rounds, Crimson puts a mark next to the names still in line, not yours. When he needs people for the next show, he asks them first. You can still get through your shift on Monday." },
-      { t:"Film a few reps and study them at home.", f:'reviewedTrainingTape', e:{bod:-3}, impact:{back:1}, bumps:42,
+      { t:"Film a few reps and study them at home.", f:'reviewedTrainingTape', e:{bod:-3, sk:3}, impact:{back:1}, bumps:42,
         preview:"Learn a cue for your first practice match. The trainer doesn’t give you credit for homework.",
         res:"You ask a trainee to film three reps before you leave. Crimson only sees you put the pads away. At home you replay the bit where you missed the cutoff cue. Your partner squeezed your wrist before he took control. You can watch for that next time, even if nobody at the yard knows you studied it." }
     ]},
@@ -4123,7 +4125,7 @@ function endingFor(state){
    ===================================================================== */
 const $ = id => document.getElementById(id);
 function freshState(){
-  return { name:'', ringName:'', babyfaceNamed:false, mercName:'', mon:220, tuition:0, bod:75, rp:10, ca:0, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], stageSeen:-1, layout:1,
+  return { name:'', ringName:'', babyfaceNamed:false, mercName:'', mon:220, tuition:0, bod:75, rp:10, ca:0, sk:0, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], stageSeen:-1, layout:1,
            known:{}, rel:{}, owed:{}, injuries:{}, bumpCount:0, bumpLoad:0, peers:{}, clipCards:{}, tagTeam:{sync:2,plan:'none',active:false}, bookingReplies:{}, heldDate:null, backstage:{ seen:{}, pending:[] }, q:null, qi:0, qctx:null, res:null, mode:null, mo:null, monthN:0, last:{} };
 }
 let s = freshState();
@@ -4135,9 +4137,9 @@ function hoodIntroduced(state = s) {
 // Only used for unnamed, already-queued bouts imported from an older save.
 function maskLabel(state = s) { return mercName(state) || 'Masked wrestler'; }
 const FAST = /[?&]fast\b/.test(location.search);   // test hook: instant text
-const STAT_KEYS = ['mon','bod','rp','ca','ow'];
+const STAT_KEYS = ['mon','bod','rp','ca','sk','ow'];
 const barRolls = new WeakMap();
-const STAT_NAME = { mon:'Money', bod:'Body', rp:'Rep', ca:'Crowd Appeal', ow:'Locker-room pull' };
+const STAT_NAME = { mon:'Money', bod:'Body', rp:'Rep', ca:'Crowd Appeal', sk:'Skill', ow:'Locker-room pull' };
 let typing = false, typeTimer = null, typeEl = null, typeFull = '', typeDone = null, busy = false;
 let curBg = null, bgFlip = false, curPortKey = '', curPortKeyR = '', leftMood = 'n';
 const STORY_ERRORS = [];
@@ -4684,6 +4686,7 @@ function setAccent(hex){ const b = $('dbox'); b.dataset.side = ''; b.style.setPr
 function widthOf(k, v){
   if (k === 'mon') return Math.max(0, Math.min(100, v / 3));
   if (k === 'bod') return Math.max(3, Math.min(100, v));
+  if (k === 'sk') return boutLimit(v,30) / 30 * 100;
   if (k === 'rp' || k === 'ca') return Math.max(0, Math.min(100, v));
   return Math.max(0, Math.min(100, v * 2));
 }
@@ -4691,6 +4694,7 @@ function hintOf(k, v){
   if (k === 'mon') return v < 0 ? 'in the red' : v < 60 ? 'skint' : v < 150 ? 'getting by' : v < 300 ? 'comfortable' : 'flush';
   if (k === 'bod') return v < 30 ? 'wrecked' : v < 50 ? 'banged up' : v < 70 ? 'sore' : v < 90 ? 'solid' : 'fresh';
   if (k === 'rp') return v < 10 ? 'unproven' : v < 25 ? 'green' : v < 45 ? 'known in the room' : v < 65 ? 'trusted' : 'respected';
+  if (k === 'sk') return v < RING_SKILL.redirect ? 'learning' : v < RING_SKILL.chain ? 'ring basics' : 'can chain moves';
   if (k === 'ca') return v < 10 ? 'unfamiliar face' : v < 25 ? 'recognised' : v < 45 ? 'building a following' : v < 65 ? 'fans ask for you' : 'a draw';
   return v < 8 ? 'just an idea' : v < 20 ? 'a plan' : v < 32 ? 'real interest' : 'ready to run';
 }
@@ -4700,10 +4704,12 @@ function applyEffects(e) {
   STAT_KEYS.forEach(k => { if (e?.[k]) s[k] += e[k]; });
   s.bod = boutLimit(s.bod, 100);
   s.ca = boutLimit(s.ca, 100);
+  s.sk = boutLimit(s.sk,30);
   if (s.mon < 0) s.mon = 0;
   return {old, real:Object.fromEntries(STAT_KEYS.map(k => [k, s[k] - old[k]]))};
 }
 function updateBars(old){
+  $('row-sk').hidden = !!s.circuit || s.stageSeen < 1;
   if (s.mon < 0) s.mon = 0;
   if (s.ow !== 0 && !s.owSeen) { s.owSeen = true; const r = $('row-ow'); r.classList.remove('locked'); r.classList.add('reveal'); }
   STAT_KEYS.forEach(k => {
@@ -5150,7 +5156,7 @@ function next(){ if (typing) { finishTyping(); return; } if (busy) return; busy 
 let choicePreviewSerial = 0;
 // Mark only stated effects. Keep requirements and uncertain outcomes as prose.
 function appendImpactText(target, text) {
-  const stat = '(?:Crowd Appeal|Starting Stamina|Starting Trust|Robby stamina|Stamina|Body|Trust|Crowd|Cash|Rep|Teamwork|Own Show)';
+  const stat = '(?:Crowd Appeal|Starting Stamina|Starting Trust|Robby stamina|Stamina|Body|Trust|Crowd|Cash|Rep|Skill|Teamwork|Own Show)';
   const amount = '(?:\\$?\\d+(?:[–-]\\$?\\d+)?)';
   const delta = '[+−-]\\s*' + amount;
   const pattern = new RegExp(
@@ -5198,12 +5204,12 @@ function appendChoiceImpacts(button, labels) {
   button.append(strip);
 }
 function choiceStatLabels(e) {
-  const names = {mon:'Cash', bod:'Body', rp:'Rep', ca:'Crowd Appeal', ow:'Own Show'};
+  const names = {mon:'Cash', bod:'Body', rp:'Rep', ca:'Crowd Appeal', sk:'Skill', ow:'Own Show'};
   return STAT_KEYS.flatMap(k => {
     const value = e?.[k];
     if (!Number.isFinite(value) || !value) return [];
     const cap = k === 'bod' || k === 'ca';
-    const amount = cap ? boutLimit(s[k] + value, 100) - s[k] : value;
+    const amount = k === 'sk' ? boutLimit(s.sk+value,30)-s.sk : cap ? boutLimit(s[k] + value, 100) - s[k] : value;
     if (!amount) return [names[k] + ' unchanged'];
     return [(amount > 0 ? '+' : '−') + (k === 'mon' ? '$' : '') + Math.abs(amount) + ' ' + names[k]];
   });
@@ -5324,7 +5330,7 @@ function ending(){
   hideRight();
   setBg(en.title === 'Your Own Show' ? 'venue' : 'street');
   $('endKick').textContent = en.kick; $('endTitle').textContent = en.title;
-  $('endStats').replaceChildren(...STAT_KEYS.map(key => {
+  $('endStats').replaceChildren(...STAT_KEYS.filter(key=>key !== 'sk' || !s.circuit).map(key => {
     const row = document.createElement('div'), value = document.createElement('b'), label = document.createElement('span');
     value.textContent = fmt(key, s[key]);
     label.textContent = STAT_NAME[key] + ' · ' + hintOf(key, s[key]);
@@ -6709,13 +6715,19 @@ function storyRoutineChoice(k, w) {
   if (k === 'gym') {
     // You buy the session, not a match. Some nights a coach has time to watch a rep.
     const watched = !injured && (s.monthN+w)%3 !== 0;
-    return {injured,watched,bumps:injured ? 0 : watched ? 18 : 36,e:injured ? {} : {mon:-RING_SESSION_FEE,bod:watched ? -1 : -3,rp:watched ? 2 : 0}};
+    return {injured,watched,bumps:injured ? 0 : watched ? 18 : 36,e:injured ? {} : {mon:-RING_SESSION_FEE,bod:watched ? -1 : -3,rp:watched ? 2 : 0,sk:watched ? 3 : 1}};
   }
+  if (k === 'light') return { e:{sk:1} };
+  if (k === 'tape') return { e:{sk:2} };
   if (k === 'promo') return { e:{ca:2} };
   if (k === 'media') return { e:{ca:4} };
   return {};
 }
-function storyWeekPreview(k, w, next, carried) {
+function canPlanTape(offer) {
+  return !!offer && !offer.rumble && !offer.publicShow && !offer.carny && !offer.standby &&
+    !offer.rematch && !isJohnnyTagBooking(offer);
+}
+function storyWeekPreview(k, w, next, carried, nextOffer) {
   const a = storyRoutineChoice(k,w);
   const capped = (n, stat) => boutLimit(s[stat] + n, 100) - s[stat];
   const body = n => n ? (n > 0 ? '+' : '−') + Math.abs(n) + ' Body' : 'Body unchanged';
@@ -6737,8 +6749,12 @@ function storyWeekPreview(k, w, next, carried) {
     return {d,hits:[...(max ? [min === max ? body(min) : '+'+min+'–'+max+' Body'] : []),
       ...(next >= 0 && !carried.rested ? ['+1 Starting Stamina'] : []), ...(!max && (next < 0 || carried.rested) ? ['Recovery week'] : []), ...(bumpFatigue() ? ['Ease bump strain'] : [])]};
   }
-  if (k === 'light') return {d,hits:[next >= 0 && !carried.timing ? '+1 Starting Trust' : 'Keep ring timing']};
-  if (k === 'tape') return {d:'Spot your opponent’s opening in an ordinary singles match.',hits:['Scouting prep']};
+  if (k === 'light') return {d,hits:[...choiceStatLabels(a.e),next >= 0 && !carried.timing ? '+1 Starting Trust' : 'Keep ring timing']};
+  if (k === 'tape') {
+    const scout = canPlanTape(nextOffer) && !carried.scout;
+    return {d:scout ? 'Spot the next opponent’s opening if it’s an ordinary singles match.' : 'Study the calls and cutoffs for a future show.',
+      hits:[...choiceStatLabels(a.e).filter(label=>!label.endsWith(' unchanged')), ...(scout ? ['Scouting prep'] : [])]};
+  }
   if (!a.e) return null;
   const hits = choiceStatLabels(a.e).filter(label => !label.endsWith(' unchanged'));
   if (k === 'weights' || k === 'mobility') hits.push('Maintain conditioning');
@@ -6830,9 +6846,8 @@ function renderGap(it){
       ...(!carried.timing || !routine.ring ? [{...ACTS[2],t:'Rehearse timing'}] : []));
     if (carried.promo && s.ca >= 100) acts.splice(acts.findIndex(a => a.k === 'promo'),1);
   }
-  if (routine && !s.f.mustWork && nextOffer && !nextOffer.rumble && !nextOffer.publicShow && !nextOffer.carny &&
-      !nextOffer.standby && !nextOffer.rematch && !isJohnnyTagBooking(nextOffer) && !carried.scout &&
-      (curStage()>=3 || s.f.hallMatchOnTape)) acts.push({k:'tape',t:'Watch match tape'});
+  if (routine && !s.f.mustWork && (s.sk < 30 || (canPlanTape(nextOffer) && !carried.scout)) &&
+      (curStage()>=2 || s.f.hallMatchOnTape)) acts.push({k:'tape',t:'Watch match tape'});
   if (routine && !s.f.mustWork && availableShowMedia()) acts.push({k:'media',t:'Post your match highlights'});
   if (routine && !s.f.mustWork && !nextOffer && !s.f.cornerNightStarted && curStage()>=3)
     acts.push({k:'corner',t:'Take a rookie’s corner',d:'Help Nate through a match. No travel charge or bumps.',hits:['Ringside choice']});
@@ -6856,7 +6871,7 @@ function renderGap(it){
     b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span>';
     b.querySelector('.ico').innerHTML = (a.k === 'media' ? ACT_ICON.promo : ACT_ICON[a.k]) || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
     b.querySelector('b').textContent = a.t;
-    const preview = routine ? storyWeekPreview(a.k,it.w,next,carried) : null;
+    const preview = routine ? storyWeekPreview(a.k,it.w,next,carried,nextOffer) : null;
     b.querySelector('span').textContent = gymShort ? 'You need $'+fee+' for this session.' : (preview?.d || details[a.k] || a.d);
     b.querySelector('span').className = 'week-action-detail';
     b.title = b.querySelector('span').textContent;
@@ -7055,7 +7070,7 @@ function genGap(k, w){
   }
   if (k==='tape') return [R({kind:'tape',speaker:'Tape study',head:'Watch what he does before the move',
     txt:'You replay the bit before the regular takes over. A step to the ropes. A look to the front row. A forearm his partner can see coming. You jot down what to watch for. It’s a read, not a rehearsal. The tape won’t help if somebody goes off script.',
-    w,ctx:weekCtx(w,'Match Tape','home'),mood:'n'})];
+    e:storyRoutineChoice('tape',w).e,w,ctx:weekCtx(w,'Match Tape','home'),mood:'n'})];
   if (k === 'lawn') {
     return [R({ kind:'lawn', speaker:'Redgum', head:'No pay', txt:'Tara points at the grass before she points at the ring. There is no envelope. You already paid to train. The mower bucks, your shoulder goes, and the session only starts when she says the lawn is done.', e:{bod:-2, rp:1}, mood:'tired', plate:'mow', w, ctx:weekCtx(w, 'Redgum', 'mow') }),
       L('wife', 'The kids ate. I did the voices. The little one says you can do them tomorrow. Don’t let that shed have another night for nothing.', 'h', { w, ctx:weekCtx(w, 'Home', 'home') })];
@@ -7109,7 +7124,7 @@ function genGap(k, w){
   }
   if (k === 'light') return [R({kind:'light', speaker:'Training', head:'Call it before you move',
     txt:'You run the calls and footwork and sit out the extra falls. When the regular comes in to see who’s still training, you’re already changing your shoes.' + familyNight('light'),
-    w, bumpRecovery:4, ctx:s.circuit ? weekCtx(w,'Your Week','hall') : weekCtx(w,'Wrestling Training','trainingHall'), mood:'n'})];
+    e:s.circuit ? {} : storyRoutineChoice('light',w).e,w, bumpRecovery:4, ctx:s.circuit ? weekCtx(w,'Your Week','hall') : weekCtx(w,'Wrestling Training','trainingHall'), mood:'n'})];
   const map = { rest:['Rest', 'Rested up', 'rest', { bod:ri(...STORY_REST_GAIN) }, 'n', 'home'], promo:['Promo', 'Filmed a promo', 'promo', storyRoutineChoice('promo',w).e, 'h', 'home'] }[k];
   return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + familyNight(k), e:map[3], bumpRecovery:k === 'rest' ? 22 : 0, mood:map[4], w, ctx:weekCtx(w, 'Your Week', map[5]) })];
 }
@@ -7881,7 +7896,7 @@ function hasRingsideCamera(it) {
 function showCallChoiceRead(it, approach) {
   const b = it.bout.b, canCall = hasPull();
   return ({
-    talk: 'Rehearse the finish · Start with more Trust',
+    talk: 'Rehearse the finish · Start with more Trust' + (!s.circuit && s.sk < 30 ? ' · +1 Skill' : ''),
     check: 'Check the mat and ropes · Learn the venue’s quirks' +
       (!b.tag && b.format !== 'sprint' ? ' and scout the opening' : ''),
     fire: 'Start with +2 Crowd · Costs 1 Stamina',
@@ -8079,11 +8094,13 @@ function takeShowCall(it, approach){
       (bout.b.prep ||= {drilled:false, timing:false, rested:false, promo:false}).promo = true;
       setup += ' A couple in the front row saw the last promo. They call your name before the bell.';
     }
+    const practiced = !s.circuit && approach === 'talk' && s.sk < 30;
+    if (practiced) bout.b.skill = Math.min(30,s.sk+1);
     const txt = lift && bout.b.production ? setup + ' ' + SHOW_CARDS[bout.venue].call
       : bout.venue === 'av' ? setup + ' Fuel, parking, food and gear for the show cost you fifty.'
       : setup;
     s.q.splice(s.qi, 1, R({ ...payoff, head:lift ? 'A seat in the van' : 'Ready for the bell',
-      txt, e:lift ? { bod:-2 } : { mon:-it.fare }, look:'wrestler',
+      txt, e:lift ? { bod:-2 } : { mon:-it.fare, ...(practiced ? {sk:1} : {}) }, look:'wrestler',
       mood:lift ? 'tired' : 'd' }), bout);
     }
   }
@@ -8100,6 +8117,7 @@ function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed
   const b = startBout({ body, finish, caller, drill, tutorial, agreed });
   b.sixBeat = !s.circuit;
   if (b.sixBeat) {
+    if (!drill) b.skill = s.sk || 0;
     b.wind = storyBaseStamina(body);
     if (!drill && bumpFatigue() && b.wind > 1) { b.wind--; b.bumpFatigue = true; }
   }
@@ -8252,9 +8270,9 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['turn-counter','rush','cutoff','slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher'],
+  push:['skill-chain','turn-counter','rush','cutoff','slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher'],
   team:['turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish'],
-  safe:['audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash']
+  safe:['skill-redirect','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash']
 };
 
 function matchEnding(b, result) {
@@ -10036,7 +10054,8 @@ function playCues(names){
     if (actx.state === 'suspended') actx.resume().catch(() => {});
     let start = actx.currentTime + .02;
     for (const name of names) {
-      const cue = SOUND_CUES[name];
+      const cue = SOUND_CUES[name === 'sk+' ? 'rp+' : name];
+      if (!cue) continue;
       if (cue.noise) {
         const len = Math.floor(actx.sampleRate * cue.length);
         const buffer = actx.createBuffer(1, len, actx.sampleRate);
@@ -10127,7 +10146,7 @@ function clearSave(key = saveKey()){
 }
 const okWho = w => w === 'narr' || w === 'you' || Object.hasOwn(CAST, w);
 const validEffects = value => value == null || typeof value === 'object' && !Array.isArray(value)
-  && STAT_KEYS.every(k => value[k] == null || (k === 'ca' ? Number.isInteger(value[k]) : Number.isFinite(value[k])));
+  && STAT_KEYS.every(k => value[k] == null || (['ca','sk'].includes(k) ? Number.isInteger(value[k]) : Number.isFinite(value[k])));
 function venueHasArc(v, arc) {
   const house = SHOW_CARDS[v];
   return !!house && (house.arc === arc || house.lateArc === arc);
@@ -10157,6 +10176,7 @@ function validBout(it) {
     && (b.ring == null || Object.hasOwn(BOUT_RINGS, b.ring))
     && (b.position == null || Object.hasOwn(RING_POSITIONS, b.position))
     && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
+    && (b.skill == null || Number.isInteger(b.skill) && b.skill >= 0 && b.skill <= 30)
     && (b.takenBumps == null || Number.isInteger(b.takenBumps) && b.takenBumps >= 0 && b.takenBumps <= 200)
     && (b.bumpFatigue == null || b.bumpFatigue === true && !b.drill)
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')
@@ -10236,7 +10256,8 @@ function validState(x){
     !Object.entries(x.peopleMet).every(([id,met])=>Object.hasOwn(STORY_PEOPLE,id) && met===true))) return false;
   if (x.chapterPending != null && (x.circuit || !Number.isInteger(x.chapterPending) || x.chapterPending!==x.stageSeen ||
     x.chapterPending!==story[x.scene]?.stage || x.q || x.res || x.mode)) return false;
-  for (const k of STAT_KEYS) if (k !== 'ca' && !Number.isFinite(x[k])) return false;
+  for (const k of STAT_KEYS) if (!['ca','sk'].includes(k) && !Number.isFinite(x[k])) return false;
+  if (x.sk !== undefined && (!Number.isInteger(x.sk) || x.sk < 0 || x.sk > 30)) return false;
   if (x.ca !== undefined && (!Number.isInteger(x.ca) || x.ca < 0 || x.ca > 100)) return false;
   if (x.injuries != null && (!x.injuries || Array.isArray(x.injuries) || typeof x.injuries !== 'object'
     || !Object.entries(x.injuries).every(([site, load]) => Object.hasOwn(INJURIES, site) && Number.isInteger(load) && load >= 0 && load <= 12))) return false;
@@ -10853,6 +10874,7 @@ function openNotebook(initialView, focus) {
       ['Body ' + s.bod, 'Physical condition, not appearance or wrestling skill. ' + STAT_NOTE.bod[1]],
       ['Bump count · '+s.bumpCount, 'Recorded falls this career, not a fixed medical limit. Rest reduces recent strain, not the total. '+
         (bumpFatigue() ? 'You’re carrying enough knocks to start the next match with one less Stamina.' : 'You aren’t carrying a starting Stamina penalty from bumps right now.')],
+      ['Skill ' + s.sk + '/30', STAT_NOTE.sk[1]],
       ['Rep ' + s.rp, STAT_NOTE.rp[1]],
       ['Crowd Appeal ' + s.ca, STAT_NOTE.ca[1]],
       ...(s.owSeen ? [['Locker-room pull ' + s.ow, STAT_NOTE.ow[1]]] : []),

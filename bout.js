@@ -541,9 +541,20 @@ function canSimplifySingles(b) {
     && !['timed','rumble'].includes(b.format) && !b.storySpot && !nearRopes(b)
     && b.wind===0 && b.trust>0 && !bookedFinishReady(b);
 }
+const RING_SKILL = { redirect:8, chain:18 };
+function skillMoves(b) {
+  if (!b.sixBeat || b.tag || b.drill || b.mask || b.heelLed || b.faceCoach || b.interruptions ||
+      b.storySpot || b.politics || b.liberty || b.botchedSpot || b.reelAgenda || b.rookie ||
+      ['rumble','sprint','timed'].includes(b.format)) return [];
+  if (b.phase === 1 && b.skill >= RING_SKILL.redirect && b.wind >= 1 && b.trust >= 1)
+    return [['skill-redirect','Redirect the hold and let him keep control']];
+  if (canReadComeback(b) && b.skill >= RING_SKILL.chain && b.wind >= 2 && b.trust >= 2 && !nearRopes(b))
+    return [['skill-chain','Chain the wrist escape into a comeback']];
+  return [];
+}
 function boutOptions(b) {
   const options = baseBoutOptions(b);
-  options.push(...matchStatOptions(b));
+  options.push(...matchStatOptions(b),...skillMoves(b));
   if (b.phase===2 && b.reelPlan==='all') options.push(['feed-his-reel','Give him the run of moves he asked for']);
   if (b.phase===2 && b.reelPlan==='trade' && b.trust>0 && b.wind>0) options.push(['trade-his-reel','Give him the one move, then take your opening']);
   if (b.comebackRehearsed && canReadComeback(b) && b.wind>0 && comebackCrowd(b)==='building') options.push(['rehearsed-comeback','Use the cue you rehearsed']);
@@ -565,6 +576,8 @@ function matchChoiceHint(b, key) {
       ...(b.heat > 0 ? ['Crowd cools'] : [])].join(' · ');
   }
   switch (key) {
+    case 'skill-redirect': return '8 Skill · −1 Stamina · +1 Trust · No bump';
+    case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
     case 'lock': return 'Build Crowd and Trust · No Stamina cost';
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina';
     case 'play': return 'Save your breath · Crowd response depends on the room';
@@ -843,6 +856,12 @@ function wrestleBeat(b, move) {
     text = simple ? 'You tell them to cover you without the extra move. They do. The ref counts three. You keep the finish without making your partner carry a tired exchange.'
       : clean ? 'You call the last exchange and give them room to hit the finish clean. They hook the leg and you stay down for the three.'
         : 'You’re out of step on the last move. The babyface changes the cover and gets the three, but you both feel the finish catch.';
+  } else if (move === 'skill-redirect') {
+    b.wind--; b.trust++; b.position = 'centre';
+    text = 'You feel his weight shift before he pulls. You turn with it, give him a hold he can keep, and let the room think he trapped you. You stay on your feet without taking his control away.';
+  } else if (move === 'skill-chain') {
+    b.wind -= 2; b.heat += 3; b.position = 'centre'; motion = 'strike';
+    text = 'You catch the wrist, slip the hold and link the next two calls without a pause. He never has to leave his feet. The front row gets up anyway.';
   } else if (move === 'known-chant') {
     b.heat += b.heat < 3 ? 2 : 1;
     b.wind--;
