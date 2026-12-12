@@ -2163,6 +2163,8 @@
       <button id="importCareer" type="button" hidden>Use this save</button>
     </div>
     <input id="saveFileInput" type="file" accept=".json,application/json" hidden>
+    <p class="file-status" id="saveFolderPath" hidden></p>
+    <button id="openSaveFolder" type="button" hidden>Open save folder</button>
     <p class="file-status" id="saveFileStatus" role="status"></p>
   </div>
 </dialog>
@@ -2213,21 +2215,22 @@ function lightCone(x, y, x1, x2, yb, color, op, id){ return `<polygon points="${
 
 const SCENES = {
   dayJob() {
-    const racks = [0,1,2,3].map(i => {
-      const x = 130 + i * 340;
-      return `<path d="M${x} 165v570m265-570v570" stroke="#354752" stroke-width="19"/>
-        <path d="M${x} 345h265m-265 185h265m-265 170h265" stroke="#ad7948" stroke-width="13"/>
-        <path d="M${x+18} 249h94v90h-94zm111-37h107v127h-107zm-113 210h146v100h-146zm158-13h66v113h-66zm-152 180h107v104h-107z"
-              fill="#9b8064" stroke="#392e2b" stroke-width="5"/>
-        <path d="M${x+55} 249v39m112-77v52m-107 153v45m11 123v46" stroke="#e2b78c" stroke-width="11"/>`;
-    }).join('');
-    return svgWrap(`<rect width="1600" height="900" fill="#1c2a34"/>
-      <path d="M0 157h1600v538H0Z" fill="#57636a"/><path d="M0 698h1600v202H0Z" fill="#333c46"/>
-      <path d="M190 95h290m170 0h300m170 0h290" stroke="#f4e9ce" stroke-width="17"/>
-      ${racks}<path d="M0 806h1600" stroke="#c9a049" stroke-width="9" stroke-dasharray="130 20"/>
-      <path d="M612 770h328v39H612zm68 43h30v24h-30zm187 0h30v24h-30z" fill="#191f25"/>
-      <circle cx="1480" cy="200" r="49" fill="#e1dcce" stroke="#222d36" stroke-width="9"/>
-      <path d="M1480 166v34l21 13" fill="none" stroke="#222d36" stroke-width="6"/>`);
+    return svgWrap(`<rect width="1600" height="900" fill="#26333f"/>
+      <path d="M0 650h1600v250H0z" fill="#1d2630"/>
+      <path d="M70 180h1460v350H70z" fill="#688599" stroke="#1b2631" stroke-width="24"/>
+      <path d="M80 472l94-45 73 18 63-106 108 14 58 122 48-61 91-14 67-84 108 23 65 79 141-20 66-58 134 64 56-79 129-36 38 155z" fill="#405463"/>
+      <path d="M412 180v350m387-350v350m388-350v350M70 345h1460" stroke="#26343f" stroke-width="12"/>
+      <path d="M170 490h284l104 81H75zM1030 490h284l174 81H920z" fill="#8b6859" stroke="#1b2129" stroke-width="10"/>
+      <path d="M170 557v102m298-101v103m545-101v99m383-101v103" stroke="#111a22" stroke-width="16"/>
+      <path d="M248 410h130v78H248zM1102 410h130v78h-130z" fill="#17242d" stroke="#303f4b" stroke-width="8"/>
+      <path d="M315 488v22m852-22v22" stroke="#19232c" stroke-width="12"/>
+      <path d="M274 439h74m780 0h74m-928 15h48m806 0h48" stroke="#648b97" stroke-width="5"/>
+      <path d="M713 504h168l120 139H593z" fill="#a68169" stroke="#28222a" stroke-width="12"/>
+      <path d="M770 548h66l32 39h-115z" fill="#dcd6c4" stroke="#655f60" stroke-width="5"/>
+      <path d="M595 640h407v26H595zm49 26h17v94h-17zm292 0h17v94h-17z" fill="#272128"/>
+      <path d="M220 126h175m292 0h225m292 0h175" stroke="#ebdebf" stroke-width="12"/>
+      <circle cx="1480" cy="175" r="35" fill="#d8d5ca" stroke="#222d36" stroke-width="8"/>
+      <path d="M1480 151v25l15 9" fill="none" stroke="#222d36" stroke-width="5"/>`);
   },
   yard() {
     const u = 'yd' + (++_uid);
@@ -3015,7 +3018,8 @@ const story = [
         resultCtx:{loc:'Art & Comic Expo',place:'Larkhaven · Before the doors open',bg:'convention'}, resultHead:'Your spot at the convention',
         res:"You pay for parking and help set the ring up between the stalls. By the time Crimson calls you over, people are already leaning over the rail to ask when it starts." },
       { t:"Take overtime to cover parking, then wrestle.", if:s=>s.mon<EXPO_PARKING, f:'expoOvertime',
-        preview:s=>{const a=expoOvertime(s);return (a.shifts===1?'1 extra shift':a.shifts+' extra shifts')+' · Earn $'+a.earned+' · Pay $50 parking · '+(a.body?'−'+a.body+' Body':'Body already at 0')+' · Start the match tired.';},
+        preview:s=>{const a=expoOvertime(s);return (a.shifts===1?'One extra client session.':a.shifts+' extra client sessions.')+' Start the match tired.';},
+        impacts:s=>{const a=expoOvertime(s);return ['+$'+a.earned+' Cash','−$'+EXPO_PARKING+' Parking',...(a.body ? ['−'+a.body+' Body'] : ['Body unchanged']),'+7 Rep'];},
         e:s=>{const a=expoOvertime(s);return {mon:a.earned-EXPO_PARKING,bod:-a.body,rp:7};},
         lines:[
           { who:'narr', ctx:{loc:'Day Job',place:'Before the convention · Overtime',bg:'dayJob'}, txt:"A client can only meet after work. You drive out, sit through another round of changes, then stay at your desk to send the revised quote. The extra work will cover parking. By the time you get home, the gym bag is still by the door and your back has tightened up." },
@@ -5103,6 +5107,29 @@ function renderLine(st, onCont){
 }
 function next(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.step++; show(); }
 
+function appendChoiceImpacts(button, labels) {
+  if (!labels.length) return;
+  const strip = document.createElement('span');
+  strip.className = button.classList.contains('act') ? 'choice-impacts hits' : 'choice-impacts';
+  for (const label of labels) {
+    const chip = document.createElement('strong');
+    chip.dataset.impact = label.startsWith('+') ? 'gain' : /^[−-]/.test(label) ? 'cost' : 'info';
+    chip.textContent = label;
+    strip.append(chip);
+  }
+  button.append(strip);
+}
+function choiceStatLabels(e) {
+  const names = {mon:'Cash', bod:'Body', rp:'Rep', ca:'Crowd Appeal', ow:'Own Show'};
+  return STAT_KEYS.flatMap(k => {
+    const value = e?.[k];
+    if (!Number.isFinite(value) || !value) return [];
+    const cap = k === 'bod' || k === 'ca';
+    const amount = cap ? boutLimit(s[k] + value, 100) - s[k] : value;
+    if (!amount) return [names[k] + ' unchanged'];
+    return [(amount > 0 ? '+' : '−') + (k === 'mon' ? '$' : '') + Math.abs(amount) + ' ' + names[k]];
+  });
+}
 function renderChoice(st){
   showStoryBeat(st.sceneBeat,false);
   hideRight(); setLeft('d');
@@ -5125,6 +5152,7 @@ function renderChoice(st){
       note.textContent = typeof o.preview === 'function' ? o.preview(s) : o.preview;
       option.append(note);
     }
+    if (!short) appendChoiceImpacts(option, o.impacts ? o.impacts(s) : choiceStatLabels(effects));
     option.disabled = short;
     option.onclick = ev => {
       if (short || busy || !option.isConnected || ev.detail > 1) return;
@@ -6545,7 +6573,7 @@ function storyWeekPreview(k, w, next, carried) {
     promo:carried.promo ? 'Another promo builds your following; the opening crowd boost doesn’t stack.' :
       'Build your following and give your next room a reason to react.'
   }[k];
-  if (k === 'work') return {d,hits:['+$'+a.pay[0]+'–$'+a.pay[1],body(capped(a.worn ? -2 : -1,'bod'))]};
+  if (k === 'work') return {d,hits:['+$'+a.pay[0]+'–$'+a.pay[1]+' Cash',body(capped(a.worn ? -2 : -1,'bod'))]};
   if (k === 'rest') {
     const [min,max] = STORY_REST_GAIN.map(n => capped(n,'bod'));
     return {d,hits:[min === max ? body(min) : '+'+min+'–'+max+' Body']};
@@ -6633,13 +6661,13 @@ function renderGap(it){
     : { k:'errand', t:'Do it. There’s no pay.', d:ask.name + ' will remember you turned up. The gym will not.', hits:['No pay','+Rep'] });
   acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (a.k === 'errand' ? (home ? ' home' : ' guilt') : ''); b.dataset.k = a.k;
     const gymShort = ['gym','weights','comeback'].includes(a.k) && s.mon < 10;
-    b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span><em class="hits"></em>';
+    b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span>';
     b.querySelector('.ico').innerHTML = ACT_ICON[a.k] || ACT_ICON.work;
     b.querySelector('b').textContent = a.t;
     const preview = routine ? storyWeekPreview(a.k,it.w,next,carried) : null;
     b.querySelector('span').textContent = gymShort ? 'You don’t have the $10.' : (preview?.d || details[a.k] || a.d);
-    const hits = gymShort ? ['−$10'] : (preview?.hits || a.hits || []);
-    b.querySelector('.hits').innerHTML = hits.map(h => '<i class="' + hitClass(h) + '">' + h + '</i>').join('');
+    const hits = gymShort ? ['−$10 Cash'] : (preview?.hits || a.hits || []);
+    appendChoiceImpacts(b, hits);
     b.disabled = gymShort;
     b.onclick = () => { if (!gymShort) doGap(it, a.k, creditor); }; grid.appendChild(b); });
   box.append(lab);
@@ -6672,15 +6700,6 @@ function renderGap(it){
     : next >= 0 ? 'Prep carries into your ' + WEEKW[next].toLowerCase() + ' weekend booking.'
     : 'There’s no show left this month. A shift is how you pay for the next one.';
   typeText(dl, prompt);
-}
-function hitClass(h){
-  if (/Money|\$/.test(h)) return 'hit money';
-  if (/Body/.test(h)) return 'hit body';
-  if (/Rep/.test(h)) return 'hit rep';
-  if (/Crowd/.test(h)) return 'hit crowd';
-  if (/Prep/.test(h)) return 'hit prep';
-  if (/Favour|No pay/.test(h)) return 'hit warn';
-  return 'hit';
 }
 function doGap(it, k, creditor){
   if (busy || s.q[s.qi] !== it) return;
@@ -6896,9 +6915,11 @@ function renderOT(it){
   const dl = $('dialogue'); dl.className = 'dialogue';
   const box = $('choices'); box.innerHTML = '';
   const grid = document.createElement('div'); grid.className = 'acts'; grid.id = 'otActs';
-  [['stay', 'Stay back for overtime', s.circuit ? 'Next week’s weeknights go to work too.' : '+$'+STORY_OT_PAY[0]+'–$'+STORY_OT_PAY[1]+' after weekly costs · −2 Body. Gives up next week’s training, rest or promo, not a booked weekend.'], ['home', 'Clock off and go home', 'Back on the normal roster next week.']].forEach(([k, t, d]) => {
+  const pay = s.circuit ? CIRCUIT_OT_PAY : STORY_OT_PAY;
+  [['stay', 'Stay back for overtime', 'Uses next week’s free evenings, not a booked match.', ['+$'+pay[0]+'–$'+pay[1]+' Cash', ...choiceStatLabels({bod:-2})]], ['home', 'Clock off and go home', 'Keep your free evenings next week.', ['No overtime pay']]].forEach(([k, t, d, impacts]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'act'; b.dataset.k = k;
     b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = t; b.querySelector('span').textContent = d;
+    appendChoiceImpacts(b, impacts);
     b.onclick = () => doOT(it, k); grid.appendChild(b); });
   box.append(grid);
   typeText(dl, pick('otAsk', T.otAsk) + (s.circuit ? '' :
@@ -8783,7 +8804,17 @@ function renderBout(it, animate = false) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
-      note.textContent = cost;
+      const deltas = /([+−-]\s*\d+\s+(?:Stamina|Body|Trust|Crowd(?: Appeal)?)|(?:costs?|gains?|recover)\s+\d+\s+(?:Stamina|Body|Trust|Crowd))/gi;
+      let offset = 0;
+      for (const match of cost.matchAll(deltas)) {
+        note.append(cost.slice(offset,match.index));
+        const mark = document.createElement('strong');
+        mark.className = /^[+]|^(?:gains?|recover)/i.test(match[0]) ? 'match-impact gain' : 'match-impact cost';
+        mark.textContent = match[0];
+        note.append(mark);
+        offset = match.index + match[0].length;
+      }
+      note.append(cost.slice(offset));
       button.setAttribute('aria-label', label);
       button.setAttribute('aria-describedby', note.id);
       title.append(note);
@@ -9496,7 +9527,7 @@ function coursePrompt(it){
   const bits = [`You’ve got $${s.mon}.`];
   if (it.shifts) bits.push(`Extra shift weeks so far: ${it.shifts} of 4.`);
   if (it.side) bits.push('Weekend job done.');
-  if (it.didMonth) bits.push('The month of nights is done.');
+  if (it.didMonth) bits.push('The month covering the late client accounts is done.');
   if (it.block === 1 && s.f.triedOneOnOne) bits.push('Trial already paid.');
   if (s.tuition) bits.push(`Old training balance: $${s.tuition}. That still comes off at the end of the month. It doesn’t buy this block.`);
   bits.push('He doesn’t run an account.');
@@ -9516,14 +9547,14 @@ function courseButtons(it){
         e:{ mon:pay, bod:body }, amt:pay, mood:'tired', ctx:{ loc:'The Day Job', place:'Before the block is paid', bg:'dayJob' } }),
       back(patch));
   } });
-  if (it.shifts < 4) out.push(wageThen('Work an extra week of shifts. $' + SHIFT_WEEK_PAY + ' left after the week’s costs.', SHIFT_WEEK_PAY, -2,
+  if (it.shifts < 4) out.push(wageThen('Take an extra week of client appointments. $' + SHIFT_WEEK_PAY + ' left after the week’s costs.', SHIFT_WEEK_PAY, -2,
     pick('shift', T.shift) + ' The wage pays the rent first. $' + SHIFT_WEEK_PAY + ' is what’s left, and Crimson Star has already paired the people who paid.',
     { shifts:it.shifts + 1 }));
-  if (!it.side) out.push(wageThen('Take the weekend cash job. $' + SIDE_JOB_PAY + ' left after food and petrol.', SIDE_JOB_PAY, -3,
-    'Saturday and Sunday go on a trailer and a loading dock. After food and petrol there’s $' + SIDE_JOB_PAY + '. The open mat runs without you.',
+  if (!it.side) out.push(wageThen('Take a weekend quoting job. $' + SIDE_JOB_PAY + ' left after food and petrol.', SIDE_JOB_PAY, -3,
+    'You drive out to a small business on Saturday, then spend Sunday pricing the job and writing up the proposal. Your hips lock up in the car on the way home. After meals and fuel there’s $' + SIDE_JOB_PAY + '. The open mat runs without you.',
     { side:true }));
-  if (it.block === 1 && !it.didMonth) out.push(wageThen('Work a month of nights. $' + MONTH_PAY + ' left after living. The pairs won’t wait.', MONTH_PAY, -8,
-    'Night fill for a month. Rent, food and the car take the rest of it. $' + MONTH_PAY + ' is what’s left, and the coached group has been meeting the whole time.',
+  if (it.block === 1 && !it.didMonth) out.push(wageThen('Cover the late client accounts for a month. $' + MONTH_PAY + ' left after living. The pairs won’t wait.', MONTH_PAY, -8,
+    'For a month the late calls are yours. By the time you finish amending contracts, the others have already left the ring. Rent, food and the car take most of the pay. $' + MONTH_PAY + ' is what’s left, and the coached group has been meeting the whole time.',
     { didMonth:true }));
   if (it.block === 1 && !s.f.triedOneOnOne && s.mon >= TRIAL_FEE) out.push({
     label:'Pay $' + TRIAL_FEE + ' for the one-on-one trial.',
@@ -9765,10 +9796,29 @@ const LEGACY_MAIN_SAVE_KEY = 'indieheat.save.main-v4';
 let saveProblem = false;
 let legacyMainSave = false;
 function saveKey(state = s){ return state.circuit ? CIRCUIT_SAVE_KEY : SAVE_KEY; }
-function save(){
-  try { if (s.scene >= story.length) return; localStorage.setItem(saveKey(), JSON.stringify({ v:SAVE_V, at:Date.now(), s })); } catch (e) {}
+function readCareer(key) {
+  const disk = window.indieHeatDesktop?.readCareerFile?.(key);
+  if (disk?.ok && disk.raw !== null) return disk.raw;
+  if (disk && !disk.ok) throw new Error('Could not read desktop save');
+  return localStorage.getItem(key);
 }
-function clearSave(key = saveKey()){ try { localStorage.removeItem(key); } catch (e) {} }
+function storeCareer(key, raw) {
+  const desktop = window.indieHeatDesktop;
+  if (desktop?.writeCareerFile) {
+    if (!desktop.writeCareerFile(key,raw)?.ok) throw new Error('Could not write desktop save');
+    return;
+  }
+  localStorage.setItem(key,raw);
+}
+function save(){
+  try { if (s.scene >= story.length) return; storeCareer(saveKey(), JSON.stringify({ v:SAVE_V, at:Date.now(), s })); } catch (e) {}
+}
+function clearSave(key = saveKey()){
+  try {
+    if (window.indieHeatDesktop?.clearCareerFile && !window.indieHeatDesktop.clearCareerFile(key)?.ok) return;
+    localStorage.removeItem(key);
+  } catch (e) {}
+}
 const okWho = w => w === 'narr' || w === 'you' || Object.hasOwn(CAST, w);
 const validEffects = value => value == null || typeof value === 'object' && !Array.isArray(value)
   && STAT_KEYS.every(k => value[k] == null || (k === 'ca' ? Number.isInteger(value[k]) : Number.isFinite(value[k])));
@@ -10017,6 +10067,42 @@ function relabelSavedText(value) {
     } else if (item && typeof item === 'object') relabelSavedText(item);
   }
 }
+// Older saves store the rendered work prose, not just the choice that generated it.
+function refreshSavedWorkCopy(state) {
+  for (const item of [...(state.q || []), state.res]) {
+    if (typeof item?.txt !== 'string') continue;
+    const txt = item.txt;
+    if (item.kind === 'wage' && txt.startsWith('The last pallet goes through before knock-off. ')) {
+      const worn = item.head === 'Running on the shift';
+      const tail = txt.match(/Food and getting to work come out first\. (\$[0-9]+ goes into your wallet\..*)/s);
+      const pay = tail ? tail[1] : '$' + item.amt + ' goes into your wallet.';
+      item.head = worn ? 'A deal closed, a stiff back' : 'What the week paid';
+      const detail = worn ? 'You brace both hands on the desk to stand. The driving and back-to-back meetings have tightened your lower back. You’re not sure how it’ll feel when you take your first fall on Saturday.'
+        : txt.includes('hit your target') ? 'Nobody here cares how clean your comeback looked. The signed contract is how you know the day went well.'
+        : 'On the drive home you go over the match in your head. At the petrol station you remember what those meetings were paying for.';
+      item.txt = 'The last client signs just before you shut the laptop. ' + detail + ' After fuel and meals, ' + pay;
+      continue;
+    }
+    if (item.kind === 'wage' && /^Work an extra week of shifts\./.test(item.head || '') && txt.includes('The wage pays the rent first.')) {
+      const pay = txt.slice(txt.indexOf('The wage pays the rent first.'));
+      item.txt = 'You take the extra client appointments, then go over the contracts after everyone else has left. ' + pay;
+      item.head = officeWorkLabel(item.head);
+      continue;
+    }
+    item.txt = txt
+      .replace(/^Saturday and Sunday go on a trailer and a loading dock\./, 'You drive out to a small business on Saturday and spend Sunday writing the quote.')
+      .replace(/^Night fill for a month\./, 'For a month the late client calls and contract changes are yours.')
+      .replace(/^Overtime ate this week\. Work, sleep, work\. The gym bag never leaves the car\./, T.eaten[0])
+      .replace(/^Overtime\. Your feet stop feeling like feet somewhere around ten\./, T.otTxt[1]);
+    if (typeof item.head === 'string') item.head = officeWorkLabel(item.head);
+  }
+  for (const entry of state.log || []) if (typeof entry.t === 'string') entry.t = officeWorkLabel(entry.t);
+}
+function officeWorkLabel(label) {
+  return label.replace(/^Work an extra week of shifts\./, 'Take an extra week of client appointments.')
+    .replace(/^Take the weekend cash job\./, 'Take a weekend quoting job.')
+    .replace(/^Work a month of nights\./, 'Cover the late client accounts for a month.');
+}
 function parseSave(raw) {
   const data = JSON.parse(raw);
   if (!data || data.v !== SAVE_V || !validState(data.s)) throw new Error('bad save');
@@ -10038,11 +10124,12 @@ function parseSave(raw) {
     state.babyfaceNamed = !!state.ringName || state.scene > firstMatchScene || (state.scene === firstMatchScene && state.step > firstMatchStep);
   }
   for (const key of ['mo','q','qctx','log','res']) relabelSavedText(state[key]);
+  refreshSavedWorkCopy(state);
   return { v:SAVE_V, at:Date.now(), s:{...freshState(), ...state} };
 }
 function loadSave(key = SAVE_KEY){
   let raw = null;
-  try { raw = localStorage.getItem(key); } catch (e) { return null; }
+  try { raw = readCareer(key); } catch (e) { if (key === SAVE_KEY) saveProblem = true; return null; }
   if (!raw) return null;
   if (key === SAVE_KEY) {
     let version;
@@ -10056,8 +10143,12 @@ function loadSave(key = SAVE_KEY){
   try {
     const state = parseSave(raw).s;
     if (saveKey(state) !== key) throw new Error('wrong save mode');
+    // Move validated local-browser careers to disk once, without deleting the original.
+    if (window.indieHeatDesktop?.readCareerFile?.(key)?.raw === null) {
+      try { storeCareer(key, JSON.stringify({v:SAVE_V, at:Date.now(), s:state})); } catch (e) {}
+    }
     return state;
-  } catch (e) { clearSave(key); if (key === SAVE_KEY) saveProblem = true; return null; }
+  } catch (e) { if (!window.indieHeatDesktop?.readCareerFile) clearSave(key); if (key === SAVE_KEY) saveProblem = true; return null; }
 }
 function continueGame(key = SAVE_KEY){
   const circuit = key === CIRCUIT_SAVE_KEY;
@@ -10077,7 +10168,7 @@ function initTitle(){
   $('startBtn').classList.toggle('ghostbtn', !!d);
   if (d) { const st = Math.max(0, d.stageSeen); note.hidden = false; note.textContent = `Saved: ${d.name} · Chapter ${st + 1} · ${STAGES[st].name}. Continue picks this up. New Game replaces it.`; }
   else if (legacyMainSave) { note.hidden = false; note.textContent = 'A career from the older game was kept on this device. This version needs a new career.'; }
-  else if (saveProblem) { note.hidden = false; note.textContent = 'The old save couldn’t be read, so this is a fresh start.'; }
+  else if (saveProblem) { note.hidden = false; note.textContent = 'The career save couldn’t be read. Check Save files before starting a new career.'; }
   else note.hidden = true;
 }
 function recapStage(state) {
@@ -10518,7 +10609,7 @@ let fileRequest = 0;
 function downloadSave(status, key = SAVE_KEY) {
   let url;
   try {
-    const raw = localStorage.getItem(key);
+    const raw = readCareer(key);
     if (!raw) {
       status.textContent = 'There’s no career to download yet.';
       return;
@@ -10545,11 +10636,19 @@ function resetImport() {
   importButton.hidden = true;
   fileStatus.textContent = '';
 }
-$('saveFilesBtn').onclick = () => {
+$('saveFilesBtn').onclick = async () => {
   resetImport();
   $('exportCareer').disabled = $('contBtn').hidden;
   $('exportCircuit').disabled = !loadSave(CIRCUIT_SAVE_KEY);
   filesDialog.showModal();
+  const folder = await window.indieHeatDesktop?.getSaveFolder?.();
+  const btn = $('openSaveFolder'), place = $('saveFolderPath');
+  btn.hidden = place.hidden = !folder;
+  if (folder) place.textContent = (folder.portable ? 'Beside the EXE: ' : 'Windows save folder: ') + folder.path;
+};
+$('openSaveFolder').onclick = async () => {
+  const error = await window.indieHeatDesktop.openSaveFolder();
+  if (error) fileStatus.textContent = 'Couldn’t open the folder. Use the path shown above.';
 };
 filesDialog.addEventListener('close', resetImport);
 $('exportCareer').onclick = () => downloadSave(fileStatus);
@@ -10580,7 +10679,7 @@ importButton.onclick = () => {
   if (!selectedSave || !filesDialog.open) return;
   const key = saveKey(selectedSave.s);
   try {
-    localStorage.setItem(key, JSON.stringify(selectedSave));
+    storeCareer(key, JSON.stringify(selectedSave));
   } catch {
     fileStatus.textContent = 'The save couldn’t be stored. The current career is still available.';
     return;
