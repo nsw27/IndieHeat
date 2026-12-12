@@ -466,14 +466,14 @@ function workRumble(b, move) {
   }
   if (move === 'dump-out') {
     b.wear += 1;
-    return { motion:'pin-loss', result:{ won:false, rep:b.fed ? 0 : 1 }, text:'You go over the top on the elimination they kept. Two people notice it was you. The rest are already calling the next spot.' };
+    return { motion:'bump', result:{ won:false, rep:b.fed ? 0 : 1 }, text:'You go over the top on the elimination they kept. Two people notice it was you. The rest are already calling the next spot.' };
   }
   if (move === 'stay-in') {
     b.heat += 2; b.trust -= 2; b.wear += 1;
-    return { motion:'pin-win', result:{ won:true, rep:-1, changedFinish:true }, text:'You won’t go. You throw his spot out instead and take the pop he was saving. He’ll be telling this in the car, and he won’t be kind.' };
+    return { motion:'strike', result:{ won:true, rep:-1, changedFinish:true }, text:'It’s just the two of you left. You hold the top rope instead of going over on his call. You send him over instead. His boots hit the floor. The referee points at you, but you know what he’ll be telling the boys in the car.' };
   }
   b.wear += 3; b.trust -= 2; b.impactSite = 'elbow';
-  return { motion:'strike', result:{ won:true, rep:-2, changedFinish:true }, text:'You put him out the way he was throwing them. The ref counts it because he has to. Backstage the word is that you take liberties. You did.' };
+  return { motion:'strike', result:{ won:true, rep:-2, changedFinish:true }, text:'He’s the last one left with you. You send him over the top the hard way. The referee sees both his feet hit and calls for the bell. Backstage the word is that you took a liberty. You did.' };
 }
 function rumbleOptions(b) {
   if (b.phase === 0) return [

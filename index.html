@@ -4922,7 +4922,10 @@ function genPost(cfg, scene){
 /* Post-match: winner celebrates or cuts a promo, loser storms or sells, then the hunt for your pay */
 function postBeats(v, won, opp, cfg, vague, ctx){
   const B = [], c = { opp, Opp:capF(opp) };
-  if (cfg.method) B.push(L('narr', cfg.method === 'dq'
+  if (cfg.ending === 'elimination') B.push(L('narr', won
+    ? 'The announcer waits for the referee to point at you. You’re the only one left in the ring. The bloke you were meant to go out for is already at the curtain.'
+    : 'You pick yourself up on the floor. The rumble is still going. By the time you reach the curtain, somebody else is halfway over the top rope.', 'n', {lm:won ? 'h' : 'n'}));
+  else if (cfg.method) B.push(L('narr', cfg.method === 'dq'
     ? 'The announcer tells the room the referee has disqualified your team. The other team takes the win while the booker waits at the curtain.'
     : 'The announcer calls the count-out. You’re already halfway up the aisle when the referee raises the other wrestler’s hand.', null, {lm:'s'}));
   else if (cfg.changed && !cfg.tag) B.push(L('narr', won
@@ -4968,7 +4971,8 @@ function promoterPay(v, vague, approach, terms = {}) {
     beats.push(line(terms.early ? 'Fifty like I said. Can you get the last of the boards in before you go?'
       : 'I’ve got blokes messaging me who’ll work this for nothing. That’s what I can give you tonight.'));
   } else if (v === 'av') {
-    beats.push(line(short ? 'I said up to fifty. I’ve got cameras to pay for. Ask me when I see you next.'
+    beats.push(line(short ? (terms.held ? `I did say $${promised}. I’m short tonight. Ask me when I see you next.`
+      : 'I said up to fifty. I’ve got cameras to pay for. Ask me when I see you next.')
       : 'That’s yours. Tell the event page what a good night it was when you share the clip.'));
   } else if (cash) {
     beats.push(line('Here’s a fifty. It’s all I’ve got left for the wrestlers.'));
@@ -4989,7 +4993,7 @@ function promoterPay(v, vague, approach, terms = {}) {
     text = CARNY[terms.carny].after;
     if (terms.carny === 'party') e.mon = (e.mon || 0) + 20;
   } else {
-    text = food ? pick('foodT', T.foodTxt) : 'Your name went on the poster. You helped get people through the door. There’s no money for you.';
+    text = food ? pick('foodT', T.foodTxt) : 'You worked the booking. There’s no money for you.';
   }
   if (withheld) text += ` The booker keeps $${withheld} for the trip they covered.`;
   if (short) text += ` You were quoted $${promised}. You write down the $${short} missing.`;
@@ -6705,8 +6709,13 @@ const MATCH_MOVE_TONES = {
   safe:['audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash']
 };
 
+function matchEnding(b, result) {
+  if (!result) return null;
+  return b.format === 'rumble' ? 'elimination' : result.method || (result.draw ? 'draw' : 'pin');
+}
 function ringsideReaction(b) {
   const last = b.last;
+  if (matchEnding(b,last.result) === 'elimination') return last.result.won ? 'Last wrestler in' : 'Over the top rope';
   if (last.result?.method === 'countout') return 'The referee counts you out';
   if (last.result?.method === 'dq') return 'Referee calls for the bell';
   if (last.result?.extraSpot === 'landed') return b.tag ? 'Double-team lands' : 'Big slam lands';
@@ -7026,9 +7035,10 @@ function renderBout(it, animate = false) {
   art.dataset.position = position;
   outcome.hidden = !result;
   outcome.dataset.result = turn ? 'turn' : !result ? '' : result.draw ? 'draw' : result.won ? 'win' : 'loss';
-  outcome.textContent = turn ? 'Robby turns on you' : !result ? '' : result.method === 'countout' ? 'Count-out' :
+  const ending = matchEnding(b,result);
+  outcome.textContent = turn ? 'Robby turns on you' : !result ? '' : ending === 'elimination' ? (result.won ? 'You win the rumble' : 'You’re eliminated') : ending === 'countout' ? 'Count-out' :
     result.method === 'dq' ? 'Disqualification' : result.draw ? 'Draw' : result.won ? 'You win' : 'You lose';
-  if (!turn && result && !result.method) {
+  if (!turn && ending === 'pin') {
     if (result.changedFinish) outcome.textContent += ' · Finish changed';
     else if (result.extraSpot === 'landed') outcome.textContent += ' · Extra spot lands';
     else if (result.fumbled) outcome.textContent += ' · Finish broke down';
@@ -7043,7 +7053,7 @@ function renderBout(it, animate = false) {
   }));
   const kickout = last?.motion === 'near-you' || last?.motion === 'near-opp';
   const pinCount = $('pinCount');
-  pinCount.hidden = turn || (!kickout && (!result || !!result.draw || !!result.method));
+  pinCount.hidden = turn || (!kickout && ending !== 'pin');
   pinCount.dataset.total = kickout ? '2' : '3';
   delete ringFrame.dataset.counting;
   delete ringFrame.dataset.hit;
@@ -7131,7 +7141,7 @@ function renderBout(it, animate = false) {
   delete art.dataset.cheer;
   void art.getBoundingClientRect();
   if (!turn && last && (animate || result || last.holdPhase)) {
-    art.dataset.motion = !animate && result?.extraSpot && !result.method && !result.draw ? (result.won ? 'pin-win' : 'pin-loss') : last.motion;
+    art.dataset.motion = !animate && result?.extraSpot && !result.method && !result.draw ? (result.won ? 'pin-win' : 'pin-loss') : ending === 'elimination' ? (result.won ? 'strike' : 'bump') : last.motion;
   }
   updateBoutCamera();
   if (animate && !pinCount.hidden) ringFrame.dataset.counting = 'true';
@@ -7275,12 +7285,14 @@ function renderBout(it, animate = false) {
       save();
       const { motion, move, result } = b.last;
       const actionCue = { lock:'lock', strike:'strike', slam:'slam', tag:'tag' }[motion];
-      const pin = result && !result.draw && !result.method;
+      const ending = matchEnding(b,result);
+      const pin = ending === 'pin';
       const kick = motion === 'near-you' || motion === 'near-opp';
       const crowdCue = !result && b.heat > b.last.heatBefore
         ? b.mask ? ['boo'] : b.heat >= 4 ? ['cheer'] : b.heat >= 2 ? ['clap','clap'] : []
         : [];
-      const cue = pin ? ['count', 'count', 'count', result.won ? 'cheer' : 'boo']
+      const cue = ending === 'elimination' ? (result.won ? ['mat','bell','cheer'] : ['mat'])
+        : pin ? ['count', 'count', 'count', result.won ? 'cheer' : 'boo']
         : kick ? ['count', 'count']
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
         : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
@@ -7382,7 +7394,7 @@ function finishBout(it, result) {
   if (b.storySpot === 'expo') s.f.expoHeldCrowd = b.heat >= 4;
   if (b.storySpot === 'veteran') {
     s.f.veteranRoom = !!b.delivered && !result.changedFinish;
-    text += b.delivered ? '\n\nTex admits they wanted to see you get back up. He offers a hand before he leaves.' :
+    text += b.delivered && !result.changedFinish ? '\n\nTex admits they wanted to see you get back up. He offers a hand before he leaves.' :
       '\n\nTex asks whether you’ll do the same match next time. You can already hear how he’ll tell it back here.';
   }
   const rushed = b.trainingDebut && s.f.rushedDebut;
@@ -7393,14 +7405,14 @@ function finishBout(it, result) {
     text += '\n\nCrimson Star leaves your name on the next draft card. He liked that you gave the regular a match.';
     s.rel.awf = (s.rel.awf || 0) + 1;
   }
-  if (it.reply === 'slot-rematch' && !result.changedFinish && b.trust >= 3 && won === (b.finish === 'win')) {
+  if (it.reply === 'slot-rematch' && !result.changedFinish && !result.fumbled && b.trust >= 3 && won === (b.finish === 'win')) {
     s.peers[it.opp] = 'trusted';
     text += '\n\nDazza waits for you behind the curtain and puts his hand out. “That’s how I wanted to work it.”';
   }
   if (b.rookie) {
     if (b.gaveNearFall && !result.changedFinish && !won) {
       s.peers[it.opp] = 'trusted';
-      text += '\n\nNate’s still asking whether the crowd bought his near fall. He finally believes it when somebody outside asks for a rematch.';
+      text += '\n\nNate’s still asking whether the crowd bought his near fall. He finally believes it when someone by the door tells him they thought he had you.';
     } else {
       text += '\n\nNate checks the clip on someone’s phone, looking for the stretch where he was supposed to have you in trouble.';
     }
@@ -7413,7 +7425,8 @@ function finishBout(it, result) {
     s.tagTeam.active = !b.johnnyAngle;
     if (b.tag.shortcut) s.tagTeam.shortcut = b.tag.shortcut;
     if (b.johnnyAngle) s.f.johnnyTurn = true;
-    text += result.changedFinish ? '\n\nRobby wants to know what happened to the call you agreed on.' :
+    text += b.johnnyAngle ? '\n\nRobby leaves the ring without waiting for you. You used to go back through the curtain together.' :
+      result.changedFinish ? '\n\nRobby wants to know what happened to the call you agreed on.' :
       b.tag.sync >= 3 ? '\n\nRobby says the corner work felt easy tonight.' :
       '\n\nRobby wants to go over the tags before you take another date.';
   }
@@ -7425,7 +7438,7 @@ function finishBout(it, result) {
   }
   const feedback = b.mask || b.storySpot === 'veteran' ? null : houseFeedback(it, result);
   if (feedback) text += '\n\n' + feedback.text;
-  const clipReturn = won && result.changedFinish && b.heat >= 4 && !b.tag && canEarnClipDate(it);
+  const clipReturn = matchEnding(b,result) === 'pin' && won && result.changedFinish && b.heat >= 4 && !b.tag && canEarnClipDate(it);
   const repairWorked = it.rematchPlan === 'repair' && !result.changedFinish && !result.fumbled && b.trust >= 2;
   if (repairWorked) text += '\n\nHe sticks around until you’re through the curtain. “If I’m on next month, I’ll work with you.”';
   if (clipReturn) {
@@ -7436,11 +7449,10 @@ function finishBout(it, result) {
   const jobbedHood = b.mask && !result.changedFinish && !won;
   if (!b.drill && !b.lastLocal && (!b.mask || jobbedHood)) {
     s.f.ring = (s.f.ring || 0) + 1;
-    if (s.mo && w != null) s.mo.ringNight = (s.mo.ringNight || 0) + 1;
   }
   if (b.mask) {
     if (jobbedHood) {
-      text = 'The hood comes off behind the curtain. You put their guy over. The crowd booed ' + maskLabel() + ' and never heard your name. Tonight counts as ' + (s.mo?.ringNight || 2) + ' matches of ring time. The envelope does not move.';
+      text = 'The hood comes off behind the curtain. You put their guy over. The crowd booed ' + maskLabel() + ' and never heard your name. That makes two matches tonight. The envelope does not move.';
       if (b.heelCharacter && b.heat >= 3 && !result.fumbled) {
         s.f.heelRegular = true;
         text += '\n\nThe booker asks if you’ll bring the hood next time. The crowd was still booing when the babyface came through the curtain.';
@@ -7455,9 +7467,12 @@ function finishBout(it, result) {
   if (b.carny && CARNY[b.carny]) text += ' ' + CARNY[b.carny].crowd;
   const impact = b.impactSite ? {[b.impactSite]:Math.min(4, b.wear)} :
     wear >= 6 ? {back:2} : b.wear >= 2 ? {back:1} : undefined;
-  const verdict = result.method === 'countout' ? 'Loss by count-out' : result.method === 'dq' ? 'Loss by disqualification' :
+  const ending = matchEnding(b,result);
+  const verdict = ending === 'elimination' ? (won ? 'Won the rumble' : 'Eliminated from the rumble') :
+    ending === 'countout' ? 'Loss by count-out' : result.method === 'dq' ? 'Loss by disqualification' :
     draw ? 'Time-limit draw' : won ? 'Win by pinfall' : 'Loss by pinfall';
-  const finishLine = result.method === 'countout' ? 'You walked out on the booked finish' : result.method === 'dq' ? 'The referee ended the match' :
+  const finishLine = ending === 'elimination' ? (won ? 'Last wrestler left in the ring · Booked elimination changed' : 'Over the top rope · Booked elimination kept') :
+    ending === 'countout' ? 'You walked out on the booked finish' : result.method === 'dq' ? 'The referee ended the match' :
     result.changedFinish ? 'Finish changed in the ring' : result.fumbled ? 'The planned finish broke down' :
     repairWorked ? 'You earned back his trust' : result.extraSpot === 'landed' ? 'Extra spot landed · Booked result kept' : 'Booked finish delivered';
   const recap = R({ kind:'match', impact, speaker:b.drill ? 'Training' : 'After the bell',
@@ -7478,7 +7493,7 @@ function finishBout(it, result) {
   }
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   const backstage = { ...ctx, bg:'backstage' };
-  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny }, it.vague, backstage);
+  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, ending, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny }, it.vague, backstage);
   if (!b.tag && !b.storySpot && !it.vague && w != null && s.mo && s.f.mercBurn !== s.monthN) beats.unshift({ t:'duty', v:it.venue, opp:it.opp, vague:!!it.vague, w, ctx:backstage });
   if (b.johnnyAngle) {
     beats.splice(0, 1,
@@ -7503,9 +7518,9 @@ function finishBout(it, result) {
   if (b.tag && it.venue === 'interstate') beats.push({ t:'tag-plan', ctx:backstage });
   const titlePromo = b.storySpot === 'johnny';
   const promoKey = titlePromo ? 'johnnyTitlePromo' : 'promoMic_' + it.venue;
-  if (!s.f[promoKey] && (titlePromo || (w != null && !it.vague && b.heat >= 4 && !b.tag && b.production !== 'curfew'))) {
+  if (!s.f[promoKey] && (titlePromo || (w != null && !it.vague && b.format !== 'rumble' && b.heat >= 4 && !b.tag && b.production !== 'curfew'))) {
     beats.unshift({ t:'ringside-promo', v:it.venue, opp:it.opp, won, draw:!!draw,
-      changed:!!result.changedFinish, titlePromo, ctx:{ ...ctx, place:'After the bell · Ringside' } });
+      changed:!!result.changedFinish, ending, titlePromo, ctx:{ ...ctx, place:'After the bell · Ringside' } });
   }
   if (clipReturn) beats.unshift({t:'clip-rematch', v:it.venue, opp:it.opp, ctx:backstage});
   return [recap, ...beats.map(beat => ({ ...beat, w, look:'wrestler' }))];
@@ -7572,14 +7587,17 @@ function renderRingsidePromo(it) {
     ...(s.f.flyerPitchReady ? [{
       label:'Pick one face in the front row and talk to them',
       head:'The first line comes back', rep:0, appeal:3, interest:true, usesFlyerPractice:true,
-      line:it.won ? 'You in the front row. You were up before the ref counted two. If you want to see him try and get that one back, I’ll do it right here.' :
+      line:it.ending === 'countout' || it.ending === 'dq' ? 'You in the front row. That wasn’t the finish you came to see. Come back and I’ll give you a proper one.' :
+        it.won ? 'You in the front row. You were up before the ref counted two. If you want to see him try and get that one back, I’ll do it right here.' :
         'You in the front row. I heard you telling me to get up. I heard you every time. If they give me another go, I want to see you in that same seat.',
       response:'For a second it feels like you’re back at the shopping centre, trying to get one person to stop. Then somebody two rows back starts yelling for the rematch.'
     }] : []),
     {
       label:duel ? 'Give Robby his due, then ask for the rematch' : 'Put your opponent over and ask for a rematch',
       head:'Something for the next card', rep:it.changed ? 0 : 1, appeal:2, interest:true,
-      line:duel ? (it.won ? 'Robby brought me right to the edge tonight. If he wants another go, I’ll be here.' : 'Robby got me tonight. I want another shot. Same ring, just the two of us.')
+      line:it.ending === 'countout' ? 'I walked out before we settled it. Ask them for another match and I’ll stay long enough to finish it.'
+        : it.ending === 'dq' ? 'The ref called it. Let’s do it again without giving the ref a reason to stop us.'
+        : duel ? (it.won ? 'Robby brought me right to the edge tonight. If he wants another go, I’ll be here.' : 'Robby got me tonight. I want another shot. Same ring, just the two of us.')
         : it.won ? 'That bloke had an answer for everything. If they put us on the next card, I want to see what else he’s got.'
         : it.draw ? 'We ran out of time. Give us a whole match and we’ll see where it goes.'
         : 'He got me tonight. If you want to see us do it again, tell the bloke with the clipboard on your way out.',
@@ -7737,7 +7755,7 @@ function takeDuty(it, take) {
   bout.b.wind = Math.max(1, (bout.b.wind || 2) - 2);
   if (heelCharacter) Object.assign(bout.b, { heelCharacter:true, heat:1, wear:1 });
   s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'The hood', txt:heelCharacter
-    ? 'The announcer has the name ' + mercName() + '. At the curtain you and the babyface agree on when to cut off their comeback. Get the crowd loud, then let them see the other wrestler take the match back.'
+    ? 'The announcer has the name ' + mercName() + '. At the curtain you and the babyface agree how you’ll cut off their first escape and cue the real comeback later. Get the crowd loud, then let them see the other wrestler take the match back.'
     : 'The announcer has the name ' + mercName() + '. The locker room knows who’s under the hood. The crowd doesn’t. Give the babyface the booked pin.', e:{}, mood:'a', w:it.w, ctx:it.ctx, look:'wrestler' }), bout);
   renderQ();
 }
@@ -7751,17 +7769,19 @@ function renderPayChoice(it) {
   dialogue.className = 'dialogue';
   choices.replaceChildren();
   const balance = payBalance(it.v);
+  const both = balance > 0 && it.v === 'av';
   const early = it.v === 'widebay' && it.w == null && it.ctx.loc === 'Ternhaven';
   const promised = it.held ? returnPurse(it.v) : 0;
   const cue = (it.carny && CARNY[it.carny] ? CARNY[it.carny].after : (SHOW_CARDS[it.v]?.pay || 'The promoter is by the door while the crew stack chairs.')) +
     (early ? ' You’re still waiting for the promised fifty.'
       : promised ? ` The booker quoted $${promised} when they held the date.` : '');
-  typeText(dialogue, cue + (balance ? ` There’s also $${balance} still owing from earlier shows.` : ''));
+  typeText(dialogue, cue + (balance ? ` There’s also $${balance} still owing from earlier shows.` : '') +
+    (balance && !both ? ' Tonight’s envelope is separate. You can chase the old pay on a free weeknight.' : ''));
   for (const [approach, label] of [
-    ['quiet', balance ? 'Ask about both envelopes in private' : 'Catch the promoter alone'],
-    ['crew', 'Stay for pack-down and ask afterwards'],
-    ['public', balance ? 'Ask about the missing pay in front of everyone' : 'Ask what everyone is getting paid'],
-    ...(balance ? [['tonight', 'Ask about tonight and leave the old tab alone']] : [])
+    ['quiet', both ? 'Ask about both envelopes in private' : 'Catch the promoter alone'],
+    ['crew', it.v === 'widebay' ? 'Help with the last gear and ask afterwards' : 'Stay for pack-down and ask afterwards'],
+    ['public', both ? 'Ask about the missing pay in front of everyone' : 'Ask what everyone is getting paid'],
+    ...(both ? [['tonight', 'Ask about tonight and leave the old tab alone']] : [])
   ]) {
     const button = document.createElement('button');
     button.className = 'choice-btn';
