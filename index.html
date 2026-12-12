@@ -7242,6 +7242,10 @@ function genShow(w){
       !tag && !rookie && !o.rematch && !o.carny && !o.publicShow && !bout.b.liberty &&
       !bout.b.politics && !['curfew','camera'].includes(house.production) && history !== 'trusted' &&
       (format == null || format === 'feature')) bout.b.heelCut = true;
+  if (!s.circuit && curStage()>=4 && !tag && !rookie && !o.rematch && !o.carny && !o.publicShow &&
+      !bout.b.liberty && !bout.b.politics && !bout.b.heelCut && !bout.b.storySpot &&
+      bout.b.caller==='showboat' && (format==null || format==='feature') &&
+      !s.f['reelTalk_'+o.v] && (s.monthN+w)%3===0) bout.b.reelAgenda=true;
   const prep = matchPrepFor(mo.cal, w);
   if (prep.drilled || prep.timing || prep.rested || prep.promo) {
     bout.b.prep = prep;
@@ -7409,6 +7413,7 @@ function renderShowCall(it){
     s.f.heard = false;
   }
   if (b.earLine) message += b.earLine;
+  if (canDrive && b.reelAgenda) message += ' '+opp+' runs through the moves he wants for his reel. You ask where your comeback goes. He says the crowd can get behind you on the next card. Tonight he’s got someone filming.';
   if (canDrive && b.tapeScout) message += ' You saw this regular’s opening on tape. If he sticks to the match, you’ll have a chance to read his first cutoff.';
   if (canDrive && b.weekFatigue) message += ' ' + ROUTINE_LINES[b.weekFatigue];
   if (canDrive && b.weekRust) message += ' ' + ROUTINE_LINES.rusty;
@@ -7434,9 +7439,15 @@ function renderShowCall(it){
     ['keep-belt', hasPull() ? 'You have the pull. Keep it.' : 'Refuse. You don’t have the pull to keep it.'],
     ['delay-belt', 'Tell him you’ll drop it next month']
   ] : [
+    ...(b.reelAgenda ? [
+      ['reel-all','Give him the full run he wants'],
+      ['reel-trade','Give him one move in exchange for your comeback'],
+      ['reel-no','Stick to the match you were booked for']
+    ] : [
     ['talk', b.faceCoach ? 'Walk the rookie through the calls before doors' : 'Walk through the match together'],
     ['check', 'Check the ring and watch the opener'],
     ['fire', 'Work the aisle before the bell']
+    ])
   ];
   const dl = $('dialogue'), box = $('choices');
   dl.className = 'dialogue';
@@ -7484,7 +7495,17 @@ function takeShowCall(it, approach){
       s.q.splice(s.qi, 1, R({ ...payoff, speaker:'The Promoter', head:dealt.head, txt:dealt.txt, e:Object.assign({ mon:-it.fare }, dealt.e), look:'wrestler', mood:'a' }), bout);
     } else {
     if (lift && (returnPurse(bout.venue) || VENUES[bout.venue].parking)) bout.travelAdvance = it.fare;
-    let setup = prepareBout(bout.b, approach);
+    let setup;
+    if(bout.b.reelAgenda && ['reel-all','reel-trade','reel-no'].includes(approach)){
+      const b=bout.b;
+      s.f['reelTalk_'+bout.venue]=true;
+      b.reelPlan=approach.slice(5);
+      if(b.reelPlan==='no')b.trust=boutLimit(b.trust-1,4);
+      setup=b.reelPlan==='all'?'He smiles when you stop asking about your comeback. Going along will take more out of you, and the clip will be about him.'
+        : b.reelPlan==='trade'?'You give him one clear shot for the clip. He gives you one comeback. You make him repeat the order before you leave.'
+        :'You tell him the match already has an opening and a finish. He puts the list away. He’s less inclined to help if you need to change anything out there.';
+      s.log.push({stage:curStage(),loc:ctx.loc,t:b.reelPlan==='all'?'Agreed to feed his highlight reel':b.reelPlan==='trade'?'Traded one highlight for a comeback':'Kept the booked match instead of feeding the reel'});
+    } else setup=prepareBout(bout.b, approach);
     if(!s.circuit && s.f.comebackLesson==='trained' && canReadComeback({...bout.b,phase:2})){
       bout.b.comebackRehearsed=true;
       setup+=' You tell him you’ve been working on the timing. Listen for the clap to spread before you come up.';
@@ -8135,6 +8156,8 @@ function renderBout(it, animate = false) {
   const prepStatus = $('prepStatus');
   const prepLabels = [];
   if (b.tapeScout && b.phase<=1) prepLabels.push('Tape study · Opponent scouted');
+  if (b.reelPlan==='all' && b.phase<=2) prepLabels.push('He wants his full reel');
+  if (b.reelPlan==='trade' && b.phase<=2) prepLabels.push('One highlight each · Keep the trade');
   if(b.comebackRehearsed && b.phase<=2)prepLabels.push('Comeback cue rehearsed');
   if (b.entranceRibDance && b.phase===0 && !last) prepLabels.push('Dance entrance · +2 opening Heat');
   if (b.faceCoach) prepLabels.push('You’re calling for the rookie');
@@ -8326,6 +8349,8 @@ function renderBout(it, animate = false) {
       key === 'heel-call-big' ? 'More stamina and wear · Best when they’re already up' :
       key === 'heel-call-steady' ? 'Low wear · Give them a clean opening' :
       key === 'heel-finish-simple' ? 'Keep the booked result without the extra move' :
+      key === 'feed-his-reel' ? 'Costs 2 stamina and adds wear · The cheers mostly go to him' :
+      key === 'trade-his-reel' ? 'Protect your comeback · Costs 1 stamina' :
       key === 'rehearsed-comeback' ? 'Use the rising crowd · 1 stamina · No lift' :
       key === 'wait-crowd' ? 'Recover a little stamina · Available once' :
       key === 'slam' && canReadComeback(b) ? 'Costs stamina · Risky if you’re already tired' :
@@ -8434,7 +8459,7 @@ function finishBout(it, result) {
   const { b, ctx, w } = it, { won, draw } = result;
   if (!b.drill && b.storySpot!=='recoveryHeel' && !b.lastLocal) recordStoryVenue(it.venue,draw?'Time-limit draw':result.method==='countout'?'Count-out loss':result.method==='dq'?'Disqualification loss':won?'Won the match':'Lost the match');
   const rep = result.changedFinish && !result.method ? surprisePinRep(won) : result.rep;
-  const appeal = matchCrowdAppeal(b, result);
+  const appeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'?1:0));
   const wear = (b.drill || b.storySpot === 'recoveryHeel' ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0);
   if (s.circuit && !b.drill && !b.mask) {
     s.circuit.shows++;
@@ -8540,6 +8565,8 @@ function finishBout(it, result) {
     }
   }
   if (b.carny && CARNY[b.carny]) text += ' ' + CARNY[b.carny].crowd;
+  if(b.reelDelivered==='all') text += '\n\nHe watches the replay before he asks if you’re all right. His clip starts at his first move and cuts before the finish. The room cheered, but less of that reaction carries over to you.';
+  if(b.reelDelivered==='trade') text += '\n\nHe sends the clip around. You can see the bit where he let you back in, right at the end. It’s mostly his reel, but at least the room saw both of you in the match.';
   text += finishWarning(it,result);
   const impact = b.impactSite ? {[b.impactSite]:Math.min(4, b.wear)} :
     wear >= 6 ? {back:2} : b.wear >= 2 ? {back:1} : undefined;
@@ -8605,7 +8632,7 @@ function finishBout(it, result) {
   }
   if (clipReturn) beats.unshift({t:'clip-rematch', v:it.venue, opp:it.opp, ctx:backstage});
   const lesson=[];
-  if(!s.circuit && b.earlyComeback && !s.f.comebackLesson && !result.changedFinish && !result.fumbled){
+  if(!s.circuit && b.earlyComeback && !b.reelAgenda && !s.f.comebackLesson && !result.changedFinish && !result.fumbled){
     s.f.comebackLesson='note';
     lesson.push(L(opponentFace(b,it.opp),'You got up before they wanted you up. The move was fine. Next time listen for somebody else to pick up the first clap. That’s when I can give you the opening.','n',{ctx:backstage,nm:it.opp}));
     lesson.push(L('narr','You write “wait for the second row” in your phone. You can work on it at training instead of just running the match again.',null,{ctx:backstage}));
@@ -9311,6 +9338,9 @@ function validBout(it) {
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')
     && (b.entranceRibDance == null || b.entranceRibDance === true && !!b.tag && it.venue === 'widebay' && !!b.johnnyAngle)
     && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
+    && (b.reelAgenda == null || b.reelAgenda === true && b.sixBeat === true && b.caller==='showboat' && !b.tag && !b.drill)
+    && (b.reelPlan == null || b.reelAgenda===true && ['all','trade','no'].includes(b.reelPlan))
+    && (b.reelDelivered == null || b.reelDelivered===b.reelPlan && ['all','trade'].includes(b.reelDelivered))
     && (b.heelCut == null || typeof b.heelCut === 'boolean')
     && (b.cutoffState == null || ['cut','recovered','conceded'].includes(b.cutoffState))
     && (b.comebackWaited == null || typeof b.comebackWaited === 'boolean')

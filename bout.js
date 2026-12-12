@@ -542,6 +542,8 @@ function canSimplifySingles(b) {
 function boutOptions(b) {
   const options = baseBoutOptions(b);
   options.push(...matchStatOptions(b));
+  if (b.phase===2 && b.reelPlan==='all') options.push(['feed-his-reel','Give him the run of moves he asked for']);
+  if (b.phase===2 && b.reelPlan==='trade' && b.trust>0 && b.wind>0) options.push(['trade-his-reel','Give him the one move, then take your opening']);
   if (b.comebackRehearsed && canReadComeback(b) && b.wind>0 && comebackCrowd(b)==='building') options.push(['rehearsed-comeback','Use the cue you rehearsed']);
   if (canUseScoutedRead(b)) options.push(['read-opening',scoutedReadLabel(b)]);
   if (canSimplifySingles(b)) options.push(['safe-singles','Call a simple cover and keep the booked result']);
@@ -791,6 +793,16 @@ function wrestleBeat(b, move) {
     b.position = 'centre';
     motion = 'strike';
     text = 'You’re back on your feet before he can lean down again. Your legs hold through the run and you turn the exchange around without asking him to go up for a lift.';
+  } else if (move === 'feed-his-reel') {
+    const spent=b.wind<2;
+    b.wind-=2;b.trust++;b.heat+=spent?0:2;b.wear+=spent?2:1;
+    b.reelDelivered='all';motion='bump';
+    text=spent
+      ? 'He calls the next move before you’re set. You let him have the run he asked for, one landing at a time. He asks the camera bloke if he got it. He doesn’t ask you.'
+      : 'You give him the run he asked for. He gets a cheer for the last one, then waves to the camera. The room has seen plenty of him. You haven’t had your opening.';
+  } else if (move === 'trade-his-reel') {
+    b.wind--;b.trust++;b.heat+=2;b.reelDelivered='trade';motion='strike';
+    text='The camera gets the move he wanted. He starts calling the next one out of habit. You remind him what you agreed to and he gives you the opening. Now the front row has someone to get behind on the way back.';
   } else if (move === 'rehearsed-comeback') {
     b.wind--;b.heat+=3;b.trust++;
     motion='strike';
@@ -1169,6 +1181,11 @@ function wrestleBeat(b, move) {
     motion = won ? 'pin-win' : 'pin-loss';
     result = { won, rep, fumbled };
     if (b.format === 'sprint' && b.production === 'curfew' && move !== 'steal') b.delivered = true;
+  }
+  if (b.phase===2 && !holdPhase && ['all','trade'].includes(b.reelPlan) && !b.reelDelivered) {
+    b.reelShortchanged=true;
+    b.trust--;
+    text+=' He asks where the move you promised went. He’s slower to follow your next call.';
   }
   if (b.prep?.rested && b.wear > wearBefore) {
     b.prep.rested = false;

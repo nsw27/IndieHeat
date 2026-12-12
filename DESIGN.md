@@ -180,3 +180,5 @@ Story Mode’s Promotions guide is in the title/pause recap and linked on the bo
 The active promotion logo opens the matching guide entry, and booking tile logos open their own offer without toggling the reservation. Named speaking portraits open the People card directly; opening and dismissing either overlay leaves the story and calendar where they were.
 
 Rushing an otherwise clean singles comeback into a quiet room can generate one actionable backstage note. The paid training follow-up distinguishes chaotic volume from a focused no-fall rehearsal: only the latter banks a one-time cue for an eligible comeback when the crowd is building. Extra drilling costs Body and does not count as match preparation or reward pushing through dizziness.
+
+Some Story Mode showboats bring a selfish agenda to a normal singles booking instead of a special incident. Agree to his full reel (extra wear, heat that does not all become your following), bargain for a comeback, or preserve the match and lose some Trust. Each promotion can serve this beat once. The agenda never changes the booked result on its own, and it does not override authored or Circuit matches.
