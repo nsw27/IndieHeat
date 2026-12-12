@@ -184,3 +184,11 @@ Rushing an otherwise clean singles comeback into a quiet room can generate one a
 Some Story Mode showboats bring a selfish agenda to a normal singles booking instead of a special incident. Agree to his full reel (extra wear, heat that does not all become your following), bargain for a comeback, or preserve the match and lose some Trust. Each promotion can serve this beat once. The agenda never changes the booked result on its own, and it does not override authored or Circuit matches.
 
 Backstage favours now return in other chapters. Taking Rocco’s spare tape is optional; at Ternhaven he can try to trade it for a recommendation above local trainees. Shane’s offer to promote your card, if you backed him on his purse and later covered his petrol, comes with a demand for a guaranteed slot and extra pay. Taking it changes the real confirmed roster and adds $20 to both show budgets, not an immediate charge on an unrun card.
+
+## Viewport and continuity regression checks
+
+- Treat fullscreen as a native window mode, not maximized. Remember an explicit opt-out; never persist a failed OS transition as the player's preference.
+- The title, chapter and career shells must not scroll. Keep Continue and monthly booking confirmation in their own action areas. Scroll long dialogue/receipts inside the reading panel, and scroll a long list of offers or moves inside that list only. Recheck at minimum desktop dimensions, 125% DPI-equivalent viewports and portrait/landscape phones.
+- Location, lighting and art come from the scene or an explicit moment plate, not from a stat. Route after-bell recap/pay backstage, any remaining ring action to ringside, and keep gym mirror art in the gym. Check save/resume on transitional screens.
+- For match choices, preview a known cost, requirement or trade-off on the card. Keep uncertain outcomes and career consequences for the result. Hover/focus must change both ink and fill, with a steady high-contrast state for reduced motion.
+- Run `tools/check_viewport.cjs`, `tools/check_scene_continuity.cjs`, `tools/check_match_choice_intent.cjs`, `tools/check_ring_framing.cjs` and `tools/check_desktop_window.cjs` before packaging. Browser entry checks do not replace a fullscreen smoke test on real Windows.

@@ -34,7 +34,7 @@ const url=process.env.GAME_URL||'http://127.0.0.1:8768/';
         assert.equal(await page.locator('#pinCount').isVisible(),false);
         await read();await press(/Through the curtain/);
         assert.match(await page.locator('#resultHeading').textContent(),win ? /Won the rumble/ : /Eliminated from the rumble/);
-        assert.match(await page.locator('#choices .match-card-line').textContent(),win ? /Last wrestler/ : /Over the top/);
+        assert.match(await page.locator('#resultSummary .match-card-line').textContent(),win ? /Last wrestler/ : /Over the top/);
         assert.equal(await page.evaluate(()=>s.q.some(it=>it.t==='clip-rematch')),false);
         await read();await press(/^Continue$/);assert.match(await read(),win ? /only one left/ : /still going/);
         assert.doesNotMatch(await read(),/pin|count/i);

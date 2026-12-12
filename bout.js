@@ -496,9 +496,11 @@ function boutCue(b) {
     : 'The ref says “go home.” Your opponent gives you the nod for his pin.';
 }
 
+function resetStaminaGain(b) { return Math.min(2, 6 - b.wind); }
+
 function canCallAudible(b) {
   return !b.tag && !b.drill && !b.storySpot && !b.botchedSpot && !b.interruptions && b.format !== 'rumble'
-    && !b.audibleUsed && !heelMayCut(b) && (b.phase === 1 || b.phase === 2)
+    && !b.audibleUsed && !(b.liberty && b.phase === 1 && !b.libertyDealt) && !heelMayCut(b) && (b.phase === 1 || b.phase === 2)
     && (nearRopes(b) || b.wind <= 2 || b.trust <= 1);
 }
 
@@ -553,6 +555,70 @@ function boutOptions(b) {
   }
   if (!b.heelLed && !b.faceCoach && canCallAudible(b)) options.push(['audible', 'Ask for a reset in centre ring']);
   return options;
+}
+
+// Reasons are visible before the call. Use only what the wrestler knows, never its roll or a story reveal.
+function matchChoiceHint(b, key) {
+  if (key === 'audible') {
+    const gain = resetStaminaGain(b);
+    return [gain ? '+' + gain + ' Stamina' : 'No Stamina needed', 'Reset in centre · Once per match',
+      ...(b.heat > 0 ? ['Crowd cools'] : [])].join(' · ');
+  }
+  switch (key) {
+    case 'lock': return 'Build Crowd and Trust · No Stamina cost';
+    case 'rush': return 'Bigger opening reaction · Costs 2 Stamina';
+    case 'play': return 'Save your breath · Crowd response depends on the room';
+    case 'heel': return 'Draw boos from his corner · Costs 1 Stamina';
+    case 'frame-open': return 'Give the camera a clear opening · Costs 1 Stamina';
+    case 'eat-stiff': return 'Keep the exchange going · Costs Stamina and adds wear';
+    case 'fire-stiff': return 'Get a reaction · Risk the relationship and take more wear';
+    case 'tell-ref': return 'Stop the stiff shots · Costs Crowd and Trust';
+    case 'retry-spot': return 'Try to save the spot · Needs breath and timing';
+    case 'shorten-spot': return 'Give him a simpler opening · Costs 1 Stamina';
+    case 'take-spot': return 'Get the Crowd back · Costs Trust';
+    case 'turn-centre': return 'Gain Stamina and Trust · Clear the ropes';
+    case 'turn-counter': return 'Chase a Crowd reaction · Needs 2 Stamina and Trust';
+    case 'turn-sell': return 'Gain Crowd and Trust in centre · Adds wear';
+    case 'sell': return 'Give him the lead · You take the bump';
+    case 'ropes': return b.ring === 'tight' && !b.checked ?
+      'Try to catch a breath · The ref may miss the break' : 'Buy a breath · An abrupt break can cool the Crowd';
+    case 'cutoff': return 'Fight for a quick reaction · Risk taking the bump instead';
+    case 'slam': return 'Big Crowd reaction if it lands · Needs 3 Stamina and Trust';
+    case 'flash': return 'Quick fightback, no lift · Costs 1 Stamina';
+    case 'frame': return 'Hit the camera mark · Needs 2 Stamina and Trust';
+    case 'wrap': return 'Get a breath · Go straight to the finish';
+    case 'breath': return 'Recover up to 2 Stamina · A quiet Crowd can drift';
+    case 'steady-comeback': return 'Build Crowd and Trust · No lift or Stamina cost';
+    case 'give-two': return 'Give him the near fall · Needs 2 Stamina and Trust';
+    case 'take-two': return 'Chase a bigger reaction · Needs 3 Stamina and Trust';
+    case 'go-home': return 'Get a breath · Give up the near fall';
+    case 'shine': return 'Take a moment for yourself · Costs Stamina and adds wear';
+    case 'feed-spot': return 'Gain Trust by giving him the spot · Costs Stamina and adds wear';
+    case 'cover-up': return 'Save your breath · Give up the opening and lose Trust';
+    case 'dump-out': return 'Keep the agreed elimination · You lose';
+    case 'stay-in': return 'Change the winner · Costs Rep and Trust';
+    case 'stiff-out': return 'Force the elimination · Costs Rep, Trust and Body';
+    case 'trained': return 'Use your preparation once · Keep the exchange simple';
+    case 'heel-finish-booked': return 'Give them the booked win · Needs breath and Trust for a clean finish';
+    case 'mentor-short-call': return 'A clear cue for the rookie · Build Trust';
+    case 'mentor-full-call': return 'Use the sequence you rehearsed · Costs 1 Stamina';
+    case 'mentor-follow': return 'Keep moving without a reset · The rookie has to improvise';
+    case 'call-comeback': return 'Try for the full comeback · Costs 2 Stamina';
+    case 'give-hope': return 'Build Crowd and Trust · Not a full comeback';
+    case 'sell-through': return 'Recover up to 2 Stamina · Crowd cools';
+    case 'return-cover': return 'Keep the booked loss with no big fall';
+  }
+  const move = boutExchange(b)?.moves[key] || (b.interruptions && INTERRUPTION_CALLS[key]);
+  if (move) {
+    const notes = [];
+    if (move.wind) notes.push(move.wind > 0 ? 'Recover Stamina' : 'Costs ' + (-move.wind) + ' Stamina');
+    if (move.support > 0) notes.push('Build babyface support');
+    if (move.heat) notes.push(move.heat > 0 ? 'Build Crowd' : 'Crowd cools');
+    if (move.trust) notes.push(move.trust > 0 ? 'Build Trust' : 'Costs Trust');
+    if (move.wear) notes.push('Adds wear');
+    if (notes.length) return notes.join(' · ');
+  }
+  return '';
 }
 
 function rumblePlan(b, approach) {
@@ -822,13 +888,17 @@ function wrestleBeat(b, move) {
     }[room];
   } else if (move === 'audible') {
     b.audibleUsed = true;
+    const byRopes = nearRopes(b), gain = resetStaminaGain(b);
     b.position = 'centre';
-    b.wind++;
+    b.wind += gain;
     b.trust++;
     b.heat--;
     holdPhase = true;
     motion = 'reset';
-    text = 'You ask for a clean break. He gives you a moment to talk as you both move in from the ropes. You can hear the front row go quiet, but you’ve got your breath and you both know what’s next.';
+    text = (byRopes ? 'He gives you a clean break. You step away from the ropes and meet again in the middle.'
+      : 'He gives you a clean break. You stay in the middle and whisper the next call.') +
+      (gain ? ' You catch your breath before you both go back to the same exchange.' : ' Your legs are fine. You use the break to get the next call straight.') +
+      (heatBefore > 0 ? ' The front row quiets down a notch.' : '');
   } else if (b.format === 'rumble') {
     ({text, motion, result} = workRumble(b, move));
   } else if (b.liberty && b.phase === 1 && !b.libertyDealt && ['eat-stiff','fire-stiff','tell-ref'].includes(move)) {
@@ -1099,9 +1169,11 @@ function wrestleBeat(b, move) {
     } else if (move === 'slam' && b.wind >= 3 && b.trust > 0) {
       if (!b.drill && canReadComeback(b) && comebackCrowd(b)==='quiet')b.earlyComeback=true;
       b.wind -= 3; b.heat += canReadComeback(b) && comebackCrowd(b) === 'quiet' ? 1 : 3; b.wear++; motion = 'slam';
-      text = b.ring === 'soft'
-        ? 'You walk him over to the firm side you marked. He gives you his weight, and the room hears the boards.'
-        : 'He gives you his weight. You turn him over clean and the chairs scrape back all at once.';
+      text = b.drill
+        ? 'Your partner pushes off when you call it. You turn him over clean.'
+        : b.ring === 'soft'
+        ? 'You get him onto the firm side you marked. He plants both feet and goes slack on purpose. You have to lift him without any help. When you finally turn him over, the whole room hears the boards.'
+        : 'He plants both feet and gives you no lift at all. He goes deadweight on purpose, making you haul every kilo yourself. You turn him over anyway, and the chairs scrape back all at once.';
     } else if (move === 'slam') {
       b.wind -= 2; b.heat--; b.trust--; b.wear += 3; motion = 'bump';
       text = 'You get him halfway up. He feels it going and drops to his feet. You take the awkward landing.';
