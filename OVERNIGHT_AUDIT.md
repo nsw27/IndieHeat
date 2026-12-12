@@ -21,3 +21,7 @@ Review base: 9320a7db42b8aa79e0e6b686502d7fde7d01cec1. This is a source review, 
 ### 2 am Brisbane: save recovery
 - A write failure used to leave Pause saying “Saved” and allow Main menu/Quit to discard the only current copy. The active game now warns immediately, explains the failure in Pause, and asks before leaving without saving. Download a copy from Pause exports the current session rather than rereading the older on-disk save.
 - Verified in Chromium with failed writes injected after a real new Story career and a Circuit run: the old file stayed intact, the exported file had current stats, declining to leave kept the session, and a later successful write cleared the warning. Native Electron/Windows failure behaviour and the OS close button are not covered by this test.
+
+### 4 am Brisbane: unreadable careers
+- The web game used to delete an unreadable save as soon as it checked the menu. Circuit failed silently, and importing a file could silently replace another save. Both modes now retain the original, warn on the menu, and offer a byte-for-byte recovery download from Save files. Replacing existing progress requires confirmation. If the save folder itself can’t be read, replacement is blocked until the player can open it.
+- Chromium regression: both browser storage and simulated Windows save files, both game modes, exact raw recovery downloads, cancelled replacements, explicit import after confirmation, and a temporary read failure. This is not physical Windows verification.

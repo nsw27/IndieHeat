@@ -4206,19 +4206,22 @@ function backFromName(){
 }
 function newGame(){
   if (!$('title').classList.contains('active')) return;
-  if (loadSave() && !confirm('Start a new career? The one saved on this device will be replaced.')) return;
+  if (!confirmReplacement(SAVE_KEY, 'Start a new career? The one saved on this device will be replaced.')) return;
   startingCircuit = false; toName();
 }
 function openCircuitMenu(){
   const data = loadSave(CIRCUIT_SAVE_KEY);
-  $('resumeCircuit').hidden = $('circuitSaveNote').hidden = !data;
+  $('resumeCircuit').hidden = !data;
+  $('circuitSaveNote').hidden = !data && !saveIssues.has(CIRCUIT_SAVE_KEY);
   $('startCircuit').textContent = data ? 'Start a new run' : 'Start Circuit';
-  if (data) $('circuitSaveNote').textContent = `${billedName(data)} · Month ${data.monthN} of ${CIRCUIT_MONTHS}`;
+  $('circuitSaveNote').textContent = data
+    ? `${billedName(data)} · Month ${data.monthN} of ${CIRCUIT_MONTHS}`
+    : saveIssueMessage(CIRCUIT_SAVE_KEY);
   showScreen('circuitMenu');
   $(data ? 'resumeCircuit' : 'startCircuit').focus();
 }
 function newCircuit(){
-  if (loadSave(CIRCUIT_SAVE_KEY) && !confirm('Replace your current Circuit run?')) return;
+  if (!confirmReplacement(CIRCUIT_SAVE_KEY, 'Replace your current Circuit run?')) return;
   startingCircuit = true;
   toName();
 }
@@ -4248,7 +4251,7 @@ function start(){
     $('nameIn').focus();
     return;
   }
-  clearSave(startingCircuit ? CIRCUIT_SAVE_KEY : SAVE_KEY); s = freshState();
+  s = freshState();
   s.name = name;
   if (startingCircuit) s.ringName = $('ringNameIn').value.trim();
   if (startingCircuit) {
@@ -9948,7 +9951,7 @@ function toggleMute(){
 /* ---------- Local save (versioned; anything odd falls back to a new game) ---------- */
 const SAVE_KEY = 'indieheat.save', CIRCUIT_SAVE_KEY = 'indieheat.circuit.save', SAVE_V = 3;
 const LEGACY_MAIN_SAVE_KEY = 'indieheat.save.main-v4';
-let saveProblem = false;
+const saveIssues = new Map();
 let saveWriteFailed = false;
 let legacyMainSave = false;
 function saveKey(state = s){ return state.circuit ? CIRCUIT_SAVE_KEY : SAVE_KEY; }
@@ -10301,8 +10304,9 @@ function parseSave(raw) {
 }
 function loadSave(key = SAVE_KEY){
   let raw = null;
-  try { raw = readCareer(key); } catch (e) { if (key === SAVE_KEY) saveProblem = true; return null; }
-  if (!raw) return null;
+  saveIssues.delete(key);
+  try { raw = readCareer(key); } catch (e) { saveIssues.set(key, 'unavailable'); return null; }
+  if (raw === null) return null;
   if (key === SAVE_KEY) {
     let version;
     try { version = JSON.parse(raw)?.v; } catch (e) {}
@@ -10320,7 +10324,22 @@ function loadSave(key = SAVE_KEY){
       try { storeCareer(key, JSON.stringify({v:SAVE_V, at:Date.now(), s:state})); } catch (e) {}
     }
     return state;
-  } catch (e) { if (!window.indieHeatDesktop?.readCareerFile) clearSave(key); if (key === SAVE_KEY) saveProblem = true; return null; }
+  } catch (e) { saveIssues.set(key, 'incompatible'); return null; }
+}
+function saveIssueMessage(key) {
+  if (saveIssues.get(key) === 'unavailable') return 'The save couldn’t be opened. Check the save folder and try again.';
+  return 'The save couldn’t be read. Download a recovery copy from Save files on the main menu before replacing it.';
+}
+function confirmReplacement(key, validPrompt, status) {
+  const existing = loadSave(key), issue = saveIssues.get(key);
+  if (issue === 'unavailable') {
+    const note = status || $(key === SAVE_KEY ? 'saveNote' : 'circuitSaveNote');
+    note.hidden = false;
+    note.textContent = 'The current save couldn’t be opened. Check the save folder and try again before replacing it.';
+    return false;
+  }
+  if (issue === 'incompatible') return confirm('The existing save could not be read. Replace it anyway? Choose Cancel to download a recovery copy from Save files.');
+  return !existing || confirm(validPrompt);
 }
 function continueGame(key = SAVE_KEY){
   const circuit = key === CIRCUIT_SAVE_KEY;
@@ -10340,7 +10359,7 @@ function initTitle(){
   $('startBtn').classList.toggle('ghostbtn', !!d);
   if (d) { const st = Math.max(0, d.stageSeen); note.hidden = false; note.textContent = `Saved: ${d.name} · Chapter ${st + 1} · ${STAGES[st].name}. Continue picks this up. New Game replaces it.`; }
   else if (legacyMainSave) { note.hidden = false; note.textContent = 'A career from the older game was kept on this device. This version needs a new career.'; }
-  else if (saveProblem) { note.hidden = false; note.textContent = 'The career save couldn’t be read. Check Save files before starting a new career.'; }
+  else if (saveIssues.has(SAVE_KEY)) { note.hidden = false; note.textContent = saveIssueMessage(SAVE_KEY); }
   else note.hidden = true;
 }
 function recapStage(state) {
@@ -10788,18 +10807,25 @@ function downloadSave(status, key = SAVE_KEY, current = false) {
   let url;
   try {
     const raw = current ? careerSnapshot() : readCareer(key);
-    if (!raw) {
+    if (raw === null) {
       status.textContent = 'There’s no career to download yet.';
       return;
     }
-    url = URL.createObjectURL(new Blob([JSON.stringify(parseSave(raw))], { type:'application/json' }));
+    let output = raw, recovery = false;
+    try {
+      const data = parseSave(raw);
+      if (saveKey(data.s) !== key) throw new Error('wrong save mode');
+      output = JSON.stringify(data);
+    } catch (e) { recovery = true; }
+    url = URL.createObjectURL(new Blob([output], { type:'application/json' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = key === CIRCUIT_SAVE_KEY ? 'IndieHeat.Circuit.save.json' : 'IndieHeat.save.json';
+    const base = key === CIRCUIT_SAVE_KEY ? 'IndieHeat.Circuit' : 'IndieHeat';
+    link.download = base + (recovery ? '.recovery.json' : '.save.json');
     document.body.append(link);
     link.click();
     link.remove();
-    status.textContent = 'Save file ready to download.';
+    status.textContent = recovery ? 'Original save copied for recovery. This version can’t load it as-is.' : 'Save file ready to download.';
   } catch {
     status.textContent = 'The career save couldn’t be read.';
   } finally {
@@ -10816,8 +10842,11 @@ function resetImport() {
 }
 $('saveFilesBtn').onclick = async () => {
   resetImport();
-  $('exportCareer').disabled = $('contBtn').hidden;
-  $('exportCircuit').disabled = !loadSave(CIRCUIT_SAVE_KEY);
+  for (const [key, button, name] of [[SAVE_KEY,'exportCareer','Story'], [CIRCUIT_SAVE_KEY,'exportCircuit','Circuit']]) {
+    const playable = loadSave(key), recovery = saveIssues.get(key) === 'incompatible';
+    $(button).disabled = !playable && !recovery;
+    $(button).textContent = recovery ? `Download ${name} recovery copy` : `Download ${name} save`;
+  }
   filesDialog.showModal();
   const folder = await window.indieHeatDesktop?.getSaveFolder?.();
   const btn = $('openSaveFolder'), place = $('saveFolderPath');
@@ -10856,13 +10885,13 @@ fileInput.addEventListener('change', async () => {
 importButton.onclick = () => {
   if (!selectedSave || !filesDialog.open) return;
   const key = saveKey(selectedSave.s);
+  if (!confirmReplacement(key, 'Replace the current save for this mode with the imported file?', fileStatus)) return;
   try {
     storeCareer(key, JSON.stringify(selectedSave));
   } catch {
     fileStatus.textContent = 'The save couldn’t be stored. The current career is still available.';
     return;
   }
-  saveProblem = false;
   filesDialog.close();
   initTitle();
   $(key === CIRCUIT_SAVE_KEY ? 'circuitBtn' : 'contBtn').focus();
