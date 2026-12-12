@@ -62,10 +62,10 @@ const STORY_EXCHANGES = {
       'copy-johnny':{ label:'Give him a taste of his own shortcut', heat:2, trust:-1, wind:-1, motion:'strike', text:'Robby catches what you’re trying and grins. The crowd sees both of you pull at the ropes. It gets loud, but they don’t know who to get behind.' },
       'clean-johnny':{ label:'Get clear and work the comeback clean', heat:1, trust:1, motion:'strike', text:'You get a shoulder up and pull the comeback into the middle. Robby gives you the exchange. The kids in the row he used to play to are chanting for you.' }
     }},
-  ash: { phase:1, cue:'Ash calls another finisher before anybody has taken a hold. People are still settling after the entrance. He’s looking around to see who’s booing him.',
+  ash: { phase:1, cue:'Cleric Declan calls another finisher before anybody has taken a hold. People are still settling after the entrance. He’s looking around to see who’s booing him.',
     moves:{
-      'slow-ash':{ label:'Go back to a hold and let the crowd catch up', heat:2, trust:1, text:'You sit in the hold long enough for everyone to see who’s trying to get out. The first real boo of the match comes when Ash grabs the rope.' },
-      'give-ash-finisher':{ label:'Give him another big move', heat:-1, trust:1, wind:-2, wear:2, text:'The move lands. Somebody claps once. You’re still getting your breath when Ash asks which finisher is next.' },
+      'slow-ash':{ label:'Go back to a hold and let the crowd catch up', heat:2, trust:1, text:'You sit in the hold long enough for everyone to see who’s trying to get out. The first real boo of the match comes when Declan grabs the rope.' },
+      'give-ash-finisher':{ label:'Give him another big move', heat:-1, trust:1, wind:-2, wear:2, text:'The move lands. Somebody claps once. You’re still getting your breath when Declan asks which finisher is next.' },
       'show-ash-boos':{ label:'Give the front row time to boo him', heat:2, trust:-1, text:'You leave space for the boos. He asks them what their problem is. For a moment you’ve actually got a heel.' }
     }},
   veteran: { phase:2, cue:'The veteran wants to cut you off again. The front row starts clapping for you to get up. You’ve got time for one call before he reaches you.',
@@ -309,6 +309,9 @@ function comebackCrowd(b) {
   return b.heat >= 4 ? 'ready' : b.heat >= 2 ? 'building' : 'quiet';
 }
 
+function practiceSite(b) {
+  return b.drill ? (b.interruptions === 'shed' ? 'shed' : 'yard') : null;
+}
 function boutCue(b) {
   if (b.tag) return tagCue(b);
   if (b.format === 'rumble') {
@@ -327,6 +330,12 @@ function boutCue(b) {
   }
   if (b.interruptions === 'public' && b.phase === 1) {
     return 'A bloke with a plastic cup pushes past the barrier and gets one leg onto the apron. The event steward is still making their way through the crowd. Marlowe’s camera is pointed straight at you.';
+  }
+  if (practiceSite(b) === 'yard') {
+    if (b.phase === 0) return 'Crimson Star stands with the trainees by the apron. Your partner puts his hands up. Show them who they’d want to get behind in a real match.';
+    if (b.phase === 1) return 'Your partner takes over. Crimson Star stays quiet. Give the trainees a chance to see what you’re trying to get out of.';
+    if (b.phase === 2) return 'The trainees can see you getting one foot under you. Listen for your partner’s cue before you take over.';
+    if (b.phase === 3) return 'Your partner starts to set his feet for the pin you agreed to give him. Crimson Star watches to see whether you can get there together.';
   }
   if (b.phase === 0 && b.production === 'local') return 'The room knows him from his Saturday job. His corner is already heckling you. You can give them somebody to boo.';
   if (b.phase === 0 && b.format === 'sprint' && b.production === 'camera') return 'The camera is on the lit corner and the ref wants you home after the next two exchanges. The operator points at the mark he wants you to hit.';
@@ -367,7 +376,6 @@ function boutCue(b) {
     return 'You’re still close to the ropes. Move to the centre to give the ref room for the booked finish.';
   }
   if (b.format === 'timed') return 'The timekeeper reaches for the hammer. The ref holds up an open hand. You’ve both got seconds before the bell.';
-  if (b.drill) return 'Crimson Star slaps the apron. “Bring it home.” Your partner starts to set his feet for the pin you agreed to give him.';
   if (!b.trust) return 'The ref says “go home.” Your opponent won’t meet your eye. His grip tightens.';
   return b.finish === 'win'
     ? 'The ref says “go home.” Your opponent gives you the nod for the cover.'
@@ -933,6 +941,13 @@ function wrestleBeat(b, move) {
     if (move === 'frame' || move === 'frame-open') b.position = 'ropes';
     else if (move === 'rush' || (b.phase === 1 && motion === 'bump')) b.position = 'corner';
     else if (['lock','trained','flash','ropes','cutoff'].includes(move) || motion === 'slam') b.position = 'centre';
+  }
+  if (practiceSite(b) === 'yard') {
+    text = text.replace(/\bthe crowd\b/gi, phrase => phrase[0] === 'T' ? 'The group watching' : 'the group watching')
+      .replace(/\bthe front row\b/gi, phrase => phrase[0] === 'T' ? 'The group at the apron' : 'the group at the apron')
+      .replace('a kid on the rail calls', 'a trainee at the apron calls')
+      .replace('while he argues with the group at the apron', 'while he gives the group at the apron something to watch')
+      .replace('the way you called it backstage', 'the way you called it at the apron');
   }
   b.last = { text, motion, result, heatBefore, windBefore, trustBefore, move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;

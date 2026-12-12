@@ -73,3 +73,10 @@ Rules that follow from that:
 - Check a narration line, a two-person conversation, a choice screen, the booking board, a weeknight, a match and the chapter card.
 - Ask: can I see the painting? Are both faces clear and the same size? Is any box bigger than what's in it? Does anything overlap the art's subject? Is every moment shown whole in its own panel? Does every box look like part of the same comic?
 - On a phone (620px and under) the face sits beside the stats and the story column scrolls inside itself if it has to. Nothing may draw over the stats.
+
+### Story continuity checks
+
+- A practice match uses its training site, not the public-show crowd: Crimson Star and the trainees at the backyard apron, or Redgum's trainees and shed-specific interruptions. The ring setup, announcer copy, reactions and payoff should agree.
+- Follow the player's actual route, not a default playthrough. Check whether they paid for coaching, wrestled a show, went to the expo, worked with Robby in singles, helped Connor take the title, or already ran the charity card. Press photos and kitchen duty do not mean the player wrestled that night.
+- Use explicit scene context when a beat moves from the ring or venue to a car park, garage or day job. On resume, the result should render at the same location.
+- Keep authored scene and step order stable for old saves. When you change a callback, check both the route that earned it and the routes that skipped it. `tools/check_story_continuity.cjs` exercises these cases through the game screens.
