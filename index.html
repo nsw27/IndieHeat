@@ -759,10 +759,15 @@
     filter: drop-shadow(0 8px 0 #140c08); }
   .pin-count[hidden] { display: none; }
   .pin-count span { grid-area: 1 / 1; opacity: 0; }
+  .pin-count[data-beat] span { animation: none; }
+  .pin-count[data-beat="1"] span:nth-child(1),
+  .pin-count[data-beat="2"] span:nth-child(2),
+  .pin-count[data-beat="3"] span:nth-child(3) { opacity: 1; animation: pin-beat-in .20s ease-out both; }
+  @keyframes pin-beat-in { from { transform: scale(1.22); } to { transform: scale(1); } }
   .pin-count[data-total="2"] span:last-child { display: none; }
-  .ring-frame[data-counting="true"] .pin-count span { animation: count-pop .62s ease-out both; }
-  .ring-frame[data-counting="true"] .pin-count span:nth-child(2) { animation-delay: .62s; }
-  .ring-frame[data-counting="true"] .pin-count span:nth-child(3) { animation-delay: 1.24s; }
+  .ring-frame[data-counting="true"] .pin-count:not([data-beat]) span { animation: count-pop .62s ease-out both; }
+  .ring-frame[data-counting="true"] .pin-count:not([data-beat]) span:nth-child(2) { animation-delay: .62s; }
+  .ring-frame[data-counting="true"] .pin-count:not([data-beat]) span:nth-child(3) { animation-delay: 1.24s; }
   @keyframes count-pop { 0% { opacity: 0; transform: scale(1.35); } 18% { opacity: 1; transform: scale(1); } 72% { opacity: 1; } 100% { opacity: 0; transform: scale(.94); } }
   .bout-art {
     --mat: #74666d; --apron: #713e46; --rope: #d5a297; --wash: #573447; --audience: #c79372; --lamp: #ffcb9a;
@@ -829,8 +834,25 @@
   #boutResultPose { display:none; }
   .bout-art[data-result-pose] #boutResultPose { display:inline; }
   .bout-art[data-result-pose] :is(#boutBushido, #boutYou, .bushido-shadow) { display:none; }
-  .bout-art[data-result-pose$="win"] :is(#paintedOpponent, .arena-visitor, .painted-contact),
-  .bout-art[data-result-pose="training-win"] #trainTrainee { display:none; }
+  .bout-art[data-result-pose$="win"]:not([data-pin-victory]) :is(#paintedOpponent, .arena-visitor, .painted-contact),
+  .bout-art[data-result-pose="training-win"]:not([data-pin-victory]) #trainTrainee { display:none; }
+  /* Resolve the cover with the count graphic, not a rotated standing sprite. */
+  .bout-art[data-pin-victory] :is(#paintedOpponent, .arena-visitor .bout-opp, #trainTrainee) {
+    transform: none; animation: none;
+  }
+  .bout-art[data-pin-victory="count"] :is(#paintedOpponent, .arena-visitor .bout-opp, #trainTrainee) {
+    filter: grayscale(.8) brightness(.79);
+  }
+  .bout-art[data-pin-victory="dissolve"] :is(#paintedOpponent, .arena-visitor, #trainTrainee, .painted-contact, .ring-feet-hidden) {
+    animation: pin-dissolve .60s ease-out both;
+  }
+  .bout-art[data-pin-victory="held"] :is(#paintedOpponent, .arena-visitor, #trainTrainee, .painted-contact, .ring-feet-hidden) {
+    visibility: hidden;
+  }
+  @keyframes pin-dissolve {
+    from { opacity: .82; filter: grayscale(1) brightness(1.08); }
+    to { opacity: 0; filter: grayscale(1) brightness(.72); }
+  }
 
   .ring-incident { display: none; }
   .bout-art[data-interruption="dog"] .ring-dog,
@@ -925,13 +947,13 @@
   .bout-art[data-motion="slam"] .arena-ropes,
   .bout-art[data-motion="bump"] .arena-ropes { animation: rope-recoil .57s ease-out; }
   .bout-art[data-motion="pin-loss"], .bout-art[data-motion="near-you"] { --cover-direction: -1; }
-  .bout-art[data-motion="pin-win"] .bout-opp, .bout-art[data-motion="pin-loss"] .bout-player {
+  .bout-art[data-motion="pin-loss"] .bout-player {
     transform: translate(calc(-18px * var(--cover-direction, 1)), -8px) rotate(calc(-84deg * var(--cover-direction, 1)));
   }
-  .bout-art[data-motion="pin-win"] .bout-player, .bout-art[data-motion="pin-loss"] .bout-opp {
+  .bout-art[data-motion="pin-loss"] .bout-opp {
     transform: translate(calc(80px * var(--cover-direction, 1)), -9px) rotate(calc(34deg * var(--cover-direction, 1))) scale(.8, .55);
   }
-  .ring-frame[data-counting="true"] .bout-art[data-motion^="pin-"] .bout-fighter {
+  .ring-frame[data-counting="true"] .bout-art[data-motion="pin-loss"] .bout-fighter {
     animation: into-cover .18s ease-out;
   }
   @keyframes into-cover { from { transform: none; } }
@@ -1164,9 +1186,8 @@
   .bout-art[data-canvas-shot][data-position="ropes"] #boutBushido { translate: -15px -2px; }
   .bout-art[data-canvas-shot] #oppGlow { animation: none; }
   .bout-art[data-canvas-shot] #paintedOpponent { transform-origin: 328px 121px; }
-  .bout-art[data-painted-feet="planted"][data-motion="pin-win"] #paintedOpponent { transform: translate(-27px,-5px) rotate(-83deg); }
   .bout-art[data-painted-feet="planted"][data-motion="pin-loss"] #paintedOpponent { transform: translate(-40px,0) rotate(-26deg) scale(.82,.70); }
-  .bout-art[data-canvas-shot][data-result-pose] #paintedOpponent { transform:none; animation:none; }
+  .bout-art[data-canvas-shot][data-result-pose]:not([data-pin-victory]) #paintedOpponent { transform:none; animation:none; }
   .bout-art[data-canvas-shot]:not([data-motion]) #paintedOpponent { animation: painted-breathe 3.4s ease-in-out infinite; }
   .ring-frame[data-hit="true"] .bout-art[data-canvas-shot][data-motion="lock"] #paintedOpponent { animation: painted-lock .59s ease both; }
   .ring-frame[data-hit="true"] .bout-art[data-canvas-shot][data-motion="bump"] #paintedOpponent { animation: painted-lock .47s ease-out both; }
@@ -4629,7 +4650,7 @@ function portraitPath(who, mood, look, handprint, billed) {
   if (who === 'you') {
     const set = PLAYER_ART[look];
     const last = s.q && s.q[s.qi];
-    const won = last && last.t === 'bout' && last.result && last.result.won && !last.result.draw;
+    const won = last && last.t === 'bout' && last.result && last.result.won && !last.result.draw && $('boutArt').dataset.pinVictory !== 'count';
     const lost = last && last.t === 'bout' && last.result && !last.result.won && !last.result.draw;
     const walking = look === 'training' && curBg === 'trainingYard' && mood === 'd' && set.stride;
     const comic = look === 'wrestler' && mood === 'a' && s.q?.[s.qi]?.t === 'bout' && set.comic;
@@ -4694,7 +4715,7 @@ function setLeft(mood, handprint){
   const wrestling = current?.t === 'bout' && !current.b.drill;
   const recap = current?.t === 'res' && current.matchCard;
   const mask = wrestling && current.b.mask || recap?.masked;
-  const role = mask ? 'The hood' : recap ? 'After the bell' : wrestling ? 'Wrestling tonight' :
+  const role = recap ? 'After the bell' : mask ? 'The hood' : wrestling ? 'Wrestling tonight' :
     ({job:'On the clock',gym:'Strength and conditioning',ring:'Learning the match'}[$('vn').dataset.activity] || youRole());
   const label = mask ? maskLabel() : wrestling || recap || current?.b?.tutorial || current?.t === 'ringside-promo' ? billedName() : s.name;
   $('pcard').classList.toggle('masked', mask);
@@ -6600,7 +6621,7 @@ function renderQRes(it){
   }
   if (it.matchCard) {
     const {opp, tone, line, tag, masked} = it.matchCard;
-    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked});
+    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head)});
   }
   showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, accent:it.accent, onCont:nextQ });
 }
@@ -7265,6 +7286,13 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
     card.append(frame);
   }
   card.append(kicker, names, details);
+  if (recap) {
+    const verdict = document.createElement('strong');
+    verdict.className = 'recap-verdict';
+    verdict.dataset.win = String(recap.win);
+    verdict.textContent = recap.win && !tag ? billing + ' wins!' : recap.win && tag ? 'Your team wins!' : recap.title || 'Match complete';
+    card.append(verdict);
+  }
   return card;
 }
 
@@ -8232,6 +8260,7 @@ function showBoutLayout(visible) {
   $('refPlate').hidden = !visible;
   $('boutPayoff').hidden = true;
   if (!visible) {
+    stopPinVictory();
     delete document.body.dataset.momentum;
     delete document.body.dataset.stage;
     for (const id of ['crowdBar','tagStatus','prepStatus','boutBrief','practiceCoach']) $(id).hidden = true;
@@ -8475,7 +8504,7 @@ function setRingOpponent(path) {
 // appropriate down pose separately; matches under the hood never use Bushido’s kit.
 function resultPoseFor(b, result, ending, turn) {
   if (!result || result.draw || result.method || ending !== 'pin' || turn ||
-      b.tag || b.storySpot === 'recoveryHeel') return '';
+      (b.tag && (!result.won || b.tag.legal === 'johnny')) || b.storySpot === 'recoveryHeel') return '';
   if (b.mask) return b.drill ? '' : (result.won ? 'merc-win' : 'merc-loss');
   if (b.drill) return result.won ? 'training-win' : 'training-loss';
   return result.won ? 'result-win' : b.wear >= 4 && b.impactSite ? 'result-hurt' : 'result-loss';
@@ -8791,10 +8820,80 @@ function practiceChoiceNote(b, key) {
     booked:'Deliver the finish you agreed on.'
   })[key] || '';
 }
+let pinVictoryTimer = 0, pinVictoryPending = null;
+function stopPinVictory() {
+  clearTimeout(pinVictoryTimer);
+  pinVictoryPending = null;
+}
+
+function runPinVictory(it, pose) {
+  const frame = $('ringFrame'), art = $('boutArt'), count = $('pinCount'), outcome = $('boutOutcome');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const button = $('choices').querySelector('button');
+  const dialogue = $('dialogue'), exchange = $('boutExchange');
+  const winText = dialogue.textContent, winExchange = exchange.textContent;
+  const beatMs = reduced ? 340 : 510;
+  const active = () => s.q?.[s.qi] === it && $('vn').classList.contains('in-bout') && $('play').classList.contains('active');
+  const hold = () => { art.dataset.pinVictory = 'held'; };
+  const present = (replay) => {
+    art.dataset.pinVictory = replay && !reduced && !FAST ? 'dissolve' : 'held';
+    delete frame.dataset.counting;
+    count.hidden = true;
+    delete count.dataset.beat;
+    outcome.hidden = false;
+    dialogue.textContent = winText;
+    exchange.textContent = winExchange;
+    showMatchPayoff(it);
+    if (button) {
+      button.disabled = false;
+      if (replay && document.activeElement === document.body) button.focus({preventScroll:true});
+    }
+    renderResultPose(pose);
+    if (!it.b.tag || it.b.tag.legal !== 'johnny') setLeft('win');
+    updateBoutCamera();
+    if (replay) {
+      playCues(['bell', it.b.drill ? 'clap' : 'cheer']);
+      art.dataset.cheer = 'true';
+      frame.dataset.pop = 'true';
+    }
+    if (art.dataset.pinVictory === 'dissolve') pinVictoryTimer = setTimeout(() => { if (active()) hold(); }, 610);
+  };
+  if (FAST) { present(true); return; }
+  pinVictoryPending = it;
+  outcome.hidden = true;
+  frame.dataset.counting = 'true';
+  exchange.textContent = 'Referee counting';
+  dialogue.textContent = 'The referee drops to the mat and counts.';
+  $('boutPayoff').hidden = true;
+  if (button) button.disabled = true;
+  const tick = (number) => {
+    if (pinVictoryPending !== it) return;
+    if (!active()) { stopPinVictory(); present(false); return; }
+    count.dataset.beat = String(number);
+    playCues(['count']);
+    pinVictoryTimer = setTimeout(() => {
+      if (pinVictoryPending !== it) return;
+      if (number < 3) tick(number + 1);
+      else {
+        pinVictoryPending = null;
+        present(active());
+      }
+    }, beatMs);
+  };
+  tick(1);
+}
+
 function renderBout(it, animate = false) {
+  stopPinVictory();
   meetStoryPerson(null,it.opp);
   const b = it.b, last = b.last, result = last?.result;
   const turn = !!b.turnDisplayed;
+  const ending = matchEnding(b,result);
+  const pinVictory = !turn && ending === 'pin' && result.won;
+  const showVictoryCount = pinVictory && animate && !FAST;
+  const art = $('boutArt'), johnny = b.tag?.legal === 'johnny';
+  if (pinVictory) art.dataset.pinVictory = showVictoryCount ? 'count' : 'held';
+  else delete art.dataset.pinVictory;
   $('resultHeading').hidden = true;
   if (last) $('vn').dataset.payoff = 'match';
   else delete $('vn').dataset.payoff;
@@ -8813,14 +8912,13 @@ function renderBout(it, animate = false) {
     paintCard('L', 'johnny', partnerMood, 'Robby', 'Legal wrestler');
     setRingPartnerMood(partnerMood);
   }
-  else setLeft(result && !result.won && !result.draw ? 'hurt' : result?.won ? 'win' : playerHit && !b.mask ? 'a' : b.drill ? 'n' : 'd');
+  else setLeft(result && !result.won && !result.draw ? 'hurt' : result?.won && !showVictoryCount ? 'win' : playerHit && !b.mask ? 'a' : b.drill ? 'n' : 'd');
   const who = turn ? 'johnny' : opponentFace(b, it.opp);
   const opponent = turn ? CAST.johnny.name : it.opp;
   const showboatEntrance = opponent === 'Shane Danger' && b.phase === 0 && !last;
   const mood = turn ? 'a' : opponentHit ? 'hurt' : who === 'johnny' ? 'd' : showboatEntrance ? 'h' : 'a';
   if (!b.drill) setRight(who, mood, opponent, turn ? 'Former tag partner' : 'Tonight’s opponent');
   setRingOpponent(b.drill ? null : opponentArtwork(opponent, who, mood));
-  const art = $('boutArt'), johnny = b.tag?.legal === 'johnny';
   const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
   const phases = boutPhaseOrder(b);
   const current = phases.indexOf(b.phase);
@@ -8852,11 +8950,10 @@ function renderBout(it, animate = false) {
   positionLabel.textContent = RING_POSITIONS[position] || '';
   ringFrame.dataset.nearRopes = String(nearRopes(b));
   art.dataset.position = position;
-  outcome.hidden = !result;
+  outcome.hidden = !result || showVictoryCount;
   outcome.dataset.result = turn ? 'turn' : !result ? '' : result.draw ? 'draw' : result.won ? 'win' : 'loss';
-  const ending = matchEnding(b,result);
   outcome.textContent = turn ? 'Robby turns on you' : !result ? '' : ending === 'elimination' ? (result.won ? 'You win the rumble' : 'You’re eliminated') : ending === 'countout' ? 'Count-out' :
-    result.method === 'dq' ? 'Disqualification' : result.draw ? 'Draw' : result.won ? 'You win' : 'You lose';
+    result.method === 'dq' ? 'Disqualification' : result.draw ? 'Draw' : pinVictory ? 'You win by pinfall · 3 count' : result.won ? 'You win' : 'You lose';
   if (!turn && ending === 'pin') {
     if (result.changedFinish) outcome.textContent += ' · Finish changed';
     else if (result.extraSpot === 'landed') outcome.textContent += ' · Extra spot lands';
@@ -8881,8 +8978,9 @@ function renderBout(it, animate = false) {
   }));
   const kickout = last?.motion === 'near-you' || last?.motion === 'near-opp';
   const pinCount = $('pinCount');
-  pinCount.hidden = turn || (!kickout && ending !== 'pin');
+  pinCount.hidden = turn || (pinVictory ? !showVictoryCount : !kickout && ending !== 'pin');
   pinCount.dataset.total = kickout ? '2' : '3';
+  delete pinCount.dataset.beat;
   delete ringFrame.dataset.counting;
   delete ringFrame.dataset.hit;
   delete ringFrame.dataset.impact;
@@ -8996,7 +9094,8 @@ function renderBout(it, animate = false) {
   delete art.dataset.motion;
   delete art.dataset.cheer;
   void art.getBoundingClientRect();
-  if (!turn && last && (animate || result || last.holdPhase)) {
+  if (pinVictory) art.dataset.motion = 'pin-win';
+  else if (!turn && last && (animate || result || last.holdPhase)) {
     art.dataset.motion = !animate && result?.extraSpot && !result.method && !result.draw ? (result.won ? 'pin-win' : 'pin-loss') : ending === 'elimination' ? (result.won ? 'strike' : 'bump') : last.motion;
   }
   if (b.drill) setRight('trainee', traineeRingPose(art.dataset.motion) === 'scared' ? 'hurt' : 'n', opponent, 'Practice partner');
@@ -9006,16 +9105,16 @@ function renderBout(it, animate = false) {
   const downOnMat = playerCanBeDown && (last?.motion === 'near-you' || ending === 'pin' && !result.won ||
     last?.move === 'wait-crowd' || !last && b.phase === 2 && b.comebackWaited);
   const livePose = downOnMat ? (b.mask ? 'merc-loss' : b.drill ? 'training-loss' : 'result-loss') : '';
-  renderResultPose(animate ? livePose : pose || livePose);
+  renderResultPose(pinVictory ? (showVictoryCount ? '' : pose) : animate ? livePose : pose || livePose);
   renderRingReferee(b,it.venue);
   updateBoutCamera();
-  if (animate && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
+  if (animate && !pinVictory && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
     if (s.q[s.qi] === it && $('vn').classList.contains('in-bout')) {
       renderResultPose(pose);
       updateBoutCamera();
     }
   }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2140);
-  if (animate && !pinCount.hidden) ringFrame.dataset.counting = 'true';
+  if (animate && !pinVictory && !pinCount.hidden) ringFrame.dataset.counting = 'true';
   if (animate && last) {
     ringFrame.dataset.hit = 'true';
     const impact = ringImpact(b, last, turn);
@@ -9129,6 +9228,7 @@ function renderBout(it, animate = false) {
     if (payoff.childElementCount) choices.append(payoff);
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : 'Through the curtain';
     choices.append(contButton(last.result ? next : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    if (pinVictory && animate) runPinVictory(it, pose);
     return;
   }
   for (const [index, [key, label]] of boutOptions(b).entries()) {
@@ -9193,7 +9293,7 @@ function renderBout(it, animate = false) {
         ? b.heelLed && b.heelCued ? (b.heelSupport >= 3 ? ['cheer'] : ['clap']) : b.mask ? ['boo'] : b.heat >= 4 ? ['cheer'] : b.heat >= 2 ? ['clap','clap'] : []
         : [];
       const cue = ending === 'elimination' ? (result.won ? ['mat','bell','cheer'] : ['mat'])
-        : pin ? ['count', 'count', 'count', result.won || b.heelLed && b.heelCued && b.heelSupport >= 3 ? 'cheer' : 'boo']
+        : pin ? (result.won ? [] : ['count', 'count', 'count', b.heelLed && b.heelCued && b.heelSupport >= 3 ? 'cheer' : 'boo'])
         : kick ? ['count', 'count']
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
         : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
@@ -9207,7 +9307,7 @@ function renderBout(it, animate = false) {
 
 function advanceBout(it) {
   if (typing) { finishTyping(); return; }
-  if (s.q[s.qi] !== it || !it.b.last) return;
+  if (s.q[s.qi] !== it || !it.b.last || pinVictoryPending === it) return;
   const b = it.b, { result, holdPhase } = b.last;
   if (result && b.johnnyAngle && !b.turnDisplayed) {
     b.turnDisplayed = true;
