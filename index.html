@@ -4334,6 +4334,7 @@ function setBg(key){
   revealPlace();
 }
 const MOMENTS = {
+  expoCrowd: { src:'assets/moments/expo-ring-crowd.webp', room:'convention', alt:'A wrestling ring set up between vendor stalls in a packed convention hall full of cosplayers.', panel:'#24182e', edge:'#b794df', ink:'#f3e3ff', pos:'center' },
   curtainNerves: { src:'assets/moments/curtain-nerves.webp', room:'backstage', alt:'Bushido sits backstage in his match gear, hands clasped, waiting for his call.', panel:'#241718', edge:'#e1a079', ink:'#f5dec5', pos:'center' },
   redgumFrontPage: { src:'assets/moments/redgum-front-page.webp', room:'street', alt:'The Daily Chronicle front page: From Local Business Man and Dad to Wrestling Star.', panel:'#221a13', edge:'#e5bd68', ink:'#fff0c8', pos:'center' },
   redgumCanteen: { src:'assets/moments/redgum-canteen.webp', room:'kitchen', alt:'Bushido, in an apron, serves nuggets and chips to puzzled fans.', panel:'#2a1616', edge:'#e58559', ink:'#f7d4bb', pos:'center' },
@@ -4962,7 +4963,7 @@ function show(){
         match.b.wind = Math.max(1,match.b.wind-1);
         match.b.weekFatigue = 'shifts';
       }
-      s.q = expo ? [match] : [framehouseExpenses(ctx), match];
+      s.q = expo ? expoEntrance(match) : [framehouseExpenses(ctx), match];
       s.qi = 0;
       return renderQ();
     }
@@ -6234,7 +6235,7 @@ function renderQ(){
   if (s.mo && it.w != null) s.mo.wk = it.w;
   if (s.mo && it.wEnd) s.mo.wk = 4;
   const savedContext = s.qctx || {};
-  const c = it.t === 'res' && it.kind === 'match'
+  const c = it.t === 'res' && it.kind === 'match' && !it.expoRingside
     ? afterMatchContext(savedContext, it.look === 'training') : savedContext;
   const painted = it.t === 'bout' && it.venue && !it.vague && VENUE_ART[it.venue];
   if (painted) setBg(VENUE_ART[it.venue].scene);
@@ -8676,7 +8677,7 @@ function renderBout(it, animate = false) {
       }
     }
     if (payoff.childElementCount) choices.append(payoff);
-    const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : 'Through the curtain';
+    const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : 'Through the curtain';
     choices.append(contButton(last.result ? next : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     return;
   }
@@ -8808,6 +8809,17 @@ function houseFeedback(it, result) {
   return { text:kept ? positive : negative, rep:kept ? 1 : 0 };
 }
 
+function expoEntrance(match) {
+  const ctx = {...match.ctx, place:'Larkhaven · Waiting among the stalls', bg:'expoCrowd'};
+  const finish = match.b.finish==='win' ? 'He gives you the opening, you hook the leg, then the ref counts three.'
+    : 'He catches you on the turn, you stay down for three, then you get up and give him the ring.';
+  return [
+    L('narr','There’s no entrance tunnel. Crimson points to a gap between two stalls and tells you to wait there for your music. People are brushing past in costume. Somebody at a nearby table is calling prices over the PA. You can see the ring the whole time, and everyone around you can see you waiting.', 'n', {ctx}),
+    L('narr','First hold. Where to stand so the aisle can see. '+finish+' You go over it again, right down to which hand you reach with. Then someone bumps your shoulder and you lose your place. The longer the music takes, the more certain you are that you’ll hear it and forget every move.', 'n', {ctx}),
+    L('narr','Your music finally cuts through the hall. A kid who was looking at a stall turns towards you. Then there are hands reaching into the aisle and people standing up to see who’s coming through. You walk past more people on the way to this ring than you’d see at a whole show back home.', 'n', {ctx:{...ctx,place:'Larkhaven · Your music hits'}}),
+    match
+  ];
+}
 function afterMatchContext(ctx, drill) {
   return drill
     ? {...ctx, place:'After the drill', bg:ctx.bg || 'trainingHall'}
@@ -8819,7 +8831,9 @@ function finishBout(it, result) {
   if (!b.drill && !b.tag && !b.mask) s.lastSinglesOpponent = it.opp;
   if (!b.drill && b.storySpot!=='recoveryHeel' && !b.lastLocal) recordStoryVenue(it.venue,draw?'Time-limit draw':result.method==='countout'?'Count-out loss':result.method==='dq'?'Disqualification loss':won?'Won the match':'Lost the match');
   const rep = result.changedFinish && !result.method ? surprisePinRep(won) : result.rep;
-  const appeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'?1:0));
+  const expo = b.storySpot === 'expo';
+  const expoWonOver = expo && !result.changedFinish && !result.method && !result.fumbled && b.heat >= 4;
+  const appeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'?1:0)) + Number(expoWonOver);
   const wear = (b.drill || b.storySpot === 'recoveryHeel' ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0);
   if (s.circuit && !b.drill && !b.mask) {
     s.circuit.shows++;
@@ -8829,6 +8843,11 @@ function finishBout(it, result) {
   if (b.drill) text = b.trust >= 2
     ? 'Your partner gives you a tap on the shoulder. Crimson Star saw you give him space to work.'
     : 'Crimson Star takes the two of you aside to go over the timing. You run the finish again at half speed.';
+  else if (expo) text = expoWonOver
+    ? 'The bell goes, but nobody by the ring moves on. The kids call your name over the announcement for the next event. A parent asks if you’ll crouch down so both kids can get in the photo. Five minutes ago you were standing between the stalls trying not to shake. Now there’s a queue to meet you. For a minute you feel like the biggest star in the building.'
+    : result.method || result.changedFinish || result.fumbled
+      ? 'The match doesn’t end the way you wanted. There are still kids waiting near the steps. One asks if that was really you they saw walk through the stalls. He wants a photo even after the finish went wrong.'
+      : 'A lot of people move on when the bell goes. The kids at the rail don’t. One asks how you knew when to get up; another wants you in a photo before they have to find their family. It was still the biggest crowd you’d wrestled in front of. You won’t forget what it felt like when they turned to watch.';
   else if (result.changedFinish) text = 'The bell goes. The argument makes it through the curtain before you do.';
   else if (appeal >= 2) text = 'You can still hear the front row from behind the curtain. Someone on the next match leans out to see what happened.';
   else text = 'The ring announcer is already calling the next match by the time you get off the apron.';
@@ -8852,7 +8871,7 @@ function finishBout(it, result) {
     if (s.f.paidBookingPhoto && !s.f.missedKestrelShift) text += ' The bloke who printed the flyer asks if you can send him the same shot for another card.';
     if (s.f.missedKestrelShift) text += ' You missed the first date, but you’ve got the footage now. The next booker can watch the match instead of asking why your name came off the flyer.';
   }
-  if (b.storySpot === 'expo') s.f.expoHeldCrowd = b.heat >= 4;
+  if (expo) s.f.expoHeldCrowd = expoWonOver;
   if (b.storySpot === 'veteran') {
     s.f.veteranRoom = !!b.delivered && !result.changedFinish;
     text += b.delivered && !result.changedFinish ? '\n\nTex admits they wanted to see you get back up. He offers a hand before he leaves.' :
@@ -8943,9 +8962,10 @@ function finishBout(it, result) {
     repairWorked ? 'You earned back his trust' : result.extraSpot === 'landed' ? 'Extra spot landed · Booked result kept' : draw ? 'Kept the agreed draw' : won ? 'Won as agreed' : 'Lost as agreed · the promoter can count on you';
   const recap = R({ kind:'match', impact, speaker:b.drill ? 'Training' : 'After the bell',
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
+    ...(expo ? {expoRingside:true} : {}),
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
       line:finishLine},
-    e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx:afterMatchContext(ctx,b.drill),
+    e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.storySpot === 'recoveryHeel') {
     recap.txt += '\n\nYou head home with enough in your legs to get out of the car. The first show back is done. You don’t have to make the next one bigger.';
@@ -8962,8 +8982,15 @@ function finishBout(it, result) {
     else if (!b.rookie && rep >= 3 && b.trust >= 3) s.peers[it.opp] = 'trusted';
   }
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
-  const backstage = afterMatchContext(ctx,false);
+  const backstage = expo ? {...ctx,place:'Larkhaven · Crew table after the match',bg:'convention'} : afterMatchContext(ctx,false);
   const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, ending, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny }, it.vague, backstage);
+  if (expo) {
+    while (beats[0]?.ctx?.place === 'Ringside · After the bell') beats.shift();
+    beats.unshift(L('narr',expoWonOver
+      ? 'Crimson finds you behind a stall. “Remember their faces, not the size of the room.” While you’re untying your boots, you can still hear kids trying to copy the count.'
+      : 'Crimson finds you behind a stall. “The people who stayed chose to stay. Remember what they could see from the aisle.” He points towards the crew table where he’s sorting the envelopes.',
+      'n',{ctx:backstage}));
+  }
   if (it.venue === 'bcw' && b.headbands && !b.mask && !b.tag && !result.method) {
     const afterRing = beats.findIndex(beat => beat.ctx?.place !== 'Ringside · After the bell');
     beats.splice(afterRing < 0 ? beats.length : afterRing, 0,
