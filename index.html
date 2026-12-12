@@ -2121,7 +2121,7 @@
         <div class="endstats" id="endStats"></div>
         <div class="log"><h4>How you got here</h4><ol id="endLog"></ol></div>
         </div>
-        <div class="end-action"><button id="againBtn" onclick="location.reload()">Play Again</button></div>
+        <div class="end-action"><p class="savenote" id="endingSaveNote" role="status" hidden></p><button id="againBtn" onclick="location.reload()">Main menu</button></div>
       </div>
     </div>
   </div>
@@ -4214,8 +4214,9 @@ function openCircuitMenu(){
   $('resumeCircuit').hidden = !data;
   $('circuitSaveNote').hidden = !data && !saveIssues.has(CIRCUIT_SAVE_KEY);
   $('startCircuit').textContent = data ? 'Start a new run' : 'Start Circuit';
+  $('resumeCircuit').textContent = data?.completed ? 'View run result' : 'Resume Circuit';
   $('circuitSaveNote').textContent = data
-    ? `${billedName(data)} · Month ${data.monthN} of ${CIRCUIT_MONTHS}`
+    ? `${billedName(data)} · ${data.completed ? 'Run complete' : 'Month '+data.monthN+' of '+CIRCUIT_MONTHS}`
     : saveIssueMessage(CIRCUIT_SAVE_KEY);
   showScreen('circuitMenu');
   $(data ? 'resumeCircuit' : 'startCircuit').focus();
@@ -4824,7 +4825,7 @@ function show(){
   showBoutLayout(false);
   setDesk();
   $('vn').classList.toggle('booking-board', s.mode === 'board');
-  if (!s.circuit && s.f.injuryExit === true) return ending();
+  if (s.completed || !s.circuit && s.f.injuryExit === true) return ending();
   if (s.mode === 'board') return renderBoard();
   if (s.res) return renderStoryResult();          // a story result screen was open (e.g. after a refresh)
   if (s.q && s.qi < s.q.length) return renderQ();
@@ -5298,7 +5299,19 @@ function after(){ if (typing) { finishTyping(); return; } if (busy) return; busy
 
 /* ---------- Ending ---------- */
 function ending(){
-  stopTyping(); clearSave(); renderCal();
+  stopTyping();
+  // Keep the final record available on the title screen. Store an in-range
+  // story cursor so later save versions can still read the completed run.
+  if (s.scene >= story.length) {
+    s.scene = story.length - 1;
+    s.step = story[s.scene].steps.length;
+  }
+  s.completed = true;
+  const saved = save();
+  const note = $('endingSaveNote');
+  note.hidden = saved;
+  note.textContent = saved ? '' : 'The final result couldn’t be saved. Your earlier save hasn’t been erased.';
+  renderCal();
   const en = s.circuit ? circuitEnding() : endingFor(s);
   hideRight();
   setBg(en.title === 'Your Own Show' ? 'venue' : 'street');
@@ -10098,10 +10111,10 @@ function validBout(it) {
           && (b.last.result.extraSpot == null || ['landed','missed'].includes(b.last.result.extraSpot)))));
 }
 function validState(x){
-  if (!x || typeof x !== 'object' || typeof x.name !== 'string') return false;
+  if (!x || typeof x !== 'object' || typeof x.name !== 'string' || (x.completed !== undefined && typeof x.completed !== 'boolean')) return false;
   if (x.circuit !== undefined) {
     const run = x.circuit;
-    if (!run || !Number.isInteger(x.monthN) || x.monthN < 1 || x.monthN > CIRCUIT_MONTHS || !x.mode
+    if (!run || !Number.isInteger(x.monthN) || x.monthN < 1 || x.monthN > CIRCUIT_MONTHS || (!x.mode && !x.completed)
       || !Number.isInteger(run.shows) || run.shows < 0 || run.shows > CIRCUIT_MONTHS * SLOTS
       || run.standbyOffered != null && typeof run.standbyOffered !== 'boolean'
       || run.traineeHelped != null && !Object.hasOwn(CIRCUIT_TRAINEES, run.traineeHelped)
@@ -10376,10 +10389,11 @@ function continueGame(key = SAVE_KEY){
 function initTitle(){
   const d = loadSave(), note = $('saveNote');
   $('contBtn').hidden = !d;
+  $('contBtn').textContent = d?.completed ? 'View career result' : 'Continue';
   $('savedRecapBtn').hidden = !d;
   $('startBtn').textContent = d ? 'New Game' : 'Start Career';
   $('startBtn').classList.toggle('ghostbtn', !!d);
-  if (d) { const st = Math.max(0, d.stageSeen); note.hidden = false; note.textContent = `Saved: ${d.name} · Chapter ${st + 1} · ${STAGES[st].name}. Continue picks this up. New Game replaces it.`; }
+  if (d) { const st = Math.max(0, d.stageSeen); note.hidden = false; note.textContent = d.completed ? `${d.name} · Career complete. View the result or start a new career.` : `Saved: ${d.name} · Chapter ${st + 1} · ${STAGES[st].name}. Continue picks this up. New Game replaces it.`; }
   else if (legacyMainSave) { note.hidden = false; note.textContent = 'A career from the older game was kept on this device. This version needs a new career.'; }
   else if (saveIssues.has(SAVE_KEY)) { note.hidden = false; note.textContent = saveIssueMessage(SAVE_KEY); }
   else note.hidden = true;
