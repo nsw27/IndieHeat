@@ -889,7 +889,31 @@ function wrestleBeat(b, move) {
           : 'You hit the opening sequence clean and get through it with your breath intact.')
         : 'You recognise the hold from training. The escape gets you to your feet without having to lift anybody.';
     }
-  } else if (b.tag) ({text, motion, result} = workTag(b, move));
+  } else if (b.tag) {
+    if (move==='pair-fresh-finish' || move==='pair-recall-finish') {
+      b.tagFinishReset=true;
+      holdPhase=true;
+      b.heat--;
+      if (move==='pair-fresh-finish') {
+        b.tag.legal=b.tag.legal==='you'?'johnny':'you';
+        b.tag.lane=false;
+        b.tag.sync=Math.max(1,b.tag.sync);
+        motion='tag';
+        text='You let the ref see the hand slap. The fresh wrestler gets in. The other team backs up for one hold so everyone hears the call. Same winner, new legal wrestler.';
+      } else {
+        b.tag.sync=1;
+        motion='reset';
+        text='You come back to a hold everybody knows. Robby repeats the call from the apron. The other team nods. You can go to the agreed finish now.';
+      }
+    } else if (move==='pair-simple') {
+      const won=b.finish==='win';
+      motion=won?'pin-win':'pin-loss';
+      text=won
+        ? 'You call for a simple cover instead of the sequence. The legal wrestler gets three without asking tired legs for another run.'
+        : 'Robby passes the call. The other team takes a simple cover on the legal wrestler. The ref counts three for the team that was meant to win.';
+      result={won,rep:1};
+    } else ({text, motion, result} = workTag(b, move));
+  }
   else if (b.phase === 0) {
     if (move === 'lock') {
       b.heat++; b.trust++;
@@ -1146,6 +1170,13 @@ function tagCue(b) {
     (b.finish === 'win' ? ' The ref gives the signal for your team to go over.' : ' The ref gives the signal for your team to take the fall.');
 }
 
+function tagFinishRecovery(b) {
+  if (!b.sixBeat || b.phase!==3 || !b.tag || b.tagFinishReset || bookedFinishReady(b)) return '';
+  const t=b.tag, own=t.legal==='you', legal=own?b.wind:t.wind, partner=own?t.wind:b.wind;
+  if (legal<2 && t.lane && partner>=2) return 'pair-fresh-finish';
+  if (legal>=2 && !t.sync) return 'pair-recall-finish';
+  return '';
+}
 function tagOptions(b) {
   const you = b.tag.legal === 'you';
   if (b.phase === 0) return [
@@ -1168,6 +1199,9 @@ function tagOptions(b) {
   ];
   return [
     ['pair-finish', 'Work the booked finish with the legal wrestler'],
+    ...(tagFinishRecovery(b)==='pair-fresh-finish' ? [['pair-fresh-finish','Tag the fresh wrestler in for the finish']] : []),
+    ...(tagFinishRecovery(b)==='pair-recall-finish' ? [['pair-recall-finish','Get back to a hold and call the finish again']] : []),
+    ...(b.sixBeat && b.tag.sync>0 && !bookedFinishReady(b) ? [['pair-simple','Call for a simple cover instead']] : []),
     ['extra-finish', 'Add a double-team before the booked pin'],
     ['refuse-finish', 'Walk out and take a team count-out'],
     ...(!you && b.heat >= 4 && surprisePinChance(b) ? [['pair-blind', 'Blind-tag yourself into the finish']] : [])
@@ -1189,6 +1223,9 @@ function tagChoiceRead(b, move) {
     case 'pair-use-shortcut': return t.lane ? 'Ref will see the shortcut' : 'Ref isn’t looking · Risks Teamwork';
     case 'pair-stop-shortcut': return t.lane ? 'Clean tag · Builds Teamwork' : 'Clean tag once the ref turns · Costs 1 stamina';
     case 'pair-stay': return 'No tag · Legal wrestler gets a breath';
+    case 'pair-fresh-finish': return 'Ref can see the tag · Keep the booked winner · Crowd cools a little';
+    case 'pair-recall-finish': return 'Get back in sync · Keep the booked winner · Crowd cools a little';
+    case 'pair-simple': return 'Keep the booked winner · No extra wear · Less Rep than the full sequence';
     default: return '';
   }
 }

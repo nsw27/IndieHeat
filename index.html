@@ -7412,6 +7412,9 @@ function ringsideCall(b) {
   const incident = MATCH_CALLS[b.interruptions || b.storySpot]?.[b.phase];
   if (incident) return incident;
   if (b.tag) {
+    if (b.sixBeat && b.phase===3 && !bookedFinishReady(b)) return b.tag.sync===0
+      ? 'You’re out of sync. Check whether you can call the finish again.'
+      : (b.tag.legal==='you'?'You’re':'Robby’s')+' legal but running on empty.';
     if (b.phase === 0) return b.entranceRibDance ? 'They’re still clapping. You can send Robby in on the beat.' : 'Choose who starts in the ring.';
     if (b.phase === 1) return (b.tag.legal === 'you' ? 'You’re' : 'Robby’s') + ' stuck in their corner.';
     if (b.phase === 2) return b.tag.lane ? 'Robby wants to bend the rules. The ref can see your corner.' : 'Robby sees a shortcut while the ref is looking away.';
@@ -7454,7 +7457,7 @@ const MATCH_REACTIONS = {
 };
 const MATCH_MOVE_TONES = {
   push:['turn-counter','rush','cutoff','slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher'],
-  team:['turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish'],
+  team:['turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish'],
   safe:['audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash']
 };
 
@@ -8327,6 +8330,7 @@ function finishBout(it, result) {
   const finishLine = ending === 'elimination' ? (won ? 'Last wrestler left in the ring · Booked elimination changed' : 'Over the top rope · Booked elimination kept') :
     ending === 'countout' ? 'You walked out on the booked finish' : result.method === 'dq' ? 'The referee ended the match' :
     result.changedFinish ? 'Finish changed in the ring' : result.fumbled ? 'The planned finish broke down' :
+    b.last?.move==='pair-simple' ? 'Simpler cover · Booked result kept' : b.tagFinishReset && !result.changedFinish && !result.fumbled && !result.extraSpot ? 'Finish reset · Booked result kept' :
     repairWorked ? 'You earned back his trust' : result.extraSpot === 'landed' ? 'Extra spot landed · Booked result kept' : 'Booked finish delivered';
   const recap = R({ kind:'match', impact, speaker:b.drill ? 'Training' : 'After the bell',
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
@@ -9080,6 +9084,7 @@ function validBout(it) {
     && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')
     && (b.entranceRibDance == null || b.entranceRibDance === true && !!b.tag && it.venue === 'widebay' && !!b.johnnyAngle)
+    && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
     && (b.heelCut == null || typeof b.heelCut === 'boolean')
     && (b.cutoffState == null || ['cut','recovered','conceded'].includes(b.cutoffState))
     && (b.comebackWaited == null || typeof b.comebackWaited === 'boolean')
@@ -9108,14 +9113,16 @@ function validBout(it) {
     && [['heat',6],['wind',6],['trust',4],['wear',12]].every(([k, max]) => Number.isInteger(b[k]) && b[k] >= 0 && b[k] <= max)
     && (b.last == null || (typeof b.last.text === 'string'
       && (b.last.holdPhase === true
-        ? b.last.result === null && !b.tag
-          && (!b.drill || b.tutorial && b.last.move === 'wait-crowd')
+        ? b.last.result === null && (b.tag
+          ? b.phase === 3 && b.tagFinishReset === true
+            && (b.last.move === 'pair-fresh-finish' && b.last.motion === 'tag' || b.last.move === 'pair-recall-finish' && b.last.motion === 'reset')
+          : (!b.drill || b.tutorial && b.last.move === 'wait-crowd')
           && (b.phase === 3 && (b.last.move === 'centre-cover' || b.last.move === 'booked' && b.last.motion === 'rope-break')
             || (b.phase === 1 || b.phase === 2) && b.audibleUsed === true && b.last.move === 'audible' && b.last.motion === 'reset'
             || b.faceCoach && b.phase === 1 && b.rookieReset === 'lost' && b.last.move === 'mentor-full-call' && b.last.motion === 'lock'
             || b.heelLed && b.phase === 2 && b.heelWaited === true && b.last.move === 'heel-listen' && b.last.motion === 'lock'
             || canReadComeback(b) && b.comebackWaited === true && b.last.move === 'wait-crowd' && b.last.motion === 'lock'
-            || heelMayCut(b) && b.cutoffState === 'cut' && ['call-comeback','give-hope','sell-through'].includes(b.last.move) && b.last.motion === 'bump')
+            || heelMayCut(b) && b.cutoffState === 'cut' && ['call-comeback','give-hope','sell-through'].includes(b.last.move) && b.last.motion === 'bump'))
         : b.phase !== 3 ? b.last.result === null : typeof b.last.result?.won === 'boolean' && Number.isInteger(b.last.result.rep)
           && (b.last.result.method == null || ['countout','dq'].includes(b.last.result.method) && !b.last.result.won && !b.last.result.draw && b.last.result.changedFinish === true)
           && (b.last.result.extraSpot == null || ['landed','missed'].includes(b.last.result.extraSpot)))));
