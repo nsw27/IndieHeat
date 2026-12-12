@@ -78,11 +78,22 @@ const url=process.env.GAME_URL||'http://127.0.0.1:8768/';
       await read();
       assert.equal(await page.locator('#loc').textContent(),'Home');
       await page.getByRole('button',{name:/Name the day/}).click();
-      await read();
+      const recordedOutcome=await read();
+      assert.ok(recordedOutcome.trim());
       await page.reload();
       await page.getByRole('button',{name:'Continue',exact:true}).click();
-      assert.match(await read(),/Clean promo/);
+      assert.equal(await read(),recordedOutcome,'Resume should preserve the result the player saw.');
       assert.equal(await page.locator('#loc').textContent(),'Home');
+
+      for(const kestrelMakeupCrew of [false,true]){
+        await seed('After the Debut',0,{kestrelMakeupCrew});
+        const intro=await read();
+        assert.match(intro,kestrelMakeupCrew?/last-minute spot/:/came with a friend/);
+        await seed('After the Debut',2,{kestrelMakeupCrew});
+        const family=await read();
+        assert.match(family,/grandfather.*hated/);
+        assert.doesNotMatch(family,/your (mum|mom|dad|mother|father|parents)\b/i);
+      }
 
       await seed('Debut at Redgum',3);
       assert.match(await read(),/I did open sessions/);
