@@ -160,3 +160,5 @@ The interstate entrance debacle pays off with the coast hall’s soundcheck. A p
 ### Story Mode: wrong entrance music
 
 Before the Ternhaven match against the visiting team, someone intentionally plays a pop cue to rib the pair. Dance with Robby for +1 Crowd Appeal and +2 opening Heat in that same tag match, or restart the entrance without a penalty. The dance changes the first exchange’s crowd cue but not the agreed finish. Audio is a short original synth motif with text description, and follows the existing mute setting.
+
+Story tag matches show a four-beat guide, legal wrestler, Robby’s stamina, Teamwork, and the referee’s sightline. Action previews reflect the current sightline and Teamwork; actual Robby stamina/Teamwork changes appear after each exchange. The entrance dance unlocks one opening only: send Robby in on the beat for +1 Heat, +1 Teamwork and a visible corner, without changing the finish.

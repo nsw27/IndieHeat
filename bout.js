@@ -689,6 +689,7 @@ function baseBoutOptions(b) {
 function wrestleBeat(b, move) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
+  const tagBefore = b.tag ? {partnerWindBefore:b.tag.wind, syncBefore:b.tag.sync} : {};
   const supportBefore = b.heelLed ? b.heelSupport : undefined;
   let text, motion = 'lock', result = null, holdPhase = false;
   const exchange = boutExchange(b)?.moves[move];
@@ -1125,7 +1126,7 @@ function wrestleBeat(b, move) {
       .replace('while he argues with the group at the apron', 'while he gives the group at the apron something to watch')
       .replace('the way you called it backstage', 'the way you called it at the apron');
   }
-  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
+  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, ...tagBefore, ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }
@@ -1148,6 +1149,7 @@ function tagCue(b) {
 function tagOptions(b) {
   const you = b.tag.legal === 'you';
   if (b.phase === 0) return [
+    ...(b.entranceRibDance ? [['pair-encore','Clap Robby in to start']] : []),
     ['pair-start', 'Start yourself and set up a quick tag'],
     ['pair-johnny', 'Let Robby start while you watch their corner'],
     ['pair-rush', 'Start fast and get the front row onside']
@@ -1172,6 +1174,24 @@ function tagOptions(b) {
   ];
 }
 
+function tagChoiceRead(b, move) {
+  const t=b.tag, own=t.legal==='you', stamina=own?b.wind:t.wind;
+  switch(move) {
+    case 'pair-encore': return 'Robby starts · +1 Crowd and Teamwork · Ref watches your corner';
+    case 'pair-start': return 'You start · Builds Teamwork · Ref watches your corner';
+    case 'pair-johnny': return 'Robby starts · Spends 1 of his stamina';
+    case 'pair-rush': return 'More Crowd · Costs your stamina and adds wear';
+    case 'pair-reach': return t.lane ? 'Ref has a clear view · Tag will count' : 'Ref is looking away · This tag won’t count';
+    case 'pair-ref': return 'Put the ref on your corner · Builds Teamwork';
+    case 'pair-wait': return 'Builds Crowd · Costs '+(own?'your':'Robby’s')+' stamina';
+    case 'pair-hot': return t.lane ? 'Visible tag · Bigger crowd reaction' : 'Draw the ref around first · Costs 1 stamina';
+    case 'pair-double': return t.sync>=3&&stamina>=2 ? 'Ready · Costs the legal wrestler 2 stamina' : t.sync<3 ? 'Risky · Needs at least 3 Teamwork' : 'Risky · Legal wrestler needs 2 stamina';
+    case 'pair-use-shortcut': return t.lane ? 'Ref will see the shortcut' : 'Ref isn’t looking · Risks Teamwork';
+    case 'pair-stop-shortcut': return t.lane ? 'Clean tag · Builds Teamwork' : 'Clean tag once the ref turns · Costs 1 stamina';
+    case 'pair-stay': return 'No tag · Legal wrestler gets a breath';
+    default: return '';
+  }
+}
 function workTag(b, move) {
   const t = b.tag, you = t.legal === 'you';
   const spend = amount => {
@@ -1183,6 +1203,11 @@ function workTag(b, move) {
   const tag = () => { t.legal = you ? 'johnny' : 'you'; t.lane = false; };
   let text, motion = 'lock', result = null;
   switch (move) {
+    case 'pair-encore':
+      t.legal = 'johnny'; t.lane = true; t.sync++;
+      b.heat++;
+      text = 'You clap the beat from the apron. Robby gets the front row doing it again, then steers the lock-up towards you. The ref sees which corner to watch.';
+      break;
     case 'pair-start':
       b.heat++; t.sync++; t.lane = true;
       text = 'You start with a short exchange and steer back to your corner. The ref knows which hand to look for.';

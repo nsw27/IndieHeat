@@ -816,6 +816,9 @@
   .practice-coach .ref-plate { position: static !important; left: auto; bottom: auto; width: 58px; height: 74px; flex: 0 0 auto; }
   .practice-coach strong { color: #a7d7dc; margin-right: 6px; }
   .tag-status { font-size: 11px; color: #a9d9e8; letter-spacing: .3px; }
+  .tag-status[data-tag-guide]:not([hidden]) { display:flex; flex-wrap:wrap; gap:3px 6px; letter-spacing:0; }
+  .tag-status[data-tag-guide] span { border:1px solid #45616a; border-radius:4px; background:#192830; color:#e2eff0; padding:2px 5px; line-height:1.2; }
+  .tag-status[data-tag-guide] [data-ready="true"] { background:#26372e; border-color:#7d9f82; color:#e4f5df; }
   .bout-crowd { color: var(--audience); transition: opacity .35s; }
   .arena-fan { transform-box: fill-box; transform-origin: center bottom; animation: crowd-sway 2.6s ease-in-out infinite; }
   .arena-fan:nth-child(3n) { animation-delay: -.7s; }
@@ -7409,7 +7412,7 @@ function ringsideCall(b) {
   const incident = MATCH_CALLS[b.interruptions || b.storySpot]?.[b.phase];
   if (incident) return incident;
   if (b.tag) {
-    if (b.phase === 0) return 'Choose who starts in the ring.';
+    if (b.phase === 0) return b.entranceRibDance ? 'They’re still clapping. You can send Robby in on the beat.' : 'Choose who starts in the ring.';
     if (b.phase === 1) return (b.tag.legal === 'you' ? 'You’re' : 'Robby’s') + ' stuck in their corner.';
     if (b.phase === 2) return b.tag.lane ? 'Robby wants to bend the rules. The ref can see your corner.' : 'Robby sees a shortcut while the ref is looking away.';
     return (b.tag.legal === 'you' ? 'You’re' : 'Robby’s') + ' legal for the finish.';
@@ -7451,7 +7454,7 @@ const MATCH_REACTIONS = {
 };
 const MATCH_MOVE_TONES = {
   push:['turn-counter','rush','cutoff','slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher'],
-  team:['turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish'],
+  team:['turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish'],
   safe:['audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash']
 };
 
@@ -7808,7 +7811,7 @@ function renderBout(it, animate = false) {
   const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
   const phases = boutPhaseOrder(b);
   const current = phases.indexOf(b.phase);
-  const guide = !s.circuit && !b.tag && b.format !== 'rumble';
+  const guide = !s.circuit && b.format !== 'rumble';
   const stageNumber = current < 0 ? null : (current + 1) + '/' + phases.length;
   steps.toggleAttribute('data-guide',guide);
   steps.style.setProperty('--beat-count', String(phases.length));
@@ -7817,6 +7820,7 @@ function renderBout(it, animate = false) {
   steps.setAttribute('aria-label','Match beats');
   const STAGE_JOB = b.mask && b.heelCharacter
     ? { 0:'Shine · give the babyface the first exchange', 1:'Heat · take control and listen', 5:'Hope · leave a small opening', 6:'Cutoff · take control again', 2:'Comeback · call it for the babyface', 4:'Near fall · decide if they need a close count', 3:'Finish · give them the booked pin' }
+    : b.tag ? {0:'Opening · Decide who starts',1:'Cutoff · Get the ref on your corner',2:'Hot tag · Bring the fresh partner in',3:'Finish · Check who’s legal'}
     : b.format === 'rumble'
     ? { 0:'They promised you a shine', 1:'Someone throws it for real', 3:'The pop was never yours' }
     : b.heelCharacter ? { 0:'Opening · give them someone to back', 1:'Heat · take over and listen', 5:'Hope · leave a small opening', 6:'Cutoff · take control again', 2:'Comeback · cue the babyface', 4:'Near fall · make them believe', 3:'Finish · give them the booked pin' }
@@ -7824,7 +7828,7 @@ function renderBout(it, animate = false) {
   if (b.storySpot === 'recoveryHeel') Object.assign(STAGE_JOB,{
     0:'Opening · Let them catch you without a fall',1:'Heat · Work the room, not your body',3:'Finish · Give them the agreed pin'
   });
-  const STAGE_NAME = b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'In', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
+  const STAGE_NAME = b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
   exchange.hidden = !!result;
   exchange.textContent = heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
     : (b.mask ? maskLabel() + ' · ' : '') + (STAGE_JOB[b.phase] || 'The match');
@@ -7894,13 +7898,26 @@ function renderBout(it, animate = false) {
   $('boutJohnny').classList.toggle('bout-player', johnny);
   const tagStatus = $('tagStatus');
   tagStatus.hidden = turn || !b.tag;
+  tagStatus.toggleAttribute('data-tag-guide',!!b.tag && !s.circuit);
   if (b.tag) {
     const sync = b.tag.sync >= 3 ? 'In sync' : b.tag.sync <= 1 ? 'Out of step' : 'Finding the rhythm';
     const fresh = b.tag.wind >= 4 ? 'fresh' : b.tag.wind < 2 ? 'spent' : 'tiring';
-    tagStatus.textContent = (johnny ? 'Robby legal' : 'You’re legal') + ' · Robby ' + fresh + ' · ' + sync;
+    if (s.circuit) tagStatus.textContent = (johnny ? 'Robby legal' : 'You’re legal') + ' · Robby ' + fresh + ' · ' + sync;
+    else {
+      const chips=[
+        [johnny?'Legal: Robby':'Legal: You',false],
+        ['Robby stamina: '+b.tag.wind+'/6',false],
+        ['Teamwork: '+b.tag.sync+'/4',b.tag.sync>=3],
+        [b.tag.lane?'Ref sees your corner':'Ref looking away',b.tag.lane]
+      ];
+      tagStatus.replaceChildren(...chips.map(([label,ready])=>{
+        const span=document.createElement('span');span.textContent=label;span.dataset.ready=String(ready);return span;
+      }));
+    }
   }
   const prepStatus = $('prepStatus');
   const prepLabels = [];
+  if (b.entranceRibDance && b.phase===0 && !last) prepLabels.push('Dance entrance · +2 opening Heat');
   if (b.faceCoach) prepLabels.push('You’re calling for the rookie');
 
   if (b.weekFatigue) prepLabels.push({shifts:'Tired from shifts',weights:'Heavy gym legs',conditioning:'Conditioning slipped'}[b.weekFatigue]);
@@ -8053,7 +8070,8 @@ function renderBout(it, animate = false) {
   if (last) {
     const payoff = document.createElement('div');
     payoff.className = 'chips';
-    for (const [label, value, before] of changes) {
+    const tagChanges=b.tag&&!s.circuit ? [['Robby stamina',b.tag.wind,last.partnerWindBefore],['Teamwork',b.tag.sync,last.syncBefore]] : [];
+    for (const [label, value, before] of [...changes,...tagChanges]) {
       if (before == null || before === value || (b.drill && !b.tutorial && label === 'Crowd')) continue;
       const delta = value - before;
       const chip = document.createElement('span');
@@ -8079,7 +8097,7 @@ function renderBout(it, animate = false) {
     const title = document.createElement('span');
     title.className = 'bout-action-copy';
     title.textContent = label;
-    const cost = (b.tutorial ? practiceChoiceNote(b,key) : '') || (key === 'known-chant' ? 'Opened by Crowd Appeal' :
+    const cost = (b.tag && !s.circuit ? tagChoiceRead(b,key) : '') || (b.tutorial ? practiceChoiceNote(b,key) : '') || (key === 'known-chant' ? 'Opened by Crowd Appeal' :
       ['rep-cue','rep-opening'].includes(key) ? 'Opened by Rep and partner trust' :
       key === 'body-rebound' ? 'Opened by Body and current stamina' :
       key === 'mentor-full-call' && !(b.rehearsed && b.trust >= 2) ? 'Unrehearsed · They may lose the sequence' :
