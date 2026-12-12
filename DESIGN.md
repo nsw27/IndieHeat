@@ -126,3 +126,12 @@ that screen requires a second explicit confirmation. Keep these Story-only.
 Story's weekly shift leaves $32–$48 after immediate costs, and overtime adds
 $16–$24 while committing the following weeknights. Month-end bills are still
 charged separately; don't describe them as already deducted from these wages.
+
+Ternhaven's road break is an authored Story sequence before the next long
+drive, not a random illness roll or a Body check that can avoid the news.
+Give the home scene time before the player decides how publicly to stay
+involved. Remote promos and a seated angle have distinct benefits. Trying to
+do the full standing take leaves the talking slot available but delays the
+in-ring return. The short heel return must not offer risky finish overrides
+or a match pay envelope; it gets heat from the crowd work and ends with the
+agreed small cover. Existing scene and step indices are unchanged.

@@ -32,6 +32,24 @@ const INTERRUPTION_CALLS = {
   'play-intrusion': { heat:1, trust:-1, wind:-1, text:'You play to the row that’s laughing. The steward gets the bloke down, but your opponent asks why you gave him a bigger audience. It takes a beat to get your match back.' }
 };
 const STORY_EXCHANGES = {
+  recoveryHeel: {
+    0:{cue:'You agreed to keep it on the mat and on your feet. Let the babyface win the first exchange without asking them to throw you.',
+      moves:{
+        'return-stall':{label:'Keep pulling out of the lock-up and argue with the front row',heat:2,wind:1,trust:1,
+          text:'You back away twice and accuse them of pulling your hair. There isn’t enough hair for anybody to believe you. The front row hates it. When you finally offer the wrist, your opponent takes it clean.'},
+        'return-rope':{label:'Claim the ropes the second they take your wrist',heat:1,trust:2,
+          text:'You get one heel on the rope and shout for the ref like you’re stuck in a trap. Your opponent lets go. The kids at the rail are already telling him not to fall for it again.'}
+      }},
+    1:{cue:'Get heat from the shortcut, not from asking for a bigger fall. The babyface can try to rally without picking you up.',
+      moves:{
+        'return-leverage':{label:'Reach for the rope behind the ref’s back',heat:2,trust:1,
+          text:'The second the ref looks at your opponent, you take the rope for leverage. Half the room stands to point it out. You let go just as the ref turns. Your partner gives them one short rally.'},
+        'return-ref':{label:'Complain to the ref and leave the opening you called',heat:1,wind:1,trust:2,
+          text:'You demand a warning and spend so long arguing for it that your partner has time to get free. A bloke near the door laughs before he starts clapping.'}
+      }},
+    3:{cue:'Bring it home with the small cover you planned. There’s no reason to add a lift.',
+      moves:{'return-cover':{label:'Call the agreed mat cover and give them the pin'}}}
+  },
   merch: { phase:1, cue:'Rocco catches sight of a kid in your shirt and calls for the same chop again. He’s still holding your wrist. The front row can see enough from where they’re sitting.',
     moves:{
       'sell-chop':{ label:'Take the chop and show the front row how hard it lands', heat:2, trust:1, wind:-1, wear:1, text:'You take the chop and need a second to stand up straight. The kid in your shirt tells Rocco to give you a chance. Rocco finally gives you the wrist.' },
@@ -391,6 +409,7 @@ function boutExchange(b) {
     return beat;
   }
   const story = STORY_EXCHANGES[b.storySpot];
+  if (b.storySpot === 'recoveryHeel') return story[b.phase] || null;
   return story?.phase === b.phase ? story : null;
 }
 
@@ -673,7 +692,13 @@ function wrestleBeat(b, move) {
   const supportBefore = b.heelLed ? b.heelSupport : undefined;
   let text, motion = 'lock', result = null, holdPhase = false;
   const exchange = boutExchange(b)?.moves[move];
-  if (b.faceCoach && move === 'mentor-full-call') {
+  if (b.storySpot === 'recoveryHeel' && move === 'return-cover') {
+    motion = 'pin-loss';
+    b.position = 'centre';
+    b.trust++;
+    result = {won:false,rep:3};
+    text = 'You reach for a shortcut that isn’t there. They catch the wrist, and you lower into the cover the way you practised. The ref counts three. The front row got to see you get caught, and you never had to take a big fall.';
+  } else if (b.faceCoach && move === 'mentor-full-call') {
     if (b.rehearsed && b.trust >= 2) {
       b.heat += 2; b.wind--; b.trust++;
       text = 'They recognise the sequence. You give the same cue you gave them before doors, and let them take control without having to ask again.';

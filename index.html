@@ -3280,7 +3280,9 @@ const story = [
         res:"You see Shane count the same two notes twice. The promoter is halfway to the exit by then." }
     ]},
     { who:'narr', txt:"Shane and another wrestler want a lift to the next card. It’s four hours each way and the return trip costs $80 in petrol." },
-    { who:'you', choice:true, label:"Petrol money", prompt:"They say they’ll sort you out on the way back. Who pays for the drive?", options:[
+    { who:'you', choice:true, label:"Petrol money", prompt:s=>s.f.recoveryStory
+      ? "Later, when you’re ready for the long drive again, Shane still wants a lift. He says they’ll sort you out on the way back. Who pays for the drive?"
+      : "They say they’ll sort you out on the way back. Who pays for the drive?", options:[
       { t:"Ask for their share before you leave.", f:'fuelUpFront', e:{mon:-60},
         lines:[
           { who:'you', mood:'n', txt:"Twenty each before we go. If we’re all right with that I’ll be outside at noon." },
@@ -4553,6 +4555,12 @@ function show(){
   const sc = story[s.scene], st = sc.steps[s.step];
   if (sc.stage !== s.stageSeen) { s.stageSeen = sc.stage; return chapterCard(sc); }
   if (sc.intro) sc.intro.forEach(k => { s.known[k] = true; });
+  if (sc.loc === 'Ternhaven' && st.label === 'Petrol money' && !s.f.recoveryStory) {
+    s.f.recoveryStory = true;
+    s.q = storyRecoveryOpening();
+    s.qi = 0;
+    return renderQ();
+  }
   if (st.bout) {
     if (st.bout === 'tutorial' && !s.babyfaceNamed) {
       save(); return toName('face');
@@ -4699,6 +4707,9 @@ const STORY_BEATS = {
   send:['The first pitch','Out of your hands','Photo and full match sent. Nothing booked yet.', 'Read the reply'],
   redgumProof:['Photo session','The Redgum test shot','A teaser for the filmed show. The test shot isn’t the final picture.', 'Hear what they say'],
   redgumPoster:['Redgum billing','Front of the poster','Promotional billing. The match order hasn’t been announced.', 'Decide whether to share it'],
+  medicalPause:['The road stops','The call you weren’t expecting','An unplanned break from the ring. No booking is worth rushing it.','Take it in'],
+  recoveryWeeks:['At home','The first weeks','No driving to shows. No bumps. Nobody can tell you when the phone will ring again.','Keep going'],
+  recoveryReturn:['A few months later','An opening, not a deadline','The first offer is close to home. You can say no to the match.','Hear the offer'],
   daybreakPoster:['Daybreak Pro Wrestling','Revised show poster','Leroy has been added to Robby’s card.', 'Hear Robby out']
 };
 function showStoryBeat(key, line){
@@ -5832,6 +5843,7 @@ function renderQ(){
   else if (it.t === 'ot') renderOT(it);
   else if (it.t === 'call') renderShowCall(it);
   else if (it.t === 'injury-review') renderInjuryReview(it);
+  else if (it.t === 'recovery-story') renderRecoveryStory(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
     const b = it.b;
@@ -6557,6 +6569,77 @@ function settlePolitics(bout, approach) {
   b.finish = 'win'; b.trust = 1; s.f.beltDue = 1;
   return { head:'Next month', txt:'You tell the promoter you’ll drop it the next time you’re both on the card. He agrees, because ' + opp + ' is standing right there and heard you. Next time, he will collect.', e:{ rp:0 } };
 }
+const RECOVERY_HOME = {loc:'Home',place:'Off the road',bg:'home'};
+function recoveryLine(who,txt,mood,sceneBeat,ctx=RECOVERY_HOME) {
+  return L(who,txt,mood,{ctx,sceneBeat});
+}
+function storyRecoveryOpening() {
+  return [
+    recoveryLine('narr','The next Ternhaven date is still in your phone when the clinic rings. The results are serious. They want to operate soon. You write down the appointment beside the note about who still owes you petrol. Both are on the same bit of paper. Only one of them matters now.','s','medicalPause'),
+    recoveryLine('narr','After the surgery, you make it from the bed to the kitchen by stopping at every doorway. You’d been thinking about how to take the next bump. Now you want to make it to the kettle without somebody hearing you need a hand.','hurt','recoveryWeeks'),
+    recoveryLine('wife','You don’t have to tell me it’ll be fine. I don’t know that either. Will you sit with me for a bit?','n'),
+    recoveryLine('you','I keep thinking about the kids. If I wasn’t here, the last thing I’d said to them would’ve been that I’d see them Sunday. And half those Saturdays I spent arguing over a card I didn’t even want to be on.','s'),
+    recoveryLine('narr','There isn’t an answer that makes the drives a waste, or makes them worth it. She moves the washing off the other chair. You sit. For once the bag can stay in the car.','s'),
+    {t:'recovery-story',part:'away',ctx:RECOVERY_HOME}
+  ];
+}
+function renderRecoveryStory(it) {
+  const first = it.part === 'away', offeredMatch = !injuryRestrictions(s).forced && s.f.recoveryContact !== 'push';
+  hideRight(); setLeft(first ? 'hurt' : 'd');
+  setAccent('#bb805f');
+  $('speaker').textContent = first ? 'How you stay involved' : 'Your first night back';
+  $('speaker').className = 'speaker';
+  const dl=$('dialogue'), box=$('choices');
+  dl.className='dialogue'; box.replaceChildren();
+  const choices = first ? [
+    ['promo','Send a seated promo · Give the fans something to follow'],
+    ['angle','Record an angle with Robby · Keep the story going without a match'],
+    ['push','Try the full standing angle · Risk setting your return back'],
+    ['home','Put the phone down · Keep this part of your life at home']
+  ] : [
+    ...(offeredMatch ? [['heel','Work one short heel match · No lifts or hard falls']] : []),
+    ['ringside','Take the microphone, not the match'],
+    ['rest','Leave the date open and go when you’re ready']
+  ];
+  for (const [key,label] of choices) {
+    const b=document.createElement('button');
+    b.textContent=label; b.type='button'; b.className='choice-btn';
+    b.onclick=()=>{
+      if (busy || !b.isConnected || s.q[s.qi]!==it) return;
+      if (typing) {finishTyping();return;}
+      busy=true;
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
+      const result=(head,txt,e)=>R({speaker:'Off the road',head,txt,e,ctx:it.ctx});
+      let beats;
+      if (first) {
+        s.f.recoveryContact = key;
+        const response = key === 'promo' ? result('A chair and a phone','It takes a few tries to get through the promo without sounding like you’re explaining an absence. The take you keep gets a reply from someone in the front row: “Still waiting to see you get what’s coming.” They haven’t forgotten the character.',{ca:2})
+          : key === 'angle' ? result('Keep the story going','Robby brings the old tag shirts in a shopping bag. On camera you tell him to take the next match without you because you’ll be watching from home. Off camera he puts the bag down and asks whether you need anything from the shops.',{rp:2})
+          : key === 'push' ? result('The take you don’t send','Someone else is tagged in the poster where you expected your name. You tell Robby you can do the whole confrontation standing. Halfway through you run out of the words you were saving. He switches the camera off and gets the chair. Later you tell the booker you need longer before you can take a match.',{bod:-4})
+          : result('Nothing to post','Someone asks when you’ll be back. You tell them you don’t know. The next Saturday one of the kids has a game and you’re there before they start. You haven’t sat through a whole warm-up in years.',{bod:3});
+        beats=[response,
+          recoveryLine('narr','The first show goes on without you. So do the next few. Your name moves down the group chat until it’s above a poster from last month. In the meantime, the walk to the end of the street stops being the whole day.',null,null),
+          recoveryLine('narr', key === 'push' || injuryRestrictions(s).forced ? 'At the follow-up they talk about taking longer. The local booker offers the microphone instead. There’s a chair by the timekeeper if you want it.' : 'At the follow-up they talk about returning gradually. A local booker offers a short match worked around your limits, a talking slot, or nothing until you ask.',null,'recoveryReturn',{loc:'The hall down the road',place:'Months later · A first offer',bg:'hall'}),
+          {t:'recovery-story',part:'return',ctx:{loc:'The hall down the road',place:'Months later · A first offer',bg:'hall'}}];
+      } else if (key==='heel' && offeredMatch) {
+        const match=makeBout({opp:'Tex Wilde',caller:'veteran',finish:'loss',venue:'awf',ctx:it.ctx});
+        Object.assign(match.b,{format:'sprint',storySpot:'recoveryHeel',restricted:true,
+          heat:s.f.recoveryContact==='promo'?2:1,trust:s.f.recoveryContact==='angle'?3:2});
+        beats=[recoveryLine('narr','You ask to be the heel. Tex can win a short match while you work the ref and the people at the rail. You call the last cover before you leave the dressing room. If it needs a bigger move, it isn’t the match you’re doing tonight.','d',null,it.ctx),match];
+      } else {
+        beats=[key==='ringside' ? result('They still know your voice','You take the mic from the floor. You get booed before you get the whole sentence out. Tex points at you from the ring and says he’ll be ready when you are. You give the mic back. Nobody needs to touch you to keep the angle moving.',{ca:2})
+          : result('No promise to come back tonight','The booker slots somebody else in. You keep his number. A few weeks later, when another date comes up, you ask what they need before you say you can give it to them.',{bod:4})];
+      }
+      s.q.splice(s.qi,1,...beats);
+      busy=false; renderQ();
+    };
+    box.append(b);
+  }
+  typeText(dl,first ? 'The booker says you can send something in, but he won’t ask you to drive or take a fall. How much of wrestling do you want in the house right now?'
+    : offeredMatch ? 'They’ve left this one up to you. The crowd can see you without you taking a big fall. A match is only one option.'
+    : s.f.recoveryContact === 'push' ? 'The standing take set you back. The match isn’t on the table for this date, but the mic is. You can also wait.'
+    : 'You’re still too banged up for a match. They can use a talking slot if you want one; they don’t need your answer today.');
+}
 function renderInjuryReview(it) {
   hideRight(); setLeft('hurt');
   $('speaker').textContent = 'Off the card';
@@ -6995,6 +7078,7 @@ function crowdLine(b) {
   if (practice === 'shed') return b.heat >= 3 ? 'The trainees start clapping.' : 'The Redgum trainees watch from the wall.';
   if (b.heelLed && b.heelCued) return b.heelSupport >= 3 ? 'The babyface has the room' : 'A few cheer for the babyface';
   if (b.heelLed && b.heelSupport >= 3) return b.heelSupport >= 4 ? 'UP! UP!' : 'Clapping for the babyface';
+  if (b.storySpot === 'recoveryHeel') return b.heat >= 4 ? 'The front row is shouting at the ref.' : b.heat >= 2 ? 'They’re booing you. They want Tex to catch you.' : 'They’re waiting to see what you’ll try.';
   if (b.mask) return ['', '', 'Boo.', 'BOO.', 'GET HIM OUT.', 'WHO IS THAT.', maskLabel().toUpperCase() + '. BOO.'][b.heat] || '';
   const name = billedName().split(' ')[0].toUpperCase();
   return ['', 'They’re watching.', 'Come on.', 'Clap. Clap. Clap.', 'LET’S GO.', 'ON THEIR FEET.', name.length > 16 ? name + '!' : name + '. ' + name + '.'][b.heat] || '';
@@ -7426,7 +7510,10 @@ function renderBout(it, animate = false) {
     ? { 0:'They promised you a shine', 1:'Someone throws it for real', 3:'The pop was never yours' }
     : b.heelCharacter ? { 0:'Opening · give them someone to back', 1:'Heat · take over and listen', 5:'Hope · leave a small opening', 6:'Cutoff · take control again', 2:'Comeback · cue the babyface', 4:'Near fall · make them believe', 3:'Finish · give them the booked pin' }
     : { 0:'Shine · show them who to get behind', 1:'Heat · he takes the match', 5:'Hope · show you can fight back', 6:'Cutoff · the heel shuts it down', 2:'Comeback · you fight back', 4:'Near fall · almost three', 3:'Finish · take it home' };
-  const STAGE_NAME = b.tag ? { 0:'In', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
+  if (b.storySpot === 'recoveryHeel') Object.assign(STAGE_JOB,{
+    0:'Opening · Let them catch you without a fall',1:'Heat · Work the room, not your body',3:'Finish · Give them the agreed pin'
+  });
+  const STAGE_NAME = b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'In', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
   exchange.hidden = !!result;
   exchange.textContent = heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
     : (b.mask ? maskLabel() + ' · ' : '') + (STAGE_JOB[b.phase] || 'The match');
@@ -7603,7 +7690,7 @@ function renderBout(it, animate = false) {
   const signWord = b.mask ? ['','','BOO','BOO','OUT','BOO','NO'][b.heat]
     : ['','','HEY','YES','GO','UP','YES'][b.heat];
   document.querySelectorAll('.sign-word').forEach(node => { node.textContent = signWord || ''; });
-  ringFrame.dataset.crowd = b.mask && !b.heelCued && b.heat >= 2 ? 'boo' : b.heat >= 4 ? 'hot' : '';
+  ringFrame.dataset.crowd = (b.mask && !b.heelCued || b.storySpot === 'recoveryHeel' && !result) && b.heat >= 2 ? 'boo' : b.heat >= 4 ? 'hot' : '';
   if (animate && last && b.heat > last.heatBefore) {
     ringFrame.dataset.pop = 'true';
   } else delete ringFrame.dataset.pop;
@@ -7796,7 +7883,7 @@ function finishBout(it, result) {
   const { b, ctx, w } = it, { won, draw } = result;
   const rep = result.changedFinish && !result.method ? surprisePinRep(won) : result.rep;
   const appeal = matchCrowdAppeal(b, result);
-  const wear = (b.drill ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0);
+  const wear = (b.drill || b.storySpot === 'recoveryHeel' ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0);
   if (s.circuit && !b.drill && !b.mask) {
     s.circuit.shows++;
     if (!s.circuit.venues.includes(it.venue)) s.circuit.venues.push(it.venue);
@@ -7918,6 +8005,10 @@ function finishBout(it, result) {
       line:finishLine},
     e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx,
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
+  if (b.storySpot === 'recoveryHeel') {
+    recap.txt += '\n\nYou head home with enough in your legs to get out of the car. The first show back is done. You don’t have to make the next one bigger.';
+    return [recap];
+  }
   if (b.drill || b.lastLocal || b.mask) {
     if (b.lastLocal || b.mask) s.log.push({stage:curStage(), loc:ctx.loc, t:(b.mask ? maskLabel() : recap.head) + ' vs ' + it.opp});
     return [recap];
@@ -8809,6 +8900,7 @@ function validState(x){
         && (i.block === 1 || i.block === 2)
         && Number.isInteger(i.shifts) && i.shifts >= 0 && i.shifts <= 4
         && typeof i.side === 'boolean' && typeof i.trial === 'boolean' && typeof i.didMonth === 'boolean')
+      || (i.t === 'recovery-story' && !x.circuit && x.f.recoveryStory === true && !!i.ctx && ['away','return'].includes(i.part))
       || (i.t === 'injury-review' && !x.circuit && !!i.ctx && !!x.mo && Number.isInteger(i.w)
         && i.w >= 0 && i.w < 4 && (i.confirm == null || typeof i.confirm === 'boolean'))
       || (i.t === 'return-date' && !!i.ctx && !!x.mo && Object.hasOwn(SHOW_CARDS, i.v) && Number.isInteger(i.w) && i.w >= 0 && i.w < 4)
