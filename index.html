@@ -3083,6 +3083,7 @@ const story = [
         return north + " You never paid WAL for a coached block. Northline wants the same $400 before they’ll start you, and there’s still no booking at the end of it.";
       } },
     { who:'narr', txt:"At least you get one practice match every week. Even on the weeks when all you can afford is Redgum, you get someone across from you and a finish to work towards. That’s what keeps you coming back." },
+    { who:'narr', ctx:{loc:'Redgum',place:'Outside the shed · First session',bg:'redgumExterior'}, txt:"You almost drive past it. The roller door is up, and you can hear the mats from the road. This is the address." },
     { who:'narr', txt:"The shed has no air con. On a hot afternoon it’s forty degrees inside and the mats feel warm through your boots. They call it conditioning when they make the class go again after people have already run out of breath." },
     { who:'narr', txt:"Tara and Declan run Redgum. They’re married, they both wrestle, and they both book themselves on top of every show." },
     { who:'narr', ctx:{ loc:'Redgum', place:'The lawn out the front', bg:'mow' }, txt:"New people do the jobs. Trainees end up serving food, mowing lawns, babysitting. Tara points at the grass before she points at the ring. There’s no pay in it. You still owe them $60 for the week. The session starts when the lawn is done." },
@@ -4410,6 +4411,8 @@ function setBg(key){
   revealPlace();
 }
 const MOMENTS = {
+  redgumExterior: { src:'assets/moments/redgum-shed-exterior.webp', room:'street', alt:'Redgum’s rusty training shed, with the roller door open and long grass outside.', panel:'#282020', edge:'#cd935f', ink:'#f7e0c4', pos:'center' },
+  partySetup: { src:'assets/moments/party-ring-setup.webp', room:'yard', alt:'Wrestlers unload boards and set up a ring on a front lawn strung with balloons and bunting.', panel:'#292326', edge:'#e5aa78', ink:'#f6e4cb', pos:'center' },
   firstPay: { src:'assets/moments/first-pay.webp', room:'street', alt:'After the show, Bushido takes his first pay envelope outside the hall.', panel:'#21191a', edge:'#e2a477', ink:'#fce7d1', pos:'center' },
   connorCoaches: { src:'assets/moments/connor-coaches.webp', room:'shed', alt:'Connor leans on the ropes at Redgum and talks a trainee through a hold.', panel:'#241d24', edge:'#bb9bd7', ink:'#f3e6f9', pos:'center' },
   nateKneeCue: { src:'assets/moments/nate-knee-cue.webp', room:'show', alt:'Nate looks towards Bushido’s knee tap from the ring as he holds his opponent’s wrist.', panel:'#221a23', edge:'#91b8a9', ink:'#ecf6ed', pos:'center' },
@@ -4490,10 +4493,14 @@ function paintVenue(key){
   const room = document.createElement('img');
   room.src = artworkURL(art.room); room.alt = '';
   on.replaceChildren(room); on.dataset.scene = key;
-  const ring = document.createElement('img');
-  ring.src = artworkURL(art.ring); ring.alt = '';
-  $('sceneView').replaceChildren(ring);
-  $('sceneCard').classList.add('has-view');
+  const view = $('sceneView');
+  view.replaceChildren();
+  if (art.ring) {
+    const ring = document.createElement('img');
+    ring.src = artworkURL(art.ring); ring.alt = '';
+    view.append(ring);
+  }
+  $('sceneCard').classList.toggle('has-view',!!art.ring);
   if (art.logo) showMark(art.logo, art.mark);
   requestAnimationFrame(() => { on.classList.add('on'); off.classList.remove('on'); });
   presentRoom();
@@ -4531,11 +4538,12 @@ const VENUE_ART = {
   widebay: { scene:'coastHall', mark:'CLW' }
 };
 const PAINTED = {
+  dayJob: { room:'assets/venues/day-job-office.webp', panel:'#1c232a', edge:'#9bb8c7', ink:'#f1e9db' },
   trainingHall: { room:'assets/venues/backyard-room.jpg', ring:'assets/venues/backyard-ring.jpg', panel:'#291b14', edge:'#edab62', ink:'#ffdfbb' },
-  walHall: { room:'assets/venues/wal-room.jpg', ring:'assets/venues/wal-ring.jpg', logo:'assets/promos/wal.jpg', mark:'WAL', panel:'#24160f', edge:'#e07048', ink:'#ffd0b4' },
+  walHall: { room:'assets/venues/wal-community-hall.webp', ring:'assets/venues/wal-community-hall.webp', logo:'assets/promos/wal.jpg', mark:'WAL', panel:'#24160f', edge:'#e07048', ink:'#ffd0b4' },
   kestrelHall: { room:'assets/venues/kestrel-room.jpg', ring:'assets/venues/kestrel-ring.jpg', logo:'assets/promos/kestrel.jpg', mark:'KESTREL', panel:'#1a2430', edge:'#7aa0c8', ink:'#d5e6f6' },
   backyardShow: { room:'assets/venues/backyard-room.jpg', ring:'assets/venues/backyard-ring.jpg', logo:'assets/promos/wal.jpg', mark:'WAL', panel:'#24180f', edge:'#e09a48', ink:'#ffd7a8' },
-  trainingYard: { room:'assets/venues/backyard-room.jpg', ring:'assets/venues/backyard-ring.jpg', logo:'assets/promos/wal.jpg', mark:'WAL', panel:'#24180f', edge:'#e09a48', ink:'#ffd7a8' },
+  trainingYard: { room:'assets/venues/crimson-backyard-ring.webp', ring:'assets/venues/crimson-backyard-ring.webp', logo:'assets/promos/wal.jpg', mark:'WAL', panel:'#24180f', edge:'#e09a48', ink:'#ffd7a8' },
   hiredHall: { room:'assets/venues/stranger-room.jpg', ring:'assets/venues/stranger-ring.jpg', panel:'#1c1a22', edge:'#9a8aaa', ink:'#e4d8ee' },
   convention: { room:'assets/venues/convention-room.jpg', ring:'assets/venues/convention-ring.jpg', logo:'assets/promos/wal.jpg', mark:'WAL', panel:'#24182e', edge:'#b07ad4', ink:'#f0d4ff' },
   redgumShed: { room:'assets/venues/redgum-room.jpg', ring:'assets/venues/redgum-ring.jpg', logo:'assets/promos/redgum.jpg', mark:'REDGUM', panel:'#2a140e', edge:'#e06030', ink:'#ffc8a4' },
@@ -5873,10 +5881,10 @@ const CARNY = {
   },
   party: {
     name:'A kid’s birthday party',
-    flav:'A parent booked wrestlers. Three hours out, a ring in the backyard, twenty children and a cake. You still set it up and pack it down.',
+    flav:'A parent booked wrestlers. Three hours out, a ring on the front lawn, twenty children and a cake. You still set it up and pack it down.',
     call:'Keep it gentle. The birthday kid is in the front, and he already picked who the baddie is.',
     head:'The birthday ring',
-    day:'The address is a house. The parent meets you at the gate and asks if you can keep it gentle. You build a ring between the clothesline and the fence. The crowd is kids in party hats and a few adults holding phones.',
+    day:'You know you have the right address when you see the balloons. The parent asks you to leave the driveway clear and keep it gentle. You carry the boards onto the lawn. By the time the steps are on, kids in party hats are claiming the best spots.',
     fuel:18,
     crowd:'The birthday kid boos at the right time. His aunt asks if this is your real job.',
     after:'The parent puts twenty dollars in your hand and says the kids thought you were real. There’s cake on your gear bag. The ring still has to come down before you can leave.'
@@ -6573,9 +6581,9 @@ function renderQ(){
   if (s.mo && it.w != null) s.mo.wk = it.w;
   if (s.mo && it.wEnd) s.mo.wk = 4;
   const savedContext = s.qctx || {};
-  const c = it.t === 'res' && it.kind === 'match' && !it.expoRingside
+  const c = it.t === 'res' && it.kind === 'match' && !it.expoRingside && !it.partyRingside
     ? afterMatchContext(savedContext, it.look === 'training') : savedContext;
-  const painted = it.t === 'bout' && it.venue && !it.vague && VENUE_ART[it.venue];
+  const painted = it.t === 'bout' && !it.b.carny && it.venue && !it.vague && VENUE_ART[it.venue];
   if (painted) setBg(VENUE_ART[it.venue].scene);
   else if (c.bg) setBg(c.bg);
   setLoc(c.loc || '', c.place || '');
@@ -7967,7 +7975,7 @@ function genShow(w){
     bout.b.trust=Math.min(4,bout.b.trust+1);
     before.push(L('pwife','The two regulars have their time back on the card. I can’t move them. Your partner asked for you in the short slot, though. He wants to go over the opening before doors.','n',{w,ctx}));
   }
-  if (o.carny && CARNY[o.carny]) before.push(R({ speaker:'The day of the show', head:CARNY[o.carny].head, txt:CARNY[o.carny].day, e:{ bod:-2, mon:-bookingExtra(o) }, mood:'tired', w, ctx }));
+  if (o.carny && CARNY[o.carny]) before.push(R({ speaker:'The day of the show', head:CARNY[o.carny].head, txt:CARNY[o.carny].day, e:{ bod:-2, mon:-bookingExtra(o) }, mood:'tired', w, ctx:o.carny==='party'?{...ctx,place:'At the house · Setting up on the front lawn',bg:'partySetup'}:ctx }));
   const face = opponentFace(bout.b, opp);
   if (mo.cal.some(c => c.home) && s.f.familyHeard !== s.monthN) {
     s.f.familyHeard = s.monthN;
@@ -9417,7 +9425,7 @@ function houseFeedback(it, result) {
   if (!b.production) return null;
   if (result.changedFinish) {
     s.rel[venue] = Math.max(-4, (s.rel[venue] || 0) - 2);
-    return { text:'The booker waits until you’re through the curtain. “I need to know you’ll stick to the finish next time.”', rep:0 };
+    return { text:(b.carny === 'party' ? 'The booker takes you aside by the driveway.' : 'The booker waits until you’re through the curtain.') + ' “I need to know you’ll stick to the finish next time.”', rep:0 };
   }
   const kept = briefSatisfied(b);
   const [positive, negative] = b.production === 'camera' && b.format === 'sprint'
@@ -9430,7 +9438,7 @@ function houseFeedback(it, result) {
     community:['There’s a kid doing your last pose by the time you get past the front row.', 'A father in the front row is still explaining to his kid what happened at the finish.']
   }[b.production];
   s.rel[venue] = Math.max(-4, (s.rel[venue] || 0) + (kept ? 1 : -1));
-  return { text:kept ? positive : negative, rep:kept ? 1 : 0 };
+  return { text:b.carny === 'party' ? (kept ? 'The parent gives you a thumbs-up. You made it to cake time.' : 'The parent checks the time. The candles are still waiting on the table.') : kept ? positive : negative, rep:kept ? 1 : 0 };
 }
 
 function expoEntrance(match) {
@@ -9472,6 +9480,7 @@ function finishBout(it, result) {
     : result.method || result.changedFinish || result.fumbled
       ? 'The match doesn’t end the way you wanted. There are still kids waiting near the steps. One asks if that was really you they saw walk through the stalls. He wants a photo even after the finish went wrong.'
       : 'A lot of people move on when the bell goes. The kids at the rail don’t. One asks how you knew when to get up; another wants you in a photo before they have to find their family. It was still the biggest crowd you’d wrestled in front of. You won’t forget what it felt like when they turned to watch.';
+  else if (b.carny === 'party') text = 'You step off the ring stairs onto the lawn. Before you can turn away, a kid in a paper hat takes your wrist and asks if you’ll come back next year.';
   else if (result.changedFinish) text = 'The bell goes. The argument makes it through the curtain before you do.';
   else if (appeal >= 2) text = 'You can still hear the front row from behind the curtain. Someone on the next match leans out to see what happened.';
   else text = 'The ring announcer is already calling the next match by the time you get off the apron.';
@@ -9596,10 +9605,10 @@ function finishBout(it, result) {
     repairWorked ? 'You earned back his trust' : result.extraSpot === 'landed' ? 'Extra spot landed · Booked result kept' : draw ? 'Kept the agreed draw' : won ? 'Won as agreed' : 'Lost as agreed · the promoter can count on you';
   const recap = R({ kind:'match', impact, bumps:b.takenBumps || 0, speaker:b.drill ? 'Training' : 'After the bell',
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
-    ...(expo ? {expoRingside:true} : {}),
+    ...(expo ? {expoRingside:true} : b.carny === 'party' ? {partyRingside:true} : {}),
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
       line:finishLine},
-    e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : afterMatchContext(ctx,b.drill),
+    e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'yard'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.storySpot === 'recoveryHeel') {
     recap.txt += '\n\nYou head home with enough in your legs to get out of the car. The first show back is done. You don’t have to make the next one bigger.';
