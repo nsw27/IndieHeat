@@ -33,13 +33,13 @@
   --c-ink-3: #b8a69a;           /* labels, hints */
 
   /* Readable interaction palette: neutral text changes together with fill. */
-  --choice-highlight: #ffe5a8;
-  --choice-highlight-flash: #fff8dc;
+  --choice-highlight: #fff9db;
+  --choice-highlight-flash: #fffef8;
   --choice-highlight-ink: #26120c;
   --choice-highlight-border: #fff1bf;
   --choice-highlight-line: #bd6428;
   --choice-highlight-focus: #ffb458;
-  --choice-highlight-chip: #f2bf7c;
+  --choice-highlight-chip: #ffe1a0;
   --choice-highlight-chip-line: #9a613a;
 
   /* Shape */
@@ -1070,11 +1070,11 @@ body[data-moment="1"] #bgWrap .bg :is(img, svg) { filter: blur(14px) brightness(
 }
 
 /* One highlighted choice palette, including nested match/booking labels. */
-#game #vn :is(.choice-btn,.offer,.act):not(:disabled):is(:hover,:focus-visible),
-#game #vn :is(.choice-btn,.offer,.act):not(:disabled):is(:hover,:focus-visible)::after {
+#game #vn :is(.choice-btn,.offer,.act,.week-choice-tabs button):not(:disabled):is(:hover,:focus-visible),
+#game #vn :is(.choice-btn,.offer,.act,.week-choice-tabs button):not(:disabled):is(:hover,:focus-visible)::after {
   color: var(--choice-highlight-ink);
 }
-#game #vn :is(.choice-btn,.offer,.act):not(:disabled):is(:hover,:focus-visible) {
+#game #vn :is(.choice-btn,.offer,.act,.week-choice-tabs button):not(:disabled):is(:hover,:focus-visible) {
   --ink: var(--choice-highlight-ink);
   background: var(--choice-highlight);
   border-color: var(--choice-highlight-border);
@@ -1082,14 +1082,17 @@ body[data-moment="1"] #bgWrap .bg :is(img, svg) { filter: blur(14px) brightness(
   outline: 2px solid var(--choice-highlight-focus);
   outline-offset: -2px;
   filter: none;
-  animation: choice-glint .32s ease-out both;
+  text-shadow: none;
+  transform: none;
+  transition-property: box-shadow;
+  animation: choice-glint .24s ease-out both;
 }
-#game #vn :is(.choice-btn,.offer,.act):not(:disabled):is(:hover,:focus-visible) :is(span,b,strong,small,i,em):not([data-impact],.match-impact) {
+#game #vn :is(.choice-btn,.offer,.act,.week-choice-tabs button):not(:disabled):is(:hover,:focus-visible) :is(span,b,strong,small,i,em):not([data-impact]) {
   color: var(--choice-highlight-ink);
   opacity: 1;
   text-shadow: none;
 }
-#game #vn :is(.choice-btn,.offer,.act):not(:disabled):is(:hover,:focus-visible) :is(.bout-action-cost,.offer-deal [data-kind],.fare) {
+#game #vn :is(.choice-btn,.offer,.act,.week-choice-tabs button):not(:disabled):is(:hover,:focus-visible) :is(.bout-action-cost,.offer-deal [data-kind],.fare):not([data-impact]) {
   background: var(--choice-highlight-chip);
   border-color: var(--choice-highlight-chip-line);
 }
@@ -1098,7 +1101,7 @@ body[data-moment="1"] #bgWrap .bg :is(img, svg) { filter: blur(14px) brightness(
   to { background-color:var(--choice-highlight); }
 }
 @media (prefers-reduced-motion: reduce) {
-  #game #vn :is(.choice-btn,.offer,.act):not(:disabled):is(:hover,:focus-visible) { animation: none; }
+  #game #vn :is(.choice-btn,.offer,.act,.week-choice-tabs button):not(:disabled):is(:hover,:focus-visible) { animation: none; }
 }
 #vn:not(.in-bout,.booking-board) .choices:not(:empty) { flex: 0 0 auto; }
 @media (max-height: 510px) and (orientation: landscape) {
@@ -1350,7 +1353,8 @@ body[data-moment="1"] #bgWrap .bg :is(img, svg) { filter: blur(14px) brightness(
 .choice-impacts > strong {
   font: 800 clamp(13px, 1.08vw, 19px)/1.2 'Barlow Condensed', sans-serif;
   letter-spacing: .025em; padding: .17em .46em;
-  border: 1px solid currentColor; border-radius: 3px; white-space: nowrap; text-shadow: none;
+  border: 1px solid currentColor; border-radius: 3px; text-shadow: none;
+  min-inline-size: 0; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere;
   color: #c9e5fc; background: #122538;
 }
 .choice-impacts > strong[data-impact="gain"] { color: #a1ffc0; background: #113025; }
@@ -1360,8 +1364,12 @@ body[data-moment="1"] #bgWrap .bg :is(img, svg) { filter: blur(14px) brightness(
 #otActs .act > * { grid-column: 1; }
 @media (max-width: 480px) { #otActs { grid-template-columns: minmax(0, 1fr); } }
 
-.bout-action-cost .match-impact { font-weight: 850; color: #ffc3b9; background: #3a1e24; border-radius: 2px; padding: 0 .16em; }
-.bout-action-cost .match-impact.gain { color: #a1ffc0; background: #113025; }
+.choice-inline-impact {
+  font-weight: 850; border-radius: 3px; padding: .03em .24em;
+  box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+.choice-inline-impact[data-impact="cost"] { color: #ffc3b9; background: #3a1e24; }
+.choice-inline-impact[data-impact="gain"] { color: #a1ffc0; background: #113025; }
 @media (max-height: 500px) and (min-width: 481px) {
   #vn:has(#otActs) .main { justify-content: flex-start; }
   #vn:has(#otActs) .dbox { min-height: 52px; max-height: 30vh; }
@@ -1527,3 +1535,35 @@ body:has(#play.active #vn[data-desk="week"]) #game { max-width: min(2100px,100%)
   border: 1px solid #f4a076; border-inline-start: 4px solid #f4a076;
   background: #432328; color: #ffe1c4; font: 700 .83rem/1.25 system-ui, sans-serif;
 }
+
+/* Size the complete button, not just the first line. Keep any necessary
+   overflow on the choice list rather than clipping individual labels. */
+#game #vn #choices:has(> .choice-btn):not(:has(#acts,#otActs)) {
+  grid-auto-rows: max-content;
+  align-content: start;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+#game #vn #choices .choice-btn {
+  block-size: auto; max-block-size: none;
+  min-inline-size: 0; white-space: normal; overflow-wrap: anywhere;
+  flex-shrink: 0; line-height: 1.22;
+}
+#game #vn #choices :is(.choice-preview,.bout-action-copy,.bout-action-cost,.week-action-detail) {
+  min-inline-size: 0; white-space: normal; overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+#game #vn.in-bout #choices .bout-action-copy { display: block; }
+#game #vn.in-bout #choices .bout-action-cost { display: block; margin-top: .18em; }
+@media (min-width:881px) and (max-height:820px) {
+  #game #vn[data-desk="week"] #acts .week-action-detail { line-height: 1.15; }
+  #game #vn[data-desk="week"] #acts .act { row-gap: 2px; }
+}
+#game #vn.booking-board .offer :is(.fare,.offer-deal span)[data-impact] {
+  padding-inline: .28em; border-radius: 3px; opacity: 1;
+  font-weight: 800; text-shadow: none; white-space: normal; overflow-wrap: anywhere;
+  color: #c9e5fc; background: #122538; border-color: currentColor;
+}
+#game #vn.booking-board .offer :is(.fare,.offer-deal span)[data-impact="cost"] { color: #ffc3b9; background: #3a1e24; }
+#game #vn.booking-board .offer :is(.fare,.offer-deal span)[data-impact="gain"] { color: #a1ffc0; background: #113025; }

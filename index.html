@@ -5140,12 +5140,34 @@ function renderLine(st, onCont){
 function next(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.step++; show(); }
 
 let choicePreviewSerial = 0;
+// Mark only stated effects. Keep requirements and uncertain outcomes as prose.
+function appendImpactText(target, text) {
+  const stat = '(?:Crowd Appeal|Starting Stamina|Starting Trust|Robby stamina|Stamina|Body|Trust|Crowd|Cash|Rep|Teamwork|Own Show)';
+  const amount = '(?:\\$?\\d+(?:[–-]\\$?\\d+)?)';
+  const delta = '[+−-]\\s*' + amount;
+  const pattern = new RegExp(
+    delta + '\\s+(?:lasting\\s+)?' + stat + '\\b|'
+    + '[+−-]\\s*\\$\\d+(?:[–-]\\$?\\d+)?|'
+    + '\\b' + stat + '\\s+' + delta + '|'
+    + '\\b(?:costs?|spend|gains?|recover)\\s+(?:up to\\s+)?' + amount + '\\s+' + stat + '\\b', 'gi');
+  let offset = 0;
+  for (const match of text.matchAll(pattern)) {
+    target.append(text.slice(offset, match.index));
+    const mark = document.createElement('strong');
+    mark.className = 'choice-inline-impact';
+    mark.dataset.impact = /[+]|^(?:gains?|recover)/i.test(match[0]) ? 'gain' : 'cost';
+    mark.textContent = match[0];
+    target.append(mark);
+    offset = match.index + match[0].length;
+  }
+  target.append(text.slice(offset));
+}
 function appendChoicePreview(button, text) {
   if (!text) return;
   const note = document.createElement('span');
   note.className = 'choice-preview';
   note.id = 'choicePreview' + (++choicePreviewSerial);
-  note.textContent = text;
+  appendImpactText(note, text);
   // The action is still the button's name. Screen readers hear the terms separately.
   if (!button.hasAttribute('aria-label') && button.firstChild?.nodeType === Node.TEXT_NODE)
     button.setAttribute('aria-label', button.firstChild.textContent.trim());
@@ -6159,7 +6181,10 @@ function drawBookingDeal(button,o) {
   const items = [['standby',plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' on the day']] : [])];
   row.replaceChildren(...items.map(([kind,copy])=>{
     const tag = document.createElement('span');
-    tag.dataset.kind = kind; tag.textContent = copy;
+    tag.dataset.kind = kind;
+    if (kind === 'cost' || (kind === 'pay' && !copy.startsWith('$'))) tag.dataset.impact = kind === 'cost' ? 'cost' : 'info';
+    else if (kind === 'pay') tag.dataset.impact = /if available/.test(copy) ? 'info' : 'gain';
+    tag.textContent = copy;
     return tag;
   }));
 }
@@ -6184,6 +6209,7 @@ function updateBoardUI(){
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
     const status = sel ? 'On your card' : clash ? 'Tap to swap this weekend' : o.held ? 'Held for you' : o.rematch ? REMATCH_PLANS[o.rematch.plan].title : o.clipCard ? 'Featured return' : o.reply ? 'Return offer' : SHOW_BRIEFS[SHOW_CARDS[o.v].production];
     const balance = payBalance(o.v);
+    b.querySelector('.fare').dataset.impact = fare || o.loan ? 'cost' : 'info';
     if (!s.circuit) {
       b.querySelector('.fare').textContent = o.loan ? '$0 now · advance' : fare ? '$'+fare+' upfront' : '$0 upfront';
       drawBookingDeal(b,o);
@@ -7283,7 +7309,7 @@ function renderCornerNight(it) {
     ['wait','Let him find the next call himself','Keep your hands down and trust the two in the ring.']
   ]) {
     const btn=document.createElement('button'); btn.type='button'; btn.className='choice-btn'; btn.textContent=label;
-    const note=document.createElement('span');note.className='choice-preview';note.textContent=hint;btn.append(note);
+    appendChoicePreview(btn, hint);
     btn.onclick=()=>{
       if (busy || !btn.isConnected || it!==s.q[s.qi]) return;
       if (typing) {finishTyping();return;}
@@ -7401,8 +7427,8 @@ function renderSelfPromo(it) {
     const costs=key==='clip'||key==='both', short=costs && s.mon<VETERAN_CLIP_COST;
     const btn=document.createElement('button'); btn.type='button'; btn.className='choice-btn'; btn.disabled=short;
     btn.textContent=label;
-    const note=document.createElement('span'); note.className='choice-preview';
-    note.textContent=short?'You have $'+s.mon+'. '+preview:preview; btn.append(note);
+    if (costs) appendChoiceImpacts(btn, ['−$'+VETERAN_CLIP_COST+' Cash']);
+    appendChoicePreview(btn, short ? 'You have $'+s.mon+'. '+preview : preview);
     btn.onclick=()=>{
       if (short || busy || !btn.isConnected || it!==s.q[s.qi]) return;
       if (typing) {finishTyping();return;}
@@ -7717,6 +7743,8 @@ function renderCircuitStandby(it){
   for (const [key, label] of options) {
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'choice-btn'; button.textContent = label;
+    if (key === 'drive') appendChoiceImpacts(button, choiceStatLabels({mon:-fare,bod:-3}));
+    if (key === 'shift') appendChoiceImpacts(button, choiceStatLabels({mon:STANDBY_SHIFT_PAY}));
     button.onclick = () => {
       if (s.q[s.qi] !== it || !button.isConnected) return;
       const cell = s.mo.cal[it.w], base = {w:it.w, ctx:it.ctx};
@@ -8503,7 +8531,7 @@ function finishChoiceNote(it, key) {
   if (key === 'safe-singles') return 'Keep the booked winner · No extra wear · Less Rep and Crowd';
   if (key === 'booked' && nearRopes(b)) return 'Rope break likely';
   if (key === 'pair-finish' || key === 'booked') {
-    if (bookedFinishReady(b)) return 'Keep the agreed winner · Gain 3 Rep if the finish goes cleanly';
+    if (bookedFinishReady(b)) return 'Keep the agreed winner · +3 Rep if the finish goes cleanly';
     if (b.tag) return b.tag.sync ? 'Legal wrestler is spent · The finish can fall apart' : 'Out of sync · The other team can take the fall';
     return b.trust ? 'Out of stamina · The finish can fall apart' : 'Partner won’t follow the call';
   }
@@ -8949,17 +8977,7 @@ function renderBout(it, animate = false) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
-      const deltas = /([+−-]\s*\d+\s+(?:Stamina|Body|Trust|Crowd(?: Appeal)?)|(?:costs?|gains?|recover)\s+\d+\s+(?:Stamina|Body|Trust|Crowd))/gi;
-      let offset = 0;
-      for (const match of cost.matchAll(deltas)) {
-        note.append(cost.slice(offset,match.index));
-        const mark = document.createElement('strong');
-        mark.className = /^[+]|^(?:gains?|recover)/i.test(match[0]) ? 'match-impact gain' : 'match-impact cost';
-        mark.textContent = match[0];
-        note.append(mark);
-        offset = match.index + match[0].length;
-      }
-      note.append(cost.slice(offset));
+      appendImpactText(note, cost);
       button.setAttribute('aria-label', label);
       button.setAttribute('aria-describedby', note.id);
       title.append(note);
@@ -9304,7 +9322,7 @@ function renderClipRematch(it) {
     const note = document.createElement('small');
     note.className = 'bout-action-cost';
     note.id = 'rematch-' + plan;
-    note.textContent = REMATCH_PLANS[plan]?.line || 'Keep the weekend free.';
+    appendImpactText(note, REMATCH_PLANS[plan]?.line || 'Keep the weekend free.');
     note.setAttribute('aria-hidden', 'true');
     button.setAttribute('aria-describedby', note.id);
     button.append(note);
@@ -9698,7 +9716,7 @@ function finishCourse(it, label, result, flag){
 }
 function courseButtons(it){
   const late = courseLate(it), back = patch => courseCopy(it, patch), out = [];
-  const wageThen = (label, pay, body, text, patch) => ({ label, run(){
+  const wageThen = (label, pay, body, text, patch) => ({ label, effects:{mon:pay,bod:body}, run(){
     s.log.push({ stage:curStage(), loc:it.ctx.loc, t:label });
     s.q.splice(s.qi, 1,
       R({ kind:'wage', speaker: pay === SIDE_JOB_PAY ? 'Side Job' : 'Day Job', head:label, txt:text,
@@ -9716,6 +9734,7 @@ function courseButtons(it){
     { didMonth:true }));
   if (it.block === 1 && !s.f.triedOneOnOne && s.mon >= TRIAL_FEE) out.push({
     label:'Pay $' + TRIAL_FEE + ' for the one-on-one trial.',
+    effects:{mon:-TRIAL_FEE,rp:1,bod:2},
     run(){
       s.f.triedOneOnOne = true;
       s.log.push({ stage:curStage(), loc:it.ctx.loc, t:'Paid for the one-on-one trial.' });
@@ -9726,6 +9745,7 @@ function courseButtons(it){
   });
   if (it.block === 1 && s.mon >= COURSE_FEE) out.push({
     label: late ? 'Pay $' + COURSE_FEE + '. The pairs are already set.' : 'Pay $' + COURSE_FEE + ' for the full course.',
+    effects:{mon:-COURSE_FEE,rp:6},
     run(){ finishCourse(it, 'Paid the full course.', {
       speaker:'Result', head:'Full course, paid up front', mood:'d', ctx:it.ctx, e:{ mon:-COURSE_FEE, rp:6 },
       txt: late
@@ -9735,6 +9755,7 @@ function courseButtons(it){
   });
   if (s.mon >= BLOCK_FEE) out.push({
     label: (late ? 'Pay $' + BLOCK_FEE + '. The pairs are already set.' : 'Pay $' + BLOCK_FEE + ' for this block.'),
+    effects:{mon:-BLOCK_FEE,rp:it.block === 2 ? 3 : 4},
     run(){
       const second = it.block === 2;
       finishCourse(it, second ? 'Paid for the second block.' : 'Paid for the first block.', {
@@ -9788,6 +9809,7 @@ function renderCourse(it){
     btn.type = 'button';
     btn.className = 'choice-btn';
     btn.textContent = option.label;
+    appendChoiceImpacts(btn, choiceStatLabels(option.effects));
     btn.onclick = () => {
       if (!btn.isConnected || s.q[s.qi] !== it) return;
       stopTyping();
