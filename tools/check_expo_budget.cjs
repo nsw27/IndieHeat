@@ -15,11 +15,11 @@ const {chromium}=require('playwright');
       const choose=regex=>page.getByRole('button',{name:regex});
       const next=async()=>choose(/^Continue$/).click();
       const entrance=async({reload=false}={})=>{
-        assert.equal(await page.locator('body').getAttribute('data-scene'),'expoCrowd');
+        assert.equal(await page.locator('body').getAttribute('data-scene'),'expoWaiting');
         const panel=page.locator('#momentPanel img');
-        assert.match(await panel.getAttribute('alt'),/ring.*packed convention/);
+        assert.match(await panel.getAttribute('alt'),/waits for his music.*convention aisle/);
         const image=await panel.getAttribute('src');
-        assert.ok(image.endsWith('expo-ring-crowd.webp') || image.startsWith('data:image/webp;'));
+        assert.ok(image.endsWith('expo-waiting.webp') || image.startsWith('data:image/webp;'));
         await panel.evaluate(img=>img.decode());
         assert.match(await page.locator('#dialogue').innerText(),/gap between two stalls/);
         await next();
