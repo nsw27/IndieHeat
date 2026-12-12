@@ -2,9 +2,9 @@
    booked finish. An unagreed pin has its own risk. */
 const BOUT_CALLERS = {
   veteran: {
-    cue: 'He whispers “feed me” and leaves his forearm out. He wants you to take the bump and stay down for a beat.',
+    cue: 'He whispers “feed me”: step towards him so he can meet you with the forearm you agreed on. Then take the fall and stay down for a beat.',
     best: 'sell',
-    payoff: 'You give him the bump and leave room for the boos. He checks your eyes before he picks you up.'
+    payoff: 'You step in on his cue and go down on the forearm. You stay down just long enough for the boos, and he checks you’re all right before he picks you up.'
   },
   bully: {
     cue: 'He backs you into the buckles and cocks his arm for another chop. The bottom rope is under your boot, right where the ref can see it.',
@@ -270,7 +270,7 @@ const HEEL_EXCHANGES = {
   }},
   2:{ cue:'They want to see the babyface turn it around. You’re the one who has to give them that opening.', moves:{
     'heel-take-powder':{label:'Back off and let the boos carry the beat', heat:1, wind:1, trust:-1, position:'ropes', text:'You slide away as the crowd starts to believe the babyface has your number. You get your breath. They have to wait a little longer for the payoff.'},
-    'heel-take-come-back':{label:'Feed their comeback and fall in the middle', heat:2, wind:-1, trust:1, wear:1, motion:'bump', position:'centre', text:'You call the comeback, get up where the crowd can see you, and give the babyface room to take over. The crowd gets louder every time you hit the mat.'}
+    'heel-take-come-back':{label:'Let them hit their comeback and go down in centre ring', heat:2, wind:-1, trust:1, wear:1, motion:'bump', position:'centre', text:'You call the comeback, get up where the crowd can see you, and give the babyface room to take over. The crowd gets louder every time you hit the mat.'}
   }}
 };
 // An agreed hope spot is not the same as a heel taking away the comeback.
@@ -316,7 +316,7 @@ function heelLedExchange(b) {
         ready:'They’re already up for the babyface. Call it now and the comeback lands on their noise. Waiting can lose it.'})[read],
       moves:{
         ...(!b.heelWaited ? {'heel-listen':{label:'Hold for one beat and listen'}} : {}),
-        'heel-call-steady':{label:'Call a simple comeback and feed it in the middle'},
+        'heel-call-steady':{label:'Call a simple comeback and move into range'},
         ...(b.wind >= 2 && b.trust >= 2 ? {'heel-call-big':{label:'Call the running comeback and sell the big fall'}} : {})
       }
     };
@@ -333,7 +333,7 @@ function heelLedExchange(b) {
   if (b.phase === 3) return {
     cue:'The comeback’s done. You called it, they took over, and now the pin belongs to them.',
     moves:{
-      'heel-finish-booked':{label:'Feed the last exchange and take the booked pin'},
+      'heel-finish-booked':{label:'Set up their finishing move and let them pin you'},
       ...(b.wind <= 1 || b.trust <= 1 ? {'heel-finish-simple':{label:'Call a simple cover instead of forcing the last move'}} : {})
     }
   };
@@ -357,7 +357,7 @@ function rookieMentorExchange(b) {
       'mentor-full-call':{label:'Call the full sequence and see if they can follow'}}
   };
   if (b.phase === 5) return {
-    cue:'Give the crowd a glimpse of you getting free. You’re also feeding the rookie their next cue.',
+    cue:'Let the crowd think you’re about to get free. Quietly tell the rookie how to stop you.',
     moves:{'mentor-hope':{label:'Reach for the ropes and quietly call the cutoff',heat:1,trust:1,motion:'lock',
       text:'You reach where the front row can see. Before you get there, you tell the rookie where to take the wrist. They’re ready for it this time.'}}
   };
@@ -368,8 +368,8 @@ function rookieMentorExchange(b) {
   };
   if (b.phase === 2) return {
     cue:'The room wants the babyface back up. Call a comeback the rookie can follow.',
-    moves:{'mentor-comeback':{label:'Call a simple comeback they can feed',heat:2,trust:1,motion:'strike',
-      text:'You call one exchange at a time. They feed the first without having to ask what comes next. The crowd sees your comeback, not the work you’re doing to get them through it.'},
+    moves:{'mentor-comeback':{label:'Call a simple comeback the rookie can follow',heat:2,trust:1,motion:'strike',
+      text:'You call one exchange at a time. They step into your first move on cue without having to ask what comes next. The crowd sees your comeback, not the work you’re doing to get them through it.'},
       ...(b.rehearsed && b.trust>=2 && b.wind>=2 ? {'mentor-rehearsed':{label:'Call the longer comeback you rehearsed',heat:3,wind:-2,wear:1,motion:'strike',
         text:'They hear the call you rehearsed and give you the full opening. You leave just enough room for them to get up before you hit the next beat. Both of you are in step.'}} : {})}
   };
@@ -433,7 +433,7 @@ function boutCue(b) {
     if (b.phase === 1) return 'He throws a forearm that was never agreed. It lands behind the ear. The ref is watching the pair who are still talking about their finish.';
     return 'The ref wants bodies out. The one who threw the shot is posing on the middle rope. Your shine already happened to somebody else.';
   }
-  if (b.liberty && b.phase === 1 && !b.libertyDealt) return 'He was supposed to feed you. He throws a shot you didn’t call, and he doesn’t pull it. He’s waiting to see if you’ll take the liberty.';
+  if (b.liberty && b.phase === 1 && !b.libertyDealt) return 'He was meant to step into your next move. Instead he throws a forearm you never agreed to, and it lands for real. He watches to see whether you’ll let it go.';
   const exchange = boutExchange(b);
   if (exchange) return exchange.cue;
   if (b.interruptions === 'shed') {
@@ -613,7 +613,7 @@ function matchChoiceHint(b, key) {
     case 'take-two': return 'Chase a bigger reaction · Needs 3 Stamina and Trust';
     case 'go-home': return 'Get a breath · Give up the near fall';
     case 'shine': return 'Take a moment for yourself · Costs Stamina and adds wear';
-    case 'feed-spot': return 'Gain Trust by giving him the spot · Costs Stamina and adds wear';
+    case 'feed-spot': return 'Gain Trust by setting up his move · Costs Stamina and adds wear';
     case 'cover-up': return 'Save your breath · Give up the opening and lose Trust';
     case 'dump-out': return 'Keep the agreed elimination · You lose';
     case 'stay-in': return 'Change the winner · Costs Rep and Trust';
@@ -677,7 +677,7 @@ function workRumble(b, move) {
   }
   if (move === 'feed-spot') {
     b.heat -= 1; b.trust += 2; b.wear += 2; b.wind -= 1;
-    return { motion:'bump', result:null, text:'You feed him. He hits his move, the crowd pops, and he doesn’t give it back. You were on the poster so he had someone to do it to.' };
+    return { motion:'bump', result:null, text:'You step into his move and take the fall. The crowd cheers him, and he moves on without setting up your turn. You were on the poster so he had someone to do it to.' };
   }
   if (move === 'cover-up') {
     b.wind += 1; b.wear += 1; b.trust -= 1;
@@ -697,7 +697,7 @@ function workRumble(b, move) {
 function rumbleOptions(b) {
   if (b.phase === 0) return [
     ['shine', 'Take your moment before they talk over it'],
-    ['feed-spot', 'Feed the bloke who’s been yelling about his spot'],
+    ['feed-spot', 'Step into his big move and take the fall'],
     ['cover-up', 'Cover up. They’re not pulling anything.']
   ];
   if (b.phase === 1) return [
@@ -745,7 +745,7 @@ function baseBoutOptions(b) {
   ];
   if (b.phase === 1 && b.botchedSpot) return [
     ['retry-spot', 'Give him one more try at his spot'],
-    ['shorten-spot', 'Whisper a shorter version and feed him the opening'],
+    ['shorten-spot', 'Tell him to skip a step and set up his move'],
     ['take-spot', 'Take over and call the next exchange']
   ];
   if (b.phase === 1 && b.format === 'sprint') return [
@@ -754,7 +754,7 @@ function baseBoutOptions(b) {
     ['turn-sell', 'Give him a short flurry and sell it']
   ];
   if (b.phase === 1) return [
-    ['sell', 'Take the bump and sell it'],
+    ['sell', b.caller === 'veteran' ? 'Step into his forearm and go down' : 'Take the hit and make it look convincing'],
     ['ropes', 'Make the ref call a rope break'],
     ['cutoff', 'Cut him off while he’s open']
   ];
@@ -1119,7 +1119,7 @@ function wrestleBeat(b, move) {
       b.wind--;
       motion = 'strike';
       text = b.cobraReset
-        ? 'You use El Dragon’s reset. You feed Cal the short version, then leave him standing over you. It still looks like his idea. The room finally buys it.'
+        ? 'You use El Dragon’s reset. You tell Cal to skip the turn, step into range for his move, and go down. It still looks like his idea. The room finally buys it.'
         : 'You whisper “skip the turn” and give him the opening. Cal takes it. He still gets his moment, and the front row has stopped counting.';
     } else {
       b.heat += 2;
@@ -1170,7 +1170,7 @@ function wrestleBeat(b, move) {
     } else {
       b.wind--; b.trust--; b.wear += 2; motion = 'bump';
       text = move === 'sell'
-        ? 'You give him the bump, but he’s already on top of you calling for another. That one lands a little harder.'
+        ? 'You go down, but he’s already on top of you calling for another fall. That one lands a little harder.'
         : 'He sees you coming and takes you straight back down. On the way past he says, “Listen.”';
     }
   } else if (b.phase === 2) {
