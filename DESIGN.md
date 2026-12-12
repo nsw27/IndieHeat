@@ -107,3 +107,9 @@ letting the player move to the next exchange. The numbered strip follows the
 bout's authored phase order, including a featured near fall only when present.
 Keep the heel's general crowd heat separate from support for the babyface.
 A held exchange is not a new beat; preserve that distinction through a reload.
+
+The Story booking board separates cash on hand, planned spending and quoted
+pay. Quotes never count as cash. Include known show-day incidentals in the
+estimate, but keep them separate from the fares that gate a booking. For a
+same-weekend swap, subtract the other retained fares only. Don't remove the
+old booking or cancel its advance until the replacement has been accepted.
