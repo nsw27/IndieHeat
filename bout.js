@@ -380,8 +380,33 @@ function canCallAudible(b) {
     && (nearRopes(b) || b.wind <= 2 || b.trust <= 1);
 }
 
+const MATCH_STAT_THRESHOLDS = Object.freeze({ crowd:15, rep:22, body:72 });
+function matchStatAccess({ crowd, rep, body, restricted = false }) {
+  return {
+    crowd:crowd >= MATCH_STAT_THRESHOLDS.crowd,
+    rep:rep >= MATCH_STAT_THRESHOLDS.rep,
+    body:body >= MATCH_STAT_THRESHOLDS.body && !restricted
+  };
+}
+
+function matchStatOptions(b) {
+  if (!b.careerAccess || !hasPlannedCutoff(b) || b.drill || b.mask || b.rookie || b.politics || b.liberty) return [];
+  const a = b.careerAccess, choices = [];
+  if (a.crowd && b.phase === 0 && b.heat < 5 && ['feature',null,undefined].includes(b.format) && !b.carny)
+    choices.push(['known-chant','Start the chant they know you for']);
+  if (a.rep && b.trust > 0 && b.wind > 0) {
+    if (b.phase === 6 && b.trust < 4) choices.push(['rep-cue','Take the cutoff and ask him for a clear cue']);
+    if (b.phase === 2 && b.cutoffState === 'cut' && heelMayCut(b))
+      choices.push(['rep-opening','Use your standing to ask for the comeback you agreed']);
+  }
+  if (a.body && canReadComeback(b) && b.wind >= 3 && b.trust > 0 && !nearRopes(b))
+    choices.push(['body-rebound','Spring straight back up into a running comeback']);
+  return choices;
+}
+
 function boutOptions(b) {
   const options = baseBoutOptions(b);
+  options.push(...matchStatOptions(b));
   if (!heelMayCut(b) && b.prep?.drilled && b.format !== 'rumble' && b.phase === (b.format === 'sprint' ? 0 : 2)) {
     options.push(['trained', b.tag ? 'Use the tag drill to clear the corner' :
       b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you drilled']);
@@ -544,7 +569,31 @@ function wrestleBeat(b, move) {
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   let text, motion = 'lock', result = null, holdPhase = false;
   const exchange = boutExchange(b)?.moves[move];
-  if (move === 'wait-crowd') {
+  if (move === 'known-chant') {
+    b.heat += b.heat < 3 ? 2 : 1;
+    b.wind--;
+    text = 'You give the regulars the cue from the clip they keep sharing. One calls your name; the rest of the row learns it before you even lock up.';
+  } else if (move === 'rep-cue') {
+    b.trust += 2;
+    b.agreedAdjustment = true;
+    motion = 'bump';
+    text = 'You give him the cutoff, then ask him to call the next opening clearly. He knows you’ve kept finishes before. He gives you a quick nod without breaking the hold.';
+  } else if (move === 'rep-opening') {
+    b.cutoffState = 'recovered';
+    b.delivered = true;
+    b.position = 'centre';
+    b.wind--;
+    b.heat += 2;
+    b.trust++;
+    motion = 'strike';
+    text = 'You remind him quietly that you’ve still got his finish. He trusts you to get there. He gives you the opening, and the people who stood up for you finally get their comeback.';
+  } else if (move === 'body-rebound') {
+    b.wind -= 2;
+    b.heat += comebackCrowd(b) === 'quiet' ? 2 : 3;
+    b.position = 'centre';
+    motion = 'strike';
+    text = 'You’re back on your feet before he can lean down again. Your legs hold through the run and you turn the exchange around without asking him to go up for a lift.';
+  } else if (move === 'wait-crowd') {
     b.comebackWaited = true;
     b.wind++;
     holdPhase = true;

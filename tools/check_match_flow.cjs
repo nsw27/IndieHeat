@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname,'..','bout.js'),'utf8');
-const match = vm.runInNewContext(source+'\n({startBout, boutOptions, boutCue, wrestleBeat, nextBoutPhase, heelMayCut, boutPhaseOrder})');
-const {startBout,boutOptions,boutCue,wrestleBeat,nextBoutPhase,heelMayCut,boutPhaseOrder} = match;
+const match = vm.runInNewContext(source+'\n({startBout, boutOptions, boutCue, wrestleBeat, nextBoutPhase, heelMayCut, boutPhaseOrder, matchStatAccess})');
+const {startBout,boutOptions,boutCue,wrestleBeat,nextBoutPhase,heelMayCut,boutPhaseOrder,matchStatAccess} = match;
 function step(b, key) {
   assert.ok(wrestleBeat(b,key), 'Unavailable '+key+' at phase '+b.phase);
   const last = b.last;
@@ -98,8 +98,40 @@ step(cold,'slam'); assert.equal(cold.heat,2);
 const locked = start({sixBeat:true,phase:2,wind:4,heat:2,storySpot:'veteran'});
 assert.ok(!options(locked).includes('wait-crowd'));
 
+const below = matchStatAccess({crowd:14,rep:21,body:71});
+const eligible = matchStatAccess({crowd:15,rep:22,body:72});
+assert.deepEqual({...below},{crowd:false,rep:false,body:false});
+assert.deepEqual({...eligible},{crowd:true,rep:true,body:true});
+assert.equal(matchStatAccess({body:100,restricted:true}).body,false);
+const opener = start({sixBeat:true,careerAccess:eligible});
+assert.ok(options(opener).includes('known-chant'));
+assert.ok(!options(start({sixBeat:true,careerAccess:below,heat:4})).includes('known-chant'));
+step(opener,'known-chant');
+assert.equal(opener.heat,2); assert.equal(opener.phase,1);
+const signal = start({sixBeat:true,careerAccess:eligible,phase:6,storySpot:'veteran'});
+step(signal,'rep-cue');
+assert.ok(signal.agreedAdjustment);
+assert.equal(signal.phase,2);
+assert.equal(step(signal,'call-comeback').holdPhase,false);
+const standing = start({sixBeat:true,careerAccess:eligible,phase:2,cutoffState:'cut',storySpot:'veteran',heat:1});
+step(standing,'rep-opening');
+assert.equal(standing.delivered,true); assert.equal(standing.finish,'loss');
+const nobodyTrusts = start({sixBeat:true,careerAccess:eligible,phase:2,cutoffState:'cut',storySpot:'veteran',trust:0});
+assert.ok(!options(nobodyTrusts).includes('rep-opening'));
+for (const [wind,position,expected] of [[2,'centre',false],[3,'ropes',false],[3,'centre',true]]) {
+  const b = start({sixBeat:true,careerAccess:eligible,phase:2,wind,position});
+  assert.equal(options(b).includes('body-rebound'),expected);
+  if (expected) {
+    step(b,'body-rebound'); assert.equal(b.phase,3); assert.equal(b.wind,1); assert.equal(b.wear,0);
+    assert.equal(step(b,'booked').result.won,false);
+  }
+}
+for (const mode of [{sixBeat:false},{drill:true,tutorial:true},{mask:true,heelCharacter:true}]) {
+  assert.ok(!options(start({sixBeat:true,phase:0,careerAccess:eligible,...mode})).includes('known-chant'));
+}
+
 for (const block of [{drill:true},{tag:{}},{mask:true},{politics:'title'},{liberty:true},
   {interruptions:'public'},{storySpot:'johnny'},{format:'sprint'},{format:'rumble'},{format:'timed'}]) {
   assert.equal(heelMayCut(start({phase:2,heelCut:true,...block})),false);
 }
-console.log('Match flow passed: six planned beats, featured near falls, short bouts, older saves, Tex, denied comebacks and crowd timing.');
+console.log('Match flow passed: six planned beats, featured near falls, short bouts, older saves, Tex, denied comebacks, crowd timing and stat-gated options.');

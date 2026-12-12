@@ -1969,7 +1969,7 @@
   </div>
 </dialog>
 <script src="portrait-frames.js"></script>
-<script src="bout.js?v=3"></script>
+<script src="bout.js?v=4"></script>
 <script src="backstage.js"></script>
 <script>
 /* =====================================================================
@@ -2255,9 +2255,9 @@ const MOOD_NOTE = {
 };
 const STAT_NOTE = {
   mon: ['Money', 'Cash on hand. Training, fuel and rent come out of this.'],
-  bod: ['Body', 'How beaten up you are. Let it drop and some dates come off the table.'],
-  rp: ['Rep', 'What the wrestlers and bookers think of you.'],
-  ca: ['Crowd appeal', 'Whether people ask for you. It can get you on a poster.'],
+  bod: ['Body', `How beaten up you are. At ${MATCH_STAT_THRESHOLDS.body} or more, a healthy wrestler can spring into a running comeback if they still have the stamina. Injuries can rule it out.`],
+  rp: ['Rep', `What wrestlers and bookers think of you. At ${MATCH_STAT_THRESHOLDS.rep} or more, a partner who still trusts you can give you a clearer cue or restore an interrupted comeback.`],
+  ca: ['Crowd Appeal', `Who comes to see you. At ${MATCH_STAT_THRESHOLDS.crowd} or more, you can call on regulars in eligible openers. Crowd Heat is what this room is doing right now.`],
   ow: ['Locker-room pull', 'How much say you have once you are in the promotion.']
 };
 function noteFor(key){
@@ -6366,6 +6366,10 @@ function takeShowCall(it, approach){
 function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed = true, venue, vague = false, w, ctx, overbooked = false }) {
   const b = startBout({ body: s.bod - (overbooked ? 18 : 0), finish, caller, drill, tutorial, agreed });
   b.sixBeat = !s.circuit;
+  if (b.sixBeat && !drill) b.careerAccess = matchStatAccess({
+    crowd:s.ca, rep:s.rp, body:s.bod - (overbooked ? 18 : 0),
+    restricted:injuryRestrictions(s).shortMatch
+  });
   return { t:'bout', opp, b, venue, vague, w, ctx, overbooked };
 }
 
@@ -6512,6 +6516,10 @@ function ringsideReaction(b) {
   if (last.move === 'concede-cut') return 'Straight to the booked finish';
   if (last.move === 'wait-crowd') return b.heat > last.heatBefore ? 'The clap catches' : 'The room cools';
   if (last.move === 'steady-comeback') return 'A clean turnaround';
+  if (last.move === 'known-chant') return 'The regulars start your chant';
+  if (last.move === 'rep-cue') return 'He agrees to signal the comeback';
+  if (last.move === 'rep-opening') return 'He gives you the comeback';
+  if (last.move === 'body-rebound') return 'The running comeback lands';
   if (last.move?.startsWith('hope-')) return 'The crowd sees a way back';
   if (['cut-sell','cut-breathe','cut-visible','cut-quiet'].includes(last.move)) return 'The heel cuts off the first fightback';
   if (last.move === 'pair-stop-shortcut') return 'You wave Robby off. Clean tag.';
@@ -7025,7 +7033,10 @@ function renderBout(it, animate = false) {
     const title = document.createElement('span');
     title.className = 'bout-action-copy';
     title.textContent = label;
-    const cost = key === 'wait-crowd' ? 'Recover a little stamina · Available once' :
+    const cost = key === 'known-chant' ? 'Opened by Crowd Appeal' :
+      ['rep-cue','rep-opening'].includes(key) ? 'Opened by Rep and partner trust' :
+      key === 'body-rebound' ? 'Opened by Body and current stamina' :
+      key === 'wait-crowd' ? 'Recover a little stamina · Available once' :
       key === 'slam' && canReadComeback(b) ? 'Costs stamina · Risky if you’re already tired' :
       key === 'flash' && canReadComeback(b) ? 'Less stamina than a lift' :
       key === 'quick-counter' ? 'Needs breath and a crowd still behind you · Risks partner trust' :
@@ -7981,6 +7992,8 @@ function validBout(it) {
     && (b.heelCut == null || typeof b.heelCut === 'boolean')
     && (b.cutoffState == null || ['cut','recovered','conceded'].includes(b.cutoffState))
     && (b.comebackWaited == null || typeof b.comebackWaited === 'boolean')
+    && (b.careerAccess == null || b.sixBeat && !b.drill && typeof b.careerAccess === 'object'
+      && ['crowd','rep','body'].every(stat => typeof b.careerAccess[stat] === 'boolean'))
     && (b.headbands == null || typeof b.headbands === 'boolean')
     && (b.scouted == null || typeof b.scouted === 'boolean')
     && (b.storySpot == null || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
