@@ -7262,7 +7262,7 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
   details.textContent = line;
   const path = opponentArtwork(opp, who);
   if (recap) {
-    card.classList.add('match-recap');
+    card.classList.add(recap.preview ? 'match-preview' : 'match-recap');
     const lights = document.createElement('div');
     lights.className = 'recap-lights';
     lights.setAttribute('aria-hidden', 'true');
@@ -7272,7 +7272,7 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
       for (let n=0;n<5;n++) rail.append(document.createElement('i'));
       lights.append(rail);
     }
-    card.append(lights);
+    if (!recap.preview) card.append(lights);
     const identity = (side, label, src) => {
       const group = document.createElement('div');
       group.className = 'recap-identity recap-' + side;
@@ -7308,7 +7308,7 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
     card.append(frame);
   }
   card.append(kicker, names, details);
-  if (recap) {
+  if (recap && !recap.preview) {
     const verdict = document.createElement('strong');
     verdict.className = 'recap-verdict';
     verdict.dataset.win = String(recap.win);
@@ -8145,7 +8145,9 @@ function renderShowCall(it){
   box.replaceChildren();
   const rematch = REMATCH_PLANS[bout.rematchPlan];
   box.append(matchCard(opp, b.politics === 'title' ? 'Title match' : b.politics === 'drop' ? 'Title on the line' : b.politics === 'finish' ? 'The finish moved' : rematch?.title || (b.format === 'timed' ? 'Time-limit match' : BOUT_FORMATS[b.format]?.label || 'Singles match'),
-    canDrive ? (b.politics || rumble ? boutLabel(b) : rematch?.line || (house ? briefLabel(b) : boutLabel(b))) : '$' + it.fare + ' upfront · ' + fareDescription(bout.venue), bout.rematchPlan, !!b.tag, opponentFace(b, opp)));
+    canDrive ? (b.politics || rumble ? boutLabel(b) : rematch?.line || (house ? briefLabel(b) : boutLabel(b))) : '$' + it.fare + ' upfront · ' + fareDescription(bout.venue),
+    bout.rematchPlan, !!b.tag, opponentFace(b, opp), b.mask ? maskLabel() : billedName(),
+    !s.circuit && !rumble && !bout.vague ? {preview:true, masked:!!b.mask} : null));
   for (const [approach, label] of options) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -8950,6 +8952,7 @@ function renderBout(it, animate = false) {
   if (!b.drill) setRight(who, mood, opponent, turn ? 'Former tag partner' : 'Tonight’s opponent');
   setRingOpponent(b.drill ? null : opponentArtwork(opponent, who, mood));
   const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
+  ringFrame.dataset.showMood = b.drill ? 'practice' : b.heat >= 5 ? 'roaring' : b.heat >= 3 ? 'warm' : 'quiet';
   const phases = boutPhaseOrder(b);
   const current = phases.indexOf(b.phase);
   const guide = !s.circuit && b.format !== 'rumble';
