@@ -3522,6 +3522,8 @@ const story = [
     ]}
   ]},
   { stage:6, loc:'Connor’s Mate', place:'Ternhaven · Before doors', bg:'bay', steps:[
+    { who:'narr', ctx:{loc:'Redgum',place:'The shed · Before the coast shows',bg:'connorCoaches'},
+      txt:"Back at Redgum, you watched Connor lean over the ropes and talk a trainee through his first hold. He stayed until the kid got it and didn’t need anyone to see him do it. That’s the Connor you know." },
     { who:'narr', txt:"Dean Crowe is in the car park. One of Connor’s mates from Redgum. Not Leroy. He’s got his bag and he wants on the card. Connor is the one doing the talking." },
     { who:'opp', nm:'Connor', role:'Begging for his mate', mood:'s', txt:"He’s better now. He misses it. He got forced out down there and he hasn’t worked since. Just let him have one. I’ll keep an eye on him." },
     { who:'narr', txt:"You know why he was out. He slept with the Redgum promoter’s wife. When the husband found out, she said Dean forced himself on her. Dean says it was the other way around. Either way, the scene blacklisted him and he stopped getting booked." },
@@ -4387,6 +4389,9 @@ function setBg(key){
   revealPlace();
 }
 const MOMENTS = {
+  firstPay: { src:'assets/moments/first-pay.webp', room:'street', alt:'After the show, Bushido takes his first pay envelope outside the hall.', panel:'#21191a', edge:'#e2a477', ink:'#fce7d1', pos:'center' },
+  connorCoaches: { src:'assets/moments/connor-coaches.webp', room:'shed', alt:'Connor leans on the ropes at Redgum and talks a trainee through a hold.', panel:'#241d24', edge:'#bb9bd7', ink:'#f3e6f9', pos:'center' },
+  nateKneeCue: { src:'assets/moments/nate-knee-cue.webp', room:'show', alt:'Nate looks towards Bushido’s knee tap from the ring as he holds his opponent’s wrist.', panel:'#221a23', edge:'#91b8a9', ink:'#ecf6ed', pos:'center' },
   tapeReview: { src:'assets/moments/training-tape-review.webp', room:'home', alt:'Bushido pauses backyard wrestling footage and traces a wrist cue at the kitchen table.', panel:'#241b1a', edge:'#d4a16e', ink:'#f9e6cb', pos:'center' },
   poleFlyerRib: { src:'assets/moments/pole-flyer-rib.webp', room:'street', alt:'Bushido tapes up a wrestling flyer while an unseen person peels another one off a pole behind him.', panel:'#241b1a', edge:'#d4a16e', ink:'#f9e6cb', pos:'center' },
   recoveryKettle: { src:'assets/moments/recovery-kettle.webp', room:'home', alt:'Bushido rests against the doorway with a mug while his wife clears a chair.', panel:'#241b1a', edge:'#d4a16e', ink:'#f9e6cb', pos:'center' },
@@ -4481,6 +4486,9 @@ const PLAYER_ART = {
   wrestler: { n:'Determined Bushido Tightens His Glove-6.png', d:'Determined Bushido Tightens His Glove-6.png', h:'Bushido’s spontaneous belly laugh-1.png', a:'Angry Bushido Fighter Points Ringside-1.png', comic:'Angry Bushido comic portrait-5.png', s:'Bushido’s Dramatic Facepalm-3.png', hurt:'Bushido in Defeat-1.png', tired:'Bushido in Defeat-1.png', win:'Bushido warrior’s triumphant victory pose-4.png', laugh:'Laughing Bushido in comic style-7.png', lost:'Bushido’s Confused Samurai Tattoo Portrait-2.png' }
 };
 const CAST_ART = {
+  pwife: { folder:'story-cast', n:'tara.png', a:'tara-angry.png' },
+  av: { folder:'story-cast', n:'marlowe.png' },
+  coastPromo: { folder:'story-cast', n:'clw-scheming.png', d:'clw-worried.png', s:'clw-worried.png', tired:'clw-worried.png', h:'clw-happy.png' },
   tnt: { folder:'crimson_star', n:'Crimson Star Veteran Portrait.png', h:"TNT's Warm Thumbs-Up Portrait.png", d:'Teacher holding a clean open book.png', a:'Bewildered veteran wrestler with palm-up shrug.png', s:'TNT regains composure.png' },
   cobra: { folder:'el_dragon', n:'El Dragon with a cigarette.png', d:'El Dragon’s grimy dragon claw.png', h:"Masked dragon's laughing windup.png", s:'El Dragon’s Unimpressed Cigarette Shrug.png' },
   leroy: { folder:'leroy', n:'Charlie’s Sly Wrestling Portrait.png', h:'Charlie’s Smug Stage Whisper.png', s:'Wrestling heel begging for mercy.png' },
@@ -4589,8 +4597,22 @@ function castArt(who, mood) {
   const art = CAST_ART[who];
   return art ? 'assets/' + art.folder + '/' + (art[mood] || art.n) : null;
 }
+const NAMED_WRESTLER_ART = {
+  'nate vale': { n:'nate-ready.png' },
+  'cal mercer': { n:'cal-ready.png', a:'cal-frustrated.png', s:'cal-frustrated.png', hurt:'cal-frustrated.png' },
+  'shane danger': { n:'shane-ring.png', h:'shane-shrug.png', casual:'shane-casual.png' },
+  'connor': { n:'connor-ring.png', casual:'connor-casual.png' },
+  'tex wilde': { n:'tex-ready.png' }
+};
+function namedWrestlerArt(opp, mood, casual = false) {
+  const art = NAMED_WRESTLER_ART[opp?.trim().toLowerCase()];
+  if (!art) return null;
+  return casual && art.casual ? 'assets/story-cast/' + art.casual : 'assets/wrestlers/' + (art[mood] || art.n);
+}
 function opponentArtwork(opp, who = 'opp', mood = 'n') {
   if (who === 'trainee') return castArt('trainee', mood);
+  const namedArt = namedWrestlerArt(opp, mood);
+  if (namedArt) return namedArt;
   const namedCast = Object.keys(CAST_ART).find(key =>
     !['opp','trainee','ref','wife'].includes(key) && CAST[key]?.name?.toLowerCase() === opp?.trim().toLowerCase());
   if (namedCast || !['opp','vet','heavy'].includes(who)) return castArt(namedCast || who, mood);
@@ -4613,6 +4635,11 @@ function portraitPath(who, mood, look, handprint, billed) {
     const comic = look === 'wrestler' && mood === 'a' && s.q?.[s.qi]?.t === 'bout' && set.comic;
     const face = won && set.win ? 'win' : lost && set.lost ? 'lost' : comic ? 'comic' : walking ? 'stride' : mood;
     return 'assets/bushido/' + look + '/' + (set[face] || set[mood] || set.n);
+  }
+  if (who === 'promo' && isCoastPromoter(billed)) return castArt('coastPromo', mood);
+  if (who !== 'trainee' && ['opp','vet','heavy'].includes(who) && s.q?.[s.qi]?.t !== 'bout' && curBg !== 'connorCoaches') {
+    const backstage = namedWrestlerArt(billed, mood, true);
+    if (backstage) return backstage;
   }
   return billed && (['opp','vet','heavy','johnny','trainee'].includes(who))
     ? opponentArtwork(billed, who, mood) : castArt(who, mood);
@@ -6527,6 +6554,7 @@ function renderQRes(it){
     if (!s.circuit && it.firstPayEligible && real.mon > 0 && !s.f.paidInRing) {
       s.f.paidInRing = true;
       it.head = it.debt ? 'Your first pay, still short' : 'Your first wrestling pay';
+      it.plate = 'firstPay';
       it.txt += '\n\nYou slip it into the pocket that isn’t full of petrol receipts. It’s not profit. It’s just the first time the thing you’ve been paying to do has paid you back.';
     }
     it.txt += recordImpact(it.impact) + recordBumps(it.bumps, it.bumpRecovery || 0, it.kind === 'match' ? 4 : 0);
@@ -6541,6 +6569,7 @@ function renderQRes(it){
     updateBars(old); save();
   }
   if (it.plate) setBg(it.plate);
+  if (it.plate === 'firstPay') setLoc('The back door', 'After the show · First pay envelope');
   // Injuries affect the result text and mood, not where the scene takes place.
   let extra = null;
   const payday = it.kind === 'wage' || it.kind === 'ot';
@@ -7430,7 +7459,7 @@ function renderCornerNight(it) {
           ? 'Nate spots the tap. Back to the wrist and back on his feet. His opponent follows instead of hurrying him. They get to the finish on the cue they agreed.'
           : key==='clap'
           ? 'The kid at the rail claps on every beat and her dad on every other one. Nate smiles in spite of himself. He rushes the next hold, but his opponent slows him down and they find the finish.'
-          : 'Nate looks over twice. On the third look his opponent has already offered him the wrist. Nate takes it. By the finish he’s watching the other wrestler instead of you.',null,{ctx:it.ctx}),
+          : 'Nate looks over twice. On the third look his opponent has already offered him the wrist. Nate takes it. By the finish he’s watching the other wrestler instead of you.',null,{ctx:key==='cue'?{...it.ctx,bg:'nateKneeCue'}:it.ctx}),
         L('opp',key==='cue'
           ? 'I looked for the whole match and couldn’t see any of it. Then I saw your knee. One thing was enough.'
           : key==='clap'
@@ -8757,8 +8786,9 @@ function renderBout(it, animate = false) {
   }
   else setLeft(result && !result.won && !result.draw ? 'hurt' : result?.won ? 'win' : playerHit && !b.mask ? 'a' : b.drill ? 'n' : 'd');
   const who = turn ? 'johnny' : opponentFace(b, it.opp);
-  const mood = turn ? 'a' : opponentHit ? 'hurt' : who === 'johnny' ? 'd' : 'a';
   const opponent = turn ? CAST.johnny.name : it.opp;
+  const showboatEntrance = opponent === 'Shane Danger' && b.phase === 0 && !last;
+  const mood = turn ? 'a' : opponentHit ? 'hurt' : who === 'johnny' ? 'd' : showboatEntrance ? 'h' : 'a';
   if (!b.drill) setRight(who, mood, opponent, turn ? 'Former tag partner' : 'Tonight’s opponent');
   setRingOpponent(b.drill ? null : opponentArtwork(opponent, who, mood));
   const art = $('boutArt'), johnny = b.tag?.legal === 'johnny';
@@ -10625,7 +10655,7 @@ const STORY_PEOPLE = {
   av:{name:'Marlowe',cast:'av',role:'Framehouse promoter',bio:'Runs the cards with a camera nearby. He talks about getting your name out and wants to know what will look good on tape.'},
   johnny:{name:'Robby',cast:'johnny',role:'Wrestler',bio:'He’s willing to spend half a day in a car for ten minutes in the ring. He’s usually got a joke about it by the time you turn off the highway.'},
   kestrel:{name:'Kestrel Booker',role:'Books the youth hall',bio:'He wants a full match on tape and a photo in the gear you’ll wear. His early slot is a trial, not an automatic place on the roster.'},
-  terno:{name:'Ternhaven Promoter',role:'Runs the coast shows',bio:'He’s putting on shows a long way from the city. Getting the boards in and putting up the posters are part of the deal.'},
+  terno:{name:'Ternhaven Promoter',cast:'coastPromo',role:'Runs the coast shows',bio:'He’s putting on shows a long way from the city. Getting the boards in and putting up the posters are part of the deal.'},
   nate:{name:'Nate Vale',wrestler:true,role:'Rookie wrestler',bio:'Still learning which person to listen to once the bell goes. He’d rather have one cue he can remember than ten spots he can’t.'},
   cal:{name:'Cal Mercer',wrestler:true,role:'Wrestler',bio:'Wants enough room to call his side of a match. He remembers whether his partner gives him that room.'},
   dazza:{name:'Dazza Blaze',wrestler:true,role:'Wrestler',bio:'Scraps for slots on small cards. If you give someone else his match, he’ll notice.'},
@@ -10634,13 +10664,17 @@ const STORY_PEOPLE = {
   lachlan:{name:'Lucky Lachlan',wrestler:true,role:'Wrestler',bio:'Knows how long to hold a look at the front row before it turns into something he can work with.'},
   shane:{name:'Shane Danger',wrestler:true,role:'Travelling wrestler',bio:'Does the coast drives and helps carry the ring in. Travel money and show money are never quite the same discussion.'},
   declan:{name:'Cleric Declan',wrestler:true,role:'Wrestler',bio:'He has the entrance and the finish worked out. He’s less interested in the wrestling in between.'},
-  connor:{name:'Connor',role:'Coast regular',bio:'He’ll ask for a slot for someone he knows. He takes it personally when the answer is no.'},
+  connor:{name:'Connor',wrestler:true,role:'Coast regular',bio:'He’ll ask for a slot for someone he knows. He takes it personally when the answer is no.'},
   kip:{name:'Kip Rainer',role:'Ternhaven trainee',bio:'Lives near the hall. He can be there when the travelling crew can’t make the drive.'},
   mara:{name:'Mara Holt',role:'Ternhaven trainee',bio:'Trains locally and wants ring time, not another month of watching the same visitors work.'},
   mack:{name:'Mack “The Wreck” Malloy',role:'Retired TV wrestler',bio:'Sells recorded shout-outs. He can get people to share a clip even if he doesn’t quite get the name right.'}
 };
 const STORY_FACE_KEYS=new Set(['wife','tnt','cobra','pwife','leroy','av','johnny']);
+function isCoastPromoter(name) {
+  return name === 'CLW Promoter' || name === 'Ternhaven Promoter';
+}
 function identifyStoryPerson(who,name) {
+  if (who === 'promo' && isCoastPromoter(name)) return 'terno';
   if (name) {
     if (name==='Voice on the phone') return '';
     const key=Object.keys(STORY_PEOPLE).find(id=>STORY_PEOPLE[id].name===name);

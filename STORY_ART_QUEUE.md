@@ -20,3 +20,11 @@ Ten panels are now wired in Story Mode. **Still open: Redgum chef-hat poster, an
 9. **Paid Mack shout-out — `mack-phone-clip.webp`.** A fictional retired TV wrestler, faded club shirt, slightly too-low phone propped against a mug, squinting at an index card as he loses his place. Cheap paid video, not a studio setup, no real resemblance. Keep the chosen ring name out of the frame. Show after a route buying his clip, never podcast-only.
 
 On integration, check that choosing the alternate route never leaks the panel, that save/resume restores the right image, and that the art clears when its beat ends.
+
+## Follow-up delivery: characters and new story panels
+
+- Nate Vale, Cal Mercer, Shane Danger, Connor and Tex Wilde now have individual ring art rather than selecting a shared roster face. Connor and Shane use the submitted street clothes outside the match; the ring and match card keep their gear. Nate’s illustrated knee tap is exclusive to following his cue.
+- Tara has separate neutral and angry portraits. Framehouse’s Marlowe has his own portrait, and the named Ternhaven/CLW promoter uses his own worried, pleased and scheming variants. Other promoters remain unchanged.
+- Connor’s Redgum training picture goes before his later Ternhaven request. The first-pay artwork appears once on the first paid envelope in Story Mode; unpaid results and later payouts do not use it.
+- Submitted originals are retained in the original chat archives; the game uses transparent portrait PNGs and WebP scene panels.
+- Still awaiting dedicated Kip and Mara art, the chef-hat poster and (optional) generic weekly tape-study art.
