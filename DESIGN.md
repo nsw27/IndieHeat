@@ -135,3 +135,10 @@ do the full standing take leaves the talking slot available but delays the
 in-ring return. The short heel return must not offer risky finish overrides
 or a match pay envelope; it gets heat from the crowd work and ends with the
 agreed small cover. Existing scene and step indices are unchanged.
+
+Redgum's pre-bell scene separates appearance pressure from actual conditioning
+and separates ring craft from who controls the card. The player can earn an
+opponent's trust without displacing a booker's regulars. The scene portrays
+meal restriction as a source of distress and a cancelled match, not an
+appearance system: no size targets, instructions or competitive rewards.
+Merch and fan recognition already earned remain after the match comes off.
