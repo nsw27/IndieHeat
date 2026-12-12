@@ -39,6 +39,24 @@ const {chromium}=require('playwright');
       await press('Continue');
       assert.match(await dialogue(),/no match booked/);
       await seed('Robby',null,true);
+      assert.match(await dialogue(),/We left at intermission/);
+      await press('Continue');
+      await page.reload(); await press('Continue');
+      const chef=width===360;
+      await press(chef?/Put a chef’s hat/:/Apologise without reposting/);
+      assert.match(await dialogue(),chef?/tall white chef’s hat/:/leave the poster alone/);
+      await press('Continue');
+      assert.match(await dialogue(),/Sorry/);
+      await press('Continue');
+      assert.equal(await page.locator('#resultHeading').textContent(),chef?'The chef poster gets shared':'The fans get an answer');
+      assert.equal(await page.evaluate(()=>s.ca),before+3+Number(chef));
+      await page.reload(); await press('Continue');
+      assert.equal(await page.evaluate(()=>s.ca),before+3+Number(chef));
+      await press('Continue');
+      if(chef){
+        assert.match(await dialogue(),/Next time put him on the card/);
+        await press('Continue');
+      }
       assert.match(await dialogue(),/no follow-up story/);
       await press('Continue');
       assert.match(await dialogue(),/asks for your tape/);
@@ -54,7 +72,7 @@ const {chromium}=require('playwright');
       await seed('Robby',null,true);
       assert.match(await dialogue(),/You and Robby/);
       assert.deepEqual(errors,[]);
-      console.log(width+'×'+height+': press and no-press routes, result resume, no automatic match, and one-shot follow-up passed.');
+      console.log(width+'×'+height+': press and no-press routes, result resume, poster reply, and one-shot follow-up passed.');
       await page.close();
     }
   } finally {await browser.close();}

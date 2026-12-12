@@ -150,3 +150,5 @@ At the poster choice, the player can pitch a human-interest story to the local p
 ### Story Mode: getting yourself over after Redgum
 
 Later, after the interstate run and the first Ternhaven card, buy a $120 fictional veteran video, take a free podcast, do both, or save the travel money. The veteran stumbles through the saved billed name. The video travels farther (+2 Crowd Appeal); the podcast earns smaller recognition (+1 Crowd Appeal and +1 Rep) and links match footage. Neither buys a booking. Chosen publicity comes back at the Ternhaven merch table. Saves preserve the choice, receipt, and follow-up without changing authored scene indices.
+
+After the press-route kitchen night, the player can post a chef-hat edit of the original poster with a sincere apology, or apologise without the edit. The fan replies to both; the comic edit earns +1 Crowd Appeal and recirculates under the club’s recap. No extra match or charge. Final poster artwork is deliberately deferred.

@@ -4581,6 +4581,15 @@ function show(){
     s.qi = 0;
     return renderQ();
   }
+  if (s.f.redgumPressCounterSeen && st.redgumPressFollowup && !s.f.redgumPosterReplySeen) {
+    s.f.redgumPosterReplySeen = true;
+    s.q = [
+      L('narr','After pack-down, there’s a message on your wrestling page. “We left at intermission. Did we miss you?” The old poster is still pinned above it.',null,{ctx:REDGUM_POST_CTX}),
+      {t:'redgum-poster-reply',ctx:REDGUM_POST_CTX}
+    ];
+    s.qi = 0;
+    return renderQ();
+  }
   if (s.f.redgumPressPitch && st.redgumPressFollowup && !s.f.redgumPressFollowupSeen) {
     s.f.redgumPressFollowupSeen = true;
     const ctx = {loc:'On the road',place:'Interstate · A few weeks later',bg:'deadlineDrive'};
@@ -4588,6 +4597,7 @@ function show(){
       L('narr', 'Redgum rings the paper about doing a front page of its own. The reporter asks who it’s about. They send a poster and a list of champions. There’s no follow-up story.', 'n', {ctx}),
       L('narr', 'At the next hall, a booker from a different town shows you your clipping on his phone. Somebody sent it to him. He asks for your tape and tells you who’s taking names for a short opener next month. You send the tape before you get back in the car.', 'n', {ctx})
     ];
+    if (s.f.redgumPosterReply==='chef') s.q.unshift(L('narr','Somebody shares the chef poster under Redgum’s recap: “Next time put him on the card.” The club takes down the original poster. Copies of yours are still going round.',null,{ctx}));
     s.qi = 0;
     return renderQ();
   }
@@ -5909,6 +5919,7 @@ function renderQ(){
   else if (it.t === 'injury-review') renderInjuryReview(it);
   else if (it.t === 'recovery-story') renderRecoveryStory(it);
   else if (it.t === 'redgum-bell') renderRedgumPressure(it);
+  else if (it.t === 'redgum-poster-reply') renderRedgumPosterReply(it);
   else if (it.t === 'self-promo') renderSelfPromo(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
@@ -6634,6 +6645,37 @@ function settlePolitics(bout, approach) {
   }
   b.finish = 'win'; b.trust = 1; s.f.beltDue = 1;
   return { head:'Next month', txt:'You tell the promoter you’ll drop it the next time you’re both on the card. He agrees, because ' + opp + ' is standing right there and heard you. Next time, he will collect.', e:{ rp:0 } };
+}
+const REDGUM_POST_CTX={loc:'Your wrestling page',place:'After the Redgum show · At home',bg:'home'};
+function renderRedgumPosterReply(it) {
+  hideRight(); setLeft('d'); setAccent(CAST.you.rim); showStoryBeat(null,false);
+  const dl=$('dialogue'), box=$('choices');
+  $('speaker').textContent='A message from the crowd'; $('speaker').className='speaker';
+  dl.className='dialogue'; box.replaceChildren();
+  for (const [key,label] of [['chef','Put a chef’s hat on the poster and apologise'],['plain','Apologise without reposting the poster']]) {
+    const btn=document.createElement('button'); btn.type='button'; btn.className='choice-btn'; btn.textContent=label;
+    btn.onclick=()=>{
+      if (busy || !btn.isConnected || it!==s.q[s.qi]) return;
+      if (typing) {finishTyping();return;}
+      busy=true;
+      const chef=key==='chef';
+      s.f.redgumPosterReply=key;
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
+      const lines=[
+        L('narr',chef
+          ? 'You edit the poster, keeping the same photo and giant ring name. The only thing you add is a tall white chef’s hat, tilted over one eyebrow. You post it on your own wrestling page.'
+          : 'You leave the poster alone. You write a short post on your own page so anyone who bought a ticket can see it.',null,{ctx:it.ctx}),
+        L('you',chef
+          ? 'Sorry to anyone who came expecting to see me wrestle. The poster gave you that impression and I helped spread it. Thanks for coming anyway. Hope the sausages were all right.'
+          : 'Sorry if you bought a ticket expecting a match from me. I shared the poster and I should’ve made it clearer that I wasn’t booked for a match. Thanks for coming and asking for me.', 'n',{ctx:it.ctx}),
+        R({speaker:'Your wrestling page',head:chef?'The chef poster gets shared':'The fans get an answer',ctx:it.ctx,e:chef?{ca:1}:{},
+          txt:chef?'The dad from the counter comments, “Sausages were fine. Still wanted to see you wrestle.” Redgum asks you to take the picture down. You leave it up.':'The dad from the counter replies that he’s glad someone explained. He asks you to share the next date once you know you’re actually on.'})
+      ];
+      s.q.splice(s.qi,1,...lines); busy=false; renderQ();
+    };
+    box.append(btn);
+  }
+  typeText(dl,'People paid for a ticket after reading your story. What do you tell them?');
 }
 const SELF_PROMO_HOME={loc:'Getting your name out',place:'Home · Between coast shows',bg:'home'};
 const VETERAN_CLIP_COST=120;
@@ -9066,6 +9108,7 @@ function validState(x){
         && Number.isInteger(i.shifts) && i.shifts >= 0 && i.shifts <= 4
         && typeof i.side === 'boolean' && typeof i.trial === 'boolean' && typeof i.didMonth === 'boolean')
       || (i.t === 'redgum-bell' && !x.circuit && x.f.redgumBellPressure === true && !!i.ctx)
+      || (i.t === 'redgum-poster-reply' && !x.circuit && x.f.redgumPosterReplySeen === true && !x.f.redgumPosterReply && !!i.ctx)
       || (i.t === 'self-promo' && !x.circuit && x.f.selfPromoSeen === true && !x.f.selfPromoRoute && !!i.ctx)
       || (i.t === 'recovery-story' && !x.circuit && x.f.recoveryStory === true && !!i.ctx && ['away','return'].includes(i.part))
       || (i.t === 'injury-review' && !x.circuit && !!i.ctx && !!x.mo && Number.isInteger(i.w)
