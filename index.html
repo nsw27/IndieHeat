@@ -8033,17 +8033,19 @@ function setRingOpponent(path) {
   image.src = href;
 }
 
-// Victory and defeat cut-outs only belong to settled results. Keep the live pin,
-// count-out, hood, tag and betrayal presentation in its own visual language.
+// Held outcome shots are only for real pinfalls. Live kickouts use the
+// appropriate down pose separately; matches under the hood never use Bushido’s kit.
 function resultPoseFor(b, result, ending, turn) {
   if (!result || result.draw || result.method || ending !== 'pin' || turn ||
-      b.mask || b.tag || b.storySpot === 'recoveryHeel') return '';
+      b.tag || b.storySpot === 'recoveryHeel') return '';
+  if (b.mask) return b.drill ? '' : (result.won ? 'merc-win' : 'merc-loss');
   if (b.drill) return result.won ? 'training-win' : 'training-loss';
   return result.won ? 'result-win' : b.wear >= 4 && b.impactSite ? 'result-hurt' : 'result-loss';
 }
 const RING_RESULT_BOXES = {
   'result-win':[153,24,77,106], 'result-loss':[127,95,140,41], 'result-hurt':[140,64,102,72],
-  'training-win':[105,46,84,112], 'training-loss':[63,114,156,43]
+  'training-win':[105,46,84,112], 'training-loss':[63,114,156,43],
+  'merc-win':[125,22,106,106], 'merc-loss':[128,99,146,39]
 };
 function setSvgArt(image,path,{x,y,width,height}) {
   const href = artworkURL(path);
@@ -8052,9 +8054,10 @@ function setSvgArt(image,path,{x,y,width,height}) {
 }
 function renderResultPose(key) {
   const art=$('boutArt');
-  if (!key) { delete art.dataset.resultPose; return; }
+  if (!key) { delete art.dataset.resultPose; $('boutResultArt').removeAttribute('href'); return; }
   const [x,y,width,height]=RING_RESULT_BOXES[key];
-  setSvgArt($('boutResultArt'),'assets/bushido/match/'+key+'.webp',{x,y,width,height});
+  const src = key.startsWith('merc-') ? 'assets/merc/result-'+key.slice(5) : 'assets/bushido/match/'+key;
+  setSvgArt($('boutResultArt'),src+'.webp',{x,y,width,height});
   const shadow=$('boutResultShadow'), down=key.endsWith('loss') || key.endsWith('hurt');
   const horizontal=key.endsWith('loss'), floor=y+height;
   // Ground shadow overlaps the pose: shoulders/hips for a flat fall, feet otherwise.
@@ -8552,10 +8555,10 @@ function renderBout(it, animate = false) {
   }
   clearTimeout(renderBout.poseTimer);
   const pose = resultPoseFor(b,result,ending,turn);
-  const bushidoCanBeDown = !turn && !b.mask && b.tag?.legal !== 'johnny' && b.storySpot !== 'recoveryHeel';
-  const downOnMat = bushidoCanBeDown && (last?.motion === 'near-you' || ending === 'pin' && !result.won ||
+  const playerCanBeDown = !turn && !(b.mask && b.drill) && b.tag?.legal !== 'johnny' && b.storySpot !== 'recoveryHeel';
+  const downOnMat = playerCanBeDown && (last?.motion === 'near-you' || ending === 'pin' && !result.won ||
     last?.move === 'wait-crowd' || !last && b.phase === 2 && b.comebackWaited);
-  const livePose = downOnMat ? (b.drill ? 'training-loss' : 'result-loss') : '';
+  const livePose = downOnMat ? (b.mask ? 'merc-loss' : b.drill ? 'training-loss' : 'result-loss') : '';
   renderResultPose(animate ? livePose : pose || livePose);
   renderRingReferee(b,it.venue);
   updateBoutCamera();

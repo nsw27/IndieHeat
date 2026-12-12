@@ -45,7 +45,7 @@ const { chromium } = require('playwright');
           it.b.last.result.draw=true; renderBout(it);
           if (art.dataset.resultPose) throw Error('Celebrated a draw');
           it.b.mask=true; it.b.last.result.draw=false; renderBout(it);
-          if (art.dataset.resultPose) throw Error('Unmasked the Merc');
+          if (drill ? !!art.dataset.resultPose : !art.dataset.resultPose?.startsWith('merc-')) throw Error('Wrong gear under the hood');
         }
         function find(loc,key) {
           s.scene=story.findIndex(sc=>sc.loc===loc);

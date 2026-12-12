@@ -195,7 +195,7 @@ Backstage favours now return in other chapters. Taking Rocco’s spare tape is o
 
 ### Match and Redgum artwork
 
-The pin result art is a held shot after the count, not an animation pose: use practice clothes for a drill, normal ring gear for a routine win or loss, and the hurt loss only when the bout records a specific impact and high wear. Never replace Merc, tag, draw, walk-out or rumble results with these Bushido cut-outs. Referee illustrations stay behind the fighters and use separate practice, hall and club art. Their use is visual only; the match caller and counting rules have not changed.
+Use the grounded loss pose during a pin or kickout, and reserve the raised-arms victory pose for the completed count: use practice clothes for a drill, normal ring gear for a routine win or loss, and the hurt loss only when the bout records a specific impact and high wear. Merc has separate camo victory and defeat cut-outs for the hooded bouts. Never use Bushido art under the hood, or show a pin result for a draw, walk-out or rumble. Referee illustrations stay behind the fighters and use separate practice, hall and club art. Their use is visual only; the match caller and counting rules have not changed.
 
 Keep the front-page art on the chosen press branch, the canteen art at the counter, the pre-debut nerves before the entrance, and the blue-headband high-fives at the guardrail after the Redgum match. Reuse the contained scene panel instead of forcing an image into an adjacent moment. Run `node tools/check_new_art.cjs` against source and standalone HTML to cover these selections.
 
