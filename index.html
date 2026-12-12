@@ -2601,7 +2601,7 @@ const KESTREL_TUNEUP_COST = 38; // $30 short session, $8 return bus fare.
 const KITCHEN_TABLE = { loc:'The Kitchen Table', place:'Home · After the show', bg:'onCall' };
 // Cash here is the amount the player can add to the career wallet, not gross salary.
 const WEEKLY_WORK_CASH = 100, OVERTIME_CASH = 50, SATURDAY_SHIFT_CASH = 50;
-const WEIGHTS_FEE = 15, RING_SESSION_FEE = 25, CIRCUIT_RING_FEE = 10, COMEBACK_CLINIC_FEE = 10;
+const WEIGHTS_FEE = 50, RING_SESSION_FEE = 50, CIRCUIT_RING_FEE = 10, COMEBACK_CLINIC_FEE = 10;
 var COURSE_FEE = 1500, BLOCK_FEE = 400, TRIAL_FEE = 60, WEEK_PETROL = 24;
 const SHIFT_WEEK_PAY = WEEKLY_WORK_CASH, SIDE_JOB_PAY = 75, MONTH_PAY = 4 * WEEKLY_WORK_CASH;
 const EXPO_PARKING = 50, EXPO_OT_NET = OVERTIME_CASH, EXPO_OT_BODY = 3;
@@ -4795,6 +4795,7 @@ function setDesk(kind, title = ''){
   $('choices').scrollTop = 0;
   delete vn.dataset.payoff;
   delete vn.dataset.resultSize;
+  delete vn.dataset.payday;
   delete vn.dataset.storyBeat;
   $('storyBeat').hidden = true;
   $('resultHeading').hidden = true;
@@ -5279,6 +5280,7 @@ function showResultView(o){
   const dl = $('dialogue'); dl.className = 'dialogue res';
   const vn = $('vn'), heading = $('resultHeading');
   vn.dataset.payoff = 'story';
+  vn.toggleAttribute('data-payday', !!o.payday);
   vn.dataset.resultSize = !o.extra && o.txt.length <= 290 ? 'short' : 'long';
   vn.querySelector('.main').scrollTop = 0;
   $('dbox').scrollTop = 0;
@@ -5294,8 +5296,8 @@ function showResultView(o){
   if (o.extra) summary.appendChild(o.extra);
   const chips = document.createElement('div'); chips.className = 'chips';
   const noCash = ['<span class="chip flat">No cash</span>', '<span class="chip flat">No cash · a feed</span>'];
-  chips.innerHTML = noCash.includes(o.chips) ? o.chips : chipsHTML(o.real);
-  summary.append(chips);
+  chips.innerHTML = noCash.includes(o.chips) ? o.chips : chipsHTML(o.payday ? {...o.real,mon:0} : o.real);
+  if (!o.payday || STAT_KEYS.some(key => key !== 'mon' && o.real?.[key])) summary.append(chips);
   box.append(contButton('Continue', o.onCont));
   typeText(dl, o.txt, null, o.slow);
 }
@@ -5499,7 +5501,7 @@ const ACT_ICON = {
   collect:'<svg viewBox="0 0 24 24"><path d="M4 8l8 5 8-5M4 8v8h16V8"/></svg>',
   errand:'<svg viewBox="0 0 24 24"><path d="M5 16h14M7 16l1-5h8l1 5M9 11V8h6v3"/></svg>'
 };
-const GAPNAME = { work:'Day job', weights:'Weights gym', mobility:'Mobility', repay:'Paid back a loan', favour:'Repaid a favour', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
+const GAPNAME = { work:'Day job', weights:'Weights gym', mobility:'Mobility', repay:'Paid back a loan', favour:'Repaid a favour', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', media:'Match highlights', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
 
 /* ---------- Beat builders ---------- */
 const L = (who, txt, mood, extra) => Object.assign({ t:'line', who, txt, mood }, extra || {});
@@ -6167,7 +6169,7 @@ function renderBoard(){
   messages.append(demand);
   const bills = document.createElement('p');
   bills.className = 'booking-notices';
-  bills.textContent = '$'+monthlyBills()+' in household bills at month-end, separate from the fares above. Only count show pay when it’s in your hand.';
+  bills.textContent = '$'+monthlyBills()+' in household bills at month-end, separate from the fares above. Only count show pay when it’s in your hand. One good match with a useful clip can be worth more than three trips.';
   messages.append(bills);
   $("boardFooter").replaceChildren(row);
   updateBoardUI();
@@ -6517,18 +6519,34 @@ function renderQRes(it){
   if (it.plate) setBg(it.plate);
   // Injuries affect the result text and mood, not where the scene takes place.
   let extra = null;
-  if (it.kind === 'wage' || it.kind === 'ot') {
+  const payday = it.kind === 'wage' || it.kind === 'ot';
+  if (payday) {
     extra = document.createElement('div'); extra.className = 'wage'; extra.id = 'wage';
     extra.innerHTML = '<span id="wageN">$0</span><small></small>';
     extra.querySelector('small').textContent = it.payLabel || (it.kind === 'ot' ? 'Extra overtime pay' : 'Work pay');
     rollWage(extra, it.amt, fresh);
+    const wallet = document.createElement('p');
+    wallet.className = 'payday-wallet';
+    wallet.textContent = 'Wallet now: '+fmt('mon',s.mon);
+    extra.append(wallet);
+    if (s.mo && Number.isInteger(it.w)) {
+      const cell = s.mo.cal.find((c,i)=>i>=it.w && c.show && !c.missed);
+      const offer = s.mo.offers.find(o=>o.id===cell?.show);
+      if (offer) {
+        const note = document.createElement('p');
+        note.className = 'payday-next';
+        const fare = dueFare(offer);
+        note.textContent = 'Next: '+offer.name+(fare ? ' · $'+fare+' upfront. '+(s.mon>=fare ? fmt('mon',s.mon-fare)+' left after travel.' : fmt('mon',fare-s.mon)+' short.') : ' · No upfront travel cost');
+        extra.append(note);
+      }
+    }
     if (fresh) { const pc = $('pcard'); pc.classList.remove('slump'); void pc.offsetWidth; pc.classList.add('slump'); }
   }
   if (it.matchCard) {
     const {opp, tone, line, tag, masked} = it.matchCard;
     extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName());
   }
-  showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, accent:it.accent, onCont:nextQ });
+  showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, accent:it.accent, onCont:nextQ });
 }
 function rollWage(el, amt, animate){
   const n = el.querySelector('#wageN');
@@ -6676,6 +6694,7 @@ function storyRoutineChoice(k, w) {
   if (k === 'mobility') return {e:{bod:2}};
   if (k === 'gym') return {injured,e:injured ? {} : {mon:-RING_SESSION_FEE,bod:-2,rp:2}};
   if (k === 'promo') return { e:{ca:2} };
+  if (k === 'media') return { e:{ca:4} };
   return {};
 }
 function storyWeekPreview(k, w, next, carried) {
@@ -6686,12 +6705,13 @@ function storyWeekPreview(k, w, next, carried) {
   const load = next === w ? routineLoad(s.recentWeeks,timeline,w) : null;
   const d = {
     work:load?.spent === 'shifts' ? 'Stacked work costs 1 starting Stamina this weekend.' : 'Cash for wrestling after work costs. Monthly bills are separate.',
-    gym:carried.drilled ? 'Your drill is ready. Another session builds Rep but adds wear.' : 'Practise a full exchange. Bank an escape and build Rep.',
-    weights:'Build your gas tank. Rest restores more Body, but doesn’t keep you conditioned.',
+    gym:carried.drilled ? 'Another week builds Rep but adds wear.' : 'Two coached nights for the week. Practise an exchange and bank an escape.', 
+    weights:'A week’s gym membership. Two short sessions to build conditioning.',
     mobility:'Maintain conditioning without paying for the gym.',
     light:'Stay sharp without taking falls.',
     rest:carried.rested ? 'More recovery. The match bonus doesn’t stack.' : 'Recover more Body and shake off work or weights fatigue.',
-    promo:carried.promo ? 'Build your following. The match bonus doesn’t stack.' : 'Build your following before the next show.'
+    promo:carried.promo ? 'Build your following. The match bonus doesn’t stack.' : 'Build your following before the next show.',
+    media:s.f.matchHighlights === 'clip' ? 'Use the clear match clip on your wrestling page.' : 'Put the strong ringside shot on your wrestling page.'
   }[k];
   if (k === 'work') return {d,hits:['+$'+a.pay+' Cash',body(capped(a.worn ? -2 : -1,'bod'))]};
   if (k === 'rest') {
@@ -6705,7 +6725,7 @@ function storyWeekPreview(k, w, next, carried) {
   const hits = choiceStatLabels(a.e).filter(label => !label.endsWith(' unchanged'));
   if (k === 'weights' || k === 'mobility') hits.push('Maintain conditioning');
   if (k === 'gym' && next >= 0 && !carried.drilled) hits.push('Practised escape');
-  if (k === 'promo' && next >= 0 && !carried.promo) hits.push('+1 Opening Crowd');
+  if ((k === 'promo' || k === 'media') && next >= 0 && !carried.promo) hits.push('+1 Opening Crowd');
   return {d,hits};
 }
 function storyWeekBrief(offer, week, prep) {
@@ -6794,6 +6814,7 @@ function renderGap(it){
   if (routine && !s.f.mustWork && nextOffer && !nextOffer.rumble && !nextOffer.publicShow && !nextOffer.carny &&
       !nextOffer.standby && !nextOffer.rematch && !isJohnnyTagBooking(nextOffer) && !carried.scout &&
       (curStage()>=3 || s.f.hallMatchOnTape)) acts.push({k:'tape',t:'Watch match tape'});
+  if (routine && !s.f.mustWork && availableShowMedia()) acts.push({k:'media',t:'Post your match highlights'});
   if (routine && !s.f.mustWork && !nextOffer && !s.f.cornerNightStarted && curStage()>=3)
     acts.push({k:'corner',t:'Take a rookie’s corner',d:'Help Nate through a match. No travel charge or bumps.',hits:['Ringside choice']});
   if(routine && !s.f.mustWork && s.f.comebackLesson==='note')acts.push({k:'comeback',t:'Work on comeback timing',
@@ -6814,7 +6835,7 @@ function renderGap(it){
       a.k === 'weights' ? WEIGHTS_FEE : a.k === 'comeback' ? COMEBACK_CLINIC_FEE : 0;
     const gymShort = fee > 0 && s.mon < fee;
     b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span>';
-    b.querySelector('.ico').innerHTML = ACT_ICON[a.k] || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
+    b.querySelector('.ico').innerHTML = (a.k === 'media' ? ACT_ICON.promo : ACT_ICON[a.k]) || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
     b.querySelector('b').textContent = a.t;
     const preview = routine ? storyWeekPreview(a.k,it.w,next,carried) : null;
     b.querySelector('span').textContent = gymShort ? 'You need $'+fee+' for this session.' : (preview?.d || details[a.k] || a.d);
@@ -6896,7 +6917,7 @@ function doGap(it, k, creditor){
   s.mo.cal[it.w].gap = k;
   if (k === 'work') s.f.mustWork = false;
   const beats = genGap(k, it.w);
-  if (ask && !broke && ['work','gym','weights','mobility','light','rest','promo','tape','corner','comeback','lawn'].includes(k)) snubAsk(ask, beats);
+  if (ask && !broke && ['work','gym','weights','mobility','light','rest','promo','media','tape','corner','comeback','lawn'].includes(k)) snubAsk(ask, beats);
   s.q.splice(s.qi, 1, ...beats);
   busy = false; renderQ();
 }
@@ -7056,6 +7077,14 @@ function genGap(k, w){
       impact:hurt ? null : {[site]:2},
       plate:place, w, ctx:weekCtx(w,'The Gym', place), mood:hurt ? 'hurt' : 'd'})];
   }
+  if (k === 'media') {
+    const clip = s.f.matchHighlights === 'clip';
+    delete s.f.matchHighlights;
+    return [R({kind:'media',speaker:'Your wrestling page',head:'Something worth sharing',
+      txt:clip ? 'You post the exchange with the crowd audible, and put the full match link underneath for bookers. By morning, people who weren’t there have seen what you actually did.'
+        : 'You credit the photographer and post the shot with the promotion tagged. Your face and gear are clear. People share it with friends who weren’t at the show.',
+      e:{ca:4},w,ctx:weekCtx(w,'At Home','home'),mood:'h'})];
+  }
   if (k === 'light') return [R({kind:'light', speaker:'Training', head:'Call it before you move',
     txt:'You run the calls and footwork and sit out the extra falls. When the regular comes in to see who’s still training, you’re already changing your shoes.' + familyNight('light'),
     w, ctx:s.circuit ? weekCtx(w,'Your Week','hall') : weekCtx(w,'Wrestling Training','trainingHall'), mood:'n'})];
@@ -7155,7 +7184,7 @@ function matchPrepFor(cal, week) {
   // A show you actually worked closes the window. Missed bookings leave the prep available.
   while (first > 0 && (!cal[first - 1].show || cal[first - 1].missed || cal[first - 1].crewOnly)) first--;
   const activities = new Set(cal.slice(first, week + 1).map(cell => cell.ringLight && cell.gap === 'gym' ? 'light' : cell.gap));
-  return { drilled:activities.has('gym'), timing:activities.has('light'), rested:activities.has('rest'), promo:activities.has('promo'), ...(activities.has('tape')?{scout:true}:{}) };
+  return { drilled:activities.has('gym'), timing:activities.has('light'), rested:activities.has('rest'), promo:activities.has('promo') || activities.has('media'), ...(activities.has('tape')?{scout:true}:{}) };
 }
 
 function hasPull() { return s.ow >= 4; }
@@ -7819,6 +7848,14 @@ function boutLabel(b){
   return format ? format.label + ' · ' + finish : finish;
 }
 
+function availableShowMedia() { return ['photo','clip'].includes(s.f.matchHighlights) && s.ca < 100; }
+function hasRingsideCamera(it) {
+  const {bout,w} = it;
+  const b = bout.b;
+  return !s.circuit && curStage() >= 3 && w != null && !availableShowMedia() && s.ca < 100
+    && !bout.vague && ['av','bcw','widebay'].includes(bout.venue)
+    && !b.reelAgenda && !b.carny && !b.mask && !b.politics && b.format !== 'rumble';
+}
 function showCallChoiceRead(it, approach) {
   const b = it.bout.b, canCall = hasPull();
   return ({
@@ -7826,6 +7863,7 @@ function showCallChoiceRead(it, approach) {
     check: 'Check the mat and ropes · Learn the venue’s quirks' +
       (!b.tag && b.format !== 'sprint' ? ' and scout the opening' : ''),
     fire: 'Start with +2 Crowd · Costs 1 Stamina',
+    photo: 'Give up the warm-up chat. Keep the finish and '+(b.production==='camera'?'hit the camera corner for a usable clip.':'get the crowd up for a usable photo.'),
     lift: 'No upfront fare · Costs 1 Stamina' +
       (returnPurse(it.bout.venue) || VENUES[it.bout.venue].parking ? ' · They can deduct travel from the envelope' : ''),
     pull: 'No travel cost · Miss the booking and lose 2 Rep',
@@ -7928,7 +7966,8 @@ function renderShowCall(it){
     ] : [
     ['talk', b.faceCoach ? 'Walk the rookie through the calls before doors' : 'Walk through the match together'],
     ['check', 'Check the ring and watch the opener'],
-    ['fire', 'Work the aisle before the bell']
+    ['fire', 'Work the aisle before the bell'],
+    ...(hasRingsideCamera(it) ? [['photo', b.production === 'camera' ? 'Talk to the ringside camera operator' : 'Talk to the ringside photographer']] : [])
     ])
   ];
   const dl = $('dialogue'), box = $('choices');
@@ -7988,6 +8027,11 @@ function takeShowCall(it, approach){
         : b.reelPlan==='trade'?'You give him one clear shot for the clip. He gives you one comeback. You make him repeat the order before you leave.'
         :'You tell him the match already has an opening and a finish. He puts the list away. He’s less inclined to help if you need to change anything out there.';
       s.log.push({stage:curStage(),loc:ctx.loc,t:b.reelPlan==='all'?'Agreed to feed his highlight reel':b.reelPlan==='trade'?'Traded one highlight for a comeback':'Kept the booked match instead of feeding the reel'});
+    } else if (approach === 'photo') {
+      bout.b.mediaBrief = true;
+      setup = bout.b.production === 'camera'
+        ? 'You ask the camera operator where the light is good and when they’ll be on your side. They’ll send you a clip if you give them a clean exchange. You skip the extra run-through with your opponent.'
+        : 'You learn the photographer’s name, ask where they’ll be and offer to credit their work. They’ll watch for your crowd moment. You skip the extra run-through with your opponent.';
     } else setup=prepareBout(bout.b, approach);
     if(!s.circuit && s.f.comebackLesson==='trained' && canReadComeback({...bout.b,phase:2})){
       bout.b.comebackRehearsed=true;
@@ -9204,6 +9248,16 @@ function finishBout(it, result) {
   }
   const feedback = b.mask || b.storySpot === 'veteran' ? null : houseFeedback(it, result);
   if (feedback) text += '\n\n' + feedback.text;
+  if (b.mediaBrief) {
+    const video = b.production === 'camera';
+    const gotIt = !result.changedFinish && !result.fumbled && !result.method && (video ? !!b.delivered : b.heat >= 4);
+    if (gotIt) {
+      s.f.matchHighlights = video ? 'clip' : 'photo';
+      s.log.push({stage:curStage(),loc:ctx.loc,t:video ? 'Got a usable match clip' : 'Got a strong ringside photo'});
+      text += video ? '\n\nThe operator sends the clip and the full match link. You can post the high point on a free weeknight.'
+        : '\n\nThe photographer sends a clean shot of the crowd behind you. One good photo makes this date worth more than a line on your record. Put it up on a free weeknight.';
+    } else text += '\n\nThey checked the shot, but there’s nothing worth posting from your part of the match this time.';
+  }
   const clipReturn = matchEnding(b,result) === 'pin' && won && result.changedFinish && b.heat >= 4 && !b.tag && canEarnClipDate(it);
   const repairWorked = it.rematchPlan === 'repair' && !result.changedFinish && !result.fumbled && b.trust >= 2;
   if (repairWorked) text += '\n\nHe sticks around until you’re through the curtain. “If I’m on next month, I’ll work with you.”';
@@ -9520,10 +9574,10 @@ function renderDuty(it) {
     b.onclick = () => takeDuty(it, take);
     grid.append(b);
   };
-  add('stay', 'Fill in under the hood', 'Keep it simple. Give the babyface a match and take the booked pin. No extra pay.', 'standin');
+  add('stay', 'Fill in under the hood', 'More ring time without another trip. Take the booked pin. No extra pay.', 'standin');
   if (!s.circuit && (s.f.heelCurious || hoodIntroduced())) {
     add('stay', s.f.heelRegular ? 'Bring back the heel act' : 'Work the crowd as a heel',
-      'Make the crowd want the babyface to win. Spend more energy working the room, without changing the finish.', 'character');
+      'Build a second act. Work the crowd, keep the finish and keep both names separate.', 'character');
   }
   add('home', 'Keep it off', 'One match. One drive. Home earlier.', false);
   box.append(grid);
@@ -10076,6 +10130,7 @@ function validBout(it) {
     && (b.position == null || Object.hasOwn(RING_POSITIONS, b.position))
     && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')
+    && (b.mediaBrief == null || b.mediaBrief === true && !b.drill && !b.mask && b.format !== 'rumble')
     && (b.entranceRibDance == null || b.entranceRibDance === true && !!b.tag && it.venue === 'widebay' && !!b.johnnyAngle)
     && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
     && (b.reelAgenda == null || b.reelAgenda === true && b.sixBeat === true && b.caller==='showboat' && !b.tag && !b.drill)

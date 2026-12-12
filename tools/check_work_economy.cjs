@@ -36,9 +36,9 @@ const {chromium}=require('playwright');
    await next();
    assert.equal(await page.locator('#acts [data-k=work]').count(),1);
    if(mode==='story') {
-    assert.equal(await page.locator('#acts [data-k=gym] [data-impact=cost]').first().innerText(),'−$25 Cash');
+    assert.equal(await page.locator('#acts [data-k=gym] [data-impact=cost]').first().innerText(),'−$50 Cash');
     await page.locator('#acts [data-k=gym]').click();
-    assert.equal(await page.evaluate(()=>s.mon),265);
+    assert.equal(await page.evaluate(()=>s.mon),240);
    }
    const costs=await page.evaluate(()=>{
     const expo=expoOvertime({...s,mon:0});

@@ -35,6 +35,8 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8768/';
         await page.locator('#choices button[data-k="' + k + '"]').click();
         const prose = await read();
         const seen = await page.evaluate(async () => {
+          await document.fonts.ready;
+          await Promise.all([...document.querySelectorAll('#vn .portrait-card img')].map(img=>img.decode().catch(()=>{})));
           await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
           const box = id => $(id).getBoundingClientRect();
           const x = box('choices'), d = box('dbox'), p = box('pcard'), b = box('bars');
@@ -74,7 +76,7 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8768/';
       assert.match(await hits('work'), /\+\$100/);
       assert.match(await hits('weights'), /\+4 Body/);
       const tidy = await choose('weights','Weights Gym','gymStrong');
-      assert.equal(tidy.body,82); assert.equal(tidy.money,285);
+      assert.equal(tidy.body,82); assert.equal(tidy.money,250);
       await seed(['weights','promo']);
       assert.equal(await page.locator('#acts [data-k=weights]').count(),0);
       assert.match(await hits('mobility'), /Maintain conditioning/);
