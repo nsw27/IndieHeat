@@ -5146,6 +5146,7 @@ const ACT_ICON = {
   light:'<svg viewBox="0 0 24 24"><path d="M5 16c2-4 4-6 7-6s5 2 7 6"/><path d="M12 6v2M8 8l1 1M16 8l-1 1"/></svg>',
   rest:'<svg viewBox="0 0 24 24"><path d="M4 16h16M6 16v-3a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3M8 10V8"/></svg>',
   promo:'<svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="12" rx="4"/><path d="M8 12H6a3 3 0 0 0 0 6h1M12 18v3"/></svg>',
+  corner:'<svg viewBox="0 0 24 24"><path d="M5 20V4h14M5 8h14M5 12h14M15 20V4"/></svg>',
   tape:'<svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>',
   lawn:'<svg viewBox="0 0 24 24"><path d="M4 16h10l2-4h4M6 16v3M12 16v3M5 12c2-3 4-3 6 0"/></svg>',
   repay:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5c.6-1 4-1 4.5 1s-1 2-2.5 2-3 .5-2.5 1.5 4 .5 4.5 0"/></svg>',
@@ -5153,7 +5154,7 @@ const ACT_ICON = {
   collect:'<svg viewBox="0 0 24 24"><path d="M4 8l8 5 8-5M4 8v8h16V8"/></svg>',
   errand:'<svg viewBox="0 0 24 24"><path d="M5 16h14M7 16l1-5h8l1 5M9 11V8h6v3"/></svg>'
 };
-const GAPNAME = { work:'Day job', weights:'Weights gym', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', tape:'Tape study', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
+const GAPNAME = { work:'Day job', weights:'Weights gym', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', tape:'Tape study', corner:'Worked the corner', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
 
 /* ---------- Beat builders ---------- */
 const L = (who, txt, mood, extra) => Object.assign({ t:'line', who, txt, mood }, extra || {});
@@ -5998,6 +5999,7 @@ function renderQ(){
   else if (it.t === 'redgum-bell') renderRedgumPressure(it);
   else if (it.t === 'redgum-poster-reply') renderRedgumPosterReply(it);
   else if (it.t === 'entrance-rib') renderEntranceRib(it);
+  else if (it.t === 'corner-night') renderCornerNight(it);
   else if (it.t === 'self-promo') renderSelfPromo(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
@@ -6291,6 +6293,8 @@ function renderGap(it){
   if (routine && !s.f.mustWork && nextOffer && !nextOffer.rumble && !nextOffer.publicShow && !nextOffer.carny &&
       !nextOffer.standby && !nextOffer.rematch && !isJohnnyTagBooking(nextOffer) && !carried.scout &&
       (curStage()>=3 || s.f.hallMatchOnTape)) acts.push({k:'tape',t:'Watch match tape'});
+  if (routine && !s.f.mustWork && !nextOffer && !s.f.cornerNightStarted && curStage()>=3)
+    acts.push({k:'corner',t:'Take a rookie’s corner',d:'Nate needs a familiar face at ringside. No travel charge, pay or bumps.',hits:['Ringside choice']});
   if (!s.f.mustWork && curStage() >= 4 && !s.circuit && !s.mo.cal.some(c => c.gap === 'lawn')) acts.push({ k:'lawn', t:'Mow the lawn',
     d:'No pay. Tara won’t start until it’s done.', hits:['No pay','+Rep','−Body'] });
   if (!s.f.mustWork && s.f.loanOwe && s.mon >= s.f.loanOwe) acts.push({ k:'repay', t:'Pay back $' + s.f.loanOwe,
@@ -6392,7 +6396,7 @@ function doGap(it, k, creditor){
   s.mo.cal[it.w].gap = k;
   if (k === 'work') s.f.mustWork = false;
   const beats = genGap(k, it.w);
-  if (ask && !broke && ['work','gym','weights','light','rest','promo','tape','lawn'].includes(k)) snubAsk(ask, beats);
+  if (ask && !broke && ['work','gym','weights','light','rest','promo','tape','corner','lawn'].includes(k)) snubAsk(ask, beats);
   s.q.splice(s.qi, 1, ...beats);
   busy = false; renderQ();
 }
@@ -6477,6 +6481,15 @@ function familyNight(k){
   return '';
 }
 function genGap(k, w){
+  if (k==='corner') {
+    s.f.cornerNightStarted=true;
+    const ctx={loc:'The Rookie’s Corner',place:'Local hall · No booking tonight',bg:'show'};
+    return [
+      L('opp','My lift’s also my corner man and he’s been put on the door. Can you sit where I can see you? If I look lost, tap your knee once. I’ll know to go back to the wristlock.','n',{ctx,nm:'Nate Vale'}),
+      L('narr','You take the last folding chair. A kid at the rail asks Nate for an elbow drop. “How many?” he asks. “All of them,” she says. Then the bell goes and he forgets which end of the ring to look at.',null,{ctx}),
+      {t:'corner-night',ctx,w}
+    ];
+  }
   if (k==='tape') return [R({kind:'tape',speaker:'Tape study',head:'Watch what he does before the move',
     txt:'You replay the bit before the regular takes over. A step to the ropes. A look to the front row. A forearm his partner can see coming. You jot down what to watch for. It’s a read, not a rehearsal. The tape won’t help if somebody goes off script.',
     w,ctx:weekCtx(w,'Match Tape','home'),mood:'n'})];
@@ -6730,6 +6743,48 @@ function settlePolitics(bout, approach) {
   }
   b.finish = 'win'; b.trust = 1; s.f.beltDue = 1;
   return { head:'Next month', txt:'You tell the promoter you’ll drop it the next time you’re both on the card. He agrees, because ' + opp + ' is standing right there and heard you. Next time, he will collect.', e:{ rp:0 } };
+}
+function renderCornerNight(it) {
+  hideRight(); setLeft('d'); setAccent(CAST.you.rim); showStoryBeat(null,false);
+  const dl=$('dialogue'), box=$('choices');
+  $('speaker').textContent='From the corner'; $('speaker').className='speaker';
+  dl.className='dialogue'; box.replaceChildren();
+  for (const [key,label,hint] of [
+    ['cue','Tap your knee once','Give Nate the cue he asked for.'],
+    ['clap','Get the front row clapping for Nate','Give him a crowd to work with, but no reminder of the call.'],
+    ['wait','Let him find the next call himself','Keep your hands down and trust the two in the ring.']
+  ]) {
+    const btn=document.createElement('button'); btn.type='button'; btn.className='choice-btn'; btn.textContent=label;
+    const note=document.createElement('span');note.className='choice-preview';note.textContent=hint;btn.append(note);
+    btn.onclick=()=>{
+      if (busy || !btn.isConnected || it!==s.q[s.qi]) return;
+      if (typing) {finishTyping();return;}
+      busy=true;
+      s.f.cornerNightChoice=key;
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
+      if(key==='clap')playCues(['clap','cheer']);
+      const lines=[
+        L('narr',key==='cue'
+          ? 'Nate spots the tap. Back to the wrist and back on his feet. His opponent follows instead of hurrying him. They get to the finish on the cue they agreed.'
+          : key==='clap'
+          ? 'The kid at the rail claps on every beat and her dad on every other one. Nate smiles in spite of himself. He rushes the next hold, but his opponent slows him down and they find the finish.'
+          : 'Nate looks over twice. On the third look his opponent has already offered him the wrist. Nate takes it. By the finish he’s watching the other wrestler instead of you.',null,{ctx:it.ctx}),
+        L('opp',key==='cue'
+          ? 'I looked for the whole match and couldn’t see any of it. Then I saw your knee. One thing was enough.'
+          : key==='clap'
+          ? 'I could hear them. Couldn’t remember the next hold, but I could hear them. Tell that kid I’ve still got both elbows.'
+          : 'I thought you’d stopped watching. Then I saw him put his hand out. I think I finally listened to the bloke I was wrestling.', 'h',{ctx:it.ctx,nm:'Nate Vale'}),
+        R({speaker:'After the bell',head:key==='cue'?'He heard the call':key==='clap'?'The front row came with him':'He found the hold himself',
+          txt:key==='cue'?'The trainer saw you keep to the cue Nate asked for. As he packs up, he says he’ll put in a word about how you work with rookies.'
+            :key==='clap'?'You’re not on the poster. The kid still asks if you’ll be in Nate’s corner next time.'
+            :'You help stack your chair and let the two wrestlers talk through their match. The trainer thanks you for giving them room to sort it out.',
+          e:key==='cue'?{rp:2}:key==='clap'?{ca:2}:{rp:1},ctx:it.ctx,w:it.w})
+      ];
+      s.q.splice(s.qi,1,...lines);busy=false;renderQ();
+    };
+    box.append(btn);
+  }
+  typeText(dl,'Nate hesitates halfway through a hold. He glances at your chair. There’s time for one thing from you.');
 }
 const ENTRANCE_RIB_CTX={loc:'The wrong entrance music',place:'Ternhaven · At the curtain',bg:'show'};
 function renderEntranceRib(it) {
@@ -7298,6 +7353,14 @@ function takeShowCall(it, approach){
     } else {
     if (lift && (returnPurse(bout.venue) || VENUES[bout.venue].parking)) bout.travelAdvance = it.fare;
     let setup = prepareBout(bout.b, approach);
+    if (!s.circuit && s.f.cornerNightChoice==='cue' && !s.f.cornerWordUsed && !bout.b.tag && !bout.b.mask &&
+        !bout.b.liberty && !bout.b.interruptions && !bout.b.storySpot && !bout.b.politics && !bout.b.rookie && !lift) {
+      s.f.cornerWordUsed=true;
+      const before=bout.b.trust;
+      bout.b.trust=boutLimit(before+1,4);
+      setup += ' The trainer from Nate’s show put in a word. Your opponent asks you to give him one clear cue like you gave Nate.' +
+        (before<bout.b.trust ? ' Starting Trust +1.' : ' You already have his trust.');
+    }
     if (approach === 'check' && !bout.b.tag && bout.b.format !== 'sprint') {
       bout.b.scouted = true;
       setup += ' You stay by the curtain long enough to see how your opponent likes to get control.';
@@ -9256,6 +9319,8 @@ function validState(x){
         && Number.isInteger(i.shifts) && i.shifts >= 0 && i.shifts <= 4
         && typeof i.side === 'boolean' && typeof i.trial === 'boolean' && typeof i.didMonth === 'boolean')
       || (i.t === 'redgum-bell' && !x.circuit && x.f.redgumBellPressure === true && !!i.ctx)
+      || (i.t === 'corner-night' && !x.circuit && x.f.cornerNightStarted === true && !x.f.cornerNightChoice && !!x.mo && !!i.ctx
+        && Number.isInteger(i.w) && i.w>=0 && i.w<4 && x.mo.cal[i.w].gap==='corner')
       || (i.t === 'entrance-rib' && !x.circuit && x.f.entranceRibSeen === true && !x.f.entranceRibChoice && !!i.ctx)
       || (i.t === 'redgum-poster-reply' && !x.circuit && x.f.redgumPosterReplySeen === true && !x.f.redgumPosterReply && !!i.ctx)
       || (i.t === 'self-promo' && !x.circuit && x.f.selfPromoSeen === true && !x.f.selfPromoRoute && !!i.ctx)
