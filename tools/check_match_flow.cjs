@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname,'..','bout.js'),'utf8');
-const match = vm.runInNewContext(source+'\n({startBout, boutOptions, boutCue, wrestleBeat, nextBoutPhase, heelMayCut})');
-const {startBout,boutOptions,boutCue,wrestleBeat,nextBoutPhase,heelMayCut} = match;
+const match = vm.runInNewContext(source+'\n({startBout, boutOptions, boutCue, wrestleBeat, nextBoutPhase, heelMayCut, boutPhaseOrder})');
+const {startBout,boutOptions,boutCue,wrestleBeat,nextBoutPhase,heelMayCut,boutPhaseOrder} = match;
 function step(b, key) {
   assert.ok(wrestleBeat(b,key), 'Unavailable '+key+' at phase '+b.phase);
   const last = b.last;
@@ -41,6 +41,27 @@ for (const finish of ['loss','win']) {
   assert.equal(step(regular,'booked').result.won,finish==='win');
 }
 
+for (const [variant, expected, choices] of [
+  [{}, [0,1,5,6,2,3], ['lock','sell','hope-flurry','cut-sell','flash','booked']],
+  [{format:'feature'}, [0,1,5,6,2,4,3], ['lock','sell','hope-reach','cut-breathe','flash','give-two','booked']],
+  [{format:'timed',finish:'draw'}, [0,1,5,6,2,3], ['lock','sell','hope-flurry','cut-sell','flash','bell']],
+  [{drill:true,tutorial:true}, [0,1,5,6,2,3], ['lock','sell','hope-flurry','cut-sell','flash','booked']],
+  [{format:'feature',mask:true,heelCharacter:true}, [0,1,5,6,2,4,3],
+    ['heel-handshake','heel-feed','hope-feed','cut-visible','heel-take-come-back','give-two','booked']],
+  [{format:'sprint'}, [0,1,3], ['lock','turn-sell','booked']]
+]) {
+  const b = start({sixBeat:true,...variant});
+  assert.deepEqual(Array.from(boutPhaseOrder(b)),expected);
+  for (const [i,move] of choices.entries()) {
+    assert.equal(b.phase,expected[i]);
+    const result = step(b,move);
+    assert.equal(!!result.result,i===choices.length-1);
+  }
+}
+assert.deepEqual(Array.from(boutPhaseOrder(start({sixBeat:true,interruptions:'public'}))),[0,1,2,3]);
+assert.deepEqual(Array.from(boutPhaseOrder(start({sixBeat:true,tag:{},format:'tag'}))),[0,1,2,3]);
+assert.deepEqual(Array.from(boutPhaseOrder(start({sixBeat:true,format:'feature',skippedNearFall:true}))),[0,1,5,6,2,3]);
+
 const tex = start({storySpot:'veteran',agreedAdjustment:true,heat:3,phase:2});
 assert.equal(step(tex,'call-comeback').holdPhase,false);
 assert.equal(tex.delivered,true);
@@ -60,4 +81,4 @@ for (const block of [{drill:true},{tag:{}},{mask:true},{politics:'title'},{liber
   {interruptions:'public'},{storySpot:'johnny'},{format:'sprint'},{format:'rumble'},{format:'timed'}]) {
   assert.equal(heelMayCut(start({phase:2,heelCut:true,...block})),false);
 }
-console.log('Match flow passed: classic, featured, timed, short, Tex, heel cut, poor recovery, and exclusions.');
+console.log('Match flow passed: six planned beats, featured near falls, short bouts, older saves, Tex and denied comebacks.');

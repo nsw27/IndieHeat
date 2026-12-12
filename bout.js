@@ -18,7 +18,7 @@ const BOUT_CALLERS = {
   }
 };
 
-const BOUT_PHASES = ['The shine', 'The heat', 'The comeback', 'The finish', 'The near fall'];
+const BOUT_PHASES = ['The shine', 'The heat', 'The comeback', 'The finish', 'The near fall', 'The hope spot', 'The cutoff'];
 const TAG_PHASES = ['First man in', 'Cut off', 'The hot tag', 'The finish'];
 const INTERRUPTION_CALLS = {
   'call-owner': { trust:1, wind:1, text:'You call to the owners. One finally comes over with the leash. Your partner gets up when you nod. At least neither of you had to guess when the match had stopped.' },
@@ -143,13 +143,54 @@ function surprisePinRep(won) {
   return won ? -2 : -3;
 }
 
-function nextBoutPhase(b) {
-  if (b.phase === 4) return 3;
-  if (b.format === 'sprint' || b.format === 'rumble') return b.phase === 0 ? 1 : 3;
-  if (b.phase === 2 && (b.last?.move === 'wrap' || b.cutoffState === 'conceded')) return 3;
-  if (b.format === 'feature' && b.phase === 2) return 4;
-  return b.phase + 1;
+/* IDs 0–4 are persisted in older saves. Add new IDs without renumbering. */
+function hasPlannedCutoff(b) {
+  return b.sixBeat === true && !b.tag && !b.interruptions && (!b.drill || b.tutorial)
+    && !['sprint','rumble'].includes(b.format) && (!b.mask || b.heelCharacter);
 }
+function boutPhaseOrder(b) {
+  if (b.format === 'sprint' || b.format === 'rumble') return [0,1,3];
+  return [0,1,...(hasPlannedCutoff(b) ? [5,6] : []),2,
+    ...(b.format === 'feature' && !b.skippedNearFall ? [4] : []),3];
+}
+function nextBoutPhase(b) {
+  if (b.phase === 2 && (b.last?.move === 'wrap' || b.cutoffState === 'conceded')) return 3;
+  const order = boutPhaseOrder(b);
+  return order[order.indexOf(b.phase) + 1] ?? 3;
+}
+
+const PLANNED_HOPE = {
+  face: {
+    cue:'He leaves a gap. Show the front row you might get out, but you haven’t got the match back yet.',
+    moves:{
+      'hope-flurry':{label:'Give them a quick flurry, then stop short', heat:2, wind:-1, motion:'strike', text:'You get two quick shots in and a kid on the rail calls for a third. He’s already back on your wrist. The crowd has seen you might get out.'},
+      'hope-reach':{label:'Reach for the rope and make them think you’ll get there', heat:1, trust:1, motion:'lock', text:'Your fingers almost touch the rope. Then he pulls you back into the middle. People shout at the ref, even though you never reached it.'}
+    }
+  },
+  heel: {
+    cue:'Make the crowd believe the babyface is about to get away. You’re still in charge of when to shut that door.',
+    moves:{
+      'hope-feed':{label:'Leave them a gap for a quick flurry', heat:2, wind:-1, motion:'bump', text:'You leave the gap where everyone can see it. The babyface hits twice and the front row starts to stand. You’re still close enough to take over.'},
+      'hope-tease':{label:'Let them get close enough to reach for the rope', heat:1, trust:1, motion:'lock', text:'You let the babyface’s fingers get within an inch of the rope, then pull them back. Someone at the rail starts telling the ref his job.'}
+    }
+  }
+};
+const PLANNED_CUTOFF = {
+  face: {
+    cue:'Here comes the cutoff you agreed on. Let the crowd feel the setback. The next opening is for your real comeback.',
+    moves:{
+      'cut-sell':{label:'Take the agreed cutoff and let the boos build', heat:1, trust:1, motion:'bump', text:'He takes you down before the third shot. You stay there just long enough for the boos to turn into people calling for you to get up.'},
+      'cut-breathe':{label:'Stay down for a breath and listen for the crowd', wind:1, motion:'bump', text:'He takes you back down. You buy one breath while he argues with the front row. Under the noise he calls the opening for your comeback.'}
+    }
+  },
+  heel: {
+    cue:'Shut down that little fightback. You’re building towards the comeback, not trying to keep them down for the rest of the match.',
+    moves:{
+      'cut-visible':{label:'Cut them off where the front row can see', heat:1, trust:1, motion:'strike', text:'You catch the third shot and take control again. The crowd boos you, then starts calling for them to get up. That’s who they want to see back in it.'},
+      'cut-quiet':{label:'Take them back to the hold and buy a breath', wind:1, motion:'lock', text:'You pull the babyface back into the hold. You’ve got a breath to spare and a second to tell them where you’ll leave the opening.'}
+    }
+  }
+};
 
 const BOUT_RINGS = {
   standard: 'The mat looks sound. The first row is close enough to hear everything.',
@@ -226,6 +267,8 @@ function heelCutHeadline(b) {
 }
 
 function boutExchange(b) {
+  if (hasPlannedCutoff(b) && (b.phase === 5 || b.phase === 6))
+    return (b.phase === 5 ? PLANNED_HOPE : PLANNED_CUTOFF)[b.mask ? 'heel' : 'face'];
   if (heelMayCut(b) && b.cutoffState === 'cut') return {
     cue: heelCutHeadline(b) + ' You can ask for one clear opening, call a quick counter if you have the breath, or go straight to the booked finish.',
     moves:{
