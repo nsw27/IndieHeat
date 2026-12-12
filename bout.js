@@ -299,6 +299,16 @@ function boutExchange(b) {
   return story?.phase === b.phase ? story : null;
 }
 
+function canReadComeback(b) {
+  return b.phase === 2 && hasPlannedCutoff(b) && !b.mask && !b.storySpot &&
+    !heelMayCut(b) && !b.liberty && b.format !== 'timed' &&
+    !['curfew','camera'].includes(b.production) && (b.ring !== 'soft' || b.checked);
+}
+
+function comebackCrowd(b) {
+  return b.heat >= 4 ? 'ready' : b.heat >= 2 ? 'building' : 'quiet';
+}
+
 function boutCue(b) {
   if (b.tag) return tagCue(b);
   if (b.format === 'rumble') {
@@ -336,6 +346,14 @@ function boutCue(b) {
     if (b.production === 'curfew') return 'The timekeeper holds up one finger, then points at the door. The venue wants the finish now.';
     if (b.production === 'camera') return 'The camera operator has the corner shot lined up. Your opponent checks over his shoulder to see if you’ll take them towards it.';
     if (b.ring === 'soft' && !b.checked) return 'He offers to go up for the slam, but the canvas sinks under your lead boot. You can still take the wrist and stay on your feet.';
+    if (canReadComeback(b)) {
+      const room = {
+        quiet: 'A few people are watching but nobody’s calling for you. Give them something small to get behind.',
+        building: 'Two kids are clapping and a few more are picking it up. One beat might be enough for the whole row.',
+        ready: 'The front row is on its feet. The heel gives you the nod. Go now or the moment will pass.'
+      }[comebackCrowd(b)];
+      return room + (b.wind < 3 ? ' Your legs feel heavy. You don’t need a lift to turn this around.' : '');
+    }
     if (b.wind < 3) return 'You can get to your feet, but your legs feel heavy. He gives you space to call the comeback.';
     if (b.heat < 3) return 'They’re watching, but nobody’s making noise yet. He holds out a wrist and waits for your call.';
     return 'People are stomping the floor. He leaves a gap for your comeback.';
@@ -488,6 +506,12 @@ function baseBoutOptions(b) {
     ['ropes', 'Make the ref call a rope break'],
     ['cutoff', 'Cut him off while he’s open']
   ];
+  if (canReadComeback(b)) return [
+    b.wind > 0 ? ['flash', 'Get up and work a quick comeback'] : ['steady-comeback', 'Keep your feet and work a simple turnaround'],
+    ...(b.wind > 0 ? [['slam', 'Call the big slam']] : []),
+    ...(!b.comebackWaited ? [['wait-crowd', 'Stay down one beat and listen']]
+      : b.wind > 0 ? [['steady-comeback', 'Keep your feet and work a simple turnaround']] : [])
+  ];
   if (b.phase === 2) return [
     ['slam', 'Call the big slam'],
     ['flash', 'Take the wrist and chain a quick comeback'],
@@ -520,7 +544,20 @@ function wrestleBeat(b, move) {
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   let text, motion = 'lock', result = null, holdPhase = false;
   const exchange = boutExchange(b)?.moves[move];
-  if (move === 'audible') {
+  if (move === 'wait-crowd') {
+    b.comebackWaited = true;
+    b.wind++;
+    holdPhase = true;
+    const room = comebackCrowd(b);
+    const delta = {quiet:-1,building:2,ready:-2}[room];
+    b.heat += delta;
+    motion = 'lock';
+    text = {
+      quiet:'You get one useful breath, but the room doesn’t come with you. Give them an exchange they can follow before they go back to talking.',
+      building:'You hear the second row pick up the clap. The heel hears it too. He leaves you an opening. This is the beat you were waiting for.',
+      ready:'You wait while they’re already up. The clapping loses its beat and a few people sit down. You get your breath, but the big moment’s gone.'
+    }[room];
+  } else if (move === 'audible') {
     b.audibleUsed = true;
     b.position = 'centre';
     b.wind++;
@@ -730,7 +767,12 @@ function wrestleBeat(b, move) {
         : 'He sees you coming and takes you straight back down. On the way past he says, “Listen.”';
     }
   } else if (b.phase === 2) {
-    if (move === 'wrap') {
+    if (move === 'steady-comeback') {
+      b.heat++;
+      b.trust++;
+      motion = 'strike';
+      text = 'You take the wrist and stay on your feet. He gives you a clean exchange. It’s enough for the crowd to see who’s back in it.';
+    } else if (move === 'wrap') {
       b.wind++;
       b.delivered = true;
       text = 'You catch the ref’s eye and give the signal. The ref crosses between you and gets your opponent headed straight for the finish.';
@@ -746,7 +788,7 @@ function wrestleBeat(b, move) {
       b.wind -= 2; b.heat--; b.wear += 3; motion = 'bump';
       text = 'The mat gives in the corner. He gets his boots down and you take a knee. A hot comeback turns into a quiet reset.';
     } else if (move === 'slam' && b.wind >= 3 && b.trust > 0) {
-      b.wind -= 3; b.heat += 3; b.wear++; motion = 'slam';
+      b.wind -= 3; b.heat += canReadComeback(b) && comebackCrowd(b) === 'quiet' ? 1 : 3; b.wear++; motion = 'slam';
       text = b.ring === 'soft'
         ? 'You walk him over to the firm side you marked. He gives you his weight, and the room hears the boards.'
         : 'He gives you his weight. You turn him over clean and the chairs scrape back all at once.';
@@ -754,8 +796,11 @@ function wrestleBeat(b, move) {
       b.wind -= 2; b.heat--; b.trust--; b.wear += 3; motion = 'bump';
       text = 'You get him halfway up. He feels it going and drops to his feet. You take the awkward landing.';
     } else if (move === 'flash') {
-      b.wind--; b.heat++; b.trust++; motion = 'strike';
-      text = 'Wrist, escape, quick clothesline. You get them looking without putting either of you through the boards.';
+      b.wind--; b.heat += canReadComeback(b) && comebackCrowd(b) === 'ready' ? 2 : 1;
+      b.trust++; motion = 'strike';
+      text = canReadComeback(b) && heatBefore >= 4
+        ? 'You hit the quick sequence on their clap. The room pops for the timing. You didn’t need the big lift.'
+        : 'Wrist, escape, quick clothesline. You get them looking without putting either of you through the boards.';
     } else {
       b.wind += 2;
       if (b.heat >= 3) {

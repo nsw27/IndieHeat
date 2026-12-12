@@ -77,8 +77,29 @@ for (const recovery of ['quick-counter','ask-opening','concede-cut']) {
   assert.equal(step(low,'booked').result.won,false);
 }
 
+for (const [heat,after] of [[0,0],[1,0],[2,4],[3,5],[4,2],[6,4]]) {
+  const b = start({sixBeat:true,phase:2,wind:2,heat});
+  assert.ok(options(b).includes('wait-crowd'));
+  assert.equal(step(b,'wait-crowd').holdPhase,true);
+  assert.equal(b.phase,2);
+  assert.equal(b.heat,after);
+  assert.equal(b.wind,3);
+  assert.ok(!options(b).includes('wait-crowd'), 'Waiting cannot be farmed');
+  step(b,'steady-comeback');
+  assert.equal(b.phase,3);
+}
+const tired = start({sixBeat:true,phase:2,wind:0,heat:4});
+assert.equal(options(tired).join(','),'steady-comeback,wait-crowd,audible');
+assert.equal(step(tired,'steady-comeback').holdPhase,false);
+const hot = start({sixBeat:true,phase:2,wind:3,heat:4});
+step(hot,'flash'); assert.equal(hot.heat,6);
+const cold = start({sixBeat:true,phase:2,wind:4,heat:1});
+step(cold,'slam'); assert.equal(cold.heat,2);
+const locked = start({sixBeat:true,phase:2,wind:4,heat:2,storySpot:'veteran'});
+assert.ok(!options(locked).includes('wait-crowd'));
+
 for (const block of [{drill:true},{tag:{}},{mask:true},{politics:'title'},{liberty:true},
   {interruptions:'public'},{storySpot:'johnny'},{format:'sprint'},{format:'rumble'},{format:'timed'}]) {
   assert.equal(heelMayCut(start({phase:2,heelCut:true,...block})),false);
 }
-console.log('Match flow passed: six planned beats, featured near falls, short bouts, older saves, Tex and denied comebacks.');
+console.log('Match flow passed: six planned beats, featured near falls, short bouts, older saves, Tex, denied comebacks and crowd timing.');

@@ -6471,6 +6471,9 @@ function ringsideCall(b) {
     if (b.production === 'curfew') return 'The timekeeper wants the finish now.';
     if (b.production === 'camera') return 'The comeback needs to land in the lit corner.';
     if (b.ring === 'soft' && !b.checked) return 'The mat dips under your boot. A lift could go wrong.';
+    if (canReadComeback(b)) return {quiet:'The room is quiet. Give them a small turnaround.',
+      building:'The clapping is spreading. Go now or give it one beat?',
+      ready:'They’re on their feet. Take the comeback now.'}[comebackCrowd(b)];
     return b.wind < 3 ? 'You’re short of breath. He’s leaving you room to make a call.' : 'He’s left you room for the comeback.';
   }
   if (b.phase === 4) return b.wind < 2 || !b.trust ? 'You’re out of step. There’s still time to take it home.' : 'He’s checking whether you want one more near fall.';
@@ -6505,6 +6508,8 @@ function ringsideReaction(b) {
   if (last.holdPhase && b.cutoffState === 'cut') return 'Comeback cut short';
   if (['ask-opening','quick-counter'].includes(last.move)) return b.delivered ? 'Comeback lands' : 'The heel keeps control';
   if (last.move === 'concede-cut') return 'Straight to the booked finish';
+  if (last.move === 'wait-crowd') return b.heat > last.heatBefore ? 'The clap catches' : 'The room cools';
+  if (last.move === 'steady-comeback') return 'A clean turnaround';
   if (last.move?.startsWith('hope-')) return 'The crowd sees a way back';
   if (['cut-sell','cut-breathe','cut-visible','cut-quiet'].includes(last.move)) return 'The heel cuts off the first fightback';
   if (last.move === 'pair-stop-shortcut') return 'You wave Robby off. Clean tag.';
@@ -6875,7 +6880,11 @@ function renderBout(it, animate = false) {
     bully:'From the opener: take the rope where the referee can see your boot.',
     showboat:'From the opener: cut him off while he’s arguing with the front row.'
   }[b.caller] : headline;
-  $('boutDetailsLabel').textContent = last ? 'What happened' : 'Full call';
+  const showCallInFull = !!last || canReadComeback(b) || b.phase === 5 || b.phase === 6;
+  if (showCallInFull) $('dbox').insertBefore(dialogue, $('nextInd'));
+  else $('boutDetails').append(dialogue);
+  $('boutDetails').hidden = showCallInFull;
+  $('boutDetailsLabel').textContent = 'Full call';
   $('boutDetails').open = false;
   $('vn').querySelector('.main').scrollTop = 0;
   $('dbox').scrollTop = 0;
@@ -6918,7 +6927,7 @@ function renderBout(it, animate = false) {
     }
     if (payoff.childElementCount) choices.append(payoff);
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : 'Through the curtain';
-    choices.append(contButton(last.result ? next : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    choices.append(contButton(last.result ? next : last.move === 'wait-crowd' ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     return;
   }
   for (const [index, [key, label]] of boutOptions(b).entries()) {
@@ -6934,7 +6943,10 @@ function renderBout(it, animate = false) {
     const title = document.createElement('span');
     title.className = 'bout-action-copy';
     title.textContent = label;
-    const cost = key === 'quick-counter' ? 'Needs breath and a crowd still behind you · Risks partner trust' :
+    const cost = key === 'wait-crowd' ? 'Recover a little stamina · Available once' :
+      key === 'slam' && canReadComeback(b) ? 'Costs stamina · Risky if you’re already tired' :
+      key === 'flash' && canReadComeback(b) ? 'Less stamina than a lift' :
+      key === 'quick-counter' ? 'Needs breath and a crowd still behind you · Risks partner trust' :
       key === 'ask-opening' ? 'Needs a moment to breathe and a crowd or partner still with you' :
       key === 'concede-cut' ? 'Save stamina · Give up the comeback and near fall' :
       key === 'audible' ? 'Catch your breath · crowd may cool' : key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
@@ -6960,10 +6972,14 @@ function renderBout(it, animate = false) {
       const actionCue = { lock:'lock', strike:'strike', slam:'slam', tag:'tag' }[motion];
       const pin = result && !result.draw && !result.method;
       const kick = motion === 'near-you' || motion === 'near-opp';
-      playCues(pin ? ['count', 'count', 'count', result.won ? 'cheer' : 'boo']
+      const crowdCue = !result && b.heat > b.last.heatBefore
+        ? b.mask ? ['boo'] : b.heat >= 4 ? ['cheer'] : b.heat >= 2 ? ['clap','clap'] : []
+        : [];
+      const cue = pin ? ['count', 'count', 'count', result.won ? 'cheer' : 'boo']
         : kick ? ['count', 'count']
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
-        : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat']);
+        : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
+      playCues([...cue, ...crowdCue]);
       renderBout(it, true);
       choices.querySelector('button').focus({ preventScroll:true });
     };
@@ -7767,6 +7783,7 @@ const SOUND_CUES = {
   'ow-':  { notes:[392,247], wave:'sine', gap:.08, length:.14, level:.065 },
   bell:   { notes:[756,1048], wave:'sine', gap:.088, length:.25, level:.06 },
   count:  { notes:[988], wave:'sine', gap:0, length:.42, level:.11, hold:.62 },
+  clap:   { noise:true, freq:1800, q:.68, length:.095, level:.07 },
   cheer:  { noise:true, freq:1500, q:.55, length:.85, level:.09 },
   boo:    { noise:true, freq:240, q:.8, length:.9, level:.08 },
   lock:   { notes:[165,110], wave:'sine', gap:.045, length:.09, level:.045 },
@@ -7881,6 +7898,7 @@ function validBout(it) {
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')
     && (b.heelCut == null || typeof b.heelCut === 'boolean')
     && (b.cutoffState == null || ['cut','recovered','conceded'].includes(b.cutoffState))
+    && (b.comebackWaited == null || typeof b.comebackWaited === 'boolean')
     && (b.headbands == null || typeof b.headbands === 'boolean')
     && (b.scouted == null || typeof b.scouted === 'boolean')
     && (b.storySpot == null || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
@@ -7898,6 +7916,7 @@ function validBout(it) {
         ? b.last.result === null && !b.tag && !b.drill
           && (b.phase === 3 && (b.last.move === 'centre-cover' || b.last.move === 'booked' && b.last.motion === 'rope-break')
             || (b.phase === 1 || b.phase === 2) && b.audibleUsed === true && b.last.move === 'audible' && b.last.motion === 'reset'
+            || canReadComeback(b) && b.comebackWaited === true && b.last.move === 'wait-crowd' && b.last.motion === 'lock'
             || heelMayCut(b) && b.cutoffState === 'cut' && ['call-comeback','give-hope','sell-through'].includes(b.last.move) && b.last.motion === 'bump')
         : b.phase !== 3 ? b.last.result === null : typeof b.last.result?.won === 'boolean' && Number.isInteger(b.last.result.rep)
           && (b.last.result.method == null || ['countout','dq'].includes(b.last.result.method) && !b.last.result.won && !b.last.result.draw && b.last.result.changedFinish === true)
