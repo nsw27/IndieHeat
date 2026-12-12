@@ -1272,6 +1272,12 @@ function wrestleBeat(b, move) {
     b.trust--;
     text+=' He asks where the move you promised went. He’s slower to follow your next call.';
   }
+  // Count the landing before rest softens its wear. A lifted opponent is not
+  // a bump taken by the player. A deliberately eased cover is not a hard fall.
+  if (motion === 'bump' || motion === 'near-you' ||
+      (motion === 'pin-loss' && move !== 'return-cover' && !['safe-singles','heel-finish-simple'].includes(move))) {
+    b.takenBumps = (b.takenBumps || 0) + 1;
+  }
   if (b.prep?.rested && b.wear > wearBefore) {
     b.prep.rested = false;
     b.wear--;

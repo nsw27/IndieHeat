@@ -1,0 +1,6 @@
+# Bumps and mat time
+A Story Mode coaching week costs $50. That pays for training with the promotion, not a practice match or a booking. You can take falls and work a useful drill even if the coach spends the evening with regulars. If the coach sees one good rep you can earn some Rep; the crowded night gives more falls and no training Rep. Show and practice slots continue to be offered separately. The $50 gym week is conditioning, not wrestling training.
+
+The career notebook counts recorded falls. The early yard choices let you trade approval from the regulars for a lot of wear, protect your body by doing fewer useful reps, or film a few and study them. The match system counts selected landings taken by the player, not every throw they give an opponent. Rest lowers the recent burden, never the total. A heavy recent load costs one starting Stamina; the same load matters sooner later in a career. There is no universal real-world number of safe falls or automatic career-ending cutoff. This is a game balance model, not medical advice. Older careers don't get an invented count for their past matches.
+
+The most useful player-facing comparison is a veteran calling a hard match a little car crash, versus being told to take another hundred training falls after everyone has left. More falls is not the same thing as more practice.
