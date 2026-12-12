@@ -1119,7 +1119,7 @@ function wrestleBeat(b, move) {
       b.wind--;
       motion = 'strike';
       text = b.cobraReset
-        ? 'You use El Dragon’s reset. You tell Cal to skip the turn, step into range for his move, and go down. It still looks like his idea. The room finally buys it.'
+        ? 'You use El Dragon’s reset. You tell Cal to skip the turn and move into range so he can hit the simpler version. It still looks like his idea. The room finally buys it.'
         : 'You whisper “skip the turn” and give him the opening. Cal takes it. He still gets his moment, and the front row has stopped counting.';
     } else {
       b.heat += 2;
