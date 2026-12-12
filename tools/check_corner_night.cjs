@@ -28,6 +28,8 @@ const {chromium}=require('playwright');
         assert.match(await page.locator('#dialogue').textContent(),/tap your knee once/);
         await press('Continue');
         assert.match(await page.locator('#dialogue').textContent(),/All of them/);
+        await press('Watch Nate');
+        assert.match(await page.locator('#dialogue').textContent(),/still searching the room/);
         await press('Continue');
         await page.reload();await press('Continue');
         await press({cue:/Tap your knee/,clap:/Get the front row/,wait:/next call himself/}[branch]);

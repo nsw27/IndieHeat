@@ -17,7 +17,7 @@ const {chromium}=require('playwright');
    const click = (name) => page.getByRole('button',{name}).click();
    const lead=async()=>{
     assert.match(await page.locator('#dialogue').textContent(),/operate soon/);
-    await click('Take it in'); await click('Keep going');
+    await click('Take it in'); await click('Sit with it'); await click('Keep going');
     for(let j=0;j<3;j++) await click('Continue');
    };
    await seed(); await lead();

@@ -365,6 +365,7 @@
   .next-ind { position: absolute; right: 22px; bottom: 12px; color: #ff6b6b; font-size: 14px; animation: bob 1.1s ease-in-out infinite; opacity: 0; transition: opacity 0.3s; }
   .next-ind.show { opacity: 1; }
   @keyframes bob { 50% { transform: translateY(4px); } }
+  #dialogue { white-space: pre-line; }
   .skiphint { position: absolute; right: 22px; top: 10px; font-size: 10.5px; letter-spacing: 1.3px; text-transform: uppercase; color: #8a807c; opacity: 0; transition: opacity 0.3s; }
   .skiphint.show { opacity: 1; }
 
@@ -3948,7 +3949,7 @@ if (STORY_ERRORS.length) console.error('Story data problems:', STORY_ERRORS.join
 /* ---------- Typing effect (click anywhere on the box, or Continue, to finish instantly) ---------- */
 function typeText(el, text, done, slow){
   stopTyping();
-  if (FAST) { typing = true; typeEl = el; typeFull = text; typeDone = done || null; finishTyping(); return; }
+  if (FAST || matchMedia('(prefers-reduced-motion: reduce)').matches) { typing = true; typeEl = el; typeFull = text; typeDone = done || null; finishTyping(); return; }
   typing = true; typeEl = el; typeFull = text; typeDone = done || null;
   el.textContent = '';
   const span = document.createElement('span'), caret = document.createElement('span');
@@ -4561,6 +4562,8 @@ function setDesk(kind, title = ''){
   const vn = $('vn'), heading = $('deskHeading');
   vn.querySelector('.main').scrollTop = 0;
   $('dialogue').scrollTop = 0;
+  $('dbox').scrollTop = 0;
+  $('choices').scrollTop = 0;
   delete vn.dataset.payoff;
   delete vn.dataset.storyBeat;
   $('storyBeat').hidden = true;
@@ -4616,7 +4619,12 @@ function show(){
     break;
   }
   const sc = story[s.scene], st = sc.steps[s.step];
-  if (sc.stage !== s.stageSeen) { s.stageSeen = sc.stage; return chapterCard(sc); }
+  if (sc.stage !== s.stageSeen) {
+    s.stageSeen = sc.stage;
+    s.chapterPending = sc.stage;
+    save();
+  }
+  if (s.chapterPending === sc.stage) return chapterCard(sc);
   if (sc.intro) sc.intro.forEach(k => { s.known[k] = true; });
   if (st.careerEcho) {
     const seen='careerEcho_'+st.careerEcho;
@@ -4834,12 +4842,12 @@ function chapterCard(sc){
   const t = $('chTitle'); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
   setTimeout(() => $('chBtn').focus(), 60);
 }
-function leaveChapter(){ if (!$('chapter').classList.contains('active')) return; showScreen('play'); presentRoom(); show(); }
+function leaveChapter(){ if (!$('chapter').classList.contains('active')) return; delete s.chapterPending; showScreen('play'); presentRoom(); show(); }
 
 function contButton(label, fn){
   const b = document.createElement('button'); b.textContent = label; b.dataset.primary = 'cont';
   b.onclick = ev => {
-    if (!b.isConnected || ($('vn').dataset.payoff && ev.detail > 1)) return;
+    if (!b.isConnected || ((!s.circuit || $('vn').dataset.payoff) && ev.detail > 1)) return;
     fn();
   };
   const row = document.createElement('div'); row.className = 'row'; row.appendChild(b); return row;
@@ -4853,8 +4861,10 @@ const STORY_BEATS = {
   redgumPoster:['Redgum billing','Front of the poster','Promotional billing. The match order hasn’t been announced.', 'Decide whether to share it'],
   redgumBell:['Five minutes to bell','Behind the curtain','A poster can’t tell you whether you’re fit to go out.','Find someone before the bell'],
   medicalPause:['The road stops','The call you weren’t expecting','An unplanned break from the ring. No booking is worth rushing it.','Take it in'],
+  recoveryCallEnd:['The same afternoon','After the clinic call','The next show can go on without you.','Sit with it'],
   recoveryWeeks:['At home','The first weeks','No driving to shows. No bumps. Nobody can tell you when the phone will ring again.','Keep going'],
   recoveryReturn:['A few months later','An opening, not a deadline','The first offer is close to home. You can say no to the match.','Hear the offer'],
+  cornerBell:['Front row','Nate’s first exchange','You’re here to help, not to take the match.','Watch Nate'],
   entranceRib:['The entrance','That’s not your song','Ternhaven · Right before the bell','Look at Robby'],
   daybreakPoster:['Daybreak Pro Wrestling','Revised show poster','Leroy has been added to Robby’s card.', 'Hear Robby out']
 };
@@ -6486,7 +6496,8 @@ function genGap(k, w){
     const ctx={loc:'The Rookie’s Corner',place:'Local hall · No booking tonight',bg:'show'};
     return [
       L('opp','My lift’s also my corner man and he’s been put on the door. Can you sit where I can see you? If I look lost, tap your knee once. I’ll know to go back to the wristlock.','n',{ctx,nm:'Nate Vale'}),
-      L('narr','You take the last folding chair. A kid at the rail asks Nate for an elbow drop. “How many?” he asks. “All of them,” she says. Then the bell goes and he forgets which end of the ring to look at.',null,{ctx}),
+      L('narr','You take the last folding chair. A kid at the rail asks Nate for an elbow drop. “How many?” he asks. “All of them,” she says.',null,{ctx,sceneBeat:'cornerBell'}),
+      L('narr','The bell goes. Nate looks towards the kid, then to the wrong corner. His opponent gives him the wrist and waits. Nate’s still searching the room.',null,{ctx}),
       {t:'corner-night',ctx,w}
     ];
   }
@@ -6903,7 +6914,8 @@ const REDGUM_BELL={loc:'Redgum',place:'Dressing room · Before the short slot',b
 function redgumPressureOpening(){
   const lines=[
     L('narr','The booker asks if you can fill a short slot. You put the boots on. The test shot’s still in your phone. Some days you can see the person everybody else sees in it. Today you see the bit you decided you’d need to fix before anyone saw you in the ring. You’ve been skipping meals over it.',null,{ctx:REDGUM_BELL}),
-    L('narr','Two regulars are on after you. One’s out of breath from moving the chairs and still asks the rookie how to call his own opening. Last Sunday he helped the booker drive the ring home. His name’s already on next month’s sheet. The other has a belly he’s stopped bothering to hide. He’s the one who can get the crowd to hush before he even takes a lock-up. Nobody’s asked either of them to pay to look right for the poster.',null,{ctx:REDGUM_BELL}),
+    L('narr','Two regulars are on after you. One asks the rookie how to call his own opening. He helped the booker drive the ring home last Sunday. His name’s already on next month’s sheet.',null,{ctx:REDGUM_BELL}),
+    L('narr','The other bloke has a belly he’s stopped bothering to hide. He gets the crowd to hush before he even takes a lock-up. You watch through the gap in the curtain. Nobody’s asked him to pay to look right for the poster.',null,{ctx:REDGUM_BELL}),
     L('you','I don’t think either of them ought to lose a match for it. I don’t know why I’m so sure I ought to.','s',{ctx:REDGUM_BELL}),
     L('narr','You bend for the second boot and the floor seems to tilt when you stand. You’ve got a hand on the wall before you realise you put it there. The bell hasn’t gone. Tara’s on the other side of the curtain.',null,{ctx:REDGUM_BELL,sceneBeat:'redgumBell'}),
     {t:'redgum-bell',ctx:REDGUM_BELL}
@@ -6947,7 +6959,8 @@ function recoveryLine(who,txt,mood,sceneBeat,ctx=RECOVERY_HOME) {
 }
 function storyRecoveryOpening() {
   return [
-    recoveryLine('narr','The next Ternhaven date is still in your phone when the clinic rings. The results are serious. They want to operate soon. You write down the appointment beside the note about who still owes you petrol. Both are on the same bit of paper. Only one of them matters now.','s','medicalPause'),
+    recoveryLine('narr','The next Ternhaven date is still in your phone when the clinic rings. The results are serious. They want to operate soon. You ask them to repeat the date so you can write it down.','s','medicalPause'),
+    recoveryLine('narr','You write the appointment beside the note about who still owes you petrol. After you hang up, you sit with the pen in your hand. A message about Saturday comes in. For once you leave it unopened.','s','recoveryCallEnd'),
     recoveryLine('narr','After the surgery, you make it from the bed to the kitchen by stopping at every doorway. You’d been thinking about how to take the next bump. Now you want to make it to the kettle without somebody hearing you need a hand.','hurt','recoveryWeeks'),
     recoveryLine('wife','You don’t have to tell me it’ll be fine. I don’t know that either. Will you sit with me for a bit?','n'),
     recoveryLine('you','I keep thinking about the kids. If I wasn’t here, the last thing I’d said to them would’ve been that I’d see them Sunday. And half those Saturdays I spent arguing over a card I didn’t even want to be on.','s'),
@@ -9224,6 +9237,8 @@ function validState(x){
   if (x.mercName !== undefined && (typeof x.mercName !== 'string' || x.mercName.length > 22)) return false;
   if (x.babyfaceNamed != null && typeof x.babyfaceNamed !== 'boolean') return false;
   if (x.layout != null && x.layout !== 1) return false;
+  if (x.chapterPending != null && (x.circuit || !Number.isInteger(x.chapterPending) || x.chapterPending!==x.stageSeen ||
+    x.chapterPending!==story[x.scene]?.stage || x.q || x.res || x.mode)) return false;
   for (const k of STAT_KEYS) if (k !== 'ca' && !Number.isFinite(x[k])) return false;
   if (x.ca !== undefined && (!Number.isInteger(x.ca) || x.ca < 0 || x.ca > 100)) return false;
   if (x.injuries != null && (!x.injuries || Array.isArray(x.injuries) || typeof x.injuries !== 'object'
@@ -9624,7 +9639,7 @@ $('dbox').addEventListener('click', ev => {
   if ($('vn').classList.contains('in-bout') || ev.target.closest('button, a, summary')) return;
   if (typing) { finishTyping(); return; }
   // Let players tap to reveal the writing, then stop. Payoffs advance only on Continue.
-  if ($('vn').dataset.payoff) return;
+  if (!s.circuit || $('vn').dataset.payoff) return;
   const b = $('choices').querySelector('button[data-primary="cont"]'); if (b) b.click();
 });
 document.addEventListener('keydown', ev => {
@@ -9655,7 +9670,8 @@ document.addEventListener('keydown', ev => {
   if (tag === 'INPUT') { if (ev.key === 'Enter' && $('name').classList.contains('active')) { ev.preventDefault(); start(); } return; }
   if ($('play').classList.contains('active')) {
     ev.preventDefault();
-    if ($('vn').dataset.payoff) $('choices').querySelector('button[data-primary="cont"]')?.click();
+    if (typing) { finishTyping(); return; }
+    if (!s.circuit || $('vn').dataset.payoff) $('choices').querySelector('button[data-primary="cont"]')?.click();
     else $('dbox').click();
   }
   else if ($('chapter').classList.contains('active')) { ev.preventDefault(); leaveChapter(); }
