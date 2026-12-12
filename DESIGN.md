@@ -152,3 +152,7 @@ At the poster choice, the player can pitch a human-interest story to the local p
 Later, after the interstate run and the first Ternhaven card, buy a $120 fictional veteran video, take a free podcast, do both, or save the travel money. The veteran stumbles through the saved billed name. The video travels farther (+2 Crowd Appeal); the podcast earns smaller recognition (+1 Crowd Appeal and +1 Rep) and links match footage. Neither buys a booking. Chosen publicity comes back at the Ternhaven merch table. Saves preserve the choice, receipt, and follow-up without changing authored scene indices.
 
 After the press-route kitchen night, the player can post a chef-hat edit of the original poster with a sincere apology, or apologise without the edit. The fan replies to both; the comic edit earns +1 Crowd Appeal and recirculates under the club’s recap. No extra match or charge. Final poster artwork is deliberately deferred.
+
+### Story Mode: career callbacks
+
+The interstate entrance debacle pays off with the coast hall’s soundcheck. A player who runs their own show uses a corrected running order at the door; the press family, chef-poster gag, and headband fans can return without claiming the promoter is booked to wrestle. Players who do not promote can get a smaller callback outside the chemist. A cancelled card skips the doors scene entirely. These are save-safe one-shot queues on existing story steps; booking outcomes, costs and chapter coordinates are unchanged.

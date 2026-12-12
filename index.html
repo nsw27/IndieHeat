@@ -3266,7 +3266,7 @@ const story = [
     { if:s=>s.f.workedAsh, who:'narr', bout:'ash' }
   ]},
   { stage:6, loc:'Ternhaven', intro:['widebay'], place:'Ternhaven · Four hours north', bg:'bay', steps:[
-    { who:'narr', txt:"Coastal League Wrestling. A promotion the scene has blacklisted completely. Most people want it to die." },
+    { who:'narr', careerEcho:'entrance', txt:"Coastal League Wrestling. A promotion the scene has blacklisted completely. Most people want it to die." },
     { who:'narr', txt:"Their ring is a meter shorter than a normal one. You feel it as soon as you duck the ropes. Other halls you’ve worked had split boards under the canvas. This one is just small." },
     { who:'narr', txt:"The promoter is a mark in his fifties. Out of shape. Always wanted to wrestle. Wants his own belt eventually." },
     { who:'promo', nm:'Ternhaven Promoter', role:'Wants his own belt', mood:'h', txt:"Four hours up, four back. Fifty each. I need you here for the ring and to get some posters around town first. There’s nobody else taking the booking." },
@@ -3570,7 +3570,7 @@ const story = [
     ]}
   ]},
   { stage:7, promotes:true, loc:'Pack-Down', place:'Car park · 1am', bg:'street', steps:[
-    { if:s=>!s.f.cancelledShow, who:'narr', txt:s=>{
+    { if:s=>!s.f.cancelledShow, who:'narr', careerEcho:'ownDoors', txt:s=>{
       const crew = ownCardPlan(s).crew;
       return crew ? crew.name + " takes the last board. You’ve already sorted their petrol and checked that the people who wrestled got their envelopes. You remember how long you used to wait at the back door for one."
         : "When the room empties, you thank the crew and pay them while the trailer is still there. The last board goes in and nobody has to wait by the promoter’s car.";
@@ -3598,7 +3598,7 @@ const story = [
       { t:"Ask for fuel money up front this time.", e:{bod:3, rp:-1},
         res:"He says the other bloke will do it for free. By dinner your name is off the card. You pick up the Saturday shift you’d been about to give away." }
     ]},
-    { who:'narr', txt:"There’s a local wrestling flier on the light pole outside the chemist. Somebody has taped it up crooked." },
+    { who:'narr', careerEcho:'localDoors', txt:"There’s a local wrestling flier on the light pole outside the chemist. Somebody has taped it up crooked." },
     { if:s=>s.f.steppedAway, who:'narr', txt:walkAwayMemory },
     { if:s=>s.f.limitedDates || s.f.forcedRetirement, who:'you', choice:true, label:"What you can still give", prompt:localDatePrompt, options:[
       { t:"Work the short match, close to home.", if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=22 && s.mon>=12, f:'lastLocalMatch', e:{mon:-12},
@@ -3679,6 +3679,51 @@ function careerPartners(state) {
 function stoodUpToJohnny(state) {
   // Older careers already logged the choice before it had a flag.
   return state.f.lineHeld || state.log.some(item => item.loc === 'The Line' && item.t === 'Walk. You said what you said.');
+}
+function careerEcho(which,state) {
+  const f=state.f;
+  if (which==='entrance' && (f.workedAsh || f.passedAsh)) {
+    const ctx={loc:'Ternhaven',place:'Load-in · Before the first coast show',bg:'bay'};
+    return [
+      L('narr','The sound kid holds up a USB stick labelled ENTRANCE and asks how much of it you need. You look at Robby. Neither of you says twelve minutes.',null,{ctx}),
+      L('johnny', f.workedAsh
+        ? 'Find the first bit we can walk to. If we’re at the apron and it’s still going, you’re allowed to stop it. I promise.'
+        : 'Give us ten seconds. If you get to eleven and we’re not out there, play the next bloke’s and we’ll get the hint.', 'h',{ctx}),
+      L('narr','The kid tries the cut. You get to the ropes right as he fades it. “That’ll do,” you tell him. He looks surprised to be asked to do a soundcheck for somebody who’s already happy.',null,{ctx})
+    ];
+  }
+  if (which==='ownDoors' && !f.cancelledShow) {
+    const ctx={loc:'The running order',place:'Your show · Just before doors',bg:'venue'};
+    const remembers=f.fanHeadbands || f.redgumPressPitch;
+    const door=f.fanHeadbands
+      ? 'There’s a kid in the queue with a blue headband over a beanie. Her dad says she tied that one herself. It’s still too wide on one side.'
+      : f.redgumPressPitch
+        ? 'The bloke from the Redgum kitchen joins the queue. He asks if you’re on tonight. You show him the actual card. If your name’s not on it, there’s still no point letting him guess.'
+        : 'The first bloke to buy a ticket asks which match his daughter’s favourite is in. You check the running order rather than pointing at the largest photo on the flyer.';
+    return [
+      L('narr','Earlier, while they were setting out chairs, somebody asked for a flyer with every name on it. You put up a running order instead. Beside it there’s a pen for corrections. If a match comes off, the person on the door will hear it from you.',null,{ctx}),
+      L('narr',door,null,{ctx}),
+      L('narr',remembers
+        ? (f.redgumPosterReply==='chef'
+          ? 'The dad fishes out a folded printout of the old chef poster for you to sign. You ask him not to pin that one over tonight’s card. He promises nothing.'
+          : 'The family asks where they can sit to see the opening. It’s different being able to point them to a seat instead of handing them a paper plate.')
+        : 'You show them where they can actually see past the front row. The girl picks two seats, then moves one so her dad isn’t blocking the smaller kid behind him.',null,{ctx})
+    ];
+  }
+  if (which==='localDoors' && (f.redgumPressPitch || f.fanHeadbands)) {
+    const ctx={loc:'Outside the chemist',place:'A Thursday · On the way home',bg:'street'};
+    return [
+      L('narr',f.fanHeadbands
+        ? 'A kid outside the chemist is showing her little brother how to tie his headband. He wants to know if he can keep it on at school. She says he’ll have to ask their mum.'
+        : f.redgumPosterReply==='chef'
+          ? 'Someone has drawn a chef’s hat on the corner of the flyer. Whoever did it knew exactly what they were doing. You take a picture before the rain gets it.'
+          : 'Someone at the chemist says they used to see you on the posters. They remember paying for a ticket, and that you were the one who finally told them what had happened to the match.',null,{ctx}),
+      L('narr',f.fanHeadbands
+        ? 'You don’t tell them where they learnt the knot. You just hold the door long enough for both of them to get through.'
+        : 'For once there’s no reason to turn it into a booking. You zip your coat and start for home.', null,{ctx})
+    ];
+  }
+  return [];
 }
 function ownCardPlan(state) {
   const crew = state.f.tnt ? {name:'Crimson Star', task:'brings two regulars to load in and pack down'}
@@ -4570,6 +4615,18 @@ function show(){
   const sc = story[s.scene], st = sc.steps[s.step];
   if (sc.stage !== s.stageSeen) { s.stageSeen = sc.stage; return chapterCard(sc); }
   if (sc.intro) sc.intro.forEach(k => { s.known[k] = true; });
+  if (st.careerEcho) {
+    const seen='careerEcho_'+st.careerEcho;
+    if (!s.f[seen]) {
+      const beats=careerEcho(st.careerEcho,s);
+      if (beats.length) {
+        s.f[seen]=true;
+        s.q=beats;
+        s.qi=0;
+        return renderQ();
+      }
+    }
+  }
   if (s.f.redgumPressPitch && st.redgumPressCounter && !s.f.redgumPressCounterSeen) {
     s.f.redgumPressCounterSeen = true;
     const ctx = {loc:'The Kitchen',place:'Redgum · Before doors',bg:'kitchen'};
