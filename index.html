@@ -2980,7 +2980,7 @@ const story = [
         lines:[{ who:'you', mood:'d', txt:"This is what I’m comfortable working in tonight. If it’s good enough for the match it can go on the card." }],
         res:"Your shoulders drop once the singlet’s on. You ask Marlowe to use that shot. If somebody comes to see the bloke on the flyer, you don’t have to step through the curtain dressed as somebody else." }
     ]},
-    { who:'narr', txt:"Thursday night. The roller door’s shut and the thermometer says forty. You miss a cue in front of everyone and spend the water break replaying it. The veteran from the photos says he does thirty-five-dollar sessions for blokes who ‘aren’t ready to be seen yet’. He mentions putting a word in about your next booking. He doesn’t say where or when." },
+    { who:'narr', txt:"Thursday night. The roller door’s shut and the thermometer says forty. They send you through another set of falls and rolls, then change drills without explaining what the last one was for. A trainee sits by the door feeling sick. You miss a cue when they finally get to match practice. The veteran from the photos says he does thirty-five-dollar sessions for blokes who ‘aren’t ready to be seen yet’. He mentions putting a word in about your next booking. He doesn’t say where or when." },
     { who:'you', choice:true, label:"The last round in the shed", prompt:"You’ve got a practice match in a minute. The trainer wants another conditioning round. The veteran wants a yes about his paid session before you go out.", options:[
       { t:"Sit out the last round and save what you have for practice.", f:'shedTookBreak', e:{},
         lines:[{ who:'you', mood:'d', txt:"I’m sitting this one out. I want to be able to look after the other bloke when we get in." }],
@@ -2999,7 +2999,7 @@ const story = [
         res:"You get an extra session but not the booking he hinted at. The thirty-five is gone. You still have to get through the practice match with the partner you’ve got." },
       { t:"Do the last round so the trainer can’t say you quit.", f:'shedDidExtra', e:{bod:-3},
         lines:[{ who:'narr', txt:"You finish the round. When the trainer calls your name for the match, your shirt is sticking to the ropes just from leaning against them." }],
-        res:"The trainer stops watching you. Your partner asks if you need a minute before the bell." }
+        res:"The trainer stops watching you. Your partner asks if you need a minute before the bell. You can’t think of a single call you learnt from that last round." }
     ]},
     { who:'narr', bout:'shedPractice' },
     { who:'narr', txt:"After practice, Riley Knox points at the apron. He says he can jump onto it from the ground. He’s got his debut circled on the whiteboard and wants you to try first while the others watch." },
@@ -5224,6 +5224,7 @@ const ACT_ICON = {
   light:'<svg viewBox="0 0 24 24"><path d="M5 16c2-4 4-6 7-6s5 2 7 6"/><path d="M12 6v2M8 8l1 1M16 8l-1 1"/></svg>',
   rest:'<svg viewBox="0 0 24 24"><path d="M4 16h16M6 16v-3a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3M8 10V8"/></svg>',
   promo:'<svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="12" rx="4"/><path d="M8 12H6a3 3 0 0 0 0 6h1M12 18v3"/></svg>',
+  comeback:'<svg viewBox="0 0 24 24"><path d="M5 15a7 7 0 1 1 11 2M16 13v5h5"/></svg>',
   corner:'<svg viewBox="0 0 24 24"><path d="M5 20V4h14M5 8h14M5 12h14M15 20V4"/></svg>',
   tape:'<svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>',
   lawn:'<svg viewBox="0 0 24 24"><path d="M4 16h10l2-4h4M6 16v3M12 16v3M5 12c2-3 4-3 6 0"/></svg>',
@@ -5232,7 +5233,7 @@ const ACT_ICON = {
   collect:'<svg viewBox="0 0 24 24"><path d="M4 8l8 5 8-5M4 8v8h16V8"/></svg>',
   errand:'<svg viewBox="0 0 24 24"><path d="M5 16h14M7 16l1-5h8l1 5M9 11V8h6v3"/></svg>'
 };
-const GAPNAME = { work:'Day job', weights:'Weights gym', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', tape:'Tape study', corner:'Worked the corner', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
+const GAPNAME = { work:'Day job', weights:'Weights gym', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
 
 /* ---------- Beat builders ---------- */
 const L = (who, txt, mood, extra) => Object.assign({ t:'line', who, txt, mood }, extra || {});
@@ -6092,6 +6093,7 @@ function renderQ(){
   else if (it.t === 'redgum-poster-reply') renderRedgumPosterReply(it);
   else if (it.t === 'entrance-rib') renderEntranceRib(it);
   else if (it.t === 'corner-night') renderCornerNight(it);
+  else if (it.t === 'comeback-practice') renderComebackPractice(it);
   else if (it.t === 'self-promo') renderSelfPromo(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
@@ -6387,6 +6389,8 @@ function renderGap(it){
       (curStage()>=3 || s.f.hallMatchOnTape)) acts.push({k:'tape',t:'Watch match tape'});
   if (routine && !s.f.mustWork && !nextOffer && !s.f.cornerNightStarted && curStage()>=3)
     acts.push({k:'corner',t:'Take a rookie’s corner',d:'Nate needs a familiar face at ringside. No travel charge, pay or bumps.',hits:['Ringside choice']});
+  if(routine && !s.f.mustWork && s.f.comebackLesson==='note')acts.push({k:'comeback',t:'Work on comeback timing',
+    d:s.mon<10?'You need $10 for the session.':'$10 for mat time. Find a partner and work on the feedback you got.',hits:['−$10','Timing choice']});
   if (!s.f.mustWork && curStage() >= 4 && !s.circuit && !s.mo.cal.some(c => c.gap === 'lawn')) acts.push({ k:'lawn', t:'Mow the lawn',
     d:'No pay. Tara won’t start until it’s done.', hits:['No pay','+Rep','−Body'] });
   if (!s.f.mustWork && s.f.loanOwe && s.mon >= s.f.loanOwe) acts.push({ k:'repay', t:'Pay back $' + s.f.loanOwe,
@@ -6399,7 +6403,7 @@ function renderGap(it){
     ? { k:'errand', t:'Go with them', d:'The card can wait. This is the part of the week you want.', hits:['+Body'] }
     : { k:'errand', t:'Do it. There’s no pay.', d:ask.name + ' will remember you turned up. The gym will not.', hits:['No pay','+Rep'] });
   acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (a.k === 'errand' ? (home ? ' home' : ' guilt') : ''); b.dataset.k = a.k;
-    const gymShort = ['gym','weights'].includes(a.k) && s.mon < 10;
+    const gymShort = ['gym','weights','comeback'].includes(a.k) && s.mon < 10;
     b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span><em class="hits"></em>';
     b.querySelector('.ico').innerHTML = ACT_ICON[a.k] || ACT_ICON.work;
     b.querySelector('b').textContent = a.t;
@@ -6488,7 +6492,7 @@ function doGap(it, k, creditor){
   s.mo.cal[it.w].gap = k;
   if (k === 'work') s.f.mustWork = false;
   const beats = genGap(k, it.w);
-  if (ask && !broke && ['work','gym','weights','light','rest','promo','tape','corner','lawn'].includes(k)) snubAsk(ask, beats);
+  if (ask && !broke && ['work','gym','weights','light','rest','promo','tape','corner','comeback','lawn'].includes(k)) snubAsk(ask, beats);
   s.q.splice(s.qi, 1, ...beats);
   busy = false; renderQ();
 }
@@ -6573,6 +6577,13 @@ function familyNight(k){
   return '';
 }
 function genGap(k, w){
+  if(k==='comeback'){
+    const ctx=weekCtx(w,'Comeback timing','trainingHall');
+    return [R({speaker:'Ring training',head:'Ten dollars for the night',
+      txt:'You’ve come to work on when to get up. The session changes from falls to rolls to something else with no explanation. The trainer hasn’t put anyone into pairs. One trainee sits out, pale, while the others get sent round again.',
+      e:{mon:-10},ctx,w}),
+      {t:'comeback-practice',ctx,w}];
+  }
   if (k==='corner') {
     s.f.cornerNightStarted=true;
     const ctx={loc:'The Rookie’s Corner',place:'Local hall · No booking tonight',bg:'show'};
@@ -6836,6 +6847,31 @@ function settlePolitics(bout, approach) {
   }
   b.finish = 'win'; b.trust = 1; s.f.beltDue = 1;
   return { head:'Next month', txt:'You tell the promoter you’ll drop it the next time you’re both on the card. He agrees, because ' + opp + ' is standing right there and heard you. Next time, he will collect.', e:{ rp:0 } };
+}
+function renderComebackPractice(it) {
+  hideRight();setLeft('d');setAccent(CAST.you.rim);
+  const dl=$('dialogue'),box=$('choices');
+  $('speaker').textContent='Before the last round';$('speaker').className='speaker';
+  dl.className='dialogue';box.replaceChildren();
+  for(const [k,label] of [['cue','Find a partner and rehearse one cue'],['grind','Stay in the group and grind out the rounds'],['leave','Sit the rest out']]){
+    const btn=document.createElement('button');btn.type='button';btn.className='choice-btn';btn.textContent=label;
+    btn.onclick=()=>{
+      if(busy||!btn.isConnected||s.q[s.qi]!==it)return;
+      if(typing){finishTyping();return;}
+      busy=true;
+      if(k==='cue')s.f.comebackLesson='trained';
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
+      const lines=k==='cue'?[
+        L('trainee','Don’t get up when I put my hand out. Wait for the clap to spread, then I’ll give you the wrist. We can do this without a single fall.','n',{ctx:it.ctx}),
+        R({speaker:'Ring training',head:'One useful thing',txt:'The first try is early. The second one feels late to you and right to him. Now you know what you’re listening for. In an eligible singles comeback, when the clap starts to catch, you can use that cue.',ctx:it.ctx,w:it.w})
+      ]:[R({speaker:'Ring training',head:k==='grind'?'Tired, not ready':'Nothing left to learn tonight',
+        txt:k==='grind'?'You stay in until the room starts swimming, then step out. You got through more rounds than last week, but nobody had you practise the call you came in for. No timing prep earned.':
+          'You don’t get the ten dollars back. You keep the note about the comeback and leave with the same legs you brought in. You can try a different session later.',
+        e:k==='grind'?{bod:-3}:{},ctx:it.ctx,w:it.w})];
+      s.q.splice(s.qi,1,...lines);busy=false;renderQ();
+    };box.append(btn);
+  }
+  typeText(dl,'You paid to be here. The thing you came in to practise still hasn’t come up. How do you spend the time you have left?');
 }
 function renderCornerNight(it) {
   hideRight(); setLeft('d'); setAccent(CAST.you.rim); showStoryBeat(null,false);
@@ -7449,6 +7485,10 @@ function takeShowCall(it, approach){
     } else {
     if (lift && (returnPurse(bout.venue) || VENUES[bout.venue].parking)) bout.travelAdvance = it.fare;
     let setup = prepareBout(bout.b, approach);
+    if(!s.circuit && s.f.comebackLesson==='trained' && canReadComeback({...bout.b,phase:2})){
+      bout.b.comebackRehearsed=true;
+      setup+=' You tell him you’ve been working on the timing. Listen for the clap to spread before you come up.';
+    }
     if (!s.circuit && s.f.cornerNightChoice==='cue' && !s.f.cornerWordUsed && !bout.b.tag && !bout.b.mask &&
         !bout.b.liberty && !bout.b.interruptions && !bout.b.storySpot && !bout.b.politics && !bout.b.rookie && !lift) {
       s.f.cornerWordUsed=true;
@@ -8095,6 +8135,7 @@ function renderBout(it, animate = false) {
   const prepStatus = $('prepStatus');
   const prepLabels = [];
   if (b.tapeScout && b.phase<=1) prepLabels.push('Tape study · Opponent scouted');
+  if(b.comebackRehearsed && b.phase<=2)prepLabels.push('Comeback cue rehearsed');
   if (b.entranceRibDance && b.phase===0 && !last) prepLabels.push('Dance entrance · +2 opening Heat');
   if (b.faceCoach) prepLabels.push('You’re calling for the rookie');
 
@@ -8285,6 +8326,7 @@ function renderBout(it, animate = false) {
       key === 'heel-call-big' ? 'More stamina and wear · Best when they’re already up' :
       key === 'heel-call-steady' ? 'Low wear · Give them a clean opening' :
       key === 'heel-finish-simple' ? 'Keep the booked result without the extra move' :
+      key === 'rehearsed-comeback' ? 'Use the rising crowd · 1 stamina · No lift' :
       key === 'wait-crowd' ? 'Recover a little stamina · Available once' :
       key === 'slam' && canReadComeback(b) ? 'Costs stamina · Risky if you’re already tired' :
       key === 'flash' && canReadComeback(b) ? 'Less stamina than a lift' :
@@ -8307,6 +8349,7 @@ function renderBout(it, animate = false) {
       if (!button.isConnected || s.q[s.qi] !== it) return;
       if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); return; }
       if (!wrestleBeat(b,key)) return;
+      if (key==='rehearsed-comeback'){s.f.comebackLesson='used';delete b.comebackRehearsed;}
       if (!b.wayMarked && ['fire-stiff','stiff-out'].includes(key)) { b.wayMarked = true; markWay('shooter'); }
       else if (!b.wayMarked && key === 'stay-in') { b.wayMarked = true; markWay('political'); }
       else if (!b.wayMarked && ['eat-stiff','dump-out','feed-spot'].includes(key)) { b.wayMarked = true; markWay('hand'); }
@@ -8561,7 +8604,13 @@ function finishBout(it, result) {
       changed:!!result.changedFinish, ending, titlePromo, ctx:{ ...ctx, place:'After the bell · Ringside' } });
   }
   if (clipReturn) beats.unshift({t:'clip-rematch', v:it.venue, opp:it.opp, ctx:backstage});
-  return [recap, ...beats.map(beat => ({ ...beat, w, look:'wrestler' }))];
+  const lesson=[];
+  if(!s.circuit && b.earlyComeback && !s.f.comebackLesson && !result.changedFinish && !result.fumbled){
+    s.f.comebackLesson='note';
+    lesson.push(L(opponentFace(b,it.opp),'You got up before they wanted you up. The move was fine. Next time listen for somebody else to pick up the first clap. That’s when I can give you the opening.','n',{ctx:backstage,nm:it.opp}));
+    lesson.push(L('narr','You write “wait for the second row” in your phone. You can work on it at training instead of just running the match again.',null,{ctx:backstage}));
+  }
+  return [recap,...lesson,...beats.map(beat => ({ ...beat, w, look:'wrestler' }))];
 }
 
 function renderClipRematch(it) {
@@ -9424,6 +9473,8 @@ function validState(x){
         && Number.isInteger(i.shifts) && i.shifts >= 0 && i.shifts <= 4
         && typeof i.side === 'boolean' && typeof i.trial === 'boolean' && typeof i.didMonth === 'boolean')
       || (i.t === 'redgum-bell' && !x.circuit && x.f.redgumBellPressure === true && !!i.ctx)
+      || (i.t === 'comeback-practice' && !x.circuit && x.f.comebackLesson==='note' && !!x.mo && !!i.ctx
+        && Number.isInteger(i.w) && i.w>=0 && i.w<4 && x.mo.cal[i.w].gap==='comeback')
       || (i.t === 'corner-night' && !x.circuit && x.f.cornerNightStarted === true && !x.f.cornerNightChoice && !!x.mo && !!i.ctx
         && Number.isInteger(i.w) && i.w>=0 && i.w<4 && x.mo.cal[i.w].gap==='corner')
       || (i.t === 'entrance-rib' && !x.circuit && x.f.entranceRibSeen === true && !x.f.entranceRibChoice && !!i.ctx)
@@ -9590,6 +9641,7 @@ function recapMilestones(state) {
   if (stage>=2 && f.missedKestrelShift) rows.push(['Kestrel setback','You gave up the original trial to take extra shifts.']);
   if (stage>=2 && f.hallMatchOnTape) rows.push(['A match on tape','You worked in front of paying people and have footage for your next pitch.']);
   if (stage>=2 && f.paidInRing) rows.push(['First match pay','You’ve taken home an envelope with money in it.']);
+  if (stage>=3 && (f.comebackLesson==='note' || f.comebackLesson==='trained')) rows.push(['Comeback timing',f.comebackLesson==='note'?'Your opponent said you rallied before the crowd was ready. You can work on that at training.':'You practised a cue for when the crowd starts clapping. Look for it in a singles comeback.']);
   if (stage>=3 && f.cornerNightChoice) rows.push(['Nate’s corner',f.cornerNightChoice==='cue'
     ? 'You gave Nate the cue he asked for. The trainer '+(f.cornerWordUsed?'put in a word before a later singles match.':'said he’d put in a word for you.')
     : f.cornerNightChoice==='clap'?'You got the front row behind Nate.':'You gave Nate and his opponent time to find the next hold.']);

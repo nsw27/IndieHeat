@@ -178,3 +178,5 @@ The People page in the career recap identifies Story Mode characters as spoken i
 Story Mode’s Promotions guide is in the title/pause recap and linked on the booking board. It reads live offer cost, extras, quotes, calendar status and outstanding pay from the booking data. Named bookers and crowd advice only appear for introduced rooms; anonymous offers retain their mystery. New completed bouts record the latest outcome and count per promotion without inventing totals for older saves.
 
 The active promotion logo opens the matching guide entry, and booking tile logos open their own offer without toggling the reservation. Named speaking portraits open the People card directly; opening and dismissing either overlay leaves the story and calendar where they were.
+
+Rushing an otherwise clean singles comeback into a quiet room can generate one actionable backstage note. The paid training follow-up distinguishes chaotic volume from a focused no-fall rehearsal: only the latter banks a one-time cue for an eligible comeback when the crowd is building. Extra drilling costs Body and does not count as match preparation or reward pushing through dizziness.

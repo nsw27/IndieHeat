@@ -542,6 +542,7 @@ function canSimplifySingles(b) {
 function boutOptions(b) {
   const options = baseBoutOptions(b);
   options.push(...matchStatOptions(b));
+  if (b.comebackRehearsed && canReadComeback(b) && b.wind>0 && comebackCrowd(b)==='building') options.push(['rehearsed-comeback','Use the cue you rehearsed']);
   if (canUseScoutedRead(b)) options.push(['read-opening',scoutedReadLabel(b)]);
   if (canSimplifySingles(b)) options.push(['safe-singles','Call a simple cover and keep the booked result']);
   if (!b.heelLed && !b.faceCoach && !heelMayCut(b) && b.prep?.drilled && b.format !== 'rumble' && b.phase === (b.format === 'sprint' ? 0 : 2)) {
@@ -790,6 +791,10 @@ function wrestleBeat(b, move) {
     b.position = 'centre';
     motion = 'strike';
     text = 'You’re back on your feet before he can lean down again. Your legs hold through the run and you turn the exchange around without asking him to go up for a lift.';
+  } else if (move === 'rehearsed-comeback') {
+    b.wind--;b.heat+=3;b.trust++;
+    motion='strike';
+    text='Your partner gives you the cue as the second row picks up the clap. You turn the hold around on their beat. They’re up before either of you needs to leave your feet.';
   } else if (move === 'wait-crowd') {
     b.comebackWaited = true;
     b.wind++;
@@ -1080,6 +1085,7 @@ function wrestleBeat(b, move) {
       b.wind -= 2; b.heat--; b.wear += 3; motion = 'bump';
       text = 'The mat gives in the corner. He gets his boots down and you take a knee. A hot comeback turns into a quiet reset.';
     } else if (move === 'slam' && b.wind >= 3 && b.trust > 0) {
+      if (!b.drill && canReadComeback(b) && comebackCrowd(b)==='quiet')b.earlyComeback=true;
       b.wind -= 3; b.heat += canReadComeback(b) && comebackCrowd(b) === 'quiet' ? 1 : 3; b.wear++; motion = 'slam';
       text = b.ring === 'soft'
         ? 'You walk him over to the firm side you marked. He gives you his weight, and the room hears the boards.'
@@ -1088,6 +1094,7 @@ function wrestleBeat(b, move) {
       b.wind -= 2; b.heat--; b.trust--; b.wear += 3; motion = 'bump';
       text = 'You get him halfway up. He feels it going and drops to his feet. You take the awkward landing.';
     } else if (move === 'flash') {
+      if (!b.drill && b.wind>0 && canReadComeback(b) && comebackCrowd(b)==='quiet')b.earlyComeback=true;
       b.wind--; b.heat += canReadComeback(b) && comebackCrowd(b) === 'ready' ? 2 : 1;
       b.trust++; motion = 'strike';
       text = canReadComeback(b) && heatBefore >= 4
