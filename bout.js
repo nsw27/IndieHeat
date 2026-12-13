@@ -182,7 +182,7 @@ const PLANNED_HOPE = {
     cue:'He leans in. “Ready? Hope one.” He’s calling the first brief fightback you planned. Show the front row you might get out, but don’t take over yet.',
     moves:{
       'hope-flurry':{label:'Give them a quick flurry, then stop short', heat:2, wind:-1, motion:'strike', text:'You get two quick shots in and a kid on the rail calls for a third. He’s already back on your wrist. The crowd has seen you might get out.'},
-      'hope-reach':{label:'Reach for the rope and make them think you’ll get there', heat:1, trust:1, motion:'lock', text:'Your fingers almost touch the rope. Then he pulls you back into the middle. People shout at the ref, even though you never reached it.'}
+      'hope-reach':{label:'Reach for the rope and make them think you’ll get there', heat:1, trust:1, motion:'lock', quietOnly:true, text:'Your fingers almost touch the rope. Then he pulls you back into the middle. People shout at the ref, even though you never reached it.'}
     }
   },
   heel: {
@@ -209,6 +209,71 @@ const PLANNED_CUTOFF = {
     }
   }
 };
+
+/* A squeeze of the wrist is the in-ring check that someone is okay. It comes
+   before the hope spot when you've taken knocks or came in low on Body. One
+   squeeze back means "I'm fine"; two means "slow it down". Holding the phase
+   keeps the authored beat order and the step indices in old saves. */
+const WRIST_CHECK = {
+  cue:'He squeezes your wrist inside the hold. It’s the check every worker knows: are you okay? One squeeze back means keep going. Two means slow it down.',
+  moves:{
+    'squeeze-ok':{label:'Squeeze once: you’re good to keep the pace', motion:'lock'},
+    'squeeze-slow':{label:'Squeeze twice: slow it down for a minute', motion:'lock'}
+  }
+};
+function needsWristCheck(b) {
+  if (b.wristChecked || !hasPlannedCutoff(b) || b.phase !== 5 || b.mask || b.drill || b.rookie || b.faceCoach || b.heelLed) return false;
+  const condition = b.careerAccess?.condition;
+  return b.wear >= 2 || b.wind <= 2 || (Number.isInteger(condition) && condition < 50);
+}
+/* Veterans like to keep the heat. At the cutoff he asks for another minute of
+   it, his highlight at the cost of your breath. Every answer gives something up. */
+const VETERAN_ASK = {
+  cue:'He gets his mouth near your ear. “Give me one more minute.” He wants another run of heat on you before your comeback. That’s his highlight, and you’ll pay for it in breath.',
+  moves:{
+    'vet-extend':{label:'Give him the extra minute of heat', heat:1, trust:2, wind:-1, wear:1, motion:'bump',
+      text:'You let him have it. He stomps, struts and talks to the front row while you sell on the mat. The boos are all his. When he finally pulls you up, he squeezes your wrist twice: “Your turn after this. I owe you.”'},
+    'cut-stick':{label:'Keep the cutoff short, like you agreed', heat:1, trust:-1, wear:1, motion:'bump',
+      text:'You take the cutoff and give him a look that says that’s all. He grunts “short, then” and drops you where the front row can see. He’ll still give you the comeback, but he won’t forget it.'},
+    'cut-rest':{label:'Stay down and breathe while he plays to the crowd', wind:1, trust:1, motion:'bump',
+      text:'You let him work the room without you. He gets his minute; you get your breath back. Nobody in the front row is watching you while he does it.'}
+  }
+};
+function veteranAsks(b) {
+  return b.phase === 6 && b.caller === 'veteran' && hasPlannedCutoff(b) && !b.mask && !b.drill && !b.rookie
+    && !b.faceCoach && !b.heelLed && !b.storySpot && !b.reelAgenda && !b.politics && !b.liberty;
+}
+/* The room cools when you stop feeding it. After the shine, an exchange that
+   gives a loud crowd (4+) nothing new costs one point of noise. Choose when to
+   rest, when to build Trust and when to spend Stamina while they're still up. */
+function crowdDrifts(b, {heatBefore, holdPhase, result, move}) {
+  return b.sixBeat === true && !b.tag && !b.drill && !b.mask && !b.heelLed && !b.faceCoach
+    && b.format !== 'rumble' && !result && !holdPhase && ![0, 3].includes(b.phase)
+    && heatBefore >= 4 && b.heat === heatBefore && move !== 'audible';
+}
+/* Routine cooperation gets you to Trust 3. Full Trust is earned by giving
+   something up: an honest wrist check, his extra minute, his near fall or
+   real ring skill. It pays off in the comeback. */
+const ROUTINE_TRUST_MOVES = new Set(['lock','sell','hope-reach','read-opening','flash','steady-comeback',
+  'rehearsed-comeback','trained','cut-sell','cut-rest','squeeze-ok','known-chant']);
+function routineTrustCapped(b, move) {
+  return b.sixBeat === true && !b.tag && !b.drill && !b.mask && !b.heelLed && !b.faceCoach
+    && b.format !== 'rumble' && ROUTINE_TRUST_MOVES.has(move);
+}
+/* The birthday party is a short booking with its own questions: win over a
+   lawn full of kids, give the birthday kid his moment, and keep it gentle on a
+   ring with no spring. The kid only comes up if the kids are already with you. */
+const PARTY_MOVES = {
+  0: [['lock','Lock up slowly so the little ones can follow'],
+      ['party-hat','Steal the birthday kid’s party hat'],
+      ['party-high-five','High-five every kid along the apron']],
+  1: [['party-kid-help','Let the birthday kid “save” the day'],
+      ['party-gentle','Keep it gentle: big, slow moves they can copy'],
+      ['party-big-bump','Take the big bump the uncle keeps yelling for']]
+};
+function partyBooking(b) { return b.carny === 'party' && !b.tag && !b.drill && (b.phase === 0 || b.phase === 1); }
+function partyKidReady(b) { return b.heat >= 3; }
+const CROWD_DRIFT_LINE = 'The noise settles while nothing new happens. A few people at the back go back to their drinks.';
 
 const BOUT_RINGS = {
   standard: 'The mat looks sound. The first row is close enough to hear everything.',
@@ -380,6 +445,8 @@ function boutExchange(b) {
   if (mentor) return mentor;
   const heel = heelLedExchange(b);
   if (heel) return heel;
+  if (needsWristCheck(b)) return WRIST_CHECK;
+  if (b.sixBeat && veteranAsks(b)) return VETERAN_ASK;
   if (hasPlannedCutoff(b) && (b.phase === 5 || b.phase === 6))
     return (b.phase === 5 ? PLANNED_HOPE : PLANNED_CUTOFF)[b.mask ? 'heel' : 'face'];
   if (heelMayCut(b) && b.cutoffState === 'cut') return {
@@ -445,6 +512,10 @@ function boutCue(b) {
     if (b.phase === 1) return 'He throws a forearm that was never agreed. It lands behind the ear. The ref is watching the pair who are still talking about their finish.';
     return 'The ref wants bodies out. The one who threw the shot is posing on the middle rope. Your shine already happened to somebody else.';
   }
+  if (partyBooking(b)) return b.phase === 0
+    ? 'The bell is a kid with a saucepan. Twenty children sit on the grass in party hats, and the birthday kid is right at the front. Give them a match they can follow.'
+    : partyKidReady(b) ? 'The birthday kid is up on his knees, fists ready. Your opponent catches your eye and nods towards him. The uncle is yelling for a big bump from the plastic chairs.'
+      : 'The kids are still deciding whether this is scary or funny. The birthday kid is holding his mum’s hand. The uncle is yelling for a big bump from the plastic chairs.';
   if (b.liberty && b.phase === 1 && !b.libertyDealt) return 'He was meant to step into your next move. Instead he throws a forearm you never agreed to, and it lands for real. He watches to see whether you’ll let it go.';
   const exchange = boutExchange(b);
   if (exchange) return exchange.cue;
@@ -648,6 +719,16 @@ function matchChoiceHint(b, key) {
   }
   switch (key) {
     case 'skill-redirect': return '8 Skill · −1 Stamina · +1 Trust · No bump';
+    case 'party-hat': return 'Give the kids a villain to scream at · Costs 1 Stamina';
+    case 'party-high-five': return 'Win the little ones over · Get your breath back';
+    case 'party-kid-help': return partyKidReady(b) ? 'The big party moment · The kids are ready for it' : 'Needs the kids warmed up first · He may freeze';
+    case 'party-gentle': return 'What the parent asked for · Builds Trust · Get your breath back';
+    case 'party-big-bump': return 'Big cheer from the uncle · A lawn ring has no spring · The parent won’t like it';
+    case 'squeeze-ok': return b.wind >= 3 ? 'Keep the pace · He trusts your call' : 'You’re short of breath · He will feel it in your grip';
+    case 'squeeze-slow': return 'Get your breath back · He trusts you more · The crowd gets restless';
+    case 'vet-extend': return 'His highlight · Big Trust gain · Costs breath and Body';
+    case 'cut-stick': return 'Keep your agreed comeback · He gives less Trust · Adds wear';
+    case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
     case 'lock': return 'Build Crowd and Trust · No Stamina cost';
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina';
@@ -670,9 +751,12 @@ function matchChoiceHint(b, key) {
     case 'slam': {
       if (b.ring === 'soft' && !b.checked) return 'Unsafe on this mat · Costs 2 Stamina and 3 Body';
       if (b.wind < 3 || !b.trust) return 'You need 3 Stamina and some Trust · A failed lift hurts';
-      return b.drill ? '−3 Stamina · Practise the lift' : '−3 Stamina · −1 Body · +1 lasting Crowd Appeal if the agreed finish holds';
+      if (b.drill) return '−3 Stamina · Practise the lift';
+      return b.sixBeat && !b.tag && b.trust >= 3 && b.ring !== 'soft'
+        ? '−3 Stamina · He’ll jump with you, no Body cost · +1 lasting Crowd Appeal if the agreed finish holds'
+        : '−3 Stamina · −1 Body: he won’t help the lift · +1 lasting Crowd Appeal if the agreed finish holds';
     }
-    case 'flash': return '−1 Stamina · Builds Crowd and Trust without a lift';
+    case 'flash': return '−1 Stamina · Builds Crowd and Trust without a lift' + (b.sixBeat && !b.tag && b.trust >= 4 && canReadComeback(b) ? ' · He feeds it: extra Crowd' : '');
     case 'wait-crowd': return (b.wind < 6 ? '+1 Stamina' : 'Stamina already full') + ({
       ready:' · Crowd −2: they’re already up', building:' · Crowd +2: let the clap spread', quiet:' · Crowd can cool: they aren’t with you yet'
     })[comebackCrowd(b)] + ' · Same exchange';
@@ -705,7 +789,8 @@ function matchChoiceHint(b, key) {
     const notes = [];
     if (move.wind) notes.push(move.wind > 0 ? 'Recover Stamina' : 'Costs ' + (-move.wind) + ' Stamina');
     if (move.support > 0) notes.push('Build babyface support');
-    if (move.heat) notes.push(move.heat > 0 ? 'Build Crowd' : 'Crowd cools');
+    if (move.quietOnly && b.heat >= 4) notes.push('A hot crowd wants more than a tease');
+    else if (move.heat) notes.push(move.heat > 0 ? 'Build Crowd' : 'Crowd cools');
     if (move.trust) notes.push(move.trust > 0 ? 'Build Trust' : 'Costs Trust');
     if (move.wear) notes.push('Adds wear');
     if (notes.length) return notes.join(' · ');
@@ -807,6 +892,7 @@ function baseBoutOptions(b) {
     ['signal-steward', 'Signal the ref and move away from the apron'],
     ['play-intrusion', 'Play to the crowd while the steward catches up']
   ];
+  if (partyBooking(b)) return PARTY_MOVES[b.phase];
   if (b.phase === 0) return [
     ['lock', 'Lock up and work the hold'],
     ...(b.lastLocal && b.restricted ? [] : [['rush', 'Go straight to the dropkick']]),
@@ -1104,8 +1190,21 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
         : move === 'sell-through' ? 'You stay down long enough to get your breath. He starts looking at the ref for the finish. If you want a comeback, this is your last opening.'
         : 'He takes you down before you finish the call and says to bring it home. You still have one chance to get the comeback back.';
     }
+  } else if (move === 'squeeze-ok' || move === 'squeeze-slow') {
+    b.wristChecked = move === 'squeeze-ok' ? 'ok' : 'slow';
+    holdPhase = true;
+    if (move === 'squeeze-slow') {
+      b.wind++; b.trust++; b.heat--;
+      text = 'You squeeze twice. He nods and keeps you in the hold a while longer, talking to the ref so the crowd thinks it’s part of the match. You get your breath back. The front row gets a bit restless.';
+    } else if (b.wind >= 3) {
+      b.trust++;
+      text = 'You squeeze once, firm. He hears it in the grip: you’re fine. He picks the pace back up and trusts you with the next call.';
+    } else {
+      b.trust--; b.wear++;
+      text = 'You squeeze once, but he can feel your arm shaking. He keeps going because you told him to, and the next bump lands on legs that weren’t ready for it.';
+    }
   } else if (exchange) {
-    b.heat += exchange.heat || 0;
+    b.heat += exchange.quietOnly && b.heat >= 4 ? 0 : exchange.heat || 0;
     b.wind += exchange.wind || 0;
     b.trust += exchange.trust || 0;
     b.wear += exchange.wear || 0;
@@ -1155,6 +1254,30 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
         : 'Robby passes the call. The other team takes a simple cover on the legal wrestler. The ref counts three for the team that was meant to win.';
       result={won,rep:1};
     } else ({text, motion, result} = workTag(b, move));
+  }
+  else if (partyBooking(b) && move.startsWith('party-')) {
+    if (move === 'party-hat') {
+      b.heat += 2; b.trust++; b.wind--; motion = 'strike';
+      text = 'You pluck the paper hat off the birthday kid and put it on yourself. Twenty children scream at once. Your opponent points at you like a sheriff, and now the whole lawn knows what this match is about.';
+    } else if (move === 'party-high-five') {
+      b.heat++; b.wind++;
+      text = 'You walk the apron slapping every small hand that reaches up. One kid keeps his hand up for a second go. It’s quiet work, and your breath comes back while you do it.';
+    } else if (move === 'party-kid-help') {
+      b.partyKid = partyKidReady(b) ? 'hero' : 'froze';
+      if (b.partyKid === 'hero') {
+        b.heat += 3; b.trust++; b.wind--; motion = 'bump';
+        text = 'Your opponent waves the birthday kid up onto the apron. The kid swings a tiny forearm and you fly backwards like he hit you with a car. The lawn loses its mind. His mum is filming with both hands.';
+      } else {
+        b.heat--; b.wind--; holdPhase = false;
+        text = 'Your opponent waves the birthday kid over. He looks at the ring, looks at you, and hides behind his mum’s legs. Nobody had warmed him up to it. You sell for nobody and get up again.';
+      }
+    } else if (move === 'party-gentle') {
+      b.heat++; b.wind++; b.trust++;
+      text = 'You slow everything down: a big arm wave, a stomp, a slow-motion slam with your opponent landing like a feather. Three kids on the grass copy the stomp. The parent gives you a thumbs-up.';
+    } else {
+      b.heat += 2; b.wind--; b.wear += 2; b.partyRough = true; motion = 'bump';
+      text = 'You take the big back bump the uncle keeps calling for. There’s no spring in a ring on a lawn. The kids cheer, the uncle claps, and the parent puts a hand over the youngest one’s eyes.';
+    }
   }
   else if (b.phase === 0) {
     if (move === 'lock') {
@@ -1288,9 +1411,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
       text = 'The mat gives in the corner. He gets his boots down and you take a knee. A hot comeback turns into a quiet reset.';
     } else if (move === 'slam' && b.wind >= 3 && b.trust > 0) {
       if (!b.drill && canReadComeback(b) && comebackCrowd(b)==='quiet')b.earlyComeback=true;
-      b.wind -= 3; b.heat += canReadComeback(b) && comebackCrowd(b) === 'quiet' ? 1 : 3; b.wear++; motion = 'slam';
+      const helps = !b.drill && b.sixBeat && !b.tag && b.trust >= 3 && b.ring !== 'soft';
+      b.wind -= 3; b.heat += canReadComeback(b) && comebackCrowd(b) === 'quiet' ? 1 : 3; b.wear += helps ? 0 : 1; motion = 'slam';
       if (!b.drill && !b.mask) b.comebackStandout = true;
-      text = b.drill
+      text = helps ? 'He trusts you with his body. On your count he jumps with you, and the slam looks twice as big as it felt. The chairs scrape back all at once.'
+        : b.drill
         ? 'Your partner pushes off when you call it. You turn him over clean.'
         : b.ring === 'soft'
         ? 'You get him onto the firm side you marked. He plants both feet and goes slack on purpose. You have to lift him without any help. When you finally turn him over, the whole room hears the boards.'
@@ -1300,11 +1425,13 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
       text = 'You get him halfway up. He feels it going and drops to his feet. You take the awkward landing.';
     } else if (move === 'flash') {
       if (!b.drill && b.wind>0 && canReadComeback(b) && comebackCrowd(b)==='quiet')b.earlyComeback=true;
-      b.wind--; b.heat += canReadComeback(b) && comebackCrowd(b) === 'ready' ? 2 : 1;
+      const fed = !b.drill && b.sixBeat && !b.tag && b.trust >= 4 && canReadComeback(b);
+      b.wind--; b.heat += (canReadComeback(b) && comebackCrowd(b) === 'ready' ? 2 : 1) + (fed ? 1 : 0);
       b.trust++; motion = 'strike';
       text = canReadComeback(b) && heatBefore >= 4
         ? 'You hit the quick sequence on their clap. The room pops for the timing. You didn’t need the big lift.'
         : 'Wrist, escape, quick clothesline. You get them looking without putting either of you through the boards.';
+      if (fed) text += ' He feeds you every shot like he promised, bigger than you could have asked for.';
     } else {
       b.wind += 2;
       if (b.heat >= 3) {
@@ -1382,6 +1509,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
     b.reelShortchanged=true;
     b.trust--;
     text+=' He asks where the move you promised went. He’s slower to follow your next call.';
+  }
+  if (b.trust > 3 && trustBefore <= 3 && routineTrustCapped(b, move)) b.trust = Math.max(trustBefore, 3);
+  if (crowdDrifts(b, {heatBefore, holdPhase, result, move})) {
+    b.heat--;
+    text += ' ' + CROWD_DRIFT_LINE;
   }
   // Count the landing before rest softens its wear. A lifted opponent is not
   // a bump taken by the player. A deliberately eased cover is not a hard fall.
