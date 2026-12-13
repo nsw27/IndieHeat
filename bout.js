@@ -276,7 +276,7 @@ function partyMoves(b) {
   const moves = PARTY_MOVES[b.phase].map(m => [...m]);
   if (!b.mask && b.phase === 0) {
     const hat = moves.findIndex(m => m[0] === 'party-hat');
-    if (hat >= 0) moves[hat] = ['party-kneel', 'Kneel down and let the birthday kid count you out'];
+    if (hat >= 0) moves[hat] = ['party-chop', 'Wave the birthday kid in to chop the heel'];
   }
   return moves;
 }
@@ -729,7 +729,7 @@ function matchChoiceHint(b, key) {
   switch (key) {
     case 'skill-redirect': return '8 Skill · −1 Stamina · +1 Trust · No bump';
     case 'party-hat': return 'Give the kids a villain to scream at · Costs 1 Stamina';
-    case 'party-kneel': return 'Let the birthday kid be the hero · Get your breath back';
+    case 'party-chop': return 'The kid gets a shot on the heel · The lawn cheers him · Get your breath back';
     case 'party-high-five': return 'Win the little ones over · Get your breath back';
     case 'party-kid-help': return partyKidReady(b) ? 'The big party moment · The kids are ready for it' : 'Needs the kids warmed up first · He may freeze';
     case 'party-gentle': return 'What the parent asked for · Builds Trust · Get your breath back';
@@ -1269,9 +1269,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
     if (move === 'party-hat') {
       b.heat += 2; b.trust++; b.wind--; motion = 'strike';
       text = 'You pluck the paper hat off the birthday kid and put it on yourself. Twenty children scream at once. Your opponent points at you like a sheriff, and now the whole lawn knows what this match is about.';
-    } else if (move === 'party-kneel') {
+    } else if (move === 'party-chop') {
       b.heat += 2; b.trust++; b.wind++;
-      text = 'You drop to a knee and hold still. The birthday kid counts to three with his fingers, and you fall over like he did it himself. The lawn cheers him. You get your breath back while they do.';
+      text = 'You wave the birthday kid up. He chops your opponent across the chest. Your opponent sells it like it broke him in half, and the lawn cheers the kid. You get your breath back while they do.';
     } else if (move === 'party-high-five') {
       b.heat++; b.wind++;
       text = 'You walk the apron slapping every small hand that reaches up. One kid keeps his hand up for a second go. It’s quiet work, and your breath comes back while you do it.';
@@ -1279,10 +1279,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
       b.partyKid = partyKidReady(b) ? 'hero' : 'froze';
       if (b.partyKid === 'hero') {
         b.heat += 3; b.trust++; b.wind--; motion = 'bump';
-        text = 'Your opponent waves the birthday kid up onto the apron. The kid swings a tiny forearm and you fly backwards like he hit you with a car. The lawn loses its mind. His mum is filming with both hands.';
+        text = 'You wave the birthday kid up onto the apron. He swings a tiny forearm at your opponent, and your opponent flies backwards like the kid hit him with a car. The lawn loses its mind. His mum is filming with both hands.';
       } else {
         b.heat--; b.wind--; holdPhase = false;
-        text = 'Your opponent waves the birthday kid over. He looks at the ring, looks at you, and hides behind his mum’s legs. Nobody had warmed him up to it. You sell for nobody and get up again.';
+        text = 'You wave the birthday kid over. He looks at the ring, looks at your opponent, and hides behind his mum’s legs. Nobody had warmed him up to it. The spot dies and you get up again.';
       }
     } else if (move === 'party-gentle') {
       b.heat++; b.wind++; b.trust++;
