@@ -741,8 +741,8 @@ function matchChoiceHint(b, key) {
     case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
     case 'lock': return 'Build Crowd and Trust · No Stamina cost · He relaxes. Next call is easier';
-    case 'rush': return 'Bigger opening reaction · Costs 2 Stamina';
-    case 'play': return 'Save your breath · Crowd response depends on the room';
+    case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Spends breath you may need later';
+    case 'play': return 'Save your breath · Crowd response depends on the room · Keeps you fresh for the heat';
     case 'heel': return 'Draw boos from his corner · Costs 1 Stamina';
     case 'frame-open': return 'Give the camera a clear opening · Costs 1 Stamina';
     case 'eat-stiff': return 'Keep the exchange going · Costs Stamina and adds wear';
@@ -772,15 +772,15 @@ function matchChoiceHint(b, key) {
     })[comebackCrowd(b)] + ' · Same exchange';
     case 'frame': return 'Hit the camera mark · Needs 2 Stamina and Trust';
     case 'wrap': return 'Get a breath · Go straight to the finish';
-    case 'breath': return 'Recover up to 2 Stamina · A quiet Crowd can drift';
-    case 'steady-comeback': return 'Build Crowd and Trust · No lift or Stamina cost';
-    case 'give-two': return 'Give him the near fall · Needs 2 Stamina and Trust';
-    case 'take-two': return 'Chase a bigger reaction · Needs 3 Stamina and Trust';
-    case 'go-home': return 'Get a breath · Give up the near fall';
+    case 'breath': return 'Recover up to 2 Stamina · A quiet Crowd can drift · Buys the next move';
+    case 'steady-comeback': return 'Build Crowd and Trust · No lift or Stamina cost · Safe way back into it';
+    case 'give-two': return 'Give him the near fall · Needs 2 Stamina and Trust · He works the finish as agreed';
+    case 'take-two': return 'Chase a bigger reaction · Needs 3 Stamina and Trust · The crowd thinks you might win it';
+    case 'go-home': return 'Get a breath · Give up the near fall · Straight to the finish';
     case 'shine': return 'Take a moment for yourself · Costs Stamina and adds wear';
-    case 'feed-spot': return 'Gain Trust by setting up his move · Costs Stamina and adds wear';
+    case 'feed-spot': return 'Gain Trust by setting up his move · Costs Stamina and adds wear · He owes you the next one';
     case 'cover-up': return 'Save your breath · Give up the opening and lose Trust';
-    case 'dump-out': return 'Keep the agreed elimination · You lose';
+    case 'dump-out': return 'Keep the agreed elimination · You lose · The booker sees you did the job';
     case 'stay-in': return 'Change the winner · Costs Rep and Trust';
     case 'stiff-out': return 'Force the elimination · Costs Rep, Trust and Body';
     case 'trained': return b.tag || b.phase !== 2 ? 'Use the move you practised · One use' :
