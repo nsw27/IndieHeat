@@ -3777,10 +3777,26 @@ const story = [
         e:s=>({mon:-ownCardPlan(s).fullCost, ow:12, rp:6}), res:s=>cardNightResult(s, true) },
       { t:"Scale it back to something you can control.", if:s=>s.mon>=ownCardPlan(s).smallCost, f:'smallOwnCard',
         e:s=>({mon:-ownCardPlan(s).smallCost, ow:6, rp:2}), res:s=>cardNightResult(s, false) },
+      { t:"Postpone it. Pick up shifts and book the hall again.", if:s=>s.mon < ownCardPlan(s).smallCost && (s.f.showRebooks || 0) < 2,
+        e:{rp:-4, ow:-3}, f:'rebookPending',
+        res:s=>{ s.f.showRebooks = (s.f.showRebooks || 0) + 1; s.f.showRebooked = true;
+          return "You ring everyone on the card yourself. The hall keeps the deposit. A couple of the wrestlers say ‘next time, then’ like they’re waiting to see if you mean it. People who saw the poster hear it’s off. You stick the hire quote back on the fridge."; } },
       { t:"Cancel before doors and tell the card yourself.", e:{ow:-6, rp:-2}, f:'cancelledShow',
         res:s=>ownCardPlan(s).crew
           ? ownCardPlan(s).crew.name + " offers to tell the others. You say you’ll do it. The venue keeps the deposit. Everybody who said yes hears from you before they find out online."
           : "You cancel. The venue keeps the deposit. You ring everyone on the card, then put up a notice for the people who were coming. The rivals post the old flyer anyway." }
+    ]},
+    { if:s=>s.f.rebookPending, who:'narr', txt:"For the next few weeks it’s the day job and every extra shift going. Each payday a little goes in the envelope marked ‘hall’. You stop answering the group chat about Saturdays." },
+    { if:s=>s.f.rebookPending, who:'you', choice:true, label:"Saving for the hall", rewind:'Show night', prompt:s=>{
+        const plan = ownCardPlan(s);
+        return 'The hall has another Saturday free. The smaller card needs $' + plan.smallCost + (plan.confirmed.length >= 2 ? ' and the full card $' + plan.fullCost : '') + '. You have $' + s.mon + '. How long do you keep working before you book it?';
+      }, options:[
+      { t:"Work until the smaller card is covered, then book it.", f:'rebookSmall',
+        e:s=>({ mon:Math.max(40, ownCardPlan(s).smallCost - s.mon + 30), bod:-3 }),
+        res:"You book the first Saturday you can pay for. The card will be shorter, but it’ll be paid for before doors." },
+      { t:"Keep working until you can pay for the full card.", if:s=>ownCardPlan(s).confirmed.length >= 2, f:'rebookFull',
+        e:s=>({ mon:Math.max(70, ownCardPlan(s).fullCost - s.mon + 30), bod:-6 }),
+        res:"You work a few more weeks than you’d like and take the later Saturday. By the time you ring the card again, the money for every envelope is already in the tin." }
     ]}
   ]},
   { stage:7, promotes:true, loc:'Pack-Down', place:'Car park · 1am', bg:'street', steps:[
@@ -4056,7 +4072,9 @@ function careerOptions(state) {
   return {
     forced:body.forced,
     work:!body.forced && state.bod >= 22 && state.mon >= 30 && (state.rp >= 30 || careerPartners(state).length > 0),
-    promote:state.mon >= 80 && state.rp >= 35 && (state.ow >= 16 || plan.confirmed.length >= 2)
+    // Money doesn't lock the door here. If the hire isn't covered by show night,
+    // the show is postponed: you lose rep, work shifts and book it again.
+    promote:state.rp >= 35 && (state.ow >= 16 || plan.confirmed.length >= 2)
   };
 }
 function careerDecisionPrompt(state) {
@@ -4069,9 +4087,8 @@ function careerDecisionPrompt(state) {
     if (state.rp < 30 && !careerPartners(state).length) reasons.push('Nobody you trust is offering a match you can afford to take.');
   }
   if (!options.promote) {
-    if (state.mon < 80) reasons.push('You’re short of the eighty needed up front for a room.');
     if (state.rp < 35 || state.ow < 16 && ownCardPlan(state).confirmed.length < 2) reasons.push('There aren’t enough people willing to back a card with your name on it yet.');
-  }
+  } else if (state.mon < 80) reasons.push('A room costs about eighty up front, and you don’t have it yet. You’d be saving as you go.');
   const first = careerPartners(state)[0];
   const message = first ? ' ' + first + ' has already asked what you’re doing next.' : '';
   return 'You helped Robby get his show off the ground. He went with Leroy’s crew. Now most of them are gone, and he’s back looking for people. Where do you put your time next?' + message +
@@ -4130,6 +4147,7 @@ function endingFor(state){
   const ranShow = state.f.showPath && !state.f.cancelledShow;
   if (ranShow) return { title:'Your Own Show', kick:'Ending · One card on your terms', text:
     (state.f.forcedRetirement ? 'Your gear stayed in the garage. ' : '') +
+    (state.f.showRebooked ? 'The first date fell through. You worked the shifts and booked the hall again. ' : '') +
     (state.f.smallOwnCard ? 'You kept the short running order with the crossed-out matches. ' : 'You kept the running order. ') + (ownCardPlan(state).confirmed.length
       ? ownCardPlan(state).confirmed[0] + ' asks if you’ll run again. ' : 'The hall asks if you’ll run again. ') +
     'You say you’ll work out what it cost first.' + tail };
@@ -5435,7 +5453,12 @@ function showResultView(o){
   box.append(contButton('Continue', o.onCont));
   typeText(dl, o.txt, null, o.slow);
 }
-function after(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.res = null; s.step++; show(); }
+function after(){
+  if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.res = null;
+  const steps = story[s.scene]?.steps || [], back = steps[s.step]?.rewind ? steps.findIndex(x => x.label === steps[s.step].rewind) : -1;
+  if (back >= 0 && s.f.rebookPending) { s.f.rebookPending = false; s.step = back; } else s.step++;
+  show();
+}
 
 /* ---------- Ending ---------- */
 function ending(){

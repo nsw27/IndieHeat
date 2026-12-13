@@ -203,6 +203,11 @@ Use the grounded loss pose during a pin or kickout, and reserve the raised-arms 
 
 Keep the front-page art on the chosen press branch, the canteen art at the counter, the pre-debut nerves before the entrance, and the blue-headband high-fives at the guardrail after the Redgum match. Reuse the contained scene panel instead of forcing an image into an adjacent moment. Run `node tools/check_new_art.cjs` against source and standalone HTML to cover these selections.
 
+### Own show: short on money means postpone, not a locked door
+- The "Put your own card together" choice after Robby needs people behind you (Rep 35 and either Locker-room Pull 16 or two confirmed wrestlers). It no longer needs $80 on hand; the prompt says you'd be saving as you go.
+- On show night, if you can't cover even the smaller card, "Postpone it" costs 4 Rep and 3 Pull, then you work shifts ("Saving for the hall") and come back to the show-night choice. Working until the smaller card is covered costs 3 Body; saving for the full card costs 6. The money earned always covers the card you chose, with room for the extra crew cost if your Body drops below 30, so the loop can't repeat forever. At most two postponements are offered, and "Cancel before doors" is still there for the dark ending.
+- Steps use `rewind:'<label>'` with the `rebookPending` flag; `after()` sends you back to that step in the same scene.
+
 ### Match rating
 - Every worked match (not drills, not the last local show) ends with a 0.5 to 5 star rating on the recap card, under the result. It changes no stats; it is a score to chase.
 - Rating: 0.5 base, +0.5 per crowd heat, +0.25/+0.5 for trust 3/4, +0.5 standout comeback, +0.25 extra spot landed (−0.5 missed), +0.25 near fall given, −1 fumbled finish, −1 count-out or DQ, −0.5 changed finish. Rounded down to the half star, so five stars needs everything to go right (`matchStars` in index.html).
