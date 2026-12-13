@@ -206,6 +206,7 @@ Keep the front-page art on the chosen press branch, the canteen art at the count
 ### Own show: short on money means postpone, not a locked door
 - The "Put your own card together" choice after Robby needs people behind you (Rep 35 and either Locker-room Pull 16 or two confirmed wrestlers). It no longer needs $80 on hand; the prompt says you'd be saving as you go.
 - On show night, if you can't cover even the smaller card, "Postpone it" costs 4 Rep and 3 Pull, then you work shifts ("Saving for the hall") and come back to the show-night choice. Working until the smaller card is covered costs 3 Body; saving for the full card costs 6. The money earned always covers the card you chose, with room for the extra crew cost if your Body drops below 30, so the loop can't repeat forever. At most two postponements are offered, and "Cancel before doors" is still there for the dark ending.
+- "Take fewer dates" works the same way. It no longer needs $30 on hand. At "What you can still give", the $12 short match shows as unaffordable when you're short, and "Postpone the date" (needs Body 24, at most two) costs 3 Rep, then "Saving for the date" earns at least enough for the trip (2 Body) and returns you to that choice.
 - Steps use `rewind:'<label>'` with the `rebookPending` flag; `after()` sends you back to that step in the same scene.
 
 ### Match rating

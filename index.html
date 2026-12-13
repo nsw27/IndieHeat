@@ -3831,10 +3831,20 @@ const story = [
     { who:'narr', careerEcho:'localDoors', txt:"There’s a local wrestling flier on the light pole outside the chemist. Somebody has taped it up crooked." },
     { if:s=>s.f.steppedAway, who:'narr', txt:walkAwayMemory },
     { if:s=>s.f.limitedDates || s.f.forcedRetirement, who:'you', choice:true, label:"What you can still give", prompt:localDatePrompt, options:[
-      { t:"Work the short match, close to home.", if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=22 && s.mon>=12, f:'lastLocalMatch', e:{mon:-12},
+      { t:"Work the short match, close to home.", if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=22, f:'lastLocalMatch', e:{mon:-12},
         res:s=>careerPartner(s) + " meets you at the curtain and goes through the finish. You show where you need the space to plant your feet. There’ll be enough time for that." },
+      { t:"Postpone the date. Pick up shifts and ask for the next one.", if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=24 && s.mon<12 && (s.f.dateRebooks || 0) < 2,
+        e:{rp:-3}, f:'rebookPending',
+        res:s=>{ s.f.dateRebooks = (s.f.dateRebooks || 0) + 1; s.f.dateRebooked = true;
+          return careerPartner(s) + " says it’s fine, but the promoter gives your spot to a kid who’ll drive out for nothing. You tell them you’ll have the petrol money next time. You mean it."; } },
       { t:"Help from the floor and leave your gear at home.", if:s=>!!mentorContact(s), f:'cornerOnly', res:s=>mentorContact(s) + " calls before doors. You spend twenty minutes going over where to look if the crowd goes quiet. Then you take a chair where they can see you." },
       { t:"Leave Saturday free.", res:"You let them know before they print the card. You take the boots out of the car while there’s still enough light to see into the boot." }
+    ]},
+    { if:s=>s.f.rebookPending, who:'narr', txt:"You take every extra shift the roster has for a couple of weeks. The petrol money goes in the glovebox where you can’t spend it on lunch." },
+    { if:s=>s.f.rebookPending, who:'you', choice:true, label:"Saving for the date", rewind:'What you can still give', prompt:s=>'The short slot comes up again in a fortnight. It costs $12 to get there, and you have $' + s.mon + '. The extra shifts will cover it by then.', options:[
+      { t:"Ring back and take the next date.", f:'dateSaved',
+        e:s=>({ mon:Math.max(20, 12 - s.mon + 10), bod:-2 }),
+        res:"The promoter puts you back on the next card. This time the petrol money is already in the glovebox." }
     ]},
     { if:s=>s.f.lastLocalMatch, who:'narr', bout:'lastLocal' },
     { if:s=>s.f.lastLocalMatch, who:'narr', txt:"A kid at the door asks if you wrestle here every week. You can tell him you’ll be back when there’s somebody you want to work. That feels like enough." }
@@ -4071,7 +4081,8 @@ function careerOptions(state) {
   const body = injuryRestrictions(state), plan = ownCardPlan(state);
   return {
     forced:body.forced,
-    work:!body.forced && state.bod >= 22 && state.mon >= 30 && (state.rp >= 30 || careerPartners(state).length > 0),
+    // Short on money doesn't hide this either: the first date waits while you work shifts.
+    work:!body.forced && state.bod >= 22 && (state.rp >= 30 || careerPartners(state).length > 0),
     // Money doesn't lock the door here. If the hire isn't covered by show night,
     // the show is postponed: you lose rep, work shifts and book it again.
     promote:state.rp >= 35 && (state.ow >= 16 || plan.confirmed.length >= 2)
@@ -4083,9 +4094,8 @@ function careerDecisionPrompt(state) {
   if (options.forced) reasons.push('The injuries keep coming back, and you’ve been told you can’t go back in the ring.');
   else if (!options.work) {
     if (state.bod < 22) reasons.push('You can barely get through a shift as it is.');
-    if (state.mon < 30) reasons.push('There isn’t thirty to spare for another booking.');
     if (state.rp < 30 && !careerPartners(state).length) reasons.push('Nobody you trust is offering a match you can afford to take.');
-  }
+  } else if (state.mon < 30) reasons.push('Money’s tight. The next date might have to wait for a few extra shifts.');
   if (!options.promote) {
     if (state.rp < 35 || state.ow < 16 && ownCardPlan(state).confirmed.length < 2) reasons.push('There aren’t enough people willing to back a card with your name on it yet.');
   } else if (state.mon < 80) reasons.push('A room costs about eighty up front, and you don’t have it yet. You’d be saving as you go.');
@@ -4161,6 +4171,7 @@ function endingFor(state){
   if (state.f.steppedAway) return { title:'Saturday Is Yours', kick:'Ending · Walked away', text:
     'You can still hear the first room when you think about it. Thirty people, folding chairs, that nan yelling her lungs out. You keep the tapes. A few weeks later you open the boot at the shops and realise you’ve stopped expecting to see the gear bag.' + tail };
   return { title:'Still on the Card', kick:'Ending · Picking your dates', text:
+    (state.f.lastLocalMatch && state.f.dateRebooked ? 'It took a couple of weeks of extra shifts to get there. ' : '') +
     (state.f.lastLocalMatch ? 'You and ' + careerPartner(state) + ' work the short slot. Afterwards you stick around to talk to the kids by the exit. On Monday, the gear is still in the boot and you make it through your shift.'
       : state.f.cornerOnly ? 'You go to the hall with no kit. ' + mentorContact(state) + ' asks if you’ll come back next week and sit in on the calls. You say you’ll check the roster.'
       : 'The next time someone rings, you ask who you’re working, what time you need to be there, and whether the trip makes sense. Some weeks the phone goes quiet. Other weeks you’re still fit to clock in on Monday.') + tail };
