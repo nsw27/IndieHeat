@@ -52,6 +52,8 @@ Rules that follow from that:
 - **Do not set `object-position` or `transform: scale()` on a portrait to fix one image.** If one image frames badly, the art needs trimming, or the measured box is wrong. Re-run the tool.
 - Moments (`assets/moments/`) are shown whole in a moment panel (`object-fit: contain`), so nothing is cropped. Venue paintings (`assets/venues/`) are the full-bleed backgrounds; keep UI out of their subject.
 - Match portraits (the fighter strips, the call face) use the same measured framing, closer in (`--frame-zoom` about 2.1 to 2.3), so heads are never cut off.
+- Desk and booking screens give the player's card the full width of its column and at least 158px of height (`ui.css` sections 15 and 16). A card any shorter crops the head.
+- Speech on desk screens is never cut off mid-line: the box grows to fit its text and the column scrolls if it has to.
 - Player always on the left, facing right. Anyone they talk to on the right (cards flip with `.flip`).
 
 ## 4. Buttons and choices
