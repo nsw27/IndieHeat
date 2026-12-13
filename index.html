@@ -9227,6 +9227,24 @@ if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => {
 }).observe($('boutArt'));
 
 /* Ringside reactions reflect the work just done, not a second random result. */
+function strategicPayoff(b, move, heatBefore, trustBefore) {
+  if (!move || b.drill) return '';
+  if (move === 'lock') return 'He relaxed his grip. The next exchange is easier to call.';
+  if (move === 'sell' && b.trust > trustBefore) return 'He trusts the sell. He’ll give you the comeback when you call it.';
+  if (move === 'ropes') return 'You bought a breath. Use it before he takes over again.';
+  if (move === 'cutoff') return 'You took it back. The crowd saw you refuse to stay down.';
+  if (move === 'flash') return 'Quick and clean. You kept your breath for the finish.';
+  if (move === 'slam' && b.trust >= 3) return 'He jumped with you. That slam is why you built the trust.';
+  if (move === 'give-two') return 'He got his near fall. He’ll work the finish the way you agreed.';
+  if (move === 'take-two') return 'You got the near fall. The crowd thinks you might win it.';
+  if (move === 'party-chop' || move === 'party-kid-help') return 'The kid got his moment. The lawn is with you now.';
+  if (move === 'party-high-five') return 'The kids are warm. The next spot will land.';
+  if (move === 'wait-crowd' && b.heat > heatBefore) return 'You waited and they came to you. That’s the breath you needed.';
+  if (move === 'booked') return 'You did the job. The booker saw it.';
+  if (b.trust > trustBefore && b.trust >= 3) return 'He’ll follow what you call from here.';
+  if (b.heat > heatBefore && b.heat >= 4) return 'They’re loud. A hot crowd pays off at the finish.';
+  return '';
+}
 function matchPayoff(it) {
   const { b, opp } = it, a = b.last;
   if (s.circuit || b.turnDisplayed) return [];
@@ -9301,6 +9319,8 @@ function matchPayoff(it) {
   } else if (!b.drill && !b.tag && b.sixBeat && ['ropes','corner'].includes(b.position) && motion !== 'bump' && move !== 'ropes') {
     ringside.push(['The ref', 'He points at the ropes. You’re working too close to them for a finish.']);
   }
+  const bought = strategicPayoff(b, move, heatBefore, trustBefore);
+  if (bought) ringside.unshift(['This paid off', bought]);
   if (heatUp && !b.drill) {
     const room = b.carny === 'party' ? 'The kids on the grass shriek. One falls over backwards laughing and gets straight back up.'
       : b.mask ? (b.phase === 2 ? 'Someone yells for the babyface to hit you again. They aren’t saying your name.' : 'A bloke at the rail takes a step towards you before his mate pulls him back into his seat.')
