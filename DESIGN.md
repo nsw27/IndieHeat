@@ -214,6 +214,12 @@ Keep the front-page art on the chosen press branch, the canteen art at the count
 - Rating: 0.5 base, +0.5 per crowd heat, +0.25/+0.5 for trust 3/4, +0.5 standout comeback, +0.25 extra spot landed (−0.5 missed), +0.25 near fall given, −1 fumbled finish, −1 count-out or DQ, −0.5 changed finish. Rounded down to the half star, so five stars needs everything to go right (`matchStars` in index.html).
 - The career best is saved as `s.bestMatch` and shown in the notebook's stats and on the end page. The "Career best" tag only appears when a later match beats an earlier one.
 
+### Match motion
+- Every hit puts a comic sound word over the fighter who takes it (`RING_SFX` and `ringSfx` in index.html, `.ring-sfx` in ui.css). The player is on the left, so a word over the left fighter means you got hit.
+- When the crowd is loud or roaring, camera flashes pop in the stands (`.ring-flashes`).
+- Choice buttons deal in one after another, and result chips land with a small bounce.
+- All of this is off under reduced motion and in `?fast` test runs. Keep new effects short (under about 1.5s) so they never hold up the next click.
+
 ### Match clarity (Windows playtest)
 
 Render the painted down pose while the count is running, including a kickout at two, rather than waiting for the recap. Use short contact shadows under the shoulders and hips on a flat fall, not a detached silhouette beneath the entire body. Size choice grid rows from their full title and note; the choice list alone may scroll. The comeback offers different consequences at a full crowd meter: conserve stamina with preparation, use a quick escape for momentum, risk physical wear for a fan moment that persists, or wait and risk losing the room. Ordinary bookings avoid the previous singles opponent and their artwork; planned rivalries, invitations, and rematches retain the named opponent. Tests cover the Kestrel match, no-plan finish, and after-debut family beat. The family member who watches the footage and dislikes it is the player’s grandfather; do not add the player’s parents.

@@ -1846,6 +1846,7 @@
                 </button>
               </div>
               <div class="bout-stage">
+              <div class="ring-flashes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
               <svg id="boutArt" class="bout-art" viewBox="0 0 500 150" overflow="hidden" aria-hidden="true">
               <defs>
                 <clipPath id="arenaCameraClip"><rect id="arenaCameraRect" x="0" y="0" width="500" height="207"/></clipPath>
@@ -8931,6 +8932,28 @@ function showMatchPayoff(it) {
   box.hidden = !lines.length;
 }
 
+/* Comic sound words over the ring. They only decorate the exchange that just
+   happened; they change nothing and skip themselves when motion is reduced. */
+const RING_SFX = {
+  strike:['WHAP!','SMACK!','CHOP!','POW!'], slam:['SLAM!','KA-THUD!','WHUMP!'], bump:['THUD!','OOF!','CRASH!'],
+  kickout:['KICK OUT!','TWO!','NOT YET!'], rope:['ROPE!'], tag:['TAG!'], heat:['POP!','YEAH!','LISTEN!'], turn:['BLINDSIDE!']
+};
+function ringSfx(frame, impact, playerHit, opponentHit) {
+  const stage = frame.querySelector('.bout-stage') || frame;
+  stage.querySelectorAll('.ring-sfx').forEach(el => el.remove());
+  const words = RING_SFX[impact];
+  if (!words || FAST || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const el = document.createElement('div'), word = document.createElement('b');
+  el.className = 'ring-sfx';
+  el.dataset.impact = impact;
+  el.dataset.side = playerHit ? 'you' : opponentHit ? 'opp' : 'mid';
+  el.setAttribute('aria-hidden', 'true');
+  el.style.setProperty('--tilt', (Math.random() * 14 - 7).toFixed(1) + 'deg');
+  word.textContent = words[Math.floor(Math.random() * words.length)];
+  el.append(word);
+  stage.append(el);
+  setTimeout(() => el.remove(), 1700);
+}
 function ringImpact(b, last, turn) {
   if (turn) return 'turn';
   if (last.result && !last.result.draw && !last.result.method && !last.result.extraSpot) return 'pin';
@@ -9341,6 +9364,7 @@ function renderBout(it, animate = false) {
       lamp.dataset.kick = impact;
       clearTimeout(lamp._kick);
       lamp._kick = setTimeout(() => { delete lamp.dataset.kick; }, 460);
+      ringSfx(ringFrame, impact, playerHit, opponentHit);
     }
   }
   if (animate && last && b.heat > last.heatBefore) art.dataset.cheer = 'true';

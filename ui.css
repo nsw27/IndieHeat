@@ -2549,3 +2549,79 @@ body[data-scene="partyLawn"] #bgWrap .bg[data-scene="partyLawn"] img {
 #end .endstats > .end-best { flex-basis:100%; background:var(--halftone) 0 0 / var(--dot), linear-gradient(100deg, #ffd45a, #ffe7a0 60%, #ffc24a); animation-delay:.36s; }
 #end .endstats > .end-best b { color:var(--c-caption-ink); text-shadow:2px 2px 0 #fff3d6; letter-spacing:.06em; }
 #end .endstats > .end-best span { color:var(--c-caption-ink); font-weight:700; }
+
+/* ===== Match motion: comic sound words, crowd flashes, choices that deal in =====
+   Sound words pop over whoever took the hit, timed with the existing impact
+   jolt (--impact-delay). Camera flashes go off in the crowd once it's loud.
+   Everything here is decoration and switches off under reduced motion. */
+#vn.in-bout .ring-sfx {
+  position:absolute; z-index:7; top:14%; left:50%; pointer-events:none;
+  translate:-50% 0; filter:drop-shadow(3px 4px 0 #1a0d0f);
+  --burst:#ffe766; --ink:#c8312c;
+  animation:sfx-pop 1.25s var(--impact-delay, 0s) cubic-bezier(.2,1.5,.4,1) both;
+}
+#vn.in-bout .ring-sfx[data-side="you"] { left:31%; }
+#vn.in-bout .ring-sfx[data-side="opp"] { left:69%; }
+#vn.in-bout .ring-sfx:is([data-impact="slam"],[data-impact="bump"],[data-impact="turn"]) { --burst:#ffb35c; --ink:#9e1f22; }
+#vn.in-bout .ring-sfx[data-impact="kickout"] { --burst:#c8f0ff; --ink:#1d5b8e; top:8%; }
+#vn.in-bout .ring-sfx[data-impact="tag"] { --burst:#9ff3df; --ink:#16705f; }
+#vn.in-bout .ring-sfx[data-impact="heat"] { --burst:#ffd27a; --ink:#c25a14; top:6%; }
+#vn.in-bout .ring-sfx::before {
+  content:''; position:absolute; inset:-34% -22%; z-index:-1;
+  background:var(--halftone) 0 0 / var(--dot), var(--burst);
+  clip-path:polygon(50% 0,57% 22%,75% 6%,71% 29%,96% 20%,80% 41%,100% 50%,80% 59%,96% 80%,71% 71%,75% 94%,57% 78%,50% 100%,43% 78%,25% 94%,29% 71%,4% 80%,20% 59%,0 50%,20% 41%,4% 20%,29% 29%,25% 6%,43% 22%);
+}
+#vn.in-bout .ring-sfx b {
+  display:block; white-space:nowrap; padding:.18em .2em;
+  font:900 italic clamp(22px, 3.6vw, 58px)/.9 var(--ff-display); letter-spacing:.01em;
+  color:#fff7dc; -webkit-text-stroke:2.5px #1a0d0f; paint-order:stroke fill;
+  text-shadow:3px 3px 0 var(--ink);
+}
+@keyframes sfx-pop {
+  0%   { opacity:0; transform:scale(.15) rotate(calc(var(--tilt, 0deg) - 24deg)); }
+  16%  { opacity:1; transform:scale(1.22) rotate(var(--tilt, 0deg)); }
+  28%  { transform:scale(.96) rotate(var(--tilt, 0deg)); }
+  38%  { transform:scale(1.04) rotate(var(--tilt, 0deg)); }
+  78%  { opacity:1; transform:scale(1) rotate(var(--tilt, 0deg)); }
+  100% { opacity:0; transform:translateY(-14px) scale(1.08) rotate(var(--tilt, 0deg)); }
+}
+
+/* Camera flashes in the crowd once it's loud, faster when it's roaring. */
+#vn.in-bout .ring-flashes { position:absolute; inset:0 0 58% 0; z-index:2; pointer-events:none; opacity:0; transition:opacity .4s; }
+body:is([data-momentum="loud"],[data-momentum="roaring"]) #vn.in-bout .ring-flashes { opacity:1; }
+#vn.in-bout .ring-flashes i {
+  position:absolute; width:7px; height:7px; border-radius:50%; background:#fff;
+  box-shadow:0 0 6px 3px rgba(255,255,255,.85), 0 0 18px 8px rgba(255,236,190,.45);
+  opacity:0; animation:crowd-flash 2.8s infinite;
+}
+body[data-momentum="roaring"] #vn.in-bout .ring-flashes i { animation-duration:1.5s; }
+#vn.in-bout .ring-flashes i:nth-child(1) { left:9%;  top:38%; animation-delay:.1s; }
+#vn.in-bout .ring-flashes i:nth-child(2) { left:23%; top:22%; animation-delay:1.3s; }
+#vn.in-bout .ring-flashes i:nth-child(3) { left:37%; top:44%; animation-delay:.7s; }
+#vn.in-bout .ring-flashes i:nth-child(4) { left:52%; top:18%; animation-delay:2.1s; }
+#vn.in-bout .ring-flashes i:nth-child(5) { left:63%; top:40%; animation-delay:.4s; }
+#vn.in-bout .ring-flashes i:nth-child(6) { left:76%; top:26%; animation-delay:1.7s; }
+#vn.in-bout .ring-flashes i:nth-child(7) { left:88%; top:46%; animation-delay:1s; }
+#vn.in-bout .ring-flashes i:nth-child(8) { left:95%; top:20%; animation-delay:2.4s; }
+@keyframes crowd-flash { 0%, 88%, 100% { opacity:0; transform:scale(.4); } 91% { opacity:1; transform:scale(1.25); } 94% { opacity:.35; transform:scale(.8); } }
+
+/* Choices deal in one after another instead of appearing all at once. */
+#game #vn #choices > .choice-btn { animation:choice-deal .32s cubic-bezier(.2,1.2,.4,1) backwards; }
+#game #vn #choices > .choice-btn:nth-of-type(2) { animation-delay:.06s; }
+#game #vn #choices > .choice-btn:nth-of-type(3) { animation-delay:.12s; }
+#game #vn #choices > .choice-btn:nth-of-type(4) { animation-delay:.18s; }
+#game #vn #choices > .choice-btn:nth-of-type(n+5) { animation-delay:.24s; }
+@keyframes choice-deal { from { opacity:0; transform:translateY(14px) rotate(-1.2deg); } to { opacity:1; transform:none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  #vn.in-bout .ring-sfx, #vn.in-bout .ring-flashes { display:none; }
+  #game #vn #choices > .choice-btn { animation:none; }
+}
+
+/* Result chips land one after another with a small bounce, so a payoff reads as a payoff. */
+#game .result-summary[data-arrival] .chip { animation:chip-punch .42s cubic-bezier(.2,1.6,.4,1) backwards; }
+#game .result-summary[data-arrival] .chip:nth-child(2) { animation-delay:.08s; }
+#game .result-summary[data-arrival] .chip:nth-child(3) { animation-delay:.16s; }
+#game .result-summary[data-arrival] .chip:nth-child(n+4) { animation-delay:.24s; }
+@keyframes chip-punch { from { opacity:0; transform:translateY(8px) scale(.6) rotate(-4deg); } 60% { opacity:1; transform:scale(1.14) rotate(1.5deg); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { #game .result-summary[data-arrival] .chip { animation:none; } }
