@@ -8025,6 +8025,65 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   };
   beat.append(btn);
   box.append(beat);
+  beat.scrollIntoView({ block:'nearest' });
+  btn.focus({ preventScroll:true });
+}
+
+/* Comeback clap: the crowd claps three times; go on the fourth. */
+function runComebackClap(box, onDone, opts = {}) {
+  box.replaceChildren();
+  const gap = opts.gap || 620, lead = 3, quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wrap = document.createElement('div');
+  wrap.className = 'clap-beat';
+  wrap.innerHTML = '<p>The crowd is clapping you up. Go on the fourth clap.</p><div class="clap-row"></div><span class="timing-burst clap-burst" aria-live="polite"></span>';
+  const row = wrap.querySelector('.clap-row');
+  for (let i = 0; i <= lead; i++) { const c = document.createElement('i'); c.textContent = i < lead ? 'CLAP' : 'GO!'; row.append(c); }
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'choice-btn timing-hit clap-go'; btn.textContent = 'Fire up';
+  wrap.append(btn); box.append(wrap);
+  wrap.scrollIntoView({ block:'nearest' });
+  const stage = document.querySelector('#vn .bout-stage');
+  const pop = (word, kind) => {
+    if (!stage || quiet) return;
+    const el = document.createElement('div'), w = document.createElement('b');
+    el.className = 'ring-sfx ring-clap'; el.dataset.impact = 'heat'; el.dataset.kind = kind; el.setAttribute('aria-hidden', 'true');
+    el.style.setProperty('--tilt', (Math.random() * 16 - 8).toFixed(1) + 'deg');
+    el.style.left = kind === 'go' ? '50%' : (22 + Math.random() * 56).toFixed(0) + '%';
+    w.textContent = word; el.append(w); stage.append(el);
+    setTimeout(() => el.remove(), 1300);
+  };
+  let t0 = 0, done = false, timers = [];
+  const goAt = () => t0 + lead * gap;
+  const finish = quality => {
+    if (done) return; done = true;
+    timers.forEach(clearTimeout);
+    wrap.dataset.quality = quality; wrap.dataset.result = quality === 'perfect' || quality === 'hit' ? 'hit' : 'miss';
+    const burst = wrap.querySelector('.clap-burst');
+    burst.textContent = { perfect:'ON THE CLAP!', hit:'WITH THEM!', early:'TOO SOON!', late:'MISSED IT!' }[quality];
+    btn.disabled = true;
+    btn.textContent = { perfect:'Perfect', hit:'With the crowd', early:'Early', late:'Late' }[quality];
+    if (wrap.dataset.result === 'hit') { pop(quality === 'perfect' ? 'FIRED UP!' : 'HERE WE GO!', 'go'); playCues(['clap','clap','cheer']); }
+    else playCues(['blockedMove']);
+    setTimeout(() => { if (box.contains(wrap)) onDone(quality); }, FAST ? 60 : 760);
+  };
+  btn.onclick = () => {
+    if (done) return;
+    if (!t0) { finish('early'); return; }
+    const dt = performance.now() - goAt();
+    finish(Math.abs(dt) <= gap * .18 ? 'perfect' : Math.abs(dt) <= gap * .38 ? 'hit' : dt < 0 ? 'early' : 'late');
+  };
+  const beat = i => {
+    if (done || !box.contains(wrap)) return;
+    const c = row.children[i];
+    c.classList.add('on');
+    if (i < lead) { playCues(['clap']); pop('CLAP!', 'clap'); stage?.classList.remove('clap-pulse'); void stage?.offsetWidth; stage?.classList.add('clap-pulse'); }
+    else wrap.classList.add('go-now');
+  };
+  timers.push(setTimeout(() => {
+    t0 = performance.now();
+    for (let i = 0; i <= lead; i++) timers.push(setTimeout(() => beat(i), i * gap));
+    timers.push(setTimeout(() => finish('late'), lead * gap + gap * .9));
+  }, 500));
   btn.focus({ preventScroll:true });
 }
 
@@ -10399,8 +10458,10 @@ function renderBout(it, animate = false) {
       if (!button.isConnected || s.q?.[s.qi] !== it) return;
       if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); return; }
       const timed = ['give-two','take-two','slam','booked'].includes(key);
-      const go = () => {
+      const clap = b.phase === 2 && ['flash','breath'].includes(key) && !b.drill && !b.tag && !b.heelLed && !b.mask;
+      const go = after => {
       if (!wrestleBeat(b,key)) return;
+      after?.();
       if (key==='rehearsed-comeback'){s.f.comebackLesson='used';delete b.comebackRehearsed;}
       if (!b.wayMarked && ['fire-stiff','stiff-out'].includes(key)) { b.wayMarked = true; markWay('shooter'); }
       else if (!b.wayMarked && key === 'stay-in') { b.wayMarked = true; markWay('political'); }
@@ -10431,9 +10492,21 @@ function renderBout(it, animate = false) {
           : 'Take the pin. Hit the gold.';
         runTimingBeat(choices, prompt, hit => {
           if (hit) b.timedHit = true;
-          go();
-          if (hit && b.last) b.last.text += ' You timed it. The room felt the difference.';
-          else if (b.last) b.last.text += ' A beat late. It still happened, just not as clean.';
+          go(() => { if (b.last) b.last.text += hit ? ' You timed it. The room felt the difference.' : ' A beat late. It still happened, just not as clean.'; });
+        });
+        return;
+      }
+      if (clap) {
+        runComebackClap(choices, quality => {
+          const hit = quality === 'perfect' || quality === 'hit';
+          go(() => {
+            if (!b.last) return;
+            if (hit && !b.last.result) b.heat = Math.min(6, b.heat + 1);
+            b.last.text += quality === 'perfect' ? ' You come up right on the clap, and the whole room comes up with you.'
+              : hit ? ' You go with the clap. The room gets louder.'
+              : quality === 'early' ? ' You go before they’re ready. The clap falls apart, but you’re up.'
+              : ' You miss the moment. The clap fades out before you get going.';
+          });
         });
         return;
       }

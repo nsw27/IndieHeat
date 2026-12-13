@@ -262,3 +262,9 @@ Every timed spot (near falls, the slam, the pin, taking a bump, promo delivery) 
 ## Promo mini-game
 
 Filming a promo is a short scene. Pick the angle, then for each take pick the line that fits the angle (the other is a cliché) and time the delivery on the bar. Straight and The normal voice have three takes that get faster and tighter; One line has a single take. A phone viewfinder covers the scene: REC clock, take counter, the line as a subtitle, and a big reaction word (POP!, OKAY…, CHEESY!, CRICKETS). Score is one point per right line and one per timed delivery. 83%+ adds 2 Crowd Appeal on top of the angle's own, 50%+ adds 1. Lines are in `PROMO_TAKES`.
+
+## Comeback clap
+
+In the big fightback (phase 2), "Take the wrist and chain a quick comeback" and "Take a knee and let the crowd come to you" start the comeback clap: the crowd claps three times on a steady beat and you press Fire up on the fourth. CLAP! words pop over the crowd and the ring pulses on each clap. Pressing within about a fifth of a beat is perfect, within about two fifths is a hit; either adds 1 Crowd. Early or late gives no bonus and a line saying so. Skipped for drills, tags, heel-led matches and the mask. Code: `runComebackClap(box, onDone, opts)`.
+
+The bout's timed spots now add their line before the match text is drawn, so "You timed it" actually shows.
