@@ -5463,6 +5463,14 @@ function ending(){
     row.append(value, label);
     return row;
   }));
+  if (s.bestMatch) {   // the match the career is remembered by
+    const row = document.createElement('div'), value = document.createElement('b'), label = document.createElement('span');
+    row.className = 'end-best';
+    value.textContent = starText(s.bestMatch.stars);
+    label.textContent = 'Best match · against ' + s.bestMatch.opp + (s.bestMatch.loc ? ' · ' + s.bestMatch.loc : '');
+    row.append(value, label);
+    $('endStats').append(row);
+  }
   $('endLog').replaceChildren(...s.log.map(entry => {
     const item = document.createElement('li'), heading = document.createElement('i');
     heading.textContent = (s.circuit ? 'The Circuit' : STAGES[entry.stage].name) + ' · ' + entry.loc;
@@ -6737,8 +6745,8 @@ function renderQRes(it){
     if (fresh) { const pc = $('pcard'); pc.classList.remove('slump'); void pc.offsetWidth; pc.classList.add('slump'); }
   }
   if (it.matchCard) {
-    const {opp, tone, line, tag, masked} = it.matchCard;
-    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head)});
+    const {opp, tone, line, tag, masked, stars, best} = it.matchCard;
+    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best});
   }
   showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, accent:it.accent, onCont:nextQ });
 }
@@ -7433,6 +7441,23 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
     }
     verdict.append(label);
     card.append(verdict);
+    if (recap.stars != null) {
+      const rating = document.createElement('div');
+      rating.className = 'recap-stars' + (recap.best ? ' best' : '');
+      rating.setAttribute('role', 'img');
+      rating.setAttribute('aria-label', 'Match rating ' + recap.stars + ' out of 5. ' + starVerdict(recap.stars) + (recap.best ? '. New career best.' : '.'));
+      const glyphs = document.createElement('b'), words = document.createElement('span');
+      for (let n = 1; n <= 5; n++) {
+        const star = document.createElement('i');
+        star.className = 'star ' + (recap.stars >= n ? 'full' : recap.stars >= n - .5 ? 'half' : 'empty');
+        star.textContent = '★';
+        glyphs.append(star);
+      }
+      words.textContent = starVerdict(recap.stars);
+      rating.append(glyphs, words);
+      if (recap.best) { const tag = document.createElement('em'); tag.textContent = 'Career best'; rating.append(tag); }
+      card.append(rating);
+    }
   }
   return card;
 }
@@ -9535,6 +9560,23 @@ function afterMatchContext(ctx, drill) {
     : {...ctx, place:'Behind the curtain', bg:'backstage'};
 }
 
+/* Match rating: how the room took the match, in the stars wrestlers argue
+   about. It changes no stats. It gives every match a result worth chasing:
+   a hot crowd, a partner you trust and a clean finish all push it up. */
+function matchStars(b, result) {
+  let v = 0.5 + (b.heat || 0) * 0.5 + (b.trust >= 4 ? 0.5 : b.trust >= 3 ? 0.25 : 0);
+  if (b.comebackStandout && !result.fumbled) v += 0.5;
+  if (result.extraSpot === 'landed') v += 0.25; else if (result.extraSpot === 'missed') v -= 0.5;
+  if (b.gaveNearFall) v += 0.25;
+  if (result.fumbled) v -= 1;
+  if (result.method) v -= 1; else if (result.changedFinish) v -= 0.5;
+  return Math.min(5, Math.max(0.5, Math.floor(v * 2 + 1e-9) / 2));   // five stars needs everything to go right
+}
+function starText(v) { return '★'.repeat(Math.floor(v)) + (v % 1 ? '½' : ''); }
+function starVerdict(v) {
+  return v >= 5 ? 'The one they’ll put on the tape' : v >= 4.5 ? 'Match of the night' : v >= 4 ? 'People will talk about that one'
+    : v >= 3 ? 'The room was with you' : v >= 2 ? 'A fair night’s work' : v >= 1.5 ? 'It never really got going' : 'The room checked their phones';
+}
 function finishBout(it, result) {
   const { b, ctx, w } = it, { won, draw } = result;
   if (!b.drill && !b.tag && !b.mask) s.lastSinglesOpponent = it.opp;
@@ -9680,11 +9722,15 @@ function finishBout(it, result) {
     result.changedFinish ? 'Finish changed in the ring' : result.fumbled ? 'The planned finish broke down' :
     ['safe-singles','pair-simple'].includes(b.last?.move) ? 'Simpler cover · Booked result kept' : b.tagFinishReset && !result.changedFinish && !result.fumbled && !result.extraSpot ? 'Finish reset · Booked result kept' :
     repairWorked ? 'You earned back his trust' : result.extraSpot === 'landed' ? 'Extra spot landed · Booked result kept' : draw ? 'Kept the agreed draw' : won ? 'Won as agreed' : 'Lost as agreed · the promoter can count on you';
+  const stars = b.drill ? null : matchStars(b, result);
+  const beatsBest = stars != null && !b.lastLocal && (!s.bestMatch || stars > s.bestMatch.stars);
+  const careerBest = beatsBest && !!s.bestMatch;   // the first match sets the mark; later ones have to beat it
+  if (beatsBest) s.bestMatch = { stars, opp:(b.mask ? maskLabel() : it.opp).slice(0, 80), loc:String(ctx.loc || '').slice(0, 120) };
   const recap = R({ kind:'match', impact, bumps:b.takenBumps || 0, speaker:b.drill ? 'Training' : 'After the bell',
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
     ...(expo ? {expoRingside:true} : b.carny === 'party' ? {partyRingside:true} : {}),
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
-      line:finishLine},
+      line:finishLine, ...(stars != null ? {stars, best:careerBest} : {})},
     e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.storySpot === 'recoveryHeel') {
@@ -10624,6 +10670,9 @@ function validState(x){
   if (x.lastSinglesOpponent != null && (typeof x.lastSinglesOpponent !== 'string' || x.lastSinglesOpponent.length > 80)) return false;
   if (x.recentWeeks != null && (!Array.isArray(x.recentWeeks) || x.recentWeeks.length > 3 ||
     !x.recentWeeks.every(k => k === null || Object.hasOwn(GAPNAME,k)))) return false;
+  if (x.bestMatch != null && (typeof x.bestMatch !== 'object' || !Number.isFinite(x.bestMatch.stars) || x.bestMatch.stars < 0.5 || x.bestMatch.stars > 5
+    || !Number.isInteger(x.bestMatch.stars * 2) || typeof x.bestMatch.opp !== 'string' || x.bestMatch.opp.length > 80
+    || typeof x.bestMatch.loc !== 'string' || x.bestMatch.loc.length > 120)) return false;
   if (x.ringName !== undefined && (typeof x.ringName !== 'string' || x.ringName.length > 22)) return false;
   if (x.mercName !== undefined && (typeof x.mercName !== 'string' || x.mercName.length > 22)) return false;
   if (x.babyfaceNamed != null && typeof x.babyfaceNamed !== 'boolean') return false;
@@ -10700,7 +10749,9 @@ function validState(x){
       && (i.bumpRecovery == null || Number.isInteger(i.bumpRecovery) && i.bumpRecovery>=0 && i.bumpRecovery<=22)
       && (i.matchCard == null || i.kind === 'match' && typeof i.matchCard.opp === 'string' && typeof i.matchCard.line === 'string'
         && typeof i.matchCard.tag === 'boolean' && (i.matchCard.masked == null || typeof i.matchCard.masked === 'boolean')
-        && ['', 'win','changed'].includes(i.matchCard.tone))
+        && ['', 'win','changed'].includes(i.matchCard.tone)
+        && (i.matchCard.stars == null || Number.isFinite(i.matchCard.stars) && i.matchCard.stars >= 0.5 && i.matchCard.stars <= 5 && Number.isInteger(i.matchCard.stars * 2))
+        && (i.matchCard.best == null || typeof i.matchCard.best === 'boolean'))
       && (i.impact == null || typeof i.impact === 'object' && !Array.isArray(i.impact)
         && Object.entries(i.impact).every(([site, amount]) => Object.hasOwn(INJURIES, site)
           && Number.isInteger(amount) && amount > 0 && amount <= 5))
@@ -11257,6 +11308,8 @@ function openNotebook(initialView, focus) {
       ['Body ' + s.bod, 'Physical condition, not appearance or wrestling skill. ' + STAT_NOTE.bod[1]],
       ['Bump count · '+s.bumpCount, 'Recorded falls this career, not a fixed medical limit. Rest reduces recent strain, not the total. '+
         (bumpFatigue() ? 'You’re carrying enough knocks to start the next match with one less Stamina.' : 'You aren’t carrying a starting Stamina penalty from bumps right now.')],
+      ...(s.bestMatch ? [['Best match · ' + starText(s.bestMatch.stars), 'Against ' + s.bestMatch.opp + (s.bestMatch.loc ? ' at ' + s.bestMatch.loc : '') +
+        '. A hot crowd, a partner who trusts you and a clean finish earn more stars. A rating changes no stats.']] : []),
       ['Skill ' + s.sk + '/30', STAT_NOTE.sk[1]],
       ['Rep ' + s.rp, STAT_NOTE.rp[1]],
       ['Crowd Appeal ' + s.ca, STAT_NOTE.ca[1]],

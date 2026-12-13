@@ -203,6 +203,11 @@ Use the grounded loss pose during a pin or kickout, and reserve the raised-arms 
 
 Keep the front-page art on the chosen press branch, the canteen art at the counter, the pre-debut nerves before the entrance, and the blue-headband high-fives at the guardrail after the Redgum match. Reuse the contained scene panel instead of forcing an image into an adjacent moment. Run `node tools/check_new_art.cjs` against source and standalone HTML to cover these selections.
 
+### Match rating
+- Every worked match (not drills, not the last local show) ends with a 0.5 to 5 star rating on the recap card, under the result. It changes no stats; it is a score to chase.
+- Rating: 0.5 base, +0.5 per crowd heat, +0.25/+0.5 for trust 3/4, +0.5 standout comeback, +0.25 extra spot landed (−0.5 missed), +0.25 near fall given, −1 fumbled finish, −1 count-out or DQ, −0.5 changed finish. Rounded down to the half star, so five stars needs everything to go right (`matchStars` in index.html).
+- The career best is saved as `s.bestMatch` and shown in the notebook's stats and on the end page. The "Career best" tag only appears when a later match beats an earlier one.
+
 ### Match clarity (Windows playtest)
 
 Render the painted down pose while the count is running, including a kickout at two, rather than waiting for the recap. Use short contact shadows under the shoulders and hips on a flat fall, not a detached silhouette beneath the entire body. Size choice grid rows from their full title and note; the choice list alone may scroll. The comeback offers different consequences at a full crowd meter: conserve stamina with preparation, use a quick escape for momentum, risk physical wear for a fan moment that persists, or wait and risk losing the room. Ordinary bookings avoid the previous singles opponent and their artwork; planned rivalries, invitations, and rematches retain the named opponent. Tests cover the Kestrel match, no-plan finish, and after-debut family beat. The family member who watches the footage and dislikes it is the player’s grandfather; do not add the player’s parents.
