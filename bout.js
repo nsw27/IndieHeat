@@ -855,10 +855,16 @@ function workRumble(b, move) {
   }
   if (move === 'stay-in') {
     b.heat += 2; b.trust -= 2; b.wear += 1;
-    return { motion:'strike', result:{ won:true, rep:-1, changedFinish:true }, text:'It’s just the two of you left. You hold the top rope instead of going over on his call. You send him over instead. His boots hit the floor. The referee points at you, but you know what he’ll be telling the boys in the car.' };
+    return { motion:'strike', result:{ won:true, rep:-1, changedFinish:true }, text: b.mask
+      ? 'It’s just the two of you left. You hold the top rope instead of going over on his call. You send him over instead. His boots hit the floor. The referee points at you, but you know what he’ll be telling the boys in the car.'
+      : 'It’s just the two of you left. You ask for the shine they said you’d get. He shrugs and gives it to you, then goes over on the next call. You got your moment. He’ll tell the boys you asked.' };
   }
-  b.wear += 3; b.trust -= 2; b.impactSite = 'elbow';
-  return { motion:'strike', result:{ won:true, rep:-2, changedFinish:true }, text:'He’s the last one left with you. You send him over the top the hard way. The referee sees both his feet hit and calls for the bell. Backstage the word is that you took a liberty. You did.' };
+  if (b.mask) {
+    b.wear += 3; b.trust -= 2; b.impactSite = 'elbow';
+    return { motion:'strike', result:{ won:true, rep:-2, changedFinish:true }, text:'He’s the last one left with you. You send him over the top the hard way. The referee sees both his feet hit and calls for the bell. Backstage the word is that you took a liberty. You did.' };
+  }
+  b.wear += 1; b.trust -= 1;
+  return { motion:'strike', result:{ won:true, rep:0, changedFinish:true }, text:'He’s the last one left with you. You make it look hard and pull it at the last second. He goes over clean. The referee calls it. Nobody backstage has a complaint.' };
 }
 function rumbleOptions(b) {
   if (b.phase === 0) return [
@@ -873,8 +879,8 @@ function rumbleOptions(b) {
   ];
   return [
     ['dump-out', 'Take the elimination they promised'],
-    ['stay-in', 'Refuse to go. Take his spot.'],
-    ['stiff-out', 'Throw him out for real']
+    ['stay-in', b.mask ? 'Refuse to go. Take his spot.' : 'Ask for the shine they promised you'],
+    ['stiff-out', b.mask ? 'Throw him out for real' : 'Make it look real, but pull it']
   ];
 }
 function baseBoutOptions(b) {
@@ -946,13 +952,13 @@ function baseBoutOptions(b) {
   if (b.format === 'timed') return [
     ['bell', 'Work to the bell as booked'],
     ['extra-finish', 'Add a big slam before the bell'],
-    ['refuse-finish', 'Walk out and take a count-out'],
+    ['refuse-finish', b.mask ? 'Walk out and take a count-out' : 'Tell the ref you can’t continue'],
     ...(b.heat >= 4 && surprisePinChance(b) ? [['last-pin', 'Try to steal the pin before the bell']] : [])
   ];
   return [
     ...(nearRopes(b) && b.coverBroken ? [] : [['booked', 'Work the agreed pin sequence']]),
     ['extra-finish', 'Add a high-risk slam before the pin'],
-    ...(b.drill ? [] : [['refuse-finish', 'Walk out and take a count-out']]),
+    ...(b.drill ? [] : [['refuse-finish', b.mask ? 'Walk out and take a count-out' : 'Tell the ref you can’t continue']]),
     ...(nearRopes(b) ? [['centre-cover', 'Move to centre ring for the booked finish']] : []),
     ...(!b.drill && !b.lastLocal && !b.trainingDebut && b.finish === 'loss' && b.heat >= 4 && surprisePinChance(b) ? [['steal', 'Try to take the pin without his agreement']] : [])
   ];
@@ -1130,7 +1136,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
     motion = 'walkout';
     result = {won:false, rep:-3, changedFinish:true, method:'countout'};
     text = b.tag ? 'You walk away from the ring. Robby comes after you, arguing while the ref counts to ten. The other team gets the match.' :
-      'You step through the ropes and keep walking. The referee gets to ten. Your opponent is still in the ring waiting for an explanation.';
+      b.mask ? 'You step through the ropes and keep walking. The referee gets to ten. Your opponent is still in the ring waiting for an explanation.'
+      : 'You tell the referee you can’t continue. He checks you, then counts you out. Your opponent stays in the ring. Backstage nobody calls it a walkout. They call it a body that gave out.';
   } else if (move === 'read-opening') {
     b.trust++;
     if (b.caller==='veteran') {
@@ -1657,7 +1664,7 @@ function tagOptions(b) {
     ...(tagFinishRecovery(b)==='pair-recall-finish' ? [['pair-recall-finish','Get back to a hold and call the finish again']] : []),
     ...(b.sixBeat && b.tag.sync>0 && !bookedFinishReady(b) ? [['pair-simple','Call for a simple cover instead']] : []),
     ['extra-finish', 'Add a double-team before the booked pin'],
-    ['refuse-finish', 'Walk out and take a team count-out'],
+    ['refuse-finish', b.mask ? 'Walk out and take a team count-out' : 'Tell the ref your team can’t continue'],
     ...(!you && b.heat >= 4 && surprisePinChance(b) ? [['pair-blind', 'Blind-tag yourself into the finish']] : [])
   ];
 }
