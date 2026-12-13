@@ -6858,6 +6858,7 @@ function renderCal(){
 
 /* ---------- Queue rendering ---------- */
 function renderQ(){
+  document.querySelector(".promo-vf")?.remove();
   let it = s.q[s.qi];
   if (it.t === 'gap' || it.t === 'monthEnd') {
     const now = s.monthN * 4 + (it.t === 'monthEnd' ? 4 : it.w);
@@ -7415,7 +7416,7 @@ function renderGap(it){
   typeText(dl, prompt);
 }
 function doGap(it, k, creditor){
-  if (busy || s.q[s.qi] !== it || k === 'physio' && (s.circuit || s.f.mustWork || s.mon<PHYSIO_FEE || !lingeringInjuries(s).length)) return;
+  if (busy || s.q?.[s.qi] !== it || k === 'physio' && (s.circuit || s.f.mustWork || s.mon<PHYSIO_FEE || !lingeringInjuries(s).length)) return;
   stopTyping();
   if (k === 'collect') {
     s.q[s.qi] = { t:'collect', v:creditor, w:it.w, ctx:weekCtx(it.w, 'An unpaid envelope', 'home') };
@@ -7489,7 +7490,7 @@ function renderDebtCollection(it){
     btn.className = 'choice-btn';
     btn.textContent = label;
     btn.onclick = () => {
-      if (!btn.isConnected || s.q[s.qi] !== it) return;
+      if (!btn.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
       if (approach === 'other') {
         s.q[s.qi] = {...it, v:next};
@@ -7653,7 +7654,7 @@ function renderOT(it){
     ' You can see the number on the fuel receipt in your head. You can also see next week’s ring session disappearing from the calendar.'));
 }
 function doOT(it, k){
-  if (busy || s.q[s.qi] !== it) return;
+  if (busy || s.q?.[s.qi] !== it) return;
   busy = true; stopTyping();
   if (k === 'stay') {
     s.mo.cal[it.w + 1].gap = 'ot';
@@ -7987,32 +7988,189 @@ function renderComebackPractice(it) {
   typeText(dl,'You paid to be here. The thing you came in to practise still hasn’t come up. How do you spend the time you have left?');
 }
 
-function runTimingBeat(box, prompt, onDone) {
+const TIMING_BURST = { perfect:['PERFECT!','DEAD ON!'], hit:['NICE!','ON THE BEAT!','CLEAN!'], early:['EARLY!','TOO SOON!'], late:['LATE!','A BEAT LATE!'] };
+function runTimingBeat(box, prompt, onDone, opts = {}) {
   box.replaceChildren();
+  const lo = opts.zone?.[0] ?? .41, hi = opts.zone?.[1] ?? .59, mid = (lo + hi) / 2, half = (hi - lo) / 2;
   const beat = document.createElement('div');
   beat.className = 'timing-beat';
-  beat.innerHTML = '<p></p><div class="timing-track"><div class="timing-zone"></div><div class="timing-marker"></div></div>';
+  if (opts.tag) beat.dataset.tag = opts.tag;
+  beat.innerHTML = '<p></p><div class="timing-track"><i class="timing-ticks"></i><div class="timing-zone"><b class="timing-sweet"></b></div><div class="timing-marker"></div><span class="timing-burst" aria-live="polite"></span></div>';
   beat.querySelector('p').textContent = prompt;
+  const zone = beat.querySelector('.timing-zone'), marker = beat.querySelector('.timing-marker');
+  zone.style.left = (lo * 100) + '%'; zone.style.width = ((hi - lo) * 100) + '%';
+  marker.style.animationDuration = (opts.speed || 1.4) + 's';
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'choice-btn';
-  btn.textContent = 'Hit';
+  btn.className = 'choice-btn timing-hit';
+  btn.textContent = opts.button || 'Hit it';
   btn.onclick = () => {
-    const marker = beat.querySelector('.timing-marker');
+    if (btn.disabled) return;
     const track = beat.querySelector('.timing-track');
-    const left = marker.getBoundingClientRect().left - track.getBoundingClientRect().left;
-    const pct = left / track.clientWidth;
-    const hit = pct >= 0.41 && pct <= 0.59;
+    const mr = marker.getBoundingClientRect(), tr = track.getBoundingClientRect();
+    const pct = (mr.left + mr.width / 2 - tr.left) / tr.width;
+    const hit = pct >= lo && pct <= hi;
+    const quality = !hit ? (pct < lo ? 'early' : 'late') : Math.abs(pct - mid) <= half / 3 ? 'perfect' : 'hit';
     beat.dataset.result = hit ? 'hit' : 'miss';
+    beat.dataset.quality = quality;
     marker.style.animation = 'none';
-    marker.style.left = (pct * 100) + '%';
+    marker.style.left = 'calc(' + (pct * 100) + '% - 4px)';
+    const words = TIMING_BURST[quality], burst = beat.querySelector('.timing-burst');
+    burst.textContent = words[Math.floor(Math.random() * words.length)];
+    burst.style.left = Math.min(82, Math.max(18, pct * 100)) + '%';
     btn.disabled = true;
-    btn.textContent = hit ? 'Timed' : 'Late';
-    setTimeout(() => onDone(hit), 420);
+    btn.textContent = hit ? (quality === 'perfect' ? 'Perfect' : 'Timed') : quality === 'early' ? 'Early' : 'Late';
+    playCues(hit ? (quality === 'perfect' ? ['clap', 'clap'] : ['clap']) : ['blockedMove']);
+    setTimeout(() => onDone(hit, quality), FAST ? 60 : 640);
   };
   beat.append(btn);
   box.append(beat);
-  btn.focus();
+  btn.focus({ preventScroll:true });
+}
+
+/* Promo mini-game: pick the line that fits the take, then time the delivery.
+   Each take is scored on both. The crowd's reaction word pops over the phone. */
+const PROMO_TAKES = {
+  serious: { label:'Straight', lines:[
+    ['I drive a forklift all week. Saturday is the one night I get to find out who I am.', 'Nobody can stop the hottest thing in wrestling!'],
+    ['Whoever they put across from me, I hope he’s trained. Because I have.', 'I’m gonna make you famous, brother. Bring snacks.'],
+    ['Saturday. Come and see if I mean it.', 'Smash that like button, champ!']
+  ]},
+  kids: { label:'The normal voice', lines:[
+    ['My kids think I’m the best wrestler in the world. Saturday I find out if they’re right.', 'Fear the champion of the whole universe!'],
+    ['I’m not the biggest bloke on the card. I’ll be the last one to stay down.', 'I eat turnbuckles for breakfast. Raw.'],
+    ['See you Saturday. Bring the kids. Mine will be there.', 'Daddy is going to DESTROY everyone!']
+  ]},
+  short: { label:'One line', lines:[
+    ['Saturday. Be there.', 'Saturday is going to be EPIC times a thousand. Hashtag blessed.']
+  ]}
+};
+const PROMO_REACT = {
+  both:  { word:['POP!','SHARED!','YES!'], note:'The line lands and you nail the delivery.' },
+  line:  { word:['OKAY…','SOLID'], note:'Right words. You stepped on the delivery.' },
+  beat:  { word:['CHEESY!','CRINGE!'], note:'Great timing, wrong line. It sounds like a cartoon.' },
+  none:  { word:['CRICKETS','…'], note:'Wrong words, off the beat. You’ll do it again.' }
+};
+function promoScoreBonus(score, max) {
+  const share = max ? score / max : 0;
+  return share >= .83 ? 2 : share >= .5 ? 1 : 0;
+}
+function runPromoTakes(box, it, k, onDone) {
+  const plan = PROMO_TAKES[k] || PROMO_TAKES.short;
+  const total = plan.lines.length, results = [];
+  const quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  box.replaceChildren();
+  const cam = document.createElement('div');
+  cam.className = 'promo-cam';
+  cam.innerHTML = '<div class="promo-cam-top"><span class="promo-rec">REC</span><span class="promo-take"></span><span class="promo-hype" aria-label="How the takes are landing"></span></div><div class="promo-bubble" aria-live="polite"></div><div class="promo-react" aria-hidden="true"></div><div class="promo-step"></div>';
+  box.append(cam);
+  const view = promoViewfinder(it);
+  const hype = cam.querySelector('.promo-hype');
+  for (let i = 0; i < total * 2; i++) hype.append(document.createElement('i'));
+  const fill = () => {
+    const score = results.reduce((n, r) => n + r.fit + r.hit, 0);
+    [...hype.children].forEach((pip, i) => pip.classList.toggle('on', i < score));
+    return score;
+  };
+  const take = i => {
+    cam.querySelector('.promo-take').textContent = total > 1 ? 'TAKE ' + (i + 1) + ' / ' + total : 'ONE TAKE';
+    if (view) view.querySelector('.promo-vf-take').textContent = cam.querySelector('.promo-take').textContent;
+    const bubble = cam.querySelector('.promo-bubble'), step = cam.querySelector('.promo-step');
+    bubble.textContent = i === 0 ? 'The phone’s rolling. What do you say?' : 'Keep going. What’s the next line?';
+    bubble.dataset.state = 'ask';
+    if (view) { const sub = view.querySelector('.promo-vf-sub'); sub.textContent = bubble.textContent; sub.dataset.state = 'ask'; }
+    step.replaceChildren();
+    const lead = document.createElement('p'); lead.className = 'promo-lead'; lead.textContent = 'Pick the line';
+    step.append(lead);
+    const [good, bad] = plan.lines[i];
+    const options = Math.random() < .5 ? [[good, 1], [bad, 0]] : [[bad, 0], [good, 1]];
+    for (const [line, fit] of options) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'choice-btn promo-line'; b.textContent = '“' + line + '”';
+      b.onclick = () => {
+        if (!b.isConnected || s.q?.[s.qi] !== it) return;
+        bubble.textContent = line; bubble.dataset.state = 'say';
+        if (view) { const sub = view.querySelector('.promo-vf-sub'); sub.textContent = '“' + line + '”'; sub.dataset.state = 'say'; }
+        const lineBox = document.createElement('div'); lineBox.className = 'promo-timing';
+        step.replaceChildren(lineBox);
+        const speed = [1.4, 1.22, 1.06][i] || 1.2, width = [.2, .17, .14][i] || .16;
+        runTimingBeat(lineBox, 'Deliver it. Hit the gold.', hit => {
+          const r = { fit, hit: hit ? 1 : 0 };
+          results.push(r);
+          fill();
+          const key = fit && hit ? 'both' : fit ? 'line' : hit ? 'beat' : 'none';
+          const react = cam.querySelector('.promo-react');
+          react.replaceChildren();
+          const w = document.createElement('b'); const pool = PROMO_REACT[key].word; w.textContent = pool[Math.floor(Math.random() * pool.length)]; react.append(w);
+          react.dataset.key = key; react.style.setProperty('--tilt', (Math.random() * 12 - 6).toFixed(1) + 'deg');
+          react.classList.remove('go'); void react.offsetWidth; react.classList.add('go');
+          if (view) {
+            const big = view.querySelector('.promo-vf-react'); big.replaceChildren(w.cloneNode(true));
+            big.dataset.key = key; big.style.setProperty('--tilt', react.style.getPropertyValue('--tilt'));
+            big.classList.remove('go'); void big.offsetWidth; big.classList.add('go');
+            view.querySelector('.promo-vf-sub').dataset.state = key;
+          }
+          bubble.dataset.state = key;
+          const note = document.createElement('p'); note.className = 'promo-note'; note.textContent = PROMO_REACT[key].note;
+          step.replaceChildren(note);
+          playCues(key === 'both' ? ['cheer'] : key === 'none' ? ['ca-'] : ['clap']);
+          setTimeout(() => {
+            if (!cam.isConnected || s.q?.[s.qi] !== it) return;
+            if (i + 1 < total) take(i + 1); else finish();
+          }, quiet ? 120 : 1350);
+        }, { zone:[.5 - width / 2, .5 + width / 2], speed, button:'Say it', tag:'promo' });
+      };
+      step.append(b);
+    }
+    step.querySelector('button').focus({ preventScroll:true });
+  };
+  const finish = () => {
+    const score = fill(), max = total * 2, bonus = promoScoreBonus(score, max);
+    const grade = bonus === 2 ? 'IT GOES UP!' : bonus === 1 ? 'GOOD ENOUGH' : 'POST IT ANYWAY';
+    cam.dataset.grade = String(bonus);
+    if (view) { view.dataset.grade = String(bonus); const big = view.querySelector('.promo-vf-react'); const gw = document.createElement('b'); gw.textContent = grade; big.replaceChildren(gw); big.dataset.key = bonus === 2 ? 'both' : bonus ? 'line' : 'none'; big.classList.remove('go'); void big.offsetWidth; big.classList.add('go', 'stay'); view.querySelector('.promo-vf-sub').textContent = ''; }
+    const step = cam.querySelector('.promo-step');
+    step.replaceChildren();
+    const card = document.createElement('div'); card.className = 'promo-final';
+    const g = document.createElement('b'); g.textContent = grade;
+    const sub = document.createElement('span');
+    const fits = results.filter(r => r.fit).length, hits = results.filter(r => r.hit).length;
+    sub.textContent = total === 1 ? (fits ? 'The line landed' : 'Wrong line') + ' · ' + (hits ? 'on the beat' : 'off the beat')
+      : fits + ' of ' + total + ' lines landed · ' + hits + ' of ' + total + ' on the beat';
+    card.append(g, sub);
+    step.append(card);
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'choice-btn'; go.textContent = 'Post the video';
+    go.onclick = () => { if (go.isConnected && s.q?.[s.qi] === it) onDone({ score, max, bonus, fits, hits, total }); };
+    step.append(go);
+    go.focus({ preventScroll:true });
+    playCues(bonus === 2 ? ['ca+', 'cheer'] : bonus === 1 ? ['ca+'] : []);
+  };
+  take(0);
+}
+function promoViewfinder(it) {
+  const main = document.querySelector('#vn > .main'), dbox = $('dbox');
+  if (!main || !dbox) return null;
+  main.querySelector('.promo-vf')?.remove();
+  const view = document.createElement('div');
+  view.className = 'promo-vf';
+  view.setAttribute('aria-hidden', 'true');
+  view.innerHTML = '<i class="vf-c tl"></i><i class="vf-c tr"></i><i class="vf-c bl"></i><i class="vf-c br"></i><span class="promo-vf-rec">REC <em>00:00</em></span><span class="promo-vf-take"></span><span class="promo-vf-batt"></span><i class="promo-vf-cross"></i><div class="promo-vf-react"></div><p class="promo-vf-sub"></p>';
+  const place = () => {
+    const m = main.getBoundingClientRect(), d = dbox.getBoundingClientRect(), c = $('sceneCard')?.getBoundingClientRect();
+    const floor = c && c.height && c.top > m.top ? c.top : d.top, top = 12, h = floor - m.top - top - 10;
+    view.style.top = top + 'px';
+    view.style.height = Math.max(0, h) + 'px';
+    view.hidden = h < 110;
+    document.querySelector('.promo-cam')?.classList.toggle('vf-on', !view.hidden);
+  };
+  main.append(view); place();
+  const t0 = Date.now(), clock = view.querySelector('.promo-vf-rec em');
+  const tick = setInterval(() => {
+    if (!view.isConnected || s.q?.[s.qi] !== it) { clearInterval(tick); view.remove(); return; }
+    const sec = Math.floor((Date.now() - t0) / 1000);
+    clock.textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+    place();
+  }, 500);
+  return view;
 }
 function renderPromoCut(it) {
   hideRight(); setLeft('d'); setAccent(CAST.you.rim);
@@ -8026,12 +8184,13 @@ function renderPromoCut(it) {
   ]) {
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'choice-btn'; btn.textContent = label;
     btn.onclick = () => {
-      if (busy || !btn.isConnected || s.q[s.qi] !== it) return;
+      if (busy || !btn.isConnected || s.q?.[s.qi] !== it) return;
       if (typing) { finishTyping(); return; }
       busy = true;
       s.log.push({ stage:curStage(), loc:it.ctx.loc, t:label });
-      runTimingBeat(box, 'Cut the take. Hit the gold.', hit => {
-      const bonus = hit ? 1 : 0;
+      finishTyping();
+      typeText(dl, k === 'short' ? 'One line. One take. Make it count.' : 'You hit record. Every line is a choice, and so is when you say it.');
+      runPromoTakes(box, it, k, res => {
       const lines = k === 'serious' ? [
         R({ speaker:'Promo', head:'You meant it', txt:'You do three takes. The last one is the one where you stop smiling. It goes up. A couple of people who were at the last show share it.' + familyNight('promo'), e:{ ca:4 }, w:it.w, ctx:it.ctx, mood:'d' })
       ] : k === 'kids' ? [
@@ -8040,8 +8199,11 @@ function renderPromoCut(it) {
       ] : [
         R({ speaker:'Promo', head:'One line', txt:'You film it in the garage and post it before you think about it. It’s short. A few people see it. Nobody shares it.' + familyNight('promo'), e:{ ca:1 }, w:it.w, ctx:it.ctx, mood:'n' })
       ];
-      if (lines[lines.length-1].txt) lines[lines.length-1].txt += hit ? ' You cut it on the beat. It plays cleaner.' : ' You cut it a beat late. It still goes up.';
-      if (hit && lines[lines.length-1].e) lines[lines.length-1].e.ca = (lines[lines.length-1].e.ca || 0) + bonus;
+      const last = lines[lines.length - 1];
+      last.txt += res.bonus === 2 ? ' Every line lands and you hit every beat. People send it to people who weren’t at the show.'
+        : res.bonus === 1 ? ' Most of it lands. The comments are kind.'
+        : ' It comes out stiff, and you can hear it. You post it anyway.';
+      if (res.bonus && last.e) last.e.ca = (last.e.ca || 0) + res.bonus;
       s.q.splice(s.qi, 1, ...lines); busy = false; renderQ();
       });
     };
@@ -8061,7 +8223,7 @@ function renderGymCall(it) {
   ]) {
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'choice-btn'; btn.textContent = label;
     btn.onclick = () => {
-      if (busy || !btn.isConnected || s.q[s.qi] !== it) return;
+      if (busy || !btn.isConnected || s.q?.[s.qi] !== it) return;
       if (typing) { finishTyping(); return; }
       busy = true;
       s.log.push({ stage:curStage(), loc:it.ctx.loc, t:label });
@@ -8366,7 +8528,7 @@ function renderInjuryReview(it) {
   for (const [key,label] of it.confirm ? [['leave','Finish this career'],['back','Go back']] :
     [['recover','Take two weekends out and stay in the game'],['review','Consider stepping away for good']]) {
     const row = contButton(label,()=>{
-      if (busy || s.q[s.qi] !== it) return;
+      if (busy || s.q?.[s.qi] !== it) return;
       if (typing) {finishTyping();return;}
       if (key === 'review' || key === 'back') { it.confirm = key === 'review'; return renderQ(); }
       s.mo.cal[it.w].missed = true;
@@ -8539,7 +8701,7 @@ function renderCircuitStandby(it){
     if (key === 'drive') appendChoiceImpacts(button, choiceStatLabels({mon:-fare,bod:-3}));
     if (key === 'shift') appendChoiceImpacts(button, choiceStatLabels({mon:STANDBY_SHIFT_PAY}));
     button.onclick = () => {
-      if (s.q[s.qi] !== it || !button.isConnected) return;
+      if (s.q?.[s.qi] !== it || !button.isConnected) return;
       const cell = s.mo.cal[it.w], base = {w:it.w, ctx:it.ctx};
       let next;
       if (key === 'drive') {
@@ -8746,7 +8908,7 @@ function renderShowCall(it){
     btn.textContent = label;
     appendChoicePreview(btn, showCallChoiceRead(it, approach));
     btn.onclick = () => {
-      if (!btn.isConnected || s.q[s.qi] !== it) return;
+      if (!btn.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
       takeShowCall(it, approach);
     };
@@ -9835,7 +9997,7 @@ function renderBout(it, animate = false) {
     const counted = !result.won && ending === 'pin' && !turn;
     const behindNow = crowdBehind(b, result);
     const stampLine = behindNow === 'roar' ? 'They’re chanting your name' : behindNow === 'warm' ? 'The rail is still with you' : outcome.textContent;
-    const stamp = () => { if (s.q[s.qi] === it) finishStamp(result, ending, stampLine); };
+    const stamp = () => { if (s.q?.[s.qi] === it) finishStamp(result, ending, stampLine); };
     if (counted && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(stamp, 1900); else stamp();
   }
   const plainBeat = {0:'Opening: give fans someone to root for',1:'Your opponent takes control',5:'A brief chance to get back up',6:'Your opponent stops the first fightback',2:'The big fightback',4:'A pin that nearly reaches three',3:'How the match ends'};
@@ -9994,7 +10156,7 @@ function renderBout(it, animate = false) {
   renderRingReferee(b,it.venue);
   updateBoutCamera();
   if (animate && !pinVictory && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
-    if (s.q[s.qi] === it && $('vn').classList.contains('in-bout')) {
+    if (s.q?.[s.qi] === it && $('vn').classList.contains('in-bout')) {
       renderResultPose(pose);
       updateBoutCamera();
     }
@@ -10173,7 +10335,7 @@ function renderBout(it, animate = false) {
       title.append(reason,benefit);
       button.append(hint,title);
       button.onclick = () => {
-        if (!button.isConnected || s.q[s.qi] !== it) return;
+        if (!button.isConnected || s.q?.[s.qi] !== it) return;
         playCues(['blockedMove']);
         button.removeAttribute('data-denied');
         void button.offsetWidth;
@@ -10234,7 +10396,7 @@ function renderBout(it, animate = false) {
     }
     button.append(hint, title);
     button.onclick = () => {
-      if (!button.isConnected || s.q[s.qi] !== it) return;
+      if (!button.isConnected || s.q?.[s.qi] !== it) return;
       if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); return; }
       const timed = ['give-two','take-two','slam','booked'].includes(key);
       const go = () => {
@@ -10284,7 +10446,7 @@ function renderBout(it, animate = false) {
 
 function advanceBout(it) {
   if (typing) { finishTyping(); return; }
-  if (s.q[s.qi] !== it || !it.b.last || pinVictoryPending === it) return;
+  if (s.q?.[s.qi] !== it || !it.b.last || pinVictoryPending === it) return;
   const b = it.b, { result, holdPhase } = b.last;
   if (result && b.johnnyAngle && !b.turnDisplayed) {
     b.turnDisplayed = true;
@@ -10681,7 +10843,7 @@ function renderClipRematch(it) {
     button.setAttribute('aria-describedby', note.id);
     button.append(note);
     button.onclick = () => {
-      if (s.q[s.qi] !== it || !button.isConnected) return;
+      if (s.q?.[s.qi] !== it || !button.isConnected) return;
       if (plan !== 'decline') {
         s.f['pinClipPending_' + it.v] = true;
         s.clipCards[it.v] = {opp:it.opp, plan};
@@ -10752,7 +10914,7 @@ function renderRingsidePromo(it) {
       : choice.interest ? 'Builds rematch interest without promising a date'
       : choice.rep < 0 ? 'More attention now · Strains the booker relationship' : 'No statement, no extra risk');
     button.onclick = () => {
-      if (s.q[s.qi] !== it || !button.isConnected) return;
+      if (s.q?.[s.qi] !== it || !button.isConnected) return;
       s.f[duel ? 'johnnyTitlePromo' : 'promoMic_' + it.v] = true;
       if (choice.usesFlyerPractice) delete s.f.flyerPitchReady;
       if (choice.interest) s.f['promoNext_' + it.v] = true;
@@ -10799,7 +10961,7 @@ function renderDoor(it) {
   typeText(dl, circleLine());
 }
 function takeDoor(it, stay) {
-  if (busy || s.q[s.qi] !== it) return;
+  if (busy || s.q?.[s.qi] !== it) return;
   stopTyping();
   if (s.mo) {
     if (stay) s.mo.stayedAfter = (s.mo.stayedAfter || 0) + 1;
@@ -10866,7 +11028,7 @@ function renderDuty(it) {
     : 'The promoter is short a heel. He holds up a hood. “Give them somebody to boo and let the babyface pin you. No extra money. Interested?”');
 }
 function takeDuty(it, take) {
-  if (busy || s.q[s.qi] !== it) return;
+  if (busy || s.q?.[s.qi] !== it) return;
   stopTyping();
   if (!take) {
     s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'One match', txt:'You leave the hood on the table. Tonight stays one match. The ring time stays one match too.', e:{}, mood:'n', w:it.w, ctx:it.ctx }));
@@ -10917,7 +11079,7 @@ function renderPartyAftershow(it) {
     button.type='button'; button.className='choice-btn'; button.dataset.partyChoice=key; button.textContent=label;
     appendChoicePreview(button,hint);
     button.onclick=()=>{
-      if (!button.isConnected || s.q[s.qi] !== it) return;
+      if (!button.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
       if (rel) s.rel[it.v] = (s.rel[it.v] || 0) + rel;
       s.log.push({stage:curStage(),loc:ctx.loc,t:label});
@@ -10964,7 +11126,7 @@ function renderPayChoice(it) {
     button.textContent = label;
     appendChoicePreview(button, showPayChoiceRead(it.v, approach, {early, travelAdvance:it.travelAdvance, carny:it.carny}));
     button.onclick = () => {
-      if (!button.isConnected || s.q[s.qi] !== it) return;
+      if (!button.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
       const beats = promoterPay(it.v, it.vague, approach, { early, held:it.held, travelAdvance:it.travelAdvance, carny:it.carny });
       s.q.splice(s.qi, 1, ...beats.map(beat => ({ ...beat, ctx:it.ctx, w:it.w, look:'wrestler' })));
@@ -10996,7 +11158,7 @@ function renderReturnDate(it){
     btn.type = 'button'; btn.className = 'choice-btn'; btn.textContent = label;
     appendChoicePreview(btn, held ? 'Priority offer next month · Confirm it on the booking board' : 'No date held · No relationship penalty');
     btn.onclick = () => {
-      if (!btn.isConnected || s.q[s.qi] !== it) return;
+      if (!btn.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
       if (held) s.heldDate = it.v;
       s.log.push({stage:curStage(), loc:it.ctx.loc, t:label});
@@ -11028,7 +11190,7 @@ function renderTagPlan(it) {
     btn.className = 'choice-btn';
     btn.textContent = label;
     btn.onclick = () => {
-      if (!btn.isConnected || s.q[s.qi] !== it) return;
+      if (!btn.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
       s.tagTeam.plan = plan;
       s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
@@ -11070,7 +11232,7 @@ function renderBackstage(it) {
       appendChoicePreview(btn, option.preview || (option.follow ? 'Make a commitment · They’ll follow up' : ''));
     }
     btn.onclick = () => {
-      if (cashCost > s.mon || !btn.isConnected || s.q[s.qi] !== it) return;
+      if (cashCost > s.mon || !btn.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
       if (it.callback) {
         s.backstage.pending = s.backstage.pending.filter(deal => deal.arc !== it.arc);
@@ -11244,7 +11406,7 @@ function renderCourse(it){
     btn.textContent = option.label;
     appendChoiceImpacts(btn, choiceStatLabels(option.effects));
     btn.onclick = () => {
-      if (!btn.isConnected || s.q[s.qi] !== it) return;
+      if (!btn.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
       busy = true;
       option.run();

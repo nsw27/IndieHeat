@@ -254,3 +254,11 @@ The player is a babyface. When a heel pins them, the room's reaction depends on 
 - **Cold**: they clap the finish. The recap tells the player that Crowd Appeal and a hot match are what keep a crowd behind them.
 
 Skipped for wins, draws, booked or changed finishes, drills, mask, tag, heel-led and story spots. Values live in `CROWD_BEHIND`.
+
+## Timing bar
+
+Every timed spot (near falls, the slam, the pin, taking a bump, promo delivery) uses `runTimingBeat(box, prompt, onDone, opts)`. It reads the needle's centre when you press, and calls `onDone(hit, quality)` with quality `perfect`, `hit`, `early` or `late`. A burst word pops where you stopped it. `opts.zone` narrows the gold, `opts.speed` sets the sweep time, `opts.button` names the button.
+
+## Promo mini-game
+
+Filming a promo is a short scene. Pick the angle, then for each take pick the line that fits the angle (the other is a cliché) and time the delivery on the bar. Straight and The normal voice have three takes that get faster and tighter; One line has a single take. A phone viewfinder covers the scene: REC clock, take counter, the line as a subtitle, and a big reaction word (POP!, OKAY…, CHEESY!, CRICKETS). Score is one point per right line and one per timed delivery. 83%+ adds 2 Crowd Appeal on top of the angle's own, 50%+ adds 1. Lines are in `PROMO_TAKES`.
