@@ -245,3 +245,12 @@ A story result ends before the calendar opens. Clear its dialogue and typewriter
 Story Mode starts with a sparse ordinary WAL calendar, with a possible Kestrel follow-up only after match footage. The convention remains its authored date. No birthday party, rumble, street fair or masked second match in this early stretch. Later, assign the rumble to the unfamiliar promotion looking for bodies and the birthday party to Wide Bay; leave an ordinary month between generated special bookings. Don’t show a masked career note until the player actually names and takes the hood. Preserve existing booked dates.
 
 The day job is client meetings, proposals, travel and desk work. The $56–$80 weekly and $28–$40 overtime take-home amounts are after work expenses, not gross salary. Office and driving fatigue cost Body even though the work isn’t manual. The Expo uses a fixed $32 for each extra session needed to cover parking.
+
+## The crowd after a loss
+
+The player is a babyface. When a heel pins them, the room's reaction depends on Crowd Appeal and how hot the match got:
+- **Roar** (Crowd Appeal 25+, heat 4+): they boo the heel out and chant the player's name. +1 Crowd Appeal, +1 Rep, cheer cue after the boo, the THREE! stamp reads "They're chanting your name".
+- **Warm** (Crowd Appeal 10+, heat 3+): the rail stays behind the player. +1 Crowd Appeal.
+- **Cold**: they clap the finish. The recap tells the player that Crowd Appeal and a hot match are what keep a crowd behind them.
+
+Skipped for wins, draws, booked or changed finishes, drills, mask, tag, heel-led and story spots. Values live in `CROWD_BEHIND`.

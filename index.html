@@ -6983,8 +6983,8 @@ function renderQRes(it){
     if (fresh) { const pc = $('pcard'); pc.classList.remove('slump'); void pc.offsetWidth; pc.classList.add('slump'); }
   }
   if (it.matchCard) {
-    const {opp, tone, line, tag, masked, stars, best, streak} = it.matchCard;
-    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak});
+    const {opp, tone, line, tag, masked, stars, best, streak, behind} = it.matchCard;
+    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind});
   }
   showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, accent:it.accent, onCont:nextQ });
 }
@@ -7772,6 +7772,13 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
       rating.append(glyphs, words);
       if (recap.best) { const tag = document.createElement('em'); tag.textContent = 'Career best'; rating.append(tag); }
       card.append(rating);
+      if (recap.behind) {
+        const behind = document.createElement('div');
+        behind.className = 'recap-behind';
+        behind.dataset.level = recap.behind;
+        behind.textContent = CROWD_BEHIND_RECAP[recap.behind];
+        card.append(behind);
+      }
       if (recap.streak) {
         const streak = document.createElement('div');
         streak.className = 'recap-streak' + (recap.streak >= 3 ? ' hot' : '');
@@ -9452,6 +9459,26 @@ function canEarnClipDate(it) {
     && Object.hasOwn(OPP_CALLERS, it.opp) && stage < 7 && !s.f['pinClipUsed_' + venue];
 }
 
+/* The player is the babyface. When a heel beats them by pinfall, a crowd that knows them stays behind them.
+   How loud depends on Crowd Appeal and how hot the match got, so the stat has a payoff even in a loss. */
+const CROWD_BEHIND = { roar:{ca:25, heat:4}, warm:{ca:10, heat:3} };
+function crowdBehind(b, result, ca = s.ca) {
+  if (!result || result.won || result.draw || result.method || result.changedFinish || b.drill || b.mask || b.tag
+    || b.heelLed || b.carny || b.storySpot === 'expo' || b.storySpot === 'recoveryHeel' || matchEnding(b, result) !== 'pin') return null;
+  if (ca >= CROWD_BEHIND.roar.ca && b.heat >= CROWD_BEHIND.roar.heat) return 'roar';
+  if (ca >= CROWD_BEHIND.warm.ca && b.heat >= CROWD_BEHIND.warm.heat) return 'warm';
+  return 'cold';
+}
+const CROWD_BEHIND_TEXT = {
+  roar:'He gets the three, and the room turns on him. They boo him all the way up the aisle and chant your name until you’re through the curtain. You lost the match. You didn’t lose them. The booker heard it too.',
+  warm:'He gets the three. A few people at the rail boo him up the aisle and clap you to the back. They’re starting to know whose side they’re on.',
+  cold:'He gets the three, and most of the room just claps the finish. They don’t know you well enough yet to stay behind you when you lose.'
+};
+const CROWD_BEHIND_RECAP = {
+  roar:'The crowd chanted your name after the pin · +1 Crowd Appeal · +1 Rep',
+  warm:'The rail stayed behind you after the pin · +1 Crowd Appeal',
+  cold:'Build Crowd Appeal and a hot match, and the crowd stays behind you even when you lose'
+};
 function matchCrowdAppeal(b, result) {
   if (b.drill) return 0;
   if (result.changedFinish) return result.won ? (b.heat >= 4 ? 6 : 1) : -1;
@@ -9806,7 +9833,9 @@ function renderBout(it, animate = false) {
   if (animate && result && !turn && !showVictoryCount && !b.drill) {
     // A pinned loss lets the referee's count land before the stamp covers it.
     const counted = !result.won && ending === 'pin' && !turn;
-    const stamp = () => { if (s.q[s.qi] === it) finishStamp(result, ending, outcome.textContent); };
+    const behindNow = crowdBehind(b, result);
+    const stampLine = behindNow === 'roar' ? 'They’re chanting your name' : behindNow === 'warm' ? 'The rail is still with you' : outcome.textContent;
+    const stamp = () => { if (s.q[s.qi] === it) finishStamp(result, ending, stampLine); };
     if (counted && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(stamp, 1900); else stamp();
   }
   const plainBeat = {0:'Opening: give fans someone to root for',1:'Your opponent takes control',5:'A brief chance to get back up',6:'Your opponent stops the first fightback',2:'The big fightback',4:'A pin that nearly reaches three',3:'How the match ends'};
@@ -10225,7 +10254,7 @@ function renderBout(it, animate = false) {
         ? b.heelLed && b.heelCued ? (b.heelSupport >= 3 ? ['cheer'] : ['clap']) : b.mask ? ['boo'] : b.heat >= 4 ? ['cheer'] : b.heat >= 2 ? ['clap','clap'] : []
         : [];
       const cue = ending === 'elimination' ? (result.won ? ['mat','bell','cheer'] : ['mat'])
-        : pin ? (result.won ? [] : ['count', 'count', 'count', b.heelLed && b.heelCued && b.heelSupport >= 3 ? 'cheer' : 'boo'])
+        : pin ? (result.won ? [] : ['count', 'count', 'count', b.heelLed && b.heelCued && b.heelSupport >= 3 ? 'cheer' : 'boo', ...(['roar','warm'].includes(crowdBehind(b, result)) ? ['cheer'] : [])])
         : kick ? ['count', 'count']
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
         : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
@@ -10377,7 +10406,8 @@ function finishBout(it, result) {
   const rep = (result.changedFinish && !result.method ? surprisePinRep(won) : result.rep) + (featureDelivered ? 2 : 0);
   const expo = b.storySpot === 'expo';
   const expoWonOver = expo && !result.changedFinish && !result.method && !result.fumbled && b.heat >= 4;
-  const appeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'?1:0)) + Number(expoWonOver) + (featureDelivered ? 2 : 0);
+  const behind = crowdBehind(b, result);
+  const appeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'?1:0)) + Number(expoWonOver) + (featureDelivered ? 2 : 0) + (behind === 'roar' || behind === 'warm' ? 1 : 0);
   const wear = (b.drill || b.storySpot === 'recoveryHeel' ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0);
   if (s.circuit && !b.drill && !b.mask) {
     s.circuit.shows++;
@@ -10394,6 +10424,7 @@ function finishBout(it, result) {
       : 'A lot of people move on when the bell goes. The kids at the rail don’t. One asks how you knew when to get up; another wants you in a photo before they have to find their family. It was still the biggest crowd you’d wrestled in front of. You won’t forget what it felt like when they turned to watch.';
   else if (b.carny === 'party') text = 'You step off the ring stairs onto the lawn. Before you can turn away, a kid in a paper hat takes your wrist and asks if you’ll come back next year.';
   else if (result.changedFinish) text = 'The bell goes. The argument makes it through the curtain before you do.';
+  else if (behind) text = CROWD_BEHIND_TEXT[behind];
   else if (appeal >= 2) text = 'You can still hear the front row from behind the curtain. Someone on the next match leans out to see what happened.';
   else text = 'The ring announcer is already calling the next match by the time you get off the apron.';
   if (b.comebackStandout && !result.fumbled && !result.changedFinish && !result.draw && !b.drill && !b.mask)
@@ -10543,8 +10574,8 @@ function finishBout(it, result) {
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
     ...(expo ? {expoRingside:true} : b.carny === 'party' ? {partyRingside:true} : {}),
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
-      line:award ? award.name+' · '+finishLine : finishLine, ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {})},
-    e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
+      line:award ? award.name+' · '+finishLine : finishLine, ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
+    e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.storySpot === 'recoveryHeel') {
     recap.txt += '\n\nYou head home with enough in your legs to get out of the car. The first show back is done. You don’t have to make the next one bigger.';
@@ -11621,6 +11652,7 @@ function validState(x){
       && (i.matchCard == null || i.kind === 'match' && typeof i.matchCard.opp === 'string' && typeof i.matchCard.line === 'string'
         && typeof i.matchCard.tag === 'boolean' && (i.matchCard.masked == null || typeof i.matchCard.masked === 'boolean')
         && ['', 'win','changed'].includes(i.matchCard.tone)
+        && (i.matchCard.behind == null || Object.hasOwn(CROWD_BEHIND_RECAP, i.matchCard.behind))
         && (i.matchCard.streak == null || Number.isInteger(i.matchCard.streak) && i.matchCard.streak >= 2 && i.matchCard.streak <= 30)
         && (i.matchCard.stars == null || Number.isFinite(i.matchCard.stars) && i.matchCard.stars >= 0.5 && i.matchCard.stars <= 5 && Number.isInteger(i.matchCard.stars * 2))
         && (i.matchCard.best == null || typeof i.matchCard.best === 'boolean'))
