@@ -7987,6 +7987,56 @@ function renderComebackPractice(it) {
   typeText(dl,'You paid to be here. The thing you came in to practise still hasn’t come up. How do you spend the time you have left?');
 }
 
+// Match/promo timers count played time, not time in Pause or another tab.
+const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.promo-cam,.pack-beat';
+const challengeJobs = new Set();
+let challengePausedAt = null, challengePauseTotal = 0;
+function challengeNow() {
+  return (challengePausedAt ?? performance.now()) - challengePauseTotal;
+}
+function delayChallenge(anchor, run, ms) {
+  const state = s, item = s.q?.[s.qi];
+  const job = {
+    active: () => anchor.isConnected && $('play').classList.contains('active') &&
+      s === state && s.q?.[s.qi] === item,
+    run, due:challengeNow()+ms, timeout:null
+  };
+  challengeJobs.add(job);
+  armChallengeJob(job);
+  return job;
+}
+function cancelChallengeJob(job) {
+  if (!job) return;
+  clearTimeout(job.timeout);
+  challengeJobs.delete(job);
+}
+function armChallengeJob(job) {
+  clearTimeout(job.timeout);
+  if (!job.active()) {cancelChallengeJob(job);return;}
+  if (challengePausedAt !== null) return;
+  job.timeout = setTimeout(() => {
+    if (document.hidden || $('careerNotebook').open) { syncChallengePause(); return; }
+    cancelChallengeJob(job);
+    if (job.active()) job.run();
+  }, Math.max(0,job.due-challengeNow()));
+}
+function syncChallengePause() {
+  const hidden=document.hidden;
+  const paused=hidden || $('careerNotebook').open, now=performance.now();
+  document.body.toggleAttribute('data-challenge-hidden',hidden);
+  if (paused && challengePausedAt===null) challengePausedAt=now;
+  else if (!paused && challengePausedAt!==null) {
+    challengePauseTotal+=now-challengePausedAt;
+    challengePausedAt=null;
+  } else return;
+  for (const job of challengeJobs) armChallengeJob(job);
+}
+new MutationObserver(syncChallengePause).observe($('careerNotebook'),{attributes:true,attributeFilter:['open']});
+document.addEventListener('visibilitychange',syncChallengePause);
+function cancelChallengeJobs() {
+  for (const job of challengeJobs) cancelChallengeJob(job);
+}
+
 function addUntimedButton(container, onClick) {
   const button = document.createElement('button');
   button.type = 'button'; button.className = 'choice-btn untimed-choice';
@@ -8014,7 +8064,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   const settle = (hit,quality) => {
     btn.disabled = true;
     skip.disabled = true;
-    setTimeout(() => { if (beat.isConnected && box.contains(beat)) onDone(hit,quality); }, FAST ? 60 : 640);
+    delayChallenge(beat, () => onDone(hit,quality), FAST ? 60 : 640);
   };
   btn.onclick = () => {
     if (btn.disabled) return;
@@ -8070,28 +8120,28 @@ function runRopeBreak(box, onDone, opts = {}) {
     w.textContent = word; el.append(w); stage.append(el);
     setTimeout(() => el.remove(), 1300);
   };
-  let taps = 0, done = false, t0 = 0, raf = 0;
+  let taps = 0, done = false, t0 = null, tickJob = null;
   const finish = reached => {
     if (done) return; done = true;
-    cancelAnimationFrame(raf);
+    cancelChallengeJob(tickJob);
     wrap.dataset.result = reached ? 'hit' : 'miss'; wrap.dataset.quality = reached ? 'hit' : 'late';
     wrap.querySelector('.rope-burst').textContent = reached ? 'ROPE BREAK!' : 'WHAM!';
     btn.disabled = true; skip.disabled = true; btn.textContent = reached ? 'Made it' : 'Too slow';
     pop(reached ? 'BREAK!' : 'WHAM!', reached ? 'rope' : 'shot');
     playCues(reached ? ['ropes', 'clap'] : ['strike', 'blockedMove']);
-    setTimeout(() => { if (box.contains(wrap)) onDone(reached); }, FAST ? 60 : 760);
+    delayChallenge(wrap, () => onDone(reached), FAST ? 60 : 760);
   };
   const tick = () => {
     if (done || !box.contains(wrap)) return;
-    const left = Math.max(0, 1 - (performance.now() - t0) / time);
+    const left = Math.max(0, 1 - (challengeNow() - t0) / time);
     clock.style.width = (left * 100) + '%';
     wrap.classList.toggle('rope-late', left < .3);
     if (left <= 0) { finish(false); return; }
-    raf = requestAnimationFrame(tick);
+    tickJob = delayChallenge(wrap,tick,24);
   };
   btn.onclick = () => {
     if (done) return;
-    if (!t0) { t0 = performance.now(); raf = requestAnimationFrame(tick); }
+    if (t0 === null) { t0 = challengeNow(); tickJob = delayChallenge(wrap,tick,24); }
     taps++;
     hand.style.left = 'calc(' + Math.min(1, taps / need) * 84 + '% + 4px)';
     hand.classList.remove('pull'); void hand.offsetWidth; hand.classList.add('pull');
@@ -8100,7 +8150,7 @@ function runRopeBreak(box, onDone, opts = {}) {
   };
   const skip = addUntimedButton(wrap, () => {
     if (done) return;
-    done = true; cancelAnimationFrame(raf);
+    done = true; cancelChallengeJob(tickJob);
     if (box.contains(wrap)) onDone(null);
   });
   wrap.querySelector('p').textContent = 'Reach the rope before the next shot. Make it to keep the crowd with you; miss and you take another hit.';
@@ -8130,11 +8180,11 @@ function runComebackClap(box, onDone, opts = {}) {
     w.textContent = word; el.append(w); stage.append(el);
     setTimeout(() => el.remove(), 1300);
   };
-  let t0 = 0, done = false, timers = [];
+  let t0 = null, done = false, timers = [];
   const goAt = () => t0 + lead * gap;
   const finish = quality => {
     if (done) return; done = true;
-    timers.forEach(clearTimeout);
+    timers.forEach(cancelChallengeJob);
     wrap.dataset.quality = quality; wrap.dataset.result = quality === 'perfect' || quality === 'hit' ? 'hit' : 'miss';
     const burst = wrap.querySelector('.clap-burst');
     burst.textContent = { perfect:'ON THE CLAP!', hit:'WITH THEM!', early:'TOO SOON!', late:'MISSED IT!' }[quality];
@@ -8142,11 +8192,11 @@ function runComebackClap(box, onDone, opts = {}) {
     btn.textContent = { perfect:'Perfect', hit:'With the crowd', early:'Early', late:'Late' }[quality];
     if (wrap.dataset.result === 'hit') { pop(quality === 'perfect' ? 'FIRED UP!' : 'HERE WE GO!', 'go'); playCues(['clap','clap','cheer']); }
     else playCues(['blockedMove']);
-    setTimeout(() => { if (box.contains(wrap)) onDone(quality); }, FAST ? 60 : 760);
+    delayChallenge(wrap, () => onDone(quality), FAST ? 60 : 760);
   };
   const skip = addUntimedButton(wrap, () => {
     if (done) return;
-    done = true; timers.forEach(clearTimeout);
+    done = true; timers.forEach(cancelChallengeJob);
     if (box.contains(wrap)) onDone('untimed');
   });
   let started = false;
@@ -8156,16 +8206,16 @@ function runComebackClap(box, onDone, opts = {}) {
     if (!started) {
       started = true;
       btn.textContent = 'Fire up';
-      timers.push(setTimeout(() => {
-        if (done || !wrap.isConnected) return;
-        t0 = performance.now();
-        for (let i = 0; i <= lead; i++) timers.push(setTimeout(() => beat(i), i * gap));
-        timers.push(setTimeout(() => { if (wrap.isConnected) finish('late'); }, lead * gap + gap * .9));
+      timers.push(delayChallenge(wrap, () => {
+        if (done) return;
+        t0 = challengeNow();
+        for (let i = 0; i <= lead; i++) timers.push(delayChallenge(wrap, () => beat(i), i * gap));
+        timers.push(delayChallenge(wrap, () => finish('late'), lead * gap + gap * .9));
       }, 400));
       return;
     }
-    if (!t0) { finish('early'); return; }
-    const dt = performance.now() - goAt();
+    if (t0 === null) { finish('early'); return; }
+    const dt = challengeNow() - goAt();
     finish(Math.abs(dt) <= gap * .18 ? 'perfect' : Math.abs(dt) <= gap * .38 ? 'hit' : dt < 0 ? 'early' : 'late');
   };
   const beat = i => {
@@ -8266,8 +8316,8 @@ function runPromoTakes(box, it, k, onDone) {
           const note = document.createElement('p'); note.className = 'promo-note'; note.textContent = hit === null ? (fit ? 'That line fits the story you’re telling.' : 'The line doesn’t quite fit the promo.') : PROMO_REACT[key].note;
           step.replaceChildren(note);
           playCues(key === 'both' ? ['cheer'] : key === 'none' ? ['ca-'] : ['clap']);
-          setTimeout(() => {
-            if (!cam.isConnected || s.q?.[s.qi] !== it) return;
+          delayChallenge(cam, () => {
+            if (s.q?.[s.qi] !== it) return;
             if (i + 1 < total) take(i + 1); else finish();
           }, quiet ? 120 : 1350);
         }, { zone:[.5 - width / 2, .5 + width / 2], speed, button:'Say it', tag:'promo' });
@@ -8350,19 +8400,20 @@ function promoViewfinder(it) {
   const count = view.querySelector('.promo-vf-viewers b');
   count.textContent = viewers;
   view.bump = n => { viewers = Math.max(1, viewers + n); count.textContent = viewers; count.classList.remove('tick'); void count.offsetWidth; count.classList.add('tick'); };
-  const t0 = Date.now(), clock = view.querySelector('.promo-vf-live em');
-  const tick = setInterval(() => {
-    if (!view.isConnected || s.q?.[s.qi] !== it) { clearInterval(tick); view.remove(); $('vn').classList.remove('promo-live'); return; }
-    const sec = Math.floor((Date.now() - t0) / 1000);
+  const t0 = challengeNow(), clock = view.querySelector('.promo-vf-live em');
+  const tick = () => {
+    const sec = Math.floor((challengeNow() - t0) / 1000);
     clock.textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
     if (Math.random() < .25) view.bump(Math.random() < .7 ? 1 : -1);
     place();
-  }, 500);
+    delayChallenge(view,tick,500);
+  };
+  tick();
   view.chat = key => {
     const box = view.querySelector('.promo-vf-chat'), pool = PROMO_CHAT[key] || [];
     if (side.hidden && box.parentElement !== screen) screen.append(box); else if (!side.hidden && box.parentElement !== side) side.append(box);
     const n = key === 'both' ? 3 : key === 'ask' ? 1 : 2;
-    for (let i = 0; i < n && pool.length; i++) setTimeout(() => {
+    for (let i = 0; i < n && pool.length; i++) delayChallenge(view, () => {
       if (!view.isConnected) return;
       const line = document.createElement('p');
       const nm = document.createElement('b'); nm.textContent = ['fan', 'kid', 'mate', 'local', 'viewer'][Math.floor(Math.random() * 5)] + Math.floor(10 + Math.random() * 89);
@@ -8375,7 +8426,7 @@ function promoViewfinder(it) {
     if (FAST || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const box = view.querySelector('.promo-vf-floats'), n = PROMO_FLOATS[key] || 0;
     const kinds = key === 'beat' ? ['laugh'] : key === 'line' ? ['thumb', 'thumb', 'heart'] : ['thumb', 'heart', 'fire', 'thumb', 'heart'];
-    for (let i = 0; i < n; i++) setTimeout(() => {
+    for (let i = 0; i < n; i++) delayChallenge(view, () => {
       if (!view.isConnected) return;
       const f = document.createElement('i'), k = kinds[i % kinds.length];
       f.className = 'promo-float'; f.dataset.kind = k; f.innerHTML = PROMO_ICON[k];
@@ -8383,7 +8434,7 @@ function promoViewfinder(it) {
       f.style.setProperty('--d', (1.6 + Math.random() * .9).toFixed(2) + 's');
       f.style.setProperty('--s', (.8 + Math.random() * .5).toFixed(2));
       box.append(f);
-      setTimeout(() => f.remove(), 2700);
+      delayChallenge(view, () => f.remove(), 2700);
     }, i * 120);
   };
   view.setState = (state, take) => {
@@ -8409,10 +8460,10 @@ function renderPromoCut(it) {
       if (busy || !btn.isConnected || s.q?.[s.qi] !== it) return;
       if (typing) { finishTyping(); return; }
       busy = true;
-      s.log.push({ stage:curStage(), loc:it.ctx.loc, t:label });
       finishTyping();
       typeText(dl, k === 'short' ? 'One line. One take. Make it count.' : 'You hit record. Every line is a choice, and so is when you say it.');
       runPromoTakes(box, it, k, res => {
+      s.log.push({ stage:curStage(), loc:it.ctx.loc, t:label });
       const lines = k === 'serious' ? [
         R({ speaker:'Promo', head:'You meant it', txt:'You do three takes. The last one is the one where you stop smiling. It goes up. A couple of people who were at the last show share it.' + familyNight('promo'), e:{ ca:4 }, w:it.w, ctx:it.ctx, mood:'d' })
       ] : k === 'kids' ? [
@@ -11346,9 +11397,9 @@ function runPackDown(box, onDone) {
           done = true;
           wrap.dataset.result = mistakes === 0 ? 'hit' : 'miss';
           wrap.dataset.mistakes = String(mistakes);
-          setTimeout(() => say(mistakes === 0 ? 'CLEAN LOAD!' : mistakes === 1 ? 'GOOD ENOUGH' : 'MESSY LOAD', mistakes === 0 ? 'ok' : 'bad'), quiet ? 0 : 380);
+          delayChallenge(wrap, () => say(mistakes === 0 ? 'CLEAN LOAD!' : mistakes === 1 ? 'GOOD ENOUGH' : 'MESSY LOAD', mistakes === 0 ? 'ok' : 'bad'), quiet ? 0 : 380);
           playCues(mistakes === 0 ? ['clap', 'clap'] : []);
-          setTimeout(() => { if (box.contains(wrap)) onDone(mistakes); }, FAST ? 60 : 1150);
+          delayChallenge(wrap, () => onDone(mistakes), FAST ? 60 : 1150);
         }
       } else {
         mistakes++;
@@ -12825,7 +12876,8 @@ function openNotebook(initialView, focus) {
   const saved = save();
   const chapter = s.circuit ? `The Circuit · month ${s.monthN}` : `Chapter ${Math.max(0, s.stageSeen) + 1}`;
   $('pauseLead').textContent = saved
-    ? `Saved. ${s.name || 'Your career'} · ${chapter}. Resume to carry on, Main menu to leave, or Quit to close the game.`
+    ? `Saved. ${s.name || 'Your career'} · ${chapter}. Resume to carry on, Main menu to leave, or Quit to close the game.` +
+      ($('choices').querySelector(CHALLENGE_PANEL) ? ' Leaving before the result restarts this choice without charging or scoring it.' : '')
     : SAVE_RESCUE;
   body.replaceChildren();
   $('notebookTitle').textContent='Paused';$('notebookClose').textContent='Resume';
@@ -12919,14 +12971,14 @@ $('viewPromotions').onclick=()=>{renderCareerPromotions($('title').classList.con
 $('viewDetails').onclick=()=>setNotebookView('details');
 $('returnToTitle').onclick = () => {
   if (!saveBeforeLeaving()) return;
-  stopTyping(); $('careerNotebook').close(); showScreen('title'); initTitle();
+  cancelChallengeJobs(); stopTyping(); $('careerNotebook').close(); showScreen('title'); initTitle();
   $(s.circuit ? 'circuitBtn' : 'contBtn').focus();
 };
 function quitGame() {
   const inCareer = $('play').classList.contains('active') || $('chapter').classList.contains('active');
   if (inCareer) {
     if (!saveBeforeLeaving()) return;
-    stopTyping();
+    cancelChallengeJobs(); stopTyping();
   }
   try { $('careerNotebook').close(); } catch (e) {}
   if (window.indieHeatDesktop && typeof window.indieHeatDesktop.quit === 'function') {
