@@ -17,16 +17,18 @@ const {resolve}=require('node:path');
     Object.assign(it.b,{heat:5,wind:4,trust:3},more);
     s.q=[it];s.qi=0;buildTimeline();updateBars();show();finishTyping();
    },{venue,more});
-   for(const c of [
-    {venue:'awf',key:'hall',file:'wal-crowd'},
-    {venue:'bcw',key:'shed',file:'redgum-crowd'},
-    {venue:'widebay',more:{carny:'party'},key:'party',file:'birthday-crowd'},
-    {venue:'tntInter',key:'convention',file:'expo-crowd'}
-   ]){
+   const venues=await page.evaluate(()=>[
+    ...Object.entries(VENUE_ARENA).map(([venue,key])=>({venue,key,file:ARENA_ART[key],
+      room:venueRoom(venue),vagueRoom:venueRoom(venue,{},true)})),
+    ...Object.entries(EVENT_ARENA).map(([carny,key])=>({venue:'pcyc',more:{carny},key,file:ARENA_ART[key],room:EVENT_ROOM[carny]})),
+    {venue:'av',more:{interruptions:'public'},key:'street',file:ARENA_ART.street,room:EVENT_ROOM.street}
+   ]);
+   for(const c of venues){
     await draw(c.venue,c.more);
     await page.waitForFunction(key=>document.getElementById('boutArt').dataset.illustrated===key,c.key);
-    assert.match(await page.locator('#arenaBackdrop').getAttribute('href'),new RegExp(c.file+'\\.webp'));
+    assert.equal(await page.evaluate(file=>$('arenaBackdrop').getAttribute('href')===artworkURL('assets/arenas/'+file+'-crowd.webp'),c.file),true);
     assert.equal(await page.locator('#arenaPainted').isVisible(),true);
+    assert.equal(await page.locator('body').getAttribute('data-scene'),c.room);
     assert.equal(await page.locator('#boutCrowd').evaluate(e=>getComputedStyle(e).display),'none');
     assert.equal(await page.locator('.arena-ring .canvas-foreground').isVisible(),true);
     assert.ok(await page.locator('#arenaPainted').evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('.arena-ring'))&Node.DOCUMENT_POSITION_FOLLOWING)));
@@ -44,15 +46,32 @@ const {resolve}=require('node:path');
     }
     await page.locator('#boutCamera').click();
    }
-   await draw('widebay');
-   assert.equal(await page.locator('#arenaPainted').evaluate(e=>getComputedStyle(e).display),'none');
-   assert.equal(await page.locator('.arena-front-row .arena-fan use').first().isVisible(),true);
+   await draw('pcyc');
+   const vague=await page.evaluate(()=>{
+     const old=s.q[0]; old.vague=true; old.ctx.loc='A youth-club show on a Saturday'; show();
+     return {scene:document.body.dataset.scene,mark:$('locLogo').hidden,loc:$('loc').textContent};
+   });
+   assert.equal(vague.scene,'kestrelHallUnmarked');
+   assert.equal(vague.mark,true);
+   assert.equal(vague.loc,'A youth-club show on a Saturday');
+   const scenery=await page.evaluate(async()=>{
+     const result=[];
+     for(const [key,src] of Object.entries({backstage:'assets/arenas/behind-the-curtain.webp',redgumTraining:'assets/arenas/redgum-practice.webp'})){
+       setBg(key);
+       await new Promise(r=>requestAnimationFrame(r));
+       const room=[$('bgA'),$('bgB')].find(e=>e.classList.contains('on')).querySelector('img');
+       await room.decode();
+       result.push(room.getAttribute('src')===artworkURL(src));
+     }
+     return result;
+   });
+   assert.deepEqual(scenery,[true,true]);
    await draw('bcw',{drill:true,interruptions:'shed'});
    assert.equal(await page.locator('#arenaPainted').evaluate(e=>getComputedStyle(e).display),'none');
    assert.equal(await page.locator('#boutArt').getAttribute('data-plate'),'on');
    assert.equal(await page.locator('#ringPlate').isVisible(),true);
    assert.deepEqual(errors,[]);
-   console.log(width+'×'+height+': four distinct arena plates, wide camera, fallback and practice art passed');
+   console.log(width+'×'+height+': all 15 venue plates, festival reuse, wide camera, backstage and practice art passed');
    await page.close();
   }
  } finally {await browser.close()}
