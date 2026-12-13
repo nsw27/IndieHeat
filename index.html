@@ -6858,7 +6858,7 @@ function renderCal(){
 
 /* ---------- Queue rendering ---------- */
 function renderQ(){
-  document.querySelector(".promo-vf")?.remove();
+  document.querySelector(".promo-vf")?.remove(); $("vn")?.classList.remove("promo-live");
   let it = s.q[s.qi];
   if (it.t === 'gap' || it.t === 'monthEnd') {
     const now = s.monthN * 4 + (it.t === 'monthEnd' ? 4 : it.w);
@@ -8188,7 +8188,7 @@ function runPromoTakes(box, it, k, onDone) {
   };
   const take = i => {
     cam.querySelector('.promo-take').textContent = total > 1 ? 'TAKE ' + (i + 1) + ' / ' + total : 'ONE TAKE';
-    if (view) view.querySelector('.promo-vf-take').textContent = cam.querySelector('.promo-take').textContent;
+    if (view) { view.querySelector('.promo-vf-take').textContent = cam.querySelector('.promo-take').textContent; view.setState('ask', i); }
     const bubble = cam.querySelector('.promo-bubble'), step = cam.querySelector('.promo-step');
     bubble.textContent = i === 0 ? 'The phone’s rolling. What do you say?' : 'Keep going. What’s the next line?';
     bubble.dataset.state = 'ask';
@@ -8203,7 +8203,7 @@ function runPromoTakes(box, it, k, onDone) {
       b.onclick = () => {
         if (!b.isConnected || s.q?.[s.qi] !== it) return;
         bubble.textContent = line; bubble.dataset.state = 'say';
-        if (view) { const sub = view.querySelector('.promo-vf-sub'); sub.textContent = '“' + line + '”'; sub.dataset.state = 'say'; }
+        if (view) { const sub = view.querySelector('.promo-vf-sub'); sub.textContent = '“' + line + '”'; sub.dataset.state = 'say'; view.setState('say'); }
         const lineBox = document.createElement('div'); lineBox.className = 'promo-timing';
         step.replaceChildren(lineBox);
         const speed = [1.4, 1.22, 1.06][i] || 1.2, width = [.2, .17, .14][i] || .16;
@@ -8222,6 +8222,7 @@ function runPromoTakes(box, it, k, onDone) {
             big.dataset.key = key; big.style.setProperty('--tilt', react.style.getPropertyValue('--tilt'));
             big.classList.remove('go'); void big.offsetWidth; big.classList.add('go');
             view.querySelector('.promo-vf-sub').dataset.state = key;
+            view.setState(key); view.chat(key); view.floats(key); view.bump({ both:6, line:2, beat:1, none:-2 }[key] + Math.floor(Math.random() * 3));
           }
           bubble.dataset.state = key;
           const note = document.createElement('p'); note.className = 'promo-note'; note.textContent = PROMO_REACT[key].note;
@@ -8241,7 +8242,7 @@ function runPromoTakes(box, it, k, onDone) {
     const score = fill(), max = total * 2, bonus = promoScoreBonus(score, max);
     const grade = bonus === 2 ? 'IT GOES UP!' : bonus === 1 ? 'GOOD ENOUGH' : 'POST IT ANYWAY';
     cam.dataset.grade = String(bonus);
-    if (view) { view.dataset.grade = String(bonus); const big = view.querySelector('.promo-vf-react'); const gw = document.createElement('b'); gw.textContent = grade; big.replaceChildren(gw); big.dataset.key = bonus === 2 ? 'both' : bonus ? 'line' : 'none'; big.classList.remove('go'); void big.offsetWidth; big.classList.add('go', 'stay'); view.querySelector('.promo-vf-sub').textContent = ''; }
+    if (view) { view.setState(bonus === 2 ? 'both' : bonus ? 'line' : 'none'); if (bonus === 2) view.floats('both'); view.dataset.grade = String(bonus); const big = view.querySelector('.promo-vf-react'); const gw = document.createElement('b'); gw.textContent = grade; big.replaceChildren(gw); big.dataset.key = bonus === 2 ? 'both' : bonus ? 'line' : 'none'; big.classList.remove('go'); void big.offsetWidth; big.classList.add('go', 'stay'); view.querySelector('.promo-vf-sub').textContent = ''; }
     const step = cam.querySelector('.promo-step');
     step.replaceChildren();
     const card = document.createElement('div'); card.className = 'promo-final';
@@ -8260,30 +8261,99 @@ function runPromoTakes(box, it, k, onDone) {
   };
   take(0);
 }
+// Stream chat and floating reactions. Placeholder words; writing is owned separately.
+const PROMO_CHAT = {
+  both:['LET’S GO','W','sharing this','he means it','see you saturday'],
+  line:['solid','not bad','ok I’m listening'],
+  beat:['lol','cringe','bro what','haha'],
+  none:['…','who?','is the sound on'],
+  ask:['hi','first','here']
+};
+const PROMO_FLOATS = { both:10, line:4, beat:3, none:0 };
+const PROMO_ICON = {
+  thumb:'<svg viewBox="0 0 24 24"><path d="M2 10h4v11H2zM8 21h9.2a2 2 0 0 0 2-1.6l1.6-7.4A2 2 0 0 0 18.9 9.5H14l.8-4.2A2.2 2.2 0 0 0 12.6 3L8 9.6z"/></svg>',
+  heart:'<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.6 4.6 0 0 1 8-3 4.6 4.6 0 0 1 8 3c0 5.8-8 11-8 11z"/></svg>',
+  fire:'<svg viewBox="0 0 24 24"><path d="M12 2s5 4.6 5 10a5 5 0 0 1-10 0c0-2.4 1.4-4 1.4-4s.2 2.4 2 3C10 7.6 12 2 12 2z"/></svg>',
+  laugh:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M7 13h10a5 5 0 0 1-10 0z" fill="#1a0d0f"/><path d="M8 9l2 1M16 9l-2 1" stroke="#1a0d0f" stroke-width="1.8" stroke-linecap="round"/></svg>'
+};
 function promoViewfinder(it) {
   const main = document.querySelector('#vn > .main'), dbox = $('dbox');
   if (!main || !dbox) return null;
   main.querySelector('.promo-vf')?.remove();
+  $('vn').classList.add('promo-live');
   const view = document.createElement('div');
   view.className = 'promo-vf';
+  view.dataset.state = 'ask';
   view.setAttribute('aria-hidden', 'true');
-  view.innerHTML = '<i class="vf-c tl"></i><i class="vf-c tr"></i><i class="vf-c bl"></i><i class="vf-c br"></i><span class="promo-vf-rec">REC <em>00:00</em></span><span class="promo-vf-take"></span><span class="promo-vf-batt"></span><i class="promo-vf-cross"></i><div class="promo-vf-react"></div><p class="promo-vf-sub"></p>';
+  view.innerHTML = '<div class="promo-screen"><div class="promo-shot"><img alt=""></div><i class="promo-vf-glare"></i>'
+    + '<span class="promo-vf-live"><b>LIVE</b><em>00:00</em></span><span class="promo-vf-viewers"><i></i><b>0</b></span>'
+    + '<span class="promo-vf-take"></span><div class="promo-vf-floats"></div>'
+    + '<div class="promo-vf-react"></div><p class="promo-vf-sub"></p></div>'
+    + '<div class="promo-side"><span class="promo-side-head">Live chat</span><div class="promo-vf-chat"></div></div>';
+  const img = view.querySelector('.promo-shot img');
+  img.src = artworkURL('assets/moments/promo-shoot-garage.webp');
+  const shot = view.querySelector('.promo-shot');
+  // The art shows someone filming him on the left; a portrait frame keeps the phone's view on him alone.
+  const screen = view.querySelector('.promo-screen'), side = view.querySelector('.promo-side');
   const place = () => {
-    const m = main.getBoundingClientRect(), d = dbox.getBoundingClientRect(), c = $('sceneCard')?.getBoundingClientRect();
-    const floor = c && c.height && c.top > m.top ? c.top : d.top, top = 12, h = floor - m.top - top - 10;
+    const m = main.getBoundingClientRect(), d = dbox.getBoundingClientRect();
+    const top = 8, h = d.top - m.top - top - 8;
     view.style.top = top + 'px';
     view.style.height = Math.max(0, h) + 'px';
-    view.hidden = h < 110;
+    view.hidden = h < 150;
     document.querySelector('.promo-cam')?.classList.toggle('vf-on', !view.hidden);
+    const sw = Math.round(h * .74), room = view.clientWidth;
+    screen.style.width = Math.min(sw, room) + 'px';
+    side.hidden = room - sw < 130;
+    view.classList.toggle('chat-in', side.hidden);
   };
   main.append(view); place();
-  const t0 = Date.now(), clock = view.querySelector('.promo-vf-rec em');
+  let viewers = 2 + Math.round((s.ca || 0) * 1.6) + Math.floor(Math.random() * 4);
+  const count = view.querySelector('.promo-vf-viewers b');
+  count.textContent = viewers;
+  view.bump = n => { viewers = Math.max(1, viewers + n); count.textContent = viewers; count.classList.remove('tick'); void count.offsetWidth; count.classList.add('tick'); };
+  const t0 = Date.now(), clock = view.querySelector('.promo-vf-live em');
   const tick = setInterval(() => {
-    if (!view.isConnected || s.q?.[s.qi] !== it) { clearInterval(tick); view.remove(); return; }
+    if (!view.isConnected || s.q?.[s.qi] !== it) { clearInterval(tick); view.remove(); $('vn').classList.remove('promo-live'); return; }
     const sec = Math.floor((Date.now() - t0) / 1000);
     clock.textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+    if (Math.random() < .25) view.bump(Math.random() < .7 ? 1 : -1);
     place();
   }, 500);
+  view.chat = key => {
+    const box = view.querySelector('.promo-vf-chat'), pool = PROMO_CHAT[key] || [];
+    if (side.hidden && box.parentElement !== screen) screen.append(box); else if (!side.hidden && box.parentElement !== side) side.append(box);
+    const n = key === 'both' ? 3 : key === 'ask' ? 1 : 2;
+    for (let i = 0; i < n && pool.length; i++) setTimeout(() => {
+      if (!view.isConnected) return;
+      const line = document.createElement('p');
+      const nm = document.createElement('b'); nm.textContent = ['fan', 'kid', 'mate', 'local', 'viewer'][Math.floor(Math.random() * 5)] + Math.floor(10 + Math.random() * 89);
+      line.append(nm, ' ' + pool[Math.floor(Math.random() * pool.length)]);
+      box.append(line);
+      while (box.children.length > (side.hidden ? 3 : 7)) box.firstChild.remove();
+    }, i * 260);
+  };
+  view.floats = key => {
+    if (FAST || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = view.querySelector('.promo-vf-floats'), n = PROMO_FLOATS[key] || 0;
+    const kinds = key === 'beat' ? ['laugh'] : key === 'line' ? ['thumb', 'thumb', 'heart'] : ['thumb', 'heart', 'fire', 'thumb', 'heart'];
+    for (let i = 0; i < n; i++) setTimeout(() => {
+      if (!view.isConnected) return;
+      const f = document.createElement('i'), k = kinds[i % kinds.length];
+      f.className = 'promo-float'; f.dataset.kind = k; f.innerHTML = PROMO_ICON[k];
+      f.style.setProperty('--x', (Math.random() * 40 - 20).toFixed(0) + 'px');
+      f.style.setProperty('--d', (1.6 + Math.random() * .9).toFixed(2) + 's');
+      f.style.setProperty('--s', (.8 + Math.random() * .5).toFixed(2));
+      box.append(f);
+      setTimeout(() => f.remove(), 2700);
+    }, i * 120);
+  };
+  view.setState = (state, take) => {
+    view.dataset.state = state;
+    if (take != null) shot.style.setProperty('--push', (1 + take * .07).toFixed(2));
+    shot.classList.remove('beat'); void shot.offsetWidth; shot.classList.add('beat');
+  };
+  view.chat('ask');
   return view;
 }
 function renderPromoCut(it) {
