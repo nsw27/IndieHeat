@@ -45,6 +45,12 @@ const {chromium}=require('playwright');
     await p.evaluate(raw=>{s=JSON.parse(raw);show();},saved);
     const initial=await p.evaluate(()=>[s.mon,s.bod,s.ca,s.rel.pcyc||0]);
     await p.locator('[data-party-choice='+key+']').click();
+    if(key==='crew'){
+      // Pack-down mini-game: one wrong grab keeps the full Body cost.
+      await p.locator('.pack-job[data-job="steel"]').click();
+      for(const job of ['ropes','canvas','boards','steel']) await p.locator('.pack-job[data-job="'+job+'"]').click();
+      await p.waitForFunction(()=>!document.querySelector('.pack-beat'));
+    }
     assert.equal(await scene(),'partyLawn');
     assert.deepEqual(await p.evaluate(a=>[s.mon-a[0],s.bod-a[1],s.ca-a[2],(s.rel.pcyc||0)-a[3]],initial),[20,body,appeal,rel]);
     const paid=await p.evaluate(()=>s.mon);

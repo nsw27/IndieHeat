@@ -8143,9 +8143,10 @@ function runComebackClap(box, onDone, opts = {}) {
 
 /* Promo mini-game: pick the line that fits the take, then time the delivery.
    Each take is scored on both. The crowd's reaction word pops over the phone. */
+// Placeholder lines: [line that fits the angle, cliché]. Writing is owned separately; keep the shape.
 const PROMO_TAKES = {
   serious: { label:'Straight', lines:[
-    ['I drive a forklift all week. Saturday is the one night I get to find out who I am.', 'Nobody can stop the hottest thing in wrestling!'],
+    ['I sit at a desk all week sending quotes. Saturday is the one night I get to find out who I am.', 'Nobody can stop the hottest thing in wrestling!'],
     ['Whoever they put across from me, I hope he’s trained. Because I have.', 'I’m gonna make you famous, brother. Bring snacks.'],
     ['Saturday. Come and see if I mean it.', 'Smash that like button, champ!']
   ]},
@@ -11193,6 +11194,56 @@ function takeDuty(it, take) {
     : 'The announcer has the name ' + mercName() + '. The locker room knows who’s under the hood. The crowd doesn’t. Give the babyface the booked pin.', e:{}, mood:'a', w:it.w, ctx:it.ctx, look:'wrestler' }), bout);
   renderQ();
 }
+/* Pack-down: take the ring apart top down. Tap the jobs in order. */
+const PACK_JOBS = [['ropes','Ropes'],['canvas','Canvas'],['boards','Boards'],['steel','Steel frame']];
+function runPackDown(box, onDone) {
+  box.replaceChildren();
+  const quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wrap = document.createElement('div');
+  wrap.className = 'pack-beat';
+  wrap.innerHTML = '<p>Top down. Ropes come off first, the steel goes last.</p><div class="pack-trailer"><span class="pack-label">Trailer</span></div><div class="pack-jobs"></div><span class="timing-burst pack-burst" aria-live="polite"></span>';
+  const trailer = wrap.querySelector('.pack-trailer'), jobs = wrap.querySelector('.pack-jobs'), burst = wrap.querySelector('.pack-burst');
+  for (let i = 0; i < PACK_JOBS.length; i++) { const slot = document.createElement('i'); slot.className = 'pack-slot'; trailer.append(slot); }
+  const order = PACK_JOBS.map(j => j[0]);
+  let next = 0, mistakes = 0, done = false;
+  const say = (word, kind) => {
+    burst.textContent = word; burst.dataset.kind = kind;
+    if (!quiet) { burst.classList.remove('go'); void burst.offsetWidth; burst.classList.add('go'); }
+  };
+  const shuffled = [...PACK_JOBS].sort(() => Math.random() - .5);
+  if (shuffled.every((j, i) => j[0] === order[i])) shuffled.reverse();
+  for (const [key, label] of shuffled) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'choice-btn pack-job'; b.dataset.job = key; b.textContent = label;
+    b.onclick = () => {
+      if (done || b.disabled) return;
+      if (key === order[next]) {
+        b.disabled = true; b.classList.add('packed');
+        const slot = trailer.children[next + 1]; slot.textContent = label; slot.classList.add('on');
+        next++;
+        say(['THUNK!','CLUNK!','DONE!','LOADED!'][next - 1] || 'THUNK!', 'ok');
+        playCues([key === 'steel' ? 'slam' : 'mat']);
+        if (next === order.length) {
+          done = true;
+          wrap.dataset.result = mistakes === 0 ? 'hit' : 'miss';
+          wrap.dataset.mistakes = String(mistakes);
+          setTimeout(() => say(mistakes === 0 ? 'CLEAN LOAD!' : mistakes === 1 ? 'GOOD ENOUGH' : 'MESSY LOAD', mistakes === 0 ? 'ok' : 'bad'), quiet ? 0 : 380);
+          playCues(mistakes === 0 ? ['clap', 'clap'] : []);
+          setTimeout(() => { if (box.contains(wrap)) onDone(mistakes); }, FAST ? 60 : 1150);
+        }
+      } else {
+        mistakes++;
+        b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong');
+        say('CLANG!', 'bad');
+        playCues(['blockedMove']);
+      }
+    };
+    jobs.append(b);
+  }
+  box.append(wrap);
+  wrap.scrollIntoView({ block:'nearest' });
+  jobs.querySelector('button').focus({ preventScroll:true });
+}
+const PACK_LINE = { 0:' You know the order. Nobody has to tell you twice, and you lift less than you would have.', 1:' One wrong grab, then you find the order.', many:' You keep grabbing the wrong thing. Someone has to undo your stack, and you carry it twice.' };
 const PARTY_PAY = 20;
 function renderPartyAftershow(it) {
   const body = $('dialogue'), options = $('choices');
@@ -11220,13 +11271,20 @@ function renderPartyAftershow(it) {
     button.onclick=()=>{
       if (!button.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
+      const settle = mistakes => {
+      if (s.q?.[s.qi] !== it) return;
+      const e = {...impact,mon:cash};
+      let line = txt;
+      if (mistakes != null) { if (mistakes === 0 && e.bod < 0) e.bod += 1; line += PACK_LINE[mistakes > 1 ? 'many' : mistakes]; }
       if (rel) s.rel[it.v] = (s.rel[it.v] || 0) + rel;
       s.log.push({stage:curStage(),loc:ctx.loc,t:label});
-      s.q.splice(s.qi,1,R({kind:'env',speaker:'After the show',head,txt,
-        e:{...impact,mon:cash},firstPayEligible:cash>0,mood:key==='photos'?'d':key==='crew'?'tired':'n',ctx,w:it.w,ringBilling:true}));
+      s.q.splice(s.qi,1,R({kind:'env',speaker:'After the show',head,txt:line,
+        e,firstPayEligible:cash>0,mood:key==='photos'?'d':key==='crew'?'tired':'n',ctx,w:it.w,ringBilling:true}));
       // Older queued party bookings ended in a generic locker-room fork.
       if (s.q[s.qi+1]?.t === 'door') s.q.splice(s.qi+1,1);
       renderQ();
+      };
+      if (key === 'crew') runPackDown(options, settle); else settle(null);
     };
     options.append(button);
   }
@@ -11267,10 +11325,18 @@ function renderPayChoice(it) {
     button.onclick = () => {
       if (!button.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
+      const settle = mistakes => {
+      if (s.q?.[s.qi] !== it) return;
       const beats = promoterPay(it.v, it.vague, approach, { early, held:it.held, travelAdvance:it.travelAdvance, carny:it.carny });
+      if (mistakes != null) {
+        const pay = beats.find(beat => beat.e && beat.e.bod < 0) || beats.find(beat => beat.txt && beat.e);
+        if (pay) { if (mistakes === 0 && pay.e.bod < 0) pay.e.bod += 1; pay.txt += PACK_LINE[mistakes > 1 ? 'many' : mistakes]; }
+      }
       s.q.splice(s.qi, 1, ...beats.map(beat => ({ ...beat, ctx:it.ctx, w:it.w, look:'wrestler' })));
       save();
       renderQ();
+      };
+      if (approach === 'crew') runPackDown(choices, settle); else settle(null);
     };
     choices.append(button);
   }

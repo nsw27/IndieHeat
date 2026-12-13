@@ -272,3 +272,7 @@ The bout's timed spots now add their line before the match text is drawn, so "Yo
 ## Rope break
 
 In the heat (phase 1), "Make the ref call a rope break" plays a tap race: tap Reach to drag your hand to the rope before the red bar for his next shot runs out (2.6 seconds). It takes 6 taps with Stamina 5+, 7 at 3–4 and 9 at 2 or less, so Stamina pays off here too. Reach it and the crowd doesn't cool on the break. Miss and the usual cost stands. The tight-ring case (the ref misses your hand) is unchanged. Code: `runRopeBreak(box, onDone, opts)`.
+
+## Pack-down
+
+Staying back for pack-down (after a show's pay, or after a party booking) plays a short sequence: tap Ropes, Canvas, Boards and Steel frame in teardown order to load them into the trailer. A clean load takes 1 off the Body cost. One wrong grab keeps the usual cost, more than one adds a line about carrying it twice. Code: `runPackDown(box, onDone)`, lines in `PACK_LINE`.
