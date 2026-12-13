@@ -9744,8 +9744,7 @@ function renderBout(it, animate = false) {
     showboat:'From the opener: cut him off while he’s arguing with the front row.'
   }[b.caller] : headline;
   const job=$('matchJob'), jobText=!s.circuit && !last && !turn ? readMatchJob(b) : '';
-  const gates = !last && !turn ? matchBlockedCalls(b) : [];
-  job.textContent=[jobText,...gates].filter(Boolean).join(' · ');job.hidden=!job.textContent;
+  job.textContent=jobText;job.hidden=!jobText;
   const showCallInFull = !!last || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6;
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
@@ -9817,20 +9816,57 @@ function renderBout(it, animate = false) {
     if (pinVictory && animate) runPinVictory(it, pose);
     return;
   }
-  for (const [index, [key, label]] of boutOptions(b).entries()) {
+  const rejection = document.createElement('span');
+  rejection.className = 'match-lock-announcement';
+  rejection.setAttribute('role','status');
+  rejection.setAttribute('aria-atomic','true');
+  const moveCards = boutOptions(b,{includeLocked:true});
+  for (const [index, [key, label, missing]] of moveCards.entries()) {
+    const locked = missing.length > 0;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'choice-btn';
     button.dataset.tactic = Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    button.setAttribute('aria-keyshortcuts', String(index + 1));
+    if (index < 9) button.setAttribute('aria-keyshortcuts', String(index + 1));
     const hint = document.createElement('kbd');
     hint.className = 'bout-key';
     hint.setAttribute('aria-hidden', 'true');
-    hint.textContent = String(index + 1);
+    hint.textContent = index < 9 ? String(index + 1) : '•';
     const title = document.createElement('span');
     title.className = 'bout-action-copy';
     title.textContent = label;
+    if (locked) {
+      button.dataset.locked = 'true';
+      button.setAttribute('aria-disabled','true');
+      button.setAttribute('aria-label',label+' (locked)');
+      const reason = document.createElement('small');
+      reason.className = 'lock-reason';
+      reason.id = 'boutLocked' + index;
+      const tag = document.createElement('strong');
+      tag.textContent = 'Locked';
+      reason.append(tag, ' '+missing.join(' · '));
+      const benefit = document.createElement('small');
+      benefit.className = 'lock-benefit';
+      benefit.id = 'boutBenefit' + index;
+      benefit.textContent = LOCKED_MOVE_PREVIEWS[key];
+      button.setAttribute('aria-describedby',reason.id+' '+benefit.id);
+      title.append(reason,benefit);
+      button.append(hint,title);
+      button.onclick = () => {
+        if (!button.isConnected || s.q[s.qi] !== it) return;
+        playCues(['blockedMove']);
+        button.removeAttribute('data-denied');
+        void button.offsetWidth;
+        button.dataset.denied = 'true';
+        rejection.textContent = '';
+        requestAnimationFrame(() => {
+          if (rejection.isConnected) rejection.textContent = label+' unavailable. '+missing.join('. ')+'.';
+        });
+      };
+      choices.append(button);
+      continue;
+    }
     const cost = (b.tag ? tagChoiceRead(b,key) : '') || (b.tutorial ? practiceChoiceNote(b,key) : '') || (key === 'known-chant' ? 'Crowd Appeal unlock · Build Crowd · −1 Stamina · −1 Trust' :
       key === 'rep-cue' ? 'Rep unlock · Build Trust for the next opening' :
       key === 'rep-opening' ? 'Rep unlock · Take the comeback for 1 Stamina' :
@@ -9907,6 +9943,7 @@ function renderBout(it, animate = false) {
     };
     choices.append(button);
   }
+  if (moveCards.some(([, , missing]) => missing.length)) choices.append(rejection);
 }
 
 function advanceBout(it) {
@@ -10956,6 +10993,7 @@ const SOUND_CUES = {
   'ca-':  { notes:[660,495], wave:'sine', gap:.08, length:.13, level:.04 },
   'ow+':  { notes:[330,523], wave:'sine', gap:.055, length:.165, level:.065 },
   'ow-':  { notes:[392,247], wave:'sine', gap:.08, length:.14, level:.065 },
+  blockedMove:{ notes:[240,155], wave:'triangle', gap:.085, length:.10, level:.08 },
   bell:   { notes:[756,1048], wave:'sine', gap:.088, length:.25, level:.06 },
   count:  { notes:[988], wave:'sine', gap:0, length:.42, level:.11, hold:.62 },
   clap:   { noise:true, freq:1800, q:.68, length:.095, level:.07 },

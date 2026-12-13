@@ -529,15 +529,13 @@ function matchStatAccess({ crowd, rep, body, restricted = false }) {
 
 function matchStatOptions(b) {
   if (!b.careerAccess || !hasPlannedCutoff(b) || b.drill || b.mask || b.rookie || b.politics || b.liberty) return [];
-  const a = b.careerAccess, choices = [];
-  if (a.crowd && b.phase === 0 && b.heat < 5 && ['feature',null,undefined].includes(b.format) && !b.carny)
+  const choices = [];
+  if (b.phase === 0 && b.heat < 5 && ['feature',null,undefined].includes(b.format) && !b.carny)
     choices.push(['known-chant','Start the chant they know you for']);
-  if (a.rep && b.trust > 0 && b.wind > 0) {
-    if (b.phase === 6 && b.trust < 4) choices.push(['rep-cue','Take the cutoff and ask him for a clear cue']);
-    if (b.phase === 2 && b.cutoffState === 'cut' && heelMayCut(b))
-      choices.push(['rep-opening','Use your standing to ask for the comeback you agreed']);
-  }
-  if (a.body && canReadComeback(b) && b.wind >= 3 && b.trust > 0 && !nearRopes(b))
+  if (b.phase === 6 && b.trust < 4) choices.push(['rep-cue','Take the cutoff and ask him for a clear cue']);
+  if (b.phase === 2 && b.cutoffState === 'cut' && heelMayCut(b))
+    choices.push(['rep-opening','Use your standing to ask for the comeback you agreed']);
+  if (canReadComeback(b))
     choices.push(['body-rebound','Spring straight back up into a running comeback']);
   return choices;
 }
@@ -560,24 +558,43 @@ function skillMoves(b) {
   if (!b.sixBeat || b.tag || b.drill || b.mask || b.heelLed || b.faceCoach || b.interruptions ||
       b.storySpot || b.politics || b.liberty || b.botchedSpot || b.reelAgenda || b.rookie ||
       ['rumble','sprint','timed'].includes(b.format)) return [];
-  if (b.phase === 1 && b.skill >= RING_SKILL.redirect && b.wind >= 1 && b.trust >= 1)
+  if (b.phase === 1)
     return [['skill-redirect','Redirect the hold and let him keep control']];
-  if (canReadComeback(b) && b.skill >= RING_SKILL.chain && b.wind >= 2 && b.trust >= 2 && !nearRopes(b))
+  if (canReadComeback(b))
     return [['skill-chain','Chain the wrist escape into a comeback']];
   return [];
 }
 // Apply the same gate to the buttons, number shortcuts and move resolver.
 function matchMoveRequirements(b, key) {
   const a = b.careerAccess;
+  const missing = [];
+  const trust = n => { if (b.trust < n) missing.push('Trust '+b.trust+'/'+n); };
+  const wind = n => { if (b.wind < n) missing.push('Stamina '+b.wind+'/'+n); };
+  const skill = n => { if (!(b.skill >= n)) missing.push('Skill '+(b.skill || 0)+'/'+n); };
+  if (key === 'known-chant' && !a?.crowd) missing.push(MATCH_STAT_THRESHOLDS.crowd+' Crowd Appeal');
+  if (key === 'rep-cue' || key === 'rep-opening') {
+    if (!a?.rep) missing.push(MATCH_STAT_THRESHOLDS.rep+' Rep');
+    trust(1); wind(1);
+  }
+  if (key === 'body-rebound') {
+    if (!a?.body) missing.push(a?.restricted ? 'recover from injury' :
+      Number.isInteger(a?.condition) ? 'Body '+a.condition+'/'+MATCH_STAT_THRESHOLDS.body : MATCH_STAT_THRESHOLDS.body+' Body');
+    wind(3); trust(1);
+    if (nearRopes(b)) missing.push('move away from ropes');
+  }
+  if (key === 'skill-redirect') { skill(RING_SKILL.redirect); wind(1); trust(1); }
+  if (key === 'skill-chain') {
+    skill(RING_SKILL.chain); wind(2); trust(2);
+    if (nearRopes(b)) missing.push('move away from ropes');
+  }
+  if (key === 'slam' && canReadComeback(b)) wind(1);
   // Keep authored incidents, drills and old mid-match saves on their existing rules.
   if (!Number.isInteger(a?.condition) || b.tag || b.drill || b.mask || b.rookie ||
-    b.politics || b.storySpot || b.liberty || b.interruptions || b.lastLocal || b.botchedSpot || b.reelAgenda) return [];
-  const missing = [];
+    b.politics || b.storySpot || b.liberty || b.interruptions || b.lastLocal || b.botchedSpot || b.reelAgenda) return missing;
   const body = n => {
     if (a.restricted) missing.push('recover from injury');
     else if (a.condition < n) missing.push('Body '+a.condition+'/'+n);
   };
-  const trust = n => { if (b.trust < n) missing.push('Trust '+b.trust+'/'+n); };
   if (key === 'rush') body(MATCH_STAT_THRESHOLDS.jump);
   if (key === 'slam' || key === 'extra-finish') { body(MATCH_STAT_THRESHOLDS.lift); trust(2); }
   if (key === 'turn-counter') trust(2);
@@ -587,14 +604,20 @@ function matchMoveRequirements(b, key) {
   }
   return missing;
 }
-function matchBlockedCalls(b, options = baseBoutOptions(b)) {
-  const labels = {rush:'Dropkick',slam:'Big slam','extra-finish':'Extra finishing move','turn-counter':'Quick counter','take-two':'Your near fall'};
-  return options.flatMap(([key]) => {
-    const missing = matchMoveRequirements(b,key);
-    return missing.length ? [labels[key]+' locked: '+missing.join(' · ')] : [];
-  });
-}
-function boutOptions(b) {
+const LOCKED_MOVE_PREVIEWS = Object.freeze({
+  rush:'A bigger opening reaction · Costs 2 Stamina',
+  slam:'Big Crowd reaction if it lands · Costs 3 Stamina and adds wear',
+  'extra-finish':'A bigger reaction if it lands · Risks the agreed ending',
+  'turn-counter':'Build Crowd without taking the fall · Costs 2 Stamina',
+  'take-two':'Chase a big reaction with a close pin · Costs 3 Stamina',
+  'known-chant':'Get the regulars chanting · Costs 1 Stamina and 1 Trust',
+  'rep-cue':'Build Trust and get a clear call for the next opening',
+  'rep-opening':'Get your agreed comeback back · Costs 1 Stamina',
+  'body-rebound':'Big Crowd reaction without a lift · Costs 2 Stamina',
+  'skill-redirect':'Build Trust without taking a fall · Costs 1 Stamina',
+  'skill-chain':'Big Crowd reaction without a lift · Costs 2 Stamina'
+});
+function boutOptions(b, {includeLocked = false} = {}) {
   const options = baseBoutOptions(b);
   options.push(...matchStatOptions(b),...skillMoves(b));
   if (b.phase===2 && b.reelPlan==='all') options.push(['feed-his-reel','Give him the run of moves he asked for']);
@@ -607,7 +630,13 @@ function boutOptions(b) {
       b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you practised']);
   }
   if (!b.heelLed && !b.faceCoach && canCallAudible(b)) options.push(['audible', 'Ask for a reset in centre ring']);
-  return options.filter(([key]) => !matchMoveRequirements(b,key).length);
+  if (!includeLocked) return options.filter(([key]) => !matchMoveRequirements(b,key).length);
+  const available = [], locked = [];
+  for (const [key,label] of options) {
+    const missing = matchMoveRequirements(b,key);
+    (missing.length ? locked : available).push([key,label,missing]);
+  }
+  return [...available,...locked];
 }
 
 // Reasons are visible before the call. Use only what the wrestler knows, never its roll or a story reveal.
@@ -802,7 +831,7 @@ function baseBoutOptions(b) {
   ];
   if (canReadComeback(b)) return [
     b.wind > 0 ? ['flash', 'Fight back with a quick escape'] : ['steady-comeback', 'Keep your feet and work a simple turnaround'],
-    ...(b.wind > 0 ? [['slam', 'Call the big slam']] : []),
+    ['slam', 'Call the big slam'],
     ...(!b.comebackWaited ? [['wait-crowd', 'Stay down and catch your breath']]
       : b.wind > 0 ? [['steady-comeback', 'Keep your feet and work a simple turnaround']] : [])
   ];
