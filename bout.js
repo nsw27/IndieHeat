@@ -58,7 +58,7 @@ const STORY_EXCHANGES = {
     }},
   grudge: { phase:1, cue:'He pulls you down into the same cradle you used on him. The front row starts counting before the ref gets down. You still have to work the rest of the match together.',
     moves:{
-      'give-cradle':{ label:'Give him a close two with your old cradle', heat:2, trust:2, wind:-1, motion:'near-you', position:'centre', text:'You wait until the last beat before lifting a shoulder. He checks that you’re all right, then lets the crowd finish counting.' },
+      'give-cradle':{ label:'Give him a close two with your old cradle', heat:2, trust:2, wind:-1, motion:'near-you', position:'centre', text:'You wait until the last beat before lifting a shoulder. He gives your wrist a quick squeeze to check you’re all right. You squeeze back. The crowd keeps counting.' },
       'ride-boos':{ label:'Get to the ropes and milk the boos', heat:2, trust:-1, wind:1, position:'ropes', text:'You take the rope and let them let you have it. He waits for the break, then tells you to leave his finish alone this time.' },
       'call-receipt':{ label:'Offer him a straight exchange in the middle', heat:-1, trust:3, position:'centre', text:'He lets the cradle go and takes the hold you offer. The front row quietens down. Now he’s listening to what you call.' }
     }},
@@ -179,7 +179,7 @@ function nextBoutPhase(b) {
 
 const PLANNED_HOPE = {
   face: {
-    cue:'He leaves a gap. Show the front row you might get out, but you haven’t got the match back yet.',
+    cue:'He leans in. “Ready? Hope one.” He’s calling the first brief fightback you planned. Show the front row you might get out, but don’t take over yet.',
     moves:{
       'hope-flurry':{label:'Give them a quick flurry, then stop short', heat:2, wind:-1, motion:'strike', text:'You get two quick shots in and a kid on the rail calls for a third. He’s already back on your wrist. The crowd has seen you might get out.'},
       'hope-reach':{label:'Reach for the rope and make them think you’ll get there', heat:1, trust:1, motion:'lock', text:'Your fingers almost touch the rope. Then he pulls you back into the middle. People shout at the ref, even though you never reached it.'}
@@ -234,12 +234,12 @@ function prepareBout(b, approach) {
   if (approach === 'talk') {
     b.trust = boutLimit(b.trust + 1, 4);
     b.rehearsed = true;
-    if (b.faceCoach) return 'You give the rookie three calls to remember, not ten moves: take over at the wrist, cut off the reach, then give you one opening. If either of you gets lost, squeeze once and come back to the same hold.';
+    if (b.faceCoach) return 'You give the rookie three calls to remember, not ten moves: take over at the wrist, cut off the reach, then give you one opening. If either of you gets lost, get close and say “Back to the hold.”';
     if (b.tag) {
       b.tag.sync = boutLimit(b.tag.sync + 1, 4);
       return 'You and Robby agree who should be legal for the finish. Then you show the ref which corner you’ll be working from.';
     }
-    return 'You settle who calls the comeback and walk through the finish. He squeezes your wrist once to show you the signal.';
+    return 'You settle who calls the comeback and walk through the finish. He leans in. “When you hear ‘comeback’, that’s your go.”';
   }
   if (approach === 'check' || approach === 'lift') {
     b.checked = true;
@@ -391,7 +391,7 @@ function boutExchange(b) {
     }
   };
   if (heelMayCut(b) && !b.storySpot) return {
-    cue: 'He squeezes your wrist and calls for the finish already. He’s standing between you and the front row. You can ask for the comeback you planned or give him a smaller opening to work with.',
+    cue: 'He leans in close and whispers, “Go home.” He wants the finish already. He’s standing between you and the front row. You can ask for the comeback you planned or give him a smaller opening to work with.',
     moves:{
       'call-comeback': {label:'Call the comeback before he brings it home'},
       'give-hope': {label:'Give the front row one glimpse of a fightback'},
@@ -468,13 +468,13 @@ function boutCue(b) {
   if (b.phase === 0 && b.format === 'sprint') return 'The ref taps his wrist before the bell. You have room to open and give them one turn before the finish.';
   if (b.phase === 0 && b.ring === 'cold') return 'People at the back are still walking past. The front row are waiting for someone to tell them who to get behind.';
   if (b.phase === 0) return lastCallEcho(b) + 'The bell goes. You have a few seconds to show the front row who they should get behind.';
-  if (b.phase === 1 && b.botchedSpot) return 'Cal misses his cue, waves you back, and misses it again. He taps his wrist for a third go. Somebody in the front row asks if this is a rehearsal.';
+  if (b.phase === 1 && b.botchedSpot) return 'Cal misses his cue, waves you back, and misses it again. He mutters, “Again,” and pulls you back into the same hold. Somebody in the front row asks if this is a rehearsal.';
   if (b.phase === 1 && b.ring === 'tight' && b.caller === 'bully') return b.checked
     ? 'He crowds you into the corner again. You know which rope the ref can see. Your hand is just in reach.'
     : 'He crowds you into the corner. The rope’s high and his body blocks the ref’s view. He points down at the mat for you to take the bump.';
   if (b.phase === 1 && b.format === 'sprint') return nearRopes(b)
     ? 'He’s still backed up against the ropes. You can use the rebound, walk the action back in, or let him take over for a beat.'
-    : 'He gives you a squeeze to say you have time for one more exchange. Then the ref wants you both ready for the pin.';
+    : 'He gets close enough to whisper, “One more.” Then the ref wants you both ready for the pin.';
   if (b.phase === 1 && b.rookie) return 'Nate stops to put his feet in the right place. He’s waiting for you to give him the opening for his first proper bump.';
   if (b.phase === 1) return lastCallEcho(b) + BOUT_CALLERS[b.caller].cue;
   if (b.phase === 2) {
@@ -851,7 +851,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
       text = 'You call one hold and let them take it. They know exactly where to put their feet. From the seats it looks like they took control on their own.';
     } else if (move === 'mentor-recover') {
       b.rookieReset = 'recovered'; b.trust += 2;
-      text = 'You give the wrist and squeeze once. They remember the hold, then where to go from it. You let them look like the one who took control back.';
+      text = 'You offer your wrist for the hold and murmur, “Back to the hold.” They remember where to go from there. You let them look like the one who took control back.';
     } else {
       b.rookieReset = 'improvised'; b.heat--; b.wear++;
       text = 'They grab the first hold they can find. You take it and wait for them to get steady. It gets you through, but the first row saw you both stop.';
@@ -864,7 +864,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
     if (read === 'ready') { b.heelSupport--; b.heat--; }
     holdPhase = true;
     text = {quiet:'You buy a breath in the hold. They’re still not calling for your partner. Don’t make them wait for noise that isn’t there.',
-      building:'The clapping spreads to the next row. Your partner hears it and squeezes your wrist. Now you can give them the call.',
+      building:'The clapping spreads to the next row. Your partner hears it too. When you’re close enough to be heard, you can call the next exchange.',
       ready:'You hold a beat too long. The first row starts sitting. The comeback is still yours to call, but some of the noise has gone.'}[read];
   } else if (b.heelLed && ['heel-call-steady','heel-call-big'].includes(move)) {
     const big = move === 'heel-call-big', read = heelCrowdRead(b);

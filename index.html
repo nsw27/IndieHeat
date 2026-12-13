@@ -2097,7 +2097,7 @@
             <div class="bout-meters">
               <label class="bout-meter"><span><span id="boutCrowdTitle">Crowd</span> <b id="boutCrowdLabel"></b></span><meter id="boutHeat" min="0" max="6"></meter></label>
               <label class="bout-meter"><span><span id="boutWindTitle">Stamina</span> <b id="boutWindLabel"></b></span><meter id="boutWind" min="0" max="6"></meter></label>
-              <label class="bout-meter"><span><span id="boutTrustTitle">Opponent trust</span> <b id="boutTrustLabel"></b></span><meter id="boutTrust" min="0" max="4"></meter></label>
+              <label class="bout-meter" title="How willing the wrestler you’re working with is to follow your calls in this match. Low Trust makes risky moves harder to pull off."><span><span id="boutTrustTitle">Trust</span> <b id="boutTrustLabel"></b></span><meter id="boutTrust" min="0" max="4"></meter></label>
               <label class="bout-meter" id="supportMeter" hidden><span>Babyface support <b id="boutSupportLabel"></b></span><meter id="boutSupport" min="0" max="4"></meter></label>
             </div>
           </div>
@@ -2772,7 +2772,7 @@ const story = [
       { t:"Film a few reps and study them at home.", f:'reviewedTrainingTape', e:{bod:-3, sk:3}, impact:{back:1}, bumps:42,
         preview:"Learn a cue for your first practice match. The trainer doesn’t give you credit for homework.",
          resultCtx:{loc:"Home",place:"Kitchen · Reviewing your practice footage",bg:"tapeReview"},
-        res:"You ask a trainee to film three reps before you leave. Crimson only sees you put the pads away. At home you replay the bit where you missed the cutoff cue. Your partner squeezed your wrist before he took control. You can watch for that next time, even if nobody at the yard knows you studied it." }
+        res:"You ask a trainee to film three reps before you leave. Crimson only sees you put the pads away. At home you replay the bit where you missed the cutoff cue. You remember what your partner said when he got close: “Cutoff.” That meant he was about to shut down your brief fightback. Now you know what to listen for next time." }
     ]},
     { if:s=>s.f.paidFirstBlock && !s.f.paidFullCourse, who:'tnt', mood:'n', txt:"That’s the first block done. The next one is another $400, in my hand before we start. I don’t keep an account. Petrol and the shifts you drop sit on top of that. You’re still welcome at the open practice on Sunday if you can’t." },
     { if:s=>s.f.paidFirstBlock && !s.f.paidFullCourse, who:'narr', beats:secondBlockBeats },
@@ -3146,7 +3146,7 @@ const story = [
       { t:"Ask for one thing to fix. Don’t buy the extra session.", f:'shedAskedForCue', e:{},
         lines:[
           { who:'you', mood:'d', txt:"Forget the photo. In the drill just now, which call did I miss?" },
-          { who:'trainee', mood:'n', txt:"When I took the wrist. I’ll squeeze once this time. If I lose it, give me the wrist back." }
+          { who:'trainee', mood:'n', txt:"When I took the wrist. I’ll say “Cutoff” when we’re close this time. If I lose my place, say “Back to the hold.”" }
         ],
         res:"The veteran shrugs and goes to talk to somebody else. You sit the last round out and agree on one cue with the person you’re actually working. It’s the first useful answer you’ve had all afternoon." },
       { t:"Pay the veteran $35 to watch a private session.", f:'shedBoughtPitch', if:s=>s.mon>=35, e:{mon:-35},
@@ -3430,7 +3430,7 @@ const story = [
       : s.f.shedBoughtPitch
       ? "A couple of people recognise you from the poster. You remember the veteran saying you weren’t ready to be seen. The kid asking for a photo hasn’t asked if you’ve got a match."
       : s.f.shedAskedForCue
-        ? "A couple of people recognise you from the poster. One asks how you knew when to get up in the last match. You think of the squeeze at the wrist. Nobody asks what you weigh."
+        ? "A couple of people recognise you from the poster. One asks how you knew when to get up in the last match. You remember him getting close enough to whisper, “Comeback.” From the chairs, it looked like you picked the moment yourself. Nobody asks what you weigh."
         : "A couple of people who saw the poster clock you behind the counter with plates." },
     { who:'narr', ctx:{loc:'The Kitchen',place:'Redgum · At the counter',bg:'redgumCanteen'}, txt:s=>s.f.redgumPressPitch
       ? "You tell them there’s no match booked for you tonight. The bloke had paid for three tickets. He folds the paper carefully and asks your name again so he can keep an eye out for you next time."
@@ -8417,7 +8417,7 @@ function hasRingsideCamera(it) {
 function showCallChoiceRead(it, approach) {
   const b = it.bout.b, canCall = hasPull();
   return ({
-    talk: 'Rehearse the finish · Start with more Trust' + (!s.circuit && s.sk < 30 ? ' · +1 Skill' : ''),
+    talk: 'Rehearse the finish · ' + (b.trust < 4 ? '+1 Starting Trust' : 'Trust already full') + (!s.circuit && s.sk < 30 ? ' · +1 Skill' : ''),
     check: (b.carny === 'party' ? 'Learn the ring’s edges · ' + (b.wind < 6 ? '+1 Starting Stamina' : 'Already at full Stamina') : 'Check the mat and ropes · Learn the venue’s quirks') +
       (!b.tag && b.format !== 'sprint' ? ' and scout the opening' : ''),
     fire: 'Start with +2 Crowd · Costs 1 Stamina',
@@ -8466,7 +8466,7 @@ function renderShowCall(it){
     ? 'The booker wants the opening exchange in the lit corner. You get one more exchange after that, then the finish.'
     : house ? house.call : BOUT_RINGS[b.ring];
   const note = b.rookie
-    ? (b.rehearsed ? ' Nate squeezes your wrist the way you rehearsed it.' : ' Nate asks you to call the near fall when he’s ready.')
+    ? (b.rehearsed ? ' Nate goes over the words you rehearsed: “Ready? Near fall.”' : ' Nate asks you to call the near fall when he’s ready.')
     : BOUT_FORMATS[b.format] ? ' ' + BOUT_FORMATS[b.format].call : '';
   const rumble = b.format === 'rumble';
   const politics = b.politics;
@@ -8545,10 +8545,19 @@ function renderShowCall(it){
   dl.className = 'dialogue';
   box.replaceChildren();
   const rematch = REMATCH_PLANS[bout.rematchPlan];
-  box.append(matchCard(opp, b.politics === 'title' ? 'Title match' : b.politics === 'drop' ? 'Title on the line' : b.politics === 'finish' ? 'The finish moved' : rematch?.title || (b.format === 'timed' ? 'Time-limit match' : BOUT_FORMATS[b.format]?.label || 'Singles match'),
+  const card = matchCard(opp, b.politics === 'title' ? 'Title match' : b.politics === 'drop' ? 'Title on the line' : b.politics === 'finish' ? 'The finish moved' : rematch?.title || (b.format === 'timed' ? 'Time-limit match' : BOUT_FORMATS[b.format]?.label || 'Singles match'),
     canDrive ? (b.politics || rumble ? boutLabel(b) : rematch?.line || (house ? briefLabel(b) : boutLabel(b))) : '$' + it.fare + ' upfront · ' + fareDescription(bout.venue),
     bout.rematchPlan, !!b.tag, opponentFace(b, opp), b.mask ? maskLabel() : billedName(),
-    !s.circuit && !rumble && !bout.vague ? {preview:true, masked:!!b.mask} : null));
+    !s.circuit && !rumble && !bout.vague ? {preview:true, masked:!!b.mask} : null);
+  if (canDrive) {
+    const details = card.querySelector('.match-card-line');
+    const badge = document.createElement('strong');
+    badge.className = 'starting-trust';
+    badge.textContent = 'Current Trust ' + b.trust + '/4';
+    badge.title = 'How willing the wrestler you’re working with is to follow your calls in this match. Your prep can change this before the bell.';
+    details.append(' ',badge);
+  }
+  box.append(card);
   for (const [approach, label] of options) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -8714,7 +8723,7 @@ function showBoutLayout(visible) {
 }
 
 const PRACTICE_TIPS = [
-  'Give them a reason to back you. Win the opening exchange or get them clapping. That doesn’t mean you win the match.',
+  'Win the opening exchange or get them clapping. That doesn’t mean you win the match. Trust shows how willing your partner is to follow your calls.',
   'Let the heel take over and show it hurts. You’ll get a brief fightback before the real comeback.',
   'Hear the heel’s cue. This time you take control back. A well-timed quick exchange can beat a big lift.',
   'Finish: deliver the ending you agreed on. Getting the crowd behind you doesn’t mean changing who gets pinned.',
@@ -9309,7 +9318,7 @@ function drawMatchMeter(id, value, max, label, guide) {
   }
   blocks.hidden = !guide;
   for (const [i, segment] of [...blocks.children].entries()) segment.classList.toggle('filled',i<value);
-  $(id === 'boutHeat' ? 'boutCrowdLabel' : id+'Label').textContent = guide ? value+'/'+max+' · '+label : label;
+  $(id === 'boutHeat' ? 'boutCrowdLabel' : id+'Label').textContent = (guide || id === 'boutTrust') ? value+'/'+max+' · '+label : label;
 }
 function practiceChoiceNote(b, key) {
   const authored = boutExchange(b)?.moves[key];
@@ -9562,7 +9571,7 @@ function renderBout(it, animate = false) {
   if (b.entranceRibDance && b.phase===0 && !last) prepLabels.push('Dance entrance · +2 opening Heat');
   if (b.faceCoach) prepLabels.push('You’re calling for the rookie');
 
-  if (b.tutorial && b.phase === 1 && s.f.reviewedTrainingTape) prepLabels.push('From your tape: Watch for the wrist squeeze before your partner takes control.');
+  if (b.tutorial && b.phase === 1 && s.f.reviewedTrainingTape) prepLabels.push('From your tape: Listen for “Cutoff.” It means your partner is about to take control again.');
   if (b.bumpFatigue) prepLabels.push('Carrying bumps · −1 Starting Stamina');
   if (b.weekFatigue) prepLabels.push({shifts:'Tired from shifts',weights:'Heavy gym legs',conditioning:'Conditioning slipped'}[b.weekFatigue]);
   if (b.prep?.drilled) prepLabels.push('Training drill ready');
@@ -9611,7 +9620,7 @@ function renderBout(it, animate = false) {
     plate.classList.remove('pop');
   }
   $('boutWindTitle').textContent = b.tag ? 'Your stamina' : 'Stamina';
-  $('boutTrustTitle').textContent = b.drill || b.tag ? 'Partner trust' : 'Opponent trust';
+  $('boutTrustTitle').textContent = 'Trust';
   art.dataset.house = practiceSite(b) || (b.carny && CARNY_HOUSE[b.carny] ? CARNY_HOUSE[b.carny] : b.interruptions === 'public' ? 'yard' : SHOW_CARDS[it.venue]?.theme || 'club');
   art.dataset.headbands = !!b.headbands;
   art.dataset.caller = b.caller;
@@ -11947,7 +11956,7 @@ function openNotebook(initialView, focus) {
       ['Crowd Appeal ' + s.ca, STAT_NOTE.ca[1]],
       ...(s.owSeen ? [['Locker-room pull ' + s.ow, STAT_NOTE.ow[1]]] : []),
       ...(bout ? [['Stamina', 'Energy for this match. A good Body score doesn’t erase tired legs.'],
-        ['Trust', 'How willing your partner is to work with you in this match. Not the same as career Rep.'],
+        ['Trust (0–4)', 'How willing the wrestler you’re working with is to follow your calls in this match. Walk through the match together to build it. Low Trust makes risky moves harder to pull off. It’s separate from career Rep.'],
         ['Crowd Heat', 'The reaction in this room right now, not your long-term following.']] : [])
     ]);
     if (s.f.missedKestrelShift && curStage() <= 3) addList('Kestrel trial', [
