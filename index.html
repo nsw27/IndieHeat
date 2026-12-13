@@ -4307,6 +4307,15 @@ function resetPlayUI(){
 }
 
 /* ---------- Background ---------- */
+/* Painted rooms for the generic scenes, so a show night or a shed is a real
+   place instead of a flat drawing (DESIGN.md, Composition). */
+const SCENE_PAINTINGS = {
+  show:  { room:'assets/venues/wal-room.jpg', ring:'assets/venues/wal-ring.jpg' },
+  shed:  { room:'assets/venues/redgum-room.jpg', ring:'assets/venues/redgum-ring.jpg' },
+  hall:  { room:'assets/venues/kestrel-room.jpg', ring:'assets/venues/kestrel-ring.jpg' },
+  venue: { room:'assets/venues/framehouse-room.jpg', ring:'assets/venues/framehouse-ring.jpg' },
+  bay:   { room:'assets/venues/coast-room.jpg', ring:'assets/venues/coast-ring.jpg' }
+};
 const SCENE_CROPS = {
   dayJob:'40 100 1520 610',
   lunchStreet:'405 330 820 246',
@@ -4401,9 +4410,19 @@ function setBg(key){
   for (const token of ['--scene-panel','--scene-edge','--scene-ink']) $('vn').style.removeProperty(token);
   const on = bgFlip ? $('bgA') : $('bgB'), off = bgFlip ? $('bgB') : $('bgA');
   on.innerHTML = SCENES[key](); on.dataset.scene = key;
-  const view = $('sceneView'), crop = SCENE_CROPS[key];
-  $('sceneCard').classList.toggle('has-view', !!crop);
-  if (crop) {
+  const view = $('sceneView'), crop = SCENE_CROPS[key], art = SCENE_PAINTINGS[key];
+  $('sceneCard').classList.toggle('has-view', !!(crop || art));
+  if (art) {
+    /* A painted room stands in for the flat drawing. The scene key (and so the
+       player's outfit, colours and sounds) stays the same. */
+    const room = document.createElement('img');
+    room.src = artworkURL(art.room); room.alt = '';
+    on.replaceChildren(room);
+    document.body.dataset.painted = '1';
+    const ring = document.createElement('img');
+    ring.src = artworkURL(art.ring || art.room); ring.alt = '';
+    view.replaceChildren(ring);
+  } else if (crop) {
     view.innerHTML = SCENES[key]();
     view.firstElementChild.setAttribute('viewBox', crop);
   } else view.replaceChildren();
@@ -6197,6 +6216,11 @@ function renderBoard(){
     b.querySelector('.of').textContent = isJohnnyTagBooking(o) ? 'Tag booking with Robby. The other team is on the running order.' : reply?.offer || o.flav;
     b.onclick = () => toggleOffer(o.id);
     const mark = VENUE_ART[o.v];
+    const venueArt = mark && !o.vague && (PAINTED[mark.scene]?.ring || PAINTED[mark.scene]?.room);
+    if (venueArt) {   // the offer shows the room you'd be working in (ui.css, Booking posters)
+      b.classList.add('has-art');
+      b.style.setProperty('--offer-art', `url("${artworkURL(venueArt)}")`);
+    }
     if (mark && PAINTED[mark.scene]?.logo && !o.vague) {
       const logo = document.createElement('img');
       logo.className = 'offer-logo';

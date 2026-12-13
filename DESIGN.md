@@ -43,6 +43,10 @@ Rules that follow from that:
 - **Never put a panel over the middle of a painting.** Painted moments put their subject in the centre. Titles and cards go in the lower third, aligned left (see the chapter card).
 - **Text on a painting needs a scrim.** Put location names, captions and labels on a dark gradient (`--c-scrim` fading to transparent), never straight onto the art. Small coloured text on a busy painting is unreadable.
 - **One focal point per screen.** If a new element competes with the portrait or the dialogue, make it smaller or quieter, not brighter.
+- **Generic scenes use painted rooms.** A flat vector backdrop reads as an empty void behind the story. The scenes `show`, `shed`, `hall`, `venue` and `bay` draw a painted room from `SCENE_PAINTINGS` in `index.html` instead; the scene key (and so the outfit, palette and sounds) stays the same. Scenes still drawn as vectors (`home`, `backstage`, `street`, `road`, `kitchen`, `switchyard`, `lunchStreet`, `yard`) need painted art next: add it to `SCENE_PAINTINGS` when it exists.
+- **A booking offer shows the room you'd work in.** When the promotion has venue art, the offer card carries it (`.offer.has-art`, ui.css "Booking posters"). One or two offers grow into tall posters so the board never shows one small card over an empty desk.
+- **Gains land as stickers.** After a match exchange the stat changes are tilted caption stickers that pop in, and Next Exchange sits at the bottom of the column, level with the ring meters (ui.css "Match exchange payoff").
+- **The end screen is the comic's last page**: ink-framed panel, yellow ending tag, chapter-cover title lettering, and stat tiles that fill every row (ui.css "End page").
 - **Effects are seasoning.** Grain, haze, light beams, shakes and glows are already in place. Do not add new ones to fix a layout that looks flat; fix the spacing and hierarchy instead.
 
 ## 3. Portraits and art framing
