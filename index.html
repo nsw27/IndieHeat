@@ -4677,6 +4677,7 @@ const VENUE_ART = {
   widebay: { scene:'coastHall', mark:'CLW' }
 };
 const PAINTED = {
+  partyPack: {room:'assets/minigames/pack-down-driveway.webp',panel:'#2d1f24',edge:'#db9565',ink:'#fae7cd'},
   partyLawn: {room:'assets/moments/party-ring-setup.webp',panel:'#20251d',edge:'#c4b272',ink:'#faefd1'},
   dayJob: { room:'assets/venues/day-job-office.webp', panel:'#1c232a', edge:'#9bb8c7', ink:'#f1e9db' },
   trainingHall: { room:'assets/venues/backyard-room.jpg', ring:'assets/venues/backyard-ring.jpg', panel:'#291b14', edge:'#edab62', ink:'#ffdfbb' },
@@ -4692,7 +4693,7 @@ const PAINTED = {
   coastHall: { room:'assets/venues/coast-room.jpg', ring:'assets/venues/coast-ring.jpg', logo:'assets/promos/clw.jpg', mark:'CLW', panel:'#102028', edge:'#3a90a8', ink:'#c8e8f2' }
 };
 const LIGHT = {
-  partyLawn:'window',
+  partyLawn:'window', partyPack:'dusk',
   walHall:'fluoro', kestrelHall:'gym', backyardShow:'string', hiredHall:'harsh', convention:'spots',
   redgumShed:'bulb', framehouse:'camera', countryHall:'window', coastHall:'dusk',
   hall:'fluoro', show:'spots', shed:'bulb', switchyard:'bulb', yard:'string', bay:'dusk',
@@ -6123,7 +6124,7 @@ function partyScreenContext(beat) {
   const place = beat.t === 'call' || beat.speaker === 'Before the bell' ? 'Front lawn · Before the bell'
     : beat.t === 'pay' || beat.kind === 'env' ? 'By the driveway · Pack-down'
     : beat.t === 'bout' ? 'Front lawn · In the ring' : 'Front lawn · After the bell';
-  return {loc:CARNY.party.name,place,bg:'partyLawn'};
+  return {loc:CARNY.party.name,place,bg:place==='By the driveway · Pack-down' ? 'partyPack' : 'partyLawn'};
 }
 const PARTY_VARIANTS = [
   { id:'balloons', name:'A kid’s birthday party',
@@ -8013,6 +8014,19 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   btn.focus({ preventScroll:true });
 }
 
+const COMIC_MINI_MARKS = {
+  reach:'<path d="M5 25l8-11 4 3 1-13c1-3 4-2 4 1l1 8 2-8c1-2 4-1 4 2l-1 8 3-5c2-2 5 0 3 3l-4 11-10 5z"/><path d="M5 25l7-9 12 10-7 8z" fill="#d65c3f"/><path d="m13 21 8 7" fill="none"/>',
+  clap:'<path d="M5 22l5-10c1-2 4-1 4 1l-1 5 4-9c2-3 5 0 4 2l-3 8 5-4c2-2 4 1 2 3l-8 11-8 3z" /><path d="m23 10 4-6m2 8 6-1m-4 6 5 2" fill="none"/>',
+  go:'<path d="m17 3-9 17h9l-2 13 15-19H20l5-11z"/>',
+  ropes:'<ellipse cx="19" cy="12" rx="12" ry="7"/><ellipse cx="19" cy="12" rx="6" ry="3" fill="#ae4f3b"/><path d="M7 12v11c0 8 24 8 24 0V12M7 18c0 8 24 8 24 0" fill="none"/>',
+  canvas:'<path d="m4 23 22-13 8 4-4 12-20 6z"/><path d="m4 23 7 3 23-12M12 26l-2 6M17 26l11-6" fill="none"/>',
+  boards:'<path d="m3 18 23-11 7 4v7L10 31l-7-5z" fill="#cf8a53"/><path d="m3 18 7 5 23-12M10 23v8m5-10 13-7M4 23l6 4 23-13" fill="none"/>',
+  steel:'<path d="M5 30 18 6l15 24z" fill="none" stroke-width="5"/><path d="m7 27 18-8M28 27l-15-9" fill="none" stroke-width="3"/>'
+};
+function comicMiniMark(key) {
+  return '<svg class="mini-comic-mark" aria-hidden="true" viewBox="0 0 38 36" fill="#ffd68d" stroke="#281611" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+COMIC_MINI_MARKS[key]+'</svg>';
+}
+
 /* Rope break: tap to crawl to the rope before his next shot lands.
    Lower stamina means more taps to get there. */
 function runRopeBreak(box, onDone, opts = {}) {
@@ -8026,6 +8040,9 @@ function runRopeBreak(box, onDone, opts = {}) {
   wrap.append(btn); box.append(wrap);
   wrap.scrollIntoView({ block:'nearest' });
   const hand = wrap.querySelector('.rope-hand'), clock = wrap.querySelector('.rope-clock b');
+  hand.innerHTML = comicMiniMark('reach');
+  const readout=wrap.querySelector('.rope-clock span');
+  readout.textContent='0 / '+need+' pulls · Clock starts on your first press';
   const stage = document.querySelector('#vn .bout-stage');
   const pop = (word, kind) => {
     if (!stage || quiet) return;
@@ -8060,6 +8077,7 @@ function runRopeBreak(box, onDone, opts = {}) {
     if (t0 === null) { t0 = challengeNow(); tickJob = delayChallenge(wrap,tick,24); }
     taps++;
     hand.style.left = 'calc(' + Math.min(1, taps / need) * 84 + '% + 4px)';
+    readout.textContent=taps+' / '+need+' pulls · Beat the next shot';
     hand.classList.remove('pull'); void hand.offsetWidth; hand.classList.add('pull');
     if (taps % 2 === 1) playCues(['mat']);
     if (taps >= need) finish(true);
@@ -8081,7 +8099,12 @@ function runComebackClap(box, onDone, opts = {}) {
   wrap.className = 'clap-beat';
   wrap.innerHTML = '<p>The crowd is clapping you up. Go on the fourth clap.</p><div class="clap-row"></div><span class="timing-burst clap-burst" aria-live="polite"></span>';
   const row = wrap.querySelector('.clap-row');
-  for (let i = 0; i <= lead; i++) { const c = document.createElement('i'); c.textContent = i < lead ? 'CLAP' : 'GO!'; row.append(c); }
+  wrap.style.setProperty('--clap-comic','url("'+artworkURL('assets/minigames/ringside-clap.webp')+'")');
+  for (let i = 0; i <= lead; i++) {
+    const tile = document.createElement('i');
+    tile.innerHTML = comicMiniMark(i < lead ? 'clap' : 'go')+'<b>'+(i < lead ? 'CLAP '+(i+1) : 'GO!')+'</b>';
+    row.append(tile);
+  }
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'choice-btn timing-hit clap-go'; btn.textContent = 'Fire up';
   wrap.append(btn); box.append(wrap);
@@ -11317,36 +11340,52 @@ function takeDuty(it, take) {
 }
 /* Pack-down: take the ring apart top down. Tap the jobs in order. */
 const PACK_JOBS = [['ropes','Ropes'],['canvas','Canvas'],['boards','Boards'],['steel','Steel frame']];
-function runPackDown(box, onDone) {
+function runPackDown(box, onDone, opts = {}) {
   box.replaceChildren();
   const quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap = document.createElement('div');
   wrap.className = 'pack-beat';
-  wrap.innerHTML = '<p>Top down. Ropes come off first, the steel goes last.</p><div class="pack-trailer"><span class="pack-label">Trailer</span></div><div class="pack-jobs"></div><span class="timing-burst pack-burst" aria-live="polite"></span>';
+  wrap.innerHTML = '<div class="pack-panel"><strong>Pack the ring</strong><span class="pack-count">0 / 4 loaded</span></div>'
+    + '<p>Take it apart from the top down. Ropes first, steel last.</p><div class="pack-trailer" aria-label="Loaded gear"></div>'
+    + '<div class="pack-jobs"></div><span class="pack-burst" aria-live="polite"></span>';
+  const packArt = opts.party ? 'assets/minigames/pack-down-driveway.webp' : 'assets/moments/load-in.png';
+  wrap.querySelector('.pack-panel').style.setProperty('--pack-comic','url("'+artworkURL(packArt)+'")');
+  const count=wrap.querySelector('.pack-count');
   const trailer = wrap.querySelector('.pack-trailer'), jobs = wrap.querySelector('.pack-jobs'), burst = wrap.querySelector('.pack-burst');
-  for (let i = 0; i < PACK_JOBS.length; i++) { const slot = document.createElement('i'); slot.className = 'pack-slot'; trailer.append(slot); }
+  for (let i = 0; i < PACK_JOBS.length; i++) {
+    const slot = document.createElement('i');
+    slot.className = 'pack-slot'; slot.textContent = String(i+1); trailer.append(slot);
+  }
   const order = PACK_JOBS.map(j => j[0]);
   let next = 0, mistakes = 0, done = false;
   const say = (word, kind) => {
     burst.textContent = word; burst.dataset.kind = kind;
     if (!quiet) { burst.classList.remove('go'); void burst.offsetWidth; burst.classList.add('go'); }
   };
-  const shuffled = [...PACK_JOBS].sort(() => Math.random() - .5);
+  const shuffled = [...PACK_JOBS];
+  for (let i=shuffled.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1)); [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+  }
   if (shuffled.every((j, i) => j[0] === order[i])) shuffled.reverse();
   for (const [key, label] of shuffled) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'choice-btn pack-job'; b.dataset.job = key; b.textContent = label;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'choice-btn pack-job'; b.dataset.job = key;
+    b.innerHTML = comicMiniMark(key)+'<span>'+label+'</span>';
     b.onclick = () => {
       if (done || b.disabled) return;
       if (key === order[next]) {
         b.disabled = true; b.classList.add('packed');
-        const slot = trailer.children[next + 1]; slot.textContent = label; slot.classList.add('on');
+        const slot = trailer.children[next]; slot.textContent = label; slot.classList.add('on');
         next++;
-        say(['THUNK!','CLUNK!','DONE!','LOADED!'][next - 1] || 'THUNK!', 'ok');
+        count.textContent=next+' / '+order.length+' loaded';
+        say(label+' loaded.', 'ok');
+        jobs.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
         playCues([key === 'steel' ? 'slam' : 'mat']);
         if (next === order.length) {
           done = true;
           wrap.dataset.result = mistakes === 0 ? 'hit' : 'miss';
           wrap.dataset.mistakes = String(mistakes);
+          skip.disabled = true;
           delayChallenge(wrap, () => say(mistakes === 0 ? 'CLEAN LOAD!' : mistakes === 1 ? 'GOOD ENOUGH' : 'MESSY LOAD', mistakes === 0 ? 'ok' : 'bad'), quiet ? 0 : 380);
           playCues(mistakes === 0 ? ['clap', 'clap'] : []);
           delayChallenge(wrap, () => onDone(mistakes), FAST ? 60 : 1150);
@@ -11354,12 +11393,18 @@ function runPackDown(box, onDone) {
       } else {
         mistakes++;
         b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong');
-        say('CLANG!', 'bad');
+        say(next === 0 ? 'Ropes first. The rest is still underneath.' : 'Not yet. Take off the layer above it.', 'bad');
         playCues(['blockedMove']);
       }
     };
     jobs.append(b);
   }
+  const skip = addUntimedButton(wrap, () => {
+    if (done) return;
+    done=true;
+    onDone(null);
+  });
+  skip.textContent='Load it normally';
   box.append(wrap);
   wrap.scrollIntoView({ block:'nearest' });
   jobs.querySelector('button').focus({ preventScroll:true });
@@ -11405,7 +11450,7 @@ function renderPartyAftershow(it) {
       if (s.q[s.qi+1]?.t === 'door') s.q.splice(s.qi+1,1);
       renderQ();
       };
-      if (key === 'crew') runPackDown(options, settle); else settle(null);
+      if (key === 'crew') runPackDown(options, settle, {party:true}); else settle(null);
     };
     options.append(button);
   }
