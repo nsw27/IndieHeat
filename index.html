@@ -2088,6 +2088,7 @@
               </div>
               <div class="ring-feedback">
               <div class="crowd-bar" id="crowdBar" hidden><span>Crowd</span><b id="crowdChant"></b></div>
+              <div class="crowd-streak" id="crowdStreak" role="status" hidden><b></b><span></span></div>
               <div class="ring-cue" id="ringCue" aria-hidden="true" hidden></div>
               <div class="bout-outcome" id="boutOutcome" role="status" hidden></div>
               </div>
@@ -6913,8 +6914,8 @@ function renderQRes(it){
     if (fresh) { const pc = $('pcard'); pc.classList.remove('slump'); void pc.offsetWidth; pc.classList.add('slump'); }
   }
   if (it.matchCard) {
-    const {opp, tone, line, tag, masked, stars, best} = it.matchCard;
-    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best});
+    const {opp, tone, line, tag, masked, stars, best, streak} = it.matchCard;
+    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak});
   }
   showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, accent:it.accent, onCont:nextQ });
 }
@@ -7695,6 +7696,12 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
       rating.append(glyphs, words);
       if (recap.best) { const tag = document.createElement('em'); tag.textContent = 'Career best'; rating.append(tag); }
       card.append(rating);
+      if (recap.streak) {
+        const streak = document.createElement('div');
+        streak.className = 'recap-streak' + (recap.streak >= 3 ? ' hot' : '');
+        streak.textContent = 'Best crowd streak: ' + recap.streak + ' in a row' + (recap.streak >= 3 ? ' · rating bonus' : '');
+        card.append(streak);
+      }
     }
   }
   return card;
@@ -9246,6 +9253,47 @@ function finishChoiceNote(it, key) {
   return '';
 }
 
+/* The bell: a big comic stamp across the ring for a couple of seconds when the match ends. The outcome strip keeps the detail. */
+function finishStamp(result, ending, detail) {
+  const stage = document.querySelector('#vn .bout-stage');
+  if (!stage) return;
+  stage.querySelectorAll('.finish-stamp').forEach(el => el.remove());
+  if (FAST || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const word = ending === 'elimination' ? (result.won ? 'WINNER!' : 'OVER THE TOP!') : ending === 'countout' ? 'COUNT-OUT!'
+    : result.method === 'dq' ? 'DQ!' : result.draw ? 'TIME!' : result.won ? 'WINNER!' : 'THREE!';
+  const el = document.createElement('div');
+  el.className = 'finish-stamp';
+  el.dataset.result = result.draw ? 'draw' : result.won ? 'win' : 'loss';
+  el.setAttribute('aria-hidden', 'true');
+  const big = document.createElement('b'), small = document.createElement('small');
+  big.textContent = word;
+  small.textContent = String(detail || '').split(' · ')[0];
+  el.append(big, small);
+  stage.append(el);
+  setTimeout(() => el.remove(), 2600);
+}
+/* Crowd streak: shown once two exchanges in a row have raised the crowd. Three or more lifts the match rating. */
+function drawCrowdStreak(b, last, animate) {
+  const box = $('crowdStreak'), n = b.streak || 0, broke = !!last && !n && (last.streakBefore || 0) >= 2;
+  const live = !b.drill && !b.tutorial;
+  box.hidden = !live || (n < 2 && !broke);
+  if (box.hidden) { delete box.dataset.state; return; }
+  box.dataset.state = broke ? 'broken' : n >= 3 ? 'hot' : 'warm';
+  box.querySelector('b').textContent = broke ? 'Streak over' : '×' + n;
+  box.querySelector('span').textContent = broke ? 'The crowd settled' : n >= 3 ? 'Hot streak · rating bonus' : 'Crowd streak · one more for a bonus';
+  if (animate && n !== 3) document.querySelectorAll('#vn .streak-banner').forEach(el => el.remove());
+  if (animate) { box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump'); }
+  if (animate && n === 3 && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const stage = document.querySelector('#vn .bout-stage');
+    if (!stage) return;
+    stage.querySelectorAll('.streak-banner').forEach(el => el.remove());
+    const banner = document.createElement('div');
+    banner.className = 'streak-banner'; banner.setAttribute('aria-hidden','true');
+    banner.innerHTML = '<b>HOT STREAK!</b>';
+    stage.append(banner);
+    setTimeout(() => banner.remove(), 1900);
+  }
+}
 function drawMatchMeter(id, value, max, label, guide) {
   const meter = $(id), row = meter.closest('label');
   meter.value = value;
@@ -9324,6 +9372,7 @@ function runPinVictory(it, pose) {
     if (!it.b.tag || it.b.tag.legal !== 'johnny') setLeft('win');
     updateBoutCamera();
     if (replay) {
+      if (!it.b.drill) finishStamp({won:true}, 'pin', outcome.textContent);
       playCues(['bell', it.b.drill ? 'clap' : 'cheer']);
       art.dataset.cheer = 'true';
       frame.dataset.pop = 'true';
@@ -9433,6 +9482,7 @@ function renderBout(it, animate = false) {
     else if (result.fumbled) outcome.textContent += ' · Finish broke down';
     else if (['safe','safe-singles','pair-simple'].includes(last.move)) outcome.textContent += ' · Quick finish';
   }
+  if (animate && result && !turn && !showVictoryCount && !b.drill) finishStamp(result, ending, outcome.textContent);
   const plainBeat = {0:'Opening: give fans someone to root for',1:'Your opponent takes control',5:'A brief chance to get back up',6:'Your opponent stops the first fightback',2:'The big fightback',4:'A pin that nearly reaches three',3:'How the match ends'};
   steps.replaceChildren(...phases.map((phase, i) => {
     const step = document.createElement('span');
@@ -9613,6 +9663,7 @@ function renderBout(it, animate = false) {
     }
   }
   if (animate && last && b.heat > last.heatBefore) art.dataset.cheer = 'true';
+  drawCrowdStreak(b, last, animate);
   if (animate && (playerHit || opponentHit)) {
     const hitCard = $(playerHit ? 'pcard' : 'rcard');
     hitCard.classList.remove('react');
@@ -9899,6 +9950,7 @@ function matchStars(b, result) {
   if (b.comebackStandout && !result.fumbled) v += 0.5;
   if (result.extraSpot === 'landed') v += 0.25; else if (result.extraSpot === 'missed') v -= 0.5;
   if (b.gaveNearFall) v += 0.25;
+  if ((b.bestStreak || 0) >= 4) v += 0.5; else if ((b.bestStreak || 0) >= 3) v += 0.25;   // the crowd streak
   if (result.fumbled) v -= 1;
   if (result.method) v -= 1; else if (result.changedFinish) v -= 0.5;
   return Math.min(5, Math.max(0.5, Math.floor(v * 2 + 1e-9) / 2));   // five stars needs everything to go right
@@ -10100,7 +10152,7 @@ function finishBout(it, result) {
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
     ...(expo ? {expoRingside:true} : b.carny === 'party' ? {partyRingside:true} : {}),
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
-      line:award ? award.name+' · '+finishLine : finishLine, ...(stars != null ? {stars, best:careerBest} : {})},
+      line:award ? award.name+' · '+finishLine : finishLine, ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {})},
     e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.storySpot === 'recoveryHeel') {
@@ -11014,6 +11066,8 @@ function validBout(it) {
     && (b.last?.overreach == null || typeof b.last.overreach.hit === 'boolean' && typeof b.last.overreach.partner === 'boolean'
       && Number.isInteger(b.last.overreach.short) && b.last.overreach.short > 0 && b.last.overreach.short <= 6
       && (b.last.overreach.site == null || ['back','shoulder'].includes(b.last.overreach.site)))
+    && (b.streak == null || Number.isInteger(b.streak) && b.streak >= 0 && b.streak <= 30)
+    && (b.bestStreak == null || Number.isInteger(b.bestStreak) && b.bestStreak >= (b.streak || 0) && b.bestStreak <= 30)
     && (b.takenBumps == null || Number.isInteger(b.takenBumps) && b.takenBumps >= 0 && b.takenBumps <= 200)
     && (b.bumpFatigue == null || b.bumpFatigue === true && !b.drill)
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')
@@ -11171,6 +11225,7 @@ function validState(x){
       && (i.matchCard == null || i.kind === 'match' && typeof i.matchCard.opp === 'string' && typeof i.matchCard.line === 'string'
         && typeof i.matchCard.tag === 'boolean' && (i.matchCard.masked == null || typeof i.matchCard.masked === 'boolean')
         && ['', 'win','changed'].includes(i.matchCard.tone)
+        && (i.matchCard.streak == null || Number.isInteger(i.matchCard.streak) && i.matchCard.streak >= 2 && i.matchCard.streak <= 30)
         && (i.matchCard.stars == null || Number.isFinite(i.matchCard.stars) && i.matchCard.stars >= 0.5 && i.matchCard.stars <= 5 && Number.isInteger(i.matchCard.stars * 2))
         && (i.matchCard.best == null || typeof i.matchCard.best === 'boolean'))
       && (i.impact == null || typeof i.impact === 'object' && !Array.isArray(i.impact)

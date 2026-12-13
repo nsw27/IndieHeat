@@ -1395,7 +1395,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
       .replace('the way you called it backstage', 'the way you called it at the apron');
   }
   b.echoMove = move;
-  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(risk ? {overreach:risk} : {}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
+  // Crowd streak: back-to-back exchanges that raise the crowd. It never changes the result, only the match rating.
+  const streakBefore = b.streak || 0;
+  b.streak = b.heat > heatBefore ? Math.min(30, (b.streak || 0) + 1) : 0;
+  b.bestStreak = Math.max(b.bestStreak || 0, b.streak);
+  b.last = { text, motion, result, heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(risk ? {overreach:risk} : {}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }

@@ -220,6 +220,12 @@ Keep the front-page art on the chosen press branch, the canteen art at the count
 - Choice buttons deal in one after another, and result chips land with a small bounce.
 - All of this is off under reduced motion and in `?fast` test runs. Keep new effects short (under about 1.5s) so they never hold up the next click.
 
+### Crowd streak and the bell
+- Each exchange that raises the crowd adds to a streak (`b.streak`, `b.bestStreak` in bout.js). It resets when the crowd doesn't go up. The streak never changes the booked result.
+- From two in a row a badge shows under the ring. Three in a row flashes HOT STREAK! and adds a quarter star to the match rating; four or more adds half a star. The recap card shows the best streak.
+- When a match ends, a big stamp (WINNER!, THREE!, TIME!, COUNT-OUT!) hits the ring for about two seconds. The outcome strip keeps the detail.
+- On phones the match text box shows what just happened first, with the prep note and booker's call under it, and the box scrolls instead of letting lines overlap.
+
 ### Match clarity (Windows playtest)
 
 Render the painted down pose while the count is running, including a kickout at two, rather than waiting for the recap. Use short contact shadows under the shoulders and hips on a flat fall, not a detached silhouette beneath the entire body. Size choice grid rows from their full title and note; the choice list alone may scroll. The comeback offers different consequences at a full crowd meter: conserve stamina with preparation, use a quick escape for momentum, risk physical wear for a fan moment that persists, or wait and risk losing the room. Ordinary bookings avoid the previous singles opponent and their artwork; planned rivalries, invitations, and rematches retain the named opponent. Tests cover the Kestrel match, no-plan finish, and after-debut family beat. The family member who watches the footage and dislikes it is the player’s grandfather; do not add the player’s parents.
