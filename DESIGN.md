@@ -52,8 +52,6 @@ Rules that follow from that:
 - **Do not set `object-position` or `transform: scale()` on a portrait to fix one image.** If one image frames badly, the art needs trimming, or the measured box is wrong. Re-run the tool.
 - Moments (`assets/moments/`) are shown whole in a moment panel (`object-fit: contain`), so nothing is cropped. Venue paintings (`assets/venues/`) are the full-bleed backgrounds; keep UI out of their subject.
 - Match portraits (the fighter strips, the call face) use the same measured framing, closer in (`--frame-zoom` about 2.1 to 2.3), so heads are never cut off.
-- Desk and booking screens give the player's card the full width of its column and at least 158px of height (`ui.css` sections 15 and 16). A card any shorter crops the head.
-- Speech on desk screens is never cut off mid-line: the box grows to fit its text and the column scrolls if it has to.
 - Player always on the left, facing right. Anyone they talk to on the right (cards flip with `.flip`).
 
 ## 4. Buttons and choices
@@ -75,3 +73,148 @@ Rules that follow from that:
 - Check a narration line, a two-person conversation, a choice screen, the booking board, a weeknight, a match and the chapter card.
 - Ask: can I see the painting? Are both faces clear and the same size? Is any box bigger than what's in it? Does anything overlap the art's subject? Is every moment shown whole in its own panel? Does every box look like part of the same comic?
 - On a phone (620px and under) the face sits beside the stats and the story column scrolls inside itself if it has to. Nothing may draw over the stats.
+
+### Story continuity checks
+
+- A practice match uses its training site, not the public-show crowd: Crimson Star and the trainees at the backyard apron, or Redgum's trainees and shed-specific interruptions. The ring setup, announcer copy, reactions and payoff should agree.
+- Follow the player's actual route, not a default playthrough. Check whether they paid for coaching, wrestled a show, went to the expo, worked with Robby in singles, helped Connor take the title, or already ran the charity card. Press photos and kitchen duty do not mean the player wrestled that night.
+- Use explicit scene context when a beat moves from the ring or venue to a car park, garage or day job. On resume, the result should render at the same location.
+- Keep authored scene and step order stable for old saves. When you change a callback, check both the route that earned it and the routes that skipped it. `tools/check_story_continuity.cjs` exercises these cases through the game screens.
+
+### Calling the match and getting back on the card
+
+- A full heel character calls all six beats from their first booking. Booing the heel is not the same as backing the babyface. One optional listen at the comeback can build or lose the crowd; it never advances that beat without the heel calling the actual comeback. The booked pin still belongs to the babyface. A quick under-the-hood fill-in is a separate booking.
+- The more experienced babyface leads a rookie through the same match beats. Planning before doors and giving one clear call in the ring are different from doing the entire match for them. A rookie losing their place holds the current beat until the player resets or works around it.
+- A missed required booking should leave a real mark without deleting a career milestone. At Kestrel, the advertised trial is gone. A paid tune-up and recommendation, or a no-cash afternoon on standby crew, can get the player to a later trial and the full match tape.
+- Body condition measures readiness; it does not measure attractiveness or worth. A trainer can sell a useful session with a clear goal. A veteran can also sell reassurance or hint at bookings he cannot actually give. The player should be able to ask for specific feedback without buying the pitch.
+
+### Story Mode decision readability
+
+The week screen names the next accepted booking, shows cash due before travel
+(and any shortfall), and recalls prep already banked. Standby is not a match
+promise. Separate the immediate effect from the possible match-day payoff:
+preview actual costs and capped stat gains, distinguish the weights room from
+ring rehearsal, and warn when overtime uses next week's activity rather than
+the booked weekend. Preview and resolution should share their inputs. Keep big
+story choices' notes factual and spoiler-free: show what the player gives up,
+not the surprise in the resulting scene. Use Pause / Save as a reference for
+career stats, temporary match stats and the wrestling beats; Body measures
+physical condition, never attractiveness or the wrestler's perceived worth.
+
+Story practice teaches at the point of play: highlight the current planned beat,
+put the practical hint alongside the coach, and show actual changes before
+letting the player move to the next exchange. The numbered strip follows the
+bout's authored phase order, including a featured near fall only when present.
+Keep the heel's general crowd heat separate from support for the babyface.
+A held exchange is not a new beat; preserve that distinction through a reload.
+
+The Story booking board separates cash on hand, planned spending and quoted
+pay. Quotes never count as cash. Include known show-day incidentals in the
+estimate, but keep them separate from the fares that gate a booking. For a
+same-weekend swap, subtract the other retained fares only. Don't remove the
+old booking or cancel its advance until the replacement has been accepted.
+
+Career setbacks are not random game overs. One deliberate attempt to steal an
+agreed finish at a monthly booking earns a warning from that booker. Repeating
+it at the same promotion puts its dates on hold through the following month;
+other bookers remain available. Don't count a medical withdrawal, an agreed
+angle, a fumbled finish or ordinary losses as misconduct. Severe persistent
+injuries prevent the next optional match before travel. Sitting out two
+weekends is a recovery route, not a forced ending. Choosing to retire from
+that screen requires a second explicit confirmation. Keep these Story-only.
+
+Story's weekly shift leaves $32–$48 after immediate costs, and overtime adds
+$16–$24 while committing the following weeknights. Month-end bills are still
+charged separately; don't describe them as already deducted from these wages.
+
+Ternhaven's road break is an authored Story sequence before the next long
+drive, not a random illness roll or a Body check that can avoid the news.
+Give the home scene time before the player decides how publicly to stay
+involved. Remote promos and a seated angle have distinct benefits. Trying to
+do the full standing take leaves the talking slot available but delays the
+in-ring return. The short heel return must not offer risky finish overrides
+or a match pay envelope; it gets heat from the crowd work and ends with the
+agreed small cover. Existing scene and step indices are unchanged.
+
+Redgum's pre-bell scene separates appearance pressure from actual conditioning
+and separates ring craft from who controls the card. The player can earn an
+opponent's trust without displacing a booker's regulars. The scene portrays
+meal restriction as a source of distress and a cancelled match, not an
+appearance system: no size targets, instructions or competitive rewards.
+Merch and fan recognition already earned remain after the match comes off.
+
+### Story Mode: Redgum local press
+
+At the poster choice, the player can pitch a human-interest story to the local paper (+3 Crowd Appeal). It earns a front page and brings readers through the door, not a match booking. The kitchen assignment, merch and conditional short-slot paths remain intact. The branch pays off at the counter and later on the road: Redgum’s attempt to repeat it goes nowhere, while another booker asks the player for tape. Existing scene indices are unchanged; the two conditional queues are saved and play once.
+
+### Story Mode: getting yourself over after Redgum
+
+Later, after the interstate run and the first Ternhaven card, buy a $120 fictional veteran video, take a free podcast, do both, or save the travel money. The veteran stumbles through the saved billed name. The video travels farther (+2 Crowd Appeal); the podcast earns smaller recognition (+1 Crowd Appeal and +1 Rep) and links match footage. Neither buys a booking. Chosen publicity comes back at the Ternhaven merch table. Saves preserve the choice, receipt, and follow-up without changing authored scene indices.
+
+After the press-route kitchen night, the player can post a chef-hat edit of the original poster with a sincere apology, or apologise without the edit. The fan replies to both; the comic edit earns +1 Crowd Appeal and recirculates under the club’s recap. No extra match or charge. Final poster artwork is deliberately deferred.
+
+### Story Mode: career callbacks
+
+The interstate entrance debacle pays off with the coast hall’s soundcheck. A player who runs their own show uses a corrected running order at the door; the press family, chef-poster gag, and headband fans can return without claiming the promoter is booked to wrestle. Players who do not promote can get a smaller callback outside the chemist. A cancelled card skips the doors scene entirely. These are save-safe one-shot queues on existing story steps; booking outcomes, costs and chapter coordinates are unchanged.
+
+### Story Mode: wrong entrance music
+
+Before the Ternhaven match against the visiting team, someone intentionally plays a pop cue to rib the pair. Dance with Robby for +1 Crowd Appeal and +2 opening Heat in that same tag match, or restart the entrance without a penalty. The dance changes the first exchange’s crowd cue but not the agreed finish. Audio is a short original synth motif with text description, and follows the existing mute setting.
+
+Story tag matches show a four-beat guide, legal wrestler, Robby’s stamina, Teamwork, and the referee’s sightline. Action previews reflect the current sightline and Teamwork; actual Robby stamina/Teamwork changes appear after each exchange. The entrance dance unlocks one opening only: send Robby in on the beat for +1 Heat, +1 Teamwork and a visible corner, without changing the finish.
+
+An unsafe Story tag finish now has visible recovery paths: reset the call from a familiar hold when only Teamwork is missing, or make a legal tag to the fresh partner if the ref can see it. Reset costs one exchange and one Heat; a team still in sync can also call a simple cover to keep the booked result for less Rep. Circuit rules are unchanged.
+
+Story Mode weeknights offer free tape study before an eligible booking. It is not training and does not repair a conditioning slump. The equipped read changes the first regular singles cutoff by opponent type, does not pre-empt a liberty or other authored incident, and closes with the worked booking. An exhausted singles wrestler can call a simpler cover at centre when their opponent still trusts the call. The booked result stays intact for less Rep/Heat; this does not override named story finishes, politics or time limits.
+
+Story Mode’s first open late-month week after the early chapters can offer a no-travel rookie corner scene. Keep to Nate’s requested one cue (+2 Rep and a trainer recommendation on your next eligible singles date), rally the front row (+2 Crowd Appeal), or give the wrestlers time to find the hold (+1 Rep). You do not wrestle or earn a purse; the opportunity does not repeat or appear when bills force a work shift.
+
+Story dialogue is player-paced: tapping text reveals it; Continue (or the advance key after reveal) moves one beat. Chapter cards are saved before the player enters them. Important lines use distinct beats instead of putting the setup, decision and consequence into one panel. Reduced-motion mode reveals full text immediately; no timers progress the story.
+
+Career recap is available in Story Mode’s pause menu and from the title on an existing save. It derives a current goal, reached milestones and the five latest logged actions from the same save; it adds no save fields, does not advance a chapter, and can be opened from the title without loading the career into play. Stats and the full notebook remain in their own view.
+
+The People page in the career recap identifies Story Mode characters as spoken introductions or named matches are shown. Known older saves backfill confirmed introductions and route evidence; the roster and relationship notes do not reveal unplayed scenes. Portraits use the same character mapping as dialogue and matches; people without artwork use initials. The title-screen recap can show People without starting the career.
+
+Story Mode’s Promotions guide is in the title/pause recap and linked on the booking board. It reads live offer cost, extras, quotes, calendar status and outstanding pay from the booking data. Named bookers and crowd advice only appear for introduced rooms; anonymous offers retain their mystery. New completed bouts record the latest outcome and count per promotion without inventing totals for older saves.
+
+The active promotion logo opens the matching guide entry, and booking tile logos open their own offer without toggling the reservation. Named speaking portraits open the People card directly; opening and dismissing either overlay leaves the story and calendar where they were.
+
+Rushing an otherwise clean singles comeback into a quiet room can generate one actionable backstage note. The paid training follow-up distinguishes chaotic volume from a focused no-fall rehearsal: only the latter banks a one-time cue for an eligible comeback when the crowd is building. Extra drilling costs Body and does not count as match preparation or reward pushing through dizziness.
+
+Some Story Mode showboats bring a selfish agenda to a normal singles booking instead of a special incident. Agree to his full reel (extra wear, heat that does not all become your following), bargain for a comeback, or preserve the match and lose some Trust. Each promotion can serve this beat once. The agenda never changes the booked result on its own, and it does not override authored or Circuit matches.
+
+Backstage favours now return in other chapters. Taking Rocco’s spare tape is optional; at Ternhaven he can try to trade it for a recommendation above local trainees. Shane’s offer to promote your card, if you backed him on his purse and later covered his petrol, comes with a demand for a guaranteed slot and extra pay. Taking it changes the real confirmed roster and adds $20 to both show budgets, not an immediate charge on an unrun card.
+
+## Viewport and continuity regression checks
+
+- Treat fullscreen as a native window mode, not maximized. Remember an explicit opt-out; never persist a failed OS transition as the player's preference.
+- The title, chapter and career shells must not scroll. Keep Continue and monthly booking confirmation in their own action areas. Scroll long dialogue/receipts inside the reading panel, and scroll a long list of offers or moves inside that list only. Recheck at minimum desktop dimensions, 125% DPI-equivalent viewports and portrait/landscape phones.
+- Location, lighting and art come from the scene or an explicit moment plate, not from a stat. Route after-bell recap/pay backstage, any remaining ring action to ringside, and keep gym mirror art in the gym. Check save/resume on transitional screens.
+- For match choices, preview a known cost, requirement or trade-off on the card. Keep uncertain outcomes and career consequences for the result. Hover/focus must change both ink and fill, with a steady high-contrast state for reduced motion.
+- Run `tools/check_viewport.cjs`, `tools/check_scene_continuity.cjs`, `tools/check_match_choice_intent.cjs`, `tools/check_ring_framing.cjs` and `tools/check_desktop_window.cjs` before packaging. Browser entry checks do not replace a fullscreen smoke test on real Windows.
+
+### Match and Redgum artwork
+
+Use the grounded loss pose during a pin or kickout, and reserve the raised-arms victory pose for the completed count: use practice clothes for a drill, normal ring gear for a routine win or loss, and the hurt loss only when the bout records a specific impact and high wear. Merc has separate camo victory and defeat cut-outs for the hooded bouts. Never use Bushido art under the hood, or show a pin result for a draw, walk-out or rumble. Referee illustrations stay behind the fighters and use separate practice, hall and club art. Their use is visual only; the match caller and counting rules have not changed.
+
+Keep the front-page art on the chosen press branch, the canteen art at the counter, the pre-debut nerves before the entrance, and the blue-headband high-fives at the guardrail after the Redgum match. Reuse the contained scene panel instead of forcing an image into an adjacent moment. Run `node tools/check_new_art.cjs` against source and standalone HTML to cover these selections.
+
+### Match clarity (Windows playtest)
+
+Render the painted down pose while the count is running, including a kickout at two, rather than waiting for the recap. Use short contact shadows under the shoulders and hips on a flat fall, not a detached silhouette beneath the entire body. Size choice grid rows from their full title and note; the choice list alone may scroll. The comeback offers different consequences at a full crowd meter: conserve stamina with preparation, use a quick escape for momentum, risk physical wear for a fan moment that persists, or wait and risk losing the room. Ordinary bookings avoid the previous singles opponent and their artwork; planned rivalries, invitations, and rematches retain the named opponent. Tests cover the Kestrel match, no-plan finish, and after-debut family beat. The family member who watches the footage and dislikes it is the player’s grandfather; do not add the player’s parents.
+
+### The convention and physical condition
+
+The Expo costs $50 upfront and pay there is not guaranteed. A player short on cash may take only the overtime needed: $32 net and 3 Body per shift, plus one less starting Stamina at the Expo. Keep the direct booking and the option to decline. The two booking routes unlock the same match and later fan callbacks. Costs are applied once at the result, including if the player saves in the middle of the work/travel scenes. Body is the existing saved physical condition stat, not a new meter. In Story Mode its base match stamina is 2 below 10, 3 below 25, 4 below 45, 5 below 75, and 6 from 75, before event and weekly preparation. Light conditioning can start rebuilding Body without active injuries, ring practice improves match preparation, and rest is still needed when worn out or hurt. Circuit pacing is unchanged.
+
+### Expo entrance and reception
+
+Use the supplied convention-ring illustration as a contained panel on the public floor. Both funding routes meet in the same playable entrance: wait between stalls, rehearse the actual agreed pin, hear the music, then step into the ring. Keep these as separate, saveable beats without adding new authored step indexes. The after-bell recap stays at the guardrail before the crew table. The kids still want to talk on a quieter match; holding the room through a clean finish earns the bigger photo/chant payoff and one extra Crowd Appeal. Generic backstage curtain beats do not belong on this Expo path.
+
+### Booking board and early-career pacing
+
+A story result ends before the calendar opens. Clear its dialogue and typewriter indicators while keeping the budget and the booking confirmation visible; only the offer list and details can scroll. Use the smaller card summaries by default, with full offer copy available on request. Use larger type for short results without forcing a short line to fill a full-page panel.
+
+Story Mode starts with a sparse ordinary WAL calendar, with a possible Kestrel follow-up only after match footage. The convention remains its authored date. No birthday party, rumble, street fair or masked second match in this early stretch. Later, assign the rumble to the unfamiliar promotion looking for bodies and the birthday party to Wide Bay; leave an ordinary month between generated special bookings. Don’t show a masked career note until the player actually names and takes the hood. Preserve existing booked dates.
+
+The day job is client meetings, proposals, travel and desk work. The $56–$80 weekly and $28–$40 overtime take-home amounts are after work expenses, not gross salary. Office and driving fatigue cost Body even though the work isn’t manual. The Expo uses a fixed $32 for each extra session needed to cover parking.

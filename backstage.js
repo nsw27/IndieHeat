@@ -33,9 +33,9 @@ const BACKSTAGE_ARCS = {
       title:'That clip is everywhere',
       prompt:'The page cut your line over footage of another wrestler missing a catch. It looks like you’re calling him unsafe. They want you to wait until after the next advert runs.',
       options:[
-        { label:'Insist they pull the clip tonight', text:'The clip comes down. The wrestler messages “cheers”. The promoter takes your name out of the next feature.', e:{rp:1}, rel:-1 },
-        { label:'Put your own correction up', text:'You post what the line was actually about. The wrestler shares it. The booker asks why they had to find out in the comments.', e:{rp:1}, rel:-3, reply:'clip-hold' },
-        { label:'Leave the clip up and keep the feature', text:'The clip keeps getting shared. At the next show, two wrestlers check where your phone is before they’ll talk about the match.', e:{rp:-3,ca:3} }
+        { label:'Insist they pull the clip tonight', preview:'Get the bad clip taken down · Lose the feature', text:'The clip comes down. The wrestler messages “cheers”. The promoter takes your name out of the next feature.', e:{rp:1}, rel:-1 },
+        { label:'Put your own correction up', preview:'Reach people who saw the clip · Risk your next booking', text:'You post what the line was actually about. The wrestler shares it. The booker asks why they had to find out in the comments.', e:{rp:1,ca:2}, rel:-3, reply:'clip-hold' },
+        { label:'Leave the clip up and keep the feature', preview:'Keep the attention · Damage your standing in the locker room', text:'The clip keeps getting shared. At the next show, two wrestlers check where your phone is before they’ll talk about the match.', e:{rp:-3,ca:3} }
       ]
     }
   },
@@ -60,7 +60,7 @@ const BACKSTAGE_ARCS = {
   rookie: {
     offer: {
       title:'Someone’s first proper match',
-      prompt:'The booker wants you to work with Nate Vale next time. He can do the holds in training. He’s never heard a room go dead while he’s trying to remember his next spot.',
+      prompt:'The booker wants you to work with Nate Vale next time. He can do the holds in training. He knows the moves. He’s never had to remember which one comes next with twenty people staring and nobody clapping.',
       options:[
         { label:'Tell Nate you’ll work with him', text:'Nate asks who calls the match. You say you’ll work that out before doors.', e:{}, follow:true },
         { label:'Ask the booker to find someone else', text:'Nate puts his gear back in the bag. The booker says he’ll ring around.', e:{} }
@@ -68,9 +68,9 @@ const BACKSTAGE_ARCS = {
     },
     callback: {
       title:'Nate wants a run-through',
-      prompt:'Nate’s asked for your night off to practise the near fall. The booker’s happy to put him over as long as there’s something in the match for the kids to believe.',
+      prompt:'Nate wants to rehearse the bit where it looks like he’s lost, then he gets a shoulder up just in time. It’s your night off. The booker’s happy for him to win if the kids get a real fright before he does.',
       options:[
-        { label:'Give up the night off and rehearse it', text:'You work the near fall until Nate stops looking for the ref before the kick-out. He’ll know your signal on the night.', e:{bod:-3}, reply:'rookie-rehearsed' },
+        { label:'Give up the night off and rehearse it', text:'You rehearse the almost-pin until Nate waits for your cue instead of staring at the ref. On his last try you almost believe he’s out of it, and you’re the one holding him down.', e:{bod:-3}, reply:'rookie-rehearsed' },
         { label:'Have him meet you before doors', text:'Nate has the finish in a text. The two of you will have to call the rest with people watching.', e:{}, reply:'rookie-live' }
       ]
     }
@@ -107,8 +107,8 @@ const BACKSTAGE_ARCS = {
       title:'The door count is short',
       prompt:'You sold a few to people from work. The promoter texts that the poster is already printed. They want twenty dollars for the unsold tickets or an answer right now.',
       options:[
-        { label:'Pay the twenty and keep the booking', text:'Your name stays up. You’ve paid to sell their tickets and you’ll pay again to get to the show. They still expect you on the ring crew.', e:{mon:-20}, rel:1, reply:'ticket-return' },
-        { label:'Return the tickets and challenge the demand', text:'You show them the original message. They take the tickets and call someone else for the spot.', e:{rp:-1}, rel:-3, reply:'ticket-hold' }
+        { label:'Pay the twenty and keep the booking', preview:'Keep the offer · Travel and ring crew still on you', text:'Your name stays up. You’ve paid to sell their tickets and you’ll pay again to get to the show. They still expect you on the ring crew.', e:{mon:-20}, rel:1, reply:'ticket-return' },
+        { label:'Return the tickets and challenge the demand', preview:'Keep the $20 · Risk losing the offer', text:'You show them the original message. They take the tickets and call someone else for the spot.', e:{rp:-1}, rel:-3, reply:'ticket-hold' }
       ]
     }
   }
