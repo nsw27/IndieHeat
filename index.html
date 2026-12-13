@@ -7168,7 +7168,7 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
   const load = next === w ? routineLoad(s.recentWeeks,timeline,w) : null;
   const d = {
     work:load?.spent === 'shifts' ? 'Stacked work costs 1 starting Stamina this weekend.' : 'Cash for wrestling after work costs. Monthly bills are separate.',
-    gym:'Two coached nights. You pay for mat time, not a match. The coach may see a drill.',
+    gym:'Choose coached drills, your own practice, or watch without taking falls. No match is promised.',
     weights:'Build Body faster than rest without taking falls. Costs cash; stacked gym weeks tire your legs.',
     mobility:'Maintain conditioning without paying for the gym.',
     light:'Run through the calls without taking falls. Helps your timing, not your Rep.',
@@ -7192,6 +7192,7 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
     return {d,hits:[...(max ? [min === max ? body(min) : '+'+min+'–'+max+' Body'] : []),
       ...(next >= 0 && !carried.rested ? ['+1 Starting Stamina'] : []), ...(!max && (next < 0 || carried.rested) ? ['Recovery week'] : []), ...(bumpFatigue() ? ['Ease bump strain'] : []),...relief]};
   }
+  if (k === 'gym') return {d,hits:['−$'+RING_SESSION_FEE+' Cash','+1–4 Skill','Wear depends on the drill']};
   if (k === 'light') return {d,hits:[...choiceStatLabels(a.e),next >= 0 && !carried.timing ? '+1 Starting Trust' : 'Keep ring timing']};
   if (k === 'tape') {
     const scout = canPlanTape(nextOffer) && !carried.scout;
@@ -7201,8 +7202,6 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
   if (!a.e) return null;
   const hits = choiceStatLabels(a.e).filter(label => !label.endsWith(' unchanged'));
   if (k === 'weights' || k === 'mobility') hits.push('Maintain conditioning',...relief);
-  if (k === 'gym' && a.bumps) hits.push(bumpLabel(a.bumps));
-  if (k === 'gym' && next >= 0 && !carried.drilled) hits.push('Practised escape');
   if ((k === 'promo' || k === 'media') && next >= 0 && !carried.promo) hits.push('+1 Opening Crowd');
   return {d,hits};
 }
@@ -7988,6 +7987,14 @@ function renderComebackPractice(it) {
   typeText(dl,'You paid to be here. The thing you came in to practise still hasn’t come up. How do you spend the time you have left?');
 }
 
+function addUntimedButton(container, onClick) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'choice-btn untimed-choice';
+  button.textContent = 'Continue without timing';
+  button.onclick = onClick;
+  container.append(button);
+  return button;
+}
 const TIMING_BURST = { perfect:['PERFECT!','DEAD ON!'], hit:['NICE!','ON THE BEAT!','CLEAN!'], early:['EARLY!','TOO SOON!'], late:['LATE!','A BEAT LATE!'] };
 function runTimingBeat(box, prompt, onDone, opts = {}) {
   box.replaceChildren();
@@ -8004,6 +8011,11 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   btn.type = 'button';
   btn.className = 'choice-btn timing-hit';
   btn.textContent = opts.button || 'Hit it';
+  const settle = (hit,quality) => {
+    btn.disabled = true;
+    skip.disabled = true;
+    setTimeout(() => { if (beat.isConnected && box.contains(beat)) onDone(hit,quality); }, FAST ? 60 : 640);
+  };
   btn.onclick = () => {
     if (btn.disabled) return;
     const track = beat.querySelector('.timing-track');
@@ -8018,12 +8030,18 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     const words = TIMING_BURST[quality], burst = beat.querySelector('.timing-burst');
     burst.textContent = words[Math.floor(Math.random() * words.length)];
     burst.style.left = Math.min(82, Math.max(18, pct * 100)) + '%';
-    btn.disabled = true;
     btn.textContent = hit ? (quality === 'perfect' ? 'Perfect' : 'Timed') : quality === 'early' ? 'Early' : 'Late';
     playCues(hit ? (quality === 'perfect' ? ['clap', 'clap'] : ['clap']) : ['blockedMove']);
-    setTimeout(() => onDone(hit, quality), FAST ? 60 : 640);
+    settle(hit,quality);
   };
   beat.append(btn);
+  const skip = addUntimedButton(beat, () => {
+    if (btn.disabled) return;
+    marker.style.animation = 'none';
+    marker.hidden = true;
+    btn.textContent = 'Untimed';
+    settle(null,'untimed');
+  });
   box.append(beat);
   beat.scrollIntoView({ block:'nearest' });
   btn.focus({ preventScroll:true });
@@ -8058,7 +8076,7 @@ function runRopeBreak(box, onDone, opts = {}) {
     cancelAnimationFrame(raf);
     wrap.dataset.result = reached ? 'hit' : 'miss'; wrap.dataset.quality = reached ? 'hit' : 'late';
     wrap.querySelector('.rope-burst').textContent = reached ? 'ROPE BREAK!' : 'WHAM!';
-    btn.disabled = true; btn.textContent = reached ? 'Made it' : 'Too slow';
+    btn.disabled = true; skip.disabled = true; btn.textContent = reached ? 'Made it' : 'Too slow';
     pop(reached ? 'BREAK!' : 'WHAM!', reached ? 'rope' : 'shot');
     playCues(reached ? ['ropes', 'clap'] : ['strike', 'blockedMove']);
     setTimeout(() => { if (box.contains(wrap)) onDone(reached); }, FAST ? 60 : 760);
@@ -8080,6 +8098,12 @@ function runRopeBreak(box, onDone, opts = {}) {
     if (taps % 2 === 1) playCues(['mat']);
     if (taps >= need) finish(true);
   };
+  const skip = addUntimedButton(wrap, () => {
+    if (done) return;
+    done = true; cancelAnimationFrame(raf);
+    if (box.contains(wrap)) onDone(null);
+  });
+  wrap.querySelector('p').textContent = 'Reach the rope before the next shot. Make it to keep the crowd with you; miss and you take another hit.';
   btn.focus({ preventScroll:true });
 }
 
@@ -8114,14 +8138,32 @@ function runComebackClap(box, onDone, opts = {}) {
     wrap.dataset.quality = quality; wrap.dataset.result = quality === 'perfect' || quality === 'hit' ? 'hit' : 'miss';
     const burst = wrap.querySelector('.clap-burst');
     burst.textContent = { perfect:'ON THE CLAP!', hit:'WITH THEM!', early:'TOO SOON!', late:'MISSED IT!' }[quality];
-    btn.disabled = true;
+    btn.disabled = true; skip.disabled = true;
     btn.textContent = { perfect:'Perfect', hit:'With the crowd', early:'Early', late:'Late' }[quality];
     if (wrap.dataset.result === 'hit') { pop(quality === 'perfect' ? 'FIRED UP!' : 'HERE WE GO!', 'go'); playCues(['clap','clap','cheer']); }
     else playCues(['blockedMove']);
     setTimeout(() => { if (box.contains(wrap)) onDone(quality); }, FAST ? 60 : 760);
   };
+  const skip = addUntimedButton(wrap, () => {
+    if (done) return;
+    done = true; timers.forEach(clearTimeout);
+    if (box.contains(wrap)) onDone('untimed');
+  });
+  let started = false;
+  btn.textContent = 'Ready';
   btn.onclick = () => {
     if (done) return;
+    if (!started) {
+      started = true;
+      btn.textContent = 'Fire up';
+      timers.push(setTimeout(() => {
+        if (done || !wrap.isConnected) return;
+        t0 = performance.now();
+        for (let i = 0; i <= lead; i++) timers.push(setTimeout(() => beat(i), i * gap));
+        timers.push(setTimeout(() => { if (wrap.isConnected) finish('late'); }, lead * gap + gap * .9));
+      }, 400));
+      return;
+    }
     if (!t0) { finish('early'); return; }
     const dt = performance.now() - goAt();
     finish(Math.abs(dt) <= gap * .18 ? 'perfect' : Math.abs(dt) <= gap * .38 ? 'hit' : dt < 0 ? 'early' : 'late');
@@ -8133,11 +8175,7 @@ function runComebackClap(box, onDone, opts = {}) {
     if (i < lead) { playCues(['clap']); pop('CLAP!', 'clap'); stage?.classList.remove('clap-pulse'); void stage?.offsetWidth; stage?.classList.add('clap-pulse'); }
     else wrap.classList.add('go-now');
   };
-  timers.push(setTimeout(() => {
-    t0 = performance.now();
-    for (let i = 0; i <= lead; i++) timers.push(setTimeout(() => beat(i), i * gap));
-    timers.push(setTimeout(() => finish('late'), lead * gap + gap * .9));
-  }, 500));
+
   btn.focus({ preventScroll:true });
 }
 
@@ -8208,7 +8246,7 @@ function runPromoTakes(box, it, k, onDone) {
         step.replaceChildren(lineBox);
         const speed = [1.4, 1.22, 1.06][i] || 1.2, width = [.2, .17, .14][i] || .16;
         runTimingBeat(lineBox, 'Deliver it. Hit the gold.', hit => {
-          const r = { fit, hit: hit ? 1 : 0 };
+          const r = { fit, hit: hit === null ? null : hit ? 1 : 0 };
           results.push(r);
           fill();
           const key = fit && hit ? 'both' : fit ? 'line' : hit ? 'beat' : 'none';
@@ -8225,7 +8263,7 @@ function runPromoTakes(box, it, k, onDone) {
             view.setState(key); view.chat(key); view.floats(key); view.bump({ both:6, line:2, beat:1, none:-2 }[key] + Math.floor(Math.random() * 3));
           }
           bubble.dataset.state = key;
-          const note = document.createElement('p'); note.className = 'promo-note'; note.textContent = PROMO_REACT[key].note;
+          const note = document.createElement('p'); note.className = 'promo-note'; note.textContent = hit === null ? (fit ? 'That line fits the story you’re telling.' : 'The line doesn’t quite fit the promo.') : PROMO_REACT[key].note;
           step.replaceChildren(note);
           playCues(key === 'both' ? ['cheer'] : key === 'none' ? ['ca-'] : ['clap']);
           setTimeout(() => {
@@ -8249,8 +8287,8 @@ function runPromoTakes(box, it, k, onDone) {
     const g = document.createElement('b'); g.textContent = grade;
     const sub = document.createElement('span');
     const fits = results.filter(r => r.fit).length, hits = results.filter(r => r.hit).length;
-    sub.textContent = total === 1 ? (fits ? 'The line landed' : 'Wrong line') + ' · ' + (hits ? 'on the beat' : 'off the beat')
-      : fits + ' of ' + total + ' lines landed · ' + hits + ' of ' + total + ' on the beat';
+    const timed = results.filter(r => r.hit !== null).length;
+    sub.textContent = fits + ' of ' + total + ' lines landed' + (timed ? ' · ' + hits + ' of ' + timed + ' on the beat' : ' · Untimed delivery');
     card.append(g, sub);
     step.append(card);
     const go = document.createElement('button'); go.type = 'button'; go.className = 'choice-btn'; go.textContent = 'Post the video';
@@ -8400,34 +8438,47 @@ function renderGymCall(it) {
   $('speaker').textContent = 'Wrestling training'; $('speaker').className = 'speaker';
   const dl = $('dialogue'), box = $('choices');
   dl.className = 'dialogue'; box.replaceChildren();
-  for (const [k, label] of [
-    ['regulars', 'Ask a regular to work with you.'],
-    ['own', 'Do your own drill and leave.'],
-    ['watch', 'Sit one out and watch how they call it.']
-  ]) {
-    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'choice-btn'; btn.textContent = label;
+  const fee = RING_SESSION_FEE;
+  const plans = [
+    ['regulars','Ask a regular to work with you.','He saw it',
+      'A regular runs the cutoff with you and puts in a word afterwards. You paid to learn the sequence, not to get on the card.',
+      {mon:-fee,sk:4,rp:2,bod:-2},18],
+    ['own','Do your own drill and leave.','Nobody saw it',
+      'You run the escape with another trainee. The coach is with the regulars, so nobody is there to put in a word for you.',
+      {mon:-fee,sk:2,bod:-1},8],
+    ['watch','Sit one out and watch how they call it.','You watched',
+      'You listen for the cue before they change holds. You learn the timing without taking a single fall.',
+      {mon:-fee,sk:1},0]
+  ];
+  for (const [k,label,head,txt,e,bumps] of plans) {
+    const btn = document.createElement('button'); btn.type='button'; btn.className='choice-btn'; btn.textContent=label;
+    btn.dataset.training=k;
+    appendChoiceImpacts(btn,[...choiceStatLabels(e).filter(read=>!read.endsWith(' unchanged')),
+      ...(bumps ? [bumpLabel(bumps),'Optional timing: save 1 Body'] : ['No falls','Timing prep'])]);
     btn.onclick = () => {
       if (busy || !btn.isConnected || s.q?.[s.qi] !== it) return;
       if (typing) { finishTyping(); return; }
       busy = true;
-      s.log.push({ stage:curStage(), loc:it.ctx.loc, t:label });
-      runTimingBeat(box, 'Take the bump. Hit the gold.', hit => {
-      const site = it.site || 'elbow';
-      const lines = k === 'regulars' ? [
-        R({ speaker:'Wrestling Training', head:'He saw it', txt:'A regular works the cutoff with you. The first time you’re early. The second time you hear him and give him the rope. He puts in a word. That’s not a match offer.' + familyNight('gym'), e:{ rp:2, bod:-3 }, bumps:1, impact:{ [site]:1 }, w:it.w, ctx:it.ctx, mood:'d' })
-      ] : k === 'own' ? [
-        R({ speaker:'Wrestling Training', head:'Nobody saw it', txt:'You pay for the week and run your own escape drill with another trainee. The coach is busy with the regulars. You’re not on a card just because you paid.' + familyNight('gym'), e:{ rp:1, bod:-2 }, impact:{ [site]:2 }, w:it.w, ctx:it.ctx, mood:'n' })
-      ] : [
-        R({ speaker:'Wrestling Training', head:'You watched', txt:'You sit the falls out and watch how the regulars call the change. You leave with the timing and without the bruise.' + familyNight('gym'), e:{ rp:0 }, w:it.w, ctx:it.ctx, mood:'n' })
-      ];
-      if (lines[0].txt) lines[0].txt += hit ? ' You took the bump on the beat. It looked like nothing.' : ' You took it a beat early. Your shoulder will remember.';
-      s.q.splice(s.qi, 1, ...lines); busy = false; renderQ();
-      });
+      const settle = hit => {
+        if (s.q?.[s.qi] !== it) return;
+        const effects={...e}, site=it.site || 'elbow';
+        if (hit && effects.bod<0) effects.bod++;
+        if (k==='watch') s.mo.cal[it.w].ringLight=true;
+        s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
+        const result=hit ? ' You time the landing and take less wear.' :
+          hit===false ? ' You come down out of time and feel the full session.' : '';
+        s.q.splice(s.qi,1,R({speaker:'Wrestling Training',head,txt:txt+result+familyNight('gym'),
+          e:effects,bumps,impact:bumps && !hit ? {[site]:1} : undefined,w:it.w,ctx:it.ctx,mood:bumps?'d':'n'}));
+        busy=false; renderQ();
+      };
+      if (!bumps) settle(null);
+      else runTimingBeat(box,'Take the bump on the gold to save 1 Body.',settle);
     };
     box.append(btn);
   }
-  typeText(dl, 'You paid to be here. The regulars are already paired. How do you spend the session?');
+  typeText(dl,'The session costs $'+fee+'. The regulars are already paired. How do you spend it?');
 }
+
 function renderCornerNight(it) {
   hideRight(); setLeft('d'); setAccent(CAST.you.rim); showStoryBeat(null,false);
   const dl=$('dialogue'), box=$('choices');
@@ -10553,11 +10604,18 @@ function renderBout(it, animate = false) {
       key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
       (b.phase === 3 || key === 'refuse-finish' ? finishChoiceNote(it, key) : '')) || matchChoiceHint(b, key);
     const {risk,impacts}=s.circuit ? {risk:staminaOverreach(b,key),impacts:[]} : matchChoiceReadout(b,key);
-    if (cost || risk || impacts.length) {
+    const timing = matchTimingKind(b,key);
+    if (cost || risk || impacts.length || timing) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
       if (cost) appendImpactText(note, cost);
+      if (timing) {
+        const extra = document.createElement('span');
+        extra.className = 'match-timing-hint';
+        extra.textContent = timing === 'rope' ? 'Optional rope challenge · Keep Crowd or risk a hit' : 'Optional timing · Up to +1 Crowd';
+        note.append(extra);
+      }
       if (impacts.length) {
         const strip=document.createElement('span');strip.className='bout-impact-readout';
         for (const {name,value} of impacts) {
@@ -10582,12 +10640,11 @@ function renderBout(it, animate = false) {
     button.onclick = () => {
       if (!button.isConnected || s.q?.[s.qi] !== it) return;
       if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); return; }
-      const timed = ['give-two','take-two','slam','booked'].includes(key);
-      const clap = b.phase === 2 && ['flash','breath'].includes(key) && !b.drill && !b.tag && !b.heelLed && !b.mask;
-      const rope = b.phase === 1 && key === 'ropes' && !b.drill && !b.tag && !b.heelLed && !b.mask;
-      const go = after => {
-      if (!wrestleBeat(b,key)) return;
-      after?.();
+      const timed = matchTimingKind(b,key) === 'timing';
+      const clap = matchTimingKind(b,key) === 'clap';
+      const rope = matchTimingKind(b,key) === 'rope';
+      const go = delivery => {
+      if (s.q?.[s.qi] !== it || !wrestleBeat(b,key,{delivery})) return;
       if (key==='rehearsed-comeback'){s.f.comebackLesson='used';delete b.comebackRehearsed;}
       if (!b.wayMarked && ['fire-stiff','stiff-out'].includes(key)) { b.wayMarked = true; markWay('shooter'); }
       else if (!b.wayMarked && key === 'stay-in') { b.wayMarked = true; markWay('political'); }
@@ -10616,35 +10673,19 @@ function renderBout(it, animate = false) {
           : key === 'take-two' ? 'Cover on the near fall. Hit the gold.'
           : key === 'slam' ? 'Call the slam. Hit the gold.'
           : 'Take the pin. Hit the gold.';
-        runTimingBeat(choices, prompt, hit => {
-          if (hit) b.timedHit = true;
-          go(() => { if (b.last) b.last.text += hit ? ' You timed it. The room felt the difference.' : ' A beat late. It still happened, just not as clean.'; });
+        runTimingBeat(choices, prompt + ' Clean timing can add +1 Crowd.', (hit,quality) => {
+          go({kind:'timing',quality});
         });
         return;
       }
       if (rope) {
         runRopeBreak(choices, reached => {
-          go(() => {
-            if (!b.last) return;
-            const clean = reached && b.last.motion !== 'bump';
-            if (clean && b.heat < b.last.heatBefore) { b.heat = b.last.heatBefore; b.last.text = b.last.text.replace(' So does the crowd.', ''); }
-            b.last.text += b.last.motion === 'bump' ? '' : reached ? ' You drag yourself there on your own and the crowd sees the fight in it.' : ' He gets one more shot in before your hand finds the rope.';
-          });
+          go({kind:'rope',quality:reached === null ? 'untimed' : reached ? 'hit' : 'late'});
         }, { taps: b.wind <= 2 ? 9 : b.wind <= 4 ? 7 : 6 });
         return;
       }
       if (clap) {
-        runComebackClap(choices, quality => {
-          const hit = quality === 'perfect' || quality === 'hit';
-          go(() => {
-            if (!b.last) return;
-            if (hit && !b.last.result) b.heat = Math.min(6, b.heat + 1);
-            b.last.text += quality === 'perfect' ? ' You come up right on the clap, and the whole room comes up with you.'
-              : hit ? ' You go with the clap. The room gets louder.'
-              : quality === 'early' ? ' You go before they’re ready. The clap falls apart, but you’re up.'
-              : ' You miss the moment. The clap fades out before you get going.';
-          });
-        });
+        runComebackClap(choices, quality => go({kind:'clap',quality}));
         return;
       }
       go();
@@ -10652,6 +10693,15 @@ function renderBout(it, animate = false) {
     choices.append(button);
   }
   if (moveCards.some(([, , missing]) => missing.length)) choices.append(rejection);
+}
+
+function matchTimingKind(b,key) {
+  if (b.drill || b.tag || b.heelLed || b.mask) return '';
+  if (key === 'booked' && (!bookedFinishReady(b) || nearRopes(b))) return '';
+  if (['give-two','take-two','slam','booked'].includes(key)) return 'timing';
+  if (b.phase === 2 && key === 'flash') return 'clap';
+  if (b.phase === 1 && key === 'ropes') return 'rope';
+  return '';
 }
 
 function advanceBout(it) {
@@ -12119,6 +12169,10 @@ function validState(x){
         && ['won','draw','changed','titlePromo'].every(key => typeof i[key] === 'boolean'))
       || (i.t === 'clip-rematch' && !!i.ctx && !!x.mo && Object.hasOwn(SHOW_CARDS, i.v)
         && Object.hasOwn(OPP_CALLERS, i.opp) && Number.isInteger(i.w) && i.w >= 0 && i.w < 4)
+      || (['gym-call','promo-cut'].includes(i.t) && !!x.mo && typeof i.ctx?.loc==='string'
+        && Number.isInteger(i.w) && i.w>=0 && i.w<4 &&
+        x.mo.cal[i.w].gap===(i.t==='gym-call'?'gym':'promo') &&
+        (i.t!=='gym-call' || i.site==null || Object.hasOwn(INJURIES,i.site)))
       || (i.t === 'tag-plan' && !!i.ctx)
       || (i.t === 'tnt-intro' && !x.circuit && !x.f.paidTntIntro && story[x.scene]?.steps[x.step]?.paidIntro && i.ctx?.bg === 'trainingYard')
       || (i.t === 'course' && i.ctx && typeof i.ctx.loc === 'string'

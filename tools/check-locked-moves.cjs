@@ -47,6 +47,7 @@ const { chromium } = require('playwright');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));
       const flash = page.locator('[data-move="flash"]');
       await flash.click();
+      await page.getByRole('button',{name:'Continue without timing'}).click();
       assert.equal(await page.evaluate(()=>s.q[s.qi].b.last.move),'flash');
       await render(76,3,2,18);
       assert.equal(await slam.getAttribute('aria-disabled'),null);

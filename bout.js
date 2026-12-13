@@ -984,7 +984,7 @@ function matchChoiceReadout(b,move) {
   return {impacts,risk};
 }
 
-function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
+function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null} = {}) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   const tagBefore = b.tag ? {partnerWindBefore:b.tag.wind, syncBefore:b.tag.sync} : {};
@@ -1534,7 +1534,29 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
     text+=' He asks where the move you promised went. He’s slower to follow your next call.';
   }
   if (b.trust > 3 && trustBefore <= 3 && routineTrustCapped(b, move)) b.trust = Math.max(trustBefore, 3);
-  if (crowdDrifts(b, {heatBefore, holdPhase, result, move})) {
+  // Timing never changes the booked winner or overrides a move that fell apart.
+  // Apply it before wear, meter deltas and streaks are finalised.
+  if (delivery && !result?.fumbled && !result?.method && !result?.changedFinish) {
+    const {kind,quality} = delivery, clean = quality === 'hit' || quality === 'perfect';
+    if (clean && (kind === 'clap' && move === 'flash' && motion === 'strike' ||
+        kind === 'timing' && (move === 'booked' && result || move === 'slam' && motion === 'slam' ||
+          ['give-two','take-two'].includes(move) && ['near-you','near-opp'].includes(motion)))) {
+      b.heat++;
+      text += kind === 'clap' ? ' You come up on the clap. The next row joins in.' :
+        ' The timing is clean. The room gives you a little more.';
+    }
+    if (kind === 'rope' && move === 'ropes' && motion !== 'bump') {
+      if (clean) {
+        b.heat = Math.max(heatBefore,b.heat);
+        text = text.replace(' So does the crowd.', '') + ' The crowd sees how hard you worked to reach it.';
+      } else if (quality === 'late') {
+        b.wear++;
+        text += ' He gets one more shot in before the break. You’ll feel it later.';
+      }
+    }
+  }
+  const cleanBreak = delivery?.kind === 'rope' && delivery.quality === 'hit' && motion !== 'bump';
+  if (!cleanBreak && crowdDrifts(b, {heatBefore, holdPhase, result, move})) {
     b.heat--;
     text += ' ' + CROWD_DRIFT_LINE;
   }
