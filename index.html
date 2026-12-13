@@ -6881,6 +6881,8 @@ function renderQ(){
   else if (it.t === 'corner-night') renderCornerNight(it);
   else if (it.t === 'favour-choice') renderFavourChoice(it);
   else if (it.t === 'comeback-practice') renderComebackPractice(it);
+  else if (it.t === 'promo-cut') renderPromoCut(it);
+  else if (it.t === 'gym-call') renderGymCall(it);
   else if (it.t === 'self-promo') renderSelfPromo(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
@@ -7583,13 +7585,10 @@ function genGap(k, w){
       if (hurt) s.mo.cal[w].ringLight = true;
       const ctx = weekCtx(w,'Wrestling Training','trainingHall');
       const session = storyRoutineChoice(k,w);
-      return [R({kind:'gym',speaker:'Wrestling Training',head:hurt ? 'Sit out the falls' : session.watched ? 'One drill the coach saw' : 'The line keeps moving',
-        txt:hurt ? 'You watch the first pair and call the change from the apron. When it’s your turn, you mark the footwork but sit out the falls. You’re not earning points with the regulars tonight; you are keeping the timing.'
-          : (session.watched
-            ? 'Your partner calls the cutoff under his breath. The first time you’re early. The second time you hear him and give him the rope. One regular sees it and puts in a word. That’s not a match offer.'
-            : 'You pay for the week and take turns doing falls. You squeeze in an escape drill with another trainee. The coach is busy with the regulars; nobody sees yours. You’re not on a card just because you paid.') + familyNight('gym'),
-        e:session.e,bumps:session.bumps,impact:hurt ? null : {[site]:session.watched ? 1 : 2},
-        w,ctx,mood:hurt ? 'hurt' : 'd'})];
+      if (hurt) return [R({kind:'gym',speaker:'Wrestling Training',head:'Sit out the falls',
+        txt:'You watch the first pair and call the change from the apron. When it’s your turn, you mark the footwork but sit out the falls. You’re not earning points with the regulars tonight; you are keeping the timing.' + familyNight('gym'),
+        e:session.e,bumps:session.bumps,w,ctx,mood:'hurt'})];
+      return [{t:'gym-call', w, ctx, site}];
     }
     const place = hurt ? 'gymHurt' : 'gymStrong';
     return [R({kind:'gym', speaker:'The Gym', head:hurt ? 'It won’t settle' : 'The mirror',
@@ -7611,7 +7610,8 @@ function genGap(k, w){
   if (k === 'light') return [R({kind:'light', speaker:'Training', head:'Call it before you move',
     txt:'You run the calls and footwork and sit out the extra falls. When the regular comes in to see who’s still training, you’re already changing your shoes.' + familyNight('light'),
     e:s.circuit ? {} : storyRoutineChoice('light',w).e,w, bumpRecovery:4, ctx:s.circuit ? weekCtx(w,'Your Week','hall') : weekCtx(w,'Wrestling Training','trainingHall'), mood:'n'})];
-  const map = { rest:['Rest', 'Rested up', 'rest', { bod:ri(...STORY_REST_GAIN) }, 'n', 'home'], promo:['Promo', 'Filmed a promo', 'promo', storyRoutineChoice('promo',w).e, 'h', 'home'] }[k];
+  if (k === 'promo') return [{t:'promo-cut', w, ctx:weekCtx(w,'Filming a promo','home')}];
+  const map = { rest:['Rest', 'Rested up', 'rest', { bod:ri(...STORY_REST_GAIN) }, 'n', 'home'] }[k];
   return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + familyNight(k), e:map[3], injuryRecovery:k === 'rest' && !s.circuit ? injuryRecoveryPlan(s,k) : undefined, bumpRecovery:k === 'rest' ? 22 : 0, mood:map[4], w, ctx:weekCtx(w, 'Your Week', map[5]) })];
 }
 function renderOT(it){
@@ -7955,6 +7955,66 @@ function renderComebackPractice(it) {
     };box.append(btn);
   }
   typeText(dl,'You paid to be here. The thing you came in to practise still hasn’t come up. How do you spend the time you have left?');
+}
+function renderPromoCut(it) {
+  hideRight(); setLeft('d'); setAccent(CAST.you.rim);
+  $('speaker').textContent = 'Filming a promo'; $('speaker').className = 'speaker';
+  const dl = $('dialogue'), box = $('choices');
+  dl.className = 'dialogue'; box.replaceChildren();
+  for (const [k, label] of [
+    ['serious', 'Do it straight. No jokes.'],
+    ['kids', 'Let the kids hear it and cut the last line.'],
+    ['short', 'Keep it to one line and post it tonight.']
+  ]) {
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'choice-btn'; btn.textContent = label;
+    btn.onclick = () => {
+      if (busy || !btn.isConnected || s.q[s.qi] !== it) return;
+      if (typing) { finishTyping(); return; }
+      busy = true;
+      s.log.push({ stage:curStage(), loc:it.ctx.loc, t:label });
+      const lines = k === 'serious' ? [
+        R({ speaker:'Promo', head:'You meant it', txt:'You do three takes. The last one is the one where you stop smiling. It goes up. A couple of people who were at the last show share it.' + familyNight('promo'), e:{ ca:4 }, w:it.w, ctx:it.ctx, mood:'d' })
+      ] : k === 'kids' ? [
+        L('wife', 'She asked you to say the last bit in your normal voice. Do that one.', 'n', { ctx:it.ctx }),
+        R({ speaker:'Promo', head:'The normal voice', txt:'You cut the last line and say it the way you talk at home. It doesn’t sound like a wrestler. It sounds like you. That’s the one that gets shared.' + familyNight('promo'), e:{ ca:3, rp:1 }, w:it.w, ctx:it.ctx, mood:'h' })
+      ] : [
+        R({ speaker:'Promo', head:'One line', txt:'You film it in the garage and post it before you think about it. It’s short. A few people see it. Nobody shares it.' + familyNight('promo'), e:{ ca:1 }, w:it.w, ctx:it.ctx, mood:'n' })
+      ];
+      s.q.splice(s.qi, 1, ...lines); busy = false; renderQ();
+    };
+    box.append(btn);
+  }
+  typeText(dl, 'You’ve got the phone propped on a box. The kids are in the next room. How do you do this one?');
+}
+function renderGymCall(it) {
+  hideRight(); setLeft('d'); setAccent(CAST.you.rim);
+  $('speaker').textContent = 'Wrestling training'; $('speaker').className = 'speaker';
+  const dl = $('dialogue'), box = $('choices');
+  dl.className = 'dialogue'; box.replaceChildren();
+  for (const [k, label] of [
+    ['regulars', 'Ask a regular to work with you.'],
+    ['own', 'Do your own drill and leave.'],
+    ['watch', 'Sit one out and watch how they call it.']
+  ]) {
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'choice-btn'; btn.textContent = label;
+    btn.onclick = () => {
+      if (busy || !btn.isConnected || s.q[s.qi] !== it) return;
+      if (typing) { finishTyping(); return; }
+      busy = true;
+      s.log.push({ stage:curStage(), loc:it.ctx.loc, t:label });
+      const site = it.site || 'elbow';
+      const lines = k === 'regulars' ? [
+        R({ speaker:'Wrestling Training', head:'He saw it', txt:'A regular works the cutoff with you. The first time you’re early. The second time you hear him and give him the rope. He puts in a word. That’s not a match offer.' + familyNight('gym'), e:{ rp:2, bod:-3 }, bumps:1, impact:{ [site]:1 }, w:it.w, ctx:it.ctx, mood:'d' })
+      ] : k === 'own' ? [
+        R({ speaker:'Wrestling Training', head:'Nobody saw it', txt:'You pay for the week and run your own escape drill with another trainee. The coach is busy with the regulars. You’re not on a card just because you paid.' + familyNight('gym'), e:{ rp:1, bod:-2 }, impact:{ [site]:2 }, w:it.w, ctx:it.ctx, mood:'n' })
+      ] : [
+        R({ speaker:'Wrestling Training', head:'You watched', txt:'You sit the falls out and watch how the regulars call the change. You leave with the timing and without the bruise.' + familyNight('gym'), e:{ rp:0 }, w:it.w, ctx:it.ctx, mood:'n' })
+      ];
+      s.q.splice(s.qi, 1, ...lines); busy = false; renderQ();
+    };
+    box.append(btn);
+  }
+  typeText(dl, 'You paid to be here. The regulars are already paired. How do you spend the session?');
 }
 function renderCornerNight(it) {
   hideRight(); setLeft('d'); setAccent(CAST.you.rim); showStoryBeat(null,false);
