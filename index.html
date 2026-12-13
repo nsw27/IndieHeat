@@ -2116,6 +2116,7 @@
           <p class="bout-brief" id="boutBrief" hidden><span><b>Booker’s call</b> <span id="briefRequest"></span></span><span id="briefProgress"></span></p>
           <div class="practice-coach" id="practiceCoach" hidden><div><small id="practiceBeat" class="practice-beat"></small><strong>Crimson Star</strong><span id="practiceTip"></span></div></div>
           <div id="matchPrompt" class="match-prompt" aria-live="polite" hidden></div>
+          <p id="matchJob" class="match-job" hidden></p>
           <details id="boutDetails" class="bout-details" hidden><summary id="boutDetailsLabel">Full call</summary></details>
           <div class="dialogue" id="dialogue"></div>
           <aside class="bout-payoff" id="boutPayoff" aria-label="Ringside reactions" hidden></aside>
@@ -5408,7 +5409,7 @@ function appendChoiceImpacts(button, labels) {
   button.append(strip);
 }
 function choiceStatLabels(e) {
-  const names = {mon:'Cash', bod:'Body', rp:'Rep', ca:'Crowd Appeal', sk:'Skill', ow:'Own Show'};
+  const names = {mon:'Cash', bod:'Body', rp:'Rep', ca:'Crowd Appeal', sk:'Skill', ow:'Locker-room Pull'};
   return STAT_KEYS.flatMap(k => {
     const value = e?.[k];
     if (!Number.isFinite(value) || !value) return [];
@@ -5418,6 +5419,16 @@ function choiceStatLabels(e) {
     return [(amount > 0 ? '+' : '−') + (k === 'mon' ? '$' : '') + Math.abs(amount) + ' ' + names[k]];
   });
 }
+const STORY_CHOICE_STAKES = {
+  'Footage and photos': ['Use a phone shot and a full match. Keep the money for travel.', 'Buy a print-ready shot and send a full match. A photo doesn’t guarantee a booking.'],
+  'Crimson Star’s show': ['Work the international card and get a title match. Other bookers may stop calling.', 'Keep your money and stay out of the dispute. Give up that title opportunity.'],
+  'A first shirt run': ['Put stock on the merch table. Sales aren’t guaranteed to cover printing.', 'Keep your fuel money. You won’t have shirts to sell on this card.'],
+  'Loyalty': [state=>state.f.madeDrop ? 'Back Robby and give up your title programme with Connor.' : 'Back Robby and give up your Ternhaven dates.',
+    state=>state.f.madeDrop ? 'Keep your dates with Connor. Robby starts his next show without you.' : 'Keep your dates with Ternhaven. Robby goes without you.'],
+  'Not yet': ['Build interest over two cards. Connor keeps the belt for now.', 'Take the sooner title date. Connor hears about it from the booker.'],
+  'The line': ['Keep the boundary you set. Give up your place on this show.', 'Help Robby fill the card. You’ll work for free after saying you’d stay off it.'],
+  'After Robby': ['Choose your own crew and wages, but you’ll carry the hall costs.', 'Keep a steady wage. Take nearby dates your body and family can fit.', 'Keep your Saturdays. Stop taking matches this career.', 'Take yourself out of the ring. Your career record stays.']
+};
 function renderChoice(st){
   showStoryBeat(st.sceneBeat,false);
   hideRight(); setLeft('d');
@@ -5427,15 +5438,18 @@ function renderChoice(st){
   const box = $('choices'); box.innerHTML = '';
   const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = st.promptTitle ? st.promptTitle(s) : st.label;
   box.append(lab);
-  st.options.filter(o => !o.if || o.if(s)).forEach(o => {
-    const effects = typeof o.e === 'function' ? null : o.e;
+  st.options.forEach((o,index) => {
+    if (o.if && !o.if(s)) return;
+    // Authored dynamic costs are pure quotes: use the same one the choice applies.
+    const effects = typeof o.e === 'function' ? o.e(s) : o.e;
     const cost = effects?.mon < 0 ? -effects.mon : 0;
     const short = cost > 0 && cost > s.mon;
     const option = document.createElement('button');
     option.className = 'choice-btn';
     option.textContent = short ? o.t + ' · need $' + cost + ', you have $' + s.mon : o.t;
     if (!short) appendChoiceImpacts(option, o.impacts ? o.impacts(s) : [...choiceStatLabels(effects), ...(o.bumps ? [bumpLabel(o.bumps)] : [])]);
-    if (!short && o.preview) appendChoicePreview(option, typeof o.preview === 'function' ? o.preview(s) : o.preview);
+    const authored = o.preview ?? STORY_CHOICE_STAKES[st.label]?.[index];
+    if (!short && authored) appendChoicePreview(option, typeof authored === 'function' ? authored(s) : authored);
     option.disabled = short;
     option.onclick = ev => {
       if (short || busy || !option.isConnected || ev.detail > 1) return;
@@ -8609,7 +8623,7 @@ function showBoutLayout(visible) {
     stopPinVictory();
     delete document.body.dataset.momentum;
     delete document.body.dataset.stage;
-    for (const id of ['crowdBar','tagStatus','prepStatus','boutBrief','practiceCoach']) $(id).hidden = true;
+    for (const id of ['crowdBar','tagStatus','prepStatus','boutBrief','practiceCoach','matchJob']) $(id).hidden = true;
   }
   $('vn').classList.toggle('in-bout', visible);
 }
@@ -8659,6 +8673,19 @@ function crowdLine(b) {
   if (b.mask) return ['', '', 'Boo.', 'BOO.', 'GET HIM OUT.', 'WHO IS THAT.', maskLabel().toUpperCase() + '. BOO.'][b.heat] || '';
   const name = billedName().split(' ')[0].toUpperCase();
   return ['', 'They’re watching.', 'Come on.', 'Clap. Clap. Clap.', 'LET’S GO.', 'ON THEIR FEET.', name.length > 16 ? name + '!' : name + '. ' + name + '.'][b.heat] || '';
+}
+function readMatchJob(b) {
+  if (b.drill) return ''; // The practice coach explains the job on this screen.
+  if (b.format==='rumble') return 'Job: stay in long enough to be noticed. No pin; over the top rope means you’re out.';
+  const winner=b.format==='timed' ? 'Planned: draw at the bell.' :
+    b.finish==='win' ? (b.tag?'Planned: your team wins.':'Planned: you win.') :
+    b.tag?'Planned: the other team wins.':'Planned: your opponent wins.';
+  const wind=b.tag && b.tag.legal==='johnny' ? b.tag.wind : b.wind;
+  if (b.phase===3 && nearRopes(b)) return winner+' Move away from the ropes before the pin.';
+  if (wind<=1) return winner+' '+(b.tag && b.tag.legal==='johnny'?'Robby is':'You’re')+' low on Stamina. Look for a reset or a simpler move.';
+  if (b.trust===0 && !b.tag) return winner+' Your opponent isn’t following your calls. Keep it simple.';
+  if (b.tag) return winner+' '+(b.tag.legal==='johnny'?'Robby is':'You’re')+' allowed to score the pin right now.';
+  return winner+(b.finish==='loss'?' A clean loss can still build Rep.':'');
 }
 function ringsideCall(b) {
   if (b.phase === 5) return b.mask ? 'Make them believe the babyface can get away.' : 'Give them a glimpse of you fighting back.';
@@ -9538,6 +9565,8 @@ function renderBout(it, animate = false) {
     bully:'From the opener: take the rope where the referee can see your boot.',
     showboat:'From the opener: cut him off while he’s arguing with the front row.'
   }[b.caller] : headline;
+  const job=$('matchJob'), jobText=!s.circuit && !last && !turn ? readMatchJob(b) : '';
+  job.textContent=jobText;job.hidden=!jobText;
   const showCallInFull = !!last || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6;
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
@@ -9614,6 +9643,7 @@ function renderBout(it, animate = false) {
     button.type = 'button';
     button.className = 'choice-btn';
     button.dataset.tactic = Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
+    button.dataset.move = key;
     button.setAttribute('aria-keyshortcuts', String(index + 1));
     const hint = document.createElement('kbd');
     hint.className = 'bout-key';
@@ -9642,12 +9672,21 @@ function renderBout(it, animate = false) {
       key === 'concede-cut' ? 'Get a breath · Give up the comeback and near fall' :
       key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
       (b.phase === 3 || key === 'refuse-finish' ? finishChoiceNote(it, key) : '')) || matchChoiceHint(b, key);
-    const risk = staminaOverreach(b,key);
-    if (cost || risk) {
+    const {risk,impacts}=s.circuit ? {risk:staminaOverreach(b,key),impacts:[]} : matchChoiceReadout(b,key);
+    if (cost || risk || impacts.length) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
       if (cost) appendImpactText(note, cost);
+      if (impacts.length) {
+        const strip=document.createElement('span');strip.className='bout-impact-readout';
+        for (const {name,value} of impacts) {
+          const chip=document.createElement('strong');chip.dataset.impact=value>0?'gain':'cost';
+          chip.textContent=(value>0?'+':'−')+Math.abs(value)+' '+(name==='Body wear'?'Body later':name);
+          strip.append(chip);
+        }
+        note.append(strip);
+      }
       if (risk) {
         const alert = document.createElement('span');
         alert.className = 'stamina-risk';
@@ -11584,6 +11623,36 @@ function setNotebookView(view) {
   }
   $('careerNotebook').scrollTop=0;
 }
+function readCareerConcerns(state) {
+  if (state.circuit || state.completed) return [];
+  const concerns=[], injuries=lingeringInjuries(state), restriction=injuryRestrictions(state);
+  if (injuries.length) {
+    const site=injuries[0], injury=INJURIES[site].name;
+    concerns.push([injury+' strain '+state.injuries[site]+'/12',restriction.forced ?
+      'You can’t take a match in this condition. Use a free weeknight to recover.' :
+      'Rest is free. Physio helps the worst strain more, but costs $45 and a weeknight.']);
+  } else if (state.stageSeen>=2 && state.bod<33)
+    concerns.push(['Low starting Stamina','Body is '+state.bod+'/100. Rest before the next card or choose simpler moves.']);
+  const mo=state.mo;
+  if (mo && state.mode==='month') {
+    const week=Math.max(0,mo.wk);
+    const id=mo.cal.find((cell,i)=>i>=week && cell.show && !cell.missed && !cell.crewOnly)?.show;
+    const offer=mo.offers.find(o=>o.id===id);
+    if (offer) {
+      const need=dueFare(offer)+bookingExtra(offer);
+      if (need>state.mon) concerns.push([fmt('mon',need-state.mon)+' short for '+offer.name,
+        'Work if there’s a free weeknight, or make another travel plan before you leave.']);
+    }
+  }
+  const debts=Object.entries(state.owed||{}).filter(([,amount])=>typeof amount==='number' && amount>0);
+  if (debts.length) concerns.push([fmt('mon',debts.reduce((total,[,amount])=>total+amount,0))+' in unpaid show money',
+    'It isn’t in your wallet. Look for “Chase an unpaid envelope” under Requests & Prep.']);
+  if (state.f.missedKestrelShift && !state.f.hallMatchOnTape && recapStage(state)<=3)
+    concerns.push(['Lost the original Kestrel date','Ask about a later trial. If cash is tight, offer to help put up the ring and bring your gear.']);
+  if (state.f.matchHighlights) concerns.push(['A '+(state.f.matchHighlights==='clip'?'match clip':'ringside photo')+' is ready',
+    'Post it from Your Week to reach people who weren’t at the show.']);
+  return concerns.slice(0,3);
+}
 function renderCareerRecap(state) {
   const body=$('recapBody'), current=document.createElement('section');
   body.replaceChildren();
@@ -11591,7 +11660,18 @@ function renderCareerRecap(state) {
   current.className='recap-card';
   const heading=document.createElement('h3'), p=document.createElement('p'), location=document.createElement('p');
   heading.textContent='Right now · '+goal; p.textContent=task; location.textContent=where;location.className='recap-where';
-  current.append(heading,p,location);body.append(current,renderCareerGoals(state));
+  current.append(heading,p,location);body.append(current);
+  const concerns = readCareerConcerns(state);
+  if (concerns.length) {
+    const card=document.createElement('section'), h=document.createElement('h3');
+    card.className='recap-card career-concerns';h.textContent='What needs attention';card.append(h);
+    for (const [title,next] of concerns) {
+      const p=document.createElement('p'), b=document.createElement('strong');
+      b.textContent=title; p.append(b, ' · '+next);card.append(p);
+    }
+    body.append(card);
+  }
+  body.append(renderCareerGoals(state));
   const honors=Object.values(CAREER_HONORS).filter(a=>state.f[a.flag]);
   const wideBayNear=recapStage(state)>=6 && !!(state.f.heldBelt || state.f.tookBeltEarly || state.f.wonRobbyContender);
   if (honors.length || wideBayNear) {

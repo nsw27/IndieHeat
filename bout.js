@@ -798,6 +798,19 @@ function staminaOverreach(b, move) {
   return wrestleBeat(scratch, move, {preview:true}) || null;
 }
 
+function matchChoiceReadout(b,move) {
+  // Compare both ends of the roll range. Only show effects shared by both,
+  // and never read the concealed roll from the live match.
+  const preview = pinRoll => wrestleBeat({...JSON.parse(JSON.stringify(b)),pinRoll},move,{preview:'choice'});
+  const low=preview(0), high=preview(99);
+  if (!low || !high) return {risk:null, impacts:[]};
+  const impacts = Object.entries(low.delta).filter(([key,value])=>value && high.delta[key]===value)
+    .map(([name,value])=>({name,value}));
+  const risk=low.risk && high.risk
+    ? low.risk.chance >= high.risk.chance ? low.risk : high.risk : low.risk || high.risk || null;
+  return {impacts,risk};
+}
+
 function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
@@ -1321,6 +1334,14 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
       + (yours && (b.flare || b.bumpFatigue) ? 10 : 0)
       + (yours && Object.keys(b.strain || {}).length ? 8 : 0))
   } : null;
+  if (preview === 'choice') {
+    return {risk, delta:{
+      Stamina:Math.min(6,b.wind)-windBefore, Crowd:boutLimit(b.heat,6)-heatBefore, Trust:boutLimit(b.trust,4)-trustBefore,
+      'Robby Stamina':b.tag ? Math.min(6,b.tag.wind)-tagBefore.partnerWindBefore : 0,
+      Teamwork:b.tag && !risk?.partner ? boutLimit(b.tag.sync,4)-tagBefore.syncBefore : 0,
+      'Body wear':-(b.wear-wearBefore)
+    }};
+  }
   if (preview) return risk;
   if (risk) {
     risk.hit = random() * 100 < risk.chance;
