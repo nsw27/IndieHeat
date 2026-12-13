@@ -1931,7 +1931,6 @@
               <g class="arena-upper" aria-hidden="true">
                 <rect x="-80" y="-140" width="660" height="190" fill="url(#arenaUpperWall)"/>
                 <g id="boutUpperCrowd" class="bout-crowd"></g>
-                <g class="arena-banner"><rect x="170" y="-66" width="160" height="22"/><text id="boutBannerName" x="250" y="-50" text-anchor="middle">INDIE HEAT</text></g>
               </g>
               <g class="arena-venue">
                 <g class="arena-architecture arena-club">
@@ -4269,7 +4268,7 @@ const STAT_KEYS = ['mon','bod','rp','ca','sk','ow'];
 const barRolls = new WeakMap();
 const STAT_NAME = { mon:'Money', bod:'Body', rp:'Rep', ca:'Crowd Appeal', sk:'Skill', ow:'Locker-room pull' };
 let typing = false, typeTimer = null, typeEl = null, typeFull = '', typeDone = null, busy = false;
-let curBg = null, bgFlip = false, curPortKey = '', curPortKeyR = '', leftMood = 'n';
+let vsRightArt = null, curBg = null, bgFlip = false, curPortKey = '', curPortKeyR = '', leftMood = 'n';
 const STORY_ERRORS = [];
 story.forEach((sc, i) => sc.steps.forEach((st, j) => { if (!st.who || (st.who !== 'narr' && st.who !== 'you' && !CAST[st.who])) STORY_ERRORS.push(i + ':' + j + ' bad speaker tag'); }));
 if (STORY_ERRORS.length) console.error('Story data problems:', STORY_ERRORS.join('; '));
@@ -4814,7 +4813,7 @@ function paintCard(side, who, mood, nm, role, hurt, handprint){
   const it = s.q && s.q[s.qi];
   if (L && !(it && (it.kind === 'wage' || it.kind === 'ot'))) $('pcard').classList.remove('slump');
   const recap = L && who === 'you' && it?.t === 'res' && it.matchCard;
-  const path = recap ? recapPlayerArt(recap.masked) :
+  const path = !L && vsRightArt ? vsRightArt : recap ? recapPlayerArt(recap.masked) :
     (L && who === 'you' && it?.t !== 'bout' && MOMENTS[curBg]?.portrait) || portraitPath(who, mood, L ? sceneLook() : null, handprint, nm);
   const key = who + '|' + mood + '|' + hurt + '|' + path;
   if (key !== (L ? curPortKey : curPortKeyR)) {
@@ -9096,8 +9095,6 @@ function updateBoutCamera() {
     // A tall window shows the raked seats above the ring instead of empty dark.
     const height = Math.min(base + 100, Math.max(base, width / ratio));
     art.toggleAttribute('data-tall', height > base + 6);
-    art.toggleAttribute('data-banner', height > base + 58);
-    art.querySelector('.arena-banner')?.setAttribute('transform', 'translate(0 ' + ((155 - height) + 70).toFixed(1) + ')');
     const x = 250 - width / 2, y = 155 - height;
     art.setAttribute('viewBox', [x,y,width,height].join(' '));
     art.setAttribute('preserveAspectRatio', 'xMidYMax meet');
@@ -9525,6 +9522,44 @@ function vsStatusLines(it) {
   const role = !b.drill && !b.mask && b.sixBeat ? OPPONENT_ROLES[b.caller] : '';
   return { you, opp:(role ? role + ' · ' : '') + mood };
 }
+// Tag matches put both members of each team on the VS page: the legal
+// wrestler gets the big face, the partner waits on the apron beside it.
+// The visiting team starts their first man and tags in the fresh one to
+// cut you off, so their faces swap after the opening too.
+function tagTeamArt(it) {
+  const b = it.b, opp = it.opp || 'The Other Team';
+  const first = cardWrestler(opp);
+  let second = null;
+  for (let i = 0; i < 6 && (!second || second.file === first?.file); i++) second = cardWrestler(opp + ' partner ' + i);
+  const a = first ? 'assets/wrestlers/' + first.file : castArt('opp', 'n');
+  const z = second ? 'assets/wrestlers/' + second.file : a;
+  const theirFresh = b.phase !== 0;
+  const robby = b.tag.legal === 'johnny';
+  const you = portraitPath('you', 'd', 'wrestler');
+  return { oppLegal:theirFresh ? z : a, oppApron:theirFresh ? a : z, youApron:robby ? you : castArt('johnny', 'd'),
+    youApronName:robby ? (b.mask ? maskLabel() : billedName()) : 'Robby', oppSwap:theirFresh ? 'b' : 'a', youSwap:robby ? 'robby' : 'you' };
+}
+function drawVsApron(it, animate) {
+  const team = it.b.tag && !it.b.turnDisplayed ? tagTeamArt(it) : null;
+  for (const [id, src, name, legal] of team ? [['pcard', team.youApron, team.youApronName, team.youSwap], ['rcard', team.oppApron, 'Their partner', team.oppSwap]] : [['pcard'], ['rcard']]) {
+    const card = $(id);
+    if (!card) continue;
+    let apron = card.querySelector('.vs-apron');
+    if (!team) { apron?.remove(); delete card.dataset.tag; delete card.dataset.legal; continue; }
+    if (!apron) {
+      apron = document.createElement('span'); apron.className = 'vs-apron';
+      apron.innerHTML = '<img alt=""><small>Apron</small>';
+      card.querySelector('.psvg').after(apron);
+    }
+    const img = apron.querySelector('img');
+    if (img.getAttribute('src') !== src) img.src = src;
+    apron.setAttribute('aria-label', name + ' on the apron');
+    apron.setAttribute('role', 'img');
+    const swapped = card.dataset.legal && card.dataset.legal !== legal;
+    card.dataset.tag = 'true'; card.dataset.legal = legal;
+    if (swapped && animate) { card.classList.remove('vs-tag-swap'); void card.offsetWidth; card.classList.add('vs-tag-swap'); }
+  }
+}
 function drawVsStatus(it, animate) {
   const lines = vsStatusLines(it), b = it.b, last = b.last;
   for (const [id, text, before, now] of [['pcard', lines.you, last?.windBefore, b.wind], ['rcard', lines.opp, last?.trustBefore, b.trust]]) {
@@ -9537,6 +9572,7 @@ function drawVsStatus(it, animate) {
     card.dataset.shift = shift;
     if (shift) { card.classList.remove('vs-flash'); void card.offsetWidth; card.classList.add('vs-flash'); }
   }
+  drawVsApron(it, animate);
 }
 
 function renderBout(it, animate = false) {
@@ -9573,8 +9609,11 @@ function renderBout(it, animate = false) {
   const opponent = turn ? CAST.johnny.name : it.opp;
   const showboatEntrance = opponent === 'Shane Danger' && b.phase === 0 && !last;
   const mood = turn ? 'a' : opponentHit ? 'hurt' : who === 'johnny' ? 'd' : showboatEntrance ? 'h' : 'a';
-  if (!b.drill) setRight(who, mood, opponent, turn ? 'Former tag partner' : 'Tonight’s opponent');
-  setRingOpponent(b.drill ? null : opponentArtwork(opponent, who, mood));
+  const team = b.tag && !turn ? tagTeamArt(it) : null;
+  vsRightArt = team ? team.oppLegal : null;
+  if (!b.drill) setRight(who, mood, opponent, turn ? 'Former tag partner' : team ? 'Tonight’s other team' : 'Tonight’s opponent');
+  vsRightArt = null;
+  setRingOpponent(b.drill ? null : team ? team.oppLegal : opponentArtwork(opponent, who, mood));
   const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
   ringFrame.dataset.showMood = b.drill ? 'practice' : b.heat >= 5 ? 'roaring' : b.heat >= 3 ? 'warm' : 'quiet';
   const phases = boutPhaseOrder(b);
@@ -9814,7 +9853,6 @@ function renderBout(it, animate = false) {
   }
   $('boutCrowd').style.opacity = 0.61 + b.heat * 0.06;
   $('boutUpperCrowd').style.opacity = 0.42 + b.heat * 0.07;
-  $('boutBannerName').textContent = $('boutApronName').textContent;
   const meters = $('supportMeter').parentElement, support = !!b.heelLed;
   meters.toggleAttribute('data-guide',guide);
   meters.toggleAttribute('data-support',support);
