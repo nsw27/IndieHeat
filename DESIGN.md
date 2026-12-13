@@ -43,6 +43,10 @@ Rules that follow from that:
 - **Never put a panel over the middle of a painting.** Painted moments put their subject in the centre. Titles and cards go in the lower third, aligned left (see the chapter card).
 - **Text on a painting needs a scrim.** Put location names, captions and labels on a dark gradient (`--c-scrim` fading to transparent), never straight onto the art. Small coloured text on a busy painting is unreadable.
 - **One focal point per screen.** If a new element competes with the portrait or the dialogue, make it smaller or quieter, not brighter.
+- **Generic scenes use painted rooms.** A flat vector backdrop reads as an empty void behind the story. The scenes `show`, `shed`, `hall`, `venue` and `bay` draw a painted room from `SCENE_PAINTINGS` in `index.html` instead; the scene key (and so the outfit, palette and sounds) stays the same. Scenes still drawn as vectors (`home`, `backstage`, `street`, `road`, `kitchen`, `switchyard`, `lunchStreet`, `yard`) need painted art next: add it to `SCENE_PAINTINGS` when it exists.
+- **A booking offer shows the room you'd work in.** When the promotion has venue art, the offer card carries it (`.offer.has-art`, ui.css "Booking posters"). One or two offers grow into tall posters so the board never shows one small card over an empty desk.
+- **Gains land as stickers.** After a match exchange the stat changes are tilted caption stickers that pop in, and Next Exchange sits at the bottom of the column, level with the ring meters (ui.css "Match exchange payoff").
+- **The end screen is the comic's last page**: ink-framed panel, yellow ending tag, chapter-cover title lettering, and stat tiles that fill every row (ui.css "End page").
 - **Effects are seasoning.** Grain, haze, light beams, shakes and glows are already in place. Do not add new ones to fix a layout that looks flat; fix the spacing and hierarchy instead.
 
 ## 3. Portraits and art framing
@@ -198,6 +202,23 @@ Backstage favours now return in other chapters. Taking Rocco’s spare tape is o
 Use the grounded loss pose during a pin or kickout, and reserve the raised-arms victory pose for the completed count: use practice clothes for a drill, normal ring gear for a routine win or loss, and the hurt loss only when the bout records a specific impact and high wear. Merc has separate camo victory and defeat cut-outs for the hooded bouts. Never use Bushido art under the hood, or show a pin result for a draw, walk-out or rumble. Referee illustrations stay behind the fighters and use separate practice, hall and club art. Their use is visual only; the match caller and counting rules have not changed.
 
 Keep the front-page art on the chosen press branch, the canteen art at the counter, the pre-debut nerves before the entrance, and the blue-headband high-fives at the guardrail after the Redgum match. Reuse the contained scene panel instead of forcing an image into an adjacent moment. Run `node tools/check_new_art.cjs` against source and standalone HTML to cover these selections.
+
+### Own show: short on money means postpone, not a locked door
+- The "Put your own card together" choice after Robby needs people behind you (Rep 35 and either Locker-room Pull 16 or two confirmed wrestlers). It no longer needs $80 on hand; the prompt says you'd be saving as you go.
+- On show night, if you can't cover even the smaller card, "Postpone it" costs 4 Rep and 3 Pull, then you work shifts ("Saving for the hall") and come back to the show-night choice. Working until the smaller card is covered costs 3 Body; saving for the full card costs 6. The money earned always covers the card you chose, with room for the extra crew cost if your Body drops below 30, so the loop can't repeat forever. At most two postponements are offered, and "Cancel before doors" is still there for the dark ending.
+- "Take fewer dates" works the same way. It no longer needs $30 on hand. At "What you can still give", the $12 short match shows as unaffordable when you're short, and "Postpone the date" (needs Body 24, at most two) costs 3 Rep, then "Saving for the date" earns at least enough for the trip (2 Body) and returns you to that choice.
+- Steps use `rewind:'<label>'` with the `rebookPending` flag; `after()` sends you back to that step in the same scene.
+
+### Match rating
+- Every worked match (not drills, not the last local show) ends with a 0.5 to 5 star rating on the recap card, under the result. It changes no stats; it is a score to chase.
+- Rating: 0.5 base, +0.5 per crowd heat, +0.25/+0.5 for trust 3/4, +0.5 standout comeback, +0.25 extra spot landed (−0.5 missed), +0.25 near fall given, −1 fumbled finish, −1 count-out or DQ, −0.5 changed finish. Rounded down to the half star, so five stars needs everything to go right (`matchStars` in index.html).
+- The career best is saved as `s.bestMatch` and shown in the notebook's stats and on the end page. The "Career best" tag only appears when a later match beats an earlier one.
+
+### Match motion
+- Every hit puts a comic sound word over the fighter who takes it (`RING_SFX` and `ringSfx` in index.html, `.ring-sfx` in ui.css). The player is on the left, so a word over the left fighter means you got hit.
+- When the crowd is loud or roaring, camera flashes pop in the stands (`.ring-flashes`).
+- Choice buttons deal in one after another, and result chips land with a small bounce.
+- All of this is off under reduced motion and in `?fast` test runs. Keep new effects short (under about 1.5s) so they never hold up the next click.
 
 ### Match clarity (Windows playtest)
 

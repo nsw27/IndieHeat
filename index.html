@@ -1846,6 +1846,7 @@
                 </button>
               </div>
               <div class="bout-stage">
+              <div class="ring-flashes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
               <svg id="boutArt" class="bout-art" viewBox="0 0 500 150" overflow="hidden" aria-hidden="true">
               <defs>
                 <clipPath id="arenaCameraClip"><rect id="arenaCameraRect" x="0" y="0" width="500" height="207"/></clipPath>
@@ -2386,7 +2387,7 @@ const SCENES = {
 
   show(){ const u = 'w' + (++_uid);
     return svgWrap(`<rect width="1600" height="900" fill="url(#${u}bg)"/>
-      <rect x="380" y="70" width="840" height="70" fill="#1a0608" stroke="#ff2a2a" stroke-width="2" opacity="0.9"/><text x="800" y="120" font-family="Oswald, sans-serif" font-size="44" font-weight="700" fill="#ff3b3b" text-anchor="middle" letter-spacing="12" opacity="0.95">SATURDAY NIGHT</text>
+      <g transform="rotate(-1.5 800 105)"><rect x="392" y="82" width="840" height="74" fill="#0d0809"/><rect x="380" y="70" width="840" height="74" fill="#ffd45a" stroke="#0d0809" stroke-width="6"/><text x="800" y="124" font-family="Barlow Condensed, Oswald, sans-serif" font-size="50" font-weight="800" font-style="italic" fill="#231505" text-anchor="middle" letter-spacing="10">SATURDAY NIGHT</text></g>
       ${crowd(330, 2, 3, '#0c0a10')}
       ${lightCone(480, 0, 520, 980, 760, '#fff', 0.45, u+'cone')}${lightCone(1120, 0, 640, 1100, 760, '#fff', 0.45, u+'cone2')}
       ${ring(800, 790, 980, {rope:'#f2f2f2', apron:'#5a0a0a', canvas:'#e8e2d8', apronText:'INDIE HEAT', apronTextC:'#ffd0c8', post:'#1a1a1a', lightId:u+'canv'})}
@@ -3777,10 +3778,26 @@ const story = [
         e:s=>({mon:-ownCardPlan(s).fullCost, ow:12, rp:6}), res:s=>cardNightResult(s, true) },
       { t:"Scale it back to something you can control.", if:s=>s.mon>=ownCardPlan(s).smallCost, f:'smallOwnCard',
         e:s=>({mon:-ownCardPlan(s).smallCost, ow:6, rp:2}), res:s=>cardNightResult(s, false) },
+      { t:"Postpone it. Pick up shifts and book the hall again.", if:s=>s.mon < ownCardPlan(s).smallCost && (s.f.showRebooks || 0) < 2,
+        e:{rp:-4, ow:-3}, f:'rebookPending',
+        res:s=>{ s.f.showRebooks = (s.f.showRebooks || 0) + 1; s.f.showRebooked = true;
+          return "You ring everyone on the card yourself. The hall keeps the deposit. A couple of the wrestlers say ‘next time, then’ like they’re waiting to see if you mean it. People who saw the poster hear it’s off. You stick the hire quote back on the fridge."; } },
       { t:"Cancel before doors and tell the card yourself.", e:{ow:-6, rp:-2}, f:'cancelledShow',
         res:s=>ownCardPlan(s).crew
           ? ownCardPlan(s).crew.name + " offers to tell the others. You say you’ll do it. The venue keeps the deposit. Everybody who said yes hears from you before they find out online."
           : "You cancel. The venue keeps the deposit. You ring everyone on the card, then put up a notice for the people who were coming. The rivals post the old flyer anyway." }
+    ]},
+    { if:s=>s.f.rebookPending, who:'narr', txt:"For the next few weeks it’s the day job and every extra shift going. Each payday a little goes in the envelope marked ‘hall’. You stop answering the group chat about Saturdays." },
+    { if:s=>s.f.rebookPending, who:'you', choice:true, label:"Saving for the hall", rewind:'Show night', prompt:s=>{
+        const plan = ownCardPlan(s);
+        return 'The hall has another Saturday free. The smaller card needs $' + plan.smallCost + (plan.confirmed.length >= 2 ? ' and the full card $' + plan.fullCost : '') + '. You have $' + s.mon + '. How long do you keep working before you book it?';
+      }, options:[
+      { t:"Work until the smaller card is covered, then book it.", f:'rebookSmall',
+        e:s=>({ mon:Math.max(40, ownCardPlan(s).smallCost - s.mon + 30), bod:-3 }),
+        res:"You book the first Saturday you can pay for. The card will be shorter, but it’ll be paid for before doors." },
+      { t:"Keep working until you can pay for the full card.", if:s=>ownCardPlan(s).confirmed.length >= 2, f:'rebookFull',
+        e:s=>({ mon:Math.max(70, ownCardPlan(s).fullCost - s.mon + 30), bod:-6 }),
+        res:"You work a few more weeks than you’d like and take the later Saturday. By the time you ring the card again, the money for every envelope is already in the tin." }
     ]}
   ]},
   { stage:7, promotes:true, loc:'Pack-Down', place:'Car park · 1am', bg:'street', steps:[
@@ -3815,10 +3832,20 @@ const story = [
     { who:'narr', careerEcho:'localDoors', txt:"There’s a local wrestling flier on the light pole outside the chemist. Somebody has taped it up crooked." },
     { if:s=>s.f.steppedAway, who:'narr', txt:walkAwayMemory },
     { if:s=>s.f.limitedDates || s.f.forcedRetirement, who:'you', choice:true, label:"What you can still give", prompt:localDatePrompt, options:[
-      { t:"Work the short match, close to home.", if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=22 && s.mon>=12, f:'lastLocalMatch', e:{mon:-12},
+      { t:"Work the short match, close to home.", if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=22, f:'lastLocalMatch', e:{mon:-12},
         res:s=>careerPartner(s) + " meets you at the curtain and goes through the finish. You show where you need the space to plant your feet. There’ll be enough time for that." },
+      { t:"Postpone the date. Pick up shifts and ask for the next one.", if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=24 && s.mon<12 && (s.f.dateRebooks || 0) < 2,
+        e:{rp:-3}, f:'rebookPending',
+        res:s=>{ s.f.dateRebooks = (s.f.dateRebooks || 0) + 1; s.f.dateRebooked = true;
+          return careerPartner(s) + " says it’s fine, but the promoter gives your spot to a kid who’ll drive out for nothing. You tell them you’ll have the petrol money next time. You mean it."; } },
       { t:"Help from the floor and leave your gear at home.", if:s=>!!mentorContact(s), f:'cornerOnly', res:s=>mentorContact(s) + " calls before doors. You spend twenty minutes going over where to look if the crowd goes quiet. Then you take a chair where they can see you." },
       { t:"Leave Saturday free.", res:"You let them know before they print the card. You take the boots out of the car while there’s still enough light to see into the boot." }
+    ]},
+    { if:s=>s.f.rebookPending, who:'narr', txt:"You take every extra shift the roster has for a couple of weeks. The petrol money goes in the glovebox where you can’t spend it on lunch." },
+    { if:s=>s.f.rebookPending, who:'you', choice:true, label:"Saving for the date", rewind:'What you can still give', prompt:s=>'The short slot comes up again in a fortnight. It costs $12 to get there, and you have $' + s.mon + '. The extra shifts will cover it by then.', options:[
+      { t:"Ring back and take the next date.", f:'dateSaved',
+        e:s=>({ mon:Math.max(20, 12 - s.mon + 10), bod:-2 }),
+        res:"The promoter puts you back on the next card. This time the petrol money is already in the glovebox." }
     ]},
     { if:s=>s.f.lastLocalMatch, who:'narr', bout:'lastLocal' },
     { if:s=>s.f.lastLocalMatch, who:'narr', txt:"A kid at the door asks if you wrestle here every week. You can tell him you’ll be back when there’s somebody you want to work. That feels like enough." }
@@ -4055,8 +4082,11 @@ function careerOptions(state) {
   const body = injuryRestrictions(state), plan = ownCardPlan(state);
   return {
     forced:body.forced,
-    work:!body.forced && state.bod >= 22 && state.mon >= 30 && (state.rp >= 30 || careerPartners(state).length > 0),
-    promote:state.mon >= 80 && state.rp >= 35 && (state.ow >= 16 || plan.confirmed.length >= 2)
+    // Short on money doesn't hide this either: the first date waits while you work shifts.
+    work:!body.forced && state.bod >= 22 && (state.rp >= 30 || careerPartners(state).length > 0),
+    // Money doesn't lock the door here. If the hire isn't covered by show night,
+    // the show is postponed: you lose rep, work shifts and book it again.
+    promote:state.rp >= 35 && (state.ow >= 16 || plan.confirmed.length >= 2)
   };
 }
 function careerDecisionPrompt(state) {
@@ -4065,13 +4095,11 @@ function careerDecisionPrompt(state) {
   if (options.forced) reasons.push('The injuries keep coming back, and you’ve been told you can’t go back in the ring.');
   else if (!options.work) {
     if (state.bod < 22) reasons.push('You can barely get through a shift as it is.');
-    if (state.mon < 30) reasons.push('There isn’t thirty to spare for another booking.');
     if (state.rp < 30 && !careerPartners(state).length) reasons.push('Nobody you trust is offering a match you can afford to take.');
-  }
+  } else if (state.mon < 30) reasons.push('Money’s tight. The next date might have to wait for a few extra shifts.');
   if (!options.promote) {
-    if (state.mon < 80) reasons.push('You’re short of the eighty needed up front for a room.');
     if (state.rp < 35 || state.ow < 16 && ownCardPlan(state).confirmed.length < 2) reasons.push('There aren’t enough people willing to back a card with your name on it yet.');
-  }
+  } else if (state.mon < 80) reasons.push('A room costs about eighty up front, and you don’t have it yet. You’d be saving as you go.');
   const first = careerPartners(state)[0];
   const message = first ? ' ' + first + ' has already asked what you’re doing next.' : '';
   return 'You helped Robby get his show off the ground. He went with Leroy’s crew. Now most of them are gone, and he’s back looking for people. Where do you put your time next?' + message +
@@ -4130,6 +4158,7 @@ function endingFor(state){
   const ranShow = state.f.showPath && !state.f.cancelledShow;
   if (ranShow) return { title:'Your Own Show', kick:'Ending · One card on your terms', text:
     (state.f.forcedRetirement ? 'Your gear stayed in the garage. ' : '') +
+    (state.f.showRebooked ? 'The first date fell through. You worked the shifts and booked the hall again. ' : '') +
     (state.f.smallOwnCard ? 'You kept the short running order with the crossed-out matches. ' : 'You kept the running order. ') + (ownCardPlan(state).confirmed.length
       ? ownCardPlan(state).confirmed[0] + ' asks if you’ll run again. ' : 'The hall asks if you’ll run again. ') +
     'You say you’ll work out what it cost first.' + tail };
@@ -4143,6 +4172,7 @@ function endingFor(state){
   if (state.f.steppedAway) return { title:'Saturday Is Yours', kick:'Ending · Walked away', text:
     'You can still hear the first room when you think about it. Thirty people, folding chairs, that nan yelling her lungs out. You keep the tapes. A few weeks later you open the boot at the shops and realise you’ve stopped expecting to see the gear bag.' + tail };
   return { title:'Still on the Card', kick:'Ending · Picking your dates', text:
+    (state.f.lastLocalMatch && state.f.dateRebooked ? 'It took a couple of weeks of extra shifts to get there. ' : '') +
     (state.f.lastLocalMatch ? 'You and ' + careerPartner(state) + ' work the short slot. Afterwards you stick around to talk to the kids by the exit. On Monday, the gear is still in the boot and you make it through your shift.'
       : state.f.cornerOnly ? 'You go to the hall with no kit. ' + mentorContact(state) + ' asks if you’ll come back next week and sit in on the calls. You say you’ll check the roster.'
       : 'The next time someone rings, you ask who you’re working, what time you need to be there, and whether the trip makes sense. Some weeks the phone goes quiet. Other weeks you’re still fit to clock in on Monday.') + tail };
@@ -4307,6 +4337,15 @@ function resetPlayUI(){
 }
 
 /* ---------- Background ---------- */
+/* Painted rooms for the generic scenes, so a show night or a shed is a real
+   place instead of a flat drawing (DESIGN.md, Composition). */
+const SCENE_PAINTINGS = {
+  show:  { room:'assets/venues/wal-room.jpg', ring:'assets/venues/wal-ring.jpg' },
+  shed:  { room:'assets/venues/redgum-room.jpg', ring:'assets/venues/redgum-ring.jpg' },
+  hall:  { room:'assets/venues/kestrel-room.jpg', ring:'assets/venues/kestrel-ring.jpg' },
+  venue: { room:'assets/venues/framehouse-room.jpg', ring:'assets/venues/framehouse-ring.jpg' },
+  bay:   { room:'assets/venues/coast-room.jpg', ring:'assets/venues/coast-ring.jpg' }
+};
 const SCENE_CROPS = {
   dayJob:'40 100 1520 610',
   lunchStreet:'405 330 820 246',
@@ -4401,9 +4440,19 @@ function setBg(key){
   for (const token of ['--scene-panel','--scene-edge','--scene-ink']) $('vn').style.removeProperty(token);
   const on = bgFlip ? $('bgA') : $('bgB'), off = bgFlip ? $('bgB') : $('bgA');
   on.innerHTML = SCENES[key](); on.dataset.scene = key;
-  const view = $('sceneView'), crop = SCENE_CROPS[key];
-  $('sceneCard').classList.toggle('has-view', !!crop);
-  if (crop) {
+  const view = $('sceneView'), crop = SCENE_CROPS[key], art = SCENE_PAINTINGS[key];
+  $('sceneCard').classList.toggle('has-view', !!(crop || art));
+  if (art) {
+    /* A painted room stands in for the flat drawing. The scene key (and so the
+       player's outfit, colours and sounds) stays the same. */
+    const room = document.createElement('img');
+    room.src = artworkURL(art.room); room.alt = '';
+    on.replaceChildren(room);
+    document.body.dataset.painted = '1';
+    const ring = document.createElement('img');
+    ring.src = artworkURL(art.ring || art.room); ring.alt = '';
+    view.replaceChildren(ring);
+  } else if (crop) {
     view.innerHTML = SCENES[key]();
     view.firstElementChild.setAttribute('viewBox', crop);
   } else view.replaceChildren();
@@ -5418,7 +5467,12 @@ function showResultView(o){
   box.append(contButton('Continue', o.onCont));
   typeText(dl, o.txt, null, o.slow);
 }
-function after(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.res = null; s.step++; show(); }
+function after(){
+  if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.res = null;
+  const steps = story[s.scene]?.steps || [], back = steps[s.step]?.rewind ? steps.findIndex(x => x.label === steps[s.step].rewind) : -1;
+  if (back >= 0 && s.f.rebookPending) { s.f.rebookPending = false; s.step = back; } else s.step++;
+  show();
+}
 
 /* ---------- Ending ---------- */
 function ending(){
@@ -5446,6 +5500,14 @@ function ending(){
     row.append(value, label);
     return row;
   }));
+  if (s.bestMatch) {   // the match the career is remembered by
+    const row = document.createElement('div'), value = document.createElement('b'), label = document.createElement('span');
+    row.className = 'end-best';
+    value.textContent = starText(s.bestMatch.stars);
+    label.textContent = 'Best match · against ' + s.bestMatch.opp + (s.bestMatch.loc ? ' · ' + s.bestMatch.loc : '');
+    row.append(value, label);
+    $('endStats').append(row);
+  }
   $('endLog').replaceChildren(...s.log.map(entry => {
     const item = document.createElement('li'), heading = document.createElement('i');
     heading.textContent = (s.circuit ? 'The Circuit' : STAGES[entry.stage].name) + ' · ' + entry.loc;
@@ -6199,6 +6261,11 @@ function renderBoard(){
     b.querySelector('.of').textContent = isJohnnyTagBooking(o) ? 'Tag booking with Robby. The other team is on the running order.' : reply?.offer || o.flav;
     b.onclick = () => toggleOffer(o.id);
     const mark = VENUE_ART[o.v];
+    const venueArt = mark && !o.vague && (PAINTED[mark.scene]?.ring || PAINTED[mark.scene]?.room);
+    if (venueArt) {   // the offer shows the room you'd be working in (ui.css, Booking posters)
+      b.classList.add('has-art');
+      b.style.setProperty('--offer-art', `url("${artworkURL(venueArt)}")`);
+    }
     if (mark && PAINTED[mark.scene]?.logo && !o.vague) {
       const logo = document.createElement('img');
       logo.className = 'offer-logo';
@@ -6715,8 +6782,8 @@ function renderQRes(it){
     if (fresh) { const pc = $('pcard'); pc.classList.remove('slump'); void pc.offsetWidth; pc.classList.add('slump'); }
   }
   if (it.matchCard) {
-    const {opp, tone, line, tag, masked} = it.matchCard;
-    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head)});
+    const {opp, tone, line, tag, masked, stars, best} = it.matchCard;
+    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best});
   }
   showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, accent:it.accent, onCont:nextQ });
 }
@@ -7451,6 +7518,23 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
     }
     verdict.append(label);
     card.append(verdict);
+    if (recap.stars != null) {
+      const rating = document.createElement('div');
+      rating.className = 'recap-stars' + (recap.best ? ' best' : '');
+      rating.setAttribute('role', 'img');
+      rating.setAttribute('aria-label', 'Match rating ' + recap.stars + ' out of 5. ' + starVerdict(recap.stars) + (recap.best ? '. New career best.' : '.'));
+      const glyphs = document.createElement('b'), words = document.createElement('span');
+      for (let n = 1; n <= 5; n++) {
+        const star = document.createElement('i');
+        star.className = 'star ' + (recap.stars >= n ? 'full' : recap.stars >= n - .5 ? 'half' : 'empty');
+        star.textContent = '★';
+        glyphs.append(star);
+      }
+      words.textContent = starVerdict(recap.stars);
+      rating.append(glyphs, words);
+      if (recap.best) { const tag = document.createElement('em'); tag.textContent = 'Career best'; rating.append(tag); }
+      card.append(rating);
+    }
   }
   return card;
 }
@@ -8890,6 +8974,28 @@ function showMatchPayoff(it) {
   box.hidden = !lines.length;
 }
 
+/* Comic sound words over the ring. They only decorate the exchange that just
+   happened; they change nothing and skip themselves when motion is reduced. */
+const RING_SFX = {
+  strike:['WHAP!','SMACK!','CHOP!','POW!'], slam:['SLAM!','KA-THUD!','WHUMP!'], bump:['THUD!','OOF!','CRASH!'],
+  kickout:['KICK OUT!','TWO!','NOT YET!'], rope:['ROPE!'], tag:['TAG!'], heat:['POP!','YEAH!','LISTEN!'], turn:['BLINDSIDE!']
+};
+function ringSfx(frame, impact, playerHit, opponentHit) {
+  const stage = frame.querySelector('.bout-stage') || frame;
+  stage.querySelectorAll('.ring-sfx').forEach(el => el.remove());
+  const words = RING_SFX[impact];
+  if (!words || FAST || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const el = document.createElement('div'), word = document.createElement('b');
+  el.className = 'ring-sfx';
+  el.dataset.impact = impact;
+  el.dataset.side = playerHit ? 'you' : opponentHit ? 'opp' : 'mid';
+  el.setAttribute('aria-hidden', 'true');
+  el.style.setProperty('--tilt', (Math.random() * 14 - 7).toFixed(1) + 'deg');
+  word.textContent = words[Math.floor(Math.random() * words.length)];
+  el.append(word);
+  stage.append(el);
+  setTimeout(() => el.remove(), 1700);
+}
 function ringImpact(b, last, turn) {
   if (turn) return 'turn';
   if (last.result && !last.result.draw && !last.result.method && !last.result.extraSpot) return 'pin';
@@ -9300,6 +9406,7 @@ function renderBout(it, animate = false) {
       lamp.dataset.kick = impact;
       clearTimeout(lamp._kick);
       lamp._kick = setTimeout(() => { delete lamp.dataset.kick; }, 460);
+      ringSfx(ringFrame, impact, playerHit, opponentHit);
     }
   }
   if (animate && last && b.heat > last.heatBefore) art.dataset.cheer = 'true';
@@ -9553,6 +9660,23 @@ function afterMatchContext(ctx, drill) {
     : {...ctx, place:'Behind the curtain', bg:'backstage'};
 }
 
+/* Match rating: how the room took the match, in the stars wrestlers argue
+   about. It changes no stats. It gives every match a result worth chasing:
+   a hot crowd, a partner you trust and a clean finish all push it up. */
+function matchStars(b, result) {
+  let v = 0.5 + (b.heat || 0) * 0.5 + (b.trust >= 4 ? 0.5 : b.trust >= 3 ? 0.25 : 0);
+  if (b.comebackStandout && !result.fumbled) v += 0.5;
+  if (result.extraSpot === 'landed') v += 0.25; else if (result.extraSpot === 'missed') v -= 0.5;
+  if (b.gaveNearFall) v += 0.25;
+  if (result.fumbled) v -= 1;
+  if (result.method) v -= 1; else if (result.changedFinish) v -= 0.5;
+  return Math.min(5, Math.max(0.5, Math.floor(v * 2 + 1e-9) / 2));   // five stars needs everything to go right
+}
+function starText(v) { return '★'.repeat(Math.floor(v)) + (v % 1 ? '½' : ''); }
+function starVerdict(v) {
+  return v >= 5 ? 'The one they’ll put on the tape' : v >= 4.5 ? 'Match of the night' : v >= 4 ? 'People will talk about that one'
+    : v >= 3 ? 'The room was with you' : v >= 2 ? 'A fair night’s work' : v >= 1.5 ? 'It never really got going' : 'The room checked their phones';
+}
 function finishBout(it, result) {
   const { b, ctx, w } = it, { won, draw } = result;
   if (!b.drill && !b.tag && !b.mask) s.lastSinglesOpponent = it.opp;
@@ -9698,11 +9822,15 @@ function finishBout(it, result) {
     result.changedFinish ? 'Finish changed in the ring' : result.fumbled ? 'The planned finish broke down' :
     ['safe-singles','pair-simple'].includes(b.last?.move) ? 'Simpler cover · Booked result kept' : b.tagFinishReset && !result.changedFinish && !result.fumbled && !result.extraSpot ? 'Finish reset · Booked result kept' :
     repairWorked ? 'You earned back his trust' : result.extraSpot === 'landed' ? 'Extra spot landed · Booked result kept' : draw ? 'Kept the agreed draw' : won ? 'Won as agreed' : 'Lost as agreed · the promoter can count on you';
+  const stars = b.drill ? null : matchStars(b, result);
+  const beatsBest = stars != null && !b.lastLocal && (!s.bestMatch || stars > s.bestMatch.stars);
+  const careerBest = beatsBest && !!s.bestMatch;   // the first match sets the mark; later ones have to beat it
+  if (beatsBest) s.bestMatch = { stars, opp:(b.mask ? maskLabel() : it.opp).slice(0, 80), loc:String(ctx.loc || '').slice(0, 120) };
   const recap = R({ kind:'match', impact, bumps:b.takenBumps || 0, speaker:b.drill ? 'Training' : 'After the bell',
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
     ...(expo ? {expoRingside:true} : b.carny === 'party' ? {partyRingside:true} : {}),
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
-      line:finishLine},
+      line:finishLine, ...(stars != null ? {stars, best:careerBest} : {})},
     e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0), ca:appeal }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.storySpot === 'recoveryHeel') {
@@ -10643,6 +10771,9 @@ function validState(x){
   if (x.lastSinglesOpponent != null && (typeof x.lastSinglesOpponent !== 'string' || x.lastSinglesOpponent.length > 80)) return false;
   if (x.recentWeeks != null && (!Array.isArray(x.recentWeeks) || x.recentWeeks.length > 3 ||
     !x.recentWeeks.every(k => k === null || Object.hasOwn(GAPNAME,k)))) return false;
+  if (x.bestMatch != null && (typeof x.bestMatch !== 'object' || !Number.isFinite(x.bestMatch.stars) || x.bestMatch.stars < 0.5 || x.bestMatch.stars > 5
+    || !Number.isInteger(x.bestMatch.stars * 2) || typeof x.bestMatch.opp !== 'string' || x.bestMatch.opp.length > 80
+    || typeof x.bestMatch.loc !== 'string' || x.bestMatch.loc.length > 120)) return false;
   if (x.ringName !== undefined && (typeof x.ringName !== 'string' || x.ringName.length > 22)) return false;
   if (x.mercName !== undefined && (typeof x.mercName !== 'string' || x.mercName.length > 22)) return false;
   if (x.babyfaceNamed != null && typeof x.babyfaceNamed !== 'boolean') return false;
@@ -10719,7 +10850,9 @@ function validState(x){
       && (i.bumpRecovery == null || Number.isInteger(i.bumpRecovery) && i.bumpRecovery>=0 && i.bumpRecovery<=22)
       && (i.matchCard == null || i.kind === 'match' && typeof i.matchCard.opp === 'string' && typeof i.matchCard.line === 'string'
         && typeof i.matchCard.tag === 'boolean' && (i.matchCard.masked == null || typeof i.matchCard.masked === 'boolean')
-        && ['', 'win','changed'].includes(i.matchCard.tone))
+        && ['', 'win','changed'].includes(i.matchCard.tone)
+        && (i.matchCard.stars == null || Number.isFinite(i.matchCard.stars) && i.matchCard.stars >= 0.5 && i.matchCard.stars <= 5 && Number.isInteger(i.matchCard.stars * 2))
+        && (i.matchCard.best == null || typeof i.matchCard.best === 'boolean'))
       && (i.impact == null || typeof i.impact === 'object' && !Array.isArray(i.impact)
         && Object.entries(i.impact).every(([site, amount]) => Object.hasOwn(INJURIES, site)
           && Number.isInteger(amount) && amount > 0 && amount <= 5))
@@ -11282,6 +11415,8 @@ function openNotebook(initialView, focus) {
       ['Body ' + s.bod, 'Physical condition, not appearance or wrestling skill. ' + STAT_NOTE.bod[1]],
       ['Bump count · '+s.bumpCount, 'Recorded falls this career, not a fixed medical limit. Rest reduces recent strain, not the total. '+
         (bumpFatigue() ? 'You’re carrying enough knocks to start the next match with one less Stamina.' : 'You aren’t carrying a starting Stamina penalty from bumps right now.')],
+      ...(s.bestMatch ? [['Best match · ' + starText(s.bestMatch.stars), 'Against ' + s.bestMatch.opp + (s.bestMatch.loc ? ' at ' + s.bestMatch.loc : '') +
+        '. A hot crowd, a partner who trusts you and a clean finish earn more stars. A rating changes no stats.']] : []),
       ['Skill ' + s.sk + '/30', STAT_NOTE.sk[1]],
       ['Rep ' + s.rp, STAT_NOTE.rp[1]],
       ['Crowd Appeal ' + s.ca, STAT_NOTE.ca[1]],
