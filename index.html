@@ -5058,6 +5058,9 @@ function setDesk(kind, title = ''){
   delete $('choices').dataset.arrival;
   delete heading.dataset.arrival;
   delete $('dialogue').dataset.reveal;
+  $('dialogue').removeAttribute('tabindex');
+  $('dialogue').removeAttribute('role');
+  $('dialogue').removeAttribute('aria-label');
   if (kind) vn.dataset.desk = kind;
   else delete vn.dataset.desk;
   heading.textContent = title;
@@ -5583,6 +5586,11 @@ function showResultView(o){
     o.real?.mon > 0 || o.real?.ca > 0 || o.real?.rp > 0 ? 'reward' : 'result';
   if (o.extra) summary.appendChild(o.extra);
   const poster = !!o.extra?.classList.contains('match-recap');
+  if (poster) {
+    dl.tabIndex = 0;
+    dl.setAttribute('role','region');
+    dl.setAttribute('aria-label','After the bell story');
+  }
   const chips = document.createElement('div'); chips.className = poster ? 'chips recap-rewards' : 'chips';
   const noCash = ['<span class="chip flat">No cash</span>', '<span class="chip flat">No cash · a feed</span>'];
   chips.innerHTML = noCash.includes(o.chips) ? o.chips : chipsHTML(o.payday ? {...o.real,mon:0} : o.real, poster);
@@ -7640,6 +7648,10 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
   }
   card.append(kicker, names, details);
   if (recap && !recap.preview) {
+    const score = document.createElement('div');
+    score.className = 'recap-score';
+    const commentary = document.createElement('div');
+    commentary.className = 'recap-crowd-notes';
     const verdict = document.createElement('strong');
     verdict.className = 'recap-verdict';
     verdict.dataset.win = String(recap.win);
@@ -7652,7 +7664,7 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
       verdict.append(crown);
     }
     verdict.append(label);
-    card.append(verdict);
+    score.append(verdict);
     if (recap.stars != null) {
       const rating = document.createElement('div');
       rating.className = 'recap-stars' + (recap.best ? ' best' : '');
@@ -7665,24 +7677,31 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
         star.textContent = '★';
         glyphs.append(star);
       }
+      glyphs.setAttribute('aria-hidden', 'true');
+      const number = document.createElement('span');
+      number.className = 'recap-rating-number';
+      number.textContent = recap.stars + '/5';
+      words.className = 'recap-rating-words';
       words.textContent = starVerdict(recap.stars);
-      rating.append(glyphs, words);
+      rating.append(glyphs, number, words);
       if (recap.best) { const tag = document.createElement('em'); tag.textContent = 'Career best'; rating.append(tag); }
-      card.append(rating);
+      score.append(rating);
       if (recap.behind) {
         const behind = document.createElement('div');
         behind.className = 'recap-behind';
         behind.dataset.level = recap.behind;
         behind.textContent = CROWD_BEHIND_RECAP[recap.behind];
-        card.append(behind);
+        commentary.append(behind);
       }
       if (recap.streak) {
         const streak = document.createElement('div');
         streak.className = 'recap-streak' + (recap.streak >= 3 ? ' hot' : '');
-        streak.textContent = 'Best crowd streak: ' + recap.streak + ' in a row' + (recap.streak >= 3 ? ' · counted towards rating' : '');
-        card.append(streak);
+        streak.textContent = 'Best streak: ' + recap.streak + ' in a row' + (recap.streak >= 3 ? ' · boosted rating' : '');
+        commentary.append(streak);
       }
     }
+    card.append(score);
+    if (commentary.childElementCount) card.append(commentary);
   }
   return card;
 }
