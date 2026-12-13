@@ -5942,7 +5942,7 @@ function promoterPay(v, vague, approach, terms = {}) {
     text = `You count $${cash} in the envelope. Some of it will go straight back into the car or your gear.`;
   } else if (terms.carny && CARNY[terms.carny]) {
     const partyV = terms.carny === 'party' ? (PARTY_VARIANTS.find(v => v.id === terms.partyId) || PARTY_VARIANTS[0]) : null;
-    text = partyV ? partyV.after : CARNY[terms.carny].after;
+    text = partyV ? partyV.after + (partyV.id === 'balloons' ? '' : ' The parent settles the $20 before you pack down.') : CARNY[terms.carny].after;
     if (terms.carny === 'party') e.mon = (e.mon || 0) + 20;
   } else {
     text = food ? pick('foodT', T.foodTxt) : 'You worked the booking. There’s no money for you.';
@@ -6090,21 +6090,21 @@ const PARTY_VARIANTS = [
     head:'The uncle’s party',
     day:'The uncle meets you at the gate and tells you how they used to do it. The parent is behind him with the cake, asking you to keep it soft. You set the ring up between the sprinkler and the clothesline.',
     crowd:'The uncle calls the spots from the plastic chairs. The birthday kid copies him.',
-    after:'The uncle shakes your hand like you just worked a show. The parent gives you twenty dollars and asks if you’ll do the nephew’s party next year. The ring still has to come down.' },
+    after:'The uncle shakes your hand like you just worked a show. The parent asks if you’ll do the nephew’s party next year.' },
   { id:'dog', name:'A kid’s birthday party',
     flav:'A small yard, a big dog, and a parent who booked two wrestlers because the kids asked.',
     call:'Keep it gentle. The dog is loose. The birthday kid picked you as the baddie.',
     head:'The dog’s yard',
     day:'The yard is smaller than the flier made it look. The dog is on a lead that doesn’t hold. You set the ring up with one post in the garden bed so the dog has somewhere to stand that isn’t under the ropes.',
     crowd:'The dog barks every time somebody hits the mat. The birthday kid thinks that’s the cue to boo.',
-    after:'The parent gives you twenty dollars and a container of sausage rolls. The dog got cake on your boot. The ring still has to come down before you can get the car out.' },
+    after:'The parent hands you a container of sausage rolls. The dog got cake on your boot.' },
   { id:'twins', name:'A kid’s birthday party',
     flav:'Twins. Two cakes. They couldn’t agree on who the baddie is, so the parent said both of you.',
     call:'Keep it gentle. There are two birthday kids and they want different finishes.',
     head:'The twins’ party',
     day:'Two names on the banner. The parent shrugs and says they couldn’t agree, so just make it look real and don’t pick a winner until the end. You carry the boards past a pile of presents.',
     crowd:'One twin cheers. The other boos. Their friends pick sides.',
-    after:'The parent gives you twenty dollars and says the twins are still arguing about who won. There’s frosting on the bottom rope. The ring still has to come down.' }
+    after:'The twins are still arguing about who won. There’s frosting on the bottom rope.' }
 ];
 function pickParty() {
   const used = s.f.partyUsed || [];
@@ -6282,7 +6282,7 @@ function genOffers(stage, introductions = []){
     const party = partyDue && offers.find(o => o.v === 'widebay' && openSpecial(o));
     const stranger = offers.find(o => o.v === 'stranger' && openSpecial(o));
     let novelty = null;
-    if (party && s.monthN % 2 === 0) {
+    if (party) {
       const v = pickParty();
       Object.assign(party,{carny:'party',partyId:v.id,name:'Wide Bay · ' + v.name,flav:v.flav});
       novelty = party;
@@ -7699,7 +7699,7 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
       if (recap.streak) {
         const streak = document.createElement('div');
         streak.className = 'recap-streak' + (recap.streak >= 3 ? ' hot' : '');
-        streak.textContent = 'Best crowd streak: ' + recap.streak + ' in a row' + (recap.streak >= 3 ? ' · rating bonus' : '');
+        streak.textContent = 'Best crowd streak: ' + recap.streak + ' in a row' + (recap.streak >= 3 ? ' · counted towards rating' : '');
         card.append(streak);
       }
     }
@@ -8504,7 +8504,7 @@ function renderShowCall(it){
   if (canDrive && b.weekRust) message += ' ' + ROUTINE_LINES.rusty;
   if (b.carny === 'party' && canDrive) {
     const partyV = PARTY_VARIANTS.find(v => v.id === b.partyId) || PARTY_VARIANTS[0];
-    message = partyV.call + ' There’s one short exchange to win the kids over before the agreed pin.';
+    message = partyV.call + ' Win the kids over, stick to the agreed ending and be out of the ring by cake time.';
     if (b.bumpFatigue) message += ' The falls are still with you: start with one less Stamina.';
     if (b.weekFatigue) message += ' ' + ROUTINE_LINES[b.weekFatigue];
     if (b.weekRust) message += ' ' + ROUTINE_LINES.rusty;
@@ -8703,7 +8703,8 @@ function showBoutLayout(visible) {
     stopPinVictory();
     delete document.body.dataset.momentum;
     delete document.body.dataset.stage;
-    for (const id of ['crowdBar','tagStatus','prepStatus','boutBrief','practiceCoach','matchJob']) $(id).hidden = true;
+    for (const id of ['crowdBar','crowdStreak','tagStatus','prepStatus','boutBrief','practiceCoach','matchJob']) $(id).hidden = true;
+    document.querySelectorAll('.bout-stage :is(.streak-banner,.finish-stamp)').forEach(node => node.remove());
   }
   $('vn').classList.toggle('in-bout', visible);
   if (visible) {
@@ -9257,10 +9258,10 @@ function finishChoiceNote(it, key) {
 function finishStamp(result, ending, detail) {
   const stage = document.querySelector('#vn .bout-stage');
   if (!stage) return;
-  stage.querySelectorAll('.finish-stamp').forEach(el => el.remove());
+  stage.querySelectorAll('.finish-stamp,.streak-banner').forEach(el => el.remove());
   if (FAST || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const word = ending === 'elimination' ? (result.won ? 'WINNER!' : 'OVER THE TOP!') : ending === 'countout' ? 'COUNT-OUT!'
-    : result.method === 'dq' ? 'DQ!' : result.draw ? 'TIME!' : result.won ? 'WINNER!' : 'THREE!';
+    : result.method === 'dq' ? 'DQ!' : result.draw ? 'TIME!' : result.won ? 'WINNER!' : result.fumbled ? 'BELL!' : 'THREE!';
   const el = document.createElement('div');
   el.className = 'finish-stamp';
   el.dataset.result = result.draw ? 'draw' : result.won ? 'win' : 'loss';
@@ -9280,10 +9281,10 @@ function drawCrowdStreak(b, last, animate) {
   if (box.hidden) { delete box.dataset.state; return; }
   box.dataset.state = broke ? 'broken' : n >= 3 ? 'hot' : 'warm';
   box.querySelector('b').textContent = broke ? 'Streak over' : '×' + n;
-  box.querySelector('span').textContent = broke ? 'The crowd settled' : n >= 3 ? 'Hot streak · rating bonus' : 'Crowd streak · one more for a bonus';
+  box.querySelector('span').textContent = broke ? (b.heat < last.heatBefore ? 'The crowd cooled' : 'Crowd held steady') : n >= 3 ? 'Hot streak · counts towards rating' : 'Crowd streak · one more for a bonus';
   if (animate && n !== 3) document.querySelectorAll('#vn .streak-banner').forEach(el => el.remove());
   if (animate) { box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump'); }
-  if (animate && n === 3 && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (animate && n === 3 && !last?.result && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const stage = document.querySelector('#vn .bout-stage');
     if (!stage) return;
     stage.querySelectorAll('.streak-banner').forEach(el => el.remove());
@@ -10124,7 +10125,10 @@ function finishBout(it, result) {
       text = 'The hood comes off. You didn’t put their guy over. The promoter sees your face. That match doesn’t count, and the envelope is still the one from the first bell.';
     }
   }
-  if (b.carny && CARNY[b.carny]) text += ' ' + CARNY[b.carny].crowd;
+  if (b.carny && CARNY[b.carny]) {
+    const party = b.carny === 'party' && PARTY_VARIANTS.find(v => v.id === b.partyId);
+    text += ' ' + (party?.crowd || CARNY[b.carny].crowd);
+  }
   if(b.reelDelivered==='all') text += '\n\nHe watches the replay before he asks if you’re all right. His clip starts at his first move and cuts before the finish. The room cheered, but less of that reaction carries over to you.';
   if(b.reelDelivered==='trade') text += '\n\nHe sends the clip around. You can see the bit where he let you back in, right at the end. It’s mostly his reel, but at least the room saw both of you in the match.';
   text += finishWarning(it,result);
@@ -10507,7 +10511,8 @@ function renderPartyAftershow(it) {
     };
     options.append(button);
   }
-  typeText(body, 'The parent thanks you and settles the agreed $20.' +
+  const party = PARTY_VARIANTS.find(v => v.id === it.partyId);
+  typeText(body, (party && party.id !== 'balloons' ? party.after + ' ' : '') + 'The parent settles the agreed $20.' +
     (withheld ? ' $'+withheld+' goes back to the crew for the lift. ' : ' ') +
     'You’ve done your share of pack-down. The crew are still loading the trailer, and a few kids are hanging around hoping for a photo. How do you spend the last bit of the afternoon?');
 }

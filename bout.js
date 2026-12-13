@@ -428,7 +428,7 @@ function practiceSite(b) {
 }
 const LAST_CALL = {
   lock:'You kept it in the hold.', rush:'You spent the breath on the opening.',
-  sell:'You gave him the lead.', slam:'The lift landed.', flash:'You took the short one.',
+  sell:'You gave him the lead.', slam:'The lift landed.', 'missed-slam':'You couldn’t get him over.', flash:'You took the short one.',
   cutoff:'You fought for the quick one.', ropes:'You went to the ropes.',
   'skill-redirect':'You turned with the hold.', 'skill-chain':'You chained it without the lift.',
   'steady-comeback':'You took the comeback on your feet.', 'heel-call-big':'You gave them the big fall.',
@@ -1394,7 +1394,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
       .replace('while he argues with the group at the apron', 'while he gives the group at the apron something to watch')
       .replace('the way you called it backstage', 'the way you called it at the apron');
   }
-  b.echoMove = move;
+  b.echoMove = move === 'slam' && motion !== 'slam' ? 'missed-slam' : move;
   // Crowd streak: back-to-back exchanges that raise the crowd. It never changes the result, only the match rating.
   const streakBefore = b.streak || 0;
   b.streak = b.heat > heatBefore ? Math.min(30, (b.streak || 0) + 1) : 0;
