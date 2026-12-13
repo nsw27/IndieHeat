@@ -10,7 +10,7 @@ const {chromium}=require('playwright');
    s=freshState();
    Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,
     scene:story.findIndex(sc=>sc.stage===3),stageSeen:3,monthN:2,mon:222,bod:16,rp:42,ca:9,mode:'month'});
-   s.f.sheetLesson=true;s.f.loanOwe=20;s.owed.awf=20;
+   s.f.sheetLesson=true;s.owed.awf=20;
    const w=2,offer={id:'birthday',v:'pcyc',name:'A kid’s birthday party',w,carny:'party'};
    s.mo={n:2,wk:w,stage:3,offers:[offer],picked:[offer.id],played:0,cal:[{},{},{show:offer.id},{}]};
    setBg('dayJob');s.q=[{t:'gap',w,ctx:{loc:'Your Week',place:'Third week',bg:'dayJob'}}];s.qi=0;
@@ -46,23 +46,22 @@ const {chromium}=require('playwright');
   }
   await p.setViewportSize({width:1280,height:720});
   await p.waitForFunction(()=>document.getElementById('choices').dataset.weekLayout==='rows');
-  await p.locator('#acts button[data-k=repay]').focus();
+  await p.locator('#acts button[data-k=collect]').focus();
   await p.setViewportSize({width:390,height:844});
   await p.waitForFunction(()=>document.getElementById('choices').dataset.weekLayout==='tabs' &&
     document.getElementById('acts').dataset.choicePage==='extra');
-  assert.equal(await p.evaluate(()=>document.activeElement?.dataset.k),'repay');
-  // A legacy party offer has separate costs, even when the fare is borrowed.
+  assert.equal(await p.evaluate(()=>document.activeElement?.dataset.k),'collect');
+  // A legacy party offer has separate costs, which count toward the same trip.
   await p.setViewportSize({width:1366,height:768});
   const budget=await p.evaluate(()=>{
    const offer=s.mo.offers[0], total=weekTripCost(offer), fare=dueFare(offer);
    s.mon=total+5;s.bod=80;s.f.loanOwe=0;
    s.mo.cal[0].gap='promo';s.mo.cal[1].gap='rest';s.mo.wk=2;
    show();finishTyping();
-   return {total, fare, fee:WEIGHTS_FEE, debtless:weekTripCost({...offer,loan:true}),
+   return {total, fare, fee:WEIGHTS_FEE, 
     workHint:weekTripImpact(offer,100)};
   });
   assert.ok(budget.total>budget.fare);
-  assert.equal(budget.debtless,budget.total-budget.fare);
   assert.match(await p.locator('.week-brief-prep').textContent(),new RegExp(budget.total+' needed.*5 left'));
   assert.match(await p.locator('.week-brief-banked').textContent(),/starting Stamina.*opening Crowd/);
   await p.evaluate(()=>{s.mon=WEIGHTS_FEE;show();finishTyping();});
@@ -73,7 +72,7 @@ const {chromium}=require('playwright');
   await p.locator('.act[data-k=work]').click();
   await p.waitForFunction(()=>s.q[s.qi].t==='res');
   assert.equal(await p.evaluate(()=>s.q[s.qi].e.mon),100);
-  console.log('Trip extras, borrowed fare, banked prep, spending warnings and paycheck verified');
+  console.log('Trip extras, banked prep, spending warnings and paycheck verified');
   assert.deepEqual(errors,[]);
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

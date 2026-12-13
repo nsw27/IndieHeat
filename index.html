@@ -3548,8 +3548,8 @@ const story = [
     ]},
     { who:'narr', txt:"Shane and another wrestler want a lift to the next card. It’s four hours each way and the return trip costs $80 in petrol." },
     { who:'you', choice:true, label:"Petrol money", prompt:s=>s.f.recoveryStory
-      ? "Later, when you’re ready for the long drive again, Shane still wants a lift. He says they’ll sort you out on the way back. Who pays for the drive?"
-      : "They say they’ll sort you out on the way back. Who pays for the drive?", options:[
+      ? "When you’re ready for the long drive again, Shane asks for a lift and wants you to cover his twenty. Says he’ll send it later. Do you front their shares?"
+      : "Shane says, “Can you cover my twenty? I’ll send it when I get paid.” The other bloke nods along. Do you front their shares?", options:[
       { t:"Ask for their share before you leave.", f:'fuelUpFront', e:{mon:-60},
         lines:[
           { who:'you', mood:'n', txt:"Twenty each before we go. If we’re all right with that I’ll be outside at noon." },
@@ -3879,8 +3879,8 @@ const story = [
         res:"He puts you across from a kid who still puts tape on his boots before his gear. You decide to give him the first two minutes. He spends the entire drive home wanting to know whether he did all right." },
       { t:"Take a month off. Keep the number.", e:{bod:8},
         res:"The promoter writes back ‘all good’ and leaves it there. You wake up Saturday and the first thing you notice is your shoulder didn’t wake you up." },
-      { t:"Ask for fuel money up front this time.", e:{bod:3, rp:-1},
-        res:"He says the other bloke will do it for free. By dinner your name is off the card. You pick up the Saturday shift you’d been about to give away." }
+      { t:"Turn down the long drive. Keep the paid shift.", e:{bod:3, rp:-1},
+        res:"You tell him you’re not spending your wages to work another unpaid date. He finds someone who will. You keep the Saturday shift you were about to give away." }
     ]},
     { who:'narr', careerEcho:'localDoors', txt:"There’s a local wrestling flier on the light pole outside the chemist. Somebody has taped it up crooked." },
     { if:s=>s.f.steppedAway, who:'narr', txt:walkAwayMemory },
@@ -6158,55 +6158,10 @@ function pickParty() {
 }
 const CARNY_HOUSE = { sun:'fair', carnival:'fair', street:'nightfair', party:'party' };
 function returnPurse(v) { return v === 'widebay' ? 50 : v === 'av' ? 40 : 0; }
-function dueFare(o) { return o.loan ? 0 : offerFare(o); }
-function loanPrice(fare) { return fare + Math.max(8, Math.ceil(fare / 2)); }
+function dueFare(o) { return offerFare(o); }
 function storyPast(loc) {
   const at = story.findIndex(sc => sc.loc === loc);
   return at >= 0 && s.scene > at;
-}
-function loanIsReal() {
-  const who = s.f.loanWho;
-  if (!s.f.loanOwe && !s.f.loanFavour) return false;
-  if (who === 'johnny') return storyPast('Robby');
-  if (who === 'vet') return storyPast('Show Day');
-  if (who === 'tnt') return storyPast('WAL');
-  return false;
-}
-function fuelCrowd(fare) {
-  const people = [];
-  const shut = who => s.f['loanShut_' + who];
-  const skint = { tnt:s.monthN % 2 === 0, vet:s.monthN % 3 === 0, johnny:s.monthN % 2 === 1 };
-  const big = fare > 30;
-  const push = (who, name, no, favour) => people.push(no ? { who, name, no } : { who, name, favour, yes:true });
-  if (storyPast('WAL')) {
-    let no = '';
-    if (shut('tnt')) no = 'He already told people you don’t pay what you owe.';
-    else if ((s.f.errandNo_tnt || 0) >= 2) no = 'You couldn’t pick up the ropes. He’s not picking up your fuel.';
-    else if (skint.tnt) no = 'Yard rent is due. He hasn’t got a spare tank.';
-    else if (!hasCoaching(s) && !s.f.calledTonight) no = 'You never paid for a block, and you didn’t help pack the boards. He doesn’t keep an account.';
-    else if (s.f.trainingWork && !s.f.trainingSix) no = 'You took the shift instead of his session. He tells you to take the shift again.';
-    else if (big) no = 'He can cover a local tank. Not a long drive.';
-    push('tnt', 'Crimson Star', no, 'Sunday you take the falls and you don’t get paid for them.');
-  }
-  if (storyPast('Show Day')) {
-    let no = '';
-    if (shut('vet')) no = 'He told the locker room not to lend you anything.';
-    else if ((s.f.errandNo_vet || 0) >= 2) no = 'You left the chairs. He’s not paying for your petrol.';
-    else if (!s.f.crew) no = s.f.crewSpokeUp ? 'You made a speech. He wanted a hand on the boards. He won’t fund the petrol.' : 'You watched the ring go up. He’s not paying for your fuel.';
-    else if (skint.vet) no = 'His rego is due. He can’t cover yours as well.';
-    else if (big) no = 'He’ll spot a local tank. A coastal drive is your problem.';
-    push('vet', 'The Veteran', no, 'You do the next pack-down without being asked.');
-  }
-  if (storyPast('Robby')) {
-    let no = '';
-    if (shut('johnny')) no = 'He’s done covering you.';
-    else if ((s.f.errandNo_johnny || 0) >= 2) no = 'You wouldn’t do the airport. He’s not doing your tank.';
-    else if (storyPast('The Split') && !s.f.walked) no = 'You stayed when he walked. He tells you to ask that promotion for the petrol.';
-    else if (skint.johnny) no = 'He’s driving to his own show. His tank gets filled first.';
-    else if (big) no = 'He can spare a local tank. Not the coastal one.';
-    push('johnny', 'Robby', no, 'Next time you share a locker room, his hand goes up.');
-  }
-  return people;
 }
 function offerPayNote(v, held) {
   if (v === 'widebay') return '$50 quoted · fuel comes out of it';
@@ -6618,13 +6573,7 @@ function bookingPlan(o) {
 }
 function removeBoardPick(o) {
   const i = s.mo.picked.indexOf(o.id);
-  if (i < 0) return '';
-  s.mo.picked.splice(i,1);
-  if (!o.loan) return '';
-  const lender = s.f.loanName || 'They';
-  o.loan = false;
-  for (const key of ['loanWho','loanName','loanOwe','loanFavour','loanMonth']) delete s.f[key];
-  return lender + ' takes the advance back. You no longer owe it.';
+  if (i >= 0) s.mo.picked.splice(i,1);
 }
 function drawBookingDeal(button,o) {
   const row = button.querySelector('.offer-deal');
@@ -6645,10 +6594,6 @@ function drawBookingDeal(button,o) {
 }
 function updateBoardUI(){
   const mo = s.mo; if (!mo) return;
-  if ((s.f.loanOwe || s.f.loanFavour) && !loanIsReal()) {
-    s.f.loanOwe = 0; s.f.loanFavour = ''; s.f.loanWho = '';
-    mo.offers.forEach(o => { if (!o.loan) return; o.loan = false; const i = mo.picked.indexOf(o.id); if (i >= 0) mo.picked.splice(i, 1); });
-  }
   const picked = mo.offers.filter(o => mo.picked.includes(o.id));
   const pickedWeeks = picked.map(o => o.w);
   const cash = Math.max(0, s.mon);
@@ -6663,13 +6608,12 @@ function updateBoardUI(){
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
     const status = sel ? 'On your card' : clash ? 'Tap to swap this weekend' : o.held ? 'Held for you' : o.rematch ? REMATCH_PLANS[o.rematch.plan].title : o.clipCard ? 'Featured return' : o.reply ? 'Return offer' : SHOW_BRIEFS[SHOW_CARDS[o.v].production];
     const balance = payBalance(o.v);
-    b.querySelector('.fare').dataset.impact = fare || o.loan ? 'cost' : 'info';
+    b.querySelector('.fare').dataset.impact = fare ? 'cost' : 'info';
     if (!s.circuit) {
-      b.querySelector('.fare').textContent = o.loan ? '$0 now · advance' : fare ? '$'+fare+' upfront' : '$0 upfront';
+      b.querySelector('.fare').textContent = fare ? '$'+fare+' upfront' : '$0 upfront';
       drawBookingDeal(b,o);
       b.querySelector('.st').textContent = o.passed ? 'Date gone · someone else is booked.' :
         injuryHold(o.w) ? 'Off this weekend for recovery.' :
-        o.loan ? 'On your card · '+s.f.loanName+' covered travel. You owe $'+s.f.loanOwe+' and a favour.' :
         broke ? '$'+short+' short'+(clash ? ' even after replacing the other show.' : ' after setting aside your other fares.')+' Tap for options.' :
         o.standby ? (sel ? 'On your card · ' : '')+'Bring gear; you can still keep the Saturday shift instead.' :
         o.traineeLead ? (sel ? 'On your card · ' : '')+'A trainee tipped you off about the opening.' :
@@ -6677,19 +6621,16 @@ function updateBoardUI(){
           (balance ? ' · $'+balance+' still owed from earlier shows' : '');
     } else {
       b.querySelector('.st').textContent = o.passed ? 'Gone. They put someone else on the poster.' :
-        o.loan ? 'Borrowed. You owe ' + s.f.loanName + ' $' + s.f.loanOwe + '.' :
         broke ? 'You’re $' + short + ' short. Tap for options.' :
         o.standby ? (sel ? 'On your card · ' : '') + 'Standby · you give up the Saturday shift' :
         o.traineeLead ? (sel ? 'On your card · ' : '') + 'Late opening · no pay promised' :
         status + ' · ' + offerPayNote(o.v, o.held) + (balance ? ' · $' + balance + ' still owed' : '');
-      b.querySelector('.fare').textContent = o.loan ? 'Owed' : fare ? '$'+fare : 'Free';
+      b.querySelector('.fare').textContent = fare ? '$'+fare : 'Free';
     }
   });
   $('boardCash').textContent = fmt('mon', cash);
   if (s.circuit) {
-    $('boardPlanNote').textContent = s.f.loanOwe
-      ? 'You owe ' + s.f.loanName + ' $' + s.f.loanOwe + '. Leave it and the price goes up.'
-      : picked.length ? '$'+total+' in fares. $'+Math.max(0,cash-total)+' left.' : 'Set your travel money aside before you book.';
+    $('boardPlanNote').textContent = picked.length ? '$'+total+' in fares. $'+Math.max(0,cash-total)+' left.' : 'Set your travel money aside before you book.';
   } else {
     const extras = picked.reduce((sum,o)=>sum+bookingExtra(o),0), reserve = total + extras;
     $('boardReserve').textContent = fmt('mon',reserve);
@@ -6708,15 +6649,13 @@ function updateBoardUI(){
     if (picked.length === SLOTS) notes.push('A third worked show adds wear and can leave you with less stamina.');
     if (extras) notes.push('$'+extras+' of this is due on show days.');
     if (reserve>cash) notes.push('Earn the shortfall before travelling or change your dates.');
-    if (s.f.loanOwe) notes.push('Borrowed travel is separate: $'+s.f.loanOwe+' and a favour owed to '+s.f.loanName+'.');
     $('boardPlanNote').textContent = notes.join(' ');
   }
   const lb = $('lockBtn'); if (lb) lb.textContent = mo.picked.length ? 'Book ' + mo.picked.length + (mo.picked.length === 1 ? ' date' : ' dates') : 'Take no bookings';
   if ($('bookingPicked')) $('bookingPicked').textContent = picked.length+' / '+SLOTS+' dates selected';
   renderCal();
 }
-function askForFuel(o) {
-  const fare = offerFare(o);
+function explainUnaffordableBooking(o) {
   const msg = $('boardMsg');
   msg.replaceChildren();
   requestAnimationFrame(() => {
@@ -6724,17 +6663,11 @@ function askForFuel(o) {
     $('bookingList').scrollTop = 0;
     msg.focus({preventScroll:true});
   });
-  const lead = document.createElement('p'), {replacing,short,cashHeld} = bookingPlan(o);
+  const lead = document.createElement('p'), {replacing,short} = bookingPlan(o);
   lead.textContent = 'You’re $'+short+' short for '+o.name+' after setting aside the other fares.'+
     (replacing ? ' Your original date, '+replacing.name+', stays on the card unless you complete the swap.' :
       ' If you leave this date, that weekend stays free.');
   msg.append(lead);
-  const say = (text, refusal) => {
-    const p = document.createElement('p');
-    p.className = refusal ? 'no' : '';
-    p.textContent = text;
-    msg.append(p);
-  };
   const pass = document.createElement('button');
   pass.type = 'button';
   pass.className = 'choice-btn';
@@ -6746,53 +6679,15 @@ function askForFuel(o) {
     msg.textContent = o.name+' booked someone else. '+(replacing ? replacing.name+' stays on your card.' : 'The weekend is free.');
     updateBoardUI(); save();
   };
-  if (s.f.loanOwe || s.f.loanFavour) {
-    say((s.f.loanName || 'They') + ' still has ' + (s.f.loanOwe ? '$' + s.f.loanOwe : 'a favour') + ' out with you. Nobody else will add to that.', true);
-    msg.append(pass);
-    return;
-  }
-  if (!s.circuit && (!fare || cashHeld>s.mon)) {
-    say('A travel advance only covers this date. Drop another booking to free up cash for the other fares.', true);
-    msg.append(pass);
-    return;
-  }
-  if (!s.circuit && bookingExtra(o)) say('The advance won’t cover the $'+bookingExtra(o)+' due on show day.', false);
-  const people = fuelCrowd(fare);
-  if (!people.length) say('You don’t know anyone who could cover a tank yet.', true);
-  people.forEach(person => {
-    if (!person.yes) { say(person.name + ': ' + person.no, true); return; }
-    const owe = loanPrice(fare);
-    const borrow = document.createElement('button');
-    borrow.type = 'button';
-    borrow.className = 'choice-btn';
-    borrow.textContent = person.name+' covers $'+fare+' now. Repay $'+owe+' and owe a favour.';
-    borrow.onclick = () => {
-      if (s.mode !== 'board' || !borrow.isConnected || o.passed || s.mo.picked.includes(o.id) || s.f.loanOwe || s.f.loanFavour) return;
-      const plan = bookingPlan(o);
-      if (!s.circuit && (!fare || plan.cashHeld>s.mon)) return;
-      if (!plan.replacing && s.mo.picked.length >= SLOTS) { msg.textContent = 'Three dates is the limit. Drop one first.'; return; }
-      if (plan.replacing) removeBoardPick(plan.replacing);
-      o.loan = true;
-      s.f.loanWho = person.who;
-      s.f.loanName = person.name;
-      s.f.loanOwe = owe;
-      s.f.loanFavour = person.favour;
-      s.f.loanMonth = s.monthN;
-      s.mo.picked.push(o.id);
-      msg.textContent = person.name + ' pays the servo. You owe $' + owe + '. ' + person.favour;
-      updateBoardUI(); save();
-    };
-    msg.append(borrow);
-    say('You pay the $' + owe + ' back. You also owe a favour: ' + person.favour, false);
-  });
-  if (!people.some(person => person.yes)) say('No one’s covering this. Work the week.', true);
-  msg.append(pass);
+  const advice = document.createElement('p');
+  advice.textContent = 'Drop another date to free up cash, take a cheaper booking, or keep a weekend free and work a shift to save for next month.';
+  msg.append(advice,pass);
 }
 function toggleOffer(id){
   if (s.mode !== 'board' || busy) return;
   const mo = s.mo, o = mo.offers.find(x => x.id === id); if (!o) return;
   const msg = $('boardMsg'); msg.textContent = '';
-  if (mo.picked.includes(id)) msg.textContent = removeBoardPick(o);
+  if (mo.picked.includes(id)) removeBoardPick(o);
   else {
     const {replacing,short} = bookingPlan(o);
     if (o.passed || injuryHold(o.w)) return;
@@ -6802,13 +6697,12 @@ function toggleOffer(id){
       return;
     }
     if (short) {
-      askForFuel(o);
-      msg.querySelector('button')?.focus();
+      explainUnaffordableBooking(o);
       return;
     }
     if (replacing) {
-      const cancelled = removeBoardPick(replacing);
-      msg.textContent = 'Swapped '+replacing.name+' for '+o.name+'. '+cancelled;
+      removeBoardPick(replacing);
+      msg.textContent = 'Swapped '+replacing.name+' for '+o.name+'.';
     }
     mo.picked.push(id);
   }
@@ -6827,10 +6721,6 @@ function lockMonth(){
   for (const o of mo.offers.filter(x => x.passed)) {
     q.push(L('narr', 'You don’t make ' + o.name + '. The booker puts someone else in the spot. The poster goes up without you.', 's',
       { ctx:{ loc:o.name, place:'Your spot, given away', bg:'home' } }));
-  }
-  if (mo.offers.some(o => o.loan) && s.f.loanWho) {
-    q.push(L(s.f.loanWho, 'I’ll cover the fuel. You owe me $' + s.f.loanOwe + '. The favour is separate: ' + s.f.loanFavour, 'd',
-      { ctx:{ loc:'A favour', place:'Before the month starts', bg:'home' } }));
   }
   if (released) {
     s.rel[released.v] = Math.max(-4, (s.rel[released.v] || 0) - 1);
@@ -7070,7 +6960,6 @@ function errandPool(w) {
   return list;
 }
 function weekAsk(w) {
-  if (s.f.loanFavour) return null;
   const pool = errandPool(w);
   return pool.length ? pool[(s.monthN * 4 + w) % pool.length] : null;
 }
@@ -7374,10 +7263,6 @@ function renderGap(it){
     d:'Find a partner and work on the feedback you got.',hits:['−$'+COMEBACK_CLINIC_FEE+' Cash','Timing choice']});
   if (!s.f.mustWork && curStage() >= 4 && !s.circuit && !s.mo.cal.some(c => c.gap === 'lawn')) acts.push({ k:'lawn', t:'Mow the lawn',
     d:'Get Tara on side. No pay.', hits:['+1 Rep','−2 Body'] });
-  if (!s.f.mustWork && s.f.loanOwe && s.mon >= s.f.loanOwe) acts.push({ k:'repay', t:'Pay back $' + s.f.loanOwe,
-    d:s.f.loanFavour ? 'Clear the money. The favour stays open.' : 'Close the loan and leave on better terms.', hits:['−$'+s.f.loanOwe+' Cash','Clear loan',...(!s.f.loanFavour ? ['+1 Rep'] : [])] });
-  if (!s.f.mustWork && s.f.loanFavour) acts.push({ k:'favour', t:'Do the favour',
-    d:(s.f.loanOwe ? 'Clear the favour, not the balance.' : 'Clear the last thing you owe.'), hits:['+1 Rep','−2 Body','Clear favour'] });
   const ask = weekAsk(it.w);
   const home = ask && ask.kind === 'home';
   if (ask && !s.f.mustWork) acts.unshift(home
@@ -7387,7 +7272,7 @@ function renderGap(it){
     const fee = a.k === 'gym' ? (s.circuit ? CIRCUIT_RING_FEE : RING_SESSION_FEE) :
       a.k === 'weights' ? WEIGHTS_FEE : a.k === 'comeback' ? COMEBACK_CLINIC_FEE : a.k === 'physio' ? PHYSIO_FEE : 0;
     const gymShort = fee > 0 && s.mon < fee;
-    const cashChange = a.k==='work' ? WEEKLY_WORK_CASH : a.k==='repay' ? -s.f.loanOwe : -fee;
+    const cashChange = a.k==='work' ? WEEKLY_WORK_CASH : -fee;
     const trip = routine && !gymShort ? weekTripImpact(nextOffer,cashChange) : '';
     b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span>';
     b.querySelector('.ico').innerHTML = (a.k === 'media' ? ACT_ICON.promo : ACT_ICON[a.k==='physio'?'rest':a.k]) || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
@@ -7459,21 +7344,6 @@ function doGap(it, k, creditor){
       e:homeNight ? { bod:2 } : { bod:-1, rp:1 }, mood:homeNight ? 'h' : 'tired', w:it.w,
       ctx:weekCtx(it.w, ask.name, homeNight ? 'home' : 'street') }));
     busy = false;
-    return renderQ();
-  }
-  if (k === 'repay' || k === 'favour') {
-    const name = s.f.loanName || 'He', who = s.f.loanWho || 'tnt';
-    const owe = s.f.loanOwe;
-    s.mo.cal[it.w].gap = k;
-    if (k === 'repay') s.f.loanOwe = 0;
-    else s.f.loanFavour = '';
-    const square = !s.f.loanOwe && !s.f.loanFavour;
-    s.q.splice(s.qi, 1, R({ speaker:name, who, head:k === 'repay' ? 'Debt paid' : 'The favour',
-      txt:k === 'repay'
-        ? 'You hand ' + name + ' $' + owe + '. ' + (s.f.loanFavour ? 'He takes it. “The other thing still stands.”' : 'He says you’re square.')
-        : 'You do what ' + name + ' asked. It costs you the night. ' + (s.f.loanOwe ? 'You still owe $' + s.f.loanOwe + '.' : 'The money’s already settled.'),
-      e:k === 'repay' ? { mon:-owe, rp:square ? 1 : 0 } : { bod:-2, rp:1 },
-      mood:square ? 'n' : 'tired', w:it.w, ctx:weekCtx(it.w, 'Settling up', 'home') }));
     return renderQ();
   }
   busy = true;
@@ -9092,8 +8962,7 @@ function showCallChoiceRead(it, approach) {
       (!b.tag && b.format !== 'sprint' ? ' and scout the opening' : ''),
     fire: 'Start with +2 Crowd · Costs 1 Stamina',
     photo: 'Give up the warm-up chat. Keep the finish and '+(b.production==='camera'?'hit the camera corner for a usable clip.':'get the crowd up for a usable photo.'),
-    lift: 'No upfront fare · Costs 1 Stamina' +
-      (returnPurse(it.bout.venue) || VENUES[it.bout.venue].parking ? ' · They can deduct travel from the envelope' : ''),
+    lift: 'Help unload in exchange for a seat · Costs 1 Stamina',
     pull: 'No travel cost · Miss the booking and lose 2 Rep',
     claim: 'Ask for your opening · Some Trust, little Crowd',
     feed: 'Keep the others onside · You may lose your opening',
@@ -9147,8 +9016,7 @@ function renderShowCall(it){
   }[OPP_CALLERS[opp]] || '';
   const treatLine = treat && !rumble && !politics ? ' ' + treat : '';
   let message = !canDrive
-    ? 'You’re booked across from ' + opp + ', but you’re short of the $' + it.fare + ' for ' + fareDescription(bout.venue) + '. The ring crew has room in the van if you can help unload.' +
-      (returnPurse(bout.venue) || VENUES[bout.venue].parking ? ' The booker says the trip comes out of any envelope.' : '')
+    ? 'You’re booked across from ' + opp + ', but you’re short of the $' + it.fare + ' for ' + fareDescription(bout.venue) + '. The ring crew offers you a seat if you help unload. No money changes hands.'
     : rumble
     ? 'It’s a rumble. They put your name down so the ring didn’t look empty. In the locker room everyone is calling their own spot. Yours was meant to be a shine. Nobody is listening.'
     : politics === 'finish'
@@ -9265,11 +9133,10 @@ function takeShowCall(it, approach){
       let rumbleTxt = rumblePlan(bout.b, approach);
       if (approach === 'hog' && !hasPull()) rumbleTxt += ' You don’t have the pull to make them write your spot down. They let you say it.';
       s.q.splice(s.qi, 1, R({ ...payoff, head:'Nobody wrote it down', txt:rumbleTxt, e:{ mon:-it.fare }, look:'wrestler', mood:'a' }), bout);
-    } else if (bout.b.politics && approach !== 'talk' && approach !== 'check' && approach !== 'fire') {
+    } else if (!lift && bout.b.politics && approach !== 'talk' && approach !== 'check' && approach !== 'fire') {
       const dealt = settlePolitics(bout, approach);
       s.q.splice(s.qi, 1, R({ ...payoff, speaker:'The Promoter', head:dealt.head, txt:dealt.txt, e:Object.assign({ mon:-it.fare }, dealt.e), look:'wrestler', mood:'a' }), bout);
     } else {
-    if (lift && (returnPurse(bout.venue) || VENUES[bout.venue].parking)) bout.travelAdvance = it.fare;
     let setup;
     if(bout.b.reelAgenda && ['reel-all','reel-trade','reel-no'].includes(approach)){
       const b=bout.b;
@@ -11848,26 +11715,6 @@ function genMonthEnd(){
     s.f.mustWork = true;
     txt += ` You can cover $${pay} of $${due}. The rest doesn’t become a debt. The next free week is a shift, not the gym.`;
   }
-  if (s.f.loanOwe && !s.f.loanBurned) {
-    const age = s.monthN - (s.f.loanMonth || s.monthN);
-    const name = s.f.loanName || 'They';
-    if (age >= 1) {
-      s.f.loanOwe += 8;
-      txt += ' ' + name + ' adds $8. The money has been out too long. You owe $' + s.f.loanOwe + '.';
-    }
-    if (age >= 2 && s.f.loanFavour) {
-      s.f.loanFavour = '';
-      e.rp = -3;
-      txt += ' ' + name + ' tells the locker room you take money and go quiet. The favour is gone. The debt isn’t.';
-    }
-    if (age >= 3) {
-      e.rp = (e.rp || 0) - 4;
-      txt += ' ' + name + ' writes off the $' + s.f.loanOwe + ' and tells two bookers you’re a risk. That loan won’t come again.';
-      s.f['loanShut_' + (s.f.loanWho || '')] = true;
-      s.f.loanOwe = 0;
-      s.f.loanFavour = '';
-    }
-  }
   if (!shows) { e.ca = -2; txt += ' ' + pick('idle', T.idle); if (!hadIncome && pay === due) txt += ' ' + T.broke; }
   else if (mo.stayedAfter && !mo.leftAfter) txt += ' You stayed after the bell. You heard pieces of the plan. You still weren’t there when the chat finished it.';
   else if (mo.stayedAfter) txt += ' Some nights you stayed for one. Some nights you made the driveway. Neither one put you in the circle.';
@@ -12356,6 +12203,25 @@ function officeWorkLabel(label) {
     .replace(/^Take the weekend cash job\./, 'Take a weekend quoting job.')
     .replace(/^Work a month of nights\./, 'Cover the late client accounts for a month.');
 }
+function retireSavedFuelLoans(state) {
+  const oldOffer = new Map((state.mo?.offers || []).filter(o=>o.loan).map(o=>[o.id,o]));
+  for (const o of oldOffer.values()) delete o.loan;
+  for (const key of Object.keys(state.f)) if (key.startsWith('loan')) delete state.f[key];
+  const pending = (state.q || []).slice(state.qi || 0);
+  for (const item of pending) {
+    if (item.t === 'call' && item.fare === 0) {
+      const booking = oldOffer.get(state.mo?.cal[item.w]?.show);
+      if (booking) item.fare = offerFare(booking);
+    } else if (item.t === 'line' && item.ctx?.loc === 'A favour' && /^I’ll cover the fuel\. You owe me/.test(item.txt)) {
+      item.who = 'narr';
+      item.txt = 'You check the petrol budget against the dates on your calendar. If a trip doesn’t fit, you’ll call the booker before doors.';
+    } else if (item.t === 'res' && item.ctx?.loc === 'Settling up' && ['Debt paid','The favour'].includes(item.head) && !item.done) {
+      item.head = 'An evening to yourself';
+      item.txt = 'You keep your evening and leave the petrol money where it is.';
+      item.e = {};
+    }
+  }
+}
 function parseSave(raw) {
   const data = JSON.parse(raw);
   if (!data || data.v !== SAVE_V || !validState(data.s)) throw new Error('bad save');
@@ -12378,6 +12244,7 @@ function parseSave(raw) {
   }
   for (const key of ['mo','q','qctx','log','res']) relabelSavedText(state[key]);
   refreshSavedWorkCopy(state);
+  retireSavedFuelLoans(state);
   for (const item of [...(state.q || []), state.res]) {
     if (item?.speaker === 'After the bell' && item.head === 'One drink' && item.txt?.startsWith('You stay for one.')) {
       item.head = 'Who gets the opener';
@@ -12782,7 +12649,6 @@ function renderCareerPromotions(state,focus) {
       const extra=bookingExtra(o);
       const costs=(dueFare(o) ? fmt('mon',dueFare(o))+' upfront' : 'No cash due upfront')+(extra?' · '+fmt('mon',extra)+' extra on the day':'');
       line(costs+' · '+(o.standby||o.traineeLead?'No pay promised':o.carny==='party'?'$20 from the party':offerPayNote(v,o.held)));
-      if(o.loan) line('The travel advance covers the upfront cost. You still owe the advance.');
       if(o.publicShow) line('This date is outdoors between acts. Make the comeback clear before the cameras and foot traffic move on.');
     } else {
       const active=recapStage(state)>=VENUES[v].stages[0] && recapStage(state)<=VENUES[v].stages[1];

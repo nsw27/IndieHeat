@@ -43,21 +43,43 @@ const path=require('node:path');
   assert.equal(await page.locator('#boardLeft').textContent(),'$0');
   await page.evaluate(()=>{s.mon=0;updateBoardUI();});
   await card('next').click();
-  assert.match(await page.locator('#boardMsg').textContent(),/Drop another booking/);
-  assert.equal(await page.getByRole('button',{name:/covers .* now/}).count(),0);
+  assert.match(await page.locator('#boardMsg').textContent(),/cheaper booking/);
+  assert.equal(await page.locator('#boardMsg button').count(),1);
+  assert.equal(await page.getByRole('button',{name:/borrow|advance|covers .* now/}).count(),0);
+  assert.equal(await card('swap').getAttribute('aria-pressed'),'true');
   await card('swap').click();
   await card('carnival').click();
-  assert.match(await page.locator('#boardMsg').textContent(),new RegExp('won’t cover the \\$'+test.extra));
-  const option=page.getByRole('button',{name:/Crimson Star covers/});
-  await option.click();
-  assert.equal(await page.locator('#boardReserve').textContent(),'$'+test.extra);
-  assert.equal(await page.locator('#boardLeft').textContent(),'$'+test.extra+' short');
+  assert.equal(await card('carnival').getAttribute('aria-pressed'),'false');
+  // An old save keeps its calendar and cash; it no longer grants borrowed travel.
+  const migrated=await page.evaluate(()=>{
+    const o=s.mo.offers[0];o.loan=true;s.mo.picked=[o.id];s.mo.cal[0].show=o.id;
+    s.mode='month';s.f.loanOwe=16;s.f.loanWho='tnt';s.f.loanFavour='Sunday.';
+    s.q=[L('tnt','I’ll cover the fuel. You owe me $16. The favour is separate: Sunday.','d',
+      {ctx:{loc:'A favour',place:'Before the month starts',bg:'home'}}),{t:'show',w:0}];
+    s.qi=0;
+    s=parseSave(JSON.stringify({v:SAVE_V,s})).s;
+    const oldLine=s.q[0].txt;
+    const show=s.mo.cal[0].show;
+    // Simulate an old save taken at the actual match call after arrival.
+    s.mon=bookingExtra(o)+offerFare(o);
+    const call=genShow(0).find(it=>it.t==='call');
+    const frozen=JSON.parse(JSON.stringify(s));frozen.mo.offers[0].loan=true;
+    frozen.q=[{...call,fare:0}];frozen.qi=0;
+    const restored=parseSave(JSON.stringify({v:SAVE_V,s:frozen})).s;
+    s.mon=0;
+    return {oldLine,show,loan:s.mo.offers[0].loan,owing:s.f.loanOwe,restoredFare:restored.q[0].fare};
+  });
+  assert.doesNotMatch(migrated.oldLine,/owe|cover the fuel/);
+  assert.equal(migrated.show,'carnival');
+  assert.equal(migrated.loan,undefined);
+  assert.equal(migrated.owing,undefined);
+  assert.equal(migrated.restoredFare,test.fare);
   await page.evaluate(()=>{
    s.mode='month';s.mo.cal[0].show=s.mo.offers[0].id;
    s.q=[R({kind:'wage',speaker:'Day Job',head:'Payday',txt:'Pay clears.',amt:10,e:{mon:10},w:0})];s.qi=0;
    renderQ();finishTyping();
   });
-  assert.match(await page.locator('.payday-next').textContent(),new RegExp(test.extra+' needed.*'+(test.extra-10)+' short'));
+  assert.match(await page.locator('.payday-next').textContent(),new RegExp((test.fare+test.extra)+' needed.*'+(test.fare+test.extra-10)+' short'));
   const show=await page.evaluate(()=>{
    s.mon=0;
    s.mode='month';const o=s.mo.offers[0];s.mo.cal[0].show=o.id;
@@ -69,15 +91,15 @@ const path=require('node:path');
   assert.equal(show.missed,true);
   assert.match(show.head,/can’t cover the trip/);
   assert.equal(show.cash,0);
-  assert.match(show.recap.join(' '),new RegExp('\\$'+test.extra+' short'));
+  assert.match(show.recap.join(' '),new RegExp('\\$'+(test.fare+test.extra)+' short'));
   const later=await page.evaluate(()=>{
-   s.mo.cal[0].missed=false;s.mon=bookingExtra(s.mo.offers[0]);
+   s.mo.cal[0].missed=false;s.mon=weekTripCost(s.mo.offers[0]);
    s.q=[{t:'show',w:0}];s.qi=0;
    renderQ();finishTyping();
    return {cash:s.mon,call:s.q.find(x=>x.t==='call').fare,count:s.q.filter(x=>x.e?.mon<0).length};
   });
-  assert.deepEqual(later,{cash:0,call:0,count:1});
+  assert.deepEqual(later,{cash:test.fare,call:test.fare,count:1});
   assert.deepEqual(errors,[]);
-  console.log('Booking board and keyboard at three PC sizes; same-week swap, shortfall, fare-only loan and show-day charge passed.');
+  console.log('Booking board and keyboard at three PC sizes; same-week swap, shortfall, legacy loan retirement and show-day charge passed.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
