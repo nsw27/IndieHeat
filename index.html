@@ -2502,10 +2502,10 @@ const MOOD_NOTE = {
 };
 const STAT_NOTE = {
   mon: ['Money', 'Cash on hand. Training, fuel and rent come out of this.'],
-  bod: ['Body', `Physical condition carries from week to week and sets your starting Stamina. Rest and sensible conditioning help; overtime and hard falls take a toll. At ${MATCH_STAT_THRESHOLDS.body} or more, a healthy wrestler can spring into a running comeback if they still have the stamina. Injuries can rule it out.`],
-  rp: ['Rep', `What wrestlers and bookers think of you. At ${MATCH_STAT_THRESHOLDS.rep} or more, a partner who still trusts you can give you a clearer cue or restore an interrupted comeback.`],
-  ca: ['Crowd Appeal', `Who comes to see you. At ${MATCH_STAT_THRESHOLDS.crowd} or more, you can call on regulars in eligible openers. Crowd Heat is what this room is doing right now.`],
-  sk: ['Skill', 'What you can do in the ring, not how people rate you. Drills, tape and rehearsals help you learn. At 8 Skill you can redirect a hold; at 18 you can chain a no-lift comeback in suitable singles matches. Moves cost match Stamina, not permanent Skill.'],
+  bod: ['Body', `Physical condition carries from week to week and sets your starting Stamina. Rest and sensible conditioning help; overtime and hard falls take a toll. Big lifts need ${MATCH_STAT_THRESHOLDS.lift} Body. A running comeback needs ${MATCH_STAT_THRESHOLDS.body} Body and enough Stamina. An injury can rule them out.`],
+  rp: ['Rep', `What wrestlers and bookers think of you. At ${MATCH_STAT_THRESHOLDS.rep} or more, a partner who still trusts you can give you a clearer cue or restore an interrupted comeback. Featured bookings need ${FEATURE_THRESHOLDS.rep} Rep.`],
+  ca: ['Crowd Appeal', `Who comes to see you. At ${MATCH_STAT_THRESHOLDS.crowd} or more, you can call on regulars in eligible openers. Featured bookings need ${FEATURE_THRESHOLDS.crowd} Crowd Appeal. Crowd Heat is what this room is doing right now.`],
+  sk: ['Skill', 'Drills, tape and rehearsals help you learn. At 8 Skill you can redirect a hold and qualify for featured bookings if your Rep and Crowd Appeal are high enough. At 18 you can chain a no-lift comeback in suitable singles matches. Moves cost Stamina, not permanent Skill.'],
   ow: ['Locker-room pull', 'How much say you have once you are in the promotion.']
 };
 function noteFor(key){
@@ -6189,6 +6189,16 @@ function finishWarning(it, result) {
   s.f['holdAfterFinish_'+it.venue] = s.monthN + 1;
   return '\n\nThe booker takes you off their cards for the rest of this month and the next. “I warned you about changing the finish. Don’t ask me for a date next month.” Other promotions can still book you.';
 }
+function featureReadiness(state = s) {
+  return [['Crowd Appeal', state.ca, FEATURE_THRESHOLDS.crowd], ['Rep', state.rp, FEATURE_THRESHOLDS.rep], ['Skill', state.sk, FEATURE_THRESHOLDS.skill]];
+}
+function featureReady(state = s) {
+  return featureReadiness(state).every(([,have,need]) => have >= need);
+}
+function featureEligible(o) {
+  return ['bcw','av','country'].includes(o.v) && !o.vague && !o.reply && !o.held && !o.clipCard &&
+    !o.carny && !o.rumble && !o.publicShow && !o.standby && !o.traineeLead && !o.circuitCard;
+}
 function genOffers(stage, introductions = []){
   const chosen = [], notices = [], pool = [];
   const trainee = s.circuit?.traineeHelped;
@@ -6314,6 +6324,13 @@ function genOffers(stage, introductions = []){
     const cut = offers.findLastIndex(o => !o.reply && !o.held && !o.standby && !o.traineeLead && !o.circuitCard && !o.clipCard);
     if (cut > 0) offers.splice(cut, 1);
   }
+  // Upgrade one ordinary slot. Story events and earned return bookings stay intact.
+  if (!s.circuit && stage >= 4 && featureReady()) {
+    const feature = offers.find(featureEligible);
+    if (feature) Object.assign(feature,{earnedFeature:true,
+      name:feature.name+' · Featured singles',
+      flav:'You’ve got people asking for you, and the booker trusts you with a longer match. Keep the agreed ending with 5 Crowd and 3 Trust for +2 Rep and +2 Crowd Appeal.'});
+  }
   return { offers:offers.sort((a,b) => a.w - b.w), notices };
 }
 
@@ -6351,7 +6368,8 @@ function renderBoard(){
   box.replaceChildren();
   const messages = document.createElement('details'), summary = document.createElement('summary');
   messages.className = 'booking-messages';
-  summary.textContent = mo.notices?.length ? 'Booking messages (' + mo.notices.length + ')' : 'About this month';
+  summary.textContent = (mo.notices?.length ? 'Booking messages (' + mo.notices.length + ')' : 'About this month') +
+    (!s.circuit && curStage() >= 4 ? ' · Featured booking progress' : '');
   messages.append(summary);
   const purse = document.createElement('div');
   purse.className = 'purse';
@@ -6382,7 +6400,7 @@ function renderBoard(){
     const b = document.createElement('button'); b.className = 'offer'; b.dataset.id = o.id; b.type = 'button';
     b.innerHTML = '<span class="offer-meta"><span class="ow"></span><span class="fare"></span></span><span class="on"></span><span class="of"></span><span class="offer-deal" hidden></span><span class="st"></span>';
     const reply = BOOKING_REPLIES[o.reply], fare = offerFare(o);
-    if (reply || o.held || o.clipCard) b.classList.add('return-offer');
+    if (reply || o.held || o.clipCard || o.earnedFeature) b.classList.add('return-offer');
     b.querySelector('.ow').textContent = WEEKW[o.w] + ' weekend';
     b.querySelector('.fare').textContent = fare === 0 ? 'Free' : '$' + fare;
     b.querySelector('.on').textContent = o.name;
@@ -6529,6 +6547,14 @@ function renderBoard(){
   const demand = document.createElement('p');
   demand.textContent = 'Rep and Crowd Appeal can bring in more offers. Bookers still want match footage and remember how you worked with them.';
   messages.append(demand);
+  if (!s.circuit && curStage() >= 4) {
+    const goals = document.createElement('p');
+    const readiness = featureReadiness().map(([name,have,need]) => name+' '+have+'/'+need).join(' · ');
+    goals.textContent = 'Featured singles: ' + (mo.offers.some(o => o.earnedFeature) ? 'Offer on this board.' :
+      featureReady() ? 'You qualify. Look for an open card in a later month.' :
+      'Work towards '+readiness+'. Regular dates are still open.');
+    messages.append(goals);
+  }
   const bills = document.createElement('p');
   bills.className = 'booking-notices';
   bills.textContent = '$'+monthlyBills()+' in household bills at month-end, separate from the fares above. Only count show pay when it’s in your hand. One good match with a useful clip can be worth more than three trips.';
@@ -7072,17 +7098,17 @@ function storyRoutineChoice(k, w) {
   if (k === 'weights') {
     // Make a genuine paid session compete with free recovery, not replace it.
     const limited = injured || (r.weights > 0 && !r.recovery);
-    return {limited,e:{mon:-WEIGHTS_FEE,bod:4}};
+    return {limited,e:{mon:-WEIGHTS_FEE,bod:8}};
   }
   if (k === 'mobility') return {e:{bod:2}};
   if (k === 'gym') {
     // You buy the session, not a match. Some nights a coach has time to watch a rep.
     const watched = !injured && (s.monthN+w)%3 !== 0;
-    return {injured,watched,bumps:injured ? 0 : watched ? 18 : 36,e:injured ? {} : {mon:-RING_SESSION_FEE,bod:watched ? -1 : -3,rp:watched ? 2 : 0,sk:watched ? 3 : 1}};
+    return {injured,watched,bumps:injured ? 0 : watched ? 18 : 36,e:injured ? {} : {mon:-RING_SESSION_FEE,bod:watched ? -1 : -3,rp:watched ? 3 : 0,sk:watched ? 4 : 2}};
   }
   if (k === 'light') return { e:{sk:1} };
   if (k === 'tape') return { e:{sk:2} };
-  if (k === 'promo') return { e:{ca:2} };
+  if (k === 'promo') return { e:{ca:3} };
   if (k === 'media') return { e:{ca:4} };
   return {};
 }
@@ -7099,11 +7125,11 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
   const d = {
     work:load?.spent === 'shifts' ? 'Stacked work costs 1 starting Stamina this weekend.' : 'Cash for wrestling after work costs. Monthly bills are separate.',
     gym:'Two coached nights. You pay for mat time, not a match. The coach may see a drill.',
-    weights:'A week’s gym membership. Two short sessions to build conditioning.',
+    weights:'Build Body faster than rest without taking falls. Costs cash; stacked gym weeks tire your legs.',
     mobility:'Maintain conditioning without paying for the gym.',
     light:'Run through the calls without taking falls. Helps your timing, not your Rep.',
     rest:carried.rested ? 'More recovery. The match bonus doesn’t stack.' : 'Recover more Body and shake off work or weights fatigue.',
-    promo:carried.promo ? 'Build your following. The match bonus doesn’t stack.' : 'Build your following before the next show.',
+    promo:carried.promo ? 'Grow your following. The opening bonus doesn’t stack.' : 'Grow Crowd Appeal for recognisable entrances and featured bookings.',
     media:s.f.matchHighlights === 'clip' ? 'Use the clear match clip on your wrestling page.' : 'Put the strong ringside shot on your wrestling page.'
   }[k];
   const relief = Object.entries(injuryRecoveryPlan(s,k)).map(([site,n])=>injuryChangeLabel(site,s.injuries[site],s.injuries[site]-n));
@@ -7710,7 +7736,7 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
 function chooseMatchFormat(house, offer){
   if (offer.rumble) { s.last.boutFormat = 'rumble'; return 'rumble'; }
   if (offer.carny) { s.last.boutFormat = 'sprint'; return 'sprint'; }
-  const agreed = offer.clipCard ? 'feature' : offer.traineeLead ? 'sprint' : BOOKING_REPLIES[offer.reply]?.format;
+  const agreed = offer.clipCard || offer.earnedFeature ? 'feature' : offer.traineeLead ? 'sprint' : BOOKING_REPLIES[offer.reply]?.format;
   if (agreed) {
     s.last.boutFormat = agreed;
     return agreed;
@@ -7718,7 +7744,7 @@ function chooseMatchFormat(house, offer){
   if (curStage() < 4 || offer.reply === 'slot-rematch') return null;
   const formats = ['classic','timed'];
   if (!['camera','walkup'].includes(house.production)) formats.push('sprint');
-  if (house.production !== 'curfew') formats.push('feature');
+  if (s.circuit && house.production !== 'curfew') formats.push('feature');
   const fresh = formats.filter(format => format !== s.last.boutFormat);
   const format = fresh[ri(0, fresh.length - 1)];
   s.last.boutFormat = format;
@@ -8256,6 +8282,7 @@ function genShow(w){
     if (cup) bout.b.awardCard='cup';
   }
   bout.b.format = format;
+  if (o.earnedFeature) bout.b.earnedFeature = true;
   bout.b.rookie = rookie;
   if (rookie && !s.circuit && !tag && (curStage() >= 4 || s.rp >= MATCH_STAT_THRESHOLDS.rep)) bout.b.faceCoach = true;
   bout.b.rehearsed = !!reply?.coached;
@@ -8497,6 +8524,7 @@ function renderShowCall(it){
     s.f.heard = false;
   }
   if (b.earLine) message += b.earLine;
+  if (canDrive && b.earnedFeature) message += ' The booker gave you a longer slot. Keep the agreed result with 5 Crowd and 3 Trust for +2 Rep and +2 Crowd Appeal.';
   if (canDrive && b.reelAgenda) message += ' '+opp+' runs through the moves he wants for his reel. You ask where your comeback goes. He says the crowd can get behind you on the next card. Tonight he’s got someone filming.';
   if (canDrive && b.tapeScout) message += ' You saw this regular’s opening on tape. If he sticks to the match, you’ll have a chance to read his first cutoff.';
   if (canDrive && b.bumpFatigue) message += ' The falls are still with you. You start with one less Stamina.';
@@ -9716,7 +9744,8 @@ function renderBout(it, animate = false) {
     showboat:'From the opener: cut him off while he’s arguing with the front row.'
   }[b.caller] : headline;
   const job=$('matchJob'), jobText=!s.circuit && !last && !turn ? readMatchJob(b) : '';
-  job.textContent=jobText;job.hidden=!jobText;
+  const gates = !last && !turn ? matchBlockedCalls(b) : [];
+  job.textContent=[jobText,...gates].filter(Boolean).join(' · ');job.hidden=!job.textContent;
   const showCallInFull = !!last || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6;
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
@@ -9802,7 +9831,7 @@ function renderBout(it, animate = false) {
     const title = document.createElement('span');
     title.className = 'bout-action-copy';
     title.textContent = label;
-    const cost = (b.tag ? tagChoiceRead(b,key) : '') || (b.tutorial ? practiceChoiceNote(b,key) : '') || (key === 'known-chant' ? 'Crowd Appeal unlock · Build Crowd, costs 1 Stamina' :
+    const cost = (b.tag ? tagChoiceRead(b,key) : '') || (b.tutorial ? practiceChoiceNote(b,key) : '') || (key === 'known-chant' ? 'Crowd Appeal unlock · Build Crowd · −1 Stamina · −1 Trust' :
       key === 'rep-cue' ? 'Rep unlock · Build Trust for the next opening' :
       key === 'rep-opening' ? 'Rep unlock · Take the comeback for 1 Stamina' :
       key === 'read-opening' ? ({veteran:'Builds Trust · No stamina cost',bully:'Get a breath · Stay by the ropes',showboat:'Bigger crowd reaction · Costs 1 stamina'})[b.caller] :
@@ -9999,10 +10028,12 @@ function finishBout(it, result) {
   if (!b.drill && !b.tag && !b.mask) s.lastSinglesOpponent = it.opp;
   if (!s.circuit && !b.drill && !b.lastLocal) s.f.publicMatchWorked = true;
   if (!b.drill && b.storySpot!=='recoveryHeel' && !b.lastLocal && !b.carny) recordStoryVenue(it.venue,draw?'Time-limit draw':result.method==='countout'?'Count-out loss':result.method==='dq'?'Disqualification loss':won?'Won the match':'Lost the match');
-  const rep = result.changedFinish && !result.method ? surprisePinRep(won) : result.rep;
+  const featureDelivered = b.earnedFeature && !result.changedFinish && !result.fumbled && !result.method &&
+    b.heat >= FEATURE_THRESHOLDS.heat && b.trust >= FEATURE_THRESHOLDS.trust;
+  const rep = (result.changedFinish && !result.method ? surprisePinRep(won) : result.rep) + (featureDelivered ? 2 : 0);
   const expo = b.storySpot === 'expo';
   const expoWonOver = expo && !result.changedFinish && !result.method && !result.fumbled && b.heat >= 4;
-  const appeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'?1:0)) + Number(expoWonOver);
+  const appeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'?1:0)) + Number(expoWonOver) + (featureDelivered ? 2 : 0);
   const wear = (b.drill || b.storySpot === 'recoveryHeel' ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0);
   if (s.circuit && !b.drill && !b.mask) {
     s.circuit.shows++;
@@ -10023,6 +10054,9 @@ function finishBout(it, result) {
   else text = 'The ring announcer is already calling the next match by the time you get off the apron.';
   if (b.comebackStandout && !result.fumbled && !result.changedFinish && !result.draw && !b.drill && !b.mask)
     text += '\n\nTwo people near the curtain are still talking about that slam. They remember it even after the pin.';
+  if (b.earnedFeature) text += featureDelivered
+    ? '\n\nThe booker saw people stay on their feet and both of you stick to the ending. You leave with extra Rep and Crowd Appeal.'
+    : '\n\nThe featured slot didn’t earn the bonus. The booker wanted the agreed ending, a crowd still behind it and both wrestlers working together.';
   if (b.headbands && result.method !== 'countout') text += ' You spotted those blue headbands from the ring. It’s funny how easy it was to pick them out in a room that size.';
   if (!s.circuit && b.tutorial) s.f.firstPracticeWorked = true;
   if (b.drill && !b.storySpot && b.interruptions !== 'shed') s.f[b.tutorial ? 'firstPracticeReady' : 'calledPracticeReady'] = b.trust >= 3 && b.wear <= 1 && (!b.tutorial || b.heat >= 2);
@@ -11095,7 +11129,9 @@ function validBout(it) {
     && (b.cutoffState == null || ['cut','recovered','conceded'].includes(b.cutoffState))
     && (b.comebackWaited == null || typeof b.comebackWaited === 'boolean')
     && (b.careerAccess == null || b.sixBeat && !b.drill && typeof b.careerAccess === 'object'
-      && ['crowd','rep','body'].every(stat => typeof b.careerAccess[stat] === 'boolean'))
+      && ['crowd','rep','body'].every(stat => typeof b.careerAccess[stat] === 'boolean')
+      && (b.careerAccess.condition == null || Number.isInteger(b.careerAccess.condition) && b.careerAccess.condition >= 0 && b.careerAccess.condition <= 100 && typeof b.careerAccess.restricted === 'boolean'))
+    && (b.earnedFeature == null || b.earnedFeature === true && b.format === 'feature' && !b.tag && !b.drill)
     && (b.faceCoach == null || b.faceCoach === true && b.rookie === true && !b.mask && !b.tag && !b.drill)
     && (b.rookieReset == null || b.faceCoach === true && ['lost','recovered','improvised'].includes(b.rookieReset))
     && (b.heelLed == null || b.heelLed === true && b.mask === true && b.heelCharacter === true && b.sixBeat === true
@@ -11217,6 +11253,7 @@ function validState(x){
       && (o.held == null || typeof o.held === 'boolean')
       && (o.clipCard == null || o.clipCard === true && !o.reply && !o.held && SHOW_CARDS[o.v].production !== 'curfew')
       && (o.rematch == null || o.clipCard === true && validRematch(o.rematch))
+      && (o.earnedFeature == null || o.earnedFeature === true && !x.circuit && featureEligible(o))
       && (o.publicShow == null || o.publicShow === true && o.v === 'av')
       && (o.reply == null || (validBookingReply(o.v, o.reply) && !!BOOKING_REPLIES[o.reply].offer)))) return false;
     if (m.notices !== undefined && (!Array.isArray(m.notices) || !m.notices.every(note => note

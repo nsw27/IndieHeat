@@ -516,12 +516,14 @@ function canCallAudible(b) {
     && (nearRopes(b) || b.wind <= 2 || b.trust <= 1);
 }
 
-const MATCH_STAT_THRESHOLDS = Object.freeze({ crowd:15, rep:22, body:72 });
+const MATCH_STAT_THRESHOLDS = Object.freeze({ crowd:15, rep:22, body:72, lift:56, jump:38 });
+const FEATURE_THRESHOLDS = Object.freeze({ crowd:24, rep:36, skill:8, heat:5, trust:3 });
 function matchStatAccess({ crowd, rep, body, restricted = false }) {
   return {
     crowd:crowd >= MATCH_STAT_THRESHOLDS.crowd,
     rep:rep >= MATCH_STAT_THRESHOLDS.rep,
-    body:body >= MATCH_STAT_THRESHOLDS.body && !restricted
+    body:body >= MATCH_STAT_THRESHOLDS.body && !restricted,
+    condition:boutLimit(Math.floor(body),100), restricted
   };
 }
 
@@ -564,6 +566,34 @@ function skillMoves(b) {
     return [['skill-chain','Chain the wrist escape into a comeback']];
   return [];
 }
+// Apply the same gate to the buttons, number shortcuts and move resolver.
+function matchMoveRequirements(b, key) {
+  const a = b.careerAccess;
+  // Keep authored incidents, drills and old mid-match saves on their existing rules.
+  if (!Number.isInteger(a?.condition) || b.tag || b.drill || b.mask || b.rookie ||
+    b.politics || b.storySpot || b.liberty || b.interruptions || b.lastLocal || b.botchedSpot || b.reelAgenda) return [];
+  const missing = [];
+  const body = n => {
+    if (a.restricted) missing.push('recover from injury');
+    else if (a.condition < n) missing.push('Body '+a.condition+'/'+n);
+  };
+  const trust = n => { if (b.trust < n) missing.push('Trust '+b.trust+'/'+n); };
+  if (key === 'rush') body(MATCH_STAT_THRESHOLDS.jump);
+  if (key === 'slam' || key === 'extra-finish') { body(MATCH_STAT_THRESHOLDS.lift); trust(2); }
+  if (key === 'turn-counter') trust(2);
+  if (key === 'take-two') {
+    trust(3);
+    if (b.heat < 3) missing.push('Crowd '+b.heat+'/3');
+  }
+  return missing;
+}
+function matchBlockedCalls(b, options = baseBoutOptions(b)) {
+  const labels = {rush:'Dropkick',slam:'Big slam','extra-finish':'Extra finishing move','turn-counter':'Quick counter','take-two':'Your near fall'};
+  return options.flatMap(([key]) => {
+    const missing = matchMoveRequirements(b,key);
+    return missing.length ? [labels[key]+' locked: '+missing.join(' · ')] : [];
+  });
+}
 function boutOptions(b) {
   const options = baseBoutOptions(b);
   options.push(...matchStatOptions(b),...skillMoves(b));
@@ -577,7 +607,7 @@ function boutOptions(b) {
       b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you practised']);
   }
   if (!b.heelLed && !b.faceCoach && canCallAudible(b)) options.push(['audible', 'Ask for a reset in centre ring']);
-  return options;
+  return options.filter(([key]) => !matchMoveRequirements(b,key).length);
 }
 
 // Reasons are visible before the call. Use only what the wrestler knows, never its roll or a story reveal.
@@ -897,7 +927,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
   } else if (move === 'known-chant') {
     b.heat += b.heat < 3 ? 2 : 1;
     b.wind--;
-    text = 'You give the regulars the cue from the clip they keep sharing. One calls your name; the rest of the row learns it before you even lock up.';
+    b.trust--;
+    text = 'You give the regulars the cue from the clip they keep sharing. One calls your name; the rest of the row learns it before you even lock up. Your opponent asks whether you’re ready to start the match now.';
   } else if (move === 'rep-cue') {
     b.trust += 2;
     b.agreedAdjustment = true;
