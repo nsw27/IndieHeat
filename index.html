@@ -7183,8 +7183,7 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
       ...(site ? [injuryChangeLabel(site,s.injuries[site],s.injuries[site]+1)] : [])]};
   }
   if (k === 'physio') {
-    const fare = nextOffer ? dueFare(nextOffer) : 0, short = fare > 0 ? fare - (s.mon - PHYSIO_FEE) : 0;
-    return {d:'Focus on the worst injury. Takes a weeknight; no match prep.' + (short>0?' Leaves you $'+short+' short for travel.':''),
+    return {d:'Focus on the worst injury. Takes a weeknight; no match prep.',
       hits:['−$'+PHYSIO_FEE+' Cash',...(capped(3,'bod')?[body(capped(3,'bod'))]:[]),...relief]};
   }
   if (k === 'rest') {
@@ -7210,36 +7209,45 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
   if (k === 'media' && next >= 0 && !carried.promo) hits.push('+1 Opening Crowd');
   return {d,hits};
 }
+function weekTripCost(offer) {
+  return offer ? dueFare(offer) + bookingExtra(offer) : 0;
+}
+function weekTripImpact(offer, change) {
+  const cost=weekTripCost(offer);
+  if (!cost || !change) return '';
+  const before=s.mon-cost, after=before+change;
+  if (change<0 && after<0) return 'Trip short by $'+Math.abs(after);
+  if (change>0 && before<0) return after<0 ? 'Still $'+Math.abs(after)+' short' : 'Covers the trip';
+  return '';
+}
 function storyWeekBrief(offer, week, prep) {
   const el = document.createElement('aside');
   el.className = 'week-brief';
   el.setAttribute('aria-label','Your next booking and match preparation');
-  const heading = document.createElement('strong'), text = document.createElement('span');
-  const banked = [prep.drilled && 'ring drill',prep.timing && 'timing',prep.rested && 'rest',prep.promo && 'promo',prep.scout && 'tape study'].filter(Boolean);
+  const field = (key,label,value) => {
+    const group=document.createElement('div'), name=document.createElement('small'), text=document.createElement('strong');
+    group.className='week-brief-'+key;
+    name.textContent=label; text.textContent=value; group.append(name,text); el.append(group);
+    return group;
+  };
+  field('date','Next booking',offer ? WEEKW[week]+' weekend · '+offer.name+(offer.standby?' · Standby':'') : 'No booking left this month');
   if (offer) {
-    const fare = dueFare(offer), short = fare-s.mon;
-    heading.textContent = WEEKW[week]+' weekend · '+offer.name+(offer.standby ? ' · Standby' : '');
-    text.textContent = (fare ? '$'+fare+' upfront · '+(short > 0 ? '$'+short+' short right now' : '$'+(s.mon-fare)+' left if you put it aside')
-      : 'No cash due for travel upfront') + '. ' + (banked.length ? 'Prep saved: '+banked.join(', ')+'.' : 'No match prep saved yet.');
-  } else {
-    heading.textContent = 'No booking left this month';
-    text.hidden = true;
+    const fare=dueFare(offer), extra=bookingExtra(offer), cost=weekTripCost(offer), left=s.mon-cost;
+    const travel=field('prep','Trip budget',cost ? '$'+cost+' needed · '+(left<0?'$'+Math.abs(left)+' short':'$'+left+' left') : 'Nothing due upfront');
+    travel.dataset.short=String(left<0);
+    if (extra) travel.querySelector('strong').title='$'+fare+' fare and $'+extra+' additional show costs';
+    const banked=[prep.drilled&&'Escape drill',prep.timing&&'+1 starting Trust',prep.rested&&'+1 starting Stamina',
+      prep.promo&&'+1 opening Crowd',prep.scout&&'Tape scouting'].filter(Boolean);
+    field('banked','Prep already banked',banked.join(' · ') || 'None yet');
   }
-  const body = document.createElement('span');
-  body.textContent = 'Body '+s.bod+'/100 · '+storyBaseStamina(s.bod)+'/6 base Stamina before rest or fatigue.';
-  const injury = document.createElement('span'), sites = Object.keys(INJURIES).filter(site=>(s.injuries[site]||0)>0);
+  const condition=field('body','Ring condition','Body '+s.bod+'/100 · '+storyBaseStamina(s.bod)+'/6 base Stamina');
+  const injury = document.createElement('span'), sites=Object.keys(INJURIES).filter(site=>(s.injuries[site]||0)>0);
   injury.className='week-injury';
   const limits=injuryRestrictions(s);
-  injury.textContent = sites.map(site=>INJURIES[site].name+' '+s.injuries[site]+'/12').join(' · ')
-    + (limits.forced ? ' · Off the card unless you recover' : lingeringInjuries(s).length ? (limits.noLifting?' · Plan a short match without big lifts':' · Plan a short match') : ' · Lingering at 5');
+  injury.textContent=sites.map(site=>INJURIES[site].name+' '+s.injuries[site]+'/12').join(' · ')
+    + (limits.forced ? ' · Off the card unless you recover' : lingeringInjuries(s).length ? (limits.noLifting?' · No big lifts':' · Short match') : '');
   injury.hidden=!sites.length;
-  const next = document.createElement('div'), costs = document.createElement('div'), condition = document.createElement('div');
-  next.className = 'week-brief-date'; costs.className = 'week-brief-prep'; condition.className = 'week-brief-body';
-  const label = (str) => { const node=document.createElement('small'); node.textContent=str; return node; };
-  next.append(label('Next booking'), heading);
-  costs.append(label('Travel & prep'), text); costs.hidden = !offer;
-  condition.append(label('Ring condition'), body, injury);
-  el.append(next,costs,condition);
+  condition.append(injury);
   return el;
 }
 let weekFitObserver;
@@ -7274,7 +7282,7 @@ function weekChoiceTabs(box,grid,buttons) {
 
   // Windows DPI scaling can make a full monitor look narrow in CSS pixels.
   // Use the available content height, not the screen width alone.
-  const canShowRows = () => innerWidth >= 980 && innerHeight >= 610;
+  const canShowRows = () => innerWidth >= 980 && innerHeight >= 530;
   let fitting = false;
   const fit = () => {
     if (fitting) return;
@@ -7368,6 +7376,8 @@ function renderGap(it){
     const fee = a.k === 'gym' ? (s.circuit ? CIRCUIT_RING_FEE : RING_SESSION_FEE) :
       a.k === 'weights' ? WEIGHTS_FEE : a.k === 'comeback' ? COMEBACK_CLINIC_FEE : a.k === 'physio' ? PHYSIO_FEE : 0;
     const gymShort = fee > 0 && s.mon < fee;
+    const cashChange = a.k==='work' ? WEEKLY_WORK_CASH : a.k==='repay' ? -s.f.loanOwe : -fee;
+    const trip = routine && !gymShort ? weekTripImpact(nextOffer,cashChange) : '';
     b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span>';
     b.querySelector('.ico').innerHTML = (a.k === 'media' ? ACT_ICON.promo : ACT_ICON[a.k==='physio'?'rest':a.k]) || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
     const mark = document.createElement('i'); mark.className = 'act-mark'; mark.setAttribute('aria-hidden','true');
@@ -7378,7 +7388,8 @@ function renderGap(it){
     b.querySelector('span').className = 'week-action-detail';
     b.title = b.querySelector('span').textContent;
     const hits = gymShort ? ['−$'+fee+' Cash'] : (preview?.hits || a.hits || []);
-    appendChoiceImpacts(b, hits);
+    appendChoiceImpacts(b, trip ? [...hits,trip] : hits);
+    if (trip.includes('short')) b.querySelector('.choice-impacts strong:last-child').dataset.impact='cost';
     b.disabled = gymShort;
     b.onclick = () => { if (!gymShort) doGap(it, a.k, creditor); }; grid.appendChild(b); });
   if (!s.circuit && careerGoals(s).length) {

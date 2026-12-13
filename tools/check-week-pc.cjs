@@ -1,0 +1,79 @@
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--no-sandbox']});
+ try {
+  const p=await b.newPage({viewport:{width:2048,height:1152},reducedMotion:'reduce'});
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  await p.goto((process.env.GAME_URL || 'file://'+require('node:path').resolve(__dirname,'../index.html'))+'?fast=1');
+  await p.evaluate(()=>{
+   s=freshState();
+   Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,
+    scene:story.findIndex(sc=>sc.stage===3),stageSeen:3,monthN:2,mon:222,bod:16,rp:42,ca:9,mode:'month'});
+   s.f.sheetLesson=true;s.f.loanOwe=20;s.owed.awf=20;
+   const w=2,offer={id:'birthday',v:'pcyc',name:'A kid’s birthday party',w,carny:'party'};
+   s.mo={n:2,wk:w,stage:3,offers:[offer],picked:[offer.id],played:0,cal:[{},{},{show:offer.id},{}]};
+   setBg('dayJob');s.q=[{t:'gap',w,ctx:{loc:'Your Week',place:'Third week',bg:'dayJob'}}];s.qi=0;
+   buildTimeline();updateBars(null);show();finishTyping();
+  });
+  await p.evaluate(()=>document.fonts.ready);
+  for(const [width,height] of [[2048,1152],[1366,768],[1280,720],[1024,576],[390,844]]){
+   await p.setViewportSize({width,height});
+   await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r)))));
+
+   const layout=width>=1024?'rows':'tabs';
+   await p.waitForFunction(layout=>document.getElementById('choices').dataset.weekLayout===layout,layout);
+   assert.equal(await p.locator('body').getAttribute('data-scene'),'home');
+   assert.doesNotMatch(await p.locator('#place').textContent(),/Day Job/);
+   if(layout==='rows'){
+    const boxes=await p.locator('#acts button:visible').all();
+    assert.ok(boxes.length>=8);
+    for(const button of boxes){
+     const rect=await button.boundingBox();
+     assert.ok(rect.y>=0&&rect.y+rect.height<=height,JSON.stringify({width,height,rect}));
+    }
+    assert.equal(await p.locator('.week-choice-tabs').isVisible(),false);
+    assert.deepEqual(await p.locator('.week-choice-heading:visible').allTextContents(),['Routine','Requests & Prep']);
+    if(process.env.SCREENSHOT && width===1280) await p.screenshot({path:process.env.SCREENSHOT});
+   }else{
+    await p.getByRole('button',{name:/Requests & prep/i}).click();
+    assert.equal(await p.locator('#acts button:visible:not([data-week-extra])').count(),0);
+    assert.ok(await p.locator('#acts button[data-week-extra]:visible').count()>=3);
+    await p.getByRole('button',{name:'Routine',exact:true}).click();
+   }
+   assert.equal(await p.evaluate(()=>document.scrollingElement.scrollHeight>innerHeight+1),false);
+   console.log(width+'×'+height+': '+layout+', correct home heading and choices accessible');
+  }
+  await p.setViewportSize({width:1280,height:720});
+  await p.waitForFunction(()=>document.getElementById('choices').dataset.weekLayout==='rows');
+  await p.locator('#acts button[data-k=repay]').focus();
+  await p.setViewportSize({width:390,height:844});
+  await p.waitForFunction(()=>document.getElementById('choices').dataset.weekLayout==='tabs' &&
+    document.getElementById('acts').dataset.choicePage==='extra');
+  assert.equal(await p.evaluate(()=>document.activeElement?.dataset.k),'repay');
+  // A legacy party offer has separate costs, even when the fare is borrowed.
+  await p.setViewportSize({width:1366,height:768});
+  const budget=await p.evaluate(()=>{
+   const offer=s.mo.offers[0], total=weekTripCost(offer), fare=dueFare(offer);
+   s.mon=total+5;s.bod=80;s.f.loanOwe=0;
+   s.mo.cal[0].gap='promo';s.mo.cal[1].gap='rest';s.mo.wk=2;
+   show();finishTyping();
+   return {total, fare, fee:WEIGHTS_FEE, debtless:weekTripCost({...offer,loan:true}),
+    workHint:weekTripImpact(offer,100)};
+  });
+  assert.ok(budget.total>budget.fare);
+  assert.equal(budget.debtless,budget.total-budget.fare);
+  assert.match(await p.locator('.week-brief-prep').textContent(),new RegExp(budget.total+' needed.*5 left'));
+  assert.match(await p.locator('.week-brief-banked').textContent(),/starting Stamina.*opening Crowd/);
+  await p.evaluate(()=>{s.mon=WEIGHTS_FEE;show();finishTyping();});
+  assert.ok((await p.locator('.act[data-k=weights]').textContent()).includes('Trip short by $'+budget.total));
+  await p.evaluate(()=>{s.mon=0;show();finishTyping();});
+  assert.match(await p.locator('.act[data-k=work]').textContent(),/Covers the trip/);
+  assert.equal(await p.locator('.week-brief-prep').getAttribute('data-short'),'true');
+  await p.locator('.act[data-k=work]').click();
+  await p.waitForFunction(()=>s.q[s.qi].t==='res');
+  assert.equal(await p.evaluate(()=>s.q[s.qi].e.mon),100);
+  console.log('Trip extras, borrowed fare, banked prep, spending warnings and paycheck verified');
+  assert.deepEqual(errors,[]);
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
