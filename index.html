@@ -5420,7 +5420,7 @@ function next(){ if (typing) { finishTyping(); return; } if (busy) return; busy 
 let choicePreviewSerial = 0;
 // Mark only stated effects. Keep requirements and uncertain outcomes as prose.
 function appendImpactText(target, text) {
-  const stat = '(?:Crowd Appeal|Starting Stamina|Starting Trust|Robby stamina|Stamina|Body|Trust|Crowd|Cash|Rep|Skill|Teamwork|Own Show)';
+  const stat = '(?:Crowd Appeal|Opening Crowd|Starting Stamina|Starting Trust|Robby stamina|Stamina|Body|Trust|Crowd|Cash|Rep|Skill|Teamwork|Own Show)';
   const amount = '(?:\\$?\\d+(?:[–-]\\$?\\d+)?)';
   const delta = '[+−-]\\s*' + amount;
   const pattern = new RegExp(
@@ -8954,15 +8954,41 @@ function hasRingsideCamera(it) {
     && !bout.vague && ['av','bcw','widebay'].includes(bout.venue)
     && !b.reelAgenda && !b.carny && !b.mask && !b.politics && b.format !== 'rumble';
 }
+function applyShowCallPrep(b, approach) {
+  let text = prepareBout(b, approach);
+  if (approach === 'check') {
+    if (b.carny === 'party') {
+      b.wind = boutLimit(b.wind + 1, 6);
+      text = 'The ref shows you which corner is close to the chairs. You take the rest of the minute to warm up instead of rushing straight into gear.';
+    }
+    if (b.format !== 'sprint' && canUseScoutedRead({...b, scouted:true, phase:1})) {
+      b.scouted = true;
+      text += ' You stay by the curtain long enough to see how your opponent likes to get control.';
+    }
+  }
+  if (approach === 'fire' && b.carny === 'party') text = 'You get the birthday kid to start the chant. The rest join in before the ref calls you over. You’re already breathing hard when the bell goes.';
+  return text;
+}
+function showCallPrepRead(b, approach) {
+  const next = {...b, tag:b.tag ? {...b.tag} : b.tag};
+  applyShowCallPrep(next, approach);
+  const wind = next.wind - b.wind, heat = next.heat - b.heat;
+  const windText = wind > 0 ? '+'+wind+' Starting Stamina' : wind < 0 ? 'Costs '+(-wind)+' Stamina' : 'Stamina already '+(b.wind ? 'full' : 'empty');
+  if (approach === 'talk') return ['Rehearse the finish',
+    next.trust>b.trust ? '+1 Starting Trust' : 'Trust already full',
+    next.tag && next.tag.sync>b.tag.sync ? '+1 Teamwork' : '',
+    !s.circuit && s.sk<30 ? '+1 Skill' : ''].filter(Boolean).join(' · ');
+  if (approach === 'fire') return [heat ? '+'+heat+' Opening Crowd' : 'Crowd already at full volume',windText].join(' · ');
+  if (approach === 'lift') return 'Help unload in exchange for a seat · '+windText;
+  return [b.ring==='soft' ? 'Find firm footing for lifts' : b.ring==='tight' ? 'Learn the rope-break reach' : 'Check the mat and ropes',
+    b.carny==='party' ? windText : '',
+    next.scouted && !b.scouted ? 'Unlock a read when they take control' : ''].filter(Boolean).join(' · ');
+}
 function showCallChoiceRead(it, approach) {
   const b = it.bout.b, canCall = hasPull();
+  if (['talk','check','fire','lift'].includes(approach)) return showCallPrepRead(b, approach);
   return ({
-    talk: 'Rehearse the finish · ' + (b.trust < 4 ? '+1 Starting Trust' : 'Trust already full') + (!s.circuit && s.sk < 30 ? ' · +1 Skill' : ''),
-    check: (b.carny === 'party' ? 'Learn the ring’s edges · ' + (b.wind < 6 ? '+1 Starting Stamina' : 'Already at full Stamina') : 'Check the mat and ropes · Learn the venue’s quirks') +
-      (!b.tag && b.format !== 'sprint' ? ' and scout the opening' : ''),
-    fire: 'Start with +2 Crowd · Costs 1 Stamina',
     photo: 'Give up the warm-up chat. Keep the finish and '+(b.production==='camera'?'hit the camera corner for a usable clip.':'get the crowd up for a usable photo.'),
-    lift: 'Help unload in exchange for a seat · Costs 1 Stamina',
     pull: 'No travel cost · Miss the booking and lose 2 Rep',
     claim: 'Ask for your opening · Some Trust, little Crowd',
     feed: 'Keep the others onside · You may lose your opening',
@@ -9095,6 +9121,11 @@ function renderShowCall(it){
     badge.textContent = 'Current Trust ' + b.trust + '/4';
     badge.title = 'How willing the wrestler you’re working with is to follow your calls in this match. Your prep can change this before the bell.';
     details.append(' ',badge);
+    const pace = document.createElement('strong');
+    pace.className = 'starting-pace';
+    pace.textContent = 'Stamina '+b.wind+'/6 · Crowd '+b.heat+'/6';
+    pace.title = 'Current starting values before this choice.';
+    details.append(' ',pace);
   }
   box.append(card);
   for (const [approach, label] of options) {
@@ -9153,12 +9184,7 @@ function takeShowCall(it, approach){
         ? 'You ask the camera operator where the light is good and when they’ll be on your side. They’ll send you a clip if you give them a clean exchange. You skip the extra run-through with your opponent.'
         : 'You learn the photographer’s name, ask where they’ll be and offer to credit their work. They’ll watch for your crowd moment. You skip the extra run-through with your opponent.';
     } else {
-      setup=prepareBout(bout.b, approach);
-      if (bout.b.carny === 'party' && approach === 'check') {
-        bout.b.wind = boutLimit(bout.b.wind + 1, 6);
-        setup = 'The ref shows you which corner is close to the chairs. You take the rest of the minute to warm up instead of rushing straight into gear.';
-      }
-      if (bout.b.carny === 'party' && approach === 'fire') setup = 'You get the birthday kid to start the chant. The rest join in before the ref calls you over. You’re already breathing hard when the bell goes.';
+      setup=applyShowCallPrep(bout.b, approach);
     }
     if(!s.circuit && s.f.comebackLesson==='trained' && canReadComeback({...bout.b,phase:2})){
       bout.b.comebackRehearsed=true;
@@ -9171,10 +9197,6 @@ function takeShowCall(it, approach){
       bout.b.trust=boutLimit(before+1,4);
       setup += ' The trainer from Nate’s show put in a word. Your opponent asks you to give him one clear cue like you gave Nate.' +
         (before<bout.b.trust ? ' Starting Trust +1.' : ' You already have his trust.');
-    }
-    if (approach === 'check' && !bout.b.tag && bout.b.format !== 'sprint') {
-      bout.b.scouted = true;
-      setup += ' You stay by the curtain long enough to see how your opponent likes to get control.';
     }
     const promo = 'promoNext_' + bout.venue;
     if (s.f[promo]) {

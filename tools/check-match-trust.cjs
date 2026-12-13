@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--no-sandbox'] });
   try {
     const game = process.env.GAME_URL || pathToFileURL(resolve(__dirname, '../index.html')).href;
-    for (const [width, height] of [[2048, 1152], [1366, 768], [390, 844], [360, 640]]) {
+    for (const [width, height] of [[2048, 1152], [1366, 768], [1024, 576], [390, 844], [360, 640]]) {
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
@@ -19,14 +19,35 @@ const { chromium } = require('playwright');
         s.mo = {n:2, wk:0, stage:3, offers:[], picked:[], played:0, cal:[{},{},{},{}]};
         const ctx = {loc:'Show',place:'Before the bell',bg:'hall'};
         const bout = makeBout({opp:'WAL Regular',caller:'veteran',finish:'loss',venue:'awf',ctx,w:0});
-        bout.b.trust = 2;
+        Object.assign(bout.b,{trust:2,wind:2,heat:5,production:'community'});
         s.q = [{t:'call',w:0,ctx,bout,fare:0}]; s.qi = 0; show();
       });
+      await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
       const badge = page.locator('.starting-trust');
       assert.equal(await badge.textContent(), 'Current Trust 2/4');
       assert.ok(await badge.isVisible());
       const talk = page.getByRole('button', { name:/Walk through the match together/ });
       assert.match(await talk.textContent(), /\+1 Starting Trust/);
+      assert.equal(await page.locator('.starting-pace').textContent(),'Stamina 2/6 · Crowd 5/6');
+      const fire = page.getByRole('button',{name:/Work the aisle/});
+      assert.match(await fire.textContent(),/\+1 Opening Crowd.*Costs 1 Stamina/);
+      const caps=await page.evaluate(()=>{
+        const live=s.q[s.qi].bout.b;
+        const full={...live,wind:0,heat:6,trust:4,tag:{sync:3}};
+        const read=showCallPrepRead(full,'fire');
+        const team=showCallPrepRead(full,'talk');
+        const branch={...live,carny:'party',wind:5,ring:'soft',sixBeat:true,scouted:false};
+        const check=showCallPrepRead(branch,'check');
+        applyShowCallPrep(branch,'check');
+        return {read,team,check,branch,live:{wind:live.wind,heat:live.heat},original:full.tag.sync};
+      });
+      assert.match(caps.read,/full volume.*empty/);
+      assert.match(caps.team,/Trust already full.*\+1 Teamwork/);
+      assert.match(caps.check,/firm footing.*\+1 Starting Stamina/);
+      assert.equal(caps.branch.wind,6);
+      assert.deepEqual(caps.live,{wind:2,heat:5});
+      assert.equal(caps.original,3);
+      if (width >= 1024) assert.ok(await fire.evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
       await talk.click();
       assert.match(await page.locator('#dialogue').textContent(), /When you hear ‘comeback’/);
       await page.getByRole('button', { name:'Continue', exact:true }).click();
