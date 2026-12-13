@@ -740,7 +740,7 @@ function matchChoiceHint(b, key) {
     case 'cut-stick': return 'Keep your agreed comeback · He gives less Trust · Adds wear';
     case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
-    case 'lock': return 'Build Crowd and Trust · No Stamina cost';
+    case 'lock': return 'Build Crowd and Trust · No Stamina cost · He relaxes. Next call is easier';
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina';
     case 'play': return 'Save your breath · Crowd response depends on the room';
     case 'heel': return 'Draw boos from his corner · Costs 1 Stamina';
@@ -754,7 +754,7 @@ function matchChoiceHint(b, key) {
     case 'turn-centre': return 'Gain Stamina and Trust · Clear the ropes';
     case 'turn-counter': return 'Chase a Crowd reaction · Needs 2 Stamina and Trust';
     case 'turn-sell': return 'Gain Crowd and Trust in centre · Adds wear';
-    case 'sell': return 'Give him the lead · You take the bump';
+    case 'sell': return 'Give him the lead · You take the bump · He trusts the sell. Comeback is yours to call';
     case 'ropes': return b.ring === 'tight' && !b.checked ?
       'Try to catch a breath · The ref may miss the break' : 'Buy a breath · An abrupt break can cool the Crowd';
     case 'cutoff': return 'Fight for a quick reaction · Risk taking the bump instead';
@@ -766,7 +766,7 @@ function matchChoiceHint(b, key) {
         ? '−3 Stamina · He’ll jump with you, no Body cost · +1 lasting Crowd Appeal if the agreed finish holds'
         : '−3 Stamina · −1 Body: he won’t help the lift · +1 lasting Crowd Appeal if the agreed finish holds';
     }
-    case 'flash': return '−1 Stamina · Builds Crowd and Trust without a lift' + (b.sixBeat && !b.tag && b.trust >= 4 && canReadComeback(b) ? ' · He feeds it: extra Crowd' : '');
+    case 'flash': return '−1 Stamina · Builds Crowd and Trust · Keeps your breath for the finish' + (b.sixBeat && !b.tag && b.trust >= 4 && canReadComeback(b) ? ' · He feeds it: extra Crowd' : '');
     case 'wait-crowd': return (b.wind < 6 ? '+1 Stamina' : 'Stamina already full') + ({
       ready:' · Crowd −2: they’re already up', building:' · Crowd +2: let the clap spread', quiet:' · Crowd can cool: they aren’t with you yet'
     })[comebackCrowd(b)] + ' · Same exchange';
