@@ -3008,7 +3008,7 @@ const story = [
       : s.f.kestrelMakeupPractice
         ? "The booker put you in a short slot on the later card. The veteran gets the pin. He’s heard you worked with Crimson again. Go find him and agree how you’ll get there."
         : "An hour before doors. The promoter tells you the veteran is meant to pin you. He hasn’t said how the match will get to that pin, so you go looking for your opponent." },
-    { who:'narr', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, txt:"You find Gabe Ward smoking by the side door. He’s worked this hall for years. When you ask what he wants to do in the ring, he finishes his cigarette before he answers." },
+    { who:'narr', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, txt:"You find Gabe Ward with the regulars by the side door. He offers you a cigarette. You tell him you don’t smoke. He says ‘fair enough’ and goes right back to telling the others about Friday’s card. You wait for a gap, then ask him what he wants to do in your match." },
     { who:'opp', mood:'a', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, nm:'Gabe Ward', role:'Your opponent tonight', txt:"The promoter wants me to win. I’ll tell you what comes next once we’re out there." },
     { who:'narr', ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'}, txt:"Some experienced wrestlers decide the moves as they go, using quiet cues the audience can’t hear. That works if both of you know the signals. So far Gabe’s only told you who wins." },
     { who:'you', choice:true, label:"Match plan", ctx:{loc:'Kestrel side door',place:'Outside · Before doors',bg:'street'},
@@ -7459,8 +7459,8 @@ function wayLine() {
 function circleLine() {
   const lines = [
     'The boys are still in the locker room when you get to the car. Someone says they’re getting food. You’ve got a drive, and two kids who asked you to read the dragon book before they go to sleep. By the time you’re on the highway, the group chat has already decided next month.',
-    'You could stay for one beer. You don’t. The real job is Monday, and the little one does the countdown when the headlights hit the driveway. Whatever they settle after you leave, you hear about it on Sunday.',
-    'They make the plan in the car park with the boot still open. You’re in it until someone says “after this.” You have to be home. The circle closes one sentence after you go.'
+    'One of the regulars asks what you’re having. ‘Water’s fine,’ you say. ‘I don’t drink.’ He hands you a bottle, cracks his beer and asks the bloke next to him if he wants to work the opener next week. You’re standing right there. He doesn’t ask you.',
+    'A couple of the regulars step outside for a smoke. The booker follows with his clipboard. You don’t smoke, but you know why he’s brought the clipboard out. You can follow them into the cold or call it a night.'
   ];
   return lines[(s.monthN + (s.mo?.wk || 0)) % lines.length];
 }
@@ -7526,7 +7526,7 @@ function settlePolitics(bout, approach) {
       return { head:'They take it', txt:'You say no. The promoter shrugs. “You don’t have the pull to keep it.” The belt goes in ' + opp + '’s bag before the bell.', e:{ rp:-2 } };
     }
     b.finish = 'win'; b.trust = 0; b.liberty = true; s.f.political = true; s.f.wontDrop = true; burn(); rel(-2);
-    return { head:'You’re not dropping', txt:'You have the pull to keep the belt tonight. You still don’t get the beers. The ones who live this are in the room when your headlights hit the road. The promoter tells two bookers you don’t do business.', e:{ rp:-2, ow:1 } };
+    return { head:'You’re not dropping', txt:'You have enough pull to keep the belt tonight. It doesn’t get you into the conversation after the show. By the time your headlights hit the road, the promoter’s telling two bookers you changed the deal.', e:{ rp:-2, ow:1 } };
   }
   if (s.f.beltDue || s.f.wontDrop) {
     b.finish = 'loss'; b.trust = 0; b.liberty = true;
@@ -9852,6 +9852,7 @@ function renderRingsidePromo(it) {
     : 'A phone on a tripod is still recording. The announcer offers you the microphone before the next match. Your opponent is close enough to hear you.');
 }
 
+const STAY_FOR_THE_CARD = 'You stay with a bottle of water while the regulars have a beer. You hear who’s asking for a win next week and which bloke people are tired of getting hit hard by. Nobody asks what match you want. By the time you pull into the driveway, the house is dark. You know more than you did when you left the ring. You’re still not the one making the card.';
 function renderDoor(it) {
   setBg('street');
   setLoc('The car park', 'Boots still open');
@@ -9877,8 +9878,8 @@ function renderDoor(it) {
     b.onclick = () => takeDoor(it, stay);
     grid.append(b);
   };
-  add('home', 'Go home', 'Read to the kids. Miss the chat where next month’s matches get sorted.', false);
-  add('stay', 'Stay for one', 'Hear what they’re planning for next week. The kids will be asleep when you get home.', true);
+  add('home', 'Go home', 'Read to the kids · +1 Body · Miss the booking chat', false);
+  add('stay', 'Stay to hear the plans', 'Find out what they’re booking next week · −1 Body · Later night', true);
   box.append(grid);
   typeText(dl, circleLine());
 }
@@ -9891,9 +9892,9 @@ function takeDoor(it, stay) {
   }
   if (stay) s.f.heard = true;
   s.q.splice(s.qi, 1, R({
-    speaker:'After the bell', head:stay ? 'One drink' : 'The driveway',
+    speaker:'After the bell', head:stay ? 'Who gets the opener' : 'The driveway',
     txt:stay
-      ? 'You stay for one. They talk about next week with you standing there and not quite in it. You hear who’s asking to win next week and which wrestler people are tired of getting hit hard by. On the drive home it’s just you. The sitter’s already got the kids down. You know what they’re planning. That’s not the same as getting a say.'
+      ? STAY_FOR_THE_CARD
       : 'You go home. The little one has kept the bedroom light on for the dragon book. You read on the end of the bed. Your phone buzzes in the other room. By Sunday you’ll hear who got next month’s dates. They’ll already be on the card.',
     e:stay ? { bod:-1 } : { bod:1 }, mood:stay ? 'tired' : 'h', w:it.w,
     ctx:stay ? { loc:'The locker room', place:'You still have to leave', bg:'backstage' } : { loc:'Home', place:'Bedtime story', bg:'home' }
@@ -10814,6 +10815,12 @@ function parseSave(raw) {
   }
   for (const key of ['mo','q','qctx','log','res']) relabelSavedText(state[key]);
   refreshSavedWorkCopy(state);
+  for (const item of [...(state.q || []), state.res]) {
+    if (item?.speaker === 'After the bell' && item.head === 'One drink' && item.txt?.startsWith('You stay for one.')) {
+      item.head = 'Who gets the opener';
+      item.txt = STAY_FOR_THE_CARD;
+    }
+  }
   return { v:SAVE_V, at:Date.now(), s:{...freshState(), ...state} };
 }
 function loadSave(key = SAVE_KEY){
