@@ -8029,6 +8029,60 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   btn.focus({ preventScroll:true });
 }
 
+/* Rope break: tap to crawl to the rope before his next shot lands.
+   Lower stamina means more taps to get there. */
+function runRopeBreak(box, onDone, opts = {}) {
+  box.replaceChildren();
+  const need = opts.taps || 7, time = opts.time || 2600, quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wrap = document.createElement('div');
+  wrap.className = 'rope-beat';
+  wrap.innerHTML = '<p>Get to the rope before he lines up the next shot.</p><div class="rope-lane"><i class="rope-post"></i><i class="rope-hand"></i></div><div class="rope-clock"><b></b><span>His next shot</span></div><span class="timing-burst rope-burst" aria-live="polite"></span>';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'choice-btn timing-hit rope-go'; btn.textContent = 'Reach (tap fast)';
+  wrap.append(btn); box.append(wrap);
+  wrap.scrollIntoView({ block:'nearest' });
+  const hand = wrap.querySelector('.rope-hand'), clock = wrap.querySelector('.rope-clock b');
+  const stage = document.querySelector('#vn .bout-stage');
+  const pop = (word, kind) => {
+    if (!stage || quiet) return;
+    const el = document.createElement('div'), w = document.createElement('b');
+    el.className = 'ring-sfx ring-clap'; el.dataset.impact = kind === 'shot' ? 'slam' : 'heat'; el.dataset.kind = 'go'; el.setAttribute('aria-hidden', 'true');
+    el.style.setProperty('--tilt', (Math.random() * 14 - 7).toFixed(1) + 'deg');
+    el.style.left = kind === 'shot' ? '38%' : '72%';
+    w.textContent = word; el.append(w); stage.append(el);
+    setTimeout(() => el.remove(), 1300);
+  };
+  let taps = 0, done = false, t0 = 0, raf = 0;
+  const finish = reached => {
+    if (done) return; done = true;
+    cancelAnimationFrame(raf);
+    wrap.dataset.result = reached ? 'hit' : 'miss'; wrap.dataset.quality = reached ? 'hit' : 'late';
+    wrap.querySelector('.rope-burst').textContent = reached ? 'ROPE BREAK!' : 'WHAM!';
+    btn.disabled = true; btn.textContent = reached ? 'Made it' : 'Too slow';
+    pop(reached ? 'BREAK!' : 'WHAM!', reached ? 'rope' : 'shot');
+    playCues(reached ? ['ropes', 'clap'] : ['strike', 'blockedMove']);
+    setTimeout(() => { if (box.contains(wrap)) onDone(reached); }, FAST ? 60 : 760);
+  };
+  const tick = () => {
+    if (done || !box.contains(wrap)) return;
+    const left = Math.max(0, 1 - (performance.now() - t0) / time);
+    clock.style.width = (left * 100) + '%';
+    wrap.classList.toggle('rope-late', left < .3);
+    if (left <= 0) { finish(false); return; }
+    raf = requestAnimationFrame(tick);
+  };
+  btn.onclick = () => {
+    if (done) return;
+    if (!t0) { t0 = performance.now(); raf = requestAnimationFrame(tick); }
+    taps++;
+    hand.style.left = 'calc(' + Math.min(1, taps / need) * 84 + '% + 4px)';
+    hand.classList.remove('pull'); void hand.offsetWidth; hand.classList.add('pull');
+    if (taps % 2 === 1) playCues(['mat']);
+    if (taps >= need) finish(true);
+  };
+  btn.focus({ preventScroll:true });
+}
+
 /* Comeback clap: the crowd claps three times; go on the fourth. */
 function runComebackClap(box, onDone, opts = {}) {
   box.replaceChildren();
@@ -10459,6 +10513,7 @@ function renderBout(it, animate = false) {
       if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); return; }
       const timed = ['give-two','take-two','slam','booked'].includes(key);
       const clap = b.phase === 2 && ['flash','breath'].includes(key) && !b.drill && !b.tag && !b.heelLed && !b.mask;
+      const rope = b.phase === 1 && key === 'ropes' && !b.drill && !b.tag && !b.heelLed && !b.mask;
       const go = after => {
       if (!wrestleBeat(b,key)) return;
       after?.();
@@ -10494,6 +10549,17 @@ function renderBout(it, animate = false) {
           if (hit) b.timedHit = true;
           go(() => { if (b.last) b.last.text += hit ? ' You timed it. The room felt the difference.' : ' A beat late. It still happened, just not as clean.'; });
         });
+        return;
+      }
+      if (rope) {
+        runRopeBreak(choices, reached => {
+          go(() => {
+            if (!b.last) return;
+            const clean = reached && b.last.motion !== 'bump';
+            if (clean && b.heat < b.last.heatBefore) { b.heat = b.last.heatBefore; b.last.text = b.last.text.replace(' So does the crowd.', ''); }
+            b.last.text += b.last.motion === 'bump' ? '' : reached ? ' You drag yourself there on your own and the crowd sees the fight in it.' : ' He gets one more shot in before your hand finds the rope.';
+          });
+        }, { taps: b.wind <= 2 ? 9 : b.wind <= 4 ? 7 : 6 });
         return;
       }
       if (clap) {

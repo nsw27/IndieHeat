@@ -268,3 +268,7 @@ Filming a promo is a short scene. Pick the angle, then for each take pick the li
 In the big fightback (phase 2), "Take the wrist and chain a quick comeback" and "Take a knee and let the crowd come to you" start the comeback clap: the crowd claps three times on a steady beat and you press Fire up on the fourth. CLAP! words pop over the crowd and the ring pulses on each clap. Pressing within about a fifth of a beat is perfect, within about two fifths is a hit; either adds 1 Crowd. Early or late gives no bonus and a line saying so. Skipped for drills, tags, heel-led matches and the mask. Code: `runComebackClap(box, onDone, opts)`.
 
 The bout's timed spots now add their line before the match text is drawn, so "You timed it" actually shows.
+
+## Rope break
+
+In the heat (phase 1), "Make the ref call a rope break" plays a tap race: tap Reach to drag your hand to the rope before the red bar for his next shot runs out (2.6 seconds). It takes 6 taps with Stamina 5+, 7 at 3–4 and 9 at 2 or less, so Stamina pays off here too. Reach it and the crowd doesn't cool on the break. Miss and the usual cost stands. The tight-ring case (the ref misses your hand) is unchanged. Code: `runRopeBreak(box, onDone, opts)`.
