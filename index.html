@@ -9508,6 +9508,14 @@ function renderBout(it, animate = false) {
         chip.className='chip '+style; chip.textContent=label; payoff.append(chip);
       }
     }
+    if (last.overreach) {
+      const r = last.overreach, chip = document.createElement('span');
+      chip.className = 'chip down';
+      chip.textContent = r.partner ? (r.hit ? 'Robby took a knock' : 'Robby pushed through on empty') :
+        r.site ? (r.site === 'back' ? 'Back strain after match' : 'Shoulder strain after match') :
+        'Overextended · extra Body wear';
+      payoff.append(chip);
+    }
     if (payoff.childElementCount) choices.append(payoff);
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : 'Through the curtain';
     choices.append(contButton(last.result ? next : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
@@ -9547,11 +9555,19 @@ function renderBout(it, animate = false) {
       key === 'concede-cut' ? 'Get a breath · Give up the comeback and near fall' :
       key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
       (b.phase === 3 || key === 'refuse-finish' ? finishChoiceNote(it, key) : '')) || matchChoiceHint(b, key);
-    if (cost) {
+    const risk = staminaOverreach(b,key);
+    if (cost || risk) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
-      appendImpactText(note, cost);
+      if (cost) appendImpactText(note, cost);
+      if (risk) {
+        const alert = document.createElement('span');
+        alert.className = 'stamina-risk';
+        alert.textContent = risk.partner ? 'Robby ' + risk.short + ' short · ' + risk.chance + '% knock risk · Teamwork drops' :
+          risk.short + ' Stamina short · ' + (risk.wear ? '−' + risk.wear + ' Body extra · ' : '') + risk.chance + '% strain risk';
+        note.append(alert);
+      }
       button.setAttribute('aria-label', label);
       button.setAttribute('aria-describedby', note.id);
       title.append(note);
@@ -9811,8 +9827,13 @@ function finishBout(it, result) {
   if(b.reelDelivered==='all') text += '\n\nHe watches the replay before he asks if you’re all right. His clip starts at his first move and cuts before the finish. The room cheered, but less of that reaction carries over to you.';
   if(b.reelDelivered==='trade') text += '\n\nHe sends the clip around. You can see the bit where he let you back in, right at the end. It’s mostly his reel, but at least the room saw both of you in the match.';
   text += finishWarning(it,result);
-  const impact = b.impactSite ? {[b.impactSite]:Math.min(4, b.wear)} :
+  let impact = b.impactSite ? {[b.impactSite]:Math.min(4, b.wear)} :
     wear >= 6 ? {back:2} : b.wear >= 2 ? {back:1} : undefined;
+  if (b.strain) {
+    impact ||= {};
+    for (const [site, amount] of Object.entries(b.strain)) impact[site] = Math.min(5, (impact[site] || 0) + amount);
+    text += '\n\nThe spots you forced while out of breath caught up with you. The strain carries into the next week.';
+  }
   const ending = matchEnding(b,result);
   const verdict = ending === 'elimination' ? (won ? 'Won the rumble' : 'Eliminated from the rumble') :
     ending === 'countout' ? 'Loss by count-out' : result.method === 'dq' ? 'Loss by disqualification' :
@@ -10703,6 +10724,11 @@ function validBout(it) {
     && (b.position == null || Object.hasOwn(RING_POSITIONS, b.position))
     && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
     && (b.skill == null || Number.isInteger(b.skill) && b.skill >= 0 && b.skill <= 30)
+    && (b.strain == null || typeof b.strain === 'object' && !Array.isArray(b.strain)
+      && Object.entries(b.strain).every(([site,value]) => ['back','shoulder'].includes(site) && Number.isInteger(value) && value >= 1 && value <= 8))
+    && (b.last?.overreach == null || typeof b.last.overreach.hit === 'boolean' && typeof b.last.overreach.partner === 'boolean'
+      && Number.isInteger(b.last.overreach.short) && b.last.overreach.short > 0 && b.last.overreach.short <= 6
+      && (b.last.overreach.site == null || ['back','shoulder'].includes(b.last.overreach.site)))
     && (b.takenBumps == null || Number.isInteger(b.takenBumps) && b.takenBumps >= 0 && b.takenBumps <= 200)
     && (b.bumpFatigue == null || b.bumpFatigue === true && !b.drill)
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')

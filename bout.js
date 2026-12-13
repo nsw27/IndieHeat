@@ -791,7 +791,14 @@ function baseBoutOptions(b) {
   ];
 }
 
-function wrestleBeat(b, move) {
+// Use the same action resolver for preview and execution, on a detached state.
+function staminaOverreach(b, move) {
+  const scratch = JSON.parse(JSON.stringify(b));
+  scratch.pinRoll ??= 99; // Previews never use up a roll or expose a held roll.
+  return wrestleBeat(scratch, move, {preview:true}) || null;
+}
+
+function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   const tagBefore = b.tag ? {partnerWindBefore:b.tag.wind, syncBefore:b.tag.sync} : {};
@@ -1302,6 +1309,41 @@ function wrestleBeat(b, move) {
     b.wear--;
     text += ' The rest paid off. You shake it off without carrying the whole knock into tomorrow.';
   }
+  // Check the raw balance before clamping. A no-cost cover, a safe reset and
+  // spending exactly what you have are not overreach, even at zero afterwards.
+  const yours = Math.max(0, -b.wind);
+  const partners = b.tag ? Math.max(0, -b.tag.wind) : 0;
+  const short = Math.max(yours, partners);
+  const spent = yours || !partners ? windBefore - b.wind : tagBefore.partnerWindBefore - b.tag.wind;
+  const risk = short ? {
+    short, spent, partner:!yours, wear:yours ? Math.max(0, Math.min(12-b.wear, short >= 2 ? 2 : 1)) : 0,
+    chance:Math.min(65, (short === 1 ? 18 : short === 2 ? 38 : 50)
+      + (yours && (b.flare || b.bumpFatigue) ? 10 : 0)
+      + (yours && Object.keys(b.strain || {}).length ? 8 : 0))
+  } : null;
+  if (preview) return risk;
+  if (risk) {
+    risk.hit = random() * 100 < risk.chance;
+    if (risk.partner) {
+      b.tag.sync = boutLimit(b.tag.sync - (risk.hit ? 2 : 1), 4);
+      text += risk.hit ? ' Robby comes up sore. He tells you to keep the next exchange simple.' :
+        ' Robby gets through it on empty. He’s a beat late to your next cue.';
+    } else {
+      b.wear = Math.min(12, b.wear + risk.wear);
+      if (risk.hit) {
+        const site = move === 'slam' || motion === 'slam' ? 'shoulder' : 'back';
+        const load = short >= 2 ? 4 : 2;
+        b.strain ||= {};
+        b.strain[site] = Math.min(8, (b.strain[site] || 0) + load);
+        risk.site = site;
+        text += site === 'shoulder' ? ' Your shoulder catches as you come down. It still hurts when you lower your arm.' :
+          ' Your back tightens as you try to get your feet under you. The ache doesn’t go away when you stand up.';
+      } else {
+        text += ' You get through it on empty, but every step feels heavier now.';
+      }
+    }
+  }
+  if (b.tag) b.tag.wind = boutLimit(b.tag.wind, 6);
   if (b.heelLed) b.heelSupport = boutLimit(b.heelSupport,4);
   b.heat = boutLimit(b.heat, 6);
   b.wind = boutLimit(b.wind, 6);
@@ -1319,7 +1361,7 @@ function wrestleBeat(b, move) {
       .replace('while he argues with the group at the apron', 'while he gives the group at the apron something to watch')
       .replace('the way you called it backstage', 'the way you called it at the apron');
   }
-  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
+  b.last = { text, motion, result, heatBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(risk ? {overreach:risk} : {}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }
@@ -1402,9 +1444,9 @@ function workTag(b, move) {
   const t = b.tag, you = t.legal === 'you';
   const spend = amount => {
     if (you) {
-      b.wind = boutLimit(b.wind - amount, 6);
+      b.wind -= amount;
       if (amount >= 2) b.wear++;
-    } else t.wind = boutLimit(t.wind - amount, 6);
+    } else t.wind -= amount;
   };
   const tag = () => { t.legal = you ? 'johnny' : 'you'; t.lane = false; };
   let text, motion = 'lock', result = null;
@@ -1509,7 +1551,6 @@ function workTag(b, move) {
       result = { won, rep, changedFinish:blind, fumbled };
     }
   }
-  t.wind = boutLimit(t.wind, 6);
   t.sync = boutLimit(t.sync, 4);
   return {text, motion, result};
 }
