@@ -991,6 +991,16 @@
   @keyframes rope-recoil { 42% { transform: skewY(.65deg) translateY(3px); } 68% { transform: skewY(-.35deg) translateY(-1px); } }
   @keyframes referee-count { 33% { translate: 0 9px; } 55% { translate: 0 4px; } 80% { translate: 0 8px; } 100% { translate:0 7px; } }
   .meter-why { grid-column: 1 / -1; margin: 4px 0 0; font-size: 11px; letter-spacing: .2px; color: #c8b8a8; line-height: 1.35; }
+
+  .timing-beat { display: grid; gap: 8px; padding: 10px 12px; background: #1a1214; border: 3px solid #0d0809; box-shadow: 4px 4px 0 #0d0809; }
+  .timing-beat p { margin: 0; font-size: 13px; color: #ffd45a; letter-spacing: .3px; }
+  .timing-track { position: relative; height: 28px; background: #2a1a1c; border: 2px solid #0d0809; overflow: hidden; }
+  .timing-zone { position: absolute; top: 0; bottom: 0; width: 18%; left: 41%; background: #ffd45a; }
+  .timing-marker { position: absolute; top: 0; bottom: 0; width: 6px; background: #fff6ea; left: 0; animation: timing-sweep 1.4s linear infinite; }
+  @keyframes timing-sweep { 0% { left: 0; } 50% { left: calc(100% - 6px); } 100% { left: 0; } }
+  .timing-beat button { justify-self: start; }
+  .timing-beat[data-result="hit"] .timing-zone { background: #7ddeaf; }
+  .timing-beat[data-result="miss"] .timing-zone { background: #ff7a55; }
   .bout-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; color: #eee2dc; font-size: 11px; }
   .bout-meter { display: grid; grid-template-rows: auto 18px; gap: 4px; min-width: 0; }
   .bout-meter meter { display: block; width: 100%; height: 18px; accent-color: #ffc884; border: 2px solid #2a1612; border-radius: 2px; background: #1a1214; }
@@ -7958,6 +7968,34 @@ function renderComebackPractice(it) {
   }
   typeText(dl,'You paid to be here. The thing you came in to practise still hasn’t come up. How do you spend the time you have left?');
 }
+
+function runTimingBeat(box, prompt, onDone) {
+  box.replaceChildren();
+  const beat = document.createElement('div');
+  beat.className = 'timing-beat';
+  beat.innerHTML = '<p></p><div class="timing-track"><div class="timing-zone"></div><div class="timing-marker"></div></div>';
+  beat.querySelector('p').textContent = prompt;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'choice-btn';
+  btn.textContent = 'Hit';
+  btn.onclick = () => {
+    const marker = beat.querySelector('.timing-marker');
+    const track = beat.querySelector('.timing-track');
+    const left = marker.getBoundingClientRect().left - track.getBoundingClientRect().left;
+    const pct = left / track.clientWidth;
+    const hit = pct >= 0.41 && pct <= 0.59;
+    beat.dataset.result = hit ? 'hit' : 'miss';
+    marker.style.animation = 'none';
+    marker.style.left = (pct * 100) + '%';
+    btn.disabled = true;
+    btn.textContent = hit ? 'Timed' : 'Late';
+    setTimeout(() => onDone(hit), 420);
+  };
+  beat.append(btn);
+  box.append(beat);
+  btn.focus();
+}
 function renderPromoCut(it) {
   hideRight(); setLeft('d'); setAccent(CAST.you.rim);
   $('speaker').textContent = 'Filming a promo'; $('speaker').className = 'speaker';
@@ -7974,6 +8012,8 @@ function renderPromoCut(it) {
       if (typing) { finishTyping(); return; }
       busy = true;
       s.log.push({ stage:curStage(), loc:it.ctx.loc, t:label });
+      runTimingBeat(box, 'Cut the take. Hit the gold.', hit => {
+      const bonus = hit ? 1 : 0;
       const lines = k === 'serious' ? [
         R({ speaker:'Promo', head:'You meant it', txt:'You do three takes. The last one is the one where you stop smiling. It goes up. A couple of people who were at the last show share it.' + familyNight('promo'), e:{ ca:4 }, w:it.w, ctx:it.ctx, mood:'d' })
       ] : k === 'kids' ? [
@@ -7982,7 +8022,10 @@ function renderPromoCut(it) {
       ] : [
         R({ speaker:'Promo', head:'One line', txt:'You film it in the garage and post it before you think about it. It’s short. A few people see it. Nobody shares it.' + familyNight('promo'), e:{ ca:1 }, w:it.w, ctx:it.ctx, mood:'n' })
       ];
+      if (lines[lines.length-1].txt) lines[lines.length-1].txt += hit ? ' You cut it on the beat. It plays cleaner.' : ' You cut it a beat late. It still goes up.';
+      if (hit && lines[lines.length-1].e) lines[lines.length-1].e.ca = (lines[lines.length-1].e.ca || 0) + bonus;
       s.q.splice(s.qi, 1, ...lines); busy = false; renderQ();
+      });
     };
     box.append(btn);
   }
@@ -8004,6 +8047,7 @@ function renderGymCall(it) {
       if (typing) { finishTyping(); return; }
       busy = true;
       s.log.push({ stage:curStage(), loc:it.ctx.loc, t:label });
+      runTimingBeat(box, 'Take the bump. Hit the gold.', hit => {
       const site = it.site || 'elbow';
       const lines = k === 'regulars' ? [
         R({ speaker:'Wrestling Training', head:'He saw it', txt:'A regular works the cutoff with you. The first time you’re early. The second time you hear him and give him the rope. He puts in a word. That’s not a match offer.' + familyNight('gym'), e:{ rp:2, bod:-3 }, bumps:1, impact:{ [site]:1 }, w:it.w, ctx:it.ctx, mood:'d' })
@@ -8012,7 +8056,9 @@ function renderGymCall(it) {
       ] : [
         R({ speaker:'Wrestling Training', head:'You watched', txt:'You sit the falls out and watch how the regulars call the change. You leave with the timing and without the bruise.' + familyNight('gym'), e:{ rp:0 }, w:it.w, ctx:it.ctx, mood:'n' })
       ];
+      if (lines[0].txt) lines[0].txt += hit ? ' You took the bump on the beat. It looked like nothing.' : ' You took it a beat early. Your shoulder will remember.';
       s.q.splice(s.qi, 1, ...lines); busy = false; renderQ();
+      });
     };
     box.append(btn);
   }
@@ -10143,6 +10189,8 @@ function renderBout(it, animate = false) {
     button.onclick = () => {
       if (!button.isConnected || s.q[s.qi] !== it) return;
       if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); return; }
+      const timed = ['give-two','take-two','slam','booked'].includes(key);
+      const go = () => {
       if (!wrestleBeat(b,key)) return;
       if (key==='rehearsed-comeback'){s.f.comebackLesson='used';delete b.comebackRehearsed;}
       if (!b.wayMarked && ['fire-stiff','stiff-out'].includes(key)) { b.wayMarked = true; markWay('shooter'); }
@@ -10166,6 +10214,21 @@ function renderBout(it, animate = false) {
       playCues([...cue, ...crowdCue]);
       renderBout(it, true);
       choices.querySelector('button').focus({ preventScroll:true });
+      };
+      if (timed) {
+        const prompt = key === 'give-two' ? 'Kick out on two. Hit the gold.'
+          : key === 'take-two' ? 'Cover on the near fall. Hit the gold.'
+          : key === 'slam' ? 'Call the slam. Hit the gold.'
+          : 'Take the pin. Hit the gold.';
+        runTimingBeat(choices, prompt, hit => {
+          if (hit) b.timedHit = true;
+          go();
+          if (hit && b.last) b.last.text += ' You timed it. The room felt the difference.';
+          else if (b.last) b.last.text += ' A beat late. It still happened, just not as clean.';
+        });
+        return;
+      }
+      go();
     };
     choices.append(button);
   }
