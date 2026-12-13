@@ -426,6 +426,18 @@ function comebackCrowd(b) {
 function practiceSite(b) {
   return b.drill ? (b.interruptions === 'shed' ? 'shed' : 'yard') : null;
 }
+const LAST_CALL = {
+  lock:'You kept it in the hold.', rush:'You spent the breath on the opening.',
+  sell:'You gave him the lead.', slam:'The lift landed.', flash:'You took the short one.',
+  cutoff:'You fought for the quick one.', ropes:'You went to the ropes.',
+  'skill-redirect':'You turned with the hold.', 'skill-chain':'You chained it without the lift.',
+  'steady-comeback':'You took the comeback on your feet.', 'heel-call-big':'You gave them the big fall.',
+  'heel-call-steady':'You gave them the clean opening.', audible:'You asked for the reset.'
+};
+function lastCallEcho(b) {
+  const line = LAST_CALL[b.echoMove];
+  return line ? line + ' ' : '';
+}
 function boutCue(b) {
   if (b.tag) return tagCue(b);
   if (b.format === 'rumble') {
@@ -455,7 +467,7 @@ function boutCue(b) {
   if (b.phase === 0 && b.format === 'sprint' && b.production === 'camera') return 'The camera is on the lit corner and the ref wants you home after the next two exchanges. The operator points at the mark he wants you to hit.';
   if (b.phase === 0 && b.format === 'sprint') return 'The ref taps his wrist before the bell. You have room to open and give them one turn before the finish.';
   if (b.phase === 0 && b.ring === 'cold') return 'People at the back are still walking past. The front row are waiting for someone to tell them who to get behind.';
-  if (b.phase === 0) return 'The bell goes. You have a few seconds to show the front row who they should get behind.';
+  if (b.phase === 0) return lastCallEcho(b) + 'The bell goes. You have a few seconds to show the front row who they should get behind.';
   if (b.phase === 1 && b.botchedSpot) return 'Cal misses his cue, waves you back, and misses it again. He taps his wrist for a third go. Somebody in the front row asks if this is a rehearsal.';
   if (b.phase === 1 && b.ring === 'tight' && b.caller === 'bully') return b.checked
     ? 'He crowds you into the corner again. You know which rope the ref can see. Your hand is just in reach.'
@@ -464,7 +476,7 @@ function boutCue(b) {
     ? 'He’s still backed up against the ropes. You can use the rebound, walk the action back in, or let him take over for a beat.'
     : 'He gives you a squeeze to say you have time for one more exchange. Then the ref wants you both ready for the pin.';
   if (b.phase === 1 && b.rookie) return 'Nate stops to put his feet in the right place. He’s waiting for you to give him the opening for his first proper bump.';
-  if (b.phase === 1) return BOUT_CALLERS[b.caller].cue;
+  if (b.phase === 1) return lastCallEcho(b) + BOUT_CALLERS[b.caller].cue;
   if (b.phase === 2) {
     if (b.production === 'curfew') return 'The timekeeper holds up one finger, then points at the door. The venue wants the finish now.';
     if (b.production === 'camera') return 'The camera operator has the corner shot lined up. Your opponent checks over his shoulder to see if you’ll take them towards it.';
@@ -479,7 +491,7 @@ function boutCue(b) {
     }
     if (b.wind < 3) return 'You can get to your feet, but your legs feel heavy. He gives you space to call the comeback.';
     if (b.heat < 3) return 'They’re watching, but nobody’s making noise yet. He holds out a wrist and waits for your call.';
-    return 'People are stomping the floor. He leaves a gap for your comeback.';
+    return lastCallEcho(b) + 'People are stomping the floor. He leaves a gap for your comeback.';
   }
   if (b.phase === 4) {
     if (b.wind < 2 || !b.trust) return 'You can see him looking towards the ref. You’re both a step late. There’s time to call the finish early if you need it.';
@@ -491,9 +503,9 @@ function boutCue(b) {
   }
   if (b.format === 'timed') return 'The timekeeper reaches for the hammer. The ref holds up an open hand. You’ve both got seconds before the bell.';
   if (!b.trust) return 'The ref says “go home.” Your opponent won’t meet your eye. His grip tightens.';
-  return b.finish === 'win'
+  return lastCallEcho(b) + (b.finish === 'win'
     ? 'The ref says “go home.” Your opponent gives you the nod for the cover.'
-    : 'The ref says “go home.” Your opponent gives you the nod for his pin.';
+    : 'The ref says “go home.” Your opponent gives you the nod for his pin.');
 }
 
 function resetStaminaGain(b) { return Math.min(2, 6 - b.wind); }
@@ -1382,6 +1394,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
       .replace('while he argues with the group at the apron', 'while he gives the group at the apron something to watch')
       .replace('the way you called it backstage', 'the way you called it at the apron');
   }
+  b.echoMove = move;
   b.last = { text, motion, result, heatBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(risk ? {overreach:risk} : {}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
