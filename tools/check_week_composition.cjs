@@ -14,7 +14,7 @@ try {
     if(state!=='broke')s.f.loanOwe=20;
     if(state==='busy'){s.f.comebackLesson='note';s.f.loanFavour='Bring the ring boards';s.owed.awf=20;}
     s.q=[{t:'gap',w}];s.qi=0;busy=false;buildTimeline();updateBars(null);show();finishTyping();
-    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    await document.fonts.ready; await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     const m=$('vn').querySelector('.main'),box=$('choices'),rect=box.getBoundingClientRect();
     const buttons=[...$('acts').querySelectorAll('button')].map(x=>({key:x.dataset.k,disabled:x.disabled,visible:getComputedStyle(x).display!=='none',hits:x.querySelector('.choice-impacts')?.textContent,bottom:x.getBoundingClientRect().bottom}));
     return {buttons,box:{s:box.scrollHeight,h:box.clientHeight,bottom:rect.bottom},main:{s:m.scrollHeight,h:m.clientHeight},scroll:document.scrollingElement.scrollHeight>innerHeight+1};

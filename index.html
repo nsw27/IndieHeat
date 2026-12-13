@@ -4900,6 +4900,8 @@ function updateTimeline(stage){
 
 /* ---------- Flow ---------- */
 function setDesk(kind, title = ''){
+  weekFitObserver?.disconnect();
+  delete $('choices').dataset.weekLayout;
   const vn = $('vn'), heading = $('deskHeading');
   vn.querySelector('.main').scrollTop = 0;
   $('dialogue').scrollTop = 0;
@@ -6951,6 +6953,7 @@ function storyWeekBrief(offer, week, prep) {
   el.append(next,costs,condition);
   return el;
 }
+let weekFitObserver;
 function weekChoiceTabs(box,grid,buttons) {
   const extra=buttons.filter(b=>!['work','gym','weights','mobility','light','rest','promo'].includes(b.dataset.k));
   if (!extra.length) return;
@@ -6969,9 +6972,48 @@ function weekChoiceTabs(box,grid,buttons) {
     tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===page)));
     box.scrollTop=0;
   }
+  const heading = label => {
+    const el=document.createElement('h3'); el.className='week-choice-heading'; el.textContent=label;
+    return el;
+  };
+  const routine = buttons.filter(b=>!extra.includes(b));
   extra.forEach(b=>b.dataset.weekExtra='true');
+  grid.replaceChildren(heading('Routine'), ...routine, heading('Requests & Prep'), ...extra);
+  box.dataset.weekLayout='tabs';
   box.append(row);
   set(0);
+
+  // Windows DPI scaling can make a full monitor look narrow in CSS pixels.
+  // Use the available content height, not the screen width alone.
+  const canShowRows = () => innerWidth >= 980 && innerHeight >= 610;
+  let fitting = false;
+  const fit = () => {
+    if (fitting) return;
+    fitting = true;
+    requestAnimationFrame(() => {
+      fitting = false;
+      if (!row.isConnected || !grid.isConnected) return;
+      const active = document.activeElement;
+      const previous = box.dataset.weekLayout;
+      const scroll = box.scrollTop;
+      box.dataset.weekLayout = canShowRows() ? 'rows' : 'tabs';
+      if (box.dataset.weekLayout === 'rows' && box.scrollHeight > box.clientHeight+2) {
+        box.dataset.weekLayout='tabs';
+      }
+      if (box.dataset.weekLayout === 'tabs' && previous === 'rows' && grid.contains(active)) {
+        set(active.hasAttribute('data-week-extra') ? 1 : 0);
+        active.focus({preventScroll:true});
+      } else if (box.dataset.weekLayout === 'rows' && row.contains(active)) {
+        const target = grid.querySelector(grid.dataset.choicePage === 'extra'
+          ? '.act[data-week-extra]:not(:disabled)' : '.act:not([data-week-extra]):not(:disabled)');
+        target?.focus({preventScroll:true});
+      } else if (box.dataset.weekLayout === 'tabs') box.scrollTop=scroll;
+    });
+  };
+  weekFitObserver = new ResizeObserver(fit);
+  weekFitObserver.observe(box);
+  weekFitObserver.observe($('dbox'));
+  fit();
 }
 // The full set remains visible on large screens. Short layouts use the two groups.
 function renderGap(it){
@@ -6982,7 +7024,7 @@ function renderGap(it){
     return 'redo';
   }
   s.qctx = weekCtx(it.w, 'Your Week', 'home');
-  setLoc(s.qctx.loc, s.qctx.place); setBg('home');
+  setBg('home'); setLoc(s.qctx.loc, s.qctx.place);
   hideRight(); setLeft('n');
   const sp = $('speaker'); sp.textContent = 'Your Week'; sp.className = 'speaker narr'; setAccent(CAST.you.rim);
   const dl = $('dialogue'); dl.className = 'dialogue';
