@@ -6418,7 +6418,7 @@ function renderBoard(){
   else {
     purse.className = 'booking-plan';
     purse.setAttribute('aria-label','Your month at a glance');
-    purse.innerHTML = '<div class="booking-totals" role="status"><span>Cash today<b id="boardCash"></b></span><span>Set aside for bookings<b id="boardReserve"></b></span><span>Left after costs<b id="boardLeft"></b></span></div><div class="booking-weekends" id="boardWeekends"></div><p class="booking-notice" id="boardPlanNote"></p>';
+    purse.innerHTML = '<div class="booking-totals" role="status"><span>Cash today<b id="boardCash"></b></span><span>Selected trip costs<b id="boardReserve"></b></span><span>Left after costs<b id="boardLeft"></b></span></div><div class="booking-weekends" id="boardWeekends"></div><p class="booking-notice" id="boardPlanNote"></p>';
   }
   const list = document.createElement('section');
   list.className = 'booking-scroll';
@@ -6612,7 +6612,9 @@ function bookingPlan(o) {
   const others = s.mo.offers.filter(x => s.mo.picked.includes(x.id) && x.id !== o.id && x.w !== o.w);
   const cashHeld = others.reduce((sum,x) => sum + dueFare(x),0);
   const replacing = s.mo.offers.find(x => x.w === o.w && x.id !== o.id && s.mo.picked.includes(x.id));
-  return {replacing, cashHeld, short:Math.max(0,cashHeld + dueFare(o) - s.mon)};
+  const otherTotal = others.reduce((sum,x) => sum + weekTripCost(x),0);
+  return {replacing, cashHeld, short:Math.max(0,cashHeld + dueFare(o) - s.mon),
+    tripShort:Math.max(0,otherTotal + weekTripCost(o) - s.mon)};
 }
 function removeBoardPick(o) {
   const i = s.mo.picked.indexOf(o.id);
@@ -6654,7 +6656,7 @@ function updateBoardUI(){
   document.querySelectorAll('#offers .offer').forEach(b => {
     const o = mo.offers.find(x => x.id === b.dataset.id), sel = mo.picked.includes(o.id), clash = !sel && pickedWeeks.includes(o.w);
     const fare = offerFare(o);
-    const { short } = bookingPlan(o);
+    const { short, tripShort } = bookingPlan(o);
     const broke = !sel && !o.passed && short > 0;
     b.disabled = !!o.passed || (!sel && injuryHold(o.w));
     b.classList.toggle('sel', sel); b.classList.toggle('clash', clash); b.classList.toggle('broke', broke || !!o.passed);
@@ -6671,7 +6673,8 @@ function updateBoardUI(){
         broke ? '$'+short+' short'+(clash ? ' even after replacing the other show.' : ' after setting aside your other fares.')+' Tap for options.' :
         o.standby ? (sel ? 'On your card · ' : '')+'Bring gear; you can still keep the Saturday shift instead.' :
         o.traineeLead ? (sel ? 'On your card · ' : '')+'A trainee tipped you off about the opening.' :
-        status + (balance ? ' · $'+balance+' still owed from earlier shows' : '');
+        status + (!sel && tripShort ? ' · Plan to earn $'+tripShort+' before the selected shows.' : '') +
+          (balance ? ' · $'+balance+' still owed from earlier shows' : '');
     } else {
       b.querySelector('.st').textContent = o.passed ? 'Gone. They put someone else on the poster.' :
         o.loan ? 'Borrowed. You owe ' + s.f.loanName + ' $' + s.f.loanOwe + '.' :
@@ -6704,6 +6707,7 @@ function updateBoardUI(){
     if (injuryRestrictions(s).forced) notes.push('Your injuries may keep you off a card. Give yourself time to recover before the bell.');
     if (picked.length === SLOTS) notes.push('A third worked show adds wear and can leave you with less stamina.');
     if (extras) notes.push('$'+extras+' of this is due on show days.');
+    if (reserve>cash) notes.push('Earn the shortfall before travelling or change your dates.');
     if (s.f.loanOwe) notes.push('Borrowed travel is separate: $'+s.f.loanOwe+' and a favour owed to '+s.f.loanName+'.');
     $('boardPlanNote').textContent = notes.join(' ');
   }
@@ -6720,7 +6724,7 @@ function askForFuel(o) {
     $('bookingList').scrollTop = 0;
     msg.focus({preventScroll:true});
   });
-  const lead = document.createElement('p'), {replacing,short} = bookingPlan(o);
+  const lead = document.createElement('p'), {replacing,short,cashHeld} = bookingPlan(o);
   lead.textContent = 'You’re $'+short+' short for '+o.name+' after setting aside the other fares.'+
     (replacing ? ' Your original date, '+replacing.name+', stays on the card unless you complete the swap.' :
       ' If you leave this date, that weekend stays free.');
@@ -6747,6 +6751,12 @@ function askForFuel(o) {
     msg.append(pass);
     return;
   }
+  if (!s.circuit && (!fare || cashHeld>s.mon)) {
+    say('A travel advance only covers this date. Drop another booking to free up cash for the other fares.', true);
+    msg.append(pass);
+    return;
+  }
+  if (!s.circuit && bookingExtra(o)) say('The advance won’t cover the $'+bookingExtra(o)+' due on show day.', false);
   const people = fuelCrowd(fare);
   if (!people.length) say('You don’t know anyone who could cover a tank yet.', true);
   people.forEach(person => {
@@ -6759,6 +6769,7 @@ function askForFuel(o) {
     borrow.onclick = () => {
       if (s.mode !== 'board' || !borrow.isConnected || o.passed || s.mo.picked.includes(o.id) || s.f.loanOwe || s.f.loanFavour) return;
       const plan = bookingPlan(o);
+      if (!s.circuit && (!fare || plan.cashHeld>s.mon)) return;
       if (!plan.replacing && s.mo.picked.length >= SLOTS) { msg.textContent = 'Three dates is the limit. Drop one first.'; return; }
       if (plan.replacing) removeBoardPick(plan.replacing);
       o.loan = true;
@@ -6976,8 +6987,8 @@ function renderQRes(it){
       if (offer) {
         const note = document.createElement('p');
         note.className = 'payday-next';
-        const fare = dueFare(offer);
-        note.textContent = 'Next: '+offer.name+(fare ? ' · $'+fare+' upfront. '+(s.mon>=fare ? fmt('mon',s.mon-fare)+' left after travel.' : fmt('mon',fare-s.mon)+' short.') : ' · No upfront travel cost');
+        const cost = s.circuit ? dueFare(offer) : weekTripCost(offer);
+        note.textContent = 'Next: '+offer.name+(cost ? ' · $'+cost+' needed for the trip. '+(s.mon>=cost ? fmt('mon',s.mon-cost)+' left after costs.' : fmt('mon',cost-s.mon)+' short.') : ' · No upfront travel cost');
         extra.append(note);
       }
     }
@@ -8873,6 +8884,15 @@ function genShow(w){
       return [L('narr','You’re still sitting out this weekend. The booker keeps your name off the card. You don’t pay to travel to a match you can’t work.',null,{w,ctx:injuryCtx})];
     }
     if (injuryRestrictions(s).forced) return [{t:'injury-review',w,ctx:injuryCtx}];
+    const extra = bookingExtra(o);
+    if (extra > s.mon) {
+      s.mo.cal[w].missed = true;
+      if (o.held) s.rel[o.v] = Math.max(-4,(s.rel[o.v]||0)-1);
+      s.log.push({stage:curStage(),loc:o.name,t:'Missed the show: short on show-day costs'});
+      return [R({speaker:'Booking',head:'You can’t cover the trip',
+        txt:'You’re $'+(extra-s.mon)+' short of the $'+extra+' needed on show day. A lift won’t cover that. You call the promoter and give up the spot without spending anything.',
+        e:{rp:-2},mood:'s',w,ctx:{...ctx,place:'Before leaving home',bg:'home'}})];
+    }
   }
   if (o.standby) return [{t:'circuit-standby', w, ctx:{...ctx, bg:'home'}}];
   const reply = BOOKING_REPLIES[o.reply];
@@ -9159,7 +9179,7 @@ function renderShowCall(it){
     if (b.bumpFatigue) message += ' The falls are still with you: start with one less Stamina.';
     if (b.weekFatigue) message += ' ' + ROUTINE_LINES[b.weekFatigue];
     if (b.weekRust) message += ' ' + ROUTINE_LINES.rusty;
-  } else if (b.carny && CARNY[b.carny]) message = CARNY[b.carny].call + ' ' + message;
+  } else if (b.carny && CARNY[b.carny] && canDrive) message = CARNY[b.carny].call + ' ' + message;
   if (canDrive && !rumble && !politics && !s.mo.cal.some(c => c.home) && (s.monthN + it.w) % 3 === 0) message += ' ' + familyJab(it.w);
   const options = !canDrive ? [
     ['lift', 'Ride with the ring crew and help unload'],
@@ -12457,10 +12477,10 @@ function recapGoal(state) {
     if (f.mustWork && q?.t==='gap') return ['Cover the bills','Take a work shift this week before adding more costs.',where];
     if (q?.t==='corner-night') return ['Help Nate settle','Decide what to do from the corner. You’re not booked to wrestle tonight.',where];
     if (offer) {
-      const fare=dueFare(offer), short=fare-state.mon;
+      const fare=weekTripCost(offer), short=fare-state.mon;
       return ['Next booking: '+offer.name,
         (q?.t==='gap'?'Choose how to spend the week before the show. ':'Carry on with this month’s plans. ')+
-        (short>0?'You’re '+fmt('mon',short)+' short for travel.':fare?fmt('mon',fare)+' set aside covers the upfront trip.':'No upfront fare due.'),where];
+        (short>0?'You’re '+fmt('mon',short)+' short for travel.':fare?fmt('mon',fare)+' needed for this trip.':'No upfront fare due.'),where];
     }
     return ['No booking left this month','Use the time to recover, cover bills or get ready for the next round of offers.',where];
   }
