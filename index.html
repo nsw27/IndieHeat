@@ -7199,10 +7199,15 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
     return {d:scout ? 'Spot the next opponent’s opening if it’s an ordinary singles match.' : 'Study the calls and cutoffs for a future show.',
       hits:[...choiceStatLabels(a.e).filter(label=>!label.endsWith(' unchanged')), ...(scout ? ['Scouting prep'] : [])]};
   }
+  if (k === 'promo') {
+    const low=capped(1,'ca'), high=capped(6,'ca');
+    return {d,hits:[high ? (low===high ? '+'+high : '+'+low+'–'+high)+' Crowd Appeal' : 'Crowd Appeal full',
+      ...(next >= 0 && !carried.promo ? ['+1 Opening Crowd'] : [])]};
+  }
   if (!a.e) return null;
   const hits = choiceStatLabels(a.e).filter(label => !label.endsWith(' unchanged'));
   if (k === 'weights' || k === 'mobility') hits.push('Maintain conditioning',...relief);
-  if ((k === 'promo' || k === 'media') && next >= 0 && !carried.promo) hits.push('+1 Opening Crowd');
+  if (k === 'media' && next >= 0 && !carried.promo) hits.push('+1 Opening Crowd');
   return {d,hits};
 }
 function storyWeekBrief(offer, week, prep) {
@@ -8233,17 +8238,16 @@ function runComebackClap(box, onDone, opts = {}) {
    Each take is scored on both. The crowd's reaction word pops over the phone. */
 // Placeholder lines: [line that fits the angle, cliché]. Writing is owned separately; keep the shape.
 const PROMO_TAKES = {
-  serious: { label:'Straight', lines:[
+  serious: { label:'Straight', appeal:4, rep:0, lines:[
     ['I sit at a desk all week sending quotes. Saturday is the one night I get to find out who I am.', 'Nobody can stop the hottest thing in wrestling!'],
     ['Whoever they put across from me, I hope he’s trained. Because I have.', 'I’m gonna make you famous, brother. Bring snacks.'],
     ['Saturday. Come and see if I mean it.', 'Smash that like button, champ!']
   ]},
-  kids: { label:'The normal voice', lines:[
+  kids: { label:'The normal voice', appeal:3, rep:1, lines:[
     ['My kids think I’m the best wrestler in the world. Saturday I find out if they’re right.', 'Fear the champion of the whole universe!'],
-    ['I’m not the biggest bloke on the card. I’ll be the last one to stay down.', 'I eat turnbuckles for breakfast. Raw.'],
-    ['See you Saturday. Bring the kids. Mine will be there.', 'Daddy is going to DESTROY everyone!']
+    ['I’m not the biggest bloke on the card, but I’ll be there Saturday. Come and make some noise.', 'I eat turnbuckles for breakfast. Raw.']
   ]},
-  short: { label:'One line', lines:[
+  short: { label:'One line', appeal:1, rep:0, lines:[
     ['Saturday. Be there.', 'Saturday is going to be EPIC times a thousand. Hashtag blessed.']
   ]}
 };
@@ -8260,6 +8264,7 @@ function promoScoreBonus(score, max) {
 function runPromoTakes(box, it, k, onDone) {
   const plan = PROMO_TAKES[k] || PROMO_TAKES.short;
   const total = plan.lines.length, results = [];
+  const appealGain = bonus => Math.max(0,Math.min(100-s.ca,plan.appeal+bonus));
   const quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
   box.replaceChildren();
   const cam = document.createElement('div');
@@ -8295,7 +8300,7 @@ function runPromoTakes(box, it, k, onDone) {
         const lineBox = document.createElement('div'); lineBox.className = 'promo-timing';
         step.replaceChildren(lineBox);
         const speed = [1.4, 1.22, 1.06][i] || 1.2, width = [.2, .17, .14][i] || .16;
-        runTimingBeat(lineBox, 'Deliver it. Hit the gold.', hit => {
+        runTimingBeat(lineBox, 'Hit the gold for a delivery point.', hit => {
           const r = { fit, hit: hit === null ? null : hit ? 1 : 0 };
           results.push(r);
           fill();
@@ -8339,10 +8344,15 @@ function runPromoTakes(box, it, k, onDone) {
     const fits = results.filter(r => r.fit).length, hits = results.filter(r => r.hit).length;
     const timed = results.filter(r => r.hit !== null).length;
     sub.textContent = fits + ' of ' + total + ' lines landed' + (timed ? ' · ' + hits + ' of ' + timed + ' on the beat' : ' · Untimed delivery');
-    card.append(g, sub);
+    const rewards = document.createElement('span');
+    rewards.className='promo-rewards';
+    rewards.textContent = '+'+appealGain(bonus)+' Crowd Appeal' +
+      (bonus ? ' (includes +'+bonus+' performance bonus)' : '') +
+      (plan.rep && s.rp < 100 ? ' · +1 Rep' : '');
+    card.append(g, sub,rewards);
     step.append(card);
     const go = document.createElement('button'); go.type = 'button'; go.className = 'choice-btn'; go.textContent = 'Post the video';
-    go.onclick = () => { if (go.isConnected && s.q?.[s.qi] === it) onDone({ score, max, bonus, fits, hits, total }); };
+    go.onclick = () => { if (go.isConnected && s.q?.[s.qi] === it) onDone({ score, max, bonus, fits, hits, total, timed }); };
     step.append(go);
     go.focus({ preventScroll:true });
     playCues(bonus === 2 ? ['ca+', 'cheer'] : bonus === 1 ? ['ca+'] : []);
@@ -8382,20 +8392,15 @@ function promoViewfinder(it) {
   img.src = artworkURL('assets/moments/promo-shoot-garage.webp');
   const shot = view.querySelector('.promo-shot');
   // The art shows someone filming him on the left; a portrait frame keeps the phone's view on him alone.
-  const screen = view.querySelector('.promo-screen'), side = view.querySelector('.promo-side');
-  const place = () => {
-    const m = main.getBoundingClientRect(), d = dbox.getBoundingClientRect();
-    const top = 8, h = d.top - m.top - top - 8;
-    view.style.top = top + 'px';
-    view.style.height = Math.max(0, h) + 'px';
-    view.hidden = h < 150;
-    document.querySelector('.promo-cam')?.classList.toggle('vf-on', !view.hidden);
-    const sw = Math.round(h * .74), room = view.clientWidth;
-    screen.style.width = Math.min(sw, room) + 'px';
-    side.hidden = room - sw < 130;
-    view.classList.toggle('chat-in', side.hidden);
-  };
-  main.append(view); place();
+  const screen = view.querySelector('.promo-screen');
+  // Compact layouts show the same chat directly on the phone.
+  const insetChat = document.createElement('div'); insetChat.className='promo-vf-chat promo-inset-chat'; screen.append(insetChat);
+  const sideChat = view.querySelector('.promo-side .promo-vf-chat');
+  // Keep the camera and controls in independent grid cells. No polling or
+  // jumping the portrait when a line wraps or the action button changes.
+  view.classList.add('chat-in');
+  main.append(view);
+  $('choices').querySelector('.promo-cam')?.classList.add('vf-on');
   let viewers = 2 + Math.round((s.ca || 0) * 1.6) + Math.floor(Math.random() * 4);
   const count = view.querySelector('.promo-vf-viewers b');
   count.textContent = viewers;
@@ -8405,21 +8410,20 @@ function promoViewfinder(it) {
     const sec = Math.floor((challengeNow() - t0) / 1000);
     clock.textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
     if (Math.random() < .25) view.bump(Math.random() < .7 ? 1 : -1);
-    place();
     delayChallenge(view,tick,500);
   };
   tick();
   view.chat = key => {
-    const box = view.querySelector('.promo-vf-chat'), pool = PROMO_CHAT[key] || [];
-    if (side.hidden && box.parentElement !== screen) screen.append(box); else if (!side.hidden && box.parentElement !== side) side.append(box);
+    const pool = PROMO_CHAT[key] || [];
     const n = key === 'both' ? 3 : key === 'ask' ? 1 : 2;
     for (let i = 0; i < n && pool.length; i++) delayChallenge(view, () => {
       if (!view.isConnected) return;
       const line = document.createElement('p');
       const nm = document.createElement('b'); nm.textContent = ['fan', 'kid', 'mate', 'local', 'viewer'][Math.floor(Math.random() * 5)] + Math.floor(10 + Math.random() * 89);
       line.append(nm, ' ' + pool[Math.floor(Math.random() * pool.length)]);
-      box.append(line);
-      while (box.children.length > (side.hidden ? 3 : 7)) box.firstChild.remove();
+      insetChat.append(line.cloneNode(true)); sideChat.append(line);
+      while (insetChat.children.length > 2) insetChat.firstChild.remove();
+      while (sideChat.children.length > 6) sideChat.firstChild.remove();
     }, i * 260);
   };
   view.floats = key => {
@@ -8440,7 +8444,7 @@ function promoViewfinder(it) {
   view.setState = (state, take) => {
     view.dataset.state = state;
     if (take != null) shot.style.setProperty('--push', (1 + take * .07).toFixed(2));
-    shot.classList.remove('beat'); void shot.offsetWidth; shot.classList.add('beat');
+    shot.classList.remove('promo-shot-pulse'); void shot.offsetWidth; shot.classList.add('promo-shot-pulse');
   };
   view.chat('ask');
   return view;
@@ -8456,6 +8460,11 @@ function renderPromoCut(it) {
     ['short', 'Keep it to one line and post it tonight.']
   ]) {
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'choice-btn'; btn.textContent = label;
+    const plan = PROMO_TAKES[k], takes=plan.lines.length;
+    appendChoicePreview(btn,takes===1 ? 'One take. Get it posted quickly.' : takes+' takes. '+(k==='kids'?'Earn a little Rep too.':'Biggest baseline reach.'));
+    const base=Math.max(0,Math.min(100-s.ca,plan.appeal)), extra=Math.max(0,Math.min(2,100-s.ca-base));
+    appendChoiceImpacts(btn,[base ? '+'+base+' Crowd Appeal' : 'Crowd Appeal full',
+      ...(plan.rep && s.rp<100 ? ['+1 Rep'] : []),...(extra ? ['Up to +'+extra+' Crowd Appeal for performance'] : [])]);
     btn.onclick = () => {
       if (busy || !btn.isConnected || s.q?.[s.qi] !== it) return;
       if (typing) { finishTyping(); return; }
@@ -8465,15 +8474,17 @@ function renderPromoCut(it) {
       runPromoTakes(box, it, k, res => {
       s.log.push({ stage:curStage(), loc:it.ctx.loc, t:label });
       const lines = k === 'serious' ? [
-        R({ speaker:'Promo', head:'You meant it', txt:'You do three takes. The last one is the one where you stop smiling. It goes up. A couple of people who were at the last show share it.' + familyNight('promo'), e:{ ca:4 }, w:it.w, ctx:it.ctx, mood:'d' })
+        R({ speaker:'Promo', head:'You meant it', txt:'You do three takes. The last one is the one where you stop smiling. It goes up. You put the dates in the caption so people who saw you last time can find the next show.' + familyNight('promo'), e:{ ca:plan.appeal }, w:it.w, ctx:it.ctx, mood:'d' })
       ] : k === 'kids' ? [
         L('wife', 'She asked you to say the last bit in your normal voice. Do that one.', 'n', { ctx:it.ctx }),
-        R({ speaker:'Promo', head:'The normal voice', txt:'You cut the last line and say it the way you talk at home. It doesn’t sound like a wrestler. It sounds like you. That’s the one that gets shared.' + familyNight('promo'), e:{ ca:3, rp:1 }, w:it.w, ctx:it.ctx, mood:'h' })
+        R({ speaker:'Promo', head:'The normal voice', txt:'You cut the last line and say it the way you talk at home. It doesn’t sound like a wrestler. It sounds like you. That’s the one that gets shared.' + familyNight('promo'), e:{ ca:plan.appeal, rp:plan.rep }, w:it.w, ctx:it.ctx, mood:'h' })
       ] : [
-        R({ speaker:'Promo', head:'One line', txt:'You film it in the garage and post it before you think about it. It’s short. A few people see it. Nobody shares it.' + familyNight('promo'), e:{ ca:1 }, w:it.w, ctx:it.ctx, mood:'n' })
+        R({ speaker:'Promo', head:'One line', txt:'You film it in the garage and post it before you think about it. It’s short. You get it posted before the night gets away from you.' + familyNight('promo'), e:{ ca:plan.appeal }, w:it.w, ctx:it.ctx, mood:'n' })
       ];
       const last = lines[lines.length - 1];
-      last.txt += res.bonus === 2 ? ' Every line lands and you hit every beat. People send it to people who weren’t at the show.'
+      last.txt += res.bonus === 2 ? (res.hits === res.total && res.fits === res.total
+        ? ' Every line lands and you hit every beat. People send it to friends who weren’t at the show.'
+        : ' Most of the promo lands. People send it to friends who weren’t at the show.')
         : res.bonus === 1 ? ' Most of it lands. The comments are kind.'
         : ' It comes out stiff, and you can hear it. You post it anyway.';
       if (res.bonus && last.e) last.e.ca = (last.e.ca || 0) + res.bonus;
@@ -8482,7 +8493,7 @@ function renderPromoCut(it) {
     };
     box.append(btn);
   }
-  typeText(dl, 'You’ve got the phone propped on a box. The kids are in the next room. How do you do this one?');
+  typeText(dl, 'You’ve got the phone propped on a box. The kids are in the next room. Pick an approach. Good lines and optional timing can add up to 2 extra Crowd Appeal.');
 }
 function renderGymCall(it) {
   hideRight(); setLeft('d'); setAccent(CAST.you.rim);
