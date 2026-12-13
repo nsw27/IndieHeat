@@ -1514,12 +1514,15 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
       fumbled = true; won = false; rep = -1; b.wear += 2;
       text = 'You’re half a beat out of sync. He waves off the planned spot, puts you on your back and gets the count. It looks a lot less graceful from the front row.';
     } else {
+      const earned = b.heat >= 4 && b.trust >= 3;
       text = won
-        ? 'You take the last exchange at the pace you agreed. He leaves you room to hook the leg. One. Two. Three.'
+        ? (earned ? 'You take the last exchange at the pace you agreed. The room is still loud from the work you did. He leaves you room to hook the leg. One. Two. Three.'
+          : 'You take the last exchange at the pace you agreed. He leaves you room to hook the leg. One. Two. Three.')
         : b.drill ? 'You give him the opening you practised. He pulls up one of your legs to hold your shoulders down. You let the referee count to three.'
         : b.kestrelPlanTalked === false
           ? 'You knew he was meant to win, but you never agreed on the final move. He calls it quietly now. You follow his lead and let him pin you for three.'
-          : 'You give him a clear opening for his finishing move. He pulls up one leg and holds your shoulders down. You let the ref count to three.';
+          : (earned ? 'You give him a clear opening for his finishing move. The room is still with you from the work you did. He pulls up one leg and holds your shoulders down. You let the ref count to three.'
+            : 'You give him a clear opening for his finishing move. He pulls up one leg and holds your shoulders down. You let the ref count to three.');
     }
     motion = won ? 'pin-win' : 'pin-loss';
     result = { won, rep, fumbled };
