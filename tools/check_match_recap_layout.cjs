@@ -43,7 +43,7 @@ const { chromium } = require('playwright');
        assert.equal(current.rightName,'Shane Danger');assert.match(current.rightSrc,/shane-ring.png$/);
        if(!masked) assert.match(current.leftSrc,/triumphant victory pose/,'a win earns the victory pose');
        else assert.match(current.leftSrc,/Triumphant Camouflage Heel Taunt/,'Merc wins with his taunt');
-       if(current.sidebarSrc) assert.equal(current.sidebarSrc,current.leftSrc);
+       if(current.sidebarSrc) assert.match(current.sidebarSrc,masked?/merc\//:/bushido\//,'sidebar keeps the player portrait');
        assert.ok(current.continuation.b<=height+1&&current.continuation.h>19,'Continue fits');
        assert.equal(current.icons,3,'earned changes have icons');assert.equal(current.lights,10);
        if(width>=1024) assert.ok(Math.abs(current.rewards.y+current.rewards.h/2-current.continuation.y-current.continuation.h/2)<4 && current.rewards.x+current.rewards.w<current.continuation.x,'rewards and Continue share the footer');
