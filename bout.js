@@ -271,6 +271,15 @@ const PARTY_MOVES = {
       ['party-gentle','Keep it gentle: big, slow moves they can copy'],
       ['party-big-bump','Take the big bump the uncle keeps yelling for']]
 };
+// The normal character is a babyface. Heel beats (stealing the hat) belong on the mask.
+function partyMoves(b) {
+  const moves = PARTY_MOVES[b.phase].map(m => [...m]);
+  if (!b.mask && b.phase === 0) {
+    const hat = moves.findIndex(m => m[0] === 'party-hat');
+    if (hat >= 0) moves[hat] = ['party-kneel', 'Kneel down and let the birthday kid count you out'];
+  }
+  return moves;
+}
 function partyBooking(b) { return b.carny === 'party' && !b.tag && !b.drill && (b.phase === 0 || b.phase === 1); }
 function partyKidReady(b) { return b.heat >= 3; }
 const CROWD_DRIFT_LINE = 'The noise settles while nothing new happens. A few people at the back go back to their drinks.';
@@ -720,6 +729,7 @@ function matchChoiceHint(b, key) {
   switch (key) {
     case 'skill-redirect': return '8 Skill · −1 Stamina · +1 Trust · No bump';
     case 'party-hat': return 'Give the kids a villain to scream at · Costs 1 Stamina';
+    case 'party-kneel': return 'Let the birthday kid be the hero · Get your breath back';
     case 'party-high-five': return 'Win the little ones over · Get your breath back';
     case 'party-kid-help': return partyKidReady(b) ? 'The big party moment · The kids are ready for it' : 'Needs the kids warmed up first · He may freeze';
     case 'party-gentle': return 'What the parent asked for · Builds Trust · Get your breath back';
@@ -892,11 +902,11 @@ function baseBoutOptions(b) {
     ['signal-steward', 'Signal the ref and move away from the apron'],
     ['play-intrusion', 'Play to the crowd while the steward catches up']
   ];
-  if (partyBooking(b)) return PARTY_MOVES[b.phase];
+  if (partyBooking(b)) return partyMoves(b);
   if (b.phase === 0) return [
     ['lock', 'Lock up and work the hold'],
     ...(b.lastLocal && b.restricted ? [] : [['rush', 'Go straight to the dropkick']]),
-    b.production === 'local' ? ['heel', 'Give his corner a reason to boo'] :
+    b.production === 'local' ? (b.mask ? ['heel', 'Give his corner a reason to boo'] : ['play', 'Give the front row a moment']) :
       b.production === 'camera' && b.format === 'sprint' ? ['frame-open', 'Work the opening into the lit corner'] :
       ['play', 'Give the front row a moment']
   ];
@@ -1259,6 +1269,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random} = {}) {
     if (move === 'party-hat') {
       b.heat += 2; b.trust++; b.wind--; motion = 'strike';
       text = 'You pluck the paper hat off the birthday kid and put it on yourself. Twenty children scream at once. Your opponent points at you like a sheriff, and now the whole lawn knows what this match is about.';
+    } else if (move === 'party-kneel') {
+      b.heat += 2; b.trust++; b.wind++;
+      text = 'You drop to a knee and hold still. The birthday kid counts to three with his fingers, and you fall over like he did it himself. The lawn cheers him. You get your breath back while they do.';
     } else if (move === 'party-high-five') {
       b.heat++; b.wind++;
       text = 'You walk the apron slapping every small hand that reaches up. One kid keeps his hand up for a second go. It’s quiet work, and your breath comes back while you do it.';
