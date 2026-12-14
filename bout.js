@@ -1877,6 +1877,14 @@ function hotTagApproaches(b) {
   ];
 }
 
+function hotTagBlockedRoute(b) {
+  const routes=hotTagApproaches(b), lunge=routes.find(r=>r.key==='lunge'&&!r.locked);
+  if(!lunge)return null;
+  // A missed dive doesn't invalidate the booked finish: the ref gets
+  // between the wrestlers, then sees a plain tag after the restart.
+  return {...lunge,key:'blocked',crowd:0};
+}
+
 function workTag(b, move, delivery = null) {
   const t = b.tag, you = t.legal === 'you';
   const spend = amount => {
@@ -1924,12 +1932,15 @@ function workTag(b, move, delivery = null) {
       break;
     case 'pair-hot': {
       const approach = delivery?.kind === 'hot-tag' &&
-        hotTagApproaches(b).find(route => route.key === delivery.route && !route.locked);
+        (delivery.route==='blocked' ? hotTagBlockedRoute(b) :
+          hotTagApproaches(b).find(route => route.key === delivery.route && !route.locked));
       if (approach) {
         if (you) b.wind -= approach.cost;
         else t.wind -= approach.cost;
         b.heat += approach.crowd;
-        text = approach.key === 'call'
+        text = approach.key === 'blocked'
+          ? 'They cut the dive off. The ref steps in and watches a plain tag after the reset. You got your partner in, but you spent the breath and lost the big reaction.'
+          : approach.key === 'call'
           ? (you ? 'Robby calls the ref over from the apron.' : 'You call the ref over from the apron.') + ' The other team holds its ground, but when the ref turns, he sees both hands meet. The legal wrestler gets out without spending another breath.'
           : approach.key === 'lunge'
           ? 'The other wrestler bites at the first reach. The legal wrestler cuts back and dives for the corner. The ref points as your hands slap together. The front row comes up with the fresh wrestler.'

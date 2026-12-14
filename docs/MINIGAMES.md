@@ -30,7 +30,7 @@ In a featured singles match, choosing to give or take a near fall switches to a 
 
 ### Hot tag: read the corner
 
-When you call a hot tag during a tag match comeback, get a close-up of the hands and check who is legal, whether the ref is looking and how much Stamina and Teamwork you have. A straight reach works best when the ref already sees the corner. You can call the ref over without spending Stamina, but won’t build the Crowd. For a bigger reaction, use the fake reach and dive when you have enough Teamwork and Stamina. The buttons show exact stat changes and why any approach is unavailable. After choosing your approach, slap hands to make the tag; you can change your mind, or return to the match choices, without spending anything before the slap. No timer, and the planned winner is unchanged.
+A straight tag or calling the ref keeps it safe. The illustrated cut-in shows both wrestlers’ Stamina and warns you if the incoming partner is gassed. For a bigger reaction, use the fake and dive if you have enough Teamwork and Stamina. Read which lane the rival is guarding: threaten the open lane so they follow, then cut back through the gap. Faking into a guard lets you take a plain tag, not the big crowd reaction. Diving into their guard costs the original Stamina, loses the reaction, and leaves a legal tag after the ref resets it. Every route shows what it costs before you commit. No timer, no spend if you back out before contact, and no change to the booked winner.
 
 ### Cut a match reel
 

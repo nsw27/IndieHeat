@@ -9614,7 +9614,7 @@ function runHotTag(box, it, onDone, onBack) {
   panel.innerHTML = '<div class="hot-tag-head"><strong>THE HOT TAG</strong><span></span></div>'
     + '<div class="hot-tag-cam" aria-hidden="true"><b></b><img class="hot-hand hot-hand-out" alt="" draggable="false">'
     + '<img class="hot-hand hot-hand-in" alt="" draggable="false"><i></i><strong>TAG!</strong></div>'
-    + '<div class="hot-tag-read"><p></p><span></span></div><div class="hot-tag-options"></div>';
+    + '<div class="hot-tag-read"><p></p><span></span></div><div class="hot-tag-lanes" hidden aria-hidden="true"></div><div class="hot-tag-options"></div>';
   const name = activeRingBilling(it);
   panel.dataset.from = own ? 'you' : 'robby';
   const outgoing = own ? name : 'Robby', incoming = own ? 'Robby' : name;
@@ -9630,8 +9630,9 @@ function runHotTag(box, it, onDone, onBack) {
   };
   const read = panel.querySelector('.hot-tag-read p');
   const stats = panel.querySelector('.hot-tag-read span');
+  const laneBoard=panel.querySelector('.hot-tag-lanes');
   read.setAttribute('role','status');
-  stats.textContent = 'Legal Stamina '+(own?b.wind:t.wind)+'/6 · Teamwork '+t.sync+'/4';
+  stats.textContent = outgoing+' '+(own?b.wind:t.wind)+'/6 stamina · '+incoming+' '+(own?t.wind:b.wind)+'/6 incoming · Teamwork '+t.sync+'/4';
   const options = panel.querySelector('.hot-tag-options');
   let delivered = false;
   const effects = route => {
@@ -9653,7 +9654,60 @@ function runHotTag(box, it, onDone, onBack) {
     options.append(btn);
     return btn;
   };
+  const laneName={inside:'Inside',ropes:'By the ropes'};
+  const commit = route => {
+    if(delivered || !panel.isConnected || challengePausedAt!==null || $('careerNotebook').open || document.hidden)return;
+    delivered=true;
+    panel.dataset.stage='contact';
+    read.textContent=(route.key==='blocked'?'Cut off. The ref resets the exchange, then sees the tag. ':'Clean tag. ')+incoming+' is legal.';
+    options.querySelectorAll('button').forEach(el=>el.disabled=true);
+    delayChallenge(panel,()=>onDone(route.key),FAST?80:550);
+  };
+  const drawLanes = blocked => {
+    laneBoard.hidden=false;
+    laneBoard.replaceChildren(...['inside','ropes'].map(lane=>{
+      const tile=document.createElement('span');tile.dataset.guard=String(lane===blocked);
+      tile.textContent=laneName[lane]+(lane===blocked?' · Rival':' · Open');return tile;
+    }));
+  };
+  const chooseLunge = (route,i) => {
+    // The opponent starts on the nearest line and follows the first fake.
+    // A wide ring position starts the guard toward the ropes instead.
+    const start=['ropes','corner'].includes(b.position)?'ropes':'inside';
+    panel.dataset.stage='fake';setSight(!!t.lane);drawLanes(start);
+    read.textContent='Rival holds '+laneName[start].toLowerCase()+'. Threaten the open lane to draw them across.';
+    options.replaceChildren();
+    for(const [n,lane] of ['inside','ropes'].entries())addButton('Fake '+laneName[lane].toLowerCase(),()=>{
+      if(!panel.isConnected || delivered)return;
+      const baited=lane!==start;
+      const payoff=baited?route:routes.find(r=>r.key==='direct'&&!r.locked);
+      panel.dataset.stage='lane';setSight(true);drawLanes(lane);
+      const other=lane==='inside'?'ropes':'inside';
+      read.textContent=(baited?'Rival follows '+laneName[lane].toLowerCase()+'. ':'He holds his ground. No big reaction. ')+laneName[other]+' is open.';
+      options.replaceChildren();
+      for(const [j,path] of ['inside','ropes'].entries()){
+        const blocked=path===lane;
+        const btn=addButton('Dive '+laneName[path].toLowerCase(),()=>{
+          if(blocked){
+            panel.dataset.stage='blocked';laneBoard.hidden=true;
+            read.textContent='He cuts you off. The ref can see a plain tag after the reset.';
+            options.replaceChildren();
+            const reset=addButton('Make the plain tag',()=>commit(hotTagBlockedRoute(b)),'hot-tag-commit','1');
+            reset.append(effects(hotTagBlockedRoute(b)));reset.focus({preventScroll:true});
+          }else commit(payoff || route);
+        },'hot-tag-route',String(j+1));
+        if(blocked){const note=document.createElement('span');note.textContent='Guarded · Cut off before the tag';btn.append(note,effects(hotTagBlockedRoute(b)));}
+        else btn.append(effects(payoff || route));
+      }
+      addButton('Change approach',()=>showRoutes(i),'hot-tag-back');
+      options.querySelector('button')?.focus({preventScroll:true});
+    },'hot-tag-route',String(n+1));
+    addButton('Change approach',()=>showRoutes(i),'hot-tag-back');
+    options.querySelector('button')?.focus({preventScroll:true});
+  };
   const choose = (route, i) => {
+    if(route.key==='lunge'){chooseLunge(route,i);return;}
+    laneBoard.hidden=true;
     panel.dataset.stage = 'ready';
     setSight(true);
     read.textContent = route.key === 'call' ? 'The ref comes around. He can see both hands now.'
@@ -9661,23 +9715,19 @@ function runHotTag(box, it, onDone, onBack) {
       : t.lane ? 'Your partner is there. The ref is looking right at you.'
       : 'One more exchange gets the ref in place. Now he can see the tag.';
     options.replaceChildren();
-    const hit = addButton('Slap hands',() => {
-      if (delivered || !panel.isConnected) return;
-      delivered = true;
-      panel.dataset.stage = 'contact';
-      read.textContent = 'Clean tag. '+incoming+' is legal.';
-      options.querySelectorAll('button').forEach(el=>el.disabled=true);
-      delayChallenge(panel,()=>onDone(route.key),FAST ? 80 : 550);
-    },'hot-tag-commit','1');
+    const hit = addButton('Slap hands',()=>commit(route),'hot-tag-commit','1');
     hit.append(effects(route));
     addButton('Change approach',()=>showRoutes(i),'hot-tag-back');
     hit.focus({preventScroll:true});
   };
   const showRoutes = (focus = routes.findIndex(r=>!r.locked)) => {
     panel.dataset.stage = 'read';
+    laneBoard.hidden=true;
     setSight(!!t.lane);
     read.textContent = t.lane ? 'The ref can see the tag. How do you open the lane?'
       : 'The ref is watching the other corner. How do you get him to see the tag?';
+    const inWind=own?t.wind:b.wind;
+    if(inWind<2) read.textContent += ' '+incoming+' is gassed. You can go back and stay legal.';
     options.replaceChildren();
     routes.forEach((route,i)=>{
       const btn=addButton(route.label,()=>{
