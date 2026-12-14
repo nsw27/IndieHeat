@@ -741,7 +741,7 @@ function matchMoveRequirements(b, key) {
 const LOCKED_MOVE_PREVIEWS = Object.freeze({
   'party-chop':'Big opening cheer · Costs a breath · Uses the kid’s one spot',
   'party-kid-help':'Big cheer · Costs a breath · No fall',
-  'party-big-bump':'Biggest cheer · Costs a breath, Trust and Body',
+  'party-big-bump':'Costs Stamina, Trust and Body · Clean finish: +1 Crowd Appeal',
   rush:'A bigger opening reaction · Costs 2 Stamina',
   slam:'Big Crowd reaction if it lands · Costs 3 Stamina and adds wear',
   'extra-finish':'A bigger reaction if it lands · Risks the agreed ending',
@@ -792,7 +792,7 @@ function matchChoiceHint(b, key) {
     case 'party-kid-help': return 'Give the kid his big moment · No fall';
     case 'party-chant': return 'Keep the kids cheering without taking a fall';
     case 'party-gentle': return 'Keep the parent happy and get your breath back';
-    case 'party-big-bump': return 'Biggest cheer · The lawn ring hits hard';
+    case 'party-big-bump': return 'The uncle shares the clip if you keep the finish · +1 Crowd Appeal';
     case 'squeeze-ok': return b.wind >= 3 ? 'Keep the pace · He trusts your call' : 'You’re short of breath · He will feel it in your grip';
     case 'squeeze-slow': return 'Get your breath back · He trusts you more · The crowd gets restless';
     case 'vet-extend': return 'His highlight · Big Trust gain · Costs breath and Body';

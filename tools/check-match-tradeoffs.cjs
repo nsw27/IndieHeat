@@ -22,6 +22,7 @@ const {chromium}=require('playwright');
     const hurt=start({sixBeat:true,phase:3,wind:1,trust:3,careerAccess:{condition:16,restricted:true}});
     wrestleBeat(hurt,'safe-singles',{random:()=>.99});
     return {
+      clip:[matchCrowdAppeal({heat:6,partyRough:true},{won:false,rep:3}),matchCrowdAppeal({heat:6,partyRough:true},{won:false,fumbled:true})],
       safe:[hurt.last.result.won,hurt.last.result.rep,hurt.takenBumps||0],
       opener:['lock','party-chop','party-high-five'].map(k=>play(start(),k)),
       heat:['party-kid-help','party-gentle','party-big-bump'].map(k=>play(later,k)),
@@ -32,6 +33,7 @@ const {chromium}=require('playwright');
     };
    });
    if(width===2048)console.log(JSON.stringify(got));
+   assert.deepEqual(got.clip,[4,3]);
    assert.deepEqual(got.safe,[false,1,0]);
    assert.deepEqual(got.opener,[[1,0,2,0,false],[3,-1,0,0,true],[1,2,0,0,false]]);
    assert.deepEqual(got.heat,[[3,-1,0,0,false],[1,1,1,0,false],[3,-1,-1,2,false]]);

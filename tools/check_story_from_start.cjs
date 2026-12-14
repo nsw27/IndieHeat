@@ -27,7 +27,9 @@ const {chromium}=require('playwright');
     const ava=sel=>[...document.querySelectorAll(sel)].filter(el=>!el.disabled&&el.getClientRects().length);
     const snapshot={stage:s.stageSeen,screen,scene:s.scene,step:s.step,qi:s.qi,month:s.monthN,t:it?.t,phase:it?.b?.phase,txt:read($('dialogue'))?.slice(0,100),mode:s.mode,body:s.bod,cash:s.mon};
     let button;
-    if(s.mode==='board') button=$('lockBtn');
+    const untimed=ava('#choices .untimed-choice,#choices .five-count-secondary').find(el=>/without timing|skip|untimed|no timing/i.test(read(el)));
+    if(untimed) button=untimed;
+    else if(s.mode==='board') button=$('lockBtn');
     else {
       const options=ava('#choices .choice-btn,#choices .act');
       if(it?.t==='gap') button=options.find(el=>el.dataset.k===(s.mon < 170?'work':s.bod<50?'rest':'gym')) || options.find(el=>el.dataset.k==='light');
