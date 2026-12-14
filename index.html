@@ -6032,6 +6032,7 @@ function choose(st, o){
   }
   const {old, real} = applyEffects(effects);
   recordStatReceipt(o.resultHead || o.t,real);
+  tallyMonth({kind:'story',speaker:'Result'}, real);
   updateBars(old);
   const beforeInjuries = {...s.injuries};
   s.res = { head:'You chose: ' + o.t, txt:resultText + recordImpact(o.impact) + recordBumps(o.bumps), real, ...(o.resultCtx ? { ctx:o.resultCtx } : {}) };
@@ -7396,6 +7397,96 @@ function renderQ(){
   save();
 }
 function nextQ(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.qi++; show(); }
+/* ---------- Month in numbers ----------
+   The month's money and body as one card at month-end, so the grind reads
+   as a plan: what came in, what went out, what's sore and what that blocks. */
+const LEDGER_BUCKETS = {
+  work:'Day job', wrestling:'Wrestling pay', other:'Other money',
+  travel:'Travel, gear and fees', training:'Training and treatment', bills:'Bills and old balances'
+};
+function ledgerBucket(it, money) {
+  if (['wage','ot'].includes(it.kind)) return 'work';
+  if (it.kind === 'bills') return 'bills';
+  if (['gym','physio','light','rest'].includes(it.kind) || /training|physio/i.test(it.speaker||'')) return 'training';
+  if (money > 0 && (['env','food','unpaid','match','merch-table-sale'].includes(it.kind) || /pay/i.test(it.speaker||''))) return 'wrestling';
+  return money > 0 ? 'other' : 'travel';
+}
+function tallyMonth(it, real) {
+  if (!s.mo || s.circuit || !real) return;
+  const t = s.mo.tally ||= {in:{},out:{},bod:0,rp:0,ca:0};
+  const money = real.mon || 0;
+  if (money) {
+    const side = money > 0 ? t.in : t.out, key = ledgerBucket(it, money);
+    side[key] = (side[key] || 0) + Math.abs(money);
+  }
+  for (const k of ['bod','rp','ca']) t[k] += real[k] || 0;
+}
+function monthLedger() {
+  const t = s.mo?.tally || {in:{},out:{},bod:0,rp:0,ca:0}, num = n => Number.isFinite(n) ? n : 0;
+  const card = document.createElement('section');
+  card.className = 'month-ledger';
+  card.setAttribute('aria-label','Month in numbers');
+  const sum = side => Object.values(side||{}).reduce((a,n)=>a+num(n),0);
+  const got = sum(t.in), spent = sum(t.out), net = got - spent;
+  card.dataset.net = net >= 0 ? 'up' : 'down';
+  const head = document.createElement('header');
+  const title = document.createElement('b'); title.textContent = 'Month '+NUMW[(s.mo.n-1)%12]+' in numbers';
+  const net$ = document.createElement('strong'); net$.textContent = (net >= 0 ? '+$' : '−$') + Math.abs(net);
+  head.append(title, net$);
+  const cols = document.createElement('div'); cols.className = 'ledger-cols';
+  for (const [label, side, sign] of [['In', t.in, '+'], ['Out', t.out, '−']]) {
+    const col = document.createElement('div'); col.className = 'ledger-col'; col.dataset.side = sign === '+' ? 'in' : 'out';
+    const h = document.createElement('h5'); h.textContent = label+' · $'+sum(side);
+    col.append(h);
+    const rows = Object.entries(side||{}).filter(([k,n])=>LEDGER_BUCKETS[k] && num(n)>0).sort((a,b)=>b[1]-a[1]);
+    const max = Math.max(1,...rows.map(([,n])=>n));
+    if (!rows.length) { const none=document.createElement('p'); none.className='ledger-none'; none.textContent=sign==='+'?'Nothing came in.':'Nothing went out.'; col.append(none); }
+    for (const [k,n] of rows) {
+      const row = document.createElement('p'); row.className = 'ledger-row';
+      const name = document.createElement('span'); name.textContent = LEDGER_BUCKETS[k];
+      const bar = document.createElement('i'); bar.style.setProperty('--w', Math.round(num(n)/max*100)+'%');
+      const amt = document.createElement('b'); amt.textContent = sign+'$'+num(n);
+      row.append(name, bar, amt); col.append(row);
+    }
+    cols.append(col);
+  }
+  const stats = document.createElement('div'); stats.className = 'ledger-stats';
+  const chip = (label, n) => { const c=document.createElement('span'); c.dataset.trend = n>0?'up':n<0?'down':'flat'; c.textContent = label+' '+(n>0?'+':n<0?'−':'±')+Math.abs(num(n)); return c; };
+  const wallet = document.createElement('span'); wallet.dataset.trend='flat'; wallet.textContent = 'Wallet '+fmt('mon',s.mon);
+  stats.append(wallet, chip('Body',t.bod), chip('Rep',t.rp), chip('Crowd',t.ca));
+  card.append(head, cols, stats);
+  // What's sore, and what it blocks next month.
+  const sore = Object.entries(s.injuries||{}).filter(([site,n])=>INJURIES[site] && n>0).sort((a,b)=>b[1]-a[1]);
+  const body = document.createElement('div'); body.className = 'ledger-body';
+  if (sore.length) {
+    const list = document.createElement('p'); list.className = 'ledger-sore';
+    for (const [site,n] of sore.slice(0,4)) {
+      const tag = document.createElement('span'); tag.dataset.level = n >= INJURY_THRESHOLD ? 'injury' : 'strain';
+      tag.textContent = INJURIES[site].name+' '+n+'/12'+(n >= INJURY_THRESHOLD ? ' · injury' : '');
+      list.append(tag);
+    }
+    body.append(list);
+    const limits = injuryRestrictions(s), notes = [];
+    if (limits.forced) notes.push('Not fit to wrestle');
+    else {
+      if (limits.noLifting) notes.push('No lifts');
+      if (limits.shortMatch) notes.push('Short matches only');
+      if (limits.localOnly) notes.push('Local shows only');
+    }
+    const fix = document.createElement('p'); fix.className = 'ledger-fix';
+    fix.textContent = (notes.length ? 'Next month: '+notes.join(' · ')+'. ' : '') + 'A rest week settles 2 on every sore spot. Physio takes 4 off the worst one.';
+    body.append(fix);
+  } else {
+    const clear = document.createElement('p'); clear.className = 'ledger-fix'; clear.textContent = 'Nothing sore going into next month.';
+    body.append(clear);
+  }
+  const bills = monthlyBills(), weeks = Math.ceil(Math.max(0,bills - s.mon)/WEEKLY_WORK_CASH);
+  const plan = document.createElement('p'); plan.className = 'ledger-plan';
+  plan.textContent = 'Next month’s bills: $'+bills+'. '+(weeks ? 'You’re $'+(bills-s.mon)+' short, about '+weeks+' work week'+(weeks>1?'s':'')+' at $'+WEEKLY_WORK_CASH+'.' : 'Already covered by what’s in your wallet.');
+  body.append(plan);
+  card.append(body);
+  return card;
+}
 function renderQRes(it){
   let fresh = false;
   if (!it.done) {
@@ -7425,6 +7516,7 @@ function renderQRes(it){
     }
     recordStatReceipt(it.head,real);
     it.real = real;
+    tallyMonth(it, real);
     it.done = true; fresh = true;
     updateBars(old); save();
   }
@@ -7456,6 +7548,7 @@ function renderQRes(it){
     }
     if (fresh) { const pc = $('pcard'); pc.classList.remove('slump'); void pc.offsetWidth; pc.classList.add('slump'); }
   }
+  if (it.kind === 'bills' && s.mo && !s.circuit) extra = monthLedger();
   if (it.matchCard) {
     const {opp, tone, line, tag, masked, stars, best, streak, behind} = it.matchCard;
     extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind});

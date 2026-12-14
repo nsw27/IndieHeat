@@ -102,3 +102,14 @@ When an opponent takes a liberty (or in a rumble's stiff-shot exchange) and you 
 - Pressing on the hip fake: −1 Crowd. Too early, too late or skipped: the plain outcome.
 - The booked finish never changes. The match card shows the deal before you commit.
 - Code: `runTuckRead` in index.html, `tuckReadReady` and the `tuck` delivery in bout.js. Test: `tools/check-tuck-read.cjs`.
+
+### Month in numbers (month-end ledger), added 15 Dec 2026
+
+Not a minigame, but it makes the money and injury grind readable. At month-end, the bills screen now carries a card that shows:
+
+- money in and out for the month, grouped (day job, wrestling pay, other; travel and fees, training and treatment, bills), with the net;
+- the month's change to Body, Rep and Crowd, and the wallet now;
+- every sore spot with its strain out of 12, what it blocks next month (no lifts, short matches, local shows, not fit), and how rest and physio settle it;
+- next month's bills and how many work weeks would cover any gap.
+
+Totals come from the results actually applied this month (`tallyMonth` in `renderQRes` and story choices), kept in `s.mo.tally`. Code: `monthLedger` in index.html. Test: `tools/check-month-ledger.cjs`.
