@@ -173,7 +173,7 @@ function boutPhaseOrder(b) {
 }
 function nextBoutPhase(b) {
   if (b.controlLostAt != null && b.controlLostAt===b.phase) return 3;
-  if (b.phase === 2 && (b.last?.move === 'wrap' || b.cutoffState === 'conceded')) return 3;
+  if (b.phase === 2 && (['wrap','reel-let-go'].includes(b.last?.move) || b.cutoffState === 'conceded')) return 3;
   const order = boutPhaseOrder(b);
   return order[order.indexOf(b.phase) + 1] ?? 3;
 }
@@ -538,6 +538,13 @@ function chainChallengePlan(b, move) {
 function canCatchShowboat(b) {
   return hasPartnerRead(b) && b.caller==='showboat' && comebackCrowd(b)==='building';
 }
+// He'll share the camera only when he trusts the call and can hear it working.
+function reelComebackRead(b) {
+  if (b.phase!==2 || !b.reelAgenda || b.reelPlan!=='trade' || b.reelDelivered) return '';
+  return b.trust>=2 && b.heat>=2 && b.wind>0 ? 'open' : 'stolen';
+}
+function canReclaimReelSpot(b) { return b.heat>=3 && b.wind>=3; }
+
 function comebackCrowd(b) {
   return b.heat >= 4 ? 'ready' : b.heat >= 2 ? 'building' : 'quiet';
 }
@@ -602,6 +609,11 @@ function boutCue(b) {
   if (b.phase === 1 && b.rookie) return 'Nate stops to put his feet in the right place. He’s waiting for you to give him the opening for his first proper bump.';
   if (b.phase === 1) return lastCallEcho(b) + BOUT_CALLERS[b.caller].cue;
   if (b.phase === 2) {
+    const reelRead = reelComebackRead(b);
+    if (reelRead==='open') return 'He gets his shot, turns off the camera and murmurs, “Yours.” The front row is ready for you.';
+    if (reelRead==='stolen') return 'He gets his shot, then turns back to the lens instead of giving you your cue. '+(canReclaimReelSpot(b)
+      ? 'The front row is with you. You can take a short comeback without waiting for him.'
+      : 'You don’t have the crowd and the breath to take the opening from him. Keep the finish simple.');
     if (b.production === 'curfew') return 'The timekeeper holds up one finger, then points at the door. The venue wants the finish now.';
     if (b.production === 'camera') return 'The camera operator has the corner shot lined up. Your opponent checks over his shoulder to see if you’ll take them towards it.';
     if (b.ring === 'soft' && !b.checked) return 'He offers to go up for the slam, but the canvas sinks under your lead boot. You can still take the wrist and stay on your feet.';
@@ -756,10 +768,18 @@ const LOCKED_MOVE_PREVIEWS = Object.freeze({
 });
 function boutOptions(b, {includeLocked = false} = {}) {
   if (b.phase===3 && b.controlLostAt!=null) return includeLocked ? [['safe-singles','Work the short finish',[]]] : [['safe-singles','Work the short finish']];
+  const reelRead = reelComebackRead(b);
+  if (reelRead==='stolen') {
+    const choices = [
+      ...(canReclaimReelSpot(b) ? [['reel-take-back','Take your comeback while the crowd is with you']] : []),
+      ['reel-let-go','Let him have the clip. Go to the finish.']
+    ];
+    return includeLocked ? choices.map(([key,label])=>[key,label,[]]) : choices;
+  }
   const options = baseBoutOptions(b);
   options.push(...matchStatOptions(b),...skillMoves(b));
   if (b.phase===2 && b.reelPlan==='all') options.push(['feed-his-reel','Give him the run of moves he asked for']);
-  if (b.phase===2 && b.reelPlan==='trade' && b.trust>0 && b.wind>0) options.push(['trade-his-reel','Give him the one move, then take your opening']);
+  if (reelRead==='open') options.unshift(['trade-his-reel','Take the comeback you agreed on']);
   if (b.comebackRehearsed && canReadComeback(b) && b.wind>0 && comebackCrowd(b)==='building') options.push(['rehearsed-comeback','Use the cue you rehearsed']);
   if (canUseScoutedRead(b)) options.push(['read-opening',scoutedReadLabel(b)]);
   if (canSimplifySingles(b)) {
@@ -1160,7 +1180,14 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       : 'You give him the run he asked for. He gets a cheer for the last one, then waves to the camera. The room has seen plenty of him. You haven’t had your opening.';
   } else if (move === 'trade-his-reel') {
     b.wind--;b.trust++;b.heat+=2;b.reelDelivered='trade';motion='strike';
-    text='The camera gets the move he wanted. He starts calling the next one out of habit. You remind him what you agreed to and he gives you the opening. Now the front row has someone to get behind on the way back.';
+    text='He keeps his word. You come up on his cue with the front row shouting your name. The camera follows you away from his corner.';
+  } else if (move === 'reel-take-back') {
+    b.wind-=2; b.heat+=2; if(b.trust>1)b.trust--;
+    b.reelDelivered='trade'; b.reelOutcome='reclaimed'; b.position='centre'; motion='strike';
+    text='You hear your name and go with it. You work the short comeback on your feet. He turns away from the camera just in time to catch up. He isn’t smiling, but the front row is on its feet.';
+  } else if (move === 'reel-let-go') {
+    b.wind++; b.trust++; b.reelDelivered='trade'; b.reelOutcome='ceded'; b.position='centre'; motion='reset';
+    text='You let him have the camera. While he plays to it, you get your breath. Then you catch his eye and call the finish you both agreed to. Your comeback is gone, but you can still bring the match home.';
   } else if (move === 'rehearsed-comeback') {
     b.wind--;b.heat+=3;b.trust++;
     motion='strike';

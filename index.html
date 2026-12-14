@@ -10808,7 +10808,7 @@ function showCallChoiceRead(it, approach) {
     feed: 'Keep the others onside · You may lose your opening',
     hog: 'Put your opening first · More Crowd, no Trust',
     'reel-all':'Give him his footage · Save his Trust, not your legs',
-    'reel-trade':'Trade one move for a clear comeback · Needs Trust and Stamina in the ring',
+    'reel-trade':'Plan one moment each · He might keep the camera on himself',
     'reel-no':'Keep the booked match · Start with less Trust',
     'do-finish':'Take the booked loss · Gain Rep and Trust',
     'old-finish':canCall ? 'Keep the booked win · Gain Rep, but start with little Trust' : 'They can ignore the call · Risks Rep',
@@ -10989,7 +10989,7 @@ function takeShowCall(it, approach){
       b.reelPlan=approach.slice(5);
       if(b.reelPlan==='no')b.trust=boutLimit(b.trust-1,4);
       setup=b.reelPlan==='all'?'He smiles when you stop asking about your comeback. Going along will take more out of you, and the clip will be about him.'
-        : b.reelPlan==='trade'?'You give him one clear shot for the clip. He gives you one comeback. You make him repeat the order before you leave.'
+        : b.reelPlan==='trade'?'“One for your clip. Then give me my comeback.” He agrees, but he’s already looking past you to see where his mate is setting up the camera.'
         :'You tell him the match already has an opening and a finish. He puts the list away. He’s less inclined to help if you need to change anything out there.';
       s.log.push({stage:curStage(),loc:ctx.loc,t:b.reelPlan==='all'?'Agreed to set up his highlight moves':b.reelPlan==='trade'?'Traded one highlight for a comeback':'Kept the agreed match instead of adding highlight moves'});
     } else if (approach === 'photo') {
@@ -11286,6 +11286,8 @@ function ringsideCall(b) {
     return {veteran:'Step into range for his forearm. He wants you to go down after it lands.', bully:'Your boot can reach the rope.', showboat:'His back is turned. The front row is listening.'}[b.caller];
   }
   if (b.phase === 2) {
+    if (reelComebackRead(b)==='open') return 'He gave you the cue. The comeback is yours.';
+    if (reelComebackRead(b)==='stolen') return 'He keeps posing. That was meant to be your cue.';
     if (b.production === 'curfew') return 'The timekeeper wants the finish now.';
     if (b.production === 'camera') return 'The comeback needs to land in the lit corner.';
     if (b.ring === 'soft' && !b.checked) return 'The mat dips under your boot. A lift could go wrong.';
@@ -11338,6 +11340,8 @@ function ringsideReaction(b) {
   if (last.move === 'concede-cut') return 'Straight to the booked finish';
   if (last.move === 'wait-crowd') return b.heat > last.heatBefore ? 'The clap catches' : 'The room cools';
   if (last.move === 'slam' && last.motion === 'reset') return 'You let him back down';
+  if (last.move === 'reel-take-back') return 'The crowd brings you back';
+  if (last.move === 'reel-let-go') return 'His clip. Your booked finish.';
   if (last.move === 'steady-comeback') return 'A clean turnaround';
   if (last.move === 'catch-showboat') return 'You turn his pose into your opening';
   if (last.move === 'known-chant') return 'The regulars start your chant';
@@ -12277,7 +12281,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const prepLabels = [];
   if (b.tapeScout && b.phase<=1) prepLabels.push('Tape study · Opponent scouted');
   if (b.reelPlan==='all' && b.phase<=2) prepLabels.push('He wants his full reel');
-  if (b.reelPlan==='trade' && b.phase<=2) prepLabels.push('One highlight each · Keep the trade');
+  if (b.reelPlan==='trade' && b.phase<=2 && !b.reelDelivered) prepLabels.push('Agreed backstage · One highlight each');
   if(b.comebackRehearsed && b.phase<=2)prepLabels.push('Comeback cue rehearsed');
   if (b.entranceRibDance && b.phase===0 && !last) prepLabels.push('Dance entrance · +2 opening Heat');
   if (b.faceCoach) prepLabels.push('You’re calling for the rookie');
@@ -12585,7 +12589,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       key === 'heel-call-steady' ? 'Low wear · Give them a clean opening' :
       key === 'heel-finish-simple' ? 'Keep the booked result without the extra move' :
       key === 'feed-his-reel' ? 'Costs 2 stamina and adds wear · The cheers mostly go to him' :
-      key === 'trade-his-reel' ? 'Protect your comeback · Costs 1 stamina' :
+      key === 'trade-his-reel' ? 'He’s leaving the opening you agreed on' :
+      key === 'reel-take-back' ? 'A short comeback without a lift · Make him follow your lead' :
+      key === 'reel-let-go' ? 'Give up your comeback · Keep the agreed finish' :
       key === 'rehearsed-comeback' ? 'Use the rising crowd · 1 stamina · No lift' :
       key === 'wait-crowd' ? matchChoiceHint(b,key) :
       key === 'quick-counter' ? 'Needs breath and a crowd still behind you · Risks partner trust' :
@@ -12907,7 +12913,7 @@ function finishBout(it, result) {
   const expo = b.storySpot === 'expo';
   const expoWonOver = expo && !result.changedFinish && !result.method && !result.fumbled && b.heat >= 4;
   const behind = crowdBehind(b, result);
-  const appeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'?1:0)) + Number(expoWonOver) + (featureDelivered ? 2 : 0) + (behind === 'roar' || behind === 'warm' ? 1 : 0);
+  const appeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'||b.reelOutcome==='ceded'?1:0)) + Number(expoWonOver) + (featureDelivered ? 2 : 0) + (behind === 'roar' || behind === 'warm' ? 1 : 0);
   const wear = (b.drill || b.storySpot === 'recoveryHeel' ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0);
   if (s.circuit && !b.drill && !b.mask) {
     s.circuit.shows++;
@@ -13051,7 +13057,11 @@ function finishBout(it, result) {
     text += ' ' + (party?.crowd || CARNY[b.carny].crowd);
   }
   if(b.reelDelivered==='all') text += '\n\nHe watches the replay before he asks if you’re all right. His clip starts at his first move and cuts before the finish. The room cheered, but less of that reaction carries over to you.';
-  if(b.reelDelivered==='trade') text += '\n\nHe sends the clip around. You can see the bit where he let you back in, right at the end. It’s mostly his reel, but at least the room saw both of you in the match.';
+  if(b.reelDelivered==='trade') text += b.reelOutcome==='ceded'
+    ? '\n\nHe posts his move. Your part of the agreement never makes it into the video. The booker still saw you bring the match home.'
+    : b.reelOutcome==='reclaimed'
+    ? '\n\nHis clip ends when he turns to pose. A fan on the other side caught your comeback instead. Their footage is a bit shaky, but you can hear your name.'
+    : '\n\nHe sends the clip around. You can see the bit where he let you back in, right at the end. It’s mostly his reel, but at least the room saw both of you in the match.';
   text += finishWarning(it,result);
   let impact = b.impactSite ? {[b.impactSite]:Math.min(4, b.wear)} :
     wear >= 6 ? {back:2} : b.wear >= 2 ? {back:1} : undefined;
@@ -14113,6 +14123,7 @@ function validBout(it) {
     && (b.reelAgenda == null || b.reelAgenda === true && b.sixBeat === true && b.caller==='showboat' && !b.tag && !b.drill)
     && (b.reelPlan == null || b.reelAgenda===true && ['all','trade','no'].includes(b.reelPlan))
     && (b.reelDelivered == null || b.reelDelivered===b.reelPlan && ['all','trade'].includes(b.reelDelivered))
+    && (b.reelOutcome == null || b.reelDelivered==='trade' && ['reclaimed','ceded'].includes(b.reelOutcome))
     && (b.heelCut == null || typeof b.heelCut === 'boolean')
     && (b.cutoffState == null || ['cut','recovered','conceded'].includes(b.cutoffState))
     && (b.controlLostAt == null || controlCutoffEnabled(b) && [1,2].includes(b.controlLostAt) && b.wind===0

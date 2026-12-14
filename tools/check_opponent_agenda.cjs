@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--no-sandbox']});
   try {
-    for(const [width,height] of [[360,640],[1366,768]]) {
+    for(const [width,height] of [[360,640],[390,844],[1024,576],[1366,768]]) {
       const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
       page.setDefaultTimeout(7500);
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -21,33 +21,68 @@ const {chromium}=require('playwright');
         if(!call?.bout.b.reelAgenda)throw Error('Eligible showboat booking did not get an agenda');
         s.q=[call];s.qi=0;buildTimeline();updateBars(null);show();
       });
-      for(const branch of ['all','trade','no','shortchange']){
+      for(const branch of ['all','trade','no','shortchange','reclaim','cede']){
         await seed();
         assert.match(await dialogue(),/Tonight he’s got someone filming/);
         await press(branch==='all'||branch==='shortchange'?'Give him the full run he wants':
-          branch==='trade'?'Give him one move in exchange for your comeback':'Stick to the match you were booked for');
-        assert.match(await dialogue(),branch==='all'||branch==='shortchange'?/clip will be about him/:branch==='trade'?/gives you one comeback/:/less inclined to help/);
+          branch==='no'?'Stick to the match you were booked for':'Give him one move in exchange for your comeback');
+        assert.match(await dialogue(),branch==='all'||branch==='shortchange'?/clip will be about him/:branch==='no'?/less inclined to help/:/He agrees, but/);
         await press('Continue');
-        await page.evaluate(()=>{
-          const b=s.q[s.qi].b;b.phase=2;b.wind=4;b.heat=2;show();
-        });
+        await page.evaluate(branch=>{
+          const b=s.q[s.qi].b;b.phase=2;b.wind=4;b.heat=2;b.position='centre';
+          if(branch==='reclaim'){b.trust=1;b.heat=3;}
+          if(branch==='cede'){b.trust=0;b.wind=0;b.heat=1;}
+          show();
+        },branch);
         const before=await page.evaluate(()=>{const b=s.q[s.qi].b;return [b.wind,b.trust,b.wear]});
-        if(branch==='all')await press('Give him the run of moves he asked for');
-        else if(branch==='trade')await press('Give him the one move, then take your opening');
-        else if(branch==='shortchange')await press('Fight back with a quick escape');
+        const clickMove=async key=>{
+          const el=page.locator('button[data-move="'+key+'"]');
+          if(!await el.isVisible()) await page.keyboard.press(await el.getAttribute('aria-keyshortcuts'));
+          await el.click();
+        };
+        if(branch==='all')await clickMove('feed-his-reel');
+        else if(branch==='trade'){
+          await page.getByText('He gave you the cue. The comeback is yours.',{exact:true}).waitFor();
+          await clickMove('trade-his-reel');
+        } else if(['reclaim','cede'].includes(branch)){
+          await page.getByText('He keeps posing. That was meant to be your cue.',{exact:true}).waitFor();
+          assert.equal(await page.locator('button[data-move="reel-take-back"]').count(),Number(branch==='reclaim'));
+          const impacts=await page.locator('button[data-move="'+(branch==='reclaim'?'reel-take-back':'reel-let-go')+'"]').innerText();
+          assert.match(impacts,branch==='reclaim'?/−2 Stamina/:/\+1 Stamina/);
+          await clickMove(branch==='reclaim'?'reel-take-back':'reel-let-go');
+        }
+        else if(branch==='shortchange'){
+          await clickMove('flash');
+          await press('Continue without timing');
+        }
         else {
-          assert.equal(await page.getByRole('button',{name:/run of moves|take your opening/}).count(),0);
+          assert.equal(await page.getByRole('button',{name:/run of moves|comeback you agreed/}).count(),0);
           continue;
         }
         const b=await page.evaluate(()=>s.q[s.qi].b);
         assert.equal(b.finish,'loss');
         if(branch==='shortchange'){assert.equal(b.reelShortchanged,true);assert.match(await dialogue(),/move you promised/);continue;}
-        assert.equal(b.wind,before[0]-(branch==='all'?2:1));
+        assert.equal(b.wind,before[0]+(branch==='cede'?1:branch==='reclaim'||branch==='all'?-2:-1));
         assert.equal(b.wear,before[2]+Number(branch==='all'));
+        assert.equal(b.reelOutcome,branch==='reclaim'?'reclaimed':branch==='cede'?'ceded':undefined);
         await page.reload();await press('Continue');
-        assert.equal(await page.evaluate(()=>s.q[s.qi].b.reelDelivered),branch);
-        await press('Next exchange');await press('Work the agreed pin sequence');await press('Through the curtain');
-        assert.match(await dialogue(),branch==='all'?/less of that reaction carries over/:/room saw both of you/);
+        assert.equal(await page.evaluate(()=>s.q[s.qi].b.reelOutcome),b.reelOutcome);
+        assert.equal(await page.evaluate(()=>s.q[s.qi].b.reelDelivered),branch==='all'?'all':'trade');
+        await press('Next exchange');
+        if(await page.evaluate(()=>s.q[s.qi].b.phase)===4){
+          const advance=page.locator('button[data-move="take-two"],button[data-move="give-two"]').first();
+          if(!await advance.isVisible())await page.keyboard.press(await advance.getAttribute('aria-keyshortcuts'));
+          await advance.click();
+          await press('Continue without timing');
+          await press('Next exchange');
+        }
+        await clickMove('booked');
+        const skip=page.getByRole('button',{name:'Continue without timing',exact:true});
+        if(await skip.isVisible())await skip.click();
+        await page.waitForFunction(()=>s.q[s.qi].b.last?.result);
+        assert.equal(await page.evaluate(()=>s.q[s.qi].b.last.result.changedFinish===true || s.q[s.qi].b.last.result.fumbled===true),false);
+        await press('Through the curtain');
+        assert.match(await dialogue(),({all:/less of that reaction carries over/,trade:/room saw both of you/,reclaim:/A fan on the other side caught your comeback/,cede:/Your part of the agreement never makes it into the video/})[branch]);
       }
       assert.deepEqual(errors,[]);
       console.log(width+'×'+height+': all three agendas, broken promise, effort/credit trade-off, finish and resume passed.');
