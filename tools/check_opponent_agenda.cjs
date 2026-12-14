@@ -31,6 +31,7 @@ const {chromium}=require('playwright');
         if(['trade','reclaim','cede'].includes(branch)) {
           assert.match(await page.locator('#prepStatus').textContent(),/Your comeback follows his camera shot/);
           assert.equal(await page.locator('#ringCue[data-plan-cue]').count(),0,'Never reveal his decision before the cue');
+          assert.equal(await page.locator('#spotCamera').isVisible(),false);
         }
         await page.evaluate(branch=>{
           const b=s.q[s.qi].b;b.phase=2;b.wind=4;b.heat=2;b.position='centre';
@@ -49,12 +50,14 @@ const {chromium}=require('playwright');
           await page.getByText('He gave you the cue. The comeback is yours.',{exact:true}).waitFor();
           assert.equal(await page.locator('#ringCue[data-plan-cue="open"]').textContent(),'YOUR CUE');
           assert.match(await page.locator('#matchJob').textContent(),/His cue: “Yours.”/);
+          assert.equal(await page.locator('#spotCamera').getAttribute('data-target'),'opponent');
           await clickMove('trade-his-reel');
         } else if(['reclaim','cede'].includes(branch)){
           await page.getByText('He keeps posing. That was meant to be your cue.',{exact:true}).waitFor();
           assert.equal(await page.locator('#ringCue[data-plan-cue="stolen"]').textContent(),'HE KEEPS THE CAMERA');
           if(branch==='cede')assert.match(await page.locator('#matchJob').textContent(),/Crowd 1\/3 · Stamina 0\/3/);
           assert.equal(await page.locator('button[data-move="reel-take-back"]').count(),Number(branch==='reclaim'));
+          assert.match(await page.locator('#spotCamera').textContent(),/STILL ON HIM/);
           const impacts=await page.locator('button[data-move="'+(branch==='reclaim'?'reel-take-back':'reel-let-go')+'"]').innerText();
           assert.match(impacts,branch==='reclaim'?/−2 Stamina/:/\+1 Stamina/);
           await clickMove(branch==='reclaim'?'reel-take-back':'reel-let-go');
@@ -74,10 +77,22 @@ const {chromium}=require('playwright');
         assert.equal(b.wind,before[0]+(branch==='cede'?1:branch==='reclaim'||branch==='all'?-2:-1));
         assert.equal(b.wear,before[2]+Number(branch==='all'));
         assert.equal(b.reelOutcome,branch==='reclaim'?'reclaimed':branch==='cede'?'ceded':undefined);
+        const camera=page.locator('#spotCamera');
+        if(branch==='all')assert.equal(await camera.isVisible(),false);
+        else {
+          assert.match(await camera.textContent(),({trade:/YOUR COMEBACK/,reclaim:/FAN CAM/,cede:/HIS CLIP/})[branch]);
+          assert.equal(await camera.getAttribute('data-target'),branch==='cede'?'opponent':'player');
+          const fits=await camera.evaluate(el=>{
+            const r=el.getBoundingClientRect(), c=el.parentElement.getBoundingClientRect();
+            return r.width>0 && r.height>0 && r.left>=c.left && r.right<=c.right && r.top>=c.top && r.bottom<=c.bottom;
+          });
+          assert.ok(fits,'Viewfinder must fit inside the ring');
+        }
         await page.reload();await press('Continue');
         assert.equal(await page.evaluate(()=>s.q[s.qi].b.reelOutcome),b.reelOutcome);
         assert.equal(await page.evaluate(()=>s.q[s.qi].b.reelDelivered),branch==='all'?'all':'trade');
         await press('Next exchange');
+        assert.equal(await camera.isVisible(),false,'The viewfinder clears before the next exchange');
         if(await page.evaluate(()=>s.q[s.qi].b.phase)===4){
           const advance=page.locator('button[data-move="take-two"],button[data-move="give-two"]').first();
           if(!await advance.isVisible())await page.keyboard.press(await advance.getAttribute('aria-keyshortcuts'));

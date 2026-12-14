@@ -1859,6 +1859,7 @@
               </div>
               <div class="bout-stage">
               <div class="ring-flashes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div id="spotCamera" class="spot-camera" aria-hidden="true" hidden><span></span><i></i><i></i><i></i><i></i></div>
               <svg id="boutArt" class="bout-art" viewBox="0 0 500 150" overflow="hidden" aria-hidden="true">
               <defs>
                 <clipPath id="arenaCameraClip"><rect id="arenaCameraRect" x="0" y="0" width="500" height="207"/></clipPath>
@@ -12456,6 +12457,19 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     showboat:'From the opener: cut him off while he’s arguing with the front row.'
   }[b.caller] : headline;
   const spotCue = !last && !turn ? reelComebackRead(b) : '';
+  const shot = ({
+    'trade-his-reel':['player','YOUR COMEBACK'],
+    'reel-take-back':['player','FAN CAM'],
+    'reel-let-go':['opponent','HIS CLIP']
+  })[last?.move];
+  const camera = $('spotCamera');
+  const screenShot = shot || (spotCue ? ['opponent',spotCue==='stolen'?'STILL ON HIM':'HIS SHOT'] : null);
+  camera.hidden = !screenShot;
+  camera.toggleAttribute('data-swing', !!shot && shot[0]==='player' && animate && !FAST);
+  if (screenShot) {
+    camera.dataset.target = screenShot[0];
+    camera.querySelector('span').textContent = screenShot[1];
+  } else delete camera.dataset.target;
   const needs = spotCue==='stolen' ? reelSpotNeeds(b) : [];
   const spotRead = spotCue==='open' ? 'His cue: “Yours.”' : spotCue==='stolen' && needs.length
     ? 'To take it back, you needed '+needs.join(' · ')+'.' : '';
@@ -12681,7 +12695,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         : kick ? (countShown ? [] : ['count', 'count'])
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
         : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
-      playCues([...cue, ...crowdCue], moveBeat && !matchMedia('(prefers-reduced-motion: reduce)').matches ? moveBeat.delay : 0);
+      const cameraCue = ['trade-his-reel','reel-take-back'].includes(move) ? ['cameraSnap'] : [];
+      playCues([...cue, ...cameraCue, ...crowdCue], moveBeat && !matchMedia('(prefers-reduced-motion: reduce)').matches ? moveBeat.delay : 0);
       renderBout(it, true, {countShown});
       choices.querySelector('button').focus({ preventScroll:true });
       };
@@ -13956,6 +13971,7 @@ const SOUND_CUES = {
   blockedMove:{ notes:[240,155], wave:'triangle', gap:.085, length:.10, level:.08 },
   bell:   { notes:[756,1048], wave:'sine', gap:.088, length:.25, level:.06 },
   count:  { notes:[988], wave:'sine', gap:0, length:.42, level:.11, hold:.62 },
+  cameraSnap:{ noise:true, freq:2280, q:1.7, length:.054, level:.038 },
   pinSlap:{ noise:true, freq:430, q:.77, length:.16, level:.125 },
   clap:   { noise:true, freq:1800, q:.68, length:.095, level:.07 },
   clapRow:  { noise:true, freq:1590, q:.58, length:.12, level:.088 },
