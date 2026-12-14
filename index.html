@@ -5869,7 +5869,7 @@ const ACT_ICON = {
   collect:'<svg viewBox="0 0 24 24"><path d="M4 8l8 5 8-5M4 8v8h16V8"/></svg>',
   errand:'<svg viewBox="0 0 24 24"><path d="M5 16h14M7 16l1-5h8l1 5M9 11V8h6v3"/></svg>'
 };
-const GAPNAME = { work:'Day job', weights:'Weights gym', mobility:'Mobility', physio:'Physio appointment', repay:'Paid back a loan', favour:'Repaid a favour', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', media:'Match highlights', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
+const GAPNAME = { work:'Day job', weights:'Weights gym', mobility:'Mobility', physio:'Physio appointment', repay:'Paid back a loan', favour:'Repaid a favour', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', media:'Match highlights', 'reel-pitch':'Sent a booking reel', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
 
 /* ---------- Beat builders ---------- */
 const L = (who, txt, mood, extra) => Object.assign({ t:'line', who, txt, mood }, extra || {});
@@ -6876,6 +6876,7 @@ function renderQ(){
   else if (it.t === 'promo-cut') renderPromoCut(it);
   else if (it.t === 'gym-call') renderGymCall(it);
   else if (it.t === 'tape-study') renderTapeStudy(it);
+  else if (it.t === 'reel-cut') renderMatchReel(it);
   else if (it.t === 'self-promo') renderSelfPromo(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
@@ -7144,7 +7145,7 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
     light:'Run through the calls without taking falls. Helps your timing, not your Rep.',
     rest:carried.rested ? 'More recovery. The match bonus doesn’t stack.' : 'Recover more Body and shake off work or weights fatigue.',
     promo:carried.promo ? 'Grow your following. The opening bonus doesn’t stack.' : 'Grow Crowd Appeal for recognisable entrances and featured bookings.',
-    media:s.f.matchHighlights === 'clip' ? 'Use the clear match clip on your wrestling page.' : 'Put the strong ringside shot on your wrestling page.'
+    media:s.f.matchHighlights === 'clip' ? 'Cut the footage for fans or make a private pitch to a booker.' : 'Put the strong ringside shot on your wrestling page.'
   }[k];
   const relief = Object.entries(injuryRecoveryPlan(s,k)).map(([site,n])=>injuryChangeLabel(site,s.injuries[site],s.injuries[site]-n));
   if (k === 'work') {
@@ -7173,6 +7174,7 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
     return {d,hits:[high ? (low===high ? '+'+high : '+'+low+'–'+high)+' Crowd Appeal' : 'Crowd Appeal full',
       ...(next >= 0 && !carried.promo ? ['+1 Opening Crowd'] : [])]};
   }
+  if (k === 'media' && s.f.matchHighlights === 'clip') return {d,hits:['Public: Crowd Appeal & views','Private: Rep']};
   if (!a.e) return null;
   const hits = choiceStatLabels(a.e).filter(label => !label.endsWith(' unchanged'));
   if (k === 'weights' || k === 'mobility') hits.push('Maintain conditioning',...relief);
@@ -7326,7 +7328,7 @@ function renderGap(it){
   }
   if (routine && !s.f.mustWork && (s.sk < 30 || (canPlanTape(nextOffer) && !carried.scout)) &&
       (curStage()>=2 || s.f.hallMatchOnTape)) acts.push({k:'tape',t:'Watch match tape'});
-  if (routine && !s.f.mustWork && availableShowMedia()) acts.push({k:'media',t:'Post your match highlights'});
+  if (routine && !s.f.mustWork && availableShowMedia()) acts.push({k:'media',t:!s.circuit && s.f.matchHighlights === 'clip'?'Cut a match reel':'Post your match highlights'});
   if (routine && !s.f.mustWork && !nextOffer && !s.f.cornerNightStarted && curStage()>=3)
     acts.push({k:'corner',t:'Take a rookie’s corner',d:'Help Nate through a match. No travel charge or bumps.',hits:['Ringside choice']});
   if(routine && !s.f.mustWork && s.f.comebackLesson==='note')acts.push({k:'comeback',t:'Work on comeback timing',
@@ -7590,6 +7592,7 @@ function genGap(k, w){
   }
   if (k === 'media') {
     const clip = s.f.matchHighlights === 'clip';
+    if (clip && !s.circuit) return [{t:'reel-cut',w,txt:'',ctx:weekCtx(w,'Match Reel','home')}];
     delete s.f.matchHighlights;
     return [R({kind:clip?'media-video':'media-photo',speaker:'Your wrestling page',head:'Something worth sharing',
       txt:clip ? 'You post the exchange with the crowd audible, and put the full match link underneath for bookers. By morning, people who weren’t there have seen what you actually did.'
@@ -7967,6 +7970,140 @@ function renderComebackPractice(it) {
   typeText(dl,'You paid to be here. The thing you came in to practise still hasn’t come up. How do you spend the time you have left?');
 }
 
+const REEL_SHOT_TITLES = {
+  'frame-open':'Opening in the lit corner', frame:'Comeback in the lit corner',
+  trained:'Rehearsed opening', exchange:'Clean exchange'
+};
+function reelArchive(it,result) {
+  const b=it.b;
+  return {
+    arena:EVENT_ARENA[b.carny] || VENUE_ARENA[it.venue] || 'camera',
+    opponent:String(it.opp || 'Opponent').slice(0,80),
+    shot:b.reelTake || 'exchange',
+    heat:b.heat,trust:b.trust,outcome:result.draw?'draw':result.won?'win':'loss'
+  };
+}
+const REEL_LEGACY={arena:'camera',opponent:'Archived footage',shot:'exchange',heat:3,trust:2,outcome:'unknown'};
+function matchReelCut(source, target, cut) {
+  const [open,close] = cut;
+  const fan = target === 'fans';
+  const hot = source.heat >= 4;
+  const score = fan
+    ? Number(open===(hot?'crowd':'action'))+Number(close==='finish')
+    : Number(open==='action')+Number(close==='finish');
+  if (fan) {
+    const kind = score === 2 ? (hot ? 'media-reel-roar':'media-reel-cut') : 'media-reel-rough';
+    return {kind,e:{ca:score===2?(hot?6:5):3}};
+  }
+  return {kind:'media-reel-pitch',e:{rp:score===2?(source.trust>=3?3:2):1}};
+}
+
+// The filmstrip is a storyboard of the recorded match, not a generic
+// reaction test. Editing is free until a single export consumes the clip.
+function renderMatchReel(it) {
+  hideRight(); setLeft('n'); stopTyping();
+  $('dialogue').textContent=''; $('speaker').textContent='Match Reel';
+  setAccent('#daa875');
+  const box=$('choices'), source=s.matchReel || REEL_LEGACY;
+  const panel=document.createElement('section');
+  panel.className='reel-game'; panel.setAttribute('aria-label','Match reel editor');
+  panel.innerHTML='<header class="reel-head"><strong>Cut the match reel</strong><span></span></header>'
+    + '<div class="reel-target"></div><p class="reel-brief"></p><div class="reel-bank"></div>'
+    + '<div class="reel-timeline" aria-label="Edit timeline"></div>'
+    + '<p class="reel-preview" role="status"></p><footer class="reel-actions"></footer>';
+  panel.querySelector('.reel-head span').textContent=s.matchReel ? 'VS '+source.opponent : source.opponent;
+  const art=artworkURL(arenaImage(source.arena));
+  panel.style.setProperty('--film-venue','url("'+art+'")');
+  const targets=panel.querySelector('.reel-target'), briefing=panel.querySelector('.reel-brief');
+  const bank=panel.querySelector('.reel-bank'), timeline=panel.querySelector('.reel-timeline');
+  const preview=panel.querySelector('.reel-preview'), actions=panel.querySelector('.reel-actions');
+  const hot=source.heat>=4;
+  const shots={
+    action:{title:REEL_SHOT_TITLES[source.shot],description:'Shows your timing.',img:'assets/bushido/match/reach.png',len:'08s'},
+    crowd:{title:hot?'Crowd on its feet':'A quiet crowd',description:hot?'A strong opening hook.':'Not much of a hook.',len:'04s'},
+    finish:{title:source.outcome==='draw'?'The bell':source.outcome==='win'?'Your winning cover':source.outcome==='loss'?'You take the fall':'The finish',
+      description:'Shows how the match ends.',img:source.outcome==='loss'?'assets/bushido/match/result-loss.webp':
+        source.outcome==='win'?'assets/bushido/match/result-win.webp':'assets/referee/hall.webp',len:'06s'}
+  };
+  const makeBtn=(label, handler, klass='')=>{
+    const el=document.createElement('button'); el.type='button'; el.className='choice-btn '+klass;
+    if (label) el.textContent=label;
+    el.onclick=handler; return el;
+  };
+  let selected=[],target='fans',done=false;
+  const finish=(quick=false)=>{
+    if (done || !panel.isConnected || s.q?.[s.qi]!==it || !quick && selected.length!==2) return;
+    done=true;
+    const result=quick ? {kind:'media-video',e:{ca:4}} : matchReelCut(source,target,selected);
+    const shotText=selected.map(key=>shots[key].title.toLowerCase()).join(', then ');
+    const text=quick ? 'You post the uncut exchange with the crowd audible and put the full match link underneath.' :
+      target==='fans' ? 'Your post cuts from '+shotText+'. You credit the operator and leave the ring audio in. It gives people who missed the show a glimpse of the night.' :
+        'You send a private cut: '+shotText+'. The full match link is right underneath. The booker can watch the whole match if they want the context.';
+    const effects={...result.e};
+    if (it.e?.rp) effects.rp=(effects.rp || 0)+it.e.rp;
+    if (!quick && target==='booker') s.mo.cal[it.w].gap = 'reel-pitch';
+    delete s.f.matchHighlights; delete s.matchReel;
+    s.q.splice(s.qi,1,R({...result, speaker:target==='booker'&&!quick?'Booking pitch':'Your wrestling page',
+      head:quick?'The original clip':target==='fans'?'Your reel is live':'The booker has your reel',
+      txt:text+(it.txt ? ' '+it.txt.trim() : ''),e:effects,ctx:it.ctx,w:it.w,mood:'h'}));
+    renderQ();
+  };
+  const paint = (focus='') => {
+    for (const el of targets.children) el.setAttribute('aria-pressed',String(el.dataset.target===target));
+    briefing.textContent=target==='fans' ? (hot?'Hook fans with the room coming alive, then show how it ended.':'The room was quiet. Start with the exchange itself, then show how it ended.') :
+      'Show your timing before the finish. A private pitch builds Rep, not public views.';
+    bank.replaceChildren();
+    for (const [key,shot] of Object.entries(shots)) {
+      const pos=selected.indexOf(key), btn=makeBtn('',()=>{
+        if (!btn.isConnected) return;
+        if (pos>=0) selected.splice(pos,1);
+        else if (selected.length<2) selected.push(key);
+        else return;
+        paint(key);
+      },'reel-shot');
+      btn.dataset.shot=key; btn.setAttribute('aria-pressed',String(pos>=0));
+      btn.setAttribute('aria-disabled',String(pos<0&&selected.length===2));
+      const still=document.createElement('span'); still.className='reel-still';
+      if(shot.img){const img=document.createElement('img');img.alt='';img.src=artworkURL(shot.img);still.append(img);}
+      const stamp=document.createElement('b'); stamp.textContent=pos>=0?'SLOT 0'+(pos+1):shot.len; still.append(stamp);
+      const label=document.createElement('strong'), note=document.createElement('small');
+      label.textContent=shot.title;note.textContent=shot.description;
+      btn.append(still,label,note);bank.append(btn);
+    }
+    timeline.replaceChildren();
+    for (let i=0;i<2;i++) {
+      const key=selected[i], slot=makeBtn((i===0?'01 · Open: ':'02 · End: ')+(key?shots[key].title:'empty'),()=>{
+        if (!key) return;
+        selected.splice(i,1);paint(key);
+      },'reel-slot');
+      slot.disabled=!key;
+      if(key)slot.setAttribute('aria-label','Remove '+shots[key].title+' from slot '+(i+1));
+      timeline.append(slot);
+    }
+    const ready=selected.length===2;
+    if(ready){
+      const p=matchReelCut(source,target,selected);
+      const numbers=previewCareerNumbers(p.kind,Math.min(100,s.ca+(p.e.ca||0)));
+      preview.textContent=target==='fans' ? '+'+Math.min(100-s.ca,p.e.ca)+' Crowd Appeal · +'+numbers.gained+' followers · '+numbers.views+' views'
+        : '+'+p.e.rp+' Rep · No public post';
+      if (it.e?.rp) preview.textContent += ' · '+it.e.rp+' Rep for turning down the request';
+    } else preview.textContent=selected.length?'Pick one more shot for the ending.':'Pick two shots in the order you want them seen.';
+    exportBtn.disabled=!ready;
+    exportBtn.textContent=target==='fans'?'Post this cut':'Send this cut';
+    if(focus)bank.querySelector('[data-shot="'+focus+'"]')?.focus({preventScroll:true});
+  };
+  for (const [value,label] of [['fans','For the fans'],['booker','For a booker']]){
+    const tab=makeBtn(label,()=>{target=value;paint();},'reel-audience');
+    tab.dataset.target=value;targets.append(tab);
+  }
+  const exportBtn=makeBtn('Post this cut',()=>finish(),'reel-export');
+  const quickBtn=makeBtn('Post the original clip',()=>finish(true),'reel-original');
+  actions.append(exportBtn,quickBtn);
+  box.replaceChildren(panel);
+  paint();targets.firstElementChild.focus({preventScroll:true});
+}
+
+
 /* Tape study rewards reading what changes, not reaction speed. */
 const TAPE_READS = [
   { stamp:'01:42', label:'Spot the cutoff', frames:['The crowd rises as the rookie starts to fight back.','The regular catches his eye and steps into his path.','The regular lifts a forearm just before he takes over.'],
@@ -8051,7 +8188,7 @@ function renderTapeStudy(it) {
 }
 
 // Match/promo timers count played time, not time in Pause or another tab.
-const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.promo-cam,.pack-beat,.tape-game';
+const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.promo-cam,.pack-beat,.tape-game,.reel-game';
 const challengeJobs = new Set();
 let challengePausedAt = null, challengePauseTotal = 0;
 function challengeNow() {
@@ -9341,7 +9478,7 @@ function boutLabel(b){
   return format ? format.label + ' · ' + finish : finish;
 }
 
-function availableShowMedia() { return ['photo','clip'].includes(s.f.matchHighlights) && s.ca < 100; }
+function availableShowMedia() { return s.f.matchHighlights === 'clip' && !s.circuit || ['photo','clip'].includes(s.f.matchHighlights) && s.ca < 100; }
 function hasRingsideCamera(it) {
   const {bout,w} = it;
   const b = bout.b;
@@ -11341,10 +11478,12 @@ function finishBout(it, result) {
     const video = b.production === 'camera';
     const gotIt = !result.changedFinish && !result.fumbled && !result.method && (video ? !!b.delivered : b.heat >= 4);
     if (gotIt) {
-      s.f.matchHighlights = video ? 'clip' : 'photo';
+      // A new still photo doesn't discard an unedited match tape.
+      if (video || s.f.matchHighlights !== 'clip') s.f.matchHighlights = video ? 'clip' : 'photo';
+      if (video && !s.circuit) s.matchReel = reelArchive(it,result);
       s.log.push({stage:curStage(),loc:ctx.loc,t:video ? 'Got a usable match clip' : 'Got a strong ringside photo'});
-      text += video ? '\n\nThe operator sends the clip and the full match link. You can post the high point on a free weeknight.'
-        : '\n\nThe photographer sends a clean shot of the crowd behind you. One good photo makes this date worth more than a line on your record. Put it up on a free weeknight.';
+      text += video ? '\n\nThe operator sends the clip and the full match link. You can cut a reel for fans or a booker on a free weeknight.'
+        : '\n\nThe photographer sends a clean shot of the crowd behind you.' + (s.f.matchHighlights === 'clip' ? ' You keep the match footage queued for your reel.' : ' Put the shot up on a free weeknight.');
     } else text += '\n\nThey checked the shot, but there’s nothing worth posting from your part of the match this time.';
   }
   const clipReturn = matchEnding(b,result) === 'pin' && won && result.changedFinish && b.heat >= 4 && !b.tag && canEarnClipDate(it);
@@ -12393,6 +12532,7 @@ function validBout(it) {
     && (b.takenBumps == null || Number.isInteger(b.takenBumps) && b.takenBumps >= 0 && b.takenBumps <= 200)
     && (b.bumpFatigue == null || b.bumpFatigue === true && !b.drill)
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')
+    && (b.reelTake == null || b.mediaBrief && b.production === 'camera' && ['frame-open','frame','trained'].includes(b.reelTake))
     && (b.mediaBrief == null || b.mediaBrief === true && !b.drill && !b.mask && b.format !== 'rumble')
     && (b.entranceRibDance == null || b.entranceRibDance === true && !!b.tag && it.venue === 'widebay' && !!b.johnnyAngle)
     && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
@@ -12464,6 +12604,13 @@ function validState(x){
     || (x.bumpLoad !== undefined && (!Number.isInteger(x.bumpLoad) || x.bumpLoad<0 || x.bumpLoad>80))) return false;
   if (x.careerNumbers != null && (x.circuit || typeof x.careerNumbers !== 'object' || Array.isArray(x.careerNumbers) ||
     !CAREER_NUMBER_LABELS.every(key=>Number.isSafeInteger(x.careerNumbers[key]) && x.careerNumbers[key]>=0 && x.careerNumbers[key]<=CAREER_NUMBER_LIMIT))) return false;
+  if (x.matchReel != null) {
+    const r=x.matchReel;
+    if (x.circuit || x.f?.matchHighlights !== 'clip' || !Object.hasOwn(ARENA_ART,r.arena)
+      || typeof r.opponent !== 'string' || r.opponent.length > 80 || !Object.hasOwn(REEL_SHOT_TITLES,r.shot)
+      || !['win','loss','draw'].includes(r.outcome) || ![r.heat,r.trust].every(Number.isInteger)
+      || r.heat<0 || r.heat>6 || r.trust<0 || r.trust>4) return false;
+  }
   if (x.lastSinglesOpponent != null && (typeof x.lastSinglesOpponent !== 'string' || x.lastSinglesOpponent.length > 80)) return false;
   if (x.recentWeeks != null && (!Array.isArray(x.recentWeeks) || x.recentWeeks.length > 3 ||
     !x.recentWeeks.every(k => k === null || Object.hasOwn(GAPNAME,k)))) return false;
@@ -12584,6 +12731,9 @@ function validState(x){
         && Number.isInteger(i.w) && i.w>=0 && i.w<4 &&
         x.mo.cal[i.w].gap===(i.t==='gym-call'?'gym':'promo') &&
         (i.t!=='gym-call' || i.site==null || Object.hasOwn(INJURIES,i.site)))
+      || (i.t === 'reel-cut' && !x.circuit && !!x.mo && i.ctx?.bg === 'home' && x.f.matchHighlights === 'clip'
+        && typeof i.txt === 'string' && (i.e == null || [-1,-2].includes(i.e.rp))
+        && Number.isInteger(i.w) && i.w>=0 && i.w<4 && x.mo.cal[i.w].gap === 'media')
       || (i.t === 'tape-study' && !x.circuit && !!x.mo && i.ctx?.bg === 'home' && typeof i.txt === 'string'
         && Number.isInteger(i.w) && i.w>=0 && i.w<4 && x.mo.cal[i.w].gap==='tape'
         && i.e?.sk===2 && (i.e.rp==null || [-1,-2].includes(i.e.rp)))
@@ -12829,6 +12979,7 @@ function recapGoal(state) {
     'course':['Decide how to train','Choose how much coaching you can afford or keep using open practice.'],
     'redgum-bell':['Before your short slot','Decide what to tell the people waiting for you at the curtain.'],
     'redgum-poster-reply':['Answer the fans','Decide how to respond to the people who bought tickets expecting a match.'],
+    'reel-cut':['Cut a match reel','Pick two shots for your wrestling page or a private booking pitch.'],
     'self-promo':['Get the word out','Choose whether to buy the clip, do the podcast, or save the money for travel.'],
     'entrance-rib':['That’s not your song','Decide how you and Robby will make your entrance.'],
     'recovery-story':q?.part==='return'?['A first offer back','Choose what you’re ready to do at the local show.']:['Time away from the ring','Decide how much of wrestling you want to stay involved with while you recover.']
@@ -12842,22 +12993,26 @@ function recapGoal(state) {
 }
 const CAREER_NUMBER_LIMIT = 999999999;
 const CAREER_NUMBER_LABELS = ['followers','bestVideo','shirts'];
+const CAREER_MEDIA = Object.freeze({
+  promo:[9,65], 'media-video':[24,260], 'media-photo':[14,0], 'celebrity-video':[19,380],
+  'media-reel-rough':[19,185], 'media-reel-cut':[27,245], 'media-reel-roar':[32,280]
+});
+function previewCareerNumbers(kind, appeal) {
+  const [follow, baseViews]=CAREER_MEDIA[kind] || [0,0];
+  const count=s.careerNumbers?.followers || 0;
+  return {gained:Math.min(CAREER_NUMBER_LIMIT-count,follow+Math.floor(Math.min(appeal,50)/10)),
+    views:baseViews ? baseViews+Math.floor(Math.min(300,count)/2) : 0};
+}
 function applyCareerNumbers(it) {
-  const award = {
-    promo:[9,65], 'media-video':[24,260], 'media-photo':[14,0],
-    'celebrity-video':[19,380], 'first-shirts':[0,0,3]
-  }[it.kind === 'media' ? (/^You post the exchange/.test(it.txt) ? 'media-video' : 'media-photo') : it.kind];
-  if (!award) return '';
-  const [follow, baseViews, shirts] = award;
+  const kind=it.kind==='media' ? (/^You post the exchange/.test(it.txt) ? 'media-video' : 'media-photo') : it.kind;
+  if (kind!=='first-shirts' && !Object.hasOwn(CAREER_MEDIA,kind)) return '';
   const totals = s.careerNumbers ||= { followers:0, bestVideo:0, shirts:0 };
-  if (shirts) {
-    // The two authored versions pay for the same batch, not separate sales.
+  if (kind==='first-shirts') {
     if (totals.shirts) return '';
-    totals.shirts = shirts;
+    totals.shirts=3;
     return '\n\nMerch table: three shirts at $10 each. That’s $30 back from the $60 print run.';
   }
-  const audience = Math.min(300, totals.followers), views = baseViews ? baseViews + Math.floor(audience/2) : 0;
-  const gained = Math.min(CAREER_NUMBER_LIMIT-totals.followers, follow + Math.floor(Math.min(s.ca, 50)/10));
+  const {gained,views}=previewCareerNumbers(kind,s.ca);
   totals.followers += gained;
   totals.bestVideo = Math.max(totals.bestVideo,views);
   return '\n\nWrestling page: +' + gained + ' followers (' + totals.followers + ' total)' +

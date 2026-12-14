@@ -16,7 +16,6 @@ Rope Break is now a low, first-person crawl: the player can click or tap the pan
 
 ## Good candidates for later
 
-- **Cut a match reel:** Choose an opening, a crowd reaction and a finish from footage the player actually owns. Trade longer context for a better opening hook. Reward reach or a useful clip for a booker, not guaranteed viral views.
 - **Merch table rush:** Predict a small show’s demand and decide how much of the existing stock to display, hold back or discount. No frantic checkout timer. Only offer it after the player prints stock; cash and unsold shirts carry forward.
 
 Avoid another generic reaction bar for rehearsals or a button sequence for every wrestling move. The different challenges should exercise different decisions.
@@ -33,3 +32,7 @@ In a featured singles match, choosing to give or take a near fall switches to a 
 ### Hot tag: read the corner
 
 When you call a hot tag during a tag match comeback, get a close-up of the hands and check who is legal, whether the ref is looking and how much Stamina and Teamwork you have. A straight reach works best when the ref already sees the corner. You can call the ref over without spending Stamina, but won’t build the Crowd. For a bigger reaction, use the fake reach and dive when you have enough Teamwork and Stamina. The buttons show exact stat changes and why any approach is unavailable. After choosing your approach, slap hands to make the tag; you can change your mind, or return to the match choices, without spending anything before the slap. No timer, and the planned winner is unchanged.
+
+### Cut a match reel
+
+Talk to the camera operator before a filmed match and hit the lit corner to earn footage. From a free weeknight, **Cut a match reel** turns that bout’s captured exchange, crowd reaction and result into three illustrated shots. Choose two in order. For fans, open with the live crowd if it was hot, or the exchange if it was quiet, then show the finish. For a booker, use the clean exchange to establish your timing, then show how the match ended, even if you took the fall. Public cuts earn Crowd Appeal, followers and video views. A private pitch earns Rep, not public stats or an opening crowd bonus. There’s no timer. Choose either cut once, or post the original for the previous reward. Previewing doesn’t spend the clip, and resuming an interrupted edit returns to the editor without paying anything twice.

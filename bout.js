@@ -1641,6 +1641,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       .replace('while he argues with the group at the apron', 'while he gives the group at the apron something to watch')
       .replace('the way you called it backstage', 'the way you called it at the apron');
   }
+  if (b.mediaBrief && b.production==='camera' && b.delivered &&
+      (move==='frame' && motion==='strike' || move==='frame-open' && motion==='strike' || move==='trained' && b.format==='sprint')) {
+    b.reelTake = move;
+  }
   b.echoMove = move === 'slam' && motion !== 'slam' ? 'missed-slam' : move;
   // Crowd streak: back-to-back exchanges that raise the crowd. It never changes the result, only the match rating.
   const streakBefore = b.streak || 0;
