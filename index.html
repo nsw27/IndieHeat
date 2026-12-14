@@ -7279,7 +7279,7 @@ function renderQ(){
   if (it.t === 'monthEnd') { s.q.splice(s.qi, 1, ...genMonthEnd()); it = s.q[s.qi]; }
   showBoutLayout(it.t === 'bout');
   maybeLesson();
-  $('choices').classList.remove('course-pay');
+  $('choices').classList.remove('course-pay'); document.querySelector('.course-board')?.remove();
   $('dbox').removeAttribute('data-week-note');
   const phone = it.t === 'collect' || (it.t === 'res' && it.speaker === 'Your phone');
   const work = it.t === 'ot' || (it.t === 'res' && ['wage', 'ot'].includes(it.kind));
@@ -14331,8 +14331,8 @@ function courseCopy(it, patch){ return Object.assign({}, it, patch); }
 function coursePrompt(it){
   const price = it.block === 2
     ? `The next block is $${BLOCK_FEE}, paid before anyone gets paired. Same hours: three hours a session, five days most weeks and a sixth when the yard is open. Petrol and every shift you miss sit on top of that.`
-    : `Crimson Star writes the prices down and underlines them. Full course $${COURSE_FEE}, before the first coached night. One block $${BLOCK_FEE}. Four blocks would be $${BLOCK_FEE * 4}, so the full course is cheaper if you can pay it all at once. Sessions are three hours, five days most weeks and a sixth when the yard is open. The drive, the recovery and every shift you miss sit on top of that. A one-on-one trial is $${TRIAL_FEE}, paid first, and it doesn’t hold a place.`;
-  const bits = [`You’ve got $${s.mon}.`];
+    : `Crimson Star writes the prices down and underlines them. Sessions are three hours, five days most weeks and a sixth when the yard is open. The drive, the recovery and every shift you miss sit on top of that.`;
+  const bits = [];
   if (it.shifts) bits.push(`Extra shift weeks so far: ${it.shifts} of 4.`);
   if (it.side) bits.push('Weekend job done.');
   if (it.didMonth) bits.push('The month covering the late client accounts is done.');
@@ -14340,6 +14340,37 @@ function coursePrompt(it){
   if (s.tuition) bits.push(`Old training balance: $${s.tuition}. That still comes off at the end of the month. It doesn’t buy this block.`);
   bits.push('He doesn’t run an account.');
   return price + ' ' + bits.join(' ');
+}
+// The prices on Crimson Star's whiteboard, and how far your cash is from a block.
+function coursePriceBoard(it){
+  const board = document.createElement('div');
+  board.className = 'course-board';
+  board.setAttribute('role', 'group');
+  board.setAttribute('aria-label', 'Training prices');
+  const rows = it.block === 2 ? [['Next block', BLOCK_FEE]] : [['Full course', COURSE_FEE], ['One block', BLOCK_FEE], ...(s.f.triedOneOnOne ? [] : [['One-on-one trial', TRIAL_FEE]])];
+  for (const [name, fee] of rows) {
+    const cell = document.createElement('span');
+    cell.className = 'course-price';
+    cell.dataset.afford = s.mon >= fee ? 'yes' : 'no';
+    cell.innerHTML = '<small></small><b></b>';
+    cell.querySelector('small').textContent = name;
+    cell.querySelector('b').textContent = '$' + fee;
+    if (fee === COURSE_FEE) { const note = document.createElement('em'); note.textContent = 'Saves $' + (BLOCK_FEE * 4 - COURSE_FEE) + ' on four blocks'; cell.append(note); }
+    board.append(cell);
+  }
+  const wallet = document.createElement('span');
+  wallet.className = 'course-wallet';
+  const pct = Math.min(100, Math.round(s.mon / BLOCK_FEE * 100));
+  wallet.innerHTML = '<small></small><b></b><i aria-hidden="true"><i></i></i><em></em>';
+  wallet.querySelector('small').textContent = 'You have';
+  wallet.querySelector('b').textContent = '$' + s.mon;
+  wallet.querySelector('i i').style.width = pct + '%';
+  const extra = [];
+  if (it.shifts) extra.push('Extra weeks ' + it.shifts + '/4');
+  if (s.tuition) extra.push('Old balance $' + s.tuition + ' due at month end');
+  wallet.querySelector('em').textContent = (s.mon >= BLOCK_FEE ? 'Enough for a block' : '$' + (BLOCK_FEE - s.mon) + ' short of a block') + (extra.length ? ' · ' + extra.join(' · ') : '') + ' · No account';
+  board.append(wallet);
+  return board;
 }
 function finishCourse(it, label, result, flag){
   if (flag) flag();
@@ -14486,6 +14517,8 @@ function renderCourse(it){
   lab.className = 'prompt-label';
   lab.textContent = it.block === 2 ? 'The second block' : 'Paying for training';
   box.append(lab);
+  dl.parentNode.querySelector('.course-board')?.remove();
+  dl.after(coursePriceBoard(it));
   for (const option of courseButtons(it)) {
     const btn = document.createElement('button');
     btn.type = 'button';
