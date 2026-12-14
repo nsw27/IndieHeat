@@ -7671,25 +7671,111 @@ function renderOT(it){
   const dl = $('dialogue'); dl.className = 'dialogue';
   const box = $('choices'); box.innerHTML = '';
   const grid = document.createElement('div'); grid.className = 'acts'; grid.id = 'otActs';
-  [['stay', 'Take overtime', 'On top of regular pay. Give up next week’s free evenings.', choiceStatLabels({mon:OVERTIME_CASH,bod:-2})], ['home', 'Clock off and go home', 'Keep your free evenings next week.', ['No overtime pay']]].forEach(([k, t, d, impacts]) => {
+  const options=[
+    ['stay','Take overtime','On top of regular pay. Give up next week’s free evenings.',choiceStatLabels({mon:OVERTIME_CASH,bod:-2})],
+    ...(!s.circuit ? [['desk','Play the quote desk','Same overtime. Match three client briefs for up to $10 extra.',choiceStatLabels({mon:OVERTIME_CASH,bod:-2})]] : []),
+    ['home','Clock off and go home','Keep your free evenings next week.',['No overtime pay']]
+  ];
+  grid.toggleAttribute('data-quote-offer',!s.circuit);
+  options.forEach(([k, t, d, impacts]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'act'; b.dataset.k = k;
     b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = t; b.querySelector('span').textContent = d;
     appendChoiceImpacts(b, impacts);
-    b.onclick = () => doOT(it, k); grid.appendChild(b); });
+    b.onclick = () => k==='desk' ? runQuoteDesk(it) : doOT(it,k); grid.appendChild(b); });
   box.append(grid);
   typeText(dl, pick('otAsk', T.otAsk) + (s.circuit ? '' :
     ' You can see the number on the fuel receipt in your head. You can also see next week’s ring session disappearing from the calendar.'));
 }
-function doOT(it, k){
+function doOT(it, k, bonus = 0){
   if (busy || s.q?.[s.qi] !== it) return;
   busy = true; stopTyping();
   if (k === 'stay') {
     s.mo.cal[it.w + 1].gap = 'ot';
-    const amt = OVERTIME_CASH;
-    s.q.splice(s.qi, 1, R({ kind:'ot', speaker:'Overtime', head:'Extra on top of your weekly pay', txt:pick('otT', T.otTxt) + (s.circuit ? '' : ' The cleaner leaves before you do. You move next week’s evening ring session to make room for the client follow-up.') + ' The extra $' + amt + ' goes into your wallet. Your next regular week still pays $'+WEEKLY_WORK_CASH+'.', e:{ mon:amt, bod:-2 }, amt, mood:'tired', w:it.w, ctx:it.ctx }));
+    const amt = OVERTIME_CASH + bonus;
+    s.q.splice(s.qi, 1, R({ kind:'ot', speaker:'Overtime', head:'Extra on top of your weekly pay', txt:pick('otT', T.otTxt) + (s.circuit ? '' : ' The cleaner leaves before you do. You move next week’s evening ring session to make room for the client follow-up.') + (bonus ? ' The clean quotes earn a $'+bonus+' bonus.' : '') + ' The extra $' + amt + ' goes into your wallet. Your next regular week still pays $'+WEEKLY_WORK_CASH+'.', e:{ mon:amt, bod:-2 }, amt, mood:'tired', w:it.w, ctx:it.ctx }));
   } else s.q.splice(s.qi, 1, L('you', pick('home', T.home), 'tired', { w:it.w,
     ctx:s.circuit ? it.ctx : weekCtx(it.w,'Home','home') }));
   busy = false; renderQ();
+}
+
+/* A quote has two requirements. Distinct shapes and labels both carry the
+   information; neither colour, reading speed nor a countdown affects pay. */
+const QUOTE_REQUIREMENTS={
+  low:['Lean budget','M5 15h22M5 21h16M5 27h9M8 8h18v25H8z'],
+  full:['Full package','M4 12l14-7 14 7-14 7z M4 12v14l14 7 14-7V12M18 19v14'],
+  rush:['Rush delivery','M19 3L7 20h10l-1 13 13-18H19z'],
+  flex:['Flexible date','M5 8h26v24H5z M5 15h26M11 4v8M25 4v8M12 23l4 4 8-8']
+};
+const QUOTE_FILES=[['low','rush'],['low','flex'],['full','rush'],['full','flex']];
+function quoteMarks(file) {
+  return file.map(key=>{
+    const [label,shape]=QUOTE_REQUIREMENTS[key];
+    return '<span class="quote-mark" data-mark="'+key+'"><svg aria-hidden="true" viewBox="0 0 36 36"><path d="'+shape+'"/></svg>'+label+'</span>';
+  }).join('');
+}
+function runQuoteDesk(it) {
+  const box=$('choices');
+  if (busy || s.circuit || s.q?.[s.qi]!==it || !box.querySelector('#otActs')) return;
+  stopTyping();
+  const panel=document.createElement('section');
+  panel.className='quote-desk';panel.setAttribute('aria-label','Client quote desk');
+  box.replaceChildren(panel);
+  let round=0, correct=0, resolved=false;
+  const start=(s.mo.n+it.w)%QUOTE_FILES.length;
+  function active(){return panel.isConnected && s.q?.[s.qi]===it && !$('careerNotebook').open && !document.hidden;}
+  function renderDesk(focus = false){
+    const target=(start+round)%QUOTE_FILES.length;
+    const wrong=3-target;
+    const order=Array.from({length:4},(_,i)=>(i+start+2*round+2)%4).filter(i=>i!==wrong);
+    panel.innerHTML='<header><b>Client quote desk</b><span>Brief '+(round+1)+' / 3</span></header>'
+      +'<div class="quote-request"><strong>Client brief</strong><div>'+quoteMarks(QUOTE_FILES[target])+'</div></div>'
+      +'<div class="quote-files" role="group" aria-label="Match both details"></div>'
+      +'<div class="quote-feedback" role="status">Match both details.</div>'
+      +'<footer></footer>';
+    const files=panel.querySelector('.quote-files'), foot=panel.querySelector('footer');
+    const back=contButton('Back to overtime choices',()=>{
+      if(!active())return;
+      renderOT(it);
+      $('otActs').querySelector('[data-k="desk"]').focus({preventScroll:true});
+    });
+    foot.append(back);
+    for(const [n,file] of order.entries()){
+      const button=document.createElement('button');button.type='button';button.className='choice-btn';
+      button.dataset.quoteFile=String(file);
+      button.setAttribute('aria-keyshortcuts',String(n+1));
+      button.innerHTML='<kbd aria-hidden="true">'+(n+1)+'</kbd>'+quoteMarks(QUOTE_FILES[file]);
+      button.onclick=()=>{
+        if(!active() || resolved)return;
+        resolved=true;
+        const hit=file===target;
+        if(hit)correct++;
+        for(const option of files.querySelectorAll('button')){
+          option.disabled=true;
+          if(Number(option.dataset.quoteFile)===target)option.dataset.match='yes';
+        }
+        if(!hit)button.dataset.match='no';
+        playCues([hit?'lock':'blockedMove']);
+        const bonus=correct===3 ? 10 : correct===2 ? 5 : 0;
+        panel.querySelector('.quote-feedback').textContent=(hit?'✓ Quote accepted':'× Returned · matching quote marked')+
+          (round===2?'  ·  '+correct+'/3 accepted  ·  '+(bonus?'+$'+bonus+' bonus':'Standard overtime pay'):'');
+        const next=contButton(round===2?'Collect $'+(OVERTIME_CASH+bonus):'Next brief',()=>{
+          if(!active())return;
+          if(round===2){doOT(it,'stay',bonus);return;}
+          round++;resolved=false;renderDesk(true);
+        });
+        foot.prepend(next);next.focus({preventScroll:true});
+      };
+      files.append(button);
+    }
+    if(focus)files.querySelector('button').focus({preventScroll:true});
+  }
+  panel.addEventListener('keydown',e=>{
+    if(e.repeat && (e.key==='Enter' || e.key===' ')){e.preventDefault();return;}
+    if(e.altKey||e.ctrlKey||e.metaKey||!['1','2','3'].includes(e.key))return;
+    e.preventDefault();e.stopPropagation();
+    if(!e.repeat)panel.querySelectorAll('[data-quote-file]')[Number(e.key)-1]?.click();
+  });
+  renderDesk(true);
 }
 
 /* A booked show: make the call, work the match, then chase the envelope. */
@@ -8685,7 +8771,7 @@ function renderTapeStudy(it) {
 }
 
 // Match/promo timers count played time, not time in Pause or another tab.
-const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.promo-cam,.pack-beat,.tape-game,.reel-game,.merch-game,.canteen-game,.lift-game,.chain-game';
+const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.promo-cam,.pack-beat,.tape-game,.reel-game,.merch-game,.canteen-game,.lift-game,.chain-game,.quote-desk';
 const challengeJobs = new Set();
 let challengePausedAt = null, challengePauseTotal = 0;
 function challengeNow() {

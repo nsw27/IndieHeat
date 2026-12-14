@@ -59,3 +59,9 @@ Visual benchmark: the prison-lock trial in Vampire Castle. Show the pattern as a
 ### Run out of breath
 
 In ordinary singles, a botched lift, chain, clap or other failed exchange at zero Stamina gives control back to the opponent. The phase strip crosses out the optional beats you lost. The opponent takes you into a short version of the agreed finish; the booked winner still wins and you cannot sneak in the extra spot. A missed input adds no injury roll of its own. Skip or a clean exchange does not trigger the takeover just because you spent your last breath.
+
+### Office overtime: the quote desk
+
+In Story Mode, **Play the quote desk** is an alternative to taking the ordinary overtime payout. Match both symbols on each of three client briefs to one of three quotes. The wrong quotes each share one detail with the brief; on a miss, the matching quote gets an outline. Click, tap, or use 1–3. No timer. Two correct quotes earn a $5 bonus and three earn $10, on top of the same $50 overtime, −2 Body and the loss of next week’s free evenings. Nothing is applied until you collect the result. Going back or resuming a save from mid-round returns you to the overtime choice without collecting anything.
+
+For travel, reserve a future minigame for long, consequential trips. A route-and-stops puzzle could let you balance fuel, a stretch break and call time without simulating every kilometre or changing the cost of an ordinary local drive.
