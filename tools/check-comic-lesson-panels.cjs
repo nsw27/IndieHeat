@@ -23,3 +23,26 @@ test('Framehouse teaches the camera angle before doors, not while a match is und
   assert.match(html,/framehouseCameraCorner:.*empty lit corner/);
   assert.match(html,/venue:'av', win:false, opp:'Redgum Regular'/);
 });
+
+test('the garage promo illustrates the live deadline, not the missed-trial branch',()=>{
+  const asset='assets/story-moments/garage-solo-promo.webp';
+  assert.match(html,/garageSoloPromo: \{src:'assets\/story-moments\/garage-solo-promo\.webp'/);
+  assert.match(html,/bg:s\.f\.missedKestrelShift\?'home':'garageSoloPromo'/);
+  assert.equal(file(asset).toString('ascii',8,12),'WEBP');
+});
+test('a Carnival Cup splash follows only the recorded award, once per career',()=>{
+  const vm=require('node:vm');
+  const honours=html.slice(html.indexOf('const CAREER_HONORS = '),html.indexOf('function endingIsCareerTitleWin('));
+  const beat=html.slice(html.indexOf('function carnivalAwardBeat('),html.indexOf('function finishBout('));
+  const box={s:{f:{},log:[]},curStage:()=>6,L:(who,txt,mood,extra)=>({who,txt,mood,...extra})};
+  vm.runInNewContext(honours+'\n'+beat,box);
+  const ctx={loc:'Showgrounds'}, it={b:{awardCard:'cup'},ctx};
+  assert.equal(box.carnivalAwardBeat(box.recordCareerHonor(it,{won:false}),ctx),null);
+  assert.equal(box.carnivalAwardBeat(box.recordCareerHonor(it,{won:true,changedFinish:true}),ctx),null);
+  assert.equal(box.carnivalAwardBeat(box.recordCareerHonor(it,{won:true,fumbled:true}),ctx),null);
+  const art=box.carnivalAwardBeat(box.recordCareerHonor(it,{won:true}),ctx);
+  assert.equal(art.ctx.bg,'carnivalCupMoment');
+  assert.equal(box.carnivalAwardBeat(box.recordCareerHonor(it,{won:true}),ctx),null);
+  assert.equal(file('assets/story-moments/carnival-cup-moment.webp').toString('ascii',8,12),'WEBP');
+  assert.match(html,/return \[recap,\.\.\.\(cupSplash/);
+});

@@ -3109,9 +3109,9 @@ const story = [
       ctx:s=>s.f.missedKestrelShift ? {loc:'Home',place:'After the missed trial · Your phone',bg:'home'} : null, txt:s=>s.f.missedKestrelShift
       ? "I haven’t got another advertised spot. I can give you a short trial before the main card if a regular vouches for you. Or help us set up and bring your gear. If my reserve drops out, I’ll have someone I’ve actually met."
       : "You’re on second. Veteran across from you. Cut a promo for the page by Wednesday." },
-    { who:'narr', ctx:{loc:'Home',place:'Garage · Before Wednesday’s deadline',bg:'home'}, txt:s=>s.f.missedKestrelShift
+    { who:'narr', ctx:s=>({loc:'Home',place:'Garage · Before Wednesday’s deadline',bg:s.f.missedKestrelShift?'home':'garageSoloPromo'}), txt:s=>s.f.missedKestrelShift
       ? "You find the old booking message beside a photo of the new card. You don’t recognise the person they put in your place. Crimson says you’ve missed enough ring time that he wants to see your timing before he puts his name to yours. A short session with a regular is $30, plus the $8 bus fare. He’ll tell you what needs work. It isn’t a booking fee."
-      : "You set your phone up in the garage. No lights worth a damn. It takes four takes before it doesn’t sound like you’re reading." },
+      : "A stack of books gets the phone to eye level. Four takes before you look at the lens instead of the notes." },
     { who:'you', mood:'d', ctx:{loc:'Home',place:'Garage · Before Wednesday’s deadline',bg:'home'}, txt:s=>s.f.missedKestrelShift
       ? "I’m not asking him to move the card for me. I’m asking what it takes to get another crack."
       : "He’s tough. I can make a match of it if I wrestle smart. I don’t need to promise a win to get people interested." },
@@ -4809,6 +4809,8 @@ function setBg(key){
   revealPlace();
 }
 const MOMENTS = {
+  garageSoloPromo: {src:'assets/story-moments/garage-solo-promo.webp',room:'home',alt:'Alone in the garage, Bushido speaks to a phone propped up on a stack of books.',panel:'#262121',edge:'#e8a46d',ink:'#fff0c9',pos:'center',impact:'Make the first line count'},
+  carnivalCupMoment: {src:'assets/story-moments/carnival-cup-moment.webp',room:'carnivalShow',alt:'Bushido raises the Carnival Cup above the ropes. The crowd cheers under the showground lights.',panel:'#38231d',edge:'#ffd16d',ink:'#fff1cb',pos:'center',impact:'Carnival Cup won'},
   walFirstLesson: {src:'assets/story-moments/wal-first-lesson.webp',room:'trainingYard',alt:'Crimson Star teaches from the ground beside the backyard ring. Andrew sits with a notebook, his gear bag still closed.',panel:'#32241b',edge:'#eda55d',ink:'#fff0c9',pos:'center',impact:'Watch first'},
   firstMatchPlan: {src:'assets/story-moments/first-match-plan.webp',room:'trainingYard',alt:'Andrew and his practice partner point to the last drawing of a three-beat match plan, agreeing on the finish before getting in the ring.',panel:'#27262a',edge:'#e8a557',ink:'#fff0c9',pos:'center',impact:'Agree on the finish'},
   framehouseCameraCorner: {src:'assets/story-moments/framehouse-camera-corner.webp',room:'framehouse',alt:'Before doors at Framehouse, a camera tests its clear view of the empty lit corner. A teal pillar blocks its view of the other side.',panel:'#23252b',edge:'#e5aa67',ink:'#fff0c9',pos:'center',impact:'Work the lit corner'},
@@ -5145,7 +5147,7 @@ function sceneLook() {
   if (it && (it.kind === 'wage' || it.kind === 'ot' || it.t === 'ot')) return 'work';
   if (curBg === 'dayJob') return 'work';
   if (it && it.t === 'bout') return it.b.drill ? 'training' : 'wrestler';
-  if (curBg==='framehouseCameraCorner') return 'wrestler';
+  if (['framehouseCameraCorner','garageSoloPromo','carnivalCupMoment'].includes(curBg)) return 'wrestler';
   if (curBg==='firstMatchPlan') return 'training';
   if (curBg === 'walFirstLesson' || curBg === 'partySetup' || it?.t==='tnt-intro' || it?.kind==='wal-intro' ||
       curBg==='trainingYard' && story[s.scene]?.steps[0]?.paidIntro && s.step<=5) return 'casual';
@@ -13290,6 +13292,10 @@ function endingIsCareerTitleWin(b,result,venue) {
   return !result.method && !result.fumbled && !result.changedFinish &&
     (b.storySpot==='johnny' && !b.contenderBilled || b.politics==='title' && s.f.belt===venue);
 }
+function carnivalAwardBeat(award,ctx) {
+  if (award!==CAREER_HONORS.cup) return null;
+  return L('narr',award.story,'h',{ctx:{...ctx,loc:award.name,place:'Showgrounds · After the bell',bg:'carnivalCupMoment'},look:'wrestler'});
+}
 function finishBout(it, result) {
   const { b, ctx, w } = it, { won, draw } = result;
   if (!b.drill && !b.tag && !b.mask) s.lastSinglesOpponent = it.opp;
@@ -13404,7 +13410,8 @@ function finishBout(it, result) {
       : '\n\nRobby takes the belt and walks out alone. You can still hear people chanting for the rematch.';
   }
   const award = !s.circuit && recordCareerHonor(it,result);
-  if (award) text += '\n\n'+award.story;
+  const cupSplash=carnivalAwardBeat(award,ctx);
+  if (award && !cupSplash) text += '\n\n'+award.story;
   const feedback = b.mask || b.storySpot === 'veteran' ? null : houseFeedback(it, result);
   if (feedback) text += '\n\n' + feedback.text;
   let savedReel = false;
@@ -13560,7 +13567,7 @@ function finishBout(it, result) {
       && !b.storySpot && !b.johnnyAngle && b.format!=='rumble' && !result.method && Object.hasOwn(SHOW_CARDS,it.venue)) {
     beats.unshift(merchVisit(it.venue,b.heat,w));
   }
-  return [recap,...lesson,...beats.map(beat => ({ ...beat, w, look:'wrestler' }))];
+  return [recap,...(cupSplash?[{...cupSplash,w}]:[]),...lesson,...beats.map(beat => ({ ...beat, w, look:'wrestler' }))];
 }
 
 function renderClipRematch(it) {

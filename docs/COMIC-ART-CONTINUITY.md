@@ -11,3 +11,8 @@ New art should match the scene's timing, location and named cast. Check the actu
 ## Framehouse camera test
 
 Use `assets/arenas/framehouse-room-layer.webp` as the room reference: teal uprights and exposed beams, cream rear wall with high windows, burgundy curtains, timber bleachers and floor. The panel shows the empty ring before doors, testing the angle and lighting. The nearer corner is visible on the camera, while the pillar blocks the far side. Keep the comic art large without covering illustrated details with caption text.
+
+## Additional panels
+
+- **Garage promo:** Match the shelf, fan and ladder from `assets/moments/promo-shoot-garage.webp`; it's the same garage on another night. Andrew records himself this time. Keep this splash out of the missed-trial route, which is a booking follow-up rather than promo filming.
+- **Carnival Cup:** Reference `assets/arenas/carnival-room-layer.webp` for the outdoor showground and grandstand. Match Bushido's approved gear and ink. Show the celebration after the match recap, only when that career has actually earned the cup. No change to how the result or award is decided.
