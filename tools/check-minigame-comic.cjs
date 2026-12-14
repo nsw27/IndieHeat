@@ -10,7 +10,7 @@ const {pathToFileURL}=require('node:url');
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
    await page.evaluate(async()=>{
-     const art=await Promise.all(['pack-down-driveway.webp','ringside-clap.webp'].map(async key=>{
+     const art=await Promise.all(['pack-down-driveway.webp','ringside-clap.webp','rope-break.webp'].map(async key=>{
        const img=new Image();img.src=artworkURL('assets/minigames/'+key);await img.decode();return img.naturalWidth;
      }));
      if(art.some(w=>w<800)) throw Error('Artwork did not load at expected quality');
@@ -40,6 +40,7 @@ const {pathToFileURL}=require('node:url');
      runRopeBreak($('choices'),n=>window.timingResult=n,{taps:3,time:1800});
    });
    assert.match(await page.locator('.rope-clock span').textContent(),/first press/);
+   assert.match(await page.locator(".rope-beat").getAttribute("style"), /rope-break/);
    for(let i=0;i<3;i++) await page.locator('.rope-go').click();
    await page.waitForFunction(()=>window.timingResult===true);
    await page.evaluate(()=>{

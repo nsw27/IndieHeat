@@ -6875,6 +6875,7 @@ function renderQ(){
   else if (it.t === 'comeback-practice') renderComebackPractice(it);
   else if (it.t === 'promo-cut') renderPromoCut(it);
   else if (it.t === 'gym-call') renderGymCall(it);
+  else if (it.t === 'tape-study') renderTapeStudy(it);
   else if (it.t === 'self-promo') renderSelfPromo(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
@@ -7165,7 +7166,7 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
   if (k === 'tape') {
     const scout = canPlanTape(nextOffer) && !carried.scout;
     return {d:scout ? 'Spot the next opponent’s opening if it’s an ordinary singles match.' : 'Study the calls and cutoffs for a future show.',
-      hits:[...choiceStatLabels(a.e).filter(label=>!label.endsWith(' unchanged')), ...(scout ? ['Scouting prep'] : [])]};
+      hits:[...choiceStatLabels(a.e).filter(label=>!label.endsWith(' unchanged')), ...(s.sk <= 27 ? ['Clean tape read: +1 Skill'] : []), ...(scout ? ['Scouting prep'] : [])]};
   }
   if (k === 'promo') {
     const low=capped(1,'ca'), high=capped(6,'ca');
@@ -7544,9 +7545,9 @@ function genGap(k, w){
       {t:'corner-night',ctx,w}
     ];
   }
-  if (k==='tape') return [R({kind:'tape',speaker:'Tape study',head:'Watch what he does before the move',
-    txt:'You replay the bit before the regular takes over. A step to the ropes. A look to the front row. A forearm his partner can see coming. You jot down what to watch for. Next time you see him look to the front row, you’ll know he’s about to change the pace. You can learn to spot it on tape; getting the timing right still takes practice.',
-    e:storyRoutineChoice('tape',w).e,w,ctx:weekCtx(w,'Match Tape','home'),mood:'n'})];
+  if (k==='tape') return [{t:'tape-study', w, ctx:weekCtx(w,'Match Tape','home'),
+    txt:'At the kitchen table, you rewind two exchanges. Can you read the cue before the move starts?',
+    e:storyRoutineChoice('tape',w).e}];
   if (k === 'lawn') {
     return [R({ kind:'lawn', speaker:'Redgum', head:'No pay', txt:'Tara points at the grass before she points at the ring. There is no envelope. You already paid to train. The mower bucks, your shoulder goes, and the session only starts when she says the lawn is done.', e:{bod:-2, rp:1}, mood:'tired', plate:'mow', w, ctx:weekCtx(w, 'Redgum', 'mow') }),
       L('wife', 'I read to the kids. The little one says my dragon sounds too polite. Apparently that’s why she likes yours. You’re up tomorrow. And next time the shed asks you to come early, can we find out if it’s for training or another go on the mower?', 'h', { w, ctx:weekCtx(w, 'Home', 'home') })];
@@ -7966,8 +7967,91 @@ function renderComebackPractice(it) {
   typeText(dl,'You paid to be here. The thing you came in to practise still hasn’t come up. How do you spend the time you have left?');
 }
 
+/* Tape study rewards reading what changes, not reaction speed. */
+const TAPE_READS = [
+  { stamp:'01:42', label:'Spot the cutoff', frames:['The crowd rises as the rookie starts to fight back.','The regular catches his eye and steps into his path.','The regular lifts a forearm just before he takes over.'],
+    ask:'What tells you the regular is about to stop the comeback?',
+    answers:[['He steps in with his forearm ready.',true],['The front row gets to its feet.',false],['The rookie starts to rally.',false]],
+    lesson:'Watch the regular step across the rookie’s path. The crowd tells you the comeback is working, not when the regular will stop it.' },
+  { stamp:'03:16', label:'Spot the handoff', frames:['The regular has kept the rookie down for a long stretch.','The regular leans in and says “Ready?” so only his partner can hear.','He leaves space for the rookie to get back to his feet.'],
+    ask:'What confirms the regular is giving the rookie room to fight back?',
+    answers:[['He says “Ready?” and gives him space.',true],['He’s kept him down for a long time.',false],['The rookie is still on the mat.',false]],
+    lesson:'It’s the quiet word and the space he leaves. Time spent on the mat isn’t a cue by itself.' }
+];
+function renderTapeStudy(it) {
+  hideRight(); setLeft('n'); setAccent('#e2b47d');
+  $('speaker').textContent='Tape Study'; $('speaker').className='speaker'; $('beat').textContent='The weeknight';
+  const dialogue=$('dialogue'), box=$('choices');
+  dialogue.className='dialogue';
+  stopTyping();
+  dialogue.textContent=it.txt;
+  box.replaceChildren();
+  const tape=document.createElement('section'); tape.className='tape-game'; tape.setAttribute('aria-label','Read the match tape');
+  tape.innerHTML='<div class="tape-header"><strong>Read the tape</strong><span></span></div>'
+    + '<div class="tape-film"></div><div class="tape-round"></div>';
+  tape.querySelector('.tape-header').style.setProperty('--tape-art','url("'+artworkURL('assets/moments/training-tape-review.webp')+'")');
+  box.append(tape);
+  let round=0, score=0, settled=false;
+  const base=Math.min(30-s.sk, it.e.sk), bonus=base<30-s.sk;
+  const finish = (played) => {
+    if (settled || !tape.isConnected || s.q?.[s.qi]!==it) return;
+    settled=true;
+    const earned=played && score===TAPE_READS.length && bonus;
+    const txt=it.txt+' '+(earned ? 'You read both cues without a prompt. You keep both notes for the next time you’re in there.' :
+      played ? 'You rewind the exchanges and keep the notes. Spotting a cue on tape and getting the timing right in the ring are two different things.' :
+        'You watch both exchanges through and write down the quiet calls, without stopping to quiz yourself.');
+    s.q.splice(s.qi,1,R({kind:'tape',speaker:'Tape Study',head:earned ? 'You caught both cues' : 'Two notes for next time',
+      txt,e:{...it.e, sk:it.e.sk+(earned ? 1 : 0)},w:it.w,ctx:it.ctx,mood:'n'}));
+    renderQ();
+  };
+  const roundBox=tape.querySelector('.tape-round');
+  const renderFrame = () => {
+    const read=TAPE_READS[round], strip=tape.querySelector('.tape-film');
+    tape.querySelector('.tape-header span').textContent='CLIP '+(round+1)+' / '+TAPE_READS.length+' · '+read.stamp;
+    strip.replaceChildren();
+    read.frames.forEach((frame,i)=>{
+      const cell=document.createElement('div'); const n=document.createElement('b');
+      n.textContent='FRAME 0'+(i+1); cell.append(n,document.createTextNode(frame));strip.append(cell);
+    });
+    roundBox.replaceChildren();
+    const q=document.createElement('p'); q.className='tape-question'; q.textContent=read.ask; roundBox.append(q);
+    const list=document.createElement('div'); list.className='tape-answers'; roundBox.append(list);
+    const pivot=(it.w+round+1)%read.answers.length;
+    for(const [label,correct] of [...read.answers.slice(pivot),...read.answers.slice(0,pivot)]) {
+      const button=document.createElement('button'); button.type='button'; button.className='choice-btn';
+      button.textContent=label; button.dataset.read=correct?'cue':'detail';
+      button.onclick=()=>{
+        if (!tape.isConnected || !button.isConnected || s.q?.[s.qi]!==it) return;
+        if (correct) score++;
+        tape.dataset.readResult=correct?'hit':'miss';
+        playCues(correct?['clap']:['blockedMove']);
+        roundBox.replaceChildren();
+        const note=document.createElement('p'); note.className='tape-feedback'; note.setAttribute('role','status');
+        note.textContent=(correct?'✓ Good read. ':'Look again. ')+read.lesson;
+        const next=document.createElement('button'); next.type='button'; next.className='choice-btn';
+        next.textContent=round+1<TAPE_READS.length?'Next clip':'Finish tape study';
+        next.onclick=()=>{
+          if(!next.isConnected) return;
+          delete tape.dataset.readResult;
+          round++;
+          if(round<TAPE_READS.length)renderFrame(); else finish(true);
+        };
+        roundBox.append(note,next);next.focus({preventScroll:true});
+      };
+      list.append(button);
+    }
+    const skip=addUntimedButton(roundBox,()=>finish(false));
+    skip.textContent=base?'Watch without the drill (+'+base+' Skill)':'Watch without the drill';
+    const footer=document.createElement('span'); footer.className='tape-upside';
+    footer.textContent=bonus?'Read both cues for +1 extra Skill. No timer.':'Read both cues at your own pace. No timer.';
+    roundBox.append(footer);
+    list.querySelector('button').focus({preventScroll:true});
+  };
+  renderFrame();
+}
+
 // Match/promo timers count played time, not time in Pause or another tab.
-const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.promo-cam,.pack-beat';
+const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.promo-cam,.pack-beat,.tape-game';
 const challengeJobs = new Set();
 let challengePausedAt = null, challengePauseTotal = 0;
 function challengeNow() {
@@ -8105,7 +8189,8 @@ function runRopeBreak(box, onDone, opts = {}) {
   const need = opts.taps || 7, time = opts.time || 2600, quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap = document.createElement('div');
   wrap.className = 'rope-beat';
-  wrap.innerHTML = '<p>Get to the rope before he lines up the next shot.</p><div class="rope-lane"><i class="rope-post"></i><i class="rope-hand"></i></div><div class="rope-clock"><b></b><span>His next shot</span></div><span class="timing-burst rope-burst" aria-live="polite"></span>';
+  wrap.style.setProperty('--rope-comic','url("'+artworkURL('assets/minigames/rope-break.webp')+'")');
+  wrap.innerHTML = '<p>Get to the rope before he lines up the next shot.</p><div class="rope-lane"><i class="rope-post"></i><i class="rope-hand"></i><b class="rope-lane-label" aria-hidden="true">THE ROPE</b></div><div class="rope-clock"><b></b><span>His next shot</span></div><span class="timing-burst rope-burst" aria-live="polite"></span>';
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'choice-btn timing-hit rope-go'; btn.textContent = 'Reach (tap fast)';
   wrap.append(btn); box.append(wrap);
@@ -8152,7 +8237,7 @@ function runRopeBreak(box, onDone, opts = {}) {
     if (t0 === null) { t0 = challengeNow(); tickJob = delayChallenge(wrap,tick,24); }
     if (challengeNow() - t0 >= time) { drawClock(); finish(false); return; }
     taps++;
-    hand.style.left = 'calc(' + Math.min(1, taps / need) * 84 + '% + 4px)';
+    wrap.style.setProperty('--reach-progress',taps / need);
     drawClock();
     hand.classList.remove('pull'); void hand.offsetWidth; hand.classList.add('pull');
     if (taps % 2 === 1) playCues(['mat']);
@@ -12305,6 +12390,9 @@ function validState(x){
         && Number.isInteger(i.w) && i.w>=0 && i.w<4 &&
         x.mo.cal[i.w].gap===(i.t==='gym-call'?'gym':'promo') &&
         (i.t!=='gym-call' || i.site==null || Object.hasOwn(INJURIES,i.site)))
+      || (i.t === 'tape-study' && !x.circuit && !!x.mo && i.ctx?.bg === 'home' && typeof i.txt === 'string'
+        && Number.isInteger(i.w) && i.w>=0 && i.w<4 && x.mo.cal[i.w].gap==='tape'
+        && i.e?.sk===2 && (i.e.rp==null || [-1,-2].includes(i.e.rp)))
       || (i.t === 'tag-plan' && !!i.ctx)
       || (i.t === 'tnt-intro' && !x.circuit && !x.f.paidTntIntro && story[x.scene]?.steps[x.step]?.paidIntro && i.ctx?.bg === 'trainingYard')
       || (i.t === 'course' && i.ctx && typeof i.ctx.loc === 'string'
