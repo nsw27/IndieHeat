@@ -469,7 +469,7 @@ function boutExchange(b) {
     moves:{
       'ask-opening': {label:'Quietly ask him for one clean opening · He may give it'},
       'quick-counter': {label:'Take a quick counter while they’re still with you · Costs breath'},
-      'concede-cut': {label:'Let him take it straight to the booked finish · You keep the job'}
+      'concede-cut': {label:'Let him take it · You keep the job · They’ll see who asked for the time'}
     }
   };
   if (heelMayCut(b) && !b.storySpot) return {
@@ -477,7 +477,7 @@ function boutExchange(b) {
     moves:{
       'call-comeback': {label:'Call the comeback before he brings it home · He wanted the time'},
       'give-hope': {label:'Give the front row one glimpse · Then give it back'},
-      'concede-cut': {label:'Let him take it straight to the booked finish · You keep the job'}
+      'concede-cut': {label:'Let him take it · You keep the job · They’ll see who asked for the time'}
     }
   };
   if (b.mask && b.heelCharacter && HEEL_EXCHANGES[b.phase]) {
@@ -917,8 +917,8 @@ function rumblePlan(b, approach) {
 function workLiberty(b, move) {
   b.libertyDealt = true;
   if (move === 'eat-stiff') {
-    b.wear += 3; b.wind -= 2; b.heat += 1; b.impactSite = 'elbow';
-    return { motion:'bump', result:null, text:'It isn’t worked. You sell it, because if you don’t he throws another. Your ear is ringing. He nods like you passed a test you never agreed to. He keeps the moment. You keep the match.' };
+    b.wear += 3; b.wind -= 2; b.heat += 1; b.impactSite = 'elbow'; b.letHim = true;
+    return { motion:'bump', result:null, text:'It isn’t worked. You sell it, because if you don’t he throws another. Your ear is ringing. He nods like you passed a test you never agreed to. He keeps the moment. You keep the match. They saw who threw it.' };
   }
   if (move === 'fire-stiff') {
     b.wear += 2; b.heat += 2; b.trust -= 2; b.wind -= 1; b.impactSite = 'elbow';
@@ -981,7 +981,7 @@ function baseBoutOptions(b) {
   if (b.tag) return tagOptions(b);
   if (b.format === 'rumble') return rumbleOptions(b);
   if (b.liberty && b.phase === 1 && !b.libertyDealt) return [
-    ['eat-stiff', 'Eat the stiff shot and sell it · He keeps the moment · Costs wear'],
+    ['eat-stiff', 'Eat the stiff shot and sell it · He keeps the moment · They’ll see who threw it'],
     ['fire-stiff', 'Fire back. Don’t pull it · The room changes · Costs trust'],
     ['tell-ref', 'Get the ref in and call it · He stops · The locker room hears it']
   ];
@@ -1279,10 +1279,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   } else if (heelMayCut(b) && ['call-comeback','give-hope','sell-through','ask-opening','quick-counter','concede-cut'].includes(move)) {
     if (move === 'concede-cut') {
       b.cutoffState = 'conceded';
+      b.letHim = true;
       b.position = 'centre';
       b.wind++;
       b.heat--;
-      text = 'You nod to bring it home. He wanted the time. You gave it to him. The ref moves in for the agreed finish. A few people sit back before the count. You kept the job.';
+      text = 'You nod to bring it home. He wanted the time. You gave it to him. The ref moves in for the agreed finish. A few people sit back before the count. You kept the job. They saw who asked for it.';
     } else if (move === 'ask-opening' || move === 'quick-counter') {
       const counter = move === 'quick-counter';
       const works = counter ? b.wind >= 2 && b.heat >= 3 : b.wind >= 1 && (b.trust >= 2 || b.heat >= 3);
