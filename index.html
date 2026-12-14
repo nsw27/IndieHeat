@@ -11648,6 +11648,35 @@ function featureResultLine(status) {
   return status.ready ? 'Featured bonus earned. The agreed ending, Crowd and Trust targets were all met.'
     : 'Featured bonus missed: '+status.gaps.join(' · ')+'.';
 }
+function lockRequirement(need) {
+  const strain=/^(.+) strain (\d+)\/12 · let it settle below 5$/.exec(need);
+  if(strain) return {label:strain[1]+' strain',detail:strain[2]+'/12 · needs 0–4'};
+  const stat=/^(Stamina|Trust|Crowd|Body|Skill) (\d+)\/(\d+)$/.exec(need);
+  if(stat) return {label:stat[1],detail:stat[2]+' now · needs '+stat[3]};
+  return {label:need==='recover from injury'?'Injury restriction':need,detail:''};
+}
+function lockedMatchAlternative(b,key,missing,cards) {
+  const avoid=new Set(['extra-finish','last-pin','steal','pair-blind','refuse-finish']);
+  const safe=cards.filter(([move,,needs])=>{
+    if(move===key || needs.length || avoid.has(move) || move==='booked'&&!bookedFinishReady(b)) return false;
+    const {risk,regional,impacts}=matchChoiceReadout(b,move);
+    return !risk && !regional && !impacts.some(i=>i.name==='Body wear'&&i.value<0);
+  });
+  const prefer=[
+    ...(key==='reel-take-back'?['reel-let-go']:[]),
+    ...(missing.some(x=>/^Stamina /.test(x))?['wait-crowd','audible','party-high-five','turn-centre']:[]),
+    'safe-singles','pair-simple','steady-comeback','turn-centre','lock','audible','wait-crowd','flash','booked'
+  ];
+  for(const k of prefer){const match=safe.find(([move])=>move===k);if(match)return match;}
+  return safe[0]||null;
+}
+function matchNarrativeWithoutRepeatedCosts(copy,impacts) {
+  return copy.split(' · ').filter(part=>{
+    const m=/^(Costs |[+−-])(\d+) (Stamina|Crowd|Trust)\.?$/i.exec(part);
+    if(!m) return true;
+    return !impacts.some(i=>i.name.toLowerCase()===m[3].toLowerCase() && i.value===(m[1]==='+'?1:-1)*Number(m[2]));
+  }).join(' · ');
+}
 function lockedMatchAdvice(key,missing,cards) {
   const allowed=new Set(cards.filter(([, ,needs])=>!needs.length).map(([move])=>move));
   if (key==='reel-take-back' && allowed.has('reel-let-go')) return 'Let him keep the clip and work the agreed finish.';
@@ -11657,7 +11686,7 @@ function lockedMatchAdvice(key,missing,cards) {
   }
   if (allowed.has('safe-singles') || allowed.has('pair-simple')) return 'A simple cover keeps the agreed ending without the extra move.';
   if (allowed.has('steady-comeback')) return 'You can still work the simple turnaround without a lift.';
-  if (missing.some(x=>x==='recover from injury' || /^Body /.test(x)))
+  if (missing.some(x=>x==='recover from injury' || /^Body /.test(x) || /strain \d+\/12/.test(x)))
     return 'Use a legal move here. Check the Injury Map and recovery choices before the next booking.';
   if (missing.some(x=>/^Skill /.test(x))) return 'Use a legal move here. Train or watch match tape to build Skill between shows.';
   return 'Choose an available move to keep the match going.';
@@ -13065,7 +13094,17 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       reason.id = 'boutLocked' + index;
       const tag = document.createElement('strong');
       tag.textContent = 'Locked';
-      reason.append(tag, ' '+missing.join(' · '));
+      reason.append(tag);
+      const requirements=document.createElement('span');requirements.className='match-lock-requirements';
+      const specificInjury=missing.some(need=>/strain \d+\/12/.test(need));
+      for(const need of missing){
+        if(specificInjury && need==='recover from injury')continue;
+        const {label,detail}=lockRequirement(need);
+        const item=document.createElement('span'), stat=document.createElement('b');
+        item.className='match-lock-need';stat.textContent=label;
+        item.append(stat,...(detail?[' '+detail]:[]));requirements.append(item);
+      }
+      reason.append(requirements);
       const benefit = document.createElement('small');
       benefit.className = 'lock-benefit';
       benefit.id = 'boutBenefit' + index;
@@ -13083,7 +13122,20 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         job.querySelector('.lock-next-step')?.remove();
         const next=document.createElement('span');
         next.className='feature-match-progress lock-next-step';
-        next.textContent=advice;
+        const copy=document.createElement('span');copy.textContent=advice;next.append(copy);
+        const alternate=lockedMatchAlternative(b,key,missing,moveCards);
+        if(alternate){
+          const jump=document.createElement('button');jump.type='button';jump.className='match-lock-jump';
+          jump.textContent='Show '+alternate[1].split(' · ')[0];
+          jump.onclick=()=>{
+            const card=[...choices.querySelectorAll('button[data-move]')].find(el=>el.dataset.move===alternate[0]&&!el.hasAttribute('data-locked'));
+            if (!card || s.q?.[s.qi]!==it) return;
+            if(card.hidden) choices.querySelector('.match-call-pages')?.reveal(card);
+            else card.focus({preventScroll:true});
+            card.scrollIntoView({block:'nearest'});
+          };
+          next.append(jump);
+        }
         job.append(next);job.hidden=false;
         rejection.textContent = '';
         requestAnimationFrame(() => {
@@ -13121,7 +13173,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
-      if (cost && timing !== 'hot-tag') appendImpactText(note, cost);
+      const description=matchNarrativeWithoutRepeatedCosts(cost,impacts);
+      if (description && timing !== 'hot-tag') appendImpactText(note, description);
       if (timing) {
         const extra = document.createElement('span');
         extra.className = 'match-timing-hint';
@@ -13141,20 +13194,26 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
           note.append(warning);
         }
       }
-      if (impacts.length) {
+      const immediate=impacts.filter(i=>i.name!=='Body wear');
+      const lasting=impacts.filter(i=>i.name==='Body wear');
+      const effects=(caption,list,injury=null)=>{
         const strip=document.createElement('span');strip.className='bout-impact-readout';
-        for (const {name,value} of impacts) {
+        const title=document.createElement('small');title.className='bout-impact-when';title.textContent=caption;strip.append(title);
+        for (const {name,value} of list) {
           const chip=document.createElement('strong');chip.dataset.impact=value>0?'gain':'cost';
-          chip.textContent=(value>0?'+':'−')+Math.abs(value)+' '+(name==='Body wear'?'Body later':name);
+          chip.textContent=(value>0?'+':'−')+Math.abs(value)+' '+(name==='Body wear'?'Body':name);
+          strip.append(chip);
+        }
+        if(injury){
+          const chip=document.createElement('strong');chip.dataset.impact='cost';
+          chip.textContent=(injury.conditional?'Possible: ':'')+INJURIES[injury.site].name+' +'+injury.load+' strain';
           strip.append(chip);
         }
         note.append(strip);
-      }
-      if (regional) {
-        const exposure=document.createElement('span');exposure.className='stamina-risk';
-        exposure.textContent=(regional.conditional?'Possible: ':'')+INJURIES[regional.site].name+' +'+regional.load+' strain';
-        note.append(exposure);
-      } else if (b.sixBeat && !b.drill && !b.tag && key==='slam' && timing==='lift') {
+      };
+      if(immediate.length) effects('Now',immediate);
+      if(lasting.length||regional) effects('After bell',lasting,regional);
+      if (!regional && b.sixBeat && !b.drill && !b.tag && key==='slam' && timing==='lift') {
         const exposure=document.createElement('span');exposure.className='match-timing-hint';
         exposure.textContent='Missed lift: shoulder strain';note.append(exposure);
       }
