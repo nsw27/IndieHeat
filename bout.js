@@ -169,9 +169,10 @@ function hasPlannedCutoff(b) {
 function boutPhaseOrder(b) {
   if (b.format === 'sprint' || b.format === 'rumble') return [0,1,3];
   return [0,1,...(hasPlannedCutoff(b) ? [5,6] : []),2,
-    ...(b.format === 'feature' && !b.skippedNearFall ? [4] : []),3];
+    ...(b.format === 'feature' && (!b.skippedNearFall || b.controlLostAt!=null) ? [4] : []),3];
 }
 function nextBoutPhase(b) {
+  if (b.controlLostAt != null && b.controlLostAt===b.phase) return 3;
   if (b.phase === 2 && (b.last?.move === 'wrap' || b.cutoffState === 'conceded')) return 3;
   const order = boutPhaseOrder(b);
   return order[order.indexOf(b.phase) + 1] ?? 3;
@@ -491,6 +492,11 @@ function boutExchange(b) {
   return story?.phase === b.phase ? story : null;
 }
 
+function controlCutoffEnabled(b) {
+  return b.sixBeat===true && !b.tag && !b.drill && !b.mask && !b.rookie && !b.storySpot &&
+    !b.interruptions && !b.liberty && !b.politics && !b.heelCut && !b.faceCoach && !b.heelLed &&
+    !b.botchedSpot && !b.reelAgenda && !b.lastLocal && (b.format==null || b.format==='feature');
+}
 function canReadComeback(b) {
   return b.phase === 2 && hasPlannedCutoff(b) && !b.mask && !b.storySpot &&
     !heelMayCut(b) && !b.liberty && b.format !== 'timed' &&
@@ -736,6 +742,7 @@ const LOCKED_MOVE_PREVIEWS = Object.freeze({
   'skill-chain':'Big Crowd reaction without a lift · Costs 2 Stamina'
 });
 function boutOptions(b, {includeLocked = false} = {}) {
+  if (b.phase===3 && b.controlLostAt!=null) return includeLocked ? [['safe-singles','Work the short finish',[]]] : [['safe-singles','Work the short finish']];
   const options = baseBoutOptions(b);
   options.push(...matchStatOptions(b),...skillMoves(b));
   if (b.phase===2 && b.reelPlan==='all') options.push(['feed-his-reel','Give him the run of moves he asked for']);
@@ -1031,7 +1038,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   const tagBefore = b.tag ? {partnerWindBefore:b.tag.wind, syncBefore:b.tag.sync} : {};
   const supportBefore = b.heelLed ? b.heelSupport : undefined;
-  let text, motion = 'lock', result = null, holdPhase = false;
+  let text, motion = 'lock', result = null, holdPhase = false, challengeMiss = false;
   const exchange = boutExchange(b)?.moves[move];
   const liftPlan = move==='slam' && delivery?.kind==='lift' ? liftChallengePlan(b) : null;
   if (b.storySpot === 'recoveryHeel' && move === 'return-cover') {
@@ -1199,7 +1206,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     motion=won?'pin-win':'pin-loss';
     result={won,rep:1};
     if (b.format==='sprint' && b.production==='curfew') b.delivered=true;
-    text=won ? 'You tell him you haven’t got the sequence in your legs. He gives you the simple cover in the middle. Same winner, no last lift.'
+    text = b.controlLostAt != null
+      ? (won ? 'He calls a quick cover and goes down for you. Three. You get the agreed win without your big sequence.' :
+        'He calls the quick cover in centre ring and takes the agreed three. That’s it. Your big sequence never happens.')
+      : won ? 'You tell him you haven’t got the sequence in your legs. He gives you the simple cover in the middle. Same winner, no last lift.'
       : 'He hears the call. Instead of making you run it again, he gives the ref a clean, simple cover. The booked winner still gets three.';
   } else if (move === 'extra-finish') {
     ({text, motion, result} = workExtraFinish(b));
@@ -1587,6 +1597,25 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   // Apply it before wear, meter deltas and streaks are finalised.
   if (delivery && !result?.fumbled && !result?.method && !result?.changedFinish) {
     const {kind,quality} = delivery, clean = quality === 'hit' || quality === 'perfect';
+    if (controlCutoffEnabled(b) && (
+      kind==='lift' && liftPlan && quality==='late' ||
+      kind==='chain' && chainChallengePlan(b,move) && quality==='miss' ||
+      kind==='clap' && move==='flash' && ['early','late','miss'].includes(quality)
+    )) {
+      challengeMiss = true;
+      b.heat = heatBefore - 1;
+      if (kind==='chain') {
+        // A missed cue costs one extra breath at most, never an overreach roll.
+        if (b.wind>0) b.wind--;
+        b.trust=trustBefore;
+        motion='lock';
+        text='You lose the call halfway through. He holds you there until you find your place. The hesitation costs a breath and the front row sits back.';
+      } else if (kind==='clap') {
+        b.trust=trustBefore;
+        motion='lock';
+        text='You come up off the beat. He closes the opening and keeps you in the hold. The front row drops out of the clap.';
+      } else text+=' The front row sits back.';
+    }
     if (clean && (kind === 'clap' && move === 'flash' && motion === 'strike' ||
         kind === 'timing' && (move === 'booked' && result || move === 'slam' && motion === 'slam') ||
         kind === 'nearfall' && move === 'give-two' && motion === 'near-you')) {
@@ -1618,8 +1647,16 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       }
     }
   }
+  const lostTheOpening = challengeMiss || motion==='bump' && ['slam','cutoff','frame','ropes'].includes(move);
+  if (controlCutoffEnabled(b) && [1,2].includes(b.phase) && !result && !holdPhase && lostTheOpening && b.wind<=0) {
+    b.controlLostAt=b.phase;
+    b.position='centre';
+    b.skippedNearFall=true;
+    if (motion!=='bump') motion='reset';
+    text+=' You’re out of breath. He takes over, walks you to centre and calls the short finish. The rest of your sequence is gone.';
+  }
   const cleanBreak = delivery?.kind === 'rope' && delivery.quality === 'hit' && motion !== 'bump';
-  if (!cleanBreak && crowdDrifts(b, {heatBefore, holdPhase, result, move})) {
+  if (!challengeMiss && !cleanBreak && crowdDrifts(b, {heatBefore, holdPhase, result, move})) {
     b.heat--;
     text += ' ' + CROWD_DRIFT_LINE;
   }

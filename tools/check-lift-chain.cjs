@@ -116,7 +116,7 @@ const {chromium}=require('playwright');
    await firstMove('skill-chain');await p.getByRole('button',{name:'Play the pattern'}).click();
    await p.locator('.chain-game[data-phase=copy]').waitFor();
    await p.locator('[data-chain-key=wrist]').click();
-   await done();assert.deepEqual(await read(),[3,0,'skill-chain','strike',null]);
+   await done();assert.deepEqual(await read(),[2,0,'skill-chain','lock',null]);
    await setup('bully',1);
    await firstMove('skill-redirect');
    assert.equal(await p.locator('.chain-run i').count(),2);

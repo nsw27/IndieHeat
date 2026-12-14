@@ -52,6 +52,10 @@ The optional lift challenge replaces the generic timing bar on healthy, ordinary
 
 ### Chain wrestling: remember the call
 
-The optional memory panel appears when you choose a learned hold redirect or a longer chain. Press Play. The move pads light up one at a time, then you copy the pattern directly on the same pads. Two beats for a redirect and three for the longer chain. There’s no reading step or answer timer. Pattern playback freezes on Pause. The pads have accessible names and numbered shortcuts, with sound cues as an extra signal. A clean sequence saves one Stamina; a wrong answer or **Use the standard chain** uses the original result and cost. The pause screen and leaving mid-challenge work the same way as other match cut-ins. Neither challenge changes who is booked to win.
+The optional memory panel appears when you choose a learned hold redirect or a longer chain. Press Play. The move pads light up one at a time, then you copy the pattern directly on the same pads. Two beats for a redirect and three for the longer chain. There’s no reading step or answer timer. Pattern playback freezes on Pause. The pads have accessible names and numbered shortcuts, with sound cues as an extra signal. A clean sequence saves one Stamina. A wrong input loses 1 Crowd and can cost an extra breath as your opponent catches the dropped call. Skip uses the original result and cost. The pause screen and leaving mid-challenge work the same way as other match cut-ins. Neither challenge changes who is booked to win.
 
 Visual benchmark: the prison-lock trial in Vampire Castle. Show the pattern as an event in the play area, then let the player act on the same controls. Don’t ask them to read and repeat a written list.
+
+### Run out of breath
+
+In ordinary singles, a botched lift, chain, clap or other failed exchange at zero Stamina gives control back to the opponent. The phase strip crosses out the optional beats you lost. The opponent takes you into a short version of the agreed finish; the booked winner still wins and you cannot sneak in the extra spot. A missed input adds no injury roll of its own. Skip or a clean exchange does not trigger the takeover just because you spent your last breath.
