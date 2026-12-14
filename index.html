@@ -3468,7 +3468,7 @@ const story = [
       ], res:"Someone at the rail is already asking for another match." }
     ]},
     { who:'narr', txt:"The dad asks if you have a shirt in her size. You point at the merch table without thinking. Three of the regulars have their faces on shirts there. You’ve never put yours on anything. You know what those same blokes will say if you do." },
-    { who:'you', choice:true, label:"A first shirt run", prompt:"A local printer can do a small batch for sixty dollars. You’ve still got petrol to pay for. Do you put a few shirts on the table?", options:[
+    { who:'you', choice:true, label:"A first shirt run", prompt:"A local printer can do six shirts for sixty dollars: two kids’ sizes, two adult mediums and two larges. You’ve still got petrol to pay for. Do you order a batch?", options:[
       { t:"Put $60 into a small batch.", if:s=>s.mon>=60, f:'merchPrinted', e:{mon:-60}, res:"You order a small run in the sizes people actually asked for. When the artwork comes through, you nearly message the printer to take your name off it." },
       { t:"Hold off on shirts for now.", e:{}, res:"You tell her you haven’t got any yet. She asks if the table takes orders. You hadn’t even got as far as thinking about that." }
     ]},
@@ -3503,7 +3503,7 @@ const story = [
     ]},
     { if:s=>!s.f.merchPrinted && !s.f.fanHeadbands, who:'narr',
       txt:"You hear the last bell from the kitchen. That’s the whole night: your face on the poster, your boots still in the bag. There’s no match envelope to chase." },
-    { if:s=>s.f.merchPrinted, who:'narr', txt:"When you come out from the kitchen, you spot your shirt on people you didn’t sell it to yourself. The door volunteer held the money for you. It’s thirty dollars. Half the printing bill." },
+    { if:s=>s.f.merchPrinted, who:'narr', txt:"When you come out from the kitchen, the door volunteer points to the shirt box. A couple of people asked after your sizes. You’ve got time to open the table before the next bell." },
     { if:s=>s.f.merchPrinted, who:'heavy', nm:'Rocco Steel', mood:'a', txt:"Got your own shirts now, have you? You’ve been on the poster once. Here, take one of mine out to the table on your way past." },
     { if:s=>s.f.fanHeadbands, who:'narr', ctx:{loc:'Redgum',place:'At the curtain',bg:'redgumHeadbands'}, txt:s=>s.f.photoTan || s.f.photoNatural || s.f.photoSinglet
       ? "From the gap in the curtain you see three kids wearing the blue headbands cut from your old shirt. One waves to check you saw. The booker comes up beside you and asks if you can fill a short slot."
@@ -5311,8 +5311,7 @@ function show(){
       Object.assign(match.b, {heat:Number(shirts) + Number(headbands) + Number(!!s.f.promoNext_bcw), trust:shirts ? 1 : 2,
         headbands, storySpot:shirts ? 'merch' : undefined, format:'feature', production:'local', ring:'tight'});
       delete s.f.promoNext_bcw;
-      s.q = shirts ? [R({kind:'first-shirts',speaker:'Merch table', head:'The first shirts', plate:'firstShirtTable',txt:s.f.fanHeadbands ? 'Thirty back from the first batch. You’re still down thirty on the printing bill.' :
-        'Thirty back from the shirts. Near the end of service the booker asks you to fill a short slot before the last match. You get your boots on before he can find someone else.', e:{mon:30, ca:2}, ctx}), match] : [match];
+      s.q = shirts && merchCount(merchStock()) ? [merchVisit('bcw',3,undefined,true),match] : [match];
       s.qi = 0;
       return renderQ();
     }
@@ -6877,6 +6876,7 @@ function renderQ(){
   else if (it.t === 'gym-call') renderGymCall(it);
   else if (it.t === 'tape-study') renderTapeStudy(it);
   else if (it.t === 'reel-cut') renderMatchReel(it);
+  else if (it.t === 'merch-table') renderMerchTable(it);
   else if (it.t === 'self-promo') renderSelfPromo(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
@@ -8104,6 +8104,237 @@ function renderMatchReel(it) {
 }
 
 
+const MERCH_SIZES = {kids:'Kids',medium:'Adult M',large:'Adult L'};
+const MERCH_INITIAL = {kids:2,medium:2,large:2};
+const MERCH_PRICE = 10;
+const merchCount = bag => Object.values(bag).reduce((n,v)=>n+v,0);
+function merchStock(state=s) {
+  if (!state.f.merchPrinted) return {kids:0,medium:0,large:0};
+  if (state.merchStock) return {...state.merchStock};
+  const stock={...MERCH_INITIAL};
+  // Earlier careers could already have banked the three automatic sales.
+  let sold=Math.min(6,state.careerNumbers?.shirts||0);
+  for(const size of ['kids','medium','large','kids','medium','large']) if(sold-->0) stock[size]--;
+  return stock;
+}
+function merchVisit(venue,heat,w,first=false) {
+  return {t:'merch-table',v:venue,heat,w,first,ctx:{
+    loc:venue==='bcw'?'Redgum':'Merch table',place:first?'The first shirt run':'After the bell · Merch table',
+    bg:first?'firstShirtTable':venueRoom(venue)||'backstage'
+  }};
+}
+function merchOrders(it) {
+  const family=it.first || ['pcyc','tntInter','widebay'].includes(it.v);
+  const orders=[
+    {name:'A kid and their dad',order:{kids:1}},
+    {name:'A fan from the second row',order:{medium:1}},
+    {name:'A regular by the door',order:{large:1}},
+  ];
+  if (!family) orders.push(orders.shift());
+  if (!it.first && it.w%2) orders.unshift(orders.pop());
+  if (it.heat>=4 || s.ca>=18) orders.push(family
+    ? {name:'Two siblings',order:{kids:2}}
+    : {name:'Two mates from the rail',order:{medium:1,large:1}});
+  if (it.heat>=5 && s.ca>=22) orders.push({name:'A family on the way out',order:{kids:1,large:1}});
+  return orders;
+}
+function merchOrderLine(order) {
+  return Object.keys(MERCH_SIZES).filter(k=>order[k]).map(k=>order[k]+' × '+MERCH_SIZES[k]).join(' + ') || 'Empty';
+}
+function canFillMerch(order,stock) {
+  return Object.keys(order).every(size=>stock[size]>=order[size]);
+}
+
+function renderMerchTable(it) {
+  hideRight(); setLeft('n'); stopTyping(); setAccent('#e6ad77');
+  $('speaker').textContent='Merch table'; $('dialogue').textContent='';
+  const box=$('choices');
+  const stock=merchStock(), initial=merchCount(stock);
+  const orders=merchOrders(it).map((fan,i)=>({...fan,id:i+1,outcome:''}));
+  const panel=document.createElement('section');
+  panel.className='merch-game'; panel.setAttribute('aria-label','Merch table');
+  panel.style.setProperty('--merch-art','url("'+artworkURL('assets/story-moments/first-shirt-table.webp')+'")');
+  panel.innerHTML='<header class="merch-head"><strong>Work the merch table</strong><span></span></header>'
+    + '<div class="merch-till"></div><div class="merch-fans"></div><div class="merch-counter"></div>'
+    + '<p class="merch-status" role="status"></p><footer class="merch-buttons"></footer>'
+    + '<small class="merch-keys" hidden>1–3: customers · K / M / L: shirts · S: serve</small>';
+  box.replaceChildren(panel);
+  const till=panel.querySelector('.merch-till'), fans=panel.querySelector('.merch-fans');
+  panel.addEventListener('keydown',e=>{
+    if(!mode || done || e.repeat || e.altKey || e.ctrlKey || e.metaKey || $('careerNotebook').open) return;
+    const key=e.key.toLowerCase();
+    const size={k:'kids',m:'medium',l:'large'}[key];
+    const action=size ? panel.querySelector('[data-size="'+size+'"]') : key==='s' ? serveButton :
+      /^[1-3]$/.test(key) ? fans.querySelectorAll('[data-order]')[+key-1] : null;
+    if(action&&!action.disabled){e.preventDefault();action.click();}
+  });
+  const counter=panel.querySelector('.merch-counter'), buttons=panel.querySelector('.merch-buttons');
+  const message=panel.querySelector('.merch-status'), header=panel.querySelector('.merch-head span');
+  const makeBtn=(word,click,cls='')=>{
+    const el=document.createElement('button');el.type='button';el.className='choice-btn '+cls;
+    el.textContent=word;el.onclick=click;return el;
+  };
+  let mode='', q=[], next=0, active=null, tray={}, sold=0, served=0, clean=0, mistake=false, done=false;
+  let job, nextArrival=0;
+  const sellText = () => sold ? 'You count $'+(sold*MERCH_PRICE)+' in the tin from '+sold+' '+(sold===1?'shirt':'shirts')+'.' :
+    'You pack the shirts back into the box. No sales tonight.';
+  const receipt = () => {
+    if(done || !panel.isConnected || s.q?.[s.qi]!==it) return;
+    done=true; cancelChallengeJob(job);
+    const extra = mode==='rush' && clean>=3 ? 1 : 0;
+    const gain = Math.min(3,served)+extra;
+    s.merchStock={...stock};
+    const numbers=s.careerNumbers ||= {followers:0,bestVideo:0,shirts:0};
+    const prior = numbers.shirts;
+    numbers.shirts += sold;
+    const remaining=merchCount(stock);
+    const text = sellText()+' '+(remaining ? remaining+' '+(remaining===1?'shirt goes':'shirts go')+' back in the bag for another show.' :
+      'The last shirt from the print run is gone.')+
+      (prior<3 && numbers.shirts>=3 ? ' That’s your first three sold.' : '')+
+      (extra ? ' The queue moved quickly and people noticed. +1 extra Crowd Appeal.' : '');
+    s.q.splice(s.qi,1,R({kind:'merch-table-sale',speaker:'Merch table',head:sold?'Count the till':'Pack the stock away',
+      txt:text,e:{mon:sold*MERCH_PRICE,ca:gain},ctx:it.ctx,w:it.w,mood:sold?'h':'n'}));
+    renderQ();
+  };
+  function choose(fan) {
+    if(done || !q.includes(fan)) return;
+    active=fan;tray={};mistake=false;
+    message.textContent=fan.name+' wants '+merchOrderLine(fan.order)+'.';
+    draw();
+    counter.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+  }
+  function closeOrder(status) {
+    if (!active) return;
+    const fan=active;
+    fan.outcome=status; q=q.filter(f=>f!==fan);
+    active=null; tray={}; mistake=false;
+  }
+  function serve() {
+    if (!active || !merchCount(tray) || done || challengePausedAt!==null) return;
+    if (!canFillMerch(tray,stock)) return;
+    if (mode==='rush' && challengeNow()>=active.by) {pulse();return;}
+    if (!Object.keys(MERCH_SIZES).every(k=>(tray[k]||0)===(active.order[k]||0))) {
+      mistake=true;
+      if(mode==='rush') active.by-=3000;
+      panel.dataset.feedback='wrong';
+      playCues(['blockedMove']);
+      message.textContent='Wrong size or quantity. Needs '+merchOrderLine(active.order)+
+        (mode==='rush'?' · 3 seconds of patience lost.':'. Nothing charged.');
+      pulse(true);return;
+    }
+    for(const key of Object.keys(tray)) stock[key]-=tray[key];
+    sold+=merchCount(tray);served++;if(!mistake) clean++;
+    closeOrder('Sold');
+    panel.dataset.feedback='sale';
+    playCues(['clap']);
+    message.textContent='Order filled. $'+(sold*MERCH_PRICE)+' in the till.';
+    pulse(true);
+    (fans.querySelector('button[data-order]:not(:disabled)') || finishButton)?.focus({preventScroll:true});
+  }
+  const serveButton=makeBtn('Serve order',serve,'merch-serve');
+  serveButton.setAttribute('aria-keyshortcuts','S');
+  const clearButton=makeBtn('Clear tray',()=>{tray={};draw();counter.querySelector('button:not(:disabled)')?.focus({preventScroll:true});},'merch-clear');
+  const passButton=makeBtn('Let this fan go',()=>{
+    if(!active || done)return;
+    closeOrder('Passed'); message.textContent='They step aside. No charge.';
+    pulse(true);(fans.querySelector('button[data-order]:not(:disabled)') || finishButton)?.focus({preventScroll:true});
+  },'merch-pass');
+  const finishButton=makeBtn('Close table',receipt,'merch-close');
+  function draw() {
+    if(done)return;
+    till.textContent=merchCount(stock)+' left of '+initial+' brought · '+sold+' sold · $'+sold*MERCH_PRICE+' in till';
+    header.textContent=mode==='rush'?'LIVE QUEUE':'NO TIMER';
+    const orderFocus=document.activeElement?.dataset?.order;
+    fans.replaceChildren();
+    for(const fan of q){
+      const el=makeBtn('',()=>choose(fan),'merch-fan');
+      el.dataset.order=fan.id;el.setAttribute('aria-pressed',String(fan===active));
+      el.setAttribute('aria-keyshortcuts',String(q.indexOf(fan)+1));
+      const name=document.createElement('strong'), list=document.createElement('span'), detail=document.createElement('small');
+      name.textContent=fan.name;list.textContent=merchOrderLine(fan.order);
+      detail.textContent=!canFillMerch(fan.order,stock)?'Not enough in stock':mode==='rush'?'Patience: '+Math.max(0,Math.ceil((fan.by-challengeNow())/1000))+' s':'Waiting';
+      detail.className='merch-patience';
+      if(mode==='rush'&&fan.by-challengeNow()<=6000)detail.dataset.low='true';
+      el.append(name,list,detail);fans.append(el);
+    }
+    if(orderFocus)(Array.from(fans.children).find(el=>el.dataset.order===orderFocus) || fans.querySelector('[data-order]') || finishButton).focus({preventScroll:true});
+    if(!q.length){
+      const empty=document.createElement('p');empty.textContent=merchCount(stock)?'Everyone’s been served or moved on.':'Sold out. Close the table to count up.';
+      fans.append(empty);
+    }
+    // A fresh draw follows each user's action, never the clock. Keep focus
+    // on the same shirt button when the player adds one to the tray.
+    const focused=document.activeElement?.dataset?.size;
+    counter.replaceChildren();
+    Object.entries(MERCH_SIZES).forEach(([key,label])=>{
+      const el=makeBtn('',()=>{
+        if(!el.isConnected||!active||done||stock[key]<=(tray[key]||0))return;
+        tray[key]=(tray[key]||0)+1;delete panel.dataset.feedback;draw();
+      },'merch-shirt');
+      el.dataset.size=key;el.setAttribute('aria-keyshortcuts',key==='kids'?'K':key==='medium'?'M':'L');
+      el.disabled=!active || stock[key]<=(tray[key]||0) || merchCount(tray)>=3;
+      const icon=document.createElement('i');icon.className='merch-shirt-icon';icon.setAttribute('aria-hidden','true');
+      const name=document.createElement('strong');name.textContent=label;
+      const count=document.createElement('small');count.textContent=stock[key]+' in stock'+(tray[key]?' · '+tray[key]+' in tray':'');
+      el.append(icon,name,count);counter.append(el);
+    });
+    const same=focused && counter.querySelector('[data-size="'+focused+'"]');
+    if(same)(same.disabled ? counter.querySelector('button:not(:disabled)')||serveButton : same).focus({preventScroll:true});
+    serveButton.textContent=active ? 'Serve: '+merchOrderLine(tray):'Choose a customer';
+    serveButton.disabled=!active || !merchCount(tray);
+    clearButton.disabled=!merchCount(tray);
+    passButton.disabled=!active;
+  }
+  function pulse(force=false) {
+    if(done || !panel.isConnected) return;
+    cancelChallengeJob(job);
+    const now=challengeNow();
+    let changed=force;
+    if(mode==='rush'){
+      const expired=q.filter(f=>now>=f.by);
+      if(expired.length){
+        if(expired.includes(active)){
+          closeOrder('Left');message.textContent='They’ve moved on. The shirts are still in stock.';
+          panel.dataset.feedback='wrong';
+        }
+        q=q.filter(f=>!expired.includes(f));changed=true;
+      }
+    }
+    if(merchCount(stock))while(next<orders.length && q.length<(mode==='rush'?3:1) &&
+        (!q.length || mode==='rush' && now>=nextArrival)){
+      const fan=orders[next++];
+      fan.by=now+Math.max(14000,23000-fan.id*1250);
+      q.push(fan);nextArrival=now+3800;changed=true;
+    }
+    if(!merchCount(stock)){q=[];active=null;changed=true;}
+    if(!active && q.length===1){active=q[0];tray={};mistake=false;changed=true;}
+    if(changed)draw();
+    if(mode==='rush'&&q.length){
+      fans.querySelectorAll('[data-order]').forEach(el=>{
+        const fan=q.find(item=>item.id===+el.dataset.order), detail=el.querySelector('.merch-patience');
+        if(!fan || !canFillMerch(fan.order,stock))return;
+        detail.textContent='Patience: '+Math.max(0,Math.ceil((fan.by-now)/1000))+' s';
+        detail.toggleAttribute('data-low',fan.by-now<=6000);
+      });
+      job=delayChallenge(panel,pulse,220);
+    }
+  }
+  function begin(style) {
+    if(mode || done) return;
+    mode=style;
+    buttons.replaceChildren(serveButton,clearButton,passButton,finishButton);
+    message.textContent='Pick a fan, add the right sizes, then serve.';
+    panel.querySelector('.merch-keys').hidden=false;
+    pulse(true);
+    fans.querySelector('button')?.focus({preventScroll:true});
+  }
+  header.textContent='$'+MERCH_PRICE+' PER SHIRT';
+  till.textContent='Stock: '+merchOrderLine(stock);
+  message.textContent='Read each size order and serve the matching shirts. Unsold stock carries over.';
+  buttons.append(makeBtn('Open the table · Untimed',()=>begin('steady')), makeBtn('Start the rush · Timed',()=>begin('rush')),makeBtn('Pack up without selling',receipt,'merch-close'));
+  buttons.firstElementChild.focus({preventScroll:true});
+}
+
 /* Tape study rewards reading what changes, not reaction speed. */
 const TAPE_READS = [
   { stamp:'01:42', label:'Spot the cutoff', frames:['The crowd rises as the rookie starts to fight back.','The regular catches his eye and steps into his path.','The regular lifts a forearm just before he takes over.'],
@@ -8188,7 +8419,7 @@ function renderTapeStudy(it) {
 }
 
 // Match/promo timers count played time, not time in Pause or another tab.
-const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.promo-cam,.pack-beat,.tape-game,.reel-game';
+const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.promo-cam,.pack-beat,.tape-game,.reel-game,.merch-game';
 const challengeJobs = new Set();
 let challengePausedAt = null, challengePauseTotal = 0;
 function challengeNow() {
@@ -9130,7 +9361,7 @@ function redgumPressureOpening(){
     L('narr','You bend for the second boot and the floor seems to tilt when you stand. You’ve got a hand on the wall before you realise you put it there. The bell hasn’t gone. Tara’s on the other side of the curtain.',null,{ctx:REDGUM_BELL,sceneBeat:'redgumBell'}),
     {t:'redgum-bell',ctx:REDGUM_BELL}
   ];
-  if (s.f.merchPrinted) lines.unshift(R({kind:'first-shirts',speaker:'Merch table',head:'The first shirts',plate:'firstShirtTable',txt:'The door volunteer leaves thirty from the shirts beside your bag. Half the printing bill, before you’ve even put the boots on.',e:{mon:30,ca:2},ctx:REDGUM_BELL}));
+  if (merchCount(merchStock())) lines.unshift(merchVisit('bcw',3,undefined,true));
   return lines;
 }
 function renderRedgumPressure(it) {
@@ -11616,6 +11847,10 @@ function finishBout(it, result) {
     lesson.push(L(opponentFace(b,it.opp),'You got up before they wanted you up. The move was fine. Next time listen for somebody else to pick up the first clap. That’s when I can give you the opening.','n',{ctx:backstage,nm:it.opp}));
     lesson.push(L('narr','You write “wait for the second row” in your phone. You can work on it at training instead of just running the match again.',null,{ctx:backstage}));
   }
+  if (!s.circuit && w!=null && s.mo && merchCount(merchStock()) && !b.drill && !b.mask && !b.carny && !it.vague
+      && !b.storySpot && !b.johnnyAngle && b.format!=='rumble' && !result.method && Object.hasOwn(SHOW_CARDS,it.venue)) {
+    beats.unshift(merchVisit(it.venue,b.heat,w));
+  }
   return [recap,...lesson,...beats.map(beat => ({ ...beat, w, look:'wrestler' }))];
 }
 
@@ -12604,6 +12839,10 @@ function validState(x){
     || (x.bumpLoad !== undefined && (!Number.isInteger(x.bumpLoad) || x.bumpLoad<0 || x.bumpLoad>80))) return false;
   if (x.careerNumbers != null && (x.circuit || typeof x.careerNumbers !== 'object' || Array.isArray(x.careerNumbers) ||
     !CAREER_NUMBER_LABELS.every(key=>Number.isSafeInteger(x.careerNumbers[key]) && x.careerNumbers[key]>=0 && x.careerNumbers[key]<=CAREER_NUMBER_LIMIT))) return false;
+  if (x.merchStock != null && (x.circuit || x.f?.merchPrinted !== true ||
+      typeof x.merchStock !== 'object' || Array.isArray(x.merchStock) || Object.keys(x.merchStock).length!==3 ||
+      !Object.keys(MERCH_SIZES).every(k=>Number.isInteger(x.merchStock[k]) && x.merchStock[k]>=0 && x.merchStock[k]<=2)
+      || merchCount(x.merchStock)+(x.careerNumbers?.shirts||0)!==6)) return false;
   if (x.matchReel != null) {
     const r=x.matchReel;
     if (x.circuit || x.f?.matchHighlights !== 'clip' || !Object.hasOwn(ARENA_ART,r.arena)
@@ -12731,6 +12970,10 @@ function validState(x){
         && Number.isInteger(i.w) && i.w>=0 && i.w<4 &&
         x.mo.cal[i.w].gap===(i.t==='gym-call'?'gym':'promo') &&
         (i.t!=='gym-call' || i.site==null || Object.hasOwn(INJURIES,i.site)))
+      || (i.t === 'merch-table' && !x.circuit && x.f.merchPrinted === true && merchCount(merchStock(x))>0 && !!i.ctx
+        && Number.isInteger(i.heat) && i.heat>=0 && i.heat<=6 && typeof i.first === 'boolean'
+        && (i.first ? i.v==='bcw' && i.w==null && i.ctx.bg==='firstShirtTable'
+          : !!x.mo && Object.hasOwn(SHOW_CARDS,i.v) && Number.isInteger(i.w) && i.w>=0 && i.w<4))
       || (i.t === 'reel-cut' && !x.circuit && !!x.mo && i.ctx?.bg === 'home' && x.f.matchHighlights === 'clip'
         && typeof i.txt === 'string' && (i.e == null || [-1,-2].includes(i.e.rp))
         && Number.isInteger(i.w) && i.w>=0 && i.w<4 && x.mo.cal[i.w].gap === 'media')
@@ -12979,6 +13222,7 @@ function recapGoal(state) {
     'course':['Decide how to train','Choose how much coaching you can afford or keep using open practice.'],
     'redgum-bell':['Before your short slot','Decide what to tell the people waiting for you at the curtain.'],
     'redgum-poster-reply':['Answer the fans','Decide how to respond to the people who bought tickets expecting a match.'],
+    'merch-table':['Sell your shirts','Read each fan’s order and pack the matching shirt sizes.'],
     'reel-cut':['Cut a match reel','Pick two shots for your wrestling page or a private booking pitch.'],
     'self-promo':['Get the word out','Choose whether to buy the clip, do the podcast, or save the money for travel.'],
     'entrance-rib':['That’s not your song','Decide how you and Robby will make your entrance.'],

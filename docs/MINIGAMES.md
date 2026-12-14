@@ -16,7 +16,6 @@ Rope Break is now a low, first-person crawl: the player can click or tap the pan
 
 ## Good candidates for later
 
-- **Merch table rush:** Predict a small show’s demand and decide how much of the existing stock to display, hold back or discount. No frantic checkout timer. Only offer it after the player prints stock; cash and unsold shirts carry forward.
 
 Avoid another generic reaction bar for rehearsals or a button sequence for every wrestling move. The different challenges should exercise different decisions.
 
@@ -36,3 +35,7 @@ When you call a hot tag during a tag match comeback, get a close-up of the hands
 ### Cut a match reel
 
 Talk to the camera operator before a filmed match and hit the lit corner to earn footage. From a free weeknight, **Cut a match reel** turns that bout’s captured exchange, crowd reaction and result into three illustrated shots. Choose two in order. For fans, open with the live crowd if it was hot, or the exchange if it was quiet, then show the finish. For a booker, use the clean exchange to establish your timing, then show how the match ended, even if you took the fall. Public cuts earn Crowd Appeal, followers and video views. A private pitch earns Rep, not public stats or an opening crowd bonus. There’s no timer. Choose either cut once, or post the original for the previous reward. Previewing doesn’t spend the clip, and resuming an interrupted edit returns to the editor without paying anything twice.
+
+### Work the merch table
+
+A paid six-shirt run opens the Redgum table. The crowd places size orders: kids’, adult M and adult L. Pick a customer, fill the tray, and serve the exact sizes and quantities. Check the stock before promising an order; you can let an order go if you don’t have the sizes. An untimed service mode brings one order at a time. In the optional rush, more fans arrive while you’re serving. Their visible patience clocks freeze during Pause. Serving the wrong order costs time in rush mode but never charges the customer or consumes a shirt. Three clean orders in the rush earn an extra Crowd Appeal. Every actual shirt sold adds $10 and counts toward the existing career goal; nothing gets marked sold twice. The box carries to later eligible show nights until it is empty, and old careers keep the sales they already made.
