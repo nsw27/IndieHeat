@@ -8813,11 +8813,16 @@ function runRopeBreak(box, onDone, opts = {}) {
     w.textContent = word; el.append(w); stage.append(el);
     setTimeout(() => el.remove(), 1300);
   };
+  // Ring-side feedback only (the crawl itself is the first-person panel): red edges when his next shot is close,
+  // the ropes shake when you grab them, the ring jolts if you're too slow.
+  const ropes = quiet ? null : document.getElementById('arenaDepthFrontRopes');
+  const kick = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); };
   let taps = 0, done = false, t0 = null, tickJob = null;
   const drawClock = () => {
     const remain = t0 === null ? time : Math.max(0, time - (challengeNow() - t0));
     clock.style.width = (remain / time * 100) + '%';
     wrap.classList.toggle('rope-late', remain < time * .3);
+    if (!quiet) stage?.classList.toggle('rope-danger', t0 !== null && remain < time * .3);
     readout.textContent = taps+' / '+need+' pulls · '+(remain / 1000).toFixed(1)+' s left';
     return remain;
   };
@@ -8831,6 +8836,8 @@ function runRopeBreak(box, onDone, opts = {}) {
     if (reached) readout.textContent=taps+' / '+need+' pulls · Rope reached';
     btn.disabled = true; skip.disabled = true; btn.textContent = reached ? 'Made it' : 'Too slow';
     pop(reached ? 'BREAK!' : 'WHAM!', reached ? 'rope' : 'shot');
+    stage?.classList.remove('rope-danger');
+    if (reached) kick(ropes, 'rope-wobble'); else if (!quiet) kick(stage, 'rope-wham');
     playCues(reached ? ['ropes', 'clap'] : ['strike', 'blockedMove']);
     delayChallenge(wrap, () => onDone(reached), FAST ? 60 : 760);
   };
@@ -8853,7 +8860,7 @@ function runRopeBreak(box, onDone, opts = {}) {
   };
   const skip = addUntimedButton(wrap, () => {
     if (done) return;
-    done = true; cancelChallengeJob(tickJob);
+    done = true; cancelChallengeJob(tickJob); stage?.classList.remove('rope-danger');
     if (box.contains(wrap)) onDone(null);
   });
   wrap.querySelector('p').textContent = 'You’re down on the canvas. Tap Reach or the panel to crawl.';
@@ -9063,6 +9070,11 @@ function runComebackClap(box, onDone, opts = {}) {
     w.textContent = word; el.append(w); stage.append(el);
     setTimeout(() => el.remove(), 1300);
   };
+  // Ring-side feedback only: he stomps on each clap, the crowd's phones flash, and he glows when he fires up.
+  // It never touches the cue timer.
+  const you = quiet ? null : document.getElementById('boutYou');
+  const kick = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); };
+  const calm = () => { stage?.classList.remove('clap-on'); setTimeout(() => you?.classList.remove('clap-fired', 'clap-stomp'), 1800); };
   let goAt = null, done = false, timer = null;
   const openFor = Math.max(240, gap * .57);
   const finish = quality => {
@@ -9073,13 +9085,14 @@ function runComebackClap(box, onDone, opts = {}) {
     burst.textContent = { perfect:'ON THE CLAP!', hit:'WITH THEM!', early:'TOO SOON!', late:'MISSED IT!' }[quality];
     btn.disabled = true; skip.disabled = true;
     btn.textContent = { perfect:'Perfect', hit:'With the crowd', early:'Early', late:'Late' }[quality];
-    if (wrap.dataset.result === 'hit') { pop(quality === 'perfect' ? 'FIRED UP!' : 'HERE WE GO!', 'go'); playCues(['clap','clap','cheer']); }
+    if (wrap.dataset.result === 'hit') { pop(quality === 'perfect' ? 'FIRED UP!' : 'HERE WE GO!', 'go'); playCues(['clap','clap','cheer']); kick(you, 'clap-fired'); }
     else playCues(['blockedMove']);
+    calm();
     delayChallenge(wrap, () => onDone(quality), FAST ? 60 : 760);
   };
   const skip = addUntimedButton(wrap, () => {
     if (done) return;
-    done = true; cancelChallengeJob(timer);
+    done = true; cancelChallengeJob(timer); calm();
     if (box.contains(wrap)) onDone('untimed');
   });
   let started = false;
@@ -9089,6 +9102,7 @@ function runComebackClap(box, onDone, opts = {}) {
     if (!started) {
       started = true;
       btn.textContent = 'Wait for GO';
+      stage?.classList.add('clap-on');
       timer = delayChallenge(wrap, () => beat(0), 400);
       return;
     }
@@ -9102,7 +9116,7 @@ function runComebackClap(box, onDone, opts = {}) {
     c.classList.add('on');
     if (i < lead) {
       playCues(['clap']); pop('CLAP!', 'clap');
-      stage?.classList.remove('clap-pulse'); void stage?.offsetWidth; stage?.classList.add('clap-pulse');
+      kick(stage, 'clap-pulse'); kick(you, 'clap-stomp');
       timer = delayChallenge(wrap, () => beat(i+1), gap);
     } else {
       goAt = challengeNow();
