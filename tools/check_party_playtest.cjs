@@ -39,19 +39,19 @@ const {chromium}=require('playwright');
   assert.match(await p.locator('.recap-verdict').textContent(),/Bushido|win/i);
   await next();
   const buttons=p.locator('[data-party-choice]');assert.equal(await buttons.count(),3);
-  assert.equal(await scene(),'partyLawn');assert.doesNotMatch(await text('place'),/curtain/);
+  assert.equal(await scene(),'partyPack');assert.doesNotMatch(await text('place'),/curtain/);
   const saved=await p.evaluate(()=>JSON.stringify(s));
-  for(const [key,body,appeal,rel] of [['rest',0,0,0],['crew',-2,0,2],['photos',-1,2,0]]){
+  for(const [key,body,appeal,rel,mistake] of [['rest',0,0,0],['crew',-2,0,2,true],['crew',-1,0,2,false],['photos',-1,2,0]]){
     await p.evaluate(raw=>{s=JSON.parse(raw);show();},saved);
     const initial=await p.evaluate(()=>[s.mon,s.bod,s.ca,s.rel.pcyc||0]);
     await p.locator('[data-party-choice='+key+']').click();
     if(key==='crew'){
       // Pack-down mini-game: one wrong grab keeps the full Body cost.
-      await p.locator('.pack-job[data-job="steel"]').click();
+      if(mistake) await p.locator('.pack-job[data-job="steel"]').click();
       for(const job of ['ropes','canvas','boards','steel']) await p.locator('.pack-job[data-job="'+job+'"]').click();
       await p.waitForFunction(()=>!document.querySelector('.pack-beat'));
     }
-    assert.equal(await scene(),'partyLawn');
+    assert.equal(await scene(),'partyPack');
     assert.deepEqual(await p.evaluate(a=>[s.mon-a[0],s.bod-a[1],s.ca-a[2],(s.rel.pcyc||0)-a[3]],initial),[20,body,appeal,rel]);
     const paid=await p.evaluate(()=>s.mon);
     await p.evaluate(()=>show());

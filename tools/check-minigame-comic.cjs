@@ -5,12 +5,12 @@ const {pathToFileURL}=require('node:url');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
  try {
-  for(const [width,height] of [[1366,768],[1024,576],[360,640]]){
+  for(const [width,height] of [[1366,768],[1024,576],[390,844],[360,640]]){
    const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
    await page.evaluate(async()=>{
-     const art=await Promise.all(['pack-down-driveway.webp','ringside-clap.webp','rope-break.webp'].map(async key=>{
+     const art=await Promise.all(['pack-down-trailer.webp','ringside-clap.webp','rope-break.webp'].map(async key=>{
        const img=new Image();img.src=artworkURL('assets/minigames/'+key);await img.decode();return img.naturalWidth;
      }));
      if(art.some(w=>w<800)) throw Error('Artwork did not load at expected quality');
@@ -21,7 +21,7 @@ const {pathToFileURL}=require('node:url');
    assert.equal(await page.locator("body").getAttribute("data-scene"),"partyPack");
    await page.locator('[data-party-choice=crew]').click();
    await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
-   assert.match(await page.locator('.pack-panel').getAttribute('style'),/pack-down-driveway/);
+   assert.match(await page.locator('.pack-panel').getAttribute('style'),/pack-down-trailer/);
    if(process.env.CAPTURE && width===1024) await page.screenshot({path:process.env.CAPTURE});
    for(const b of await page.locator('.pack-beat button').all()) {
      assert.ok(await b.evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight+1), 'Pack-down action below viewport on '+width);
@@ -32,6 +32,8 @@ const {pathToFileURL}=require('node:url');
    assert.match(await page.locator('.pack-count').textContent(),/^0/);
    await load('ropes');
    assert.match(await page.locator('.pack-count').textContent(),/^1/);
+   assert.equal(await page.locator('.pack-slot.on').textContent(),'Ropes');
+   assert.equal(await page.locator('.pack-slot.on svg').count(),1);
    await page.getByRole('button',{name:'Load it normally'}).click();
    await page.waitForFunction(()=>s.q[s.qi].t==='res');
    assert.equal(await page.evaluate(()=>s.q[s.qi].e.bod),-2);

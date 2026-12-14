@@ -8,7 +8,7 @@ These are optional. They should change a small, visible payoff, not rewrite a bo
 | Rope break | Make repeated pulls before the next shot. | A clean break can preserve Crowd. A late reach can add wear. The standard move is still available without timing. |
 | Comeback | Listen or watch for three claps, then react to a separate GO cue. | A clean comeback can bring another row in. An untimed comeback keeps the original move. |
 | Promo | Choose a line that fits the message and optionally time delivery. | See line and timing points separately before posting the video. |
-| Pack-down | Load ring hardware from top to bottom; mistakes reveal the next layer. | At the birthday party, a clean load saves 1 Body compared with helping normally. |
+| Pack-down | Load ring hardware from top to bottom; mistakes reveal the next layer. | At the birthday party, a clean load saves 1 Body compared with helping normally. The trailer panel shows each piece as it goes in. |
 
 The tape opens from **Watch match tape** in the weekly planner. Pausing is safe. Returning to the main menu in the middle of a challenge reopens that choice without awarding the bonus. The rope-break artwork is a compact illustrated ringside cutaway; the crawl marker and deadline are rendered separately so they stay legible.
 
@@ -43,3 +43,5 @@ A paid six-shirt run opens the Redgum table. The crowd places size orders: kids�
 ### Redgum canteen rush
 
 Take the counter shift in the Kitchen scene to run five intermission orders. Match the tickets with nuggets, chips and water and send the tray out. Stock begins with two portions of each hot item; cook batches of two while there’s still food on the pass. The untimed version restocks instantly and serves one ticket at a time. In Rush mode, cooking takes a few seconds and new tickets overlap; use the wait to serve other customers. Pause freezes both the cooking and patience clocks. Wrong orders are returned without using food, but lose patience in Rush. The original +2 Rep and −2 Body apply whether you play or skip; four clean tickets earn +1 Rep, or +2 for all five clean in Rush. Redgum keeps the till and the shift never guarantees a match.
+
+Timed moves show Early, Hit here and Late directly below the needle. The marked window, optional skip, pace and scoring are unchanged.

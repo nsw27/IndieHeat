@@ -4755,7 +4755,7 @@ const PAINTED = {
   interstateHall:{room:arenaImage('interstate'),panel:'#25212c',edge:'#b3a2bb',ink:'#f6e5e1'},
   ownHall:{room:arenaImage('own'),panel:'#301b22',edge:'#ec9567',ink:'#ffe8c5'},
   redgumTraining:{room:'assets/arenas/redgum-practice.webp',panel:'#282024',edge:'#df9570',ink:'#ffe7ce'},
-  partyPack: {room:'assets/minigames/pack-down-driveway.webp',panel:'#2d1f24',edge:'#db9565',ink:'#fae7cd'},
+  partyPack: {room:'assets/minigames/pack-down-trailer.webp',panel:'#2d1f24',edge:'#db9565',ink:'#fae7cd'},
   partyLawn: {room:arenaImage('party'),panel:'#20251d',edge:'#c4b272',ink:'#faefd1'},
   dayJob: { room:'assets/venues/day-job-office.webp', panel:'#1c232a', edge:'#9bb8c7', ink:'#f1e9db' },
   trainingHall: { room:'assets/venues/backyard-room.jpg', ring:'assets/venues/backyard-ring.jpg', panel:'#291b14', edge:'#edab62', ink:'#ffdfbb' },
@@ -8716,10 +8716,11 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   beat.className = 'timing-beat';
   beat.dataset.ready = 'false';
   if (opts.tag) beat.dataset.tag = opts.tag;
-  beat.innerHTML = '<p></p><div class="timing-track"><i class="timing-ticks"></i><div class="timing-zone"><b class="timing-sweet"></b></div><div class="timing-marker"></div><span class="timing-burst" aria-live="polite"></span></div>';
+  beat.innerHTML = '<p></p><div class="timing-track"><i class="timing-ticks"></i><div class="timing-zone"><b class="timing-sweet"></b></div><div class="timing-marker"></div></div><div class="timing-labels" aria-hidden="true"><span>Early</span><span class="timing-target">Hit here</span><span>Late</span></div><span class="sr-only timing-burst" aria-live="polite"></span>';
   beat.querySelector('p').textContent = prompt;
   const zone = beat.querySelector('.timing-zone'), marker = beat.querySelector('.timing-marker');
   zone.style.left = (lo * 100) + '%'; zone.style.width = ((hi - lo) * 100) + '%';
+  beat.style.setProperty('--timing-centre', (mid * 100) + '%');
   marker.style.animationDuration = (opts.speed || 1.4) + 's';
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -8751,7 +8752,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     marker.style.left = 'calc(' + (pct * 100) + '% - 4px)';
     const words = TIMING_BURST[quality], burst = beat.querySelector('.timing-burst');
     burst.textContent = words[Math.floor(Math.random() * words.length)];
-    burst.style.left = Math.min(82, Math.max(18, pct * 100)) + '%';
+    beat.querySelector('.timing-target').textContent = hit ? (quality === 'perfect' ? 'Perfect' : 'On the beat') : (quality === 'early' ? 'Too early' : 'Too late');
     btn.textContent = hit ? (quality === 'perfect' ? 'Perfect' : 'Timed') : quality === 'early' ? 'Early' : 'Late';
     playCues(hit ? (quality === 'perfect' ? ['clap', 'clap'] : ['clap']) : ['blockedMove']);
     settle(hit,quality);
@@ -10844,14 +10845,13 @@ function matchMoveBeat(last) {
 }
 const matchPoseReady={};
 function preloadMatchPoses() {
-  for(const key of ['dropkick','slam']){
-    const el=$('boutAction'+(key==='slam'?'Slam':'Dropkick'));
-    if(el.dataset.loading) continue;
-    el.dataset.loading='true';
-    const url=artworkURL('assets/action-poses/action-'+key+'.webp');
-    el.setAttribute('href',url);
+  for(const key of ['dropkick','slam','merc-dropkick']){
+    if (matchPoseReady[key] !== undefined) continue;
+    matchPoseReady[key]=false;
+    const url=artworkURL('assets/action-poses/'+(key==='merc-dropkick'?key:'action-'+key)+'.webp');
     const img=new Image();
-    img.onload=()=>{matchPoseReady[key]=true;};
+    img.onload=()=>{matchPoseReady[key]=url;};
+    img.onerror=()=>{delete matchPoseReady[key];};
     img.src=url;
   }
 }
@@ -10867,11 +10867,13 @@ function layoutMoveAccent(art) {
   for(const id of fighters)$(id).style.setProperty('--move-opp-x',center+'px');
   if(art.dataset.actionPose==='dropkick'){
     const img=$('boutActionDropkick');
-    img.setAttribute('x',center-158);img.setAttribute('y',44);
+    img.setAttribute('href',matchPoseReady[art.dataset.actionGear==='merc'?'merc-dropkick':'dropkick']);
+    img.setAttribute('x',center-165);img.setAttribute('y',44);
     $('boutKickShadow').setAttribute('cx',center-80);
     img.setAttribute('width',150);img.setAttribute('height',74);
   }else if(art.dataset.actionPose==='slam'){
     const img=$('boutActionSlam');
+    img.setAttribute('href',matchPoseReady.slam);
     img.setAttribute('x',center-123);img.setAttribute('y',34);
     img.setAttribute('width',114);img.setAttribute('height',100);
   }
@@ -10999,7 +11001,7 @@ function finishStamp(result, ending, detail) {
   setTimeout(() => el.remove(), 2600);
 }
 /* Crowd streak: shown once two exchanges in a row have raised the crowd. Three or more lifts the match rating. */
-function drawCrowdStreak(b, last, animate) {
+function drawCrowdStreak(b, last, animate, contact = 0) {
   const box = $('crowdStreak'), n = b.streak || 0, broke = !!last && !n && (last.streakBefore || 0) >= 2;
   const live = !b.drill && !b.tutorial;
   box.hidden = !live || (n < 2 && !broke);
@@ -11016,6 +11018,7 @@ function drawCrowdStreak(b, last, animate) {
     const banner = document.createElement('div');
     banner.className = 'streak-banner'; banner.setAttribute('aria-hidden','true');
     banner.innerHTML = '<b>HOT STREAK!</b>';
+    banner.style.animationDelay = (contact ? contact + .075 : 0) + 's';
     stage.append(banner);
     setTimeout(() => banner.remove(), 1900);
   }
@@ -11441,12 +11444,19 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   delete art.dataset.cheer;
   delete art.dataset.actionFx;
   delete art.dataset.actionPose;
-  if (b.bushidoGear !== false && !b.mask && !b.tag && !b.drill) preloadMatchPoses();
+  delete art.dataset.actionGear;
+  if (!b.drill && (b.mask || b.bushidoGear !== false)) preloadMatchPoses();
   const impact=animate && last ? ringImpact(b,last,turn) : '';
   const moveBeat=MOVE_BEATS[impact];
   if(moveBeat) {
     art.dataset.actionFx=impact;
-    if(!b.mask && !b.tag && !b.drill && matchPoseReady[impact])art.dataset.actionPose=impact;
+    const merc = !!b.mask;
+    const key = merc ? (impact==='dropkick' ? 'merc-dropkick' : '') : impact;
+    // Only replace the wrestler we have matching art for, never the legal tag partner.
+    if (!b.drill && b.tag?.legal !== 'johnny' && (merc || b.bushidoGear !== false) && matchPoseReady[key]) {
+      art.dataset.actionGear = merc ? 'merc' : 'bushido';
+      art.dataset.actionPose = impact;
+    }
   }
   void art.getBoundingClientRect();
   if (pinVictory) art.dataset.motion = 'pin-win';
@@ -11490,7 +11500,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     }
   }
   if (animate && last && b.heat > last.heatBefore) art.dataset.cheer = 'true';
-  drawCrowdStreak(b, last, animate);
+  drawCrowdStreak(b, last, animate, moveBeat?.delay || 0);
   drawVsStatus(it, animate);
   if (animate && (playerHit || opponentHit)) {
     const hitCard = $(playerHit ? 'pcard' : 'rcard');
@@ -12418,13 +12428,15 @@ function runPackDown(box, onDone, opts = {}) {
     + '<p>Take it apart from the top down. Ropes first, steel last.</p><div class="pack-trailer" aria-label="Loaded gear"></div>'
     + '<div class="pack-jobs"></div><span class="pack-burst" aria-live="polite"></span>';
   if (opts.protectBody) wrap.querySelector('p').textContent += ' A clean load saves 1 Body.';
-  const packArt = opts.party ? 'assets/minigames/pack-down-driveway.webp' : 'assets/moments/load-in.png';
+  const packArt = opts.party ? 'assets/minigames/pack-down-trailer.webp' : 'assets/moments/load-in.png';
   wrap.querySelector('.pack-panel').style.setProperty('--pack-comic','url("'+artworkURL(packArt)+'")');
   const count=wrap.querySelector('.pack-count');
   const trailer = wrap.querySelector('.pack-trailer'), jobs = wrap.querySelector('.pack-jobs'), burst = wrap.querySelector('.pack-burst');
   for (let i = 0; i < PACK_JOBS.length; i++) {
     const slot = document.createElement('i');
-    slot.className = 'pack-slot'; slot.textContent = String(i+1); trailer.append(slot);
+    slot.className = 'pack-slot';
+    slot.innerHTML = '<span class="pack-slot-number">'+(i+1)+'</span><span>Empty</span>';
+    trailer.append(slot);
   }
   const order = PACK_JOBS.map(j => j[0]);
   let next = 0, mistakes = 0, done = false;
@@ -12445,10 +12457,12 @@ function runPackDown(box, onDone, opts = {}) {
       if (done || b.disabled) return;
       if (key === order[next]) {
         b.disabled = true; b.classList.add('packed');
-        const slot = trailer.children[next]; slot.textContent = label; slot.classList.add('on');
+        const slot = trailer.children[next];
+        slot.innerHTML = comicMiniMark(key)+'<span>'+label+'</span>';
+        slot.classList.add('on');
         next++;
         count.textContent=next+' / '+order.length+' loaded';
-        say(label+' loaded.', 'ok');
+        say(label+' loaded'+(next===order.length ? '.' : ' · '+(order.length-next)+' to go.'), 'ok');
         jobs.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
         playCues([key === 'steel' ? 'slam' : 'mat']);
         if (next === order.length) {
