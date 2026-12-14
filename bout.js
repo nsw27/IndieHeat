@@ -205,7 +205,7 @@ const PLANNED_CUTOFF = {
   heel: {
     cue:'Shut down that little fightback. You’re building towards the comeback, not trying to keep them down for the rest of the match.',
     moves:{
-      'cut-visible':{label:'Cut them off where the front row can see', heat:1, trust:1, motion:'strike', text:'You catch the third shot and take control again. The crowd boos you, then starts calling for them to get up. That’s who they want to see back in it.'},
+      'cut-visible':{label:'Cut them off with a clothesline', heat:1, trust:1, motion:'strike', text:'You stop the third shot with a clothesline and take control again. The crowd boos you, then starts calling for them to get up. That’s who they want to see back in it.'},
       'cut-quiet':{label:'Take them back to the hold and buy a breath', wind:1, motion:'lock', text:'You pull the babyface back into the hold. You’ve got a breath to spare and a second to tell them where you’ll leave the opening.'}
     }
   }
@@ -341,7 +341,7 @@ const HEEL_EXCHANGES = {
     'heel-lock':{label:'Start with the agreed lock-up', trust:1, text:'You show the babyface exactly where you want to take the first hold. The two of you are in step. The front row is still deciding who to cheer.'}
   }},
   1:{ cue:'The babyface gets a foot under them. The front row is waiting to see if they get back up.', moves:{
-    'heel-cutoff':{label:'Cut off their comeback where the crowd can see', heat:2, wind:-2, wear:1, motion:'strike', position:'centre', text:'You leave them up just long enough for the front row to stand. Then you cut them off and make sure everyone catches your grin.'},
+    'heel-cutoff':{label:'Cut off their comeback with a big boot', heat:2, wind:-2, wear:1, motion:'strike', position:'centre', text:'You leave them up just long enough for the front row to stand. Then the big boot wipes out the opening. You make sure everyone catches your grin.'},
     'heel-fake-break':{label:'Take a cheap shot during the rope break', heat:1, trust:-1, wind:-1, motion:'strike', position:'ropes', text:'You back off on four and take one cheap shot as the ref steps between you. The front row saw it. Your partner whispers that you’ve still got to give them time for the finish.'},
     'heel-feed':{label:'Give the babyface space to fight back', heat:1, trust:1, motion:'bump', position:'centre', text:'You call for the next shot where only your partner can hear and give them room to throw it. Someone at the rail pounds the apron when they see you go down.'}
   }},
@@ -383,8 +383,10 @@ function heelLedExchange(b) {
     moves:{
       'heel-heat-hold':{label:'Take the wrist and slow it down', support:1, heat:1, wind:1, trust:1, motion:'lock',
         text:'You take the wrist and stay in the middle. You call the next opening under your breath. They can hear you; the crowd can only see them trying to reach the ropes.'},
-      'heel-heat-shortcut':{label:'Take a cheap shot where the front row can see', heat:2, wind:-1, trust:-1, motion:'strike',
-        text:'You take the cheap shot where half the room can see it. They boo you. That doesn’t mean they’re asking for the babyface yet.'}
+      'heel-heat-shortcut':{label:'Cut them off with a cheap big boot', heat:2, wind:-1, trust:-1, motion:'strike',
+        text:'You catch them turning with the big boot where half the room can see it. They boo you. That doesn’t mean they’re asking for the babyface yet.'},
+      'heel-heat-slam':{label:'Plant them with a body slam',heat:3,wind:-3,wear:1,motion:'slam',position:'centre',
+        text:'You call it low, set your feet and plant them in the centre. The canvas thuds. You leave them enough room to sell the fall before you close in.'}
     }
   };
   if (b.phase === 2) {
@@ -679,7 +681,7 @@ function matchStatOptions(b) {
   if (b.phase === 2 && b.cutoffState === 'cut' && heelMayCut(b))
     choices.push(['rep-opening','Use your standing to ask for the comeback you agreed']);
   if (canReadComeback(b))
-    choices.push(['body-rebound','Spring straight back up into a running comeback']);
+    choices.push(['body-rebound','Spring up into a jumping side kick']);
   return choices;
 }
 
@@ -777,6 +779,13 @@ function matchMoveRequirements(b, key) {
   }
   if (key === 'slam' && canReadComeback(b)) wind(1);
   if (key === 'catch-showboat') wind(1);
+  if (key==='heel-heat-slam') {
+    wind(3); trust(2);
+    if (a?.restricted) missing.push('recover from injury');
+    else if (Number.isInteger(a?.condition) && a.condition<MATCH_STAT_THRESHOLDS.lift)
+      missing.push('Body '+a.condition+'/'+MATCH_STAT_THRESHOLDS.lift);
+    if (b.ring==='soft' && !b.checked) missing.push('check the soft mat');
+  }
   if (key === 'reel-take-back') missing.push(...reelSpotNeeds(b));
   if (partyBooking(b)) {
     if (['party-chop','party-kid-help'].includes(key)) {
@@ -816,6 +825,7 @@ const LOCKED_MOVE_PREVIEWS = Object.freeze({
   'rep-cue':'Build Trust and get a clear call for the next opening',
   'rep-opening':'Get your agreed comeback back · Costs 1 Stamina',
   'body-rebound':'Big Crowd reaction without a lift · Costs 2 Stamina',
+  'heel-heat-slam':'Trade 3 Stamina and 1 Body for a bigger crowd reaction',
   'skill-redirect':'Build Trust without taking a fall · Costs 1 Stamina',
   'skill-chain':'Big Crowd reaction without a lift · Costs 2 Stamina · He has to listen. A soft mat you didn’t check still spoils it'
 });
@@ -881,6 +891,7 @@ function matchChoiceHint(b, key) {
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
     case 'lock': return partyBooking(b) ? 'Set the pace together. Builds full Trust.' : 'Safe. He relaxes. The next call is easier';
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Hard on a sore knee';
+    case 'heel-heat-slam': return 'Big Crowd reaction · Costs 3 Stamina and 1 Body · Leaves room for their comeback';
     case 'play': return 'Save your breath. You stay fresh for the heat';
     case 'heel': return 'Draw boos from his corner · Costs 1 Stamina';
     case 'frame-open': return 'Give the camera a clear opening · Costs 1 Stamina';
@@ -1228,7 +1239,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     b.heat += comebackCrowd(b) === 'quiet' ? 2 : 3;
     b.position = 'centre';
     motion = 'strike';
-    text = 'You’re back on your feet before he can lean down again. Your legs hold through the run and you turn the exchange around without asking him to go up for a lift.';
+    text = 'You spring back up. The jumping side kick sends him to the mat, and you land on your feet. You get the crowd back without asking him to take a lift.';
   } else if (move === 'feed-his-reel') {
     const spent=b.wind<2;
     b.wind-=2;b.trust++;b.heat+=spent?0:2;b.wear+=spent?2:1;

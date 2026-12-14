@@ -2085,6 +2085,7 @@
                     <image id="traineeReady" x="305" y="36" width="120" height="145" preserveAspectRatio="xMidYMax meet"/>
                     <image id="traineeScared" x="298" y="32" width="128" height="150" preserveAspectRatio="xMidYMax meet"/>
                   </g>
+                  <ellipse id="paintedPlayerShadow" fill="#201925" opacity=".56" aria-hidden="true"/>
                   <g id="boutBushido">
                     <image id="bushidoStance" x="96" y="8" width="168" height="210" preserveAspectRatio="xMidYMin meet"/>
                     <image id="bushidoReach" x="72" y="12" width="200" height="200" preserveAspectRatio="xMidYMin meet"/>
@@ -2095,8 +2096,7 @@
                   </g>
                   <ellipse id="boutKickShadow" cy="129" rx="24" ry="4" fill="#1a101f" opacity=".43" aria-hidden="true"/>
                   <g id="boutActionFigure" aria-hidden="true">
-                    <image id="boutActionDropkick" class="action-dropkick" preserveAspectRatio="xMaxYMid meet"/>
-                    <image id="boutActionSlam" class="action-slam" preserveAspectRatio="xMaxYMax meet"/>
+                    <image id="boutActionArt" preserveAspectRatio="xMaxYMax meet"/>
                   </g>
                   <g id="boutResultPose">
                     <ellipse id="boutResultShadow" fill="#211927" opacity=".42"/>
@@ -2117,6 +2117,7 @@
                   <g id="slamOpponent" aria-hidden="true">
                     <ellipse class="slam-ground" rx="43" ry="3" />
                     <g class="slam-fall">
+                      <image id="slamOpponentTrail" preserveAspectRatio="xMidYMax meet"/>
                       <path class="slam-ink" d="M-49-10q-2-6 3-9l8-1 6 4 1 4 7-4 14-2 12 3 9-5 14-1 13 7 8 2 5 5-2 4-11 1-10-6-11 1-6 5-17-1-13 2-13-1-9-3-6-1z"/>
                       <path class="slam-head" d="M-48-14q0-4 5-4l6 1 2 3 3 2-3 1v3l-5 2-6-2z"/>
                       <path class="slam-limb" d="M-23-13q7 3 13 8l16-3 4 4-4 4-16 1-13-4-9-5"/>
@@ -11857,7 +11858,7 @@ function ringsideReaction(b) {
   if (last.move === 'known-chant') return 'The regulars start your chant';
   if (last.move === 'rep-cue') return 'He agrees to signal the comeback';
   if (last.move === 'rep-opening') return 'He gives you the comeback';
-  if (last.move === 'body-rebound') return 'The running comeback lands';
+  if (last.move === 'body-rebound') return 'The jumping side kick lands';
   if (last.move?.startsWith('hope-')) return 'The crowd sees a way back';
   if (['cut-sell','cut-breathe','cut-visible','cut-quiet'].includes(last.move)) return 'The heel cuts off the first fightback';
   if (last.tagCount===5) return 'Five · The ref breaks it up';
@@ -12033,7 +12034,8 @@ function updateBoutCamera() {
     // SVG "meet" alone still paints outside its viewBox. Give partial cut-outs a real camera edge.
     for (const [key,value] of Object.entries({x,y,width,height})) $('arenaCameraRect').setAttribute(key,value);
   }
-  const pose = motion === 'bump' ? 'guard' : ['lock', 'strike', 'slam'].includes(motion) ? 'reach' : art.dataset.exchange === 'pressure' ? 'guard' : 'stance';
+  delete art.dataset.playerGround;
+  const pose = art.dataset.actionPose ? 'stance' : motion === 'bump' ? 'guard' : ['lock', 'strike', 'slam'].includes(motion) ? 'reach' : art.dataset.exchange === 'pressure' ? 'guard' : 'stance';
   if (training) {
     const acting = ['lock', 'strike', 'slam', 'bump'].includes(motion);
     art.dataset.trainPose = acting ? 'open' : 'fist';
@@ -12084,8 +12086,20 @@ function updateBoutCamera() {
       const frames = stance
         ? { stance:[104,31,140,143], guard:[91,33,157,160], reach:[88,34,163,143] }
         : { stance:[109,24,126,140], guard:[99,24,142,140], reach:[99,24,142,140] };
-      const [x,y,w,h]=frames[pose];
-      for (const [key,value] of Object.entries({x,y,width:w,height:h})) player.setAttribute(key,value);
+      const ready=pose==='stance' && art.dataset.approvedGear!=='false' && matchPoseReady[combatPoseKey(stance?'bushido':'merc','ready')];
+      if (ready?.aspect) {
+        const depth = wide ? 112 : 123;
+        const center=stance ? 167 : 169, floor=144;
+        const width=depth*ready.aspect;
+        if (player.getAttribute('href') !== ready.url) player.setAttribute('href',ready.url);
+        for (const [key,value] of Object.entries({x:center-width/2,y:floor-depth,width,height:depth})) player.setAttribute(key,value);
+        const shadow=$('paintedPlayerShadow');
+        for (const [key,value] of Object.entries({cx:center,cy:floor-1,rx:width*.40,ry:3.8})) shadow.setAttribute(key,value);
+        art.dataset.playerGround='ready';
+      } else {
+        const [x,y,w,h]=frames[pose];
+        for (const [key,value] of Object.entries({x,y,width:w,height:h})) player.setAttribute(key,value);
+      }
     }
   }
   layoutMoveAccent(art);
@@ -12231,28 +12245,38 @@ function showMatchPayoff(it) {
    happened; they change nothing and skip themselves when motion is reduced. */
 const MOVE_BEATS = {
   dropkick:{delay:.20,x:-17,y:67,jolt:[9,2],scale:1.02,sound:'dropkick',words:['DROP KICK!'],line:'Dropkick lands'},
+  sidekick:{delay:.27,x:-14,y:67,jolt:[10,4],scale:1.09,sound:'dropkick',words:['SIDE KICK!'],line:'Jumping side kick lands'},
+  bigboot:{delay:.22,x:-14,y:73,jolt:[7,7],scale:1.13,sound:'strike',words:['BIG BOOT!'],line:'Merc cuts them off with the big boot'},
   slam:{delay:.40,x:-15,y:120,jolt:[5,11],scale:1.14,sound:'slam',words:['KA-THUD!'],line:'Slam hits the canvas'},
   clothesline:{delay:.13,x:-17,y:69,jolt:[6,2],scale:.94,sound:'clothesline',words:['WHAP!'],line:'Quick clothesline'},
   'blocked-lift':{delay:.24,x:-103,y:119,jolt:[3,3],scale:.94,sound:'blockedLift',words:['NO LIFT!'],line:'The lift breaks down'}
 };
-function matchMoveBeat(last) {
+function matchMoveBeat(last, b) {
   if (!last) return '';
   const {move,motion}=last;
-  if (move==='rush' && motion==='strike') return 'dropkick';
-  if (move==='flash' && motion==='strike') return 'clothesline';
+  if (motion==='strike') {
+    if (move==='rush') return 'dropkick';
+    if (move==='body-rebound' && !b?.mask) return 'sidekick';
+    if (b?.mask && ['heel-cutoff','heel-heat-shortcut'].includes(move)) return 'bigboot';
+    if (move==='flash' || b?.mask && move==='cut-visible') return 'clothesline';
+  }
   if (motion==='slam') return 'slam';
   if (motion==='bump' && ['slam','extra-finish'].includes(move)) return 'blocked-lift';
   return '';
 }
 const matchPoseReady={};
+const COMBAT_POSE_GEARS={bushido:['ready','slam','clothesline','dropkick','sidekick'],merc:['ready','slam','clothesline','dropkick','bigboot']};
+function combatPoseKey(gear,move){ return gear+'-'+move; }
 function preloadMatchPoses() {
-  for(const key of ['dropkick','slam','merc-dropkick']){
-    if (matchPoseReady[key] !== undefined) continue;
-    matchPoseReady[key]=false;
-    const url=artworkURL('assets/action-poses/'+(key==='merc-dropkick'?key:'action-'+key)+'.webp');
-    const img=new Image();
-    img.onload=()=>{matchPoseReady[key]=url;};
-    img.onerror=()=>{delete matchPoseReady[key];};
+  for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
+    const key=combatPoseKey(gear,move);
+    if (key in matchPoseReady) continue;
+    const url=artworkURL('assets/action-poses/'+key+'.webp');
+    const img=new Image(), entry=matchPoseReady[key]={url,aspect:0};
+    img.onload=()=>{
+      entry.aspect=img.naturalWidth/img.naturalHeight;
+      if ($('vn').classList.contains('in-bout') && move==='ready') updateBoutCamera();
+    };
     img.src=url;
   }
 }
@@ -12317,7 +12341,7 @@ const OPPONENT_DOWN_CONTACT = {
   'trainee':[.83,.91,.96]
 };
 const opponentDownCache = new Map();
-let liveOpponentDown = null;
+let liveOpponentDown = null, ringDownEntry = null;
 function preloadOpponentDown(stance) {
   const key = OPPONENT_DOWN_BY_STANCE[stance?.replace(/^assets\//,'')];
   if (!key) return null;
@@ -12384,7 +12408,7 @@ function syncOpponentDown() {
 }
 function renderOpponentDown(it, stance, pin, impact, animate) {
   const entry = preloadOpponentDown(stance), last = it.b.last;
-  if (!entry || !last || !(pin || !last.result && ['slam','dropkick','clothesline'].includes(impact) && animate)) {
+  if (!entry || !last || !(pin || !last.result && ['slam','dropkick','clothesline','sidekick','bigboot'].includes(impact) && animate)) {
     if (!entry || liveOpponentDown?.item !== it || liveOpponentDown?.last !== last) liveOpponentDown=null;
     syncOpponentDown();
     return;
@@ -12406,32 +12430,43 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
 
 function layoutMoveAccent(art) {
   if(!art.dataset.actionFx)return;
-  const beat=MOVE_BEATS[art.dataset.actionFx];
+  const move=art.dataset.actionFx;
+  const beat=MOVE_BEATS[move];
   const painted=art.dataset.oppArt==='true';
   const center = !painted ? (art.dataset.drill==='true'?362:326)
     : art.dataset.legal ? 340 : art.dataset.position==='corner' ? 293 : art.dataset.position==='ropes' ? 304 : 323;
-  // Keep contact art anchored in ring coordinates on both the depth and wide cameras.
-  const fall = art.dataset.actionPose==='slam' && painted;
+  const fall = move==='slam' && painted && art.dataset.actionPose==='slam';
   art.toggleAttribute('data-slam-insert',fall);
-  if (art.dataset.actionFx === 'slam') {
+  const trail=$('slamOpponentTrail');
+  const trailArt=fall && ringDownEntry?.aspect ? ringDownEntry : null;
+  art.toggleAttribute('data-slam-trail',!!trailArt);
+  if(trailArt){
+    trail.setAttribute('href',trailArt.url);
+    const height=103/trailArt.aspect;
+    for(const [key,value] of Object.entries({x:-51.5,y:3-height,width:103,height})) trail.setAttribute(key,value);
+  } else trail.removeAttribute('href');
+  if (move === 'slam') {
     const mark = opponentMatMark(art,art.dataset.drill === 'true' ? 142 : 111,art.dataset.pinVictory ? 'pin' : 'impact');
     $('slamOpponent').setAttribute('transform','translate('+mark.x+' '+mark.y+')');
     $('boutActionFX').setAttribute('transform','translate('+mark.x+' '+mark.y+')');
   } else $('boutActionFX').setAttribute('transform','translate('+(center+beat.x)+' '+beat.y+')');
-  const fighters=['paintedOpponent','paintedContact','boutBushido'];
-  for(const id of fighters)$(id).style.setProperty('--move-opp-x',center+'px');
-  if(art.dataset.actionPose==='dropkick'){
-    const img=$('boutActionDropkick');
-    img.setAttribute('href',matchPoseReady[art.dataset.actionGear==='merc'?'merc-dropkick':'dropkick']);
-    img.setAttribute('x',center-165);img.setAttribute('y',44);
-    $('boutKickShadow').setAttribute('cx',center-80);
-    img.setAttribute('width',150);img.setAttribute('height',74);
-  }else if(art.dataset.actionPose==='slam'){
-    const img=$('boutActionSlam');
-    img.setAttribute('href',matchPoseReady.slam);
-    img.setAttribute('x',center-123);img.setAttribute('y',34);
-    img.setAttribute('width',114);img.setAttribute('height',100);
-  }
+  for(const id of ['paintedOpponent','paintedContact','boutBushido'])$(id).style.setProperty('--move-opp-x',center+'px');
+  const pose=art.dataset.actionPose;
+  const sprite=matchPoseReady[combatPoseKey(art.dataset.actionGear,pose)];
+  if(!pose || !sprite?.aspect)return;
+  const image=$('boutActionArt'), shadow=$('boutKickShadow');
+  const airborne = ['dropkick','sidekick'].includes(pose);
+  const view=art.viewBox.baseVal;
+  const reach=pose==='slam'?center-6:['sidekick','bigboot'].includes(pose)?center+8:center+3;
+  const floor=141;
+  const span=Math.min(airborne?(pose==='sidekick'?140:146):116, reach-view.x-16);
+  const height=airborne?span/sprite.aspect:Math.min(pose==='slam'?107:113,span/sprite.aspect);
+  const width=height*sprite.aspect;
+  setSvgArt(image,'assets/action-poses/'+combatPoseKey(art.dataset.actionGear,pose)+'.webp',
+    {x:reach-width,y:airborne?beat.y-height*(pose==='sidekick'?.34:.42):floor-height,width,height});
+  shadow.setAttribute('cx',reach-width*(airborne?.58:.64));
+  shadow.setAttribute('cy',floor-1);
+  shadow.setAttribute('rx',Math.min(31,width*.27));
 }
 
 const RING_SFX = {
@@ -12457,7 +12492,7 @@ function ringSfx(frame, impact, playerHit, opponentHit) {
 function ringImpact(b, last, turn) {
   if (turn) return 'turn';
   if (last.result && !last.result.draw && !last.result.method && !last.result.extraSpot) return 'pin';
-  const called = matchMoveBeat(last);
+  const called = matchMoveBeat(last,b);
   if (called) return called;
   const impact = { 'rope-break':'rope', 'near-you':'kickout', 'near-opp':'kickout', slam:'slam', bump:'bump', strike:'strike', tag:'tag', walkout:'walkout' }[last.motion];
   return impact || (b.heat >= 4 && b.heat > last.heatBefore ? 'heat' : '');
@@ -12823,7 +12858,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   vsRightArt = null;
   const baseOpponentStance = b.drill ? castArt('trainee','n') : team ? team.oppLegal : opponentArtwork(opponent,who,'n');
   setRingOpponent(b.drill ? null : team ? team.oppLegal : reactionArt || opponentArtwork(opponent, who, mood));
-  preloadOpponentDown(baseOpponentStance);
+  ringDownEntry=preloadOpponentDown(baseOpponentStance);
   if (team) preloadOpponentDown(team.oppApron);
   const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
   ringFrame.dataset.showMood = b.drill ? 'practice' : b.heat >= 5 ? 'roaring' : b.heat >= 3 ? 'warm' : 'quiet';
@@ -12910,10 +12945,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   art.dataset.turn = String(turn);
   art.toggleAttribute('data-takeover',!!last && !result && b.controlLostAt===b.phase);
   art.dataset.bushidoGear = 'true';
+  art.dataset.approvedGear = String(b.mask || b.bushidoGear !== false);
   art.dataset.mask = String(!!b.mask);
   if (b.mask) {
     for (const [pose, file] of Object.entries(MERC_RING)) {
-      const href = artworkURL('assets/merc/' + file);
+      const ready=pose==='stance' && matchPoseReady['merc-ready'];
+      const href = ready?.aspect ? ready.url : artworkURL('assets/merc/' + file);
       if (bushidoMatchArt[pose].getAttribute('href') !== href) {
         bushidoMatchArt[pose].dataset.ready = '';
         bushidoMatchArt[pose].setAttribute('href', href);
@@ -12922,7 +12959,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   } else {
     for (const [pose, file] of Object.entries(bushidoMatchFile)) {
       if (pose === 'fist' || pose === 'open') continue;
-      const href = artworkURL('assets/bushido/match/' + file + '.png');
+      const ready=pose==='stance' && b.bushidoGear!==false && matchPoseReady['bushido-ready'];
+      const href = ready?.aspect ? ready.url : artworkURL('assets/bushido/match/' + file + '.png');
       if (bushidoMatchArt[pose].getAttribute('href') !== href) {
         bushidoMatchArt[pose].dataset.ready = '';
         bushidoMatchArt[pose].setAttribute('href', href);
@@ -13028,15 +13066,16 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   delete art.dataset.actionPose;
   delete art.dataset.actionGear;
   delete art.dataset.slamInsert;
+  delete art.dataset.slamTrail;
   if (!b.drill && (b.mask || b.bushidoGear !== false)) preloadMatchPoses();
   const impact=animate && last ? ringImpact(b,last,turn) : '';
   const moveBeat=MOVE_BEATS[impact];
   if(moveBeat) {
     art.dataset.actionFx=impact;
     const merc = !!b.mask;
-    const key = merc ? (impact==='dropkick' ? 'merc-dropkick' : '') : impact;
+    const key = combatPoseKey(merc?'merc':'bushido',impact);
     // Only replace the wrestler we have matching art for, never the legal tag partner.
-    if (!b.drill && b.tag?.legal !== 'johnny' && (merc || b.bushidoGear !== false) && matchPoseReady[key]) {
+    if (!b.drill && b.tag?.legal !== 'johnny' && (merc || b.bushidoGear !== false) && matchPoseReady[key]?.aspect) {
       art.dataset.actionGear = merc ? 'merc' : 'bushido';
       art.dataset.actionPose = impact;
     }
@@ -13194,7 +13233,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const disruption = {
     dog:'Dog in the ring', spectator:'Spectator down', gate:'Spectator on the apron'
   }[art.dataset.interruption];
-  ringCue.textContent = result ? '' : last ? (MOVE_BEATS[matchMoveBeat(last)]?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
+  ringCue.textContent = result ? '' : last ? (MOVE_BEATS[matchMoveBeat(last,b)]?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
   if (last && !result && b.controlLostAt===b.phase) ringCue.textContent=headline;
   ringCue.hidden = !ringCue.textContent;
   ringCue.toggleAttribute('data-result', !!last);
@@ -13448,7 +13487,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       $('ringFrame').dataset.call = button.dataset.tactic;
       save();
       const { motion, move, result } = b.last;
-      const moveBeat = MOVE_BEATS[matchMoveBeat(b.last)];
+      const moveBeat = MOVE_BEATS[matchMoveBeat(b.last,b)];
       const actionCue = moveBeat?.sound || { lock:'lock', strike:'strike', slam:'slam', tag:'tag', reset:'lock' }[motion];
       const ending = matchEnding(b,result);
       const pin = ending === 'pin';
@@ -13529,7 +13568,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
 const COMPACT_MATCH_CALLS={
   flash:'Quick escape',slam:'Big slam','catch-showboat':'Cut in on his pose',
   'wait-crowd':'Stay down and breathe','steady-comeback':'Simple turnaround',
-  'body-rebound':'Running comeback','skill-chain':'Chain the wrist escape',
+  'body-rebound':'Jumping side kick','skill-chain':'Chain the wrist escape',
   'rehearsed-comeback':'Use the rehearsed cue','known-chant':'Start their chant',
   'rep-opening':'Ask for your comeback','rep-cue':'Ask for a clear cue',
   'turn-centre':'Bring him to centre','quick-counter':'Counter now'
