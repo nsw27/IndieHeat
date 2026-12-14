@@ -19,10 +19,20 @@ test('the four named wrestlers only use reaction art on their own active beat',(
   assert.match(box.storyReactionArt('Nate Vale',{t:'line',ctx:{loc:'The Rookie’s Corner'},mood:'s'}),/nate-reset-pose/);
   assert.equal(box.storyReactionArt('Cal Mercer',{t:'line',ctx:{loc:'The Rookie’s Corner'},mood:'s'}),'');
 });
+test('Robby, Rocco, and Connor only switch art in their scenes',()=>{
+  assert.match(match('Robby',{tag:{},johnnyAngle:true,turnDisplayed:true,last:{result:{}}}),/robby-turn-pose/);
+  assert.equal(match('Robby',{tag:{},johnnyAngle:true,last:{result:{}}}),'');
+  assert.equal(match('Robby',{turnDisplayed:true}),'');
+  assert.match(match('Rocco Steel',{phase:1,caller:'bully'}),/rocco-pressure-pose/);
+  assert.equal(match('Rocco Steel',{phase:0,caller:'bully'}),'');
+  assert.equal(match('Redgum Regular',{phase:1,caller:'bully'}),'');
+  assert.match(box.storyReactionArt('Connor',{t:'line',ctx:{loc:'Connor’s Mate'},mood:'s'}),/connor-appeal-pose/);
+  assert.equal(box.storyReactionArt('Connor',{t:'line',ctx:{loc:'The Split'},mood:'s'}),'');
+});
 test('every new ring reaction is bundled, transparent, and measured for the VS portrait',()=>{
   const frames=file('portrait-frames.js').toString();
-  const paths=html.slice(html.indexOf('const NAMED_WRESTLER_REACTIONS='),html.indexOf('function matchReactionArt')).match(/assets\/wrestlers\/[^']+\.webp/g);
-  assert.equal(paths.length,4);
+  const paths=html.slice(html.indexOf('const NAMED_WRESTLER_REACTIONS='),html.indexOf('function matchReactionArt')).match(/assets\/(?:wrestlers|robby)\/[^']+\.webp/g);
+  assert.equal(paths.length,7);
   for(const path of paths){
     const art=file(path);
     assert.equal(art.toString('ascii',8,12),'WEBP');

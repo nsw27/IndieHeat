@@ -5107,11 +5107,17 @@ const NAMED_WRESTLER_REACTIONS=Object.freeze({
   shaneCamera:'assets/wrestlers/shane-camera-pose.webp',
   texPressure:'assets/wrestlers/tex-pressure-pose.webp',
   nateReset:'assets/wrestlers/nate-reset-pose.webp',
-  calStumble:'assets/wrestlers/cal-stumble-pose.webp'
+  calStumble:'assets/wrestlers/cal-stumble-pose.webp',
+  robbyTurn:'assets/robby/robby-turn-pose.webp',
+  roccoPressure:'assets/wrestlers/rocco-pressure-pose.webp',
+  connorAppeal:'assets/wrestlers/connor-appeal-pose.webp'
 });
 function matchReactionArt(b,opponent) {
-  if (b.tag || b.drill || b.turnDisplayed || b.last?.result) return '';
   const art=NAMED_WRESTLER_REACTIONS;
+  // The betrayal is a separate story beat, never a preview on the tag apron.
+  if (b.turnDisplayed) return b.johnnyAngle && opponent==='Robby' ? art.robbyTurn : '';
+  if (b.tag || b.drill || b.last?.result) return '';
+  if (opponent==='Rocco Steel' && !b.last && b.phase===1 && b.caller==='bully') return art.roccoPressure;
   if (opponent==='Shane Danger' && !b.last && reelComebackRead(b)==='stolen') return art.shaneCamera;
   if (opponent==='Tex Wilde' && !b.last && (veteranAsks(b) || b.phase===1 && b.storySpot==='veteran')) return art.texPressure;
   if (opponent==='Nate Vale' && b.rookieReset==='lost' && b.phase===1) return art.nateReset;
@@ -5119,8 +5125,10 @@ function matchReactionArt(b,opponent) {
   return '';
 }
 function storyReactionArt(name,scene) {
-  return name==='Nate Vale' && scene?.t==='line' && scene.ctx?.loc==='The Rookie’s Corner' && scene.mood==='s'
-    ? NAMED_WRESTLER_REACTIONS.nateReset : '';
+  if (scene?.t!=='line' || scene.mood!=='s') return '';
+  if (name==='Nate Vale' && scene.ctx?.loc==='The Rookie’s Corner') return NAMED_WRESTLER_REACTIONS.nateReset;
+  if (name==='Connor' && scene.ctx?.loc==='Connor’s Mate') return NAMED_WRESTLER_REACTIONS.connorAppeal;
+  return '';
 }
 function namedWrestlerArt(opp, mood, casual = false) {
   const art = NAMED_WRESTLER_ART[opp?.trim().toLowerCase()];
@@ -5155,7 +5163,8 @@ function portraitPath(who, mood, look, handprint, billed) {
   }
   if (who === 'promo' && isCoastPromoter(billed)) return castArt('coastPromo', mood);
   if (who !== 'trainee' && ['opp','vet','heavy'].includes(who) && s.q?.[s.qi]?.t !== 'bout' && curBg !== 'connorCoaches') {
-    const backstage = storyReactionArt(billed,s.q?.[s.qi]) || namedWrestlerArt(billed, mood, true);
+    const storyLine=s.q?.[s.qi] || {t:'line',ctx:{loc:story[s.scene]?.loc},mood};
+    const backstage = storyReactionArt(billed,storyLine) || namedWrestlerArt(billed, mood, true);
     if (backstage) return backstage;
   }
   return billed && (['opp','vet','heavy','johnny','trainee'].includes(who))

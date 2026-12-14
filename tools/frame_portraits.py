@@ -43,7 +43,7 @@ def measure(path):
 def main():
     frames = {}
     assets = ROOT / "assets"
-    sources = list(assets.rglob("*.png")) + list((assets / "wrestlers").glob("*-pose.webp"))
+    sources = list(assets.rglob("*.png")) + [path for folder in ("wrestlers", "robby") for path in (assets / folder).glob("*-pose.webp")]
     for path in sorted(sources):
         if "moments" in path.parts or "venues" in path.parts or "promos" in path.parts:
             continue
