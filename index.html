@@ -11009,7 +11009,6 @@ function renderShowCall(it){
     s.f.heard = false;
   }
   if (b.earLine) message += b.earLine;
-  if (canDrive && b.earnedFeature) message += ' The booker gave you a longer slot. Keep the agreed result with 5 Crowd and 3 Trust for +2 Rep and +2 Crowd Appeal.';
   if (canDrive && b.reelAgenda) message += ' '+opp+' runs through the moves he wants for his reel. You ask where your comeback goes. He says the crowd can get behind you on the next card. Tonight he’s got someone filming.';
   if (canDrive && b.tapeScout) message += ' You saw this regular’s opening on tape. If he sticks to the match, you’ll have a chance to read his first cutoff.';
   if (canDrive && b.bumpFatigue) message += ' The falls are still with you. You start with one less Stamina.';
@@ -11062,12 +11061,23 @@ function renderShowCall(it){
   dl.className = 'dialogue';
   box.replaceChildren();
   const rematch = REMATCH_PLANS[bout.rematchPlan];
+  const showAgreedEnding = canDrive && !s.circuit && !b.drill && !rumble && !politics;
   const card = matchCard(opp, b.politics === 'title' ? 'Title match' : b.politics === 'drop' ? 'Title on the line' : b.politics === 'finish' ? 'The finish moved' : b.politics === 'favour' ? 'He wants the pin' : rematch?.title || (b.format === 'timed' ? 'Time-limit match' : BOUT_FORMATS[b.format]?.label || 'Singles match'),
-    canDrive ? (b.politics || rumble ? boutLabel(b) : rematch?.line || (house ? briefLabel(b) : boutLabel(b))) : '$' + it.fare + ' upfront · ' + fareDescription(bout.venue),
+    canDrive ? (b.politics || rumble ? boutLabel(b) : rematch?.line || (house ? briefLabel(b) : showAgreedEnding ? '' : boutLabel(b))) : '$' + it.fare + ' upfront · ' + fareDescription(bout.venue),
     bout.rematchPlan, !!b.tag, opponentFace(b, opp), b.mask ? maskLabel() : billedName(),
     !s.circuit && !rumble && !bout.vague ? {preview:true, masked:!!b.mask} : null);
   if (canDrive) {
     const details = card.querySelector('.match-card-line');
+    // Card copy can describe the venue request or the returning opponent,
+    // but neither tells a first-time player who is meant to get the pin.
+    if (showAgreedEnding) {
+      const finish = document.createElement('strong');
+      finish.className = 'starting-finish';
+      finish.textContent = bookedResultLine(b);
+      details.append(' ',finish);
+    }
+    const featured = featuredBonusStatus(b);
+    if (featured) message += ' Featured bonus ('+featured.reward+'): '+featured.target;
     const badge = document.createElement('strong');
     badge.className = 'starting-trust';
     badge.textContent = 'Current Trust ' + b.trust + '/4';
@@ -11368,20 +11378,40 @@ function crowdLine(b) {
   const name = billedName().split(' ')[0].toUpperCase();
   return ['', 'They’re watching.', 'Come on.', 'Clap. Clap. Clap.', 'LET’S GO.', 'ON THEIR FEET.', name.length > 16 ? name + '!' : name + '. ' + name + '.'][b.heat] || '';
 }
+function bookedResultLine(b) {
+  if (b.format==='rumble') return '';
+  if (b.finish==='draw') return 'Agreed ending: draw at the bell.';
+  if (b.tag) return b.finish==='win' ? 'Agreed ending: your team wins.' : 'Agreed ending: the other team wins.';
+  return b.finish==='win' ? 'Agreed ending: you win.' : 'Agreed ending: your opponent wins.';
+}
+function featuredBonusStatus(b, result=null) {
+  if (!b.earnedFeature) return null;
+  const {heat,trust}=FEATURE_THRESHOLDS;
+  const gaps=[];
+  if (b.heat<heat) gaps.push('Crowd '+b.heat+'/'+heat);
+  if (b.trust<trust) gaps.push('Trust '+b.trust+'/'+trust);
+  if (result?.changedFinish || result?.fumbled || result?.method) gaps.push('agreed ending not kept');
+  const target='Finish with '+heat+' Crowd and '+trust+' Trust, and keep the agreed ending.';
+  const reward='+2 Rep and +2 Crowd Appeal';
+  return {ready:gaps.length===0, target, reward, gaps};
+}
+function featureResultLine(status) {
+  if (!status) return '';
+  return status.ready ? 'Featured bonus earned. The agreed ending, Crowd and Trust targets were all met.'
+    : 'Featured bonus missed: '+status.gaps.join(' · ')+'.';
+}
 function readMatchJob(b,{finishOnly=false}={}) {
   if (b.drill) return ''; // The practice coach explains the job on this screen.
   if (b.format==='rumble') return 'Job: stay in long enough to be noticed. No pin; over the top rope means you’re out.';
-  const winner=b.format==='timed' ? 'Planned: draw at the bell.' :
-    b.finish==='win' ? (b.tag?'Planned: your team wins.':'Planned: you win.') :
-    b.tag?'Planned: the other team wins.':'Planned: your opponent wins.';
-  if (finishOnly) return winner;
+  const ending=bookedResultLine(b);
+  if (finishOnly) return ending;
   const wind=b.tag && b.tag.legal==='johnny' ? b.tag.wind : b.wind;
-  if (b.phase===3 && nearRopes(b)) return winner+' Move away from the ropes before the pin.';
-  if (wind<=1) return winner+' '+(b.tag && b.tag.legal==='johnny'?'Robby is':'You’re')+' low on Stamina. Look for a reset or a simpler move.';
-  if (b.careerAccess?.restricted && b.phase < 3) return winner+' Injury is limiting the match. No lift, no long sequence.';
-  if (b.trust===0 && !b.tag) return winner+' Your opponent isn’t following your calls. Keep it simple.';
-  if (b.tag) return winner+' '+(b.tag.legal==='johnny'?'Robby is':'You’re')+' allowed to score the pin right now.';
-  return winner+(b.finish==='loss'?' A clean loss can still build Rep.':'');
+  if (b.phase===3 && nearRopes(b)) return ending+' Move away from the ropes before the pin.';
+  if (wind<=1) return ending+' '+(b.tag && b.tag.legal==='johnny'?'Robby is':'You’re')+' low on Stamina. Look for a reset or a simpler move.';
+  if (b.careerAccess?.restricted && b.phase < 3) return ending+' Injury is limiting the match. No lift, no long sequence.';
+  if (b.trust===0 && !b.tag) return ending+' Your opponent isn’t following your calls. Keep it simple.';
+  if (b.tag) return ending+' '+(b.tag.legal==='johnny'?'Robby is':'You’re')+' the legal wrestler on your team.';
+  return ending+(b.finish==='loss'?' A clean loss can still build Rep.':'');
 }
 
 function bodyRead(b) {
@@ -12645,7 +12675,16 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     ? 'To take it back, you needed '+needs.join(' · ')+'.' : '';
   const job=$('matchJob'), jobText=!s.circuit && !last && !turn
     ? spotRead ? readMatchJob(b,{finishOnly:true})+' '+spotRead : readMatchJob(b) : '';
+  const featured = !last && !turn && !s.circuit ? featuredBonusStatus(b) : null;
   job.textContent=jobText;job.hidden=!jobText;
+  if (featured && jobText) {
+    const target = document.createElement('span');
+    target.className = 'feature-match-progress';
+    target.textContent = featured.ready
+      ? 'Featured bonus on track · Keep the agreed ending.'
+      : 'For the featured bonus: '+featured.gaps.join(' · ')+'.';
+    job.append(target);
+  }
   const showCallInFull = !!last || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6;
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
@@ -13106,8 +13145,8 @@ function finishBout(it, result) {
   if (!b.drill && !b.tag && !b.mask) s.lastSinglesOpponent = it.opp;
   if (!s.circuit && !b.drill && !b.lastLocal) s.f.publicMatchWorked = true;
   if (!b.drill && b.storySpot!=='recoveryHeel' && !b.lastLocal && !b.carny) recordStoryVenue(it.venue,draw?'Time-limit draw':result.method==='countout'?'Count-out loss':result.method==='dq'?'Disqualification loss':won?'Won the match':'Lost the match');
-  const featureDelivered = b.earnedFeature && !result.changedFinish && !result.fumbled && !result.method &&
-    b.heat >= FEATURE_THRESHOLDS.heat && b.trust >= FEATURE_THRESHOLDS.trust;
+  const featured = featuredBonusStatus(b,result);
+  const featureDelivered = !!featured?.ready;
   const drawCost = !b.drill && !b.mask && s.ca >= CROWD_BEHIND.roar.ca && b.heat < 4 && !result.changedFinish;
   const rep = (result.changedFinish && !result.method ? surprisePinRep(won) : result.rep) + (featureDelivered ? 2 : 0) + (drawCost ? -1 : 0);
   const expo = b.storySpot === 'expo';
@@ -13136,18 +13175,13 @@ function finishBout(it, result) {
   if (b.letHim && !result.changedFinish && !result.fumbled) {
     text += '\n\nYou let him have it. The booker saw who wouldn’t share. A couple of the regulars are already saying he made himself look stupid.';
   }
-  if (!b.drill && !b.mask) {
-    const bought = [];
-    if (rep > 0) bought.push('+' + rep + ' Rep');
-    if (appeal > 0) bought.push('+' + appeal + ' Crowd Appeal');
-    if (bought.length) text += '\n\nThis match bought you ' + bought.join(' and ') + '. Rep gets you the cue. Crowd Appeal gets the chant.';
-  if (drawCost) text += '\n\nThey came to see you. A quiet night now costs Rep. The booker expected the room.';
-  }
+  // The result chips and career record show the applied amounts, after
+  // adjustments and caps. Do not repeat provisional rewards in the story.
+  if (!b.drill && !b.mask && drawCost)
+    text += '\n\nThey came to see you. The booker expected the room, and a quiet night costs Rep.';
   if (b.comebackStandout && !result.fumbled && !result.changedFinish && !result.draw && !b.drill && !b.mask)
     text += '\n\nTwo people near the curtain are still talking about that slam. They remember it even after the pin.';
-  if (b.earnedFeature) text += featureDelivered
-    ? '\n\nThe booker saw people stay on their feet and both of you stick to the ending. You leave with extra Rep and Crowd Appeal.'
-    : '\n\nThe featured slot didn’t earn the bonus. The booker wanted the agreed ending, a crowd still behind it and both wrestlers working together.';
+  if (featured) text += '\n\n'+featureResultLine(featured);
   if (b.headbands && result.method !== 'countout') text += ' You spotted those blue headbands from the ring. It’s funny how easy it was to pick them out in a room that size.';
   if (!s.circuit && b.tutorial) s.f.firstPracticeWorked = true;
   if (b.drill && !b.storySpot && b.interruptions !== 'shed') s.f[b.tutorial ? 'firstPracticeReady' : 'calledPracticeReady'] = b.trust >= 3 && b.wear <= 1 && (!b.tutorial || b.heat >= 2);
