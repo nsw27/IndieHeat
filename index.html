@@ -7064,23 +7064,25 @@ function runDriveArcade(it) {
   stopTyping();
   const panel=document.createElement('section');panel.className='drive-arcade';
   panel.setAttribute('aria-label','Arcade drive to Ternhaven');
-  panel.innerHTML='<header><b>Road to Ternhaven</b><span>FUEL CANS <strong class="drive-cans">0</strong></span></header>'
+  panel.innerHTML='<header><b>Road to Ternhaven</b><span>FUEL CANS <strong class="drive-cans">0</strong> · <strong class="drive-estimate">$0</strong> if you arrive</span></header>'
     +'<div class="drive-dashboard"><label>Fuel <meter class="drive-fuel" min="0" max="100" low="26" high="50" optimum="85"></meter></label>'
     +'<label>To the venue <progress class="drive-distance" max="18" value="0"></progress></label></div>'
-    +'<canvas aria-hidden="true"></canvas><div role="status" class="drive-message">Dodge traffic. Grab fuel.</div><footer></footer>';
+    +'<canvas aria-hidden="true"></canvas><div role="status" class="drive-message">Pick a route. Both get you to the show; fuel savings are optional.</div><footer></footer>';
   box.replaceChildren(panel);
   const canvas=panel.querySelector('canvas'), foot=panel.querySelector('footer');
   const message=panel.querySelector('.drive-message'), meter=panel.querySelector('.drive-fuel');
-  const progress=panel.querySelector('.drive-distance'), cans=panel.querySelector('.drive-cans');
+  const progress=panel.querySelector('.drive-distance'), cans=panel.querySelector('.drive-cans'), forecast=panel.querySelector('.drive-estimate');
   canvas.width=RoadArcade.W;canvas.height=RoadArcade.H;
-  const route=RoadArcade.create(s.scene+s.step);
+  let route=RoadArcade.create(s.scene+s.step);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let started=false, frame,last=0, applied=false;
   const active=()=>panel.isConnected && s.q?.[s.qi]===it && $('play').classList.contains('active');
-  const payable=()=>Math.min(RoadArcade.saving(route),Math.max(0,-(it.real?.mon||0)));
+  const farePaid=Math.max(0,-(it.real?.mon||0));
+  const payable=()=>Math.min(RoadArcade.saving(route),farePaid);
   const paint=()=>{
     RoadArcade.draw(canvas,route,reduced);
     meter.value=route.fuel;progress.value=route.t;cans.textContent=String(route.cans);
+    forecast.textContent='$'+(route.arrival===false?0:Math.min(farePaid,RoadArcade.projectedSaving(route)));
   };
   const collect=()=>{
     if(!active() || applied || route.arrival===null)return;
@@ -7120,9 +7122,13 @@ function runDriveArcade(it) {
     if(!step)return;
     e.preventDefault();e.stopPropagation();if(!e.repeat)turn(step);
   });
-  const start=contButton('Start driving',()=>{
+  const startRoute=mode=>{
     if(started||!active())return;
-    started=true;panel.dataset.live='true';message.textContent='← / → Steer';
+    route=RoadArcade.create(s.scene+s.step,mode);
+    started=true;panel.dataset.live='true';panel.dataset.route=mode;
+    const title=mode==='highway'?'Quiet highway':'Busy back roads';
+    panel.querySelector('header b').textContent=title;
+    message.textContent='← / → Steer · Dodge traffic and grab fuel cans.';paint();
     function arrow(label,shortcut,step) {
       const button=document.createElement('button');button.type='button';
       button.className='choice-btn';button.textContent=label;
@@ -7132,13 +7138,17 @@ function runDriveArcade(it) {
     const left=arrow('◀ Left','ArrowLeft A',-1),right=arrow('Right ▶','ArrowRight D',1);
     foot.replaceChildren(left,right,skip);left.focus({preventScroll:true});
     last=challengeNow();frame=requestAnimationFrame(tick);
-  });
+  };
+  const highway=contButton('Quiet highway · Up to $6 back',()=>startRoute('highway'));
+  highway.querySelector('button').setAttribute('title','Lighter traffic and more starting fuel');
+  const start=contButton('Start driving: busy back roads · Up to $12 back',()=>startRoute('backroads'));
+  start.querySelector('button').setAttribute('title','Heavier traffic and less starting fuel');
   const skip=contButton('Skip drive',()=>{
     if(!active()||applied)return;
     applied=true;cancelAnimationFrame(frame);
     nextQ();$('choices').querySelector('button')?.focus({preventScroll:true});
   });
-  foot.append(start,skip);paint();start.querySelector('button').focus({preventScroll:true});
+  foot.append(highway,start,skip);paint();highway.querySelector('button').focus({preventScroll:true});
 }
 
 function rollWage(el, amt, animate){
