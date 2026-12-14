@@ -7855,7 +7855,7 @@ function renderGap(it){
   }
   if (routine && !s.f.mustWork && (s.sk < 30 || (canPlanTape(nextOffer) && !carried.scout)) &&
       (curStage()>=2 || s.f.hallMatchOnTape)) acts.push({k:'tape',t:'Watch match tape'});
-  if (routine && !s.f.mustWork && availableShowMedia()) acts.push({k:'media',t:!s.circuit && s.f.matchHighlights === 'clip'?'Cut a match reel':'Post your match highlights'});
+  if (routine && !s.f.mustWork && availableShowMedia()) acts.push({k:'media',t:matchMediaAction(s.f.matchHighlights)[0]});
   if (routine && !s.f.mustWork && !nextOffer && !s.f.cornerNightStarted && curStage()>=3)
     acts.push({k:'corner',t:'Take a rookie’s corner',d:'Help Nate through a match. No travel charge or bumps.',hits:['Ringside choice']});
   if(routine && !s.f.mustWork && s.f.comebackLesson==='note')acts.push({k:'comeback',t:'Work on comeback timing',
@@ -7980,10 +7980,27 @@ function doGap(it, k, creditor){
 function creditorLabel(v){
   return VENUES[v].stages ? offerLabel(v).name : promoterOf(v, false).nm;
 }
+function backPayFollowUp(balance, goodwill) {
+  return {
+    settlement:Math.min(balance,Math.ceil(balance/10)*5),
+    insist:goodwill>=3 ? balance : goodwill>0 ? Math.min(10,balance) : 0
+  };
+}
+function backPayChoiceRead(approach,balance,terms) {
+  if (approach==='other') return 'Check another tab · Doesn’t use a weeknight';
+  if (approach==='back') return 'Back to Your Week · No change to the tab';
+  if (approach==='settle') {
+    const waived=balance-terms.settlement;
+    return '$'+terms.settlement+' now · '+(waived ? 'Give up the remaining $'+waived : 'Clear the balance')+' · Uses a weeknight';
+  }
+  const remains=balance-terms.insist;
+  return (terms.insist?'$'+terms.insist+' now':'No transfer')+' · '+
+    (remains?'$'+remains+' stays owed':'Clear the balance')+' · Strains the relationship · Uses a weeknight';
+}
 function renderDebtCollection(it){
   const {v, w, ctx} = it, balance = payBalance(v);
   const goodwill = s.rel[v] || 0;
-  const settlement = Math.min(balance, Math.ceil(balance / 10) * 5);
+  const terms = backPayFollowUp(balance,goodwill);
   const creditors = Object.keys(s.owed).filter(venue => payBalance(venue));
   const next = creditors.length > 1 ? creditors[(creditors.indexOf(v) + 1) % creditors.length] : null;
   hideRight(); setLeft('d');
@@ -7996,7 +8013,7 @@ function renderDebtCollection(it){
   dl.className = 'dialogue';
   const greeting = goodwill >= 3 ? 'They remember the envelope.' : goodwill > 0 ? 'They say the door was soft.' : 'They leave the first two messages on read.';
   typeText(dl, creditorLabel(v) + ' · $' + balance + ' outstanding. ' + greeting +
-    ' The offer on the table is $' + settlement + ' today to call it square.');
+    ' They offer $' + terms.settlement + ' to close the tab. Anything still owed is not in your wallet.');
   for (const [approach, label] of [
     ['settle', 'Take the transfer and close the tab'],
     ['full', 'Ask them to honour the whole amount'],
@@ -8007,6 +8024,7 @@ function renderDebtCollection(it){
     btn.type = 'button';
     btn.className = 'choice-btn';
     btn.textContent = label;
+    appendChoicePreview(btn,backPayChoiceRead(approach,balance,terms));
     btn.onclick = () => {
       if (!btn.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
@@ -8016,10 +8034,10 @@ function renderDebtCollection(it){
         s.q[s.qi] = {t:'gap', w};
       } else {
         const settled = approach === 'settle';
-        const received = settled ? settlement : goodwill >= 3 ? balance : goodwill > 0 ? Math.min(10, balance) : 0;
+        const received = settled ? terms.settlement : terms.insist;
         const outstanding = settled ? 0 : balance - received;
         const text = settled
-          ? 'The transfer comes through. You close the tab and put the phone away.'
+          ? 'The transfer comes through. '+(balance>received ? 'You agree to give up the other $'+(balance-received)+' and close the tab.' : 'The full tab is cleared.')
           : !received ? 'A thumbs-up turns up under your message. There’s no transfer and the full amount is still outstanding.'
           : outstanding ? 'They send what they can. You still have $' + outstanding + ' down against the show.'
           : 'The whole amount comes through. The booker’s last reply is just “paid”.';
@@ -8154,11 +8172,11 @@ function genGap(k, w){
     e:s.circuit ? {} : storyRoutineChoice('light',w).e,w, bumpRecovery:4, ctx:s.circuit ? weekCtx(w,'Your Week','hall') : weekCtx(w,'Wrestling Training','trainingHall'), mood:'n'})];
   if (k === 'promo') return [{t:'promo-cut', w, ctx:weekCtx(w,'Filming a promo','home')}];
   const map = { rest:['Rest', 'Rested up', 'rest', { bod:ri(...STORY_REST_GAIN) }, 'n', 'home'] }[k];
-  const unlocked = k === 'rest' ? fitnessChanges(s, { ...s, bod: boutLimit(s.bod + Math.max(...STORY_REST_GAIN), 100), injuries: Object.fromEntries(Object.entries(s.injuries||{}).map(([site,n])=>[site,Math.max(0,n-(injuryRecoveryPlan(s,'rest')[site]||0))])) }) : [];
-  const bought = k === 'rest' ? ' You bought Saturday. The body will be there for it.' + (unlocked.length ? ' That clears: ' + unlocked.map(key=>FITNESS_RELEASE[key]).join(', ') + '.' : '') : '';
+  // Recovery results are reported only after the actual Body roll and injury
+  // relief have been applied in renderQRes, never at the optimistic endpoint.
   const bookMoment = k === 'rest' && !s.circuit && !s.f.bedtimeArtSeen;
   if (bookMoment) s.f.bedtimeArtSeen = true;
-  return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + bought + familyNight(k), e:map[3], injuryRecovery:k === 'rest' && !s.circuit ? injuryRecoveryPlan(s,k) : undefined, bumpRecovery:k === 'rest' ? 22 : 0, mood:map[4], w, ctx:weekCtx(w, bookMoment ? 'Bedtime at home' : 'Your Week', bookMoment ? 'bedtimeBook' : map[5]) })];
+  return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + familyNight(k), e:map[3], injuryRecovery:k === 'rest' && !s.circuit ? injuryRecoveryPlan(s,k) : undefined, bumpRecovery:k === 'rest' ? 22 : 0, mood:map[4], w, ctx:weekCtx(w, bookMoment ? 'Bedtime at home' : 'Your Week', bookMoment ? 'bedtimeBook' : map[5]) })];
 }
 function renderOT(it){
   hideRight(); setLeft('tired');
@@ -10928,7 +10946,14 @@ function boutLabel(b){
   return format ? format.label + ' · ' + finish : finish;
 }
 
-function availableShowMedia() { return s.f.matchHighlights === 'clip' && !s.circuit || ['photo','clip'].includes(s.f.matchHighlights) && s.ca < 100; }
+function matchMediaAction(kind) {
+  return kind==='clip' ? ['Cut a match reel','Post for fans or send a private pitch to a booker.']
+    : ['Post your match highlights','Post the photo to build Crowd Appeal.'];
+}
+function availableShowMedia(state=s) {
+  const kind=state.f.matchHighlights;
+  return kind==='clip' && !state.circuit || ['photo','clip'].includes(kind) && state.ca<100;
+}
 function hasRingsideCamera(it) {
   const {bout,w} = it;
   const b = bout.b;
@@ -13302,8 +13327,10 @@ function finishBout(it, result) {
       if (video || s.f.matchHighlights !== 'clip') s.f.matchHighlights = video ? 'clip' : 'photo';
       if (video && !s.circuit) { s.matchReel = reelArchive(it,result); savedReel = true; }
       s.log.push({stage:curStage(),loc:ctx.loc,t:video ? 'Got a usable match clip' : 'Got a strong ringside photo'});
-      text += video ? '\n\nThe operator sends the clip and the full match link. You can cut a reel for fans or a booker on a free weeknight.'
-        : '\n\nThe photographer sends a clean shot of the crowd behind you.' + (s.f.matchHighlights === 'clip' ? ' You keep the match footage queued for your reel.' : ' Put the shot up on a free weeknight.');
+      text += video ? '\n\nThe operator sends the clip and full match link.'
+        : '\n\nThe photographer sends a clean shot. '+(s.f.matchHighlights==='clip'?'Your unedited match clip stays queued.':'');
+      const [action,benefit]=matchMediaAction(s.f.matchHighlights);
+      if (!s.circuit) text += ' On a free weeknight, open Requests & Prep → '+action+'. '+benefit;
     } else text += '\n\nThey checked the shot, but there’s nothing worth posting from your part of the match this time.';
   }
   const clipReturn = matchEnding(b,result) === 'pin' && won && result.changedFinish && b.heat >= 4 && !b.tag && canEarnClipDate(it);
@@ -14838,6 +14865,10 @@ function recapGoal(state) {
     return [ch.name,ch.goal+' when you’re ready to begin the chapter.', 'Chapter '+(state.chapterPending+1)];
   }
   if (state.res || q?.t==='res') return [q?.head || state.res.head,'Read the outcome of the choice you just made. Continue from there.',where];
+  if (q?.t==='pay') return q.carny==='party'
+    ? ['After the show','The party pays regardless of this choice. Decide whether to head home, help the crew, or stay for photos.',where]
+    : ['Ask about your envelope','Choose how to approach the promoter. Money still owed won’t count towards your next trip.',where];
+  if (q?.t==='collect') return ['Follow up on back pay','Compare the transfer with what you’d leave on the tab. You can go back without using a weeknight.',where];
   if (q?.t==='bout' || q?.t==='call') {
     const it=q.t==='call'?q.bout:q, b=it.b;
     if (q.t==='call' && q.fare>state.mon) return ['Get to the booking','You’re '+fmt('mon',q.fare-state.mon)+' short for travel. Decide whether to ride with the crew or call the promoter.',where];
@@ -15238,8 +15269,10 @@ function readCareerConcerns(state) {
     'It isn’t in your wallet. Look for “Chase an unpaid envelope” under Requests & Prep.']);
   if (state.f.missedKestrelShift && !state.f.hallMatchOnTape && recapStage(state)<=3)
     concerns.push(['Lost the original Kestrel date','Ask about a later trial. If cash is tight, offer to help put up the ring and bring your gear.']);
-  if (state.f.matchHighlights) concerns.push(['A '+(state.f.matchHighlights==='clip'?'match clip':'ringside photo')+' is ready',
-    'Post it from Your Week to reach people who weren’t at the show.']);
+  if (availableShowMedia(state)) {
+    const [action,benefit]=matchMediaAction(state.f.matchHighlights);
+    concerns.push([action+' · Your Week → Requests & Prep',benefit]);
+  }
   return concerns.slice(0,3);
 }
 function renderConditionRecord(state) {
