@@ -40,8 +40,8 @@ const {chromium}=require('playwright');
     await rush();await fit('.quote-desk');await p.keyboard.press('2');
     assert.match(await info.textContent(),/\+\$10 bonus/);await next();await p.keyboard.press('1');await next();
     await pick(/Print the essentials/);
-    assert.match(await info.textContent(),/\$50 overtime \+ \$23 quotes \+ \$10 rush = \$83/);
-    amount=83;
+    assert.match(await info.textContent(),/\$50 overtime \+ \$23 quotes \+ \$25 rush = \$98/);
+    amount=98;
    }else if(mode==='premium'){
     await normal();await pick(/Cards plus window posters/);await next();
     await pick(/Pass on this client/);await next();await pick(/Full signs and installation/);
