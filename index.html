@@ -8051,7 +8051,7 @@ function renderTapeStudy(it) {
 }
 
 // Match/promo timers count played time, not time in Pause or another tab.
-const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.promo-cam,.pack-beat,.tape-game';
+const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.promo-cam,.pack-beat,.tape-game';
 const challengeJobs = new Set();
 let challengePausedAt = null, challengePauseTotal = 0;
 function challengeNow() {
@@ -8258,6 +8258,85 @@ function runRopeBreak(box, onDone, opts = {}) {
   });
   wrap.querySelector('p').textContent = 'You’re down on the canvas. Tap Reach or the panel to crawl.';
   btn.focus({ preventScroll:true });
+}
+
+/* Mat-level cut-in for a planned near fall. The player's timing sells the
+   kick-out or cover; the referee never counts three in this exchange. */
+function runNearFall(box, onDone, {underCover} = {}) {
+  const target = underCover ? 2 : 1;
+  const action = underCover ? 'Lift a shoulder' : 'Tighten the cover';
+  const words = ['','ONE','TWO'];
+  const beat = document.createElement('section');
+  beat.className = 'nearfall-beat';
+  beat.dataset.count = '0';
+  beat.dataset.live = 'false';
+  beat.style.setProperty('--nearfall-art','url("'+artworkURL('assets/minigames/rope-break.webp')+'")');
+  beat.innerHTML = '<p id="nearfall-instruction"></p><div class="nearfall-panel" aria-hidden="true">'
+    + '<span class="nearfall-angle">MAT CAM</span><i class="nearfall-thud"></i>'
+    + '<img class="nearfall-hand" alt="" draggable="false"><b class="nearfall-word">THE COVER</b></div>'
+    + '<div class="nearfall-status" role="status"></div>';
+  beat.querySelector('p').textContent = underCover
+    ? 'Let the first slap land. Lift a shoulder on TWO.'
+    : 'Tighten the cover on ONE. He’ll kick out on TWO.';
+  const hand = beat.querySelector('img'), word = beat.querySelector('.nearfall-word'), status = beat.querySelector('.nearfall-status');
+  hand.src = artworkURL('assets/minigames/ref-count-hand.webp');
+  status.textContent = 'Optional · '+(underCover ? 'Clean timing can add +1 Crowd' : 'Clean timing saves 1 Stamina');
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'choice-btn timing-hit nearfall-hit';
+  btn.textContent = 'Start the count';
+  btn.setAttribute('aria-describedby','nearfall-instruction');
+  beat.append(btn);
+  let count = 0, started = false, done = false, cueAt = null, quality = null;
+  const jobs = [];
+  const after = (fn,ms) => jobs.push(delayChallenge(beat,fn,ms));
+  const clear = () => jobs.forEach(cancelChallengeJob);
+  // The second slap has its own job after the first paints, so the cue
+  // isn't shortened if the tab stalls or the player opens Pause.
+  const windowMs = underCover ? 560 : 480;
+  const settle = () => {
+    if (done) return;
+    done = true;
+    clear();
+    btn.disabled = skip.disabled = true;
+    const clean = quality === 'hit';
+    beat.dataset.live = 'false';
+    beat.dataset.result = clean ? 'hit' : 'miss';
+    word.textContent = 'ONLY TWO!';
+    status.textContent = clean ? (underCover ? 'You kick out! Clean timing.' : 'He kicks out! Clean timing.') :
+      quality === 'early' ? 'Early cue. The pin still ends at two.' : 'Missed the cue. The pin still ends at two.';
+    if (clean) playCues(['clap']);
+    after(() => onDone(quality || 'late'), FAST ? 80 : 700);
+  };
+  const slap = n => {
+    count = n; beat.dataset.count = String(n); word.textContent = words[n]+'!';
+    beat.classList.remove('mat-slap'); void beat.offsetWidth; beat.classList.add('mat-slap');
+    playCues(['mat']);
+    if (n === target) cueAt = challengeNow();
+    const cue = n === target && !quality;
+    beat.dataset.live = String(cue);
+    status.textContent = cue ? words[n]+'! '+action+' now.' : words[n]+'!';
+    if (n === 1) after(() => slap(2), 690);
+    else after(settle,360 + (underCover && !quality ? windowMs - 360 : 0));
+  };
+  btn.onclick = () => {
+    if (done || quality || document.hidden || $('careerNotebook').open) return;
+    if (!started) {
+      started = true; btn.textContent = action;
+      status.textContent = 'Watch the referee’s hand…';
+      after(() => slap(1),460);
+      return;
+    }
+    quality = cueAt === null ? 'early' : count === target && challengeNow() - cueAt <= windowMs ? 'hit' : 'late';
+    beat.dataset.live = 'false';
+    status.textContent = quality === 'hit' ? 'On cue!' : quality === 'early' ? 'Too soon' : 'A beat late';
+  };
+  const skip = addUntimedButton(beat, () => {
+    if (done) return;
+    done = true; clear(); onDone('untimed');
+  });
+  box.replaceChildren(beat);
+  beat.scrollIntoView({block:'nearest'});
+  btn.focus({preventScroll:true});
 }
 
 /* Comeback clap: the crowd claps three times; go on the fourth. */
@@ -10366,7 +10445,7 @@ function drawVsStatus(it, animate) {
   drawVsApron(it, animate);
 }
 
-function renderBout(it, animate = false) {
+function renderBout(it, animate = false, {countShown = false} = {}) {
   stopPinVictory();
   meetStoryPerson(null,it.opp);
   const b = it.b, last = b.last, result = last?.result;
@@ -10474,7 +10553,7 @@ function renderBout(it, animate = false) {
   }));
   const kickout = last?.motion === 'near-you' || last?.motion === 'near-opp';
   const pinCount = $('pinCount');
-  pinCount.hidden = turn || (pinVictory ? !showVictoryCount : !kickout && ending !== 'pin');
+  pinCount.hidden = turn || (pinVictory ? !showVictoryCount : kickout ? countShown : ending !== 'pin');
   pinCount.dataset.total = kickout ? '2' : '3';
   delete pinCount.dataset.beat;
   delete ringFrame.dataset.counting;
@@ -10837,7 +10916,7 @@ function renderBout(it, animate = false) {
         extra.className = 'match-timing-hint';
         extra.textContent = timing === 'rope' ?
           (key === 'heel-crawl-rope' ? 'Clean crawl: +1 extra Stamina · Risk a hit' : 'Optional rope challenge · Keep Crowd or risk a hit') :
-          'Optional timing · Up to +1 Crowd';
+          timing === 'nearfall' ? (key === 'take-two' ? 'Optional mat-level count · Clean timing saves 1 Stamina' : 'Optional mat-level count · Up to +1 Crowd') : 'Optional timing · Up to +1 Crowd';
         note.append(extra);
       }
       if (impacts.length) {
@@ -10864,10 +10943,8 @@ function renderBout(it, animate = false) {
     button.onclick = () => {
       if (!button.isConnected || s.q?.[s.qi] !== it) return;
       if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); return; }
-      const timed = matchTimingKind(b,key) === 'timing';
-      const clap = matchTimingKind(b,key) === 'clap';
-      const rope = matchTimingKind(b,key) === 'rope';
-      const go = delivery => {
+      const timingKind = matchTimingKind(b,key);
+      const go = (delivery, countShown = false) => {
       if (s.q?.[s.qi] !== it || !wrestleBeat(b,key,{delivery})) return;
       if (key==='rehearsed-comeback'){s.f.comebackLesson='used';delete b.comebackRehearsed;}
       if (!b.wayMarked && ['fire-stiff','stiff-out'].includes(key)) { b.wayMarked = true; markWay('shooter'); }
@@ -10885,30 +10962,31 @@ function renderBout(it, animate = false) {
         : [];
       const cue = ending === 'elimination' ? (result.won ? ['mat','bell','cheer'] : ['mat'])
         : pin ? (result.won ? [] : ['count', 'count', 'count', b.heelLed && b.heelCued && b.heelSupport >= 3 ? 'cheer' : 'boo', ...(['roar','warm'].includes(crowdBehind(b, result)) ? ['cheer'] : [])])
-        : kick ? ['count', 'count']
+        : kick ? (countShown ? [] : ['count', 'count'])
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
         : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
       playCues([...cue, ...crowdCue]);
-      renderBout(it, true);
+      renderBout(it, true, {countShown});
       choices.querySelector('button').focus({ preventScroll:true });
       };
-      if (timed) {
-        const prompt = key === 'give-two' ? 'Kick out on two. Hit the gold.'
-          : key === 'take-two' ? 'Cover on the near fall. Hit the gold.'
-          : key === 'slam' ? 'Call the slam. Hit the gold.'
-          : 'Take the pin. Hit the gold.';
+      if (timingKind === 'nearfall') {
+        runNearFall(choices, quality => go({kind:'nearfall',quality}, quality !== 'untimed'), {underCover:key === 'give-two'});
+        return;
+      }
+      if (timingKind === 'timing') {
+        const prompt = key === 'slam' ? 'Call the slam. Hit the gold.' : 'Take the pin. Hit the gold.';
         runTimingBeat(choices, prompt + ' Clean timing can add +1 Crowd.', (hit,quality) => {
           go({kind:'timing',quality});
         });
         return;
       }
-      if (rope) {
+      if (timingKind === 'rope') {
         runRopeBreak(choices, reached => {
           go({kind:'rope',quality:reached === null ? 'untimed' : reached ? 'hit' : 'late'});
         }, { merc:!!b.mask, taps: b.wind <= 2 ? 9 : b.wind <= 4 ? 7 : 6 });
         return;
       }
-      if (clap) {
+      if (timingKind === 'clap') {
         runComebackClap(choices, quality => go({kind:'clap',quality}));
         return;
       }
@@ -10924,7 +11002,8 @@ function matchTimingKind(b,key) {
   if (b.phase === 1 && key === 'ropes' || b.heelLed && b.phase === 4 && key === 'heel-crawl-rope') return 'rope';
   if (b.heelLed || b.mask) return '';
   if (key === 'booked' && (!bookedFinishReady(b) || nearRopes(b))) return '';
-  if (['give-two','take-two','slam','booked'].includes(key)) return 'timing';
+  if (['give-two','take-two'].includes(key)) return 'nearfall';
+  if (['slam','booked'].includes(key)) return 'timing';
   if (b.phase === 2 && key === 'flash') return 'clap';
   return '';
 }

@@ -25,3 +25,7 @@ Two further opportunities to use the same visual approach without adding a bar t
 
 - Shoot a near-fall insert from beside the referee’s hand. Let the player work the second count as an optional crowd moment, while keeping the planned kickout and finish intact.
 - Use a shoulder-level tag-lane insert: see your partner’s open hand and the other team cutting across. Choose whether to risk the reach or sell one more exchange, based on Teamwork and who’s legal.
+
+### Mat-cam two-count
+
+In a featured singles match, choosing to give or take a near fall switches to a comic insert at canvas height. Start it yourself, then read the referee rather than a generic timing bar. Under the cover, lift your shoulder on **TWO** for a possible +1 Crowd. On top, tighten the cover on **ONE** to save 1 Stamina, then watch the other wrestler kick out on two. Missing the cue or skipping the optional timing keeps the ordinary exchange. Neither outcome changes the booked finish. The cut-in owns the two mat slaps, so the main ring view does not replay the same count a second time. Pause freezes the cue and its reaction window.

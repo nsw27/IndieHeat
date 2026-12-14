@@ -1542,11 +1542,15 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   if (delivery && !result?.fumbled && !result?.method && !result?.changedFinish) {
     const {kind,quality} = delivery, clean = quality === 'hit' || quality === 'perfect';
     if (clean && (kind === 'clap' && move === 'flash' && motion === 'strike' ||
-        kind === 'timing' && (move === 'booked' && result || move === 'slam' && motion === 'slam' ||
-          ['give-two','take-two'].includes(move) && ['near-you','near-opp'].includes(motion)))) {
+        kind === 'timing' && (move === 'booked' && result || move === 'slam' && motion === 'slam') ||
+        kind === 'nearfall' && move === 'give-two' && motion === 'near-you')) {
       b.heat++;
       text += kind === 'clap' ? ' You come up on the clap. The next row joins in.' :
         ' The timing is clean. The room gives you a little more.';
+    }
+    if (clean && kind === 'nearfall' && move === 'take-two' && motion === 'near-opp') {
+      b.wind++;
+      text += ' You shift your weight instead of squeezing harder and save a little breath.';
     }
     if (kind === 'rope' && ['ropes','heel-crawl-rope'].includes(move) && motion !== 'bump') {
       if (clean && move === 'heel-crawl-rope') {
