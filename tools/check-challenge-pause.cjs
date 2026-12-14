@@ -51,6 +51,7 @@ const {chromium}=require('playwright');
    await p.waitForFunction(()=>['perfect','hit'].includes(window.__clap));
    // Moving marker freezes, and a queued result does not settle during pause.
    await p.evaluate(()=>runTimingBeat($('choices'),'Test',hit=>{window.__timing=hit;}));
+   await p.getByRole('button',{name:'Start timing',exact:true}).click();
    await pause();
    const marker=p.locator('.timing-marker');
    assert.equal(await marker.evaluate(e=>getComputedStyle(e).animationPlayState),'paused');
@@ -70,12 +71,14 @@ const {chromium}=require('playwright');
    await p.getByRole('button',{name:/Reach/}).click();
    await pause();
    const bar=p.locator('.rope-clock b');
-   const progress=await bar.evaluate(e=>e.clientWidth);
+   const progress=await bar.evaluate(e=>e.style.width);
+   const ropeRead=await p.locator('.rope-clock span').textContent();
    await p.waitForTimeout(1050);
-   assert.equal(await bar.evaluate(e=>e.clientWidth),progress);
+   assert.equal(await bar.evaluate(e=>e.style.width),progress);
+   assert.equal(await p.locator('.rope-clock span').textContent(),ropeRead);
    assert.equal(await p.evaluate(()=>window.__rope),undefined);
    await resume();
-   await p.getByRole('button',{name:/Reach/}).click({clickCount:2,delay:35});
+   await p.evaluate(()=>{const reach=document.querySelector('.rope-go');reach.click();reach.click();});
    await p.waitForFunction(()=>window.__rope===true);
    // Leaving mid-promo keeps the ordinary saved choice but awards no score.
    await setup();

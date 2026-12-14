@@ -8030,6 +8030,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   const lo = opts.zone?.[0] ?? .41, hi = opts.zone?.[1] ?? .59, mid = (lo + hi) / 2, half = (hi - lo) / 2;
   const beat = document.createElement('div');
   beat.className = 'timing-beat';
+  beat.dataset.ready = 'false';
   if (opts.tag) beat.dataset.tag = opts.tag;
   beat.innerHTML = '<p></p><div class="timing-track"><i class="timing-ticks"></i><div class="timing-zone"><b class="timing-sweet"></b></div><div class="timing-marker"></div><span class="timing-burst" aria-live="polite"></span></div>';
   beat.querySelector('p').textContent = prompt;
@@ -8039,7 +8040,10 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'choice-btn timing-hit';
-  btn.textContent = opts.button || 'Hit it';
+  const action = opts.button || 'Hit it';
+  btn.textContent = 'Start timing';
+  beat.querySelector('p').id = 'timing-instruction';
+  btn.setAttribute('aria-describedby', 'timing-instruction');
   const settle = (hit,quality) => {
     btn.disabled = true;
     skip.disabled = true;
@@ -8047,9 +8051,14 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   };
   btn.onclick = () => {
     if (btn.disabled) return;
+    if (beat.dataset.ready === 'false') {
+      beat.dataset.ready = 'true';
+      btn.textContent = action;
+      return;
+    }
     const track = beat.querySelector('.timing-track');
     const mr = marker.getBoundingClientRect(), tr = track.getBoundingClientRect();
-    const pct = (mr.left + mr.width / 2 - tr.left) / tr.width;
+    const pct = Math.min(1, Math.max(0, (mr.left + mr.width / 2 - tr.left - track.clientLeft) / track.clientWidth));
     const hit = pct >= lo && pct <= hi;
     const quality = !hit ? (pct < lo ? 'early' : 'late') : Math.abs(pct - mid) <= half / 3 ? 'perfect' : 'hit';
     beat.dataset.result = hit ? 'hit' : 'miss';
@@ -8116,6 +8125,13 @@ function runRopeBreak(box, onDone, opts = {}) {
     setTimeout(() => el.remove(), 1300);
   };
   let taps = 0, done = false, t0 = null, tickJob = null;
+  const drawClock = () => {
+    const remain = t0 === null ? time : Math.max(0, time - (challengeNow() - t0));
+    clock.style.width = (remain / time * 100) + '%';
+    wrap.classList.toggle('rope-late', remain < time * .3);
+    readout.textContent = taps+' / '+need+' pulls · '+(remain / 1000).toFixed(1)+' s left';
+    return remain;
+  };
   const finish = reached => {
     if (done) return; done = true;
     cancelChallengeJob(tickJob);
@@ -8128,18 +8144,16 @@ function runRopeBreak(box, onDone, opts = {}) {
   };
   const tick = () => {
     if (done || !box.contains(wrap)) return;
-    const left = Math.max(0, 1 - (challengeNow() - t0) / time);
-    clock.style.width = (left * 100) + '%';
-    wrap.classList.toggle('rope-late', left < .3);
-    if (left <= 0) { finish(false); return; }
+    if (drawClock() <= 0) { finish(false); return; }
     tickJob = delayChallenge(wrap,tick,24);
   };
   btn.onclick = () => {
     if (done) return;
     if (t0 === null) { t0 = challengeNow(); tickJob = delayChallenge(wrap,tick,24); }
+    if (challengeNow() - t0 >= time) { drawClock(); finish(false); return; }
     taps++;
     hand.style.left = 'calc(' + Math.min(1, taps / need) * 84 + '% + 4px)';
-    readout.textContent=taps+' / '+need+' pulls · Beat the next shot';
+    drawClock();
     hand.classList.remove('pull'); void hand.offsetWidth; hand.classList.add('pull');
     if (taps % 2 === 1) playCues(['mat']);
     if (taps >= need) finish(true);
@@ -8149,7 +8163,7 @@ function runRopeBreak(box, onDone, opts = {}) {
     done = true; cancelChallengeJob(tickJob);
     if (box.contains(wrap)) onDone(null);
   });
-  wrap.querySelector('p').textContent = 'Reach the rope before the next shot. Make it to keep the crowd with you; miss and you take another hit.';
+  wrap.querySelector('p').textContent = 'Tap Reach repeatedly. A clean break can keep the crowd with you; miss and you risk another hit.';
   btn.focus({ preventScroll:true });
 }
 
@@ -8181,11 +8195,11 @@ function runComebackClap(box, onDone, opts = {}) {
     w.textContent = word; el.append(w); stage.append(el);
     setTimeout(() => el.remove(), 1300);
   };
-  let t0 = null, done = false, timers = [];
-  const goAt = () => t0 + lead * gap;
+  let goAt = null, done = false, timer = null;
+  const openFor = Math.max(240, gap * .57);
   const finish = quality => {
     if (done) return; done = true;
-    timers.forEach(cancelChallengeJob);
+    cancelChallengeJob(timer);
     wrap.dataset.quality = quality; wrap.dataset.result = quality === 'perfect' || quality === 'hit' ? 'hit' : 'miss';
     const burst = wrap.querySelector('.clap-burst');
     burst.textContent = { perfect:'ON THE CLAP!', hit:'WITH THEM!', early:'TOO SOON!', late:'MISSED IT!' }[quality];
@@ -8197,7 +8211,7 @@ function runComebackClap(box, onDone, opts = {}) {
   };
   const skip = addUntimedButton(wrap, () => {
     if (done) return;
-    done = true; timers.forEach(cancelChallengeJob);
+    done = true; cancelChallengeJob(timer);
     if (box.contains(wrap)) onDone('untimed');
   });
   let started = false;
@@ -8206,25 +8220,30 @@ function runComebackClap(box, onDone, opts = {}) {
     if (done) return;
     if (!started) {
       started = true;
-      btn.textContent = 'Fire up';
-      timers.push(delayChallenge(wrap, () => {
-        if (done) return;
-        t0 = challengeNow();
-        for (let i = 0; i <= lead; i++) timers.push(delayChallenge(wrap, () => beat(i), i * gap));
-        timers.push(delayChallenge(wrap, () => finish('late'), lead * gap + gap * .9));
-      }, 400));
+      btn.textContent = 'Wait for GO';
+      timer = delayChallenge(wrap, () => beat(0), 400);
       return;
     }
-    if (t0 === null) { finish('early'); return; }
-    const dt = challengeNow() - goAt();
-    finish(Math.abs(dt) <= gap * .18 ? 'perfect' : Math.abs(dt) <= gap * .38 ? 'hit' : dt < 0 ? 'early' : 'late');
+    if (goAt === null) { finish('early'); return; }
+    const dt = challengeNow() - goAt;
+    finish(dt <= Math.max(135, gap * .26) ? 'perfect' : dt <= openFor ? 'hit' : 'late');
   };
   const beat = i => {
     if (done || !box.contains(wrap)) return;
     const c = row.children[i];
     c.classList.add('on');
-    if (i < lead) { playCues(['clap']); pop('CLAP!', 'clap'); stage?.classList.remove('clap-pulse'); void stage?.offsetWidth; stage?.classList.add('clap-pulse'); }
-    else wrap.classList.add('go-now');
+    if (i < lead) {
+      playCues(['clap']); pop('CLAP!', 'clap');
+      stage?.classList.remove('clap-pulse'); void stage?.offsetWidth; stage?.classList.add('clap-pulse');
+      timer = delayChallenge(wrap, () => beat(i+1), gap);
+    } else {
+      goAt = challengeNow();
+      btn.textContent = 'GO! Fire up';
+      wrap.style.setProperty('--clap-window', openFor+'ms');
+      wrap.classList.add('go-now');
+      playCues(['clap']);
+      timer = delayChallenge(wrap, () => finish('late'), openFor);
+    }
   };
 
   btn.focus({ preventScroll:true });
@@ -8314,7 +8333,11 @@ function runPromoTakes(box, it, k, onDone) {
             view.setState(key); view.chat(key); view.floats(key); view.bump({ both:6, line:2, beat:1, none:-2 }[key] + Math.floor(Math.random() * 3));
           }
           bubble.dataset.state = key;
-          const note = document.createElement('p'); note.className = 'promo-note'; note.textContent = hit === null ? (fit ? 'That line fits the story you’re telling.' : 'The line doesn’t quite fit the promo.') : PROMO_REACT[key].note;
+          const note = document.createElement('p'); note.className = 'promo-note';
+          note.textContent = (fit ? '✓ Line fits' : '✕ Line doesn’t fit') + ' · ' +
+            (hit === null ? 'Untimed delivery' : hit ? '✓ On the beat' : '✕ Off the beat') +
+            ' · '+(fit + (r.hit ?? 0))+' / 2 points';
+          note.setAttribute('role','status');
           step.replaceChildren(note);
           playCues(key === 'both' ? ['cheer'] : key === 'none' ? ['ca-'] : ['clap']);
           delayChallenge(cam, () => {
@@ -11430,6 +11453,7 @@ function runPackDown(box, onDone, opts = {}) {
   wrap.innerHTML = '<div class="pack-panel"><strong>Pack the ring</strong><span class="pack-count">0 / 4 loaded</span></div>'
     + '<p>Take it apart from the top down. Ropes first, steel last.</p><div class="pack-trailer" aria-label="Loaded gear"></div>'
     + '<div class="pack-jobs"></div><span class="pack-burst" aria-live="polite"></span>';
+  if (opts.protectBody) wrap.querySelector('p').textContent += ' A clean load saves 1 Body.';
   const packArt = opts.party ? 'assets/minigames/pack-down-driveway.webp' : 'assets/moments/load-in.png';
   wrap.querySelector('.pack-panel').style.setProperty('--pack-comic','url("'+artworkURL(packArt)+'")');
   const count=wrap.querySelector('.pack-count');
@@ -11475,7 +11499,7 @@ function runPackDown(box, onDone, opts = {}) {
       } else {
         mistakes++;
         b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong');
-        say(next === 0 ? 'Ropes first. The rest is still underneath.' : 'Not yet. Take off the layer above it.', 'bad');
+        say(['Ropes first. The rest is still underneath.','The ropes are off. Roll up the canvas.','Canvas is away. Carry the boards next.','Only the steel frame is left.'][next], 'bad');
         playCues(['blockedMove']);
       }
     };
@@ -11532,7 +11556,7 @@ function renderPartyAftershow(it) {
       if (s.q[s.qi+1]?.t === 'door') s.q.splice(s.qi+1,1);
       renderQ();
       };
-      if (key === 'crew') runPackDown(options, settle, {party:true}); else settle(null);
+      if (key === 'crew') runPackDown(options, settle, {party:true,protectBody:true}); else settle(null);
     };
     options.append(button);
   }
