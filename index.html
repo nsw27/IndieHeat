@@ -11833,7 +11833,49 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     choices.append(button);
   }
   if (moveCards.some(([, , missing]) => missing.length)) choices.append(rejection);
+  if (hasPartnerRead(b) && moveCards.length>=6) pageComebackCalls(choices);
 }
+
+// Keep complete call cards on screen. Pages only affect visibility, never
+// the move IDs, locked states or resolver. The safe call stays on page one.
+function pageComebackCalls(box) {
+  const buttons=[...box.querySelectorAll('button[data-move]')];
+  const safe=buttons.find(el=>el.dataset.move==='steady-comeback');
+  if(safe && buttons.indexOf(safe)>1) {
+    buttons.splice(buttons.indexOf(safe),1); buttons.splice(1,0,safe);
+    box.insertBefore(safe,buttons[2]);
+  }
+  const nav=document.createElement('nav');
+  nav.className='match-call-pages'; nav.setAttribute('aria-label','Match choice pages');
+  const previous=document.createElement('button'), next=document.createElement('button'), status=document.createElement('span');
+  previous.type=next.type='button'; previous.textContent='Previous'; next.textContent='More calls';
+  status.setAttribute('role','status');
+  nav.append(previous,status,next);
+  box.prepend(nav);
+  const full=matchMedia('(min-width:700px) and (min-height:700px)');
+  let first=0;
+  const count=()=>full.matches ? 4 : 2;
+  function show(start) {
+    first=start;
+    const last=Math.min(buttons.length,first+count());
+    buttons.forEach((el,i)=>{el.hidden=i<first || i>=last;});
+    previous.disabled=first===0;
+    next.disabled=last===buttons.length;
+    status.textContent='Calls '+(first+1)+'–'+last+' of '+buttons.length;
+    box.scrollTop=0;
+  }
+  previous.onclick=()=>{show(Math.max(0,first-count())); if(previous.disabled) next.focus({preventScroll:true});};
+  next.onclick=()=>{show(first+count()); if(next.disabled) previous.focus({preventScroll:true});};
+  nav.reveal=el=>{
+    const i=buttons.indexOf(el);
+    if(i<0)return;
+    show(Math.floor(i/count())*count()); el.focus({preventScroll:true});
+  };
+  matchCallPageResize=()=>{if(nav.isConnected)show(Math.floor(first/count())*count());};
+  show(0);
+}
+let matchCallPageResize;
+window.addEventListener('resize',()=>{matchCallPageResize?.();});
 
 function matchTimingKind(b,key) {
   if (b.drill) return '';
@@ -11868,7 +11910,8 @@ function advanceBout(it) {
   }
   save();
   renderQ();
-  $('choices').querySelector('button')?.focus({ preventScroll:true });
+  const choices=$('choices');
+  (choices.querySelector('button[data-move]:not([hidden])') || choices.querySelector('button:not(:disabled)'))?.focus({ preventScroll:true });
 }
 
 function briefLabel(b) {
@@ -14305,7 +14348,11 @@ document.addEventListener('keydown', ev => {
   if (inMatch && !ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && /^[1-9]$/.test(ev.key)
     && !['INPUT','SELECT','TEXTAREA'].includes(tag) && !a?.isContentEditable) {
     const option = $('choices').querySelector('[aria-keyshortcuts="' + ev.key + '"]');
-    if (option) { ev.preventDefault(); option.click(); }
+    if (option) {
+      ev.preventDefault();
+      if (option.hidden) $('choices').querySelector('.match-call-pages')?.reveal(option);
+      else option.click();
+    }
     return;
   }
   if (ev.key !== 'Enter' && ev.key !== ' ') return;

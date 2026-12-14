@@ -6,7 +6,8 @@ const {pathToFileURL}=require('node:url');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
  try{
-  for(const [width,height,reduced] of [[1024,576,false],[390,844,false],[360,640,false],[1024,576,true],[390,844,true],[360,640,true]]){
+  const sizes=[[1024,576,false],[390,844,false],[360,640,false],[1024,576,true],[390,844,true],[360,640,true]];
+  for(const [width,height,reduced] of sizes.filter(([w])=>!process.env.TEST_WIDTH || w===Number(process.env.TEST_WIDTH))){
    const p=await browser.newPage({viewport:{width,height},reducedMotion:reduced?'reduce':'no-preference'});
    p.setDefaultTimeout(8000);
    const errs=[];p.on('pageerror',e=>errs.push(e.message));
@@ -22,11 +23,21 @@ const {pathToFileURL}=require('node:url');
     },{caller,wind,trust,heat});
    }
    const move=k=>p.locator('[data-move="'+k+'"]');
+   const showMove=async k=>{
+    const card=move(k);
+    if(!await card.isVisible()){
+     const key=await card.getAttribute('aria-keyshortcuts');
+     assert.ok(key,'Paged calls retain their number keys');
+     await p.keyboard.press(key);
+     assert.ok(await card.isVisible(),'Number key reveals a hidden call without committing');
+    }
+    return card;
+   };
    const state=()=>p.evaluate(()=>{const b=s.q[0].b;return [b.wind,b.trust,b.heat,b.wear,b.last?.motion,b.last?.result];});
    const motion=()=>p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1);
    async function slam(){
     await p.waitForFunction(()=>$('oppGlow').dataset.ready==='true' && matchPoseReady.slam);
-    await move('slam').click(); await p.getByRole('button',{name:'Continue without timing'}).click();
+    await (await showMove('slam')).click(); await p.getByRole('button',{name:'Continue without timing'}).click();
     await p.waitForFunction(()=>s.q[0].b.last);
    }
    await init('veteran',6,3); await slam();
@@ -66,11 +77,11 @@ const {pathToFileURL}=require('node:url');
    await slam(); assert.deepEqual(await state(),[3,3,6,2,'slam',null]);
    await init('bully',1,1);
    assert.equal(await move('slam').getAttribute('aria-disabled'),'true');
-   await move('steady-comeback').click();
+   await (await showMove('steady-comeback')).click();
    assert.deepEqual(await state(),[1,2,5,0,'strike',null]);
    await init('showboat',4,3,3);
    assert.match(await move('catch-showboat').textContent(),/losing the spotlight/);
-   await move('catch-showboat').click();
+   await (await showMove('catch-showboat')).click();
    assert.deepEqual(await state(),[3,2,6,0,'strike',null]);
    await p.reload();
    await p.locator('#contBtn').click();
@@ -84,6 +95,25 @@ const {pathToFileURL}=require('node:url');
    for(const heat of [1,4]){
     await init('showboat',4,3,heat); assert.equal(await move('catch-showboat').count(),0);
    }
+   await init('showboat',2,2,3);
+   await p.evaluate(()=>{s.q[0].b.skill=18;renderQ();});
+   const pager=p.locator('.match-call-pages'), more=pager.getByRole('button',{name:'More calls'});
+   await pager.waitFor();
+   await p.evaluate(async()=>{await document.fonts.ready;await new Promise(requestAnimationFrame);});
+   assert.ok(await move('steady-comeback').isVisible(),'Safe turnaround stays on the first page');
+   const shown=new Set();
+   for(let i=0;i<6;i++){
+    const cards=await p.locator('#choices button[data-move]:visible').evaluateAll(els=>els.map(el=>{
+     const r=el.getBoundingClientRect(),c=el.closest('#choices').getBoundingClientRect();
+     return [el.dataset.move,r.bottom>Math.min(innerHeight,c.bottom)+1,[r.top,r.bottom,c.top,c.bottom,getComputedStyle(el).width]];
+    }));
+    assert.ok(cards.length>=1);
+    assert.deepEqual(cards.filter(([,clipped])=>clipped),[],'Each paged call fits '+width+'×'+height);
+    for(const [key] of cards)shown.add(key);
+    if(await more.isDisabled())break;
+    await more.click();
+   }
+   assert.equal(shown.size,await p.locator('#choices button[data-move]').count());
    assert.deepEqual(errs,[]); console.log(width+'×'+height+(reduced?' reduced':'')+': lift, canvas contact, three opponent reads, save/reload and agreed finish');
    await p.close();
   }
