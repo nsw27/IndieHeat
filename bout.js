@@ -779,7 +779,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
   if (reelRead==='stolen') {
     const choices = [
       ...(canReclaimReelSpot(b) ? [['reel-take-back','Take your comeback while the crowd is with you']] : []),
-      ['reel-let-go','Let him have the clip. Go to the finish.']
+      ['reel-let-go','Let him have the clip. Go to the finish · They’ll see who wanted the lens']
     ];
     return includeLocked ? choices.map(([key,label])=>[key,label,[]]) : choices;
   }
@@ -871,7 +871,7 @@ function matchChoiceHint(b, key) {
     case 'take-two': return 'Take the near fall. The crowd thinks you might win it';
     case 'go-home': return 'Skip the near fall. Straight to the finish';
     case 'shine': return 'Take a moment for yourself · Costs Stamina and adds wear';
-    case 'feed-spot': return 'Set him up. He owes you the next one';
+    case 'feed-spot': return 'Set him up. He owes you the next one · They’ll see who didn’t give it back';
     case 'cover-up': return 'Save your breath · Give up the opening and lose Trust';
     case 'dump-out': return 'Take the elimination. The booker sees you did the job';
     case 'stay-in': return 'Change the winner · Costs Rep and Trust';
@@ -936,8 +936,8 @@ function workRumble(b, move) {
       : 'You get three seconds. Then someone tags himself into your spot and your shine becomes his setup. A couple of people saw you. The rest were watching him.' };
   }
   if (move === 'feed-spot') {
-    b.heat -= 1; b.trust += 2; b.wear += 2; b.wind -= 1;
-    return { motion:'bump', result:null, text:'You step into his move and take the fall. The crowd cheers him, and he moves on without setting up your turn. You were on the poster so he had someone to do it to.' };
+    b.heat -= 1; b.trust += 2; b.wear += 2; b.wind -= 1; b.letHim = true;
+    return { motion:'bump', result:null, text:'You step into his move and take the fall. The crowd cheers him, and he moves on without setting up your turn. You were on the poster so he had someone to do it to. They saw who took the spot and didn’t give it back.' };
   }
   if (move === 'cover-up') {
     b.wind += 1; b.wear += 1; b.trust -= 1;
@@ -1193,8 +1193,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     b.reelDelivered='trade'; b.reelOutcome='reclaimed'; b.position='centre'; motion='strike';
     text='You hear your name and go with it. You work the short comeback on your feet. He turns away from the camera just in time to catch up. He isn’t smiling, but the front row is on its feet.';
   } else if (move === 'reel-let-go') {
-    b.wind++; b.trust++; b.reelDelivered='trade'; b.reelOutcome='ceded'; b.position='centre'; motion='reset';
-    text='You let him have the camera. While he plays to it, you get your breath. Then you catch his eye and call the finish you both agreed to. Your comeback is gone, but you can still bring the match home.';
+    b.wind++; b.trust++; b.reelDelivered='trade'; b.reelOutcome='ceded'; b.position='centre'; motion='reset'; b.letHim = true;
+    text='You let him have the camera. While he plays to it, you get your breath. Then you catch his eye and call the finish you both agreed to. Your comeback is gone, but you can still bring the match home. They saw who wanted the lens.';
   } else if (move === 'rehearsed-comeback') {
     b.wind--;b.heat+=3;b.trust++;
     motion='strike';
