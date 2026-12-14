@@ -8170,7 +8170,6 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
 }
 
 const COMIC_MINI_MARKS = {
-  reach:'<path d="M5 25l8-11 4 3 1-13c1-3 4-2 4 1l1 8 2-8c1-2 4-1 4 2l-1 8 3-5c2-2 5 0 3 3l-4 11-10 5z"/><path d="M5 25l7-9 12 10-7 8z" fill="#d65c3f"/><path d="m13 21 8 7" fill="none"/>',
   clap:'<path d="M5 22l5-10c1-2 4-1 4 1l-1 5 4-9c2-3 5 0 4 2l-3 8 5-4c2-2 4 1 2 3l-8 11-8 3z" /><path d="m23 10 4-6m2 8 6-1m-4 6 5 2" fill="none"/>',
   go:'<path d="m17 3-9 17h9l-2 13 15-19H20l5-11z"/>',
   ropes:'<ellipse cx="19" cy="12" rx="12" ry="7"/><ellipse cx="19" cy="12" rx="6" ry="3" fill="#ae4f3b"/><path d="M7 12v11c0 8 24 8 24 0V12M7 18c0 8 24 8 24 0" fill="none"/>',
@@ -8189,14 +8188,19 @@ function runRopeBreak(box, onDone, opts = {}) {
   const need = opts.taps || 7, time = opts.time || 2600, quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap = document.createElement('div');
   wrap.className = 'rope-beat';
+  const gimmick = opts.merc ? 'merc' : 'bushido';
+  wrap.dataset.gimmick = gimmick;
+  wrap.style.setProperty('--reach-progress',0);
   wrap.style.setProperty('--rope-comic','url("'+artworkURL('assets/minigames/rope-break.webp')+'")');
-  wrap.innerHTML = '<p>Get to the rope before he lines up the next shot.</p><div class="rope-lane"><i class="rope-post"></i><i class="rope-hand"></i><b class="rope-lane-label" aria-hidden="true">THE ROPE</b></div><div class="rope-clock"><b></b><span>His next shot</span></div><span class="timing-burst rope-burst" aria-live="polite"></span>';
+  wrap.innerHTML = '<p></p><div class="rope-lane" aria-hidden="true"><i class="rope-near"></i><img class="rope-hand" alt="" draggable="false"><b class="rope-lane-label">BOTTOM ROPE</b><b class="rope-impact"></b></div><div class="rope-clock"><b></b><span></span></div><span class="sr-only rope-burst" aria-live="polite"></span>';
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'choice-btn timing-hit rope-go'; btn.textContent = 'Reach (tap fast)';
   wrap.append(btn); box.append(wrap);
   wrap.scrollIntoView({ block:'nearest' });
-  const hand = wrap.querySelector('.rope-hand'), clock = wrap.querySelector('.rope-clock b');
-  hand.innerHTML = comicMiniMark('reach');
+  const lane = wrap.querySelector('.rope-lane'), hand = wrap.querySelector('.rope-hand');
+  const clock = wrap.querySelector('.rope-clock b');
+  hand.src = artworkURL('assets/minigames/rope-hand-'+gimmick+'.webp');
+  lane.addEventListener('click', () => btn.click());
   const readout=wrap.querySelector('.rope-clock span');
   readout.textContent='0 / '+need+' pulls · Clock starts on your first press';
   const stage = document.querySelector('#vn .bout-stage');
@@ -8221,7 +8225,10 @@ function runRopeBreak(box, onDone, opts = {}) {
     if (done) return; done = true;
     cancelChallengeJob(tickJob);
     wrap.dataset.result = reached ? 'hit' : 'miss'; wrap.dataset.quality = reached ? 'hit' : 'late';
-    wrap.querySelector('.rope-burst').textContent = reached ? 'ROPE BREAK!' : 'WHAM!';
+    const resultWord = reached ? 'ROPE BREAK!' : 'TOO LATE!';
+    wrap.querySelector('.rope-impact').textContent = resultWord;
+    wrap.querySelector('.rope-burst').textContent = resultWord;
+    if (reached) readout.textContent=taps+' / '+need+' pulls · Rope reached';
     btn.disabled = true; skip.disabled = true; btn.textContent = reached ? 'Made it' : 'Too slow';
     pop(reached ? 'BREAK!' : 'WHAM!', reached ? 'rope' : 'shot');
     playCues(reached ? ['ropes', 'clap'] : ['strike', 'blockedMove']);
@@ -8240,6 +8247,7 @@ function runRopeBreak(box, onDone, opts = {}) {
     wrap.style.setProperty('--reach-progress',taps / need);
     drawClock();
     hand.classList.remove('pull'); void hand.offsetWidth; hand.classList.add('pull');
+    lane.classList.toggle('reach-close', taps >= need - 2);
     if (taps % 2 === 1) playCues(['mat']);
     if (taps >= need) finish(true);
   };
@@ -8248,7 +8256,7 @@ function runRopeBreak(box, onDone, opts = {}) {
     done = true; cancelChallengeJob(tickJob);
     if (box.contains(wrap)) onDone(null);
   });
-  wrap.querySelector('p').textContent = 'Tap Reach repeatedly. A clean break can keep the crowd with you; miss and you risk another hit.';
+  wrap.querySelector('p').textContent = 'You’re down on the canvas. Tap Reach or the panel to crawl.';
   btn.focus({ preventScroll:true });
 }
 
@@ -10827,7 +10835,9 @@ function renderBout(it, animate = false) {
       if (timing) {
         const extra = document.createElement('span');
         extra.className = 'match-timing-hint';
-        extra.textContent = timing === 'rope' ? 'Optional rope challenge · Keep Crowd or risk a hit' : 'Optional timing · Up to +1 Crowd';
+        extra.textContent = timing === 'rope' ?
+          (key === 'heel-crawl-rope' ? 'Clean crawl: +1 extra Stamina · Risk a hit' : 'Optional rope challenge · Keep Crowd or risk a hit') :
+          'Optional timing · Up to +1 Crowd';
         note.append(extra);
       }
       if (impacts.length) {
@@ -10895,7 +10905,7 @@ function renderBout(it, animate = false) {
       if (rope) {
         runRopeBreak(choices, reached => {
           go({kind:'rope',quality:reached === null ? 'untimed' : reached ? 'hit' : 'late'});
-        }, { taps: b.wind <= 2 ? 9 : b.wind <= 4 ? 7 : 6 });
+        }, { merc:!!b.mask, taps: b.wind <= 2 ? 9 : b.wind <= 4 ? 7 : 6 });
         return;
       }
       if (clap) {
@@ -10910,11 +10920,12 @@ function renderBout(it, animate = false) {
 }
 
 function matchTimingKind(b,key) {
-  if (b.drill || b.tag || b.heelLed || b.mask) return '';
+  if (b.drill || b.tag) return '';
+  if (b.phase === 1 && key === 'ropes' || b.heelLed && b.phase === 4 && key === 'heel-crawl-rope') return 'rope';
+  if (b.heelLed || b.mask) return '';
   if (key === 'booked' && (!bookedFinishReady(b) || nearRopes(b))) return '';
   if (['give-two','take-two','slam','booked'].includes(key)) return 'timing';
   if (b.phase === 2 && key === 'flash') return 'clap';
-  if (b.phase === 1 && key === 'ropes') return 'rope';
   return '';
 }
 

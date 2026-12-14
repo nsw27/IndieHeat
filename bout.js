@@ -400,6 +400,8 @@ function heelLedExchange(b) {
     moves:{
       ...(b.wind >= 1 && b.trust >= 2 ? {'heel-close-two':{label:'Let them cover and lift a shoulder just before three',
         heat:2, wind:-1, motion:'near-you', text:'You whisper “two” and let them hook the leg. Your shoulder comes up on the last beat. Someone at the rail is already yelling that it was three.'}} : {}),
+      ...(b.wind <= 2 ? {'heel-crawl-rope':{label:'Crawl to the bottom rope to catch your breath',
+        wind:1, position:'ropes', motion:'rope-break', text:'Still down from their comeback, you drag yourself to the bottom rope. The referee gets between you long enough for one breath. You still owe them the agreed finish.'}} : {}),
       'heel-go-home':{label:'Tell the referee you’re ready for the booked pin', wind:1, trust:1,
         text:'You call it before either of you rushes. The ref passes it on. Your partner gets to set their feet for the finish.'}
     }
@@ -785,6 +787,7 @@ function matchChoiceHint(b, key) {
     case 'stiff-out': return 'Force the elimination · Costs Rep, Trust and Body';
     case 'trained': return b.tag || b.phase !== 2 ? 'Use the move you practised · One use' :
       (b.wind < 6 ? '+1 Stamina · ' : '') + 'Builds Trust without a lift · Uses your practice advantage';
+    case 'heel-crawl-rope': return 'Catch a breath · Still give them the booked pin';
     case 'heel-finish-booked': return 'Give them the booked win · Needs breath and Trust for a clean finish';
     case 'mentor-short-call': return 'A clear cue for the rookie · Build Trust';
     case 'mentor-full-call': return 'Use the sequence you rehearsed · Costs 1 Stamina';
@@ -1545,13 +1548,16 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text += kind === 'clap' ? ' You come up on the clap. The next row joins in.' :
         ' The timing is clean. The room gives you a little more.';
     }
-    if (kind === 'rope' && move === 'ropes' && motion !== 'bump') {
-      if (clean) {
+    if (kind === 'rope' && ['ropes','heel-crawl-rope'].includes(move) && motion !== 'bump') {
+      if (clean && move === 'heel-crawl-rope') {
+        b.wind++;
+        text = 'Your hand closes on the bottom rope. The ref backs them off and lets you get another breath. They’re still getting the three when you come back to the middle.';
+      } else if (clean) {
         b.heat = Math.max(heatBefore,b.heat);
-        text = text.replace(' So does the crowd.', '') + ' The crowd sees how hard you worked to reach it.';
+        text = 'You drag yourself across the mat and get a hand round the bottom rope. The ref calls the break. The front row stays with you.';
       } else if (quality === 'late') {
         b.wear++;
-        text += ' He gets one more shot in before the break. You’ll feel it later.';
+        text = 'You reach from the canvas, but they get one more shot in before your hand finds the rope. The ref finally calls the break. You’ll feel that one later.';
       }
     }
   }
