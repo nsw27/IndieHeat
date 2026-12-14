@@ -829,7 +829,7 @@ function matchChoiceHint(b, key) {
     case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
     case 'lock': return partyBooking(b) ? 'Get your partner onside without spending breath' : 'Build Crowd and Trust · No Stamina cost · He relaxes. Next call is easier';
-    case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Spends breath you may need later';
+    case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Spends breath you may need later' + (b.careerAccess?.condition < 65 ? ' · Sore: costs more Body' : '');
     case 'play': return 'Save your breath · Crowd response depends on the room · Keeps you fresh for the heat';
     case 'heel': return 'Draw boos from his corner · Costs 1 Stamina';
     case 'frame-open': return 'Give the camera a clear opening · Costs 1 Stamina';
@@ -852,7 +852,7 @@ function matchChoiceHint(b, key) {
       if (b.drill) return '−3 Stamina · Practise the lift';
       const wear = comebackLiftWear(b);
       return '−3 Stamina · '+(wear ? 'He won’t help you lift' : 'He’ll jump with you')+
-        ' · +1 Crowd Appeal if you keep the finish';
+        ' · +1 Crowd Appeal if you keep the finish' + (b.careerAccess?.condition < 65 ? ' · Sore: the lift is harder' : '');
     }
     case 'catch-showboat': return 'Use his pose to get the crowd behind you · He won’t like losing the spotlight';
     case 'flash': return '−1 Stamina · Builds Crowd and Trust · Keeps your breath for the finish' + (b.sixBeat && !b.tag && b.trust >= 4 && canReadComeback(b) ? ' · He feeds it: extra Crowd' : '');

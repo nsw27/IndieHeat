@@ -7882,14 +7882,14 @@ function regularWorkBeat(w, followup = false) {
     : ' After work fuel and meals, $'+amt+' goes into your wallet. Household bills are separate.';
   const site = workFlare(s,worn);
   return R({kind:'wage',speaker:'Day Job',head:followup ? 'Regular week, no free evenings' : worn ? 'A deal closed, a stiff back' : 'What the week paid',
-    txt:(followup ? thought : pick('officeShift',T.shift)+' '+thought)+payLine,
+    txt:(followup ? thought : pick('officeShift',T.shift)+' '+thought)+payLine+(worn ? ' Saturday starts a step slower. Rest or a light night would have bought the breath back.' : ' You can still give Saturday a full night.'),
     e:{mon:amt,bod:worn ? -2 : -1},impact:site ? {[site]:1} : undefined,amt,payLabel:'Regular work pay',mood:worn ? 'tired' : 'n',w,ctx:weekCtx(w,'Day Job','dayJob')});
 }
 function genGap(k, w){
   if (k==='physio') {
     const recovery=injuryRecoveryPlan(s,k), site=Object.keys(recovery)[0];
     return [R({kind:'physio',speaker:'Recovery',head:'An evening off the mat',
-      txt:'You point to the '+INJURIES[site].name.toLowerCase()+' that’s been holding you back. You hadn’t mentioned it to the booker. You decide the big spots can wait until it settles. There’s a receipt where the training money was.',
+      txt:'You point to the '+INJURIES[site].name.toLowerCase()+' that’s been holding you back. You hadn’t mentioned it to the booker. You decide the big spots can wait until it settles. There’s a receipt where the training money was. Saturday is a short match until this clears.',
       e:{mon:-PHYSIO_FEE,bod:3},injuryRecovery:recovery,w,ctx:weekCtx(w,'Recovery','physioConsult'),mood:'n'})];
   }
   if(k==='comeback'){
@@ -7962,11 +7962,12 @@ function genGap(k, w){
       e:{ca:4},w,ctx:weekCtx(w,'At Home','home'),mood:'h'})];
   }
   if (k === 'light') return [R({kind:'light', speaker:'Training', head:'Call it before you move',
-    txt:'You run the calls and footwork and sit out the extra falls. When the regular comes in to see who’s still training, you’re already changing your shoes. Saturday starts with the timing already in your legs.' + familyNight('light'),
+    txt:'You run the calls and footwork and sit out the extra falls. When the regular comes in to see who’s still training, you’re already changing your shoes. Saturday starts with the timing already in your legs. The big lifts stay where you left them.' + familyNight('light'),
     e:s.circuit ? {} : storyRoutineChoice('light',w).e,w, bumpRecovery:4, ctx:s.circuit ? weekCtx(w,'Your Week','hall') : weekCtx(w,'Wrestling Training','trainingHall'), mood:'n'})];
   if (k === 'promo') return [{t:'promo-cut', w, ctx:weekCtx(w,'Filming a promo','home')}];
   const map = { rest:['Rest', 'Rested up', 'rest', { bod:ri(...STORY_REST_GAIN) }, 'n', 'home'] }[k];
-  const bought = k === 'rest' ? ' You bought Saturday. The body will be there for it.' : '';
+  const unlocked = k === 'rest' ? fitnessChanges(s, { ...s, bod: boutLimit(s.bod + Math.max(...STORY_REST_GAIN), 100), injuries: Object.fromEntries(Object.entries(s.injuries||{}).map(([site,n])=>[site,Math.max(0,n-(injuryRecoveryPlan(s,'rest')[site]||0))])) }) : [];
+  const bought = k === 'rest' ? ' You bought Saturday. The body will be there for it.' + (unlocked.length ? ' That clears: ' + unlocked.map(key=>FITNESS_RELEASE[key]).join(', ') + '.' : '') : '';
   const bookMoment = k === 'rest' && !s.circuit && !s.f.bedtimeArtSeen;
   if (bookMoment) s.f.bedtimeArtSeen = true;
   return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + bought + familyNight(k), e:map[3], injuryRecovery:k === 'rest' && !s.circuit ? injuryRecoveryPlan(s,k) : undefined, bumpRecovery:k === 'rest' ? 22 : 0, mood:map[4], w, ctx:weekCtx(w, bookMoment ? 'Bedtime at home' : 'Your Week', bookMoment ? 'bedtimeBook' : map[5]) })];
@@ -11216,9 +11217,22 @@ function readMatchJob(b,{finishOnly=false}={}) {
   const wind=b.tag && b.tag.legal==='johnny' ? b.tag.wind : b.wind;
   if (b.phase===3 && nearRopes(b)) return winner+' Move away from the ropes before the pin.';
   if (wind<=1) return winner+' '+(b.tag && b.tag.legal==='johnny'?'Robby is':'You’re')+' low on Stamina. Look for a reset or a simpler move.';
+  if (b.careerAccess?.restricted && b.phase < 3) return winner+' Injury is limiting the match. No lift, no long sequence.';
   if (b.trust===0 && !b.tag) return winner+' Your opponent isn’t following your calls. Keep it simple.';
   if (b.tag) return winner+' '+(b.tag.legal==='johnny'?'Robby is':'You’re')+' allowed to score the pin right now.';
   return winner+(b.finish==='loss'?' A clean loss can still build Rep.':'');
+}
+
+function bodyRead(b) {
+  if (!b.sixBeat || b.drill || b.mask) return '';
+  const a = b.careerAccess, bits = [];
+  if (a?.restricted) bits.push('You’re carrying an injury. Lifts and a long match are off.');
+  else if (Number.isInteger(a?.condition) && a.condition < 45) bits.push('You’re short of breath before the bell. Keep it simple.');
+  else if (Number.isInteger(a?.condition) && a.condition < 65) bits.push('You’re sore. A lift will take more out of you.');
+  else if (a?.body) bits.push('The body is ready. A running comeback is on.');
+  if (a?.crowd) bits.push('The regulars know you. You can start the chant.');
+  if (a?.rep) bits.push('He knows your work. You can ask for the cue.');
+  return bits.join(' ');
 }
 function ringsideCall(b) {
   if (b.phase===3 && b.controlLostAt!=null) return 'He’s calling the short finish. Your opening is gone.';
@@ -11251,9 +11265,11 @@ function ringsideCall(b) {
     : partyKidReady(b) ? 'The birthday kid is ready. How big do you go?'
       : 'The birthday kid isn’t sure yet. Keep it gentle or go big for the uncle?';
   if (b.phase === 0) {
-    if (b.format === 'sprint') return b.production === 'camera' ? 'Work the lit corner, then give them one turn.' : 'Open quick. You’ll get one turn before the finish.';
-    if (b.production === 'local') return 'His corner is already heckling you.';
-    return b.ring === 'cold' ? 'The crowd is still walking past.' : 'Give the front row someone to get behind.';
+    const body = bodyRead(b);
+    const open = b.format === 'sprint' ? (b.production === 'camera' ? 'Work the lit corner, then give them one turn.' : 'Open quick. You’ll get one turn before the finish.')
+      : b.production === 'local' ? 'His corner is already heckling you.'
+      : b.ring === 'cold' ? 'The crowd is still walking past.' : 'Give the front row someone to get behind.';
+    return body ? body + ' ' + open : open;
   }
   if (b.phase === 1) {
     if (b.botchedSpot) return 'Cal has missed it twice. He’s asking for another go.';
