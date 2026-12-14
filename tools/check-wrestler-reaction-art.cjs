@@ -39,5 +39,5 @@ test('every new ring reaction is bundled, transparent, and measured for the VS p
     assert.ok(art.includes(Buffer.from('ALPH')) || art.includes(Buffer.from('VP8L')),'No alpha data in '+path);
     assert.ok(frames.includes('"'+path+'"'));
   }
-  assert.match(html,/team \? team\.oppLegal : reactionArt \|\| opponentArtwork/);
+  assert.match(html,/setRingOpponent\(b.drill \? null : team \? team\.oppLegal : reactionArt/);
 });
