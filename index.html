@@ -7444,6 +7444,8 @@ function storyWeekBrief(offer, week, prep) {
 let weekFitObserver;
 function weekChoiceTabs(box,grid,buttons) {
   const extra=buttons.filter(b=>!['work','gym','weights','mobility','light','rest','physio','promo'].includes(b.dataset.k));
+  const footage=extra.findIndex(b=>b.dataset.k==='media');
+  if(s.f.matchHighlights==='clip' && footage>0)extra.unshift(...extra.splice(footage,1));
   if (!extra.length && buttons.length<=4) return;
   const row=document.createElement('div');
   row.className='week-choice-tabs';
@@ -8393,14 +8395,15 @@ function matchReelCut(source, target, cut) {
   const [open,close] = cut;
   const fan = target === 'fans';
   const hot = source.heat >= 4;
-  const score = fan
-    ? Number(open===(hot?'crowd':'action'))+Number(close==='finish')
-    : Number(open==='action')+Number(close==='finish');
   if (fan) {
-    const kind = score === 2 ? (hot ? 'media-reel-roar':'media-reel-cut') : 'media-reel-rough';
-    return {kind,e:{ca:score===2?(hot?6:5):3}};
+    // A viral hook, wrestler showcase and chant cut serve different goals.
+    // The raw clip remains a quick, middle-ground alternative.
+    if (hot && open==='crowd' && close==='finish') return {kind:'media-reel-roar',e:{ca:3}};
+    if (open==='action' && close==='finish') return {kind:'media-reel-cut',e:{ca:6}};
+    if (hot && open==='action' && close==='crowd') return {kind:'media-reel-chant',e:{ca:2}};
+    return {kind:'media-reel-rough',e:{ca:3}};
   }
-  return {kind:'media-reel-pitch',e:{rp:score===2?(source.trust>=3?3:2):1}};
+  return {kind:'media-reel-pitch',e:{rp:open==='action' && close==='finish'?(source.trust>=3?3:2):1}};
 }
 
 // The filmstrip is a storyboard of the recorded match, not a generic
@@ -8426,7 +8429,7 @@ function renderMatchReel(it) {
   const route=reelReturnPitch(source,s);
   const shots={
     action:{title:REEL_SHOT_TITLES[source.shot],description:'Shows your timing.',img:'assets/bushido/match/reach.png',len:'08s'},
-    crowd:{title:hot?'Crowd on its feet':'A quiet crowd',description:hot?'A strong opening hook.':'Not much of a hook.',len:'04s'},
+    crowd:{title:hot?'Crowd on its feet':'A quiet crowd',description:hot?'Opening hook or a chant to end on.':'Not much of a hook.',len:'04s'},
     finish:{title:source.outcome==='draw'?'The bell':source.outcome==='win'?'Your winning cover':source.outcome==='loss'?'You take the fall':'The finish',
       description:'Shows how the match ends.',img:source.outcome==='loss'?'assets/bushido/match/result-loss.webp':
         source.outcome==='win'?'assets/bushido/match/result-win.webp':'assets/referee/hall.webp',len:'06s'}
@@ -8460,7 +8463,7 @@ function renderMatchReel(it) {
   };
   const paint = (focus='') => {
     for (const el of targets.children) el.setAttribute('aria-pressed',String(el.dataset.target===target));
-    briefing.textContent=target==='fans' ? (hot?'Hook fans with the room coming alive, then show how it ended.':'The room was quiet. Start with the exchange itself, then show how it ended.') :
+    briefing.textContent=target==='fans' ? (hot?'Crowd → finish for views. Exchange → finish for Crowd Appeal. Exchange → crowd for followers.':'Quiet room: exchange → finish builds Crowd Appeal. The original clip is quicker and may get more views.') :
       (route ? 'Ask '+route.name+' for another '+route.show+' date. ' : '')+'Show your timing before the finish. No public views.';
     bank.replaceChildren();
     for (const [key,shot] of Object.entries(shots)) {
@@ -14509,7 +14512,7 @@ const CAREER_NUMBER_LIMIT = 999999999;
 const CAREER_NUMBER_LABELS = ['followers','bestVideo','shirts'];
 const CAREER_MEDIA = Object.freeze({
   promo:[9,65], 'media-video':[24,260], 'media-photo':[14,0], 'celebrity-video':[19,380],
-  'media-reel-rough':[19,185], 'media-reel-cut':[27,245], 'media-reel-roar':[32,280]
+  'media-reel-rough':[19,185], 'media-reel-cut':[36,230], 'media-reel-roar':[24,410], 'media-reel-chant':[42,320]
 });
 function previewCareerNumbers(kind, appeal) {
   const [follow, baseViews]=CAREER_MEDIA[kind] || [0,0];

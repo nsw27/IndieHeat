@@ -37,6 +37,11 @@ const {pathToFileURL}=require('node:url');
    const open=async()=>{
     const option=p.locator('[data-k="media"]');
     if(!await option.isVisible())await p.getByRole('button',{name:/Requests & Prep/i}).click();
+    for(let page=0;page<5 && !await option.isVisible();page++){
+      const next=p.getByRole('button',{name:'More actions',exact:true});
+      assert.ok(await next.isVisible()&&await next.isEnabled(),'Footage must be reachable');
+      await next.click();
+    }
     await option.click();
     await view.waitFor();
    };
@@ -60,7 +65,7 @@ const {pathToFileURL}=require('node:url');
    assert.match(await view.locator('[role="status"]').textContent(),/185 views/);
    await view.getByRole('button',{name:/Remove You take the fall/}).click();
    await shot('finish').focus();await p.keyboard.press('Enter');
-   assert.match(await view.locator('[role="status"]').textContent(),/280 views/);
+   assert.match(await view.locator('[role="status"]').textContent(),/410 views/);
    assert.deepEqual(await p.evaluate(()=>[s.ca,s.f.matchHighlights]),[20,'clip']);
    assert.equal(await p.evaluate(()=>validState(JSON.parse(localStorage.getItem(SAVE_KEY)).s)),true);
    if(width===1024) {
@@ -72,9 +77,26 @@ const {pathToFileURL}=require('node:url');
    }
    await cut.click();await p.waitForFunction(()=>s.q[0].done);
    let after=await p.evaluate(()=>[s.ca,s.careerNumbers.bestVideo,s.f.matchHighlights??null,!!s.matchReel,matchPrepFor(s.mo.cal,0).promo,validState(s)]);
-   assert.deepEqual(after,[26,280,null,false,true,true]);
+   assert.deepEqual(after,[23,410,null,false,true,true]);
    await p.evaluate(()=>renderQ());
-   assert.equal(await p.evaluate(()=>s.ca),26);
+   assert.equal(await p.evaluate(()=>s.ca),23);
+   assert.deepEqual(await begin('recorded'),['clip','frame',true]);
+   await open();await shot('action').click();await shot('crowd').click();
+   assert.match(await view.locator('[role="status"]').textContent(),/\+2 Crowd Appeal · \+44 followers · 320 views/);
+   await view.getByRole('button',{name:/Remove Crowd on its feet/}).click();
+   await shot('finish').click();
+   assert.match(await view.locator('[role="status"]').textContent(),/\+6 Crowd Appeal · \+38 followers · 230 views/);
+   assert.deepEqual(await p.evaluate(()=>[s.ca,s.f.matchHighlights]),[20,'clip'],'preview must not spend the clip');
+   await cut.click();await p.waitForFunction(()=>s.q[0].done);
+   assert.deepEqual(await p.evaluate(()=>[s.ca,s.careerNumbers.followers,s.careerNumbers.bestVideo]),[26,38,230]);
+   if(width===360){
+    assert.deepEqual(await begin('recorded'),['clip','frame',true]);
+    await open();await shot('action').click();await shot('crowd').click();await cut.click();
+    await p.waitForFunction(()=>s.q[0].done);
+    assert.deepEqual(await p.evaluate(()=>[s.ca,s.careerNumbers.followers,s.careerNumbers.bestVideo,validState(s)]),[22,44,320,true]);
+    await p.evaluate(()=>renderQ());
+    assert.equal(await p.evaluate(()=>s.careerNumbers.followers),44,'chant payout is not repeated on reopening');
+   }
    assert.deepEqual(await begin('recorded',true),['clip','frame',true]);
    await open();
    await view.getByRole('button',{name:'For a booker'}).click();
@@ -98,6 +120,11 @@ const {pathToFileURL}=require('node:url');
     await begin('photo');
     const option=p.locator('[data-k="media"]');
     if(!await option.isVisible())await p.getByRole('button',{name:/Requests & Prep/i}).click();
+    for(let page=0;page<5 && !await option.isVisible();page++){
+      const next=p.getByRole('button',{name:'More actions',exact:true});
+      assert.ok(await next.isVisible()&&await next.isEnabled(),'Footage must be reachable');
+      await next.click();
+    }
     await option.click();
     assert.deepEqual(await p.evaluate(()=>[s.ca,s.careerNumbers.bestVideo]),[24,0]);
    }
