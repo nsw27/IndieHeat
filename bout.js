@@ -762,7 +762,13 @@ function boutOptions(b, {includeLocked = false} = {}) {
   if (b.phase===2 && b.reelPlan==='trade' && b.trust>0 && b.wind>0) options.push(['trade-his-reel','Give him the one move, then take your opening']);
   if (b.comebackRehearsed && canReadComeback(b) && b.wind>0 && comebackCrowd(b)==='building') options.push(['rehearsed-comeback','Use the cue you rehearsed']);
   if (canUseScoutedRead(b)) options.push(['read-opening',scoutedReadLabel(b)]);
-  if (canSimplifySingles(b)) options.push(['safe-singles','Call a simple cover and keep the booked result']);
+  if (canSimplifySingles(b)) {
+    // On small screens the viable exit belongs alongside the planned finish,
+    // not on the page after the walkout or a high-risk add-on.
+    const booked = options.findIndex(([key]) => key==='booked');
+    const slot = booked<0 ? 0 : booked + Number(bookedFinishReady(b));
+    options.splice(slot,0,['safe-singles','Call a simple cover and keep the booked result']);
+  }
   if (!b.heelLed && !b.faceCoach && !heelMayCut(b) && b.prep?.drilled && b.format !== 'rumble' && b.phase === (b.format === 'sprint' ? 0 : 2)) {
     options.push(['trained', b.tag ? 'Use the tag drill to clear the corner' :
       b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you practised']);
