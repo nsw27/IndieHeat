@@ -11453,13 +11453,14 @@ function composeVenueSpectators(key) {
   const place=(art,x,y,height,depth,n)=>{
     const fan=document.createElementNS(ns,'g'), body=document.createElementNS(ns,'g');
     const sprite=document.createElementNS(ns,'image'), shadow=document.createElementNS(ns,'ellipse');
-    const wide=height*.69, child=KIDS_RINGSIDE.includes(art), grounded=child||key==='party';
-    if (grounded) {
-      // Keep even the widest pose within the flat rear edge of the canvas.
-      const edge=100+wide/2+8;
-      x=Math.max(edge,Math.min(500-edge,x));
-      y=Math.max(y,71+(n%3));
-    }
+    const wide=height*.69, child=KIDS_RINGSIDE.includes(art);
+    // The rear edge is the shared flat segment x=100…400, y=67 in both
+    // camera modes. Put feet on the ground behind it, with room for the sway.
+    // Painting the canvas after this layer occludes shoes instead of letting
+    // figures appear to stand on the ropes or hang in front of the wall.
+    const edge=100+wide/2+8;
+    x=Math.max(edge,Math.min(500-edge,x));
+    y=Math.max(y,71+(n%3));
     if (child) {
       fan.dataset.child='true';
       body.style.setProperty('--kid-step',(3.5+(n%4)*1.1).toFixed(1)+'px');
@@ -11493,12 +11494,15 @@ function composeVenueSpectators(key) {
   }
   const family=key==='oval'||key==='carnival'||key==='yard';
   const library=key==='convention'?[...ADULT_RINGSIDE,'expo-fan']:ADULT_RINGSIDE;
-  for(const [count,depth,y,height] of [[rear,'rear',52,28],[front,'front',66,41]]){
+  for(const [count,depth,ground,height] of [[rear,'rear',71,30],[front,'front',75,41]]){
+    if(!count)continue;
+    const spacing=278/count, fit=Math.min(height,spacing*1.65);
     for(let i=0;i<count;i++){
       const art=family && depth==='front' && (i%7===3||i%7===5)
         ? KIDS_RINGSIDE[(i+count)%KIDS_RINGSIDE.length] : library[(i*3+count+Object.keys(ARENA_STANDS).indexOf(key))%library.length];
-      const child=art.startsWith('party-') && art!=='party-parent';
-      place(art,(i+.5)*500/count+(random()-.5)*14,y,height*(child ? .72 : 1)+random()*6,depth,i);
+      const child=KIDS_RINGSIDE.includes(art), offset=depth==='rear'?.73:.35;
+      place(art,111+(i+offset)*spacing+(random()-.5)*Math.min(spacing*.25,4),
+        ground+(i%2),fit*(child ? .76 : 1)*(.88+random()*.15),depth,i);
     }
   }
 }
