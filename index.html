@@ -1900,7 +1900,7 @@
                 <path id="arenaMatShape" d="M100 67H400L478 121H22Z"/>
                 <path id="arenaDepthMatShape" d="M100 67H400L492 155H8Z"/>
                 <path id="arenaApronShape" d="M22 121H478L471 144H29Z"/>
-                <path id="arenaDepthFrontRopes" d="M26 56Q250 61 474 56M26 90Q250 95 474 90M26 124Q250 129 474 124"/>
+                <path id="arenaDepthFrontRopes" d="M26 62Q250 67 474 62M26 100Q250 105 474 100M26 139Q250 144 474 139"/>
                 <symbol id="arenaFan" viewBox="0 0 24 29">
                   <path d="M2 29l1-9q1-5 7-6h5q5 1 6 6l2 9z" fill="currentColor"/>
                   <path d="M4 26l2-9 4-1 4 2 4-2 3 10z" fill="#100f16" opacity=".55"/>
@@ -12420,9 +12420,10 @@ function drawCrowdStreak(b, last, animate, contact = 0) {
     const banner = document.createElement('div');
     banner.className = 'streak-banner'; banner.setAttribute('aria-hidden','true');
     banner.innerHTML = '<b>HOT STREAK!</b>';
-    banner.style.animationDelay = (contact ? contact + .075 : 0) + 's';
+    // Let the move land and the crowd react first; the banner follows.
+    banner.style.animationDelay = (contact + .55) + 's';
     stage.append(banner);
-    setTimeout(() => banner.remove(), 1900);
+    setTimeout(() => banner.remove(), 2500);
   }
 }
 function drawMatchMeter(id, value, max, label, guide) {
@@ -12888,6 +12889,20 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     last?.move === 'wait-crowd' || !last && b.phase === 2 && b.comebackWaited);
   const livePose = downOnMat ? (b.mask ? 'merc-loss' : b.drill ? 'training-loss' : 'result-loss') : '';
   renderResultPose(pinVictory ? (showVictoryCount ? '' : pose) : animate ? livePose : pose || livePose);
+  // A bump you take mid-match: show the fall on the mat after contact, then
+  // get back up, instead of staying upright under a CRASH burst.
+  const bumpHeld = !animate && renderBout.bumpItem === it && performance.now() < renderBout.bumpUntil;
+  if (bumpHeld) { if (art.dataset.bumpDown) renderResultPose(b.mask ? 'merc-loss' : 'result-loss'); }
+  else { clearTimeout(renderBout.bumpDown); clearTimeout(renderBout.bumpUp); renderBout.bumpItem = null; }
+  const takesBump = animate && !result && !livePose && !pose && playerCanBeDown && last?.motion === 'bump' && !b.drill
+    && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (takesBump) {
+    const fall = b.mask ? 'merc-loss' : 'result-loss';
+    renderBout.bumpItem = it; renderBout.bumpUntil = performance.now() + 1500;
+    const still = () => s.q?.[s.qi] === it && $('vn').classList.contains('in-bout');
+    renderBout.bumpDown = setTimeout(() => { if (still()) { renderResultPose(fall); art.dataset.bumpDown = 'true'; updateBoutCamera(); } }, 260);
+    renderBout.bumpUp = setTimeout(() => { if (still()) { renderResultPose(''); delete art.dataset.bumpDown; updateBoutCamera(); } }, 1500);
+  } else if (!bumpHeld) delete art.dataset.bumpDown;
   renderRingReferee(b,it.venue);
   updateBoutCamera();
   if (animate && !pinVictory && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
