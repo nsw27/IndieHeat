@@ -13103,6 +13103,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.className = 'choice-btn';
     button.dataset.tactic = Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
+    button.id = 'matchCall' + index;
     if (index < 9) button.setAttribute('aria-keyshortcuts', String(index + 1));
     const hint = document.createElement('kbd');
     hint.className = 'bout-key';
@@ -13110,11 +13111,14 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     hint.textContent = index < 9 ? String(index + 1) : '•';
     const title = document.createElement('span');
     title.className = 'bout-action-copy';
-    title.textContent = label;
+    const name=document.createElement('span');name.className='match-call-title';name.textContent=label;
     const tone = document.createElement('em');
     tone.className = 'move-tone';
     tone.textContent = {push:'Push', team:'With him', safe:'Safe', crowd:'Crowd'}[button.dataset.tactic];
-    title.prepend(tone,document.createTextNode(' '));
+    const fullName=document.createElement('span');fullName.textContent=label;fullName.className='match-call-full-name';
+    const shortName=document.createElement('span');shortName.className='match-call-short-name';
+    shortName.textContent=COMPACT_MATCH_CALLS[key] || label;
+    name.replaceChildren(tone,document.createTextNode(' '),fullName,shortName);title.append(name);
     if (locked) {
       button.dataset.locked = 'true';
       button.setAttribute('aria-disabled','true');
@@ -13204,7 +13208,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
       const description=matchNarrativeWithoutRepeatedCosts(cost,impacts);
-      if (description && timing !== 'hot-tag') appendImpactText(note, description);
+      if (description && timing !== 'hot-tag') {
+        const prose=document.createElement('span');prose.className='match-call-description';
+        appendImpactText(prose,description);note.append(prose);
+      }
       if (timing) {
         const extra = document.createElement('span');
         extra.className = 'match-timing-hint';
@@ -13217,7 +13224,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
           timing === 'nearfall' ? (key === 'take-two' ? 'Optional mat-level count · Clean timing saves 1 Stamina' : 'Optional mat-level count · Up to +1 Crowd') :
           timing === 'timing' && key==='booked' ? 'Time the pin · On beat: +1 Crowd · Miss: −1 Crowd' :
           timing === 'clap' && controlCutoffEnabled(b) ? 'Optional timing · Up to +1 Crowd · Off the beat: −1 Crowd' : 'Optional timing · Up to +1 Crowd';
-        note.append(extra);
+        const compactCue=document.createElement('span');compactCue.className='match-call-timing-tag';
+        compactCue.textContent=({lift:'Lift challenge',chain:'Combo challenge',nearfall:'Time the count','hot-tag':'Tag challenge',
+          'five-count':'Ref count challenge',rope:'Rope challenge',clap:'Clap timing'})[timing]||(key==='booked'?'Time the pin':'Timing challenge');
+        note.append(extra,compactCue);
         if (controlCutoffEnabled(b) && (timing==='chain' && b.wind<=(key==='skill-chain'?3:2) || timing==='clap' && b.wind<=1)) {
           const warning=document.createElement('span'); warning.className='stamina-risk';
           warning.textContent='Last breath · A miss can end your comeback';
@@ -13345,50 +13355,70 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     choices.append(button);
   }
   if (moveCards.some(([, , missing]) => missing.length)) choices.append(rejection);
-  if (moveCards.length>=3) pageComebackCalls(choices);
+  arrangeMatchCalls(choices);
 }
 
-// Keep complete call cards on screen. Pages only affect visibility, never
-// the move IDs, locked states or resolver. The safe call stays on page one.
-function pageComebackCalls(box) {
-  const buttons=[...box.querySelectorAll('button[data-move]')];
-  const safe=buttons.find(el=>el.dataset.move==='steady-comeback');
-  if(safe && buttons.indexOf(safe)>1) {
-    buttons.splice(buttons.indexOf(safe),1); buttons.splice(1,0,safe);
-    box.insertBefore(safe,buttons[2]);
+// Playable calls stay on one board. The disclosure is only for unavailable
+// moves; their number keys still expose their reasons without advancing play.
+const COMPACT_MATCH_CALLS={
+  flash:'Quick escape',slam:'Big slam','catch-showboat':'Cut in on his pose',
+  'wait-crowd':'Stay down and breathe','steady-comeback':'Simple turnaround',
+  'body-rebound':'Running comeback','skill-chain':'Chain the wrist escape',
+  'rehearsed-comeback':'Use the rehearsed cue','known-chant':'Start their chant',
+  'rep-opening':'Ask for your comeback','rep-cue':'Ask for a clear cue',
+  'turn-centre':'Bring him to centre','quick-counter':'Counter now'
+};
+function arrangeMatchCalls(box) {
+  const cards=[...box.querySelectorAll('button[data-move]')];
+  const openCards=cards.filter(el=>!el.hasAttribute('data-locked'));
+  const locked=cards.filter(el=>el.hasAttribute('data-locked'));
+  const heading=document.createElement('div');
+  heading.className='match-call-heading';
+  heading.dataset.count=String(openCards.length);
+  const label=document.createElement('b');label.textContent='Your call';heading.append(label);
+  const count=document.createElement('span');count.textContent=openCards.length+' available';heading.append(count);
+  if(openCards.length>=5){
+    heading.dataset.dense='true';
+    const fullCall=$('boutDetails');
+    fullCall.append($('dialogue'));fullCall.hidden=false;fullCall.open=false;
+    const details=document.createElement('button');details.type='button';details.className='match-call-details';
+    details.setAttribute('aria-expanded','false'); details.textContent='Full move details';
+    details.onclick=()=>{
+      const expanded=heading.toggleAttribute('data-expanded');
+      details.setAttribute('aria-expanded',String(expanded));
+      details.textContent=expanded?'Compact moves':'Full move details';
+    };
+    heading.append(details);
   }
-  const nav=document.createElement('nav');
-  nav.className='match-call-pages'; nav.setAttribute('aria-label','Match choice pages');
-  const previous=document.createElement('button'), next=document.createElement('button'), status=document.createElement('span');
-  previous.type=next.type='button'; previous.textContent='Previous'; next.textContent='More calls';
-  status.setAttribute('role','status');
-  nav.append(previous,status,next);
-  box.prepend(nav);
-  const full=matchMedia('(min-width:1180px) and (min-height:720px)');
-  let first=0;
-  const count=()=>full.matches ? 4 : 2;
-  function show(start) {
-    first=start;
-    const last=Math.min(buttons.length,first+count());
-    buttons.forEach((el,i)=>{el.hidden=i<first || i>=last;});
-    previous.disabled=first===0;
-    next.disabled=last===buttons.length;
-    status.textContent='Calls '+(first+1)+'–'+last+' of '+buttons.length;
-    nav.toggleAttribute('data-all-visible',buttons.length<=count());
-    box.scrollTop=0;
-  }
-  previous.onclick=()=>{show(Math.max(0,first-count())); if(previous.disabled) next.focus({preventScroll:true});};
-  next.onclick=()=>{show(first+count()); if(next.disabled) previous.focus({preventScroll:true});};
-  nav.reveal=el=>{
-    const i=buttons.indexOf(el);
-    if(i<0)return;
-    show(Math.floor(i/count())*count()); el.focus({preventScroll:true});
+  box.prepend(heading);
+  if(!locked.length || !openCards.length || cards.length<4)return;
+  const disclosure=document.createElement('div');
+  disclosure.className='match-call-pages';
+  const toggle=document.createElement('button');
+  toggle.type='button';toggle.setAttribute('aria-controls',locked.map(el=>el.id).join(' '));
+  const set=expanded=>{
+    if(!expanded && locked.includes(document.activeElement)) toggle.focus({preventScroll:true});
+    toggle.setAttribute('aria-expanded',String(expanded));
+    toggle.textContent=(expanded?'Hide locked calls':'Show locked calls')+' ('+locked.length+')';
+    locked.forEach(el=>{el.hidden=!expanded;});
   };
-  matchCallPageResize=()=>{if(nav.isConnected)show(Math.floor(first/count())*count());};
-  show(0);
+  disclosure.reveal=el=>{
+    if(locked.includes(el))set(true);
+    el.focus({preventScroll:true});
+    const target=el.getBoundingClientRect(), panel=box.getBoundingClientRect();
+    if(target.top<panel.top) box.scrollTop+=target.top-panel.top;
+    else if(target.bottom>panel.bottom) box.scrollTop+=target.bottom-panel.bottom+3;
+  };
+  toggle.onclick=()=>{
+    const open=toggle.getAttribute('aria-expanded')!=='true';
+    set(open);
+    if(open) disclosure.reveal(locked[0]);
+    else box.scrollTop=0;
+  };
+  disclosure.append(toggle);
+  heading.append(disclosure);
+  set(false);
 }
-let matchCallPageResize;
-window.addEventListener('resize',()=>{matchCallPageResize?.();});
 
 function matchTimingKind(b,key) {
   if (b.drill) return '';
