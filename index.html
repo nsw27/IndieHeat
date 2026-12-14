@@ -2129,6 +2129,14 @@
                   <g id="paintedOpponent">
                     <g transform="translate(656 0) scale(-1 1)"><image id="oppGlow" x="275" y="12" width="140" height="180" preserveAspectRatio="xMidYMin meet"/></g>
                   </g>
+                  <g id="ringCoverTableau" aria-hidden="true">
+                    <ellipse id="coverRefShadow" fill="#2a201e" opacity=".33"/>
+                    <image id="coverRefArt" preserveAspectRatio="xMidYMax meet"/>
+                    <ellipse id="coverVictimShadow" fill="#29201f" opacity=".59"/>
+                    <image id="coverVictimArt" preserveAspectRatio="xMidYMax meet"/>
+                    <ellipse id="coverPressShadow" fill="#29201f" opacity=".40"/>
+                    <g id="coverPress"><image id="coverPressArt" preserveAspectRatio="xMidYMax meet"/></g>
+                  </g>
                 </g>
                 <g id="boutActionFX" aria-hidden="true">
                   <g class="move-fx fx-dropkick">
@@ -2192,6 +2200,7 @@
               </g>
               </svg>
               <div class="pin-count" id="pinCount" aria-hidden="true" hidden><span>1</span><span>2</span><span>3</span></div>
+              <div id="ringCoverRelease" class="cover-release-stamp" hidden aria-hidden="true">ONLY TWO <b>·</b> KICK OUT!</div>
               </div>
               <div class="ring-feedback">
               <div class="crowd-bar" id="crowdBar" hidden><span>Crowd</span><b id="crowdChant"></b></div>
@@ -9857,7 +9866,7 @@ function runRopeBreak(box, onDone, opts = {}) {
 
 /* Mat-level cut-in for a planned near fall. The player's timing sells the
    kick-out or cover; the referee never counts three in this exchange. */
-function runNearFall(box, onDone, {underCover} = {}) {
+function runNearFall(box, onDone, {underCover,it} = {}) {
   const target = underCover ? 2 : 1;
   const action = underCover ? 'Lift a shoulder' : 'Tighten the cover';
   const words = ['','ONE','TWO'];
@@ -9906,13 +9915,13 @@ function runNearFall(box, onDone, {underCover} = {}) {
       beat.dataset.release = 'true';
       burst.textContent = underCover ? 'KICK OUT!' : 'HE’S OUT!';
     }
-    if (clean) playCues(['cheer']);
-    after(() => onDone(quality || 'late'), FAST ? 100 : 540);
+    releaseRingCover();
+    after(() => { clearRingCover(); onDone(quality || 'late'); }, FAST ? 100 : 540);
   };
   const slap = n => {
     count = n; beat.dataset.count = String(n); word.textContent = words[n]+'!';
     beat.classList.remove('mat-slap'); void beat.offsetWidth; beat.classList.add('mat-slap');
-    playCues(['mat']);
+    showRingCoverCount(n);
     if (n === target) cueAt = challengeNow();
     const cue = n === target && !quality;
     beat.dataset.live = String(cue);
@@ -9930,6 +9939,7 @@ function runNearFall(box, onDone, {underCover} = {}) {
     if (done || quality || document.hidden || $('careerNotebook').open) return;
     if (!started) {
       started = true; btn.textContent = action;
+      if (it) beginRingCover(it,underCover?'under':'over','near');
       status.textContent = 'Watch the referee’s hand…';
       after(() => slap(1),460);
       return;
@@ -9949,7 +9959,7 @@ function runNearFall(box, onDone, {underCover} = {}) {
   };
   const skip = addUntimedButton(beat, () => {
     if (done) return;
-    done = true; clear(); onDone('untimed');
+    done = true; clear(); clearRingCover(); onDone('untimed');
   });
   box.replaceChildren(beat);
   beat.scrollIntoView({block:'nearest'});
@@ -11978,8 +11988,8 @@ function setRingOpponent(path) {
 // Held outcome shots are only for real pinfalls. Live kickouts use the
 // appropriate down pose separately; matches under the hood never use Bushido’s kit.
 function resultPoseFor(b, result, ending, turn) {
-  if (!result || result.draw || result.method || ending !== 'pin' || turn ||
-      (b.tag && (!result.won || b.tag.legal === 'johnny')) || b.storySpot === 'recoveryHeel') return '';
+  if (!result || result.draw || result.method || ending !== 'pin' || turn || b.storySpot==='recoveryHeel') return '';
+  if (b.tag?.legal==='johnny') return result.won ? '' : 'robby-loss';
   if (b.mask) return b.drill ? '' : (result.won ? 'merc-win' : 'merc-loss');
   if (b.drill) return result.won ? 'training-win' : 'training-loss';
   return result.won ? 'result-win' : b.wear >= 4 && b.impactSite ? 'result-hurt' : 'result-loss';
@@ -11987,7 +11997,7 @@ function resultPoseFor(b, result, ending, turn) {
 const RING_RESULT_BOXES = {
   'result-win':[153,24,77,106], 'result-loss':[127,95,140,41], 'result-hurt':[140,64,102,72],
   'training-win':[105,46,84,112], 'training-loss':[63,114,156,43],
-  'merc-win':[125,22,106,106], 'merc-loss':[128,99,146,39]
+  'merc-win':[125,22,106,106], 'merc-loss':[128,99,146,39], 'robby-loss':[124,97,132,44]
 };
 function setSvgArt(image,path,{x,y,width,height}) {
   const href = artworkURL(path);
@@ -11998,7 +12008,8 @@ function renderResultPose(key) {
   const art=$('boutArt');
   if (!key) { delete art.dataset.resultPose; $('boutResultArt').removeAttribute('href'); return; }
   const [x,y,width,height]=RING_RESULT_BOXES[key];
-  const src = key.startsWith('merc-') ? 'assets/merc/result-'+key.slice(5) : 'assets/bushido/match/'+key;
+  const src = key==='robby-loss' ? 'assets/wrestlers/downed/robby' :
+    key.startsWith('merc-') ? 'assets/merc/result-'+key.slice(5) : 'assets/bushido/match/'+key;
   setSvgArt($('boutResultArt'),src+'.webp',{x,y,width,height});
   const shadow=$('boutResultShadow'), down=key.endsWith('loss') || key.endsWith('hurt');
   const horizontal=key.endsWith('loss'), floor=y+height;
@@ -12021,7 +12032,7 @@ function updateBoutCamera() {
   const art = $('boutArt');
   const motion = art.dataset.motion || '';
   const bushidoGear = art.dataset.bushidoGear === 'true';
-  const wide = keepWideView || art.dataset.resultPose || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
+  const wide = keepWideView || !!ringCoverScene || art.dataset.resultPose || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
     || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   const training = art.dataset.drill === 'true';
   if (training) {
@@ -12119,6 +12130,7 @@ function updateBoutCamera() {
   }
   layoutMoveAccent(art);
   syncOpponentDown();
+  layoutRingCover();
   $('boutCamera').setAttribute('aria-pressed', String(keepWideView));
 }
 
@@ -12367,6 +12379,7 @@ function preloadOpponentDown(stance) {
     img.onload = () => {
       entry.aspect = img.naturalWidth / img.naturalHeight;
       syncOpponentDown();
+      layoutRingCover();
     };
     img.src = url;
   }
@@ -12682,13 +12695,162 @@ function practiceChoiceNote(b, key) {
     booked:'Deliver the finish you agreed on.'
   })[key] || '';
 }
-let pinVictoryTimer = 0, pinVictoryPending = null;
-function stopPinVictory() {
-  clearTimeout(pinVictoryTimer);
-  pinVictoryPending = null;
+// A shared mat tableau for real pins and near falls. These poses are
+// presentation only; the bout engine and the timing challenge own the result.
+const PIN_POSES = Object.freeze({
+  'bushido-cover':'assets/action-poses/pin/bushido-cover.webp',
+  'merc-cover':'assets/action-poses/pin/merc-cover.webp',
+  'robby-cover':'assets/action-poses/pin/robby-cover.webp',
+  'visitor-cover':'assets/action-poses/pin/visitor-cover.webp',
+  'bushido-escape':'assets/action-poses/pin/bushido-escape.webp',
+  'merc-escape':'assets/action-poses/pin/merc-escape.webp',
+  'robby-escape':'assets/action-poses/pin/robby-escape.webp',
+  'ref-ready':'assets/action-poses/pin/ref-ready.webp',
+  'ref-slap':'assets/action-poses/pin/ref-slap.webp',
+  'bushido-down':'assets/bushido/match/result-loss.webp',
+  'merc-down':'assets/merc/result-loss.webp',
+  'robby-down':'assets/wrestlers/downed/robby.webp',
+  'train-down':'assets/bushido/match/training-loss.webp'
+});
+const ringCoverCache = Object.create(null);
+let ringCoverScene = null, pinVictoryTimer = null, pinVictoryPending = null;
+function preloadRingCoverArt() {
+  for(const [key,path] of Object.entries(PIN_POSES)){
+    if (ringCoverCache[key]) continue;
+    const url=artworkURL(path), image=new Image();
+    const entry=ringCoverCache[key]={url,aspect:0};
+    image.onload=()=>{entry.aspect=image.naturalWidth/image.naturalHeight;layoutRingCover();};
+    image.src=url;
+  }
 }
-
-function runPinVictory(it, pose, impact) {
+function coverPlayer(it) { return it.b.tag?.legal==='johnny'?'robby':it.b.mask?'merc':'bushido'; }
+function coverOpponent(it) { return !it.b.tag && opponentFace(it.b,it.opp)==='johnny'?'robby':'visitor'; }
+function pinnedOpponentStance(it) {
+  const b=it.b;
+  return b.drill ? castArt('trainee','n') : b.tag ? tagTeamArt(it).oppLegal :
+    coverOpponent(it)==='robby' ? ROBBY_RING.ready : opponentArtwork(it.opp,opponentFace(b,it.opp),'n');
+}
+function activeRingCover(state) {
+  return !!state && s.q?.[s.qi]===state.it && $('vn').classList.contains('in-bout') && $('play').classList.contains('active');
+}
+function clearRingCover() {
+  if (ringCoverScene) cancelChallengeJob(ringCoverScene.refJob);
+  ringCoverScene=null;
+  const art=$('boutArt');
+  delete art.dataset.coverScene;
+  delete art.dataset.coverSide;
+  delete art.dataset.coverState;
+  delete art.dataset.coverGear;
+  $('ringCoverRelease').hidden=true;
+}
+function layoutRingCover() {
+  const state=ringCoverScene, art=$('boutArt');
+  if(!activeRingCover(state))return;
+  const {side,it,phase}=state, under=side==='under';
+  const winner=under?coverOpponent(it):coverPlayer(it);
+  const player=coverPlayer(it);
+  const fallen=under ? ringCoverCache[it.b.drill?'train-down':player+'-down'] : preloadOpponentDown(pinnedOpponentStance(it));
+  const escaped = phase==='escape' && (under ? ringCoverCache[player+'-escape'] :
+    coverOpponent(it)==='robby' ? ringCoverCache['robby-escape'] : null);
+  const victim=escaped?.aspect ? escaped : fallen;
+  const press=ringCoverCache[winner+'-cover'];
+  const ref=ringCoverCache[state.refStrike?'ref-slap':'ref-ready'];
+  if (!(victim?.aspect && press?.aspect && ref?.aspect)) return;
+  const mat=it.b.drill?185:142;
+  const edge=art.viewBox.baseVal.x;
+  const opponentCut=under?Math.max(143,edge+15):236;
+  const vw=121, vh=vw/victim.aspect;
+  const coverRight=under?282:291;
+  const cw=Math.min(111,72*press.aspect), ch=cw/press.aspect;
+  const rw=Math.min(79,54*ref.aspect), rh=rw/ref.aspect;
+  function setImage(id,src,map){
+    const node=$(id);
+    if(node.getAttribute('href')!==src.url) node.setAttribute('href',src.url);
+    for(const [k,v] of Object.entries(map))node.setAttribute(k,v);
+  }
+  function shade(id,cx,cy,rx,ry){
+    for(const [k,v] of Object.entries({cx,cy,rx,ry})) $(id).setAttribute(k,v);
+  }
+  setImage('coverVictimArt',victim,{x:opponentCut,y:mat+1-vh,width:vw,height:vh});
+  shade('coverVictimShadow',opponentCut+vw*.47,mat-3,vw*.43,3.9);
+  setImage('coverPressArt',press,{x:coverRight-cw,y:mat-ch,width:cw,height:ch});
+  const presser=$('coverPressArt');
+  if(under && winner==='robby') presser.setAttribute('transform','translate('+(coverRight*2-cw)+' 0) scale(-1 1)');
+  else presser.removeAttribute('transform');
+  shade('coverPressShadow',coverRight-cw*.57,mat-2,cw*.32,3.4);
+  const refX=(under?247:207)-rw*.37;
+  const refMat=mat-27;
+  setImage('coverRefArt',ref,{x:refX,y:refMat-rh,width:rw,height:rh});
+  shade('coverRefShadow',refX+rw*.46,refMat-1,rw*.4,3.3);
+  art.dataset.coverScene=state.mode;
+  art.dataset.coverSide=side;
+  art.dataset.coverState=phase;
+  art.dataset.coverGear=winner;
+}
+function beginRingCover(it,side,mode) {
+  clearRingCover();
+  preloadRingCoverArt();
+  ringCoverScene={it,side,mode,phase:'cover',refStrike:false,refJob:null};
+  updateBoutCamera();
+}
+function showRingCoverCount(n) {
+  const state=ringCoverScene,count=$('pinCount');
+  count.hidden=false;
+  count.dataset.total=state?.mode==='near'?'2':'3';
+  $('ringFrame').dataset.counting='true';
+  count.dataset.beat=String(n);
+  playCues(['pinSlap']);
+  if (!activeRingCover(state))return;
+  cancelChallengeJob(state.refJob);
+  state.refStrike=true;
+  layoutRingCover();
+  state.refJob=delayChallenge(count,()=>{
+    if(ringCoverScene!==state)return;
+    state.refStrike=false;layoutRingCover();
+  },n===3?166:112);
+}
+function releaseRingCover() {
+  const state=ringCoverScene;
+  if (!activeRingCover(state)) return;
+  cancelChallengeJob(state.refJob);
+  state.refStrike=false;state.phase='escape';
+  $('pinCount').hidden=true;
+  delete $('ringFrame').dataset.counting;
+  $('ringCoverRelease').hidden=false;
+  layoutRingCover();
+  playCues([state.it.b.heat>=4?'cheer':'clap']);
+}
+function stopPinVictory() {
+  cancelChallengeJob(pinVictoryTimer);
+  pinVictoryTimer=null;
+  pinVictoryPending=null;
+  clearRingCover();
+}
+function runNearFallReplay(it, under) {
+  if (FAST) return;
+  const count=$('pinCount'), next=$('choices').querySelector('button');
+  const ms=matchMedia('(prefers-reduced-motion: reduce)').matches?260:385;
+  pinVictoryPending=it;
+  if(next)next.disabled=true;
+  beginRingCover(it,under?'under':'over','near');
+  const step=n=>{
+    if(pinVictoryPending!==it || !activeRingCover(ringCoverScene))return;
+    showRingCoverCount(n);
+    pinVictoryTimer=delayChallenge(count,()=>{
+      if(n===1){step(2);return;}
+      releaseRingCover();
+      pinVictoryTimer=delayChallenge(count,()=>{
+        stopPinVictory();
+        count.hidden=true;
+        delete count.dataset.beat;
+        if(next) next.disabled=false;
+        updateBoutCamera();
+      },420);
+    },n===1?ms:150);
+  };
+  pinVictoryTimer=delayChallenge(count,()=>step(1),100);
+}
+function runPinFinish(it,pose,impact,won) {
   const frame = $('ringFrame'), art = $('boutArt'), count = $('pinCount'), outcome = $('boutOutcome');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const button = $('choices').querySelector('button');
@@ -12696,9 +12858,10 @@ function runPinVictory(it, pose, impact) {
   const winText = dialogue.textContent, winExchange = exchange.textContent;
   const beatMs = reduced ? 340 : 510;
   const active = () => s.q?.[s.qi] === it && $('vn').classList.contains('in-bout') && $('play').classList.contains('active');
-  const hold = () => { art.dataset.pinVictory = 'held'; };
-  const present = (replay) => {
-    art.dataset.pinVictory = replay && !reduced && !FAST ? 'dissolve' : 'held';
+  const hold = () => { if(won) art.dataset.pinVictory='held'; };
+  const present = replay => {
+    stopPinVictory();
+    if(won) art.dataset.pinVictory = replay && !reduced && !FAST ? 'dissolve' : 'held';
     delete frame.dataset.counting;
     count.hidden = true;
     delete count.dataset.beat;
@@ -12711,47 +12874,40 @@ function runPinVictory(it, pose, impact) {
       if (replay && document.activeElement === document.body) button.focus({preventScroll:true});
     }
     renderResultPose(pose);
-    if (!it.b.tag || it.b.tag.legal !== 'johnny') setLeft('win');
+    if (won && it.b.tag?.legal !== 'johnny') setLeft('win');
     updateBoutCamera();
     if (replay) {
-      if (!it.b.drill) finishStamp({won:true}, 'pin', outcome.textContent);
-      playCues(['bell', it.b.drill ? 'clap' : 'cheer']);
+      const behind=crowdBehind(it.b,it.b.last.result);
+      const line=!won && behind==='roar'?'They’re chanting your name':!won && behind==='warm'?'The rail is still with you':outcome.textContent;
+      if (!it.b.drill) finishStamp({won}, 'pin', line);
+      playCues(['bell', it.b.drill ? 'clap' : won || behind==='roar' ? 'cheer' : 'boo']);
       art.dataset.cheer = 'true';
       frame.dataset.pop = 'true';
     }
-    if (art.dataset.pinVictory === 'dissolve') pinVictoryTimer = setTimeout(() => { if (active()) hold(); }, 610);
+    if (art.dataset.pinVictory === 'dissolve') pinVictoryTimer = delayChallenge(count,()=>{if(active())hold();},610);
   };
   if (FAST) { present(true); return; }
   pinVictoryPending = it;
   outcome.hidden = true;
-  frame.dataset.counting = 'true';
   exchange.textContent = 'Referee counting';
   dialogue.textContent = 'The referee drops to the mat and counts.';
   $('boutPayoff').hidden = true;
   if (button) button.disabled = true;
-  const tick = (number) => {
-    if (pinVictoryPending !== it) return;
-    if (!active()) { stopPinVictory(); present(false); return; }
-    count.dataset.beat = String(number);
-    if (!reduced) for (const ref of frame.querySelectorAll('.arena-ref')) {
-      const slap = ref.animate([
-        {translate:'0 0'}, {translate:number===3 ? '0 13px' : '0 9px',offset:.16}, {translate:'0 0'}
-      ], {duration:285,easing:'ease-out'});
-      slap.id = 'pin-slap-'+number;
-    }
-    playCues(['pinSlap']);
-    pinVictoryTimer = setTimeout(() => {
+  const tick = number => {
+    if (pinVictoryPending !== it || !active()) return;
+    showRingCoverCount(number);
+    pinVictoryTimer=delayChallenge(count,()=>{
       if (pinVictoryPending !== it) return;
-      if (number < 3) tick(number + 1);
-      else {
-        pinVictoryPending = null;
-        present(active());
-      }
-    }, beatMs);
+      if (number < 3) tick(number+1);
+      else present(active());
+    },beatMs);
   };
-  // A winning extra slam must land before the referee begins the count.
-  if (impact === 'slam' && !reduced) pinVictoryTimer = setTimeout(() => tick(1), MOVE_BEATS.slam.delay*1000+245);
-  else tick(1);
+  const setCover=()=>{
+    if(pinVictoryPending!==it || !active())return;
+    beginRingCover(it,won?'over':'under','finish');
+    pinVictoryTimer=delayChallenge(count,()=>tick(1),reduced?0:165);
+  };
+  pinVictoryTimer=delayChallenge(count,setCover,impact==='slam' && !reduced ? MOVE_BEATS.slam.delay*1000+245 : 0);
 }
 
 const PARTY_REACTIONS = {
@@ -12839,8 +12995,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const b = it.b, last = b.last, result = last?.result;
   const turn = !!b.turnDisplayed;
   const ending = matchEnding(b,result);
-  const pinVictory = !turn && ending === 'pin' && result.won;
+  const countedFinish = !turn && ending === 'pin';
+  const pinVictory = countedFinish && result.won;
   const showVictoryCount = pinVictory && animate && !FAST;
+  const showFinishCount = countedFinish && animate && !FAST;
+  preloadRingCoverArt();
   const art = $('boutArt'), johnny = b.tag?.legal === 'johnny';
   if (pinVictory) art.dataset.pinVictory = showVictoryCount ? 'count' : 'held';
   else delete art.dataset.pinVictory;
@@ -12909,7 +13068,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   positionLabel.textContent = RING_POSITIONS[position] || '';
   ringFrame.dataset.nearRopes = String(nearRopes(b));
   art.dataset.position = position;
-  outcome.hidden = !result || showVictoryCount;
+  outcome.hidden = !result || showFinishCount;
   outcome.dataset.result = turn ? 'turn' : !result ? '' : result.draw ? 'draw' : result.won ? 'win' : 'loss';
   outcome.textContent = turn ? 'Robby turns on you' : !result ? '' : ending === 'elimination' ? (result.won ? 'You win the rumble' : 'You’re eliminated') : ending === 'countout' ? 'Count-out' :
     result.method === 'dq' ? 'Disqualification' : result.draw ? 'Draw' : pinVictory ? 'You win by pinfall · 3 count' : result.won ? 'You win'
@@ -12920,13 +13079,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     else if (result.fumbled) outcome.textContent += ' · Finish broke down';
     else if (['safe','safe-singles','pair-simple'].includes(last.move)) outcome.textContent += ' · Quick finish';
   }
-  if (animate && result && !turn && !showVictoryCount && !b.drill) {
-    // A pinned loss lets the referee's count land before the stamp covers it.
-    const counted = !result.won && ending === 'pin' && !turn;
+  if (animate && result && !turn && !countedFinish && !b.drill) {
     const behindNow = crowdBehind(b, result);
     const stampLine = behindNow === 'roar' ? 'They’re chanting your name' : behindNow === 'warm' ? 'The rail is still with you' : outcome.textContent;
-    const stamp = () => { if (s.q?.[s.qi] === it) finishStamp(result, ending, stampLine); };
-    if (counted && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(stamp, 1900); else stamp();
+    finishStamp(result,ending,stampLine);
   }
   const plainBeat = {0:'Opening: give fans someone to root for',1:'Your opponent takes control',5:'A brief chance to get back up',6:'Your opponent stops the first fightback',2:'The big fightback',4:'A pin that nearly reaches three',3:'How the match ends'};
   steps.replaceChildren(...phases.map((phase, i) => {
@@ -12952,7 +13108,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   }));
   const kickout = last?.motion === 'near-you' || last?.motion === 'near-opp';
   const pinCount = $('pinCount');
-  pinCount.hidden = turn || (pinVictory ? !showVictoryCount : kickout ? countShown : ending !== 'pin');
+  pinCount.hidden = true;
   pinCount.dataset.total = kickout ? '2' : '3';
   delete pinCount.dataset.beat;
   delete ringFrame.dataset.counting;
@@ -13106,7 +13262,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   clearTimeout(renderBout.poseTimer);
   const pose = resultPoseFor(b,result,ending,turn);
   const playerCanBeDown = !turn && !(b.mask && b.drill) && b.tag?.legal !== 'johnny' && b.storySpot !== 'recoveryHeel';
-  const downOnMat = playerCanBeDown && (last?.motion === 'near-you' || ending === 'pin' && !result.won ||
+  const downOnMat = playerCanBeDown && (ending === 'pin' && !result.won ||
     last?.move === 'wait-crowd' || !last && b.phase === 2 && b.comebackWaited);
   const livePose = downOnMat ? (b.mask ? 'merc-loss' : b.drill ? 'training-loss' : 'result-loss') : '';
   renderResultPose(pinVictory ? (showVictoryCount ? '' : pose) : animate ? livePose : pose || livePose);
@@ -13127,13 +13283,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   renderRingReferee(b,it.venue);
   renderOpponentDown(it,turn ? null : baseOpponentStance,pinVictory,impact,animate);
   updateBoutCamera();
-  if (animate && !pinVictory && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
+  if (animate && !countedFinish && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
     if (s.q?.[s.qi] === it && $('vn').classList.contains('in-bout')) {
       renderResultPose(pose);
       updateBoutCamera();
     }
   }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2140);
-  if (animate && !pinVictory && !pinCount.hidden) ringFrame.dataset.counting = 'true';
   if (animate && last) {
     ringFrame.dataset.hit = 'true';
     const punch = impact === 'bump' ? 1.25 : impact === 'strike' ? 1.1 : 1;
@@ -13150,7 +13305,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       lamp.dataset.kick = impact;
       clearTimeout(lamp._kick);
       lamp._kick = setTimeout(() => { delete lamp.dataset.kick; }, 460);
-      ringSfx(ringFrame, impact, playerHit, opponentHit);
+      if (!kickout) ringSfx(ringFrame, impact, playerHit, opponentHit);
     }
   }
   if (animate && last && b.heat > last.heatBefore) art.dataset.cheer = 'true';
@@ -13310,7 +13465,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     if (payoff.childElementCount) choices.append(payoff);
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : 'Through the curtain';
     choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
-    if (pinVictory && animate) runPinVictory(it, pose, impact);
+    if (countedFinish && animate) runPinFinish(it,pose,impact,pinVictory);
+    else if (kickout && !turn && animate && !countShown) runNearFallReplay(it,last.motion==='near-you');
     return;
   }
   const rejection = document.createElement('span');
@@ -13509,12 +13665,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const ending = matchEnding(b,result);
       const pin = ending === 'pin';
       const kick = motion === 'near-you' || motion === 'near-opp';
-      const crowdCue = !result && b.heat > b.last.heatBefore
+      const crowdCue = !result && !kick && b.heat > b.last.heatBefore
         ? b.heelLed && b.heelCued ? (b.heelSupport >= 3 ? ['cheer'] : ['clap']) : b.mask ? ['boo'] : b.heat >= 4 ? ['cheer'] : b.heat >= 2 ? ['clap','clap'] : []
         : [];
       const cue = ending === 'elimination' ? (result.won ? ['mat','bell','cheer'] : ['mat'])
-        : pin ? (result.won ? [] : ['count', 'count', 'count', b.heelLed && b.heelCued && b.heelSupport >= 3 ? 'cheer' : 'boo', ...(['roar','warm'].includes(crowdBehind(b, result)) ? ['cheer'] : [])])
-        : kick ? (countShown ? [] : ['count', 'count'])
+        : pin ? (motion==='slam' && actionCue ? [actionCue] : [])
+        : kick ? []
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
         : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
       const cameraCue = ['trade-his-reel','reel-take-back'].includes(move) ? ['cameraSnap'] : [];
@@ -13550,7 +13706,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         return;
       }
       if (timingKind === 'nearfall') {
-        runNearFall(choices, quality => go({kind:'nearfall',quality}, quality !== 'untimed'), {underCover:key === 'give-two'});
+        runNearFall(choices, quality => go({kind:'nearfall',quality}, quality !== 'untimed'), {underCover:key === 'give-two',it});
         return;
       }
       if (timingKind === 'timing') {
