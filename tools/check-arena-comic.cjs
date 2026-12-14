@@ -26,7 +26,7 @@ const {resolve}=require('node:path');
    for(const c of venues){
     await draw(c.venue,c.more);
     await page.waitForFunction(key=>document.getElementById('boutArt').dataset.illustrated===key,c.key);
-    assert.equal(await page.evaluate(file=>$('arenaBackdrop').getAttribute('href')===artworkURL('assets/arenas/'+file+'-crowd.webp'),c.file),true);
+    assert.equal(await page.evaluate(file=>$('arenaBackdrop').getAttribute('href')===artworkURL('assets/arenas/'+file+'-room-layer.webp'),c.file),true);
     assert.equal(await page.locator('#arenaPainted').isVisible(),true);
     assert.equal(await page.locator('body').getAttribute('data-scene'),c.room);
     assert.equal(await page.locator('#boutCrowd').evaluate(e=>getComputedStyle(e).display),'none');
@@ -56,7 +56,7 @@ const {resolve}=require('node:path');
    assert.equal(vague.loc,'A youth-club show on a Saturday');
    const scenery=await page.evaluate(async()=>{
      const result=[];
-     for(const [key,src] of Object.entries({backstage:'assets/arenas/behind-the-curtain.webp',redgumTraining:'assets/arenas/redgum-practice.webp'})){
+     for(const [key,src] of Object.entries({backstage:'assets/locations/off-ring/hall-locker.webp',redgumTraining:'assets/locations/off-ring/redgum-practice.webp'})){
        setBg(key);
        await new Promise(r=>requestAnimationFrame(r));
        const room=[$('bgA'),$('bgB')].find(e=>e.classList.contains('on')).querySelector('img');

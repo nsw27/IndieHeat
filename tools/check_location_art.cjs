@@ -18,7 +18,7 @@ const {chromium}=require('playwright');
    await work();await art('#bgWrap .bg.on img','day-job-office.webp');
    assert.equal(await page.locator('#sceneView img').count(),0);
    assert.equal(await page.locator('#momentPanel').isVisible(),false);
-   for(const [bg,file] of [['trainingYard','crimson-backyard-ring.webp'],['walHall','wal-community-hall.webp']]){
+   for(const [bg,file] of [['trainingYard','crimson-yard.webp'],['walHall','wal-community-hall.webp']]){
     await page.evaluate(bg=>{s.q=[L('narr','The ring’s set up.','n',{ctx:{loc:'WAL',bg}})];s.qi=0;show();},bg);
     await art('#bgWrap .bg.on img',file);await art('#sceneView img',file);
    }

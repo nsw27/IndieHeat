@@ -46,7 +46,7 @@ const {chromium}=require('playwright');
     assert.equal(audit.checks.work,'dayJob');
     for(const t of audit.transitions){
       assert.equal(t.first.bg,t.drill?'trainingYard':'backstage');
-      if(!t.drill)assert.deepEqual([t.ring,t.pay,t.door],['show','backstage','street']);
+      if(!t.drill)assert.deepEqual([t.ring,t.pay,t.door],['walHall','backstage','hallLoadout']);
     }
     console.log(audit.contexts+' authored contexts resolve; weights, work, ring training, and all post-bell cuts verified.');
   } finally {await browser.close();}

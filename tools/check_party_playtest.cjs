@@ -29,10 +29,9 @@ const {chromium}=require('playwright');
   assert.equal(await text('pname'),'Bushido');
   await next();
   assert.equal(await p.locator('#boutArt').getAttribute('data-house'),'party');
-  assert.ok(await p.locator('.arena-front-row .arena-fan').evaluateAll(fans=>{
-    const visible=fans.filter(f=>getComputedStyle(f).display!=='none');
-    return visible.length>=8&&visible.length<=14;
-  }), 'A lawn party should read as a small front row');
+  await p.locator('#boutArt[data-illustrated=party] .venue-spectator').first().waitFor({state:'attached'});
+  const children=await p.locator('#venueSpectators [data-depth=front]').count();
+  assert.ok(children>=8&&children<=14,'A lawn party should read as a small front row');
   assert.equal(await scene(),'partyLawn');
   await p.evaluate(()=>{
     const it=s.q[s.qi];
@@ -55,7 +54,7 @@ const {chromium}=require('playwright');
       for(const job of ['ropes','canvas','boards','steel']) await p.locator('.pack-job[data-job="'+job+'"]').click();
       await p.waitForFunction(()=>!document.querySelector('.pack-beat'));
     }
-    assert.equal(await scene(),'partyPack');
+    assert.equal(await scene(),key==='photos'?'partySide':'partyPack');
     assert.deepEqual(await p.evaluate(a=>[s.mon-a[0],s.bod-a[1],s.ca-a[2],(s.rel.pcyc||0)-a[3]],initial),[20,body,appeal,rel]);
     const paid=await p.evaluate(()=>s.mon);
     await p.evaluate(()=>show());
