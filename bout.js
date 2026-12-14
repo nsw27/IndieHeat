@@ -861,15 +861,15 @@ function matchChoiceHint(b, key) {
     })[comebackCrowd(b)] + ' · Same exchange';
     case 'frame': return 'Hit the camera mark · Needs 2 Stamina and Trust';
     case 'wrap': return 'Get a breath · Go straight to the finish';
-    case 'breath': return 'Recover up to 2 Stamina · A quiet Crowd can drift · Buys the next move';
-    case 'steady-comeback': return 'Build Crowd and Trust · No lift or Stamina cost · Safe way back into it';
+    case 'breath': return 'Buy the next move. A quiet room can cool';
+    case 'steady-comeback': return 'Safe way back in. No lift, no breath spent';
     case 'give-two': return 'Give him his near fall. He works the finish as agreed';
     case 'take-two': return 'Take the near fall. The crowd thinks you might win it';
-    case 'go-home': return 'Get a breath · Give up the near fall · Straight to the finish';
+    case 'go-home': return 'Skip the near fall. Straight to the finish';
     case 'shine': return 'Take a moment for yourself · Costs Stamina and adds wear';
-    case 'feed-spot': return 'Gain Trust by setting up his move · Costs Stamina and adds wear · He owes you the next one';
+    case 'feed-spot': return 'Set him up. He owes you the next one';
     case 'cover-up': return 'Save your breath · Give up the opening and lose Trust';
-    case 'dump-out': return 'Keep the agreed elimination · You lose · The booker sees you did the job';
+    case 'dump-out': return 'Take the elimination. The booker sees you did the job';
     case 'stay-in': return 'Change the winner · Costs Rep and Trust';
     case 'stiff-out': return 'Force the elimination · Costs Rep, Trust and Body';
     case 'trained': return b.tag || b.phase !== 2 ? 'Use the move you practised · One use' :
