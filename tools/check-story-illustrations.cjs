@@ -24,6 +24,17 @@ const {chromium}=require('playwright');
      s.f.merchPrinted=true;s.f.redgumBellPressure=true;
      s.step=story[i].steps.findIndex(x=>x.bout==='redgumFans');
     }
+    if(kind==='fridge')s.step=story[i].steps.findIndex(x=>x.ctx?.bg==='interstateFridge');
+    if(kind==='headbands'){
+     s.f.fanHeadbands=true;
+     s.step=story[i].steps.findIndex(x=>x.ctx?.bg==='redgumHeadbands');
+    }
+    if(kind==='physio'){
+     s.mode='month';
+     s.mo={n:2,wk:0,stage:3,offers:[],picked:[],played:0,cal:[{},{},{},{}]};
+     s.injuries={back:7};
+     s.q=genGap('physio',0);s.qi=0;
+    }
     if(kind==='book'){
      s.mode='month';
      s.mo={n:2,wk:0,stage:3,offers:[],picked:[],played:0,cal:[{},{},{},{}]};
@@ -35,7 +46,10 @@ const {chromium}=require('playwright');
     ['After the Debut','debut','debutReplay','debut-replay'],
     ['After the Debut','book','bedtimeBook','bedtime-dragon'],
     ['The Kitchen','shirts','firstShirtTable','first-shirt-table'],
-    ['Ternhaven','belts','ternhavenBelts','ternhaven-tag-belts']
+    ['Ternhaven','belts','ternhavenBelts','ternhaven-tag-belts'],
+    ['Robby','fridge','interstateFridge','interstate-fridge'],
+    ['The Kitchen','headbands','redgumHeadbands','redgum-headbands'],
+    ['After the Debut','physio','physioConsult','physio-consult']
    ]){
     await showAt(target,kind);
     const art=page.locator('#momentPanel img');
@@ -57,15 +71,22 @@ const {chromium}=require('playwright');
      if(kind==='shirts') return {payout:s.q[s.qi].real.mon,plates:redgumPressureOpening().filter(b=>b.kind==='first-shirts').map(b=>b.plate)};
      if(kind==='book') return {shown:s.f.bedtimeArtSeen,next:genGap('rest',1)[0].ctx.bg};
      if(kind==='belts') return {honor:!!s.f.foundingTagChampions,next:s.q[s.qi+1]?.t};
+     if(kind==='headbands') {
+      const gate=story[s.scene].steps[s.step].if;
+      return {made:gate(s),unmade:gate({...s,f:{...s.f,fanHeadbands:false}})};
+     }
+     if(kind==='physio') return {paid:s.q[0].real.mon,changed:s.q[0].real.bod};
      return {next:story[s.scene].steps[s.step+1]?.who};
     },kind);
     if(kind==='shirts') assert.deepEqual(data,{payout:30,plates:['firstShirtTable']});
     if(kind==='book') assert.deepEqual(data,{shown:true,next:'home'});
     if(kind==='belts') assert.deepEqual(data,{honor:false,next:'bout'});
+    if(kind==='headbands') assert.deepEqual(data,{made:true,unmade:false});
+    if(kind==='physio') assert.deepEqual(data,{paid:-45,changed:3});
     if(kind==='debut') assert.deepEqual(data,{next:'wife'});
    }
    assert.deepEqual(errors,[]);
-   console.log(width+'×'+height+': four story illustrations load without blocking Continue');
+   console.log(width+'×'+height+': seven story illustrations load without blocking Continue');
    await page.close();
   }
  }finally{await browser.close();}
