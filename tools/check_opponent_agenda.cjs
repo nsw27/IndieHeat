@@ -56,7 +56,14 @@ const {chromium}=require('playwright');
           await page.getByText('He keeps posing. That was meant to be your cue.',{exact:true}).waitFor();
           assert.equal(await page.locator('#ringCue[data-plan-cue="stolen"]').textContent(),'HE KEEPS THE CAMERA');
           if(branch==='cede')assert.match(await page.locator('#matchJob').textContent(),/Crowd 1\/3 · Stamina 0\/3/);
-          assert.equal(await page.locator('button[data-move="reel-take-back"]').count(),Number(branch==='reclaim'));
+          const reclaim=page.locator('button[data-move="reel-take-back"]');
+          assert.equal(await reclaim.count(),1);
+          assert.equal(await reclaim.getAttribute('aria-disabled'),branch==='cede'?'true':null);
+          if(branch==='cede'){
+            await reclaim.evaluate(button=>button.click());
+            assert.match(await page.locator('#matchJob .lock-next-step').textContent(),/agreed finish/);
+            assert.equal(await page.evaluate(()=>s.q[s.qi].b.last),null,'Locked call must not advance');
+          }
           assert.match(await page.locator('#spotCamera').textContent(),/STILL ON HIM/);
           const impacts=await page.locator('button[data-move="'+(branch==='reclaim'?'reel-take-back':'reel-let-go')+'"]').innerText();
           assert.match(impacts,branch==='reclaim'?/−2 Stamina/:/\+1 Stamina/);
