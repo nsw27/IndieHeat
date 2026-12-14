@@ -62,7 +62,9 @@ In ordinary singles, a botched lift, chain, clap or other failed exchange at zer
 
 ### Office overtime: the quote desk
 
-In Story Mode, **Play the quote desk** is an alternative to taking the ordinary overtime payout. Match both symbols on each of three client briefs to one of three quotes. The wrong quotes each share one detail with the brief; on a miss, the matching quote gets an outline. Click, tap, or use 1–3. No timer. Two correct quotes earn a $20 bonus and three earn $35, on top of the same $50 overtime, −2 Body and the loss of next week’s free evenings. Nothing is applied until you collect the result. Going back or resuming a save from mid-round returns you to the overtime choice without collecting anything.
+**Triage the quote queue** replaces symbol matching with a scheduling decision. Three clients ask for work and the team has five hours. Each has a cheaper quote and a higher-paying quote that uses more hours; passing preserves capacity but pays nothing. Costs and bonus dollars are shown before booking, along with the upcoming clients. Play untimed, or take 12 seconds per client for an extra $10 if all three book. A timeout passes on that client; Pause stops the clock. The $50 overtime, −2 Body and next week’s lost free evenings are the same as ordinary overtime. The final receipt separates base pay, quotes and the rush bonus. Going back or resuming mid-desk returns to the overtime choice without paying twice.
+
+**Reason to keep a minigame:** it should let the player make one useful choice the surrounding scene can’t show as well: budget time, rehearse timing, make a safe save, prepare footage, or earn a visible return. Show the return and cost before play, reconcile them on the receipt, and cut the activity if its only job is to make the player click faster.
 
 
 ### The road to Ternhaven
