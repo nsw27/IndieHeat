@@ -9491,16 +9491,18 @@ function runNearFall(box, onDone, {underCover} = {}) {
   const beat = document.createElement('section');
   beat.className = 'nearfall-beat';
   beat.dataset.count = '0';
+  beat.dataset.side = underCover ? 'under' : 'over';
   beat.dataset.live = 'false';
   beat.style.setProperty('--nearfall-art','url("'+artworkURL('assets/minigames/rope-break.webp')+'")');
   beat.innerHTML = '<p id="nearfall-instruction"></p><div class="nearfall-panel" aria-hidden="true">'
     + '<span class="nearfall-angle">MAT CAM</span><i class="nearfall-thud"></i>'
-    + '<img class="nearfall-hand" alt="" draggable="false"><b class="nearfall-word">THE COVER</b></div>'
+    + '<img class="nearfall-hand" alt="" draggable="false"><b class="nearfall-word">THE COVER</b><strong class="nearfall-pop"></strong></div>'
     + '<div class="nearfall-status" role="status"></div>';
   beat.querySelector('p').textContent = underCover
     ? 'Let the first slap land. Lift a shoulder on TWO.'
     : 'Tighten the cover on ONE. He’ll kick out on TWO.';
   const hand = beat.querySelector('img'), word = beat.querySelector('.nearfall-word'), status = beat.querySelector('.nearfall-status');
+  const burst = beat.querySelector('.nearfall-pop');
   hand.src = artworkURL('assets/minigames/ref-count-hand.webp');
   status.textContent = 'Optional · '+(underCover ? 'Clean timing can add +1 Crowd' : 'Clean timing saves 1 Stamina');
   const btn = document.createElement('button');
@@ -9527,8 +9529,12 @@ function runNearFall(box, onDone, {underCover} = {}) {
     word.textContent = 'ONLY TWO!';
     status.textContent = clean ? (underCover ? 'You kick out! Clean timing.' : 'He kicks out! Clean timing.') :
       quality === 'early' ? 'Early cue. The pin still ends at two.' : 'Missed the cue. The pin still ends at two.';
-    if (clean) playCues(['clap']);
-    after(() => onDone(quality || 'late'), FAST ? 80 : 700);
+    if (clean) {
+      beat.dataset.release = 'true';
+      burst.textContent = underCover ? 'KICK OUT!' : 'HE’S OUT!';
+    }
+    if (clean) playCues(['cheer']);
+    after(() => onDone(quality || 'late'), FAST ? 100 : 540);
   };
   const slap = n => {
     count = n; beat.dataset.count = String(n); word.textContent = words[n]+'!';
@@ -9538,8 +9544,14 @@ function runNearFall(box, onDone, {underCover} = {}) {
     const cue = n === target && !quality;
     beat.dataset.live = String(cue);
     status.textContent = cue ? words[n]+'! '+action+' now.' : words[n]+'!';
-    if (n === 1) after(() => slap(2), secondSlap);
-    else after(settle,360 + (underCover && !quality ? windowMs - 360 : 0));
+    if (n === 1) {
+      if (cue) after(() => {
+        if (count !== 1 || quality || done) return;
+        beat.dataset.live = 'false';
+        status.textContent = 'Waiting for two…';
+      }, windowMs);
+      after(() => slap(2), secondSlap);
+    } else after(settle, underCover && !quality ? windowMs : 190);
   };
   btn.onclick = () => {
     if (done || quality || document.hidden || $('careerNotebook').open) return;
@@ -9551,7 +9563,16 @@ function runNearFall(box, onDone, {underCover} = {}) {
     }
     quality = cueAt === null ? 'early' : count === target && challengeNow() - cueAt <= windowMs ? 'hit' : 'late';
     beat.dataset.live = 'false';
-    status.textContent = quality === 'hit' ? 'On cue!' : quality === 'early' ? 'Too soon' : 'A beat late';
+    if (quality === 'hit' && underCover) {
+      settle();
+      return;
+    }
+    if (quality === 'hit') {
+      beat.dataset.snap = 'true';
+      burst.textContent = 'HOOKED!';
+      playCues(['lock']);
+    }
+    status.textContent = quality === 'hit' ? 'You hook the leg!' : quality === 'early' ? 'Too soon' : 'A beat late';
   };
   const skip = addUntimedButton(beat, () => {
     if (done) return;

@@ -28,6 +28,15 @@ const {pathToFileURL}=require('node:url');
      const b=el.getBoundingClientRect(), c=el.closest('#choices').getBoundingClientRect();
      return b.bottom<=innerHeight+1 && b.bottom<=c.bottom+1 && b.top>=c.top-1 && b.width>10;
     }), 'Cut-in controls fit at '+width+'×'+height);
+    await cam.evaluate(e=>{
+     window.nearfallFeedback=[];
+     const listen=new MutationObserver(()=>{
+      const stamp=e.querySelector('.nearfall-pop').textContent;
+      if(stamp) window.nearfallFeedback.push([stamp,e.dataset.count]);
+      if(!e.isConnected) listen.disconnect();
+     });
+     listen.observe(e,{childList:true,subtree:true,attributes:true});
+    });
     if(input==='skip') await skip.click();
     else {
      await start.focus(); await p.keyboard.press('Enter');
@@ -46,7 +55,17 @@ const {pathToFileURL}=require('node:url');
       const n=move==='give-two'?'2':'1';
       await p.waitForFunction(n=>document.querySelector('.nearfall-beat[data-live="true"]')?.dataset.count===n,n,{polling:12});
       await p.keyboard.press('Enter');
+      assert.deepEqual(await p.evaluate(()=>window.nearfallFeedback[0]),[move==='give-two'?'KICK OUT!':'HOOKED!',n],'Immediate feedback without inventing a count');
      }
+    }
+    if(input==='late' && move==='take-two'){
+     // The stamp must stop promising a playable cue while the ref winds up for two.
+     await p.waitForFunction(()=>{
+      const e=document.querySelector('.nearfall-beat[data-count="1"][data-live="false"]');
+      return e?.querySelector('.nearfall-status').textContent==='Waiting for two…';
+     },null,{polling:12});
+     await p.keyboard.press('Enter');
+     assert.equal(await cam.locator('.nearfall-status').textContent(),'A beat late');
     }
     await p.waitForFunction(()=>s.q[0].b.last);
     const values=await p.evaluate(()=>({heat:s.q[0].b.heat,wind:s.q[0].b.wind,kick:s.q[0].b.last.motion,hidden:$('pinCount').hidden,result:s.q[0].b.last.result}));
