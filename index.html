@@ -2898,14 +2898,12 @@ const story = [
         : "It costs you an afternoon, not a coaching fee. Mostly you watch people trying to get past without making eye contact.") },
     { who:'you', ctx:FLYER_HANDOUT, choice:true, label:"Promo practice", prompt:"Crimson hands you another stack. Your colleague texts: a client can finally meet before close. If you leave now, you can take it. What do you do?", options:[
       { t:"Stay and try the pitch on people who actually stop.", f:'flyerPitchReady',
-        preview:"Practise your opening line. It gives you a stronger promo option after your next match.",
-        lines:[
-          { who:'you', mood:'d', txt:"Local wrestling this Saturday. You ever been?" },
-          { who:'narr', txt:"A woman with a trolley says her dad used to take her. She asks if there’s anyone her kids should boo. You tell her about the bloke who makes the ref check his boots while he slips something into his wrist tape. She takes two fliers." },
-          { who:'tnt', mood:'h', txt:"That one. Do it like you were talking to her the whole time." }
-        ],
+        preview:"Read who will stop. A clean read unlocks a stronger promo after your next match.",
+        flyerBeat:true,
         res:s=>(hasCoaching(s) ? "You’ve paid for the afternoon and given away a stack of ads. " : "You’ve given up the afternoon and handed out a stack of ads. ") +
-          "At least you’ve worked out how to start a promo. Talk to one person first, even when it feels like everybody’s looking." },
+          (s.f.flyerRead === 'clean' ? "You found the one who stopped. That line is ready for the next mic." :
+           s.f.flyerRead === 'miss' ? "You talked to the wrong person. The line still works. Next time, wait for the one who stops." :
+           "You handed the stack out. The line is still yours to try.") },
       { t:"Hand out the stack and save your voice.", e:{bod:2},
         preview:"Home early. No promo practice.",
         lines:[
@@ -2998,11 +2996,8 @@ const story = [
     { who:'narr', txt:"Half the card is suddenly very busy on their phones. The same ones who vanish at pack-down." },
     { who:'you', choice:true, label:"Ring crew", prompt:"The ring isn’t going to build itself, and nobody else is moving. What do you do?", options:[
       { t:"Just do it. No speech.", e:{bod:-4, rp:3}, f:'crew',
-        lines:[
-          { who:'you', mood:'n', txt:"Which end do you want me on?" },
-          { who:'vet', mood:'n', txt:"The end that’s still in the trailer. Lift when I lift. If you get to the door first, stop. There’s a lip." },
-          { who:'narr', txt:"You get three boards inside before anyone else looks up. On the fourth, a wrestler puts his phone face down on the merch table and holds the door. On the fifth, he takes the other end." }
-        ],
+        preview:"Lift when he lifts. A clean lift is how you get a seat with the crew.",
+        crewBeat:true,
         res:"The ring goes up. Nobody announces who built it. But when you go back for your bag, the bloke who took the other end has saved you a place with the crew.\n\nIt’s the first time you haven’t had to ask where you’re allowed to sit." },
       { t:"Call it out: everyone on the card should help.", e:{bod:-1, rp:-1}, f:'crewSpokeUp',
         preview:"A regular helps and saves your back. Two wrestlers complain to the booker.",
@@ -5762,6 +5757,59 @@ function renderChoice(st){
   typeText(dl, typeof st.prompt === 'function' ? st.prompt(s) : st.prompt || st.label, null, false, true);
 }
 
+function renderCrewBeat(st, o) {
+  const box = $('choices');
+  box.replaceChildren();
+  runTimingBeat(box, 'Lift when he lifts. Hit it as the board comes up.', (hit) => {
+    s.f.crewLift = hit ? 'clean' : 'late';
+    s.q.splice(s.qi, 1,
+      L('you', 'Which end do you want me on?', 'n'),
+      L('vet', hit ? 'That’s the one. Keep that timing.' : 'A bit late. The lip caught it. Next one, lift when I lift.', hit ? 'n' : 'd'),
+      L('narr', hit
+        ? 'You get three boards inside before anyone else looks up. On the fourth, a wrestler puts his phone down and takes the other end.'
+        : 'The first board catches the lip. You reset. On the third, someone finally looks up and takes the other end.'),
+      R({speaker:'Your Call', head:hit ? 'You have a seat' : 'The ring still goes up',
+        txt:(hit ? 'A clean lift. ' : 'A late lift. ') + o.res, e:o.e})
+    );
+    renderQ();
+  }, {button:'Lift'});
+}
+function renderFlyerBeat(st, o) {
+  const box = $('choices');
+  box.replaceChildren();
+  const lab = document.createElement('div');
+  lab.className = 'prompt-label';
+  lab.textContent = 'Who do you talk to?';
+  box.append(lab);
+  const people = [
+    { id:'trolley', t:'The woman with the trolley who stopped', read:'clean',
+      line:'She asks if there’s anyone her kids should boo. You tell her about the bloke who makes the ref check his boots. She takes two fliers.' },
+    { id:'hands', t:'The bloke with both hands full', read:'miss',
+      line:'He nods and keeps walking. The fliers stay in his bag. You never see if he read them.' },
+    { id:'stack', t:'Hand the stack out and move on', read:'stack',
+      line:'The stack goes down. Nobody stops. You still have the line.' }
+  ];
+  for (const person of people) {
+    const button = document.createElement('button');
+    button.className = 'choice-btn';
+    button.textContent = person.t;
+    button.onclick = () => {
+      if (busy) return;
+      busy = true;
+      s.f.flyerRead = person.read;
+      s.q.splice(s.qi, 1,
+        L('you', 'Local wrestling this Saturday. You ever been?', 'd', {ctx:FLYER_HANDOUT}),
+        L('narr', person.line, 'n', {ctx:FLYER_HANDOUT}),
+        L('tnt', person.read === 'clean' ? 'That one. Do it like you were talking to her the whole time.' : 'Keep trying. One person is enough.', person.read === 'clean' ? 'h' : 'n'),
+        R({speaker:'Your Call', head:person.read === 'clean' ? 'The line is ready' : 'The line is still yours',
+          txt:o.res(s), e:{}, ctx:FLYER_HANDOUT})
+      );
+      renderQ();
+    };
+    box.append(button);
+  }
+  typeText($('dialogue'), 'Three people are in front of you. One has stopped. One has both hands full. The stack is still in your hand. Who do you talk to?', null, false, true);
+}
 function choose(st, o){
   const sc = story[s.scene], ctx = (typeof st.ctx === 'function' ? st.ctx(s) : st.ctx) || sc;
   if (st.label === 'After Robby' && careerOptions(s).forced) s.f.forcedRetirement = true;
@@ -5769,6 +5817,18 @@ function choose(st, o){
   s.log.push({ stage: sc.stage, loc: ctx.loc, t: o.t });
   const effects = typeof o.e === 'function' ? o.e(s) : o.e;
   const resultText = typeof o.res === 'function' ? o.res(s) : o.res;
+  if (o.crewBeat) {
+    s.f.crew = true;
+    renderCrewBeat(st, o);
+    busy = false;
+    return;
+  }
+  if (o.flyerBeat) {
+    s.f.flyerPitchReady = true;
+    renderFlyerBeat(st, o);
+    busy = false;
+    return;
+  }
   if (o.canteen) {
     s.f.canteenVolunteered=true;
     s.step++;

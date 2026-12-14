@@ -77,3 +77,11 @@ The needle is drawn and judged from the same displayed position. Start with the 
 In ready Story Mode tag-team comebacks (3 Teamwork and 2 Stamina on the legal wrestler), the double-team opens a referee cut-in. Start it yourself. Clear the extra wrestler on one through three for +1 Crowd at a cost of 1 Stamina, or stay until four for +3 Crowd at a cost of 2 Stamina and the usual Body wear if you are legal. On five the referee interrupts: lose 1 Crowd and 1 Teamwork and spend 1 Stamina, but no disqualification or automatic change of finish. The same wrestler stays legal. The number on screen is the number scored. Pause freezes it; the untimed button takes the early exit at the same cost and result. Back cancels before the count. Reload before the exchange resolves returns to your choices; reload afterward keeps the result without spending again.
 
 The Ternhaven drive is optional: play the arcade trip and get $5 per fuel can if you arrive (five cans, up to $25, never more than your paid fare), or skip and go straight to the booked match with no refund. Traffic costs tank fuel but doesn't erase cans already scored. The dashboard shows the exact refund on arrival; running out means no refund and no change to the booking.
+
+### Flyer pitch
+
+The first promo practice. Three people are in front of you. Talk to the one who stopped, not the one with both hands full. A clean read unlocks the stronger promo option after your next match. A miss still gives you the line. Handing the stack out skips the practice.
+
+### Ring crew
+
+The first time helping builds Rep. Lift when the veteran lifts. A clean lift is how you get a seat with the crew. A late lift still gets the ring up. The choice to stay out of it is still there.
