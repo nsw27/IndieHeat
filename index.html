@@ -7643,13 +7643,34 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
 function weekTripCost(offer) {
   return offer ? dueFare(offer) + bookingExtra(offer) : 0;
 }
-function weekTripImpact(offer, change) {
-  const cost=weekTripCost(offer);
-  if (!cost || !change) return '';
-  const before=s.mon-cost, after=before+change;
-  if (change<0 && after<0) return 'Trip short by $'+Math.abs(after);
-  if (change>0 && before<0) return after<0 ? 'Still $'+Math.abs(after)+' short' : 'Covers the trip';
+function weekBudget(offer, cash) {
+  const total=weekTripCost(offer), extra=offer ? bookingExtra(offer) : 0;
+  return {total,extra,short:Math.max(0,total-cash),extraShort:Math.max(0,extra-cash),left:Math.max(0,cash-total)};
+}
+function weekTripImpact(offer, change, cash=s.mon) {
+  if (!offer || !change) return '';
+  const before=weekBudget(offer,cash), after=weekBudget(offer,cash+change);
+  if (!before.total) return '';
+  if (change<0 && after.short>before.short) {
+    return after.extraShort ? 'Show costs $'+after.extraShort+' short' : 'Trip $'+after.short+' short';
+  }
+  if (change>0 && before.short) return !after.short ? 'Covers the trip'
+    : after.extraShort ? 'Show costs still $'+after.extraShort+' short'
+    : 'Trip still $'+after.short+' short';
   return '';
+}
+function weekBookingPrompt(offer, week, today, prep, state=s) {
+  if (!offer) return 'No match left this month. Earn cash, recover, or build Skill or Crowd Appeal for the next round of bookings.';
+  if (injuryHold(week)) return 'You’re sitting out this booking. Use the week to recover; you won’t be charged for travel.';
+  if (bookerHold(offer.v)) return 'This booker has taken you off the card. Save the trip money for another promotion.';
+  if (injuryRestrictions(state).forced) return 'Getting fit enough to wrestle comes first. Compare Rest and Physio to see what each can clear.';
+  const budget=weekBudget(offer,state.mon);
+  const when=week===today ? 'This Saturday: ' : WEEKW[week]+' weekend: ';
+  if (budget.extraShort) return when+'Earn $'+budget.extraShort+' for show-day costs first. A lift won’t cover those.';
+  if (budget.short) return when+'You’re $'+budget.short+' short of covering the trip yourself. A shift helps; otherwise ask about a crew ride on show day.';
+  if (state.bod<45 || bumpFatigue(state)) return when+'The trip is covered. Rest can help you start with more Stamina.';
+  if (!prep.timing && !prep.promo) return when+'The trip is covered. Rehearse timing for Trust or land a promo to bring in the crowd.';
+  return when+'The trip is covered. Use the prep you’ve banked, or spend this week recovering or earning cash.';
 }
 function storyWeekBrief(offer, week, prep) {
   const el = document.createElement('aside');
@@ -7663,10 +7684,18 @@ function storyWeekBrief(offer, week, prep) {
   };
   field('date','Next booking',offer ? WEEKW[week]+' weekend · '+offer.name+(offer.standby?' · Standby':'') : 'No booking left this month');
   if (offer) {
-    const fare=dueFare(offer), extra=bookingExtra(offer), cost=weekTripCost(offer), left=s.mon-cost;
-    const travel=field('prep','Trip budget',cost ? '$'+cost+' needed · '+(left<0?'$'+Math.abs(left)+' short':'$'+left+' left') : 'Nothing due upfront');
-    travel.dataset.short=String(left<0);
-    if (extra) travel.querySelector('strong').title='$'+fare+' fare and $'+extra+' additional show costs';
+    const {total,extra,short,left}=weekBudget(offer,s.mon);
+    const offCard=injuryHold(week)||bookerHold(offer.v);
+    const travel=field('prep','Trip budget',offCard ? 'Off the card · No travel charge' :
+      total ? '$'+total+' needed · '+(short?'$'+short+' short':'$'+left+' left') : 'Nothing due upfront');
+    travel.dataset.short=String(!offCard && !!short);
+    if (extra && !offCard) {
+      // Keep mandatory costs visible instead of hiding them in a mouse tooltip.
+      const split=document.createElement('span');
+      split.className='week-cost-split';
+      split.textContent='$'+extra+' show-day costs · $'+(total-extra)+' travel & other costs';
+      travel.append(split);
+    }
     const banked=[prep.drilled&&'Escape drill',prep.timing&&'+1 starting Trust',prep.rested&&'+1 starting Stamina',
       prep.promo&&'+1 opening Crowd',prep.scout&&'Tape scouting'].filter(Boolean);
     field('banked','Match prep',banked.join(' · ') || 'None yet');
@@ -7679,6 +7708,12 @@ function storyWeekBrief(offer, week, prep) {
     + (limits.forced ? ' · Off the card unless you recover' : lingeringInjuries(s).length ? (limits.noLifting?' · No big lifts':' · Short match') : '');
   injury.hidden=!sites.length;
   condition.append(injury);
+  if (offer && bumpFatigue()) {
+    const fatigue=document.createElement('span');
+    fatigue.className='week-cost-split';
+    fatigue.textContent='−1 starting Stamina from recent bumps';
+    condition.append(fatigue);
+  }
   return el;
 }
 let weekFitObserver;
@@ -7793,7 +7828,7 @@ function renderGap(it){
   const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = 'Choose a weeknight';
   const grid = document.createElement('div'); grid.className = 'acts'; grid.id = 'acts';
   grid.setAttribute('aria-label','Weekly activities');
-  const next = s.mo.cal.findIndex((week, w) => w >= it.w && week.show && !week.missed);
+  const next = s.mo.cal.findIndex((week, w) => w >= it.w && week.show && !week.missed && !week.crewOnly);
   const nextOffer = s.mo.offers.find(o => o.id === s.mo.cal[next]?.show);
   const standby = nextOffer?.standby;
   const carried = matchPrepFor(s.mo.cal, it.w);
@@ -7837,7 +7872,7 @@ function renderGap(it){
       a.k === 'weights' ? WEIGHTS_FEE : a.k === 'comeback' ? COMEBACK_CLINIC_FEE : a.k === 'physio' ? PHYSIO_FEE : 0;
     const gymShort = fee > 0 && s.mon < fee;
     const cashChange = a.k==='work' ? WEEKLY_WORK_CASH : -fee;
-    const trip = routine && !gymShort ? weekTripImpact(nextOffer,cashChange) : '';
+    const trip = routine && !gymShort && nextOffer && !bookerHold(nextOffer.v) && !injuryHold(next) ? weekTripImpact(nextOffer,cashChange) : '';
     b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span>';
     b.querySelector('.ico').innerHTML = (a.k === 'media' ? ACT_ICON.promo : ACT_ICON[a.k==='physio'?'rest':a.k]) || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
     const mark = document.createElement('i'); mark.className = 'act-mark'; mark.setAttribute('aria-hidden','true');
@@ -7847,7 +7882,7 @@ function renderGap(it){
     b.querySelector('span').textContent = gymShort ? 'You need $'+fee+' for this session.' : (preview?.d || details[a.k] || a.d);
     b.querySelector('span').className = 'week-action-detail';
     b.title = b.querySelector('span').textContent;
-    const hits = gymShort ? ['−$'+fee+' Cash'] : (preview?.hits || a.hits || []);
+    const hits = gymShort ? ['Short by $'+(fee-s.mon)] : (preview?.hits || a.hits || []);
     appendChoiceImpacts(b, trip ? [...hits,trip] : hits);
     if (!gymShort && preview?.fitness?.length) {
       const readiness=preview.fitness.join(' · ');
@@ -7856,7 +7891,7 @@ function renderGap(it){
       marker.className='week-fitness';marker.textContent=readiness;
       b.append(marker);
     }
-    if (trip.includes('short')) b.querySelector('.choice-impacts strong:last-child').dataset.impact='cost';
+    if (gymShort || trip.includes('short')) b.querySelector('.choice-impacts strong:last-child').dataset.impact='cost';
     b.disabled = gymShort;
     b.onclick = () => { if (!gymShort) doGap(it, a.k, creditor); }; grid.appendChild(b); });
   if (!s.circuit && careerGoals(s).length) {
@@ -7898,6 +7933,7 @@ function renderGap(it){
     : ask ? (home ? ask.ask : ask.ask + ' Say yes and the week is gone. Nobody pays you. Say no and they remember.' + weak)
     : s.f.mustWork ? 'The bills didn’t clear. This week is a shift at the real job. The gym, the promo and the shed wait until you’ve been paid.' :
     standby ? 'Redgum asked you to bring your gear, but there’s no match promised. If you stay on ring crew, your prep carries into the next match you work.' :
+    !s.circuit ? weekBookingPrompt(nextOffer,next,it.w,carried) :
     next === it.w ? 'You’re booked this Saturday. Fuel first. A shift pays it and costs you a bit of the night.'
     : next >= 0 ? 'Prep carries into your ' + WEEKW[next].toLowerCase() + ' weekend booking.'
     : 'No match left this month. Cash, recovery, practice or a bigger following. Pick the one Saturday will thank you for.';
