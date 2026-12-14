@@ -7,14 +7,16 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),{exists
   page.setDefaultTimeout(9000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href,{timeout:50000});
-  const names={lucky:'Lucky Lachlan',rocco:'Rocco Steel',tex:'Tex Wilde',shane:'Shane Danger',cal:'Cal Mercer',venom:'Kid Venom'};
+  const names={lucky:'Lucky Lachlan',rocco:'Rocco Steel',tex:'Tex Wilde',shane:'Shane Danger',cal:'Cal Mercer',venom:'Kid Venom',
+   nate:'Nate Vale',connor:'Connor',bull:'Brayden “The Bull” Hart',duke:'Al “The Duke” Mercer',
+   accountant:'The Accountant',clean:'Mister Clean'};
   const manifest=await page.evaluate(()=>Object.keys(NPC_RING_STYLES).flatMap(k=>['cover','strike','slam'].map(p=>'assets/wrestlers/action/'+k+'-'+p+'.webp')));
-  assert.equal(manifest.length,18);
+  assert.equal(manifest.length,Object.keys(names).length*3);
   assert.ok(manifest.every(path=>existsSync(resolve(__dirname,'..',path))));
   async function seed(opp,phase=1,options={}){
    return page.evaluate(({opp,phase,options})=>{
     s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,scene:story.findIndex(sc=>sc.stage===3),stageSeen:3,bod:90,sk:21,ca:22});
-    const caller=['Tex Wilde','Cal Mercer'].includes(opp)?'veteran':opp==='Rocco Steel'?'bully':'showboat';
+    const caller=OPP_CALLERS[opp] || 'showboat';
     const it=makeBout({opp,caller,finish:'loss',venue:'bcw',w:0,ctx:{loc:'Redgum',place:'In the ring',bg:'show'}});
     Object.assign(it.b,{phase,sixBeat:true,format:'feature',production:null,position:'centre',ring:'standard',wind:6,heat:2,trust:3,bushidoGear:true},
       options);
@@ -28,6 +30,23 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),{exists
   const capture = async (key,pose) => {
    if (process.env.NPC_ACTION_SHOTS) await page.screenshot({path:resolve(process.env.NPC_ACTION_SHOTS,key+'-'+pose+'.png')});
   };
+  const bookings=await page.evaluate(()=>{
+   const d='Al “The Duke” Mercer', c='Connor', st=freshState();
+   const at=loc=>story.findIndex(scene=>scene.loc===loc);
+   st.scene=at('The Duke');
+   const early=bookingOpponentPool(st,'country').includes(d);
+   st.scene++;
+   const country=bookingOpponentPool(st,'country').includes(d);
+   const other=bookingOpponentPool(st,'widebay').includes(d);
+   st.scene=at('The Split')+1;st.f.madeDrop=true;
+   const stays=bookingOpponentPool(st,'widebay').includes(c);
+   st.f.walked=true;
+   const leaves=bookingOpponentPool(st,'widebay').includes(c);
+   st.circuit=true;
+   const circuit=bookingOpponentPool(st,'country').includes(d);
+   return [early,country,other,stays,leaves,circuit];
+  });
+  assert.deepEqual(bookings,[false,true,false,true,false,false],'story opponents arrive only at their home venues after introduction');
   const action=name=>page.locator('#choices button[data-move="'+name+'"]');
   for(const [key,opp] of Object.entries(names)){
    assert.equal(await seed(opp),key,opp+' entry uses its actual stance');
@@ -36,6 +55,8 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),{exists
    await action('sell').click();
    const strike=await page.evaluate(()=>{const b=s.q[s.qi].b,a=$('boutArt');return [b.last.npcAction,a.dataset.npcKit,a.dataset.npcPose,b.finish,$('npcActionArt').getAttribute('href')===NPC_POSE_CACHE[b.opponentStyle].strike.url]});
    assert.deepEqual(strike,['strike',key,'strike','loss',true]);
+   const accent=await page.evaluate(()=>{const b=s.q[s.qi].b;return [$('boutActionFX').transform.baseVal.getItem(0).matrix.f,NPC_RING_STYLES[b.opponentStyle].contactY??72];});
+   assert.equal(accent[0],accent[1],opp+' strike accent follows the pose height');
    if (process.env.NPC_ACTION_SHOTS) {await page.waitForFunction(()=>$('boutArt').dataset.npcLanding==='strike');await capture(key,'strike');}
    await seed(opp);
    const slam=action('npc-receive-slam');
@@ -76,7 +97,10 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),{exists
   await page.evaluate(()=>{const it=s.q[s.qi];if(!wrestleBeat(it.b,'pair-finish'))throw Error('No booked tag cover');renderBout(it,true);});
   await page.waitForFunction(k=>$('boutArt').dataset.coverGear===k&&!$('pinCount').hidden,tag.legal);
   assert.equal(await page.locator('#coverPressArt').evaluate((el,k)=>el.getAttribute('href')===NPC_POSE_CACHE[k].cover.url,tag.legal),true);
-  await seed('Brayden “The Bull” Hart',3);
+  await seed('Gabe Ward',3);
+  await assets('bull');
+  assert.equal(await page.evaluate(()=>coverOpponent(s.q[s.qi])),'bull','shared standing art uses a matching cover');
+  await seed('The Big Guy',3);
   assert.equal(await page.evaluate(()=>coverOpponent(s.q[s.qi])),'visitor','unillustrated opponents keep the shared cover');
   await seed('Lucky Lachlan',1,{format:'sprint',sixBeat:false});
   assert.match(await action('turn-sell').innerText(),/Sell his chest chop/);
@@ -98,6 +122,6 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),{exists
   assert.equal(await page.locator('#npcActionLayer').isVisible(),false);
   assert.equal(await page.locator('#boutResultPose').isVisible(),true);
   assert.deepEqual(errors,[]);
-  console.log('Six opponents: their own strikes, slams and pin covers passed. Clean Body/Stamina previews, party restraint and reduced motion passed.');
+  console.log('Twelve opponents: their own strikes, slams and pin covers passed. Clean Body/Stamina previews, party restraint and reduced motion passed.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

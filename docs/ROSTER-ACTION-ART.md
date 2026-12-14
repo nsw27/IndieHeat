@@ -1,6 +1,6 @@
 # Opponent action art
 
-Lucky Lachlan, Rocco Steel, Tex Wilde, Shane Danger, Cal Mercer and Kid Venom now each have an illustrated cover, strike and slam release. Covers are picked from the legal opponent’s standing artwork, including tags. If a billed name reuses a wrestler illustration, its art follows that visual identity. Wrestlers without their own new asset still use the generic cover and the existing exchange presentation.
+Twelve standing identities now have an illustrated cover, strike and slam release. Covers are picked from the legal opponent’s standing artwork, including tags. If a billed name reuses a wrestler illustration, its art follows that visual identity. Wrestlers without their own new asset still use the generic cover and the existing exchange presentation.
 
 | Wrestler | Signature strike | Optional heat spot |
 | --- | --- | --- |
@@ -10,7 +10,13 @@ Lucky Lachlan, Rocco Steel, Tex Wilde, Shane Danger, Cal Mercer and Kid Venom no
 | Shane Danger | Spinning back elbow | Turning slam |
 | Cal Mercer | Shoulder block | Scoop slam |
 | Kid Venom | Knee lift | Quick scoop slam |
+| Nate Vale | Uppercut | Hip toss |
+| Connor | Discus clothesline | Sidewalk slam |
+| Brayden “The Bull” Hart | Short kick | Snap slam |
+| Al “The Duke” Mercer | Heavy forearm | Heavy body slam |
+| The Accountant | Palm strike | Turning hip throw |
+| Mister Clean | Low chop | Scoop slam |
 
-In supported singles matches, selling the strike is the existing call, not a second reward or another decision. In a featured match, taking the slam gives a bigger immediate reaction at the cost of breath and wear. The player can decline and keep the original heat choices. Its requirements and actual effects appear before the call; the referee, injured players, the soft mat, the ropes and scripted shows can rule it out. The booked winner does not change. Reduced motion shows a clear grounded outcome without the lift trail or shake.
+In supported singles matches, selling the strike is the existing call, not a second reward or another decision. In a featured match, taking the slam gives a bigger immediate reaction at the cost of breath and wear. The player can decline and keep the original heat choices. Its requirements and actual effects appear before the call; the referee, injured players, the soft mat, the ropes and scripted shows can rule it out. The booked winner does not change. The Duke can appear on country cards after his story scene; Connor can appear on Ternhaven cards after the split if you stay on the route where he won the belt. Neither changes an authored match or title outcome. Reduced motion shows a clear grounded outcome without the lift trail or shake.
 
-To extend the set, add the stance file and move labels to `NPC_RING_STYLES` in `bout.js`, then add that identity’s transparent `cover`, `strike` and `slam` WebPs under `assets/wrestlers/action`. Strike and slam silhouettes attack to screen left. Keep boots complete, pose contact low for the pin/throw, preserve the existing gear and face, and leave the canvas and the other wrestler out of the image. The game composes those layers. Update `tools/check-roster-action-art.cjs` with the new playable identity.
+To extend the set, add the stance file and move labels to `NPC_RING_STYLES` in `bout.js`, then add that identity’s transparent `cover`, `strike` and `slam` WebPs under `assets/wrestlers/action`. Strike and slam silhouettes attack to screen left. For contact above or below the default chest height, give the kit a `contactY` in ring coordinates and check it against the cutout in-game. Keep boots complete, pose contact low for the pin/throw, preserve the existing gear and face, and leave the canvas and the other wrestler out of the image. The game composes those layers. Update `tools/check-roster-action-art.cjs` with the new playable identity.

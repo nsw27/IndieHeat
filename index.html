@@ -6223,7 +6223,7 @@ const OPP_CALLERS = {
   'Kid Venom':'showboat', 'Rocco Steel':'bully', 'The Big Fella':'bully', 'Mister Clean':'veteran',
   'Brayden “The Bull” Hart':'bully', 'Lucky Lachlan':'showboat', 'The Accountant':'veteran',
   'Shane Danger':'showboat', 'Tex Wilde':'veteran', 'Dazza Blaze':'showboat', 'Nate Vale':'veteran',
-  'Cal Mercer':'showboat'
+  'Cal Mercer':'showboat', 'Al “The Duke” Mercer':'veteran', 'Connor':'showboat'
 };
 function lastSinglesOpponent(state) {
   if (state.lastSinglesOpponent) return state.lastSinglesOpponent;
@@ -6241,7 +6241,20 @@ function chooseFreshOpponent(pool, previous) {
   const candidates = distinct.length ? distinct : others.length ? others : pool;
   return candidates[Math.floor(Math.random()*candidates.length)];
 }
-const OPPS = Object.keys(OPP_CALLERS).filter(opp => !['Nate Vale','Cal Mercer'].includes(opp));
+const OPPS = Object.keys(OPP_CALLERS).filter(opp =>
+  !['Nate Vale','Cal Mercer','Al “The Duke” Mercer','Connor'].includes(opp));
+function bookingOpponentPool(state, venue) {
+  const names=[...OPPS];
+  if(state.peers['Nate Vale']==='trusted')names.push('Nate Vale');
+  if(state.peers['Cal Mercer'])names.push('Cal Mercer');
+  if(state.circuit)return names;
+  const visited=location=>story.some((scene,index)=>scene.loc===location&&index<state.scene);
+  // Offer these as ordinary singles dates only after their story introduction.
+  // No scripted winners, new championship stakes or promotion reveals.
+  if(venue==='country' && visited('The Duke'))names.push('Al “The Duke” Mercer');
+  if(venue==='widebay' && visited('The Split') && state.f.madeDrop && !state.f.walked)names.push('Connor');
+  return names;
+}
 
 /* ---------- Text pools ---------- */
 const T = {
@@ -10981,9 +10994,7 @@ function genShow(w){
   const reply = BOOKING_REPLIES[o.reply];
   const tag = !party && isJohnnyTagBooking(o);
   const format = tag ? 'tag' : chooseMatchFormat(house, o);
-  const opponents = [...OPPS];
-  if (s.peers['Nate Vale'] === 'trusted') opponents.push('Nate Vale');
-  if (s.peers['Cal Mercer']) opponents.push('Cal Mercer');
+  const opponents = bookingOpponentPool(s,o.v);
   const previous = lastSinglesOpponent(s);
   const called = o.rematch?.opp || reply?.opponent || (o.circuitCard ? 'Rocco Steel' : '');
   const opp = tag ? 'Ternhaven Challengers' : called || chooseFreshOpponent(opponents, previous);
@@ -12493,7 +12504,7 @@ function layoutNpcMove(art) {
   if(actor.getAttribute('href')!==sprite.url) actor.setAttribute('href',sprite.url);
   for (const [attr,val] of Object.entries({x:start,y:floor-height,width,height})) actor.setAttribute(attr,val);
   for (const [attr,val] of Object.entries({cx:start+width*.64,cy:floor-1,rx:width*.28,ry:3.8})) shadow.setAttribute(attr,val);
-  $('boutActionFX').setAttribute('transform','translate('+(slam?194:start-7)+' '+(slam?141:72)+')'+(slam?'':' scale(-1 1)'));
+  $('boutActionFX').setAttribute('transform','translate('+(slam?194:start-7)+' '+(slam?141:NPC_RING_STYLES[key].contactY??72)+')'+(slam?'':' scale(-1 1)'));
   if (slam) {
     const down=art.dataset.mask==='true'?PIN_POSES['merc-down']:PIN_POSES['bushido-down'];
     // The player's own cut-out becomes a brief blur during the lift, so
