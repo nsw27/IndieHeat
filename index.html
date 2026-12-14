@@ -8587,7 +8587,7 @@ function renderMerchTable(it) {
     const el=document.createElement('button');el.type='button';el.className='choice-btn '+cls;
     el.textContent=word;el.onclick=click;return el;
   };
-  let mode='', q=[], next=0, active=null, tray={}, sold=0, served=0, clean=0, mistake=false, done=false;
+  let mode='', q=[], next=0, active=null, tray={}, sold=0, served=0, clean=0, partial=0, mistake=false, done=false;
   let job, nextArrival=0;
   const sellText = () => sold ? 'You count $'+(sold*MERCH_PRICE)+' in the tin from '+sold+' '+(sold===1?'shirt':'shirts')+'.' :
     'You pack the shirts back into the box. No sales tonight.';
@@ -8603,6 +8603,7 @@ function renderMerchTable(it) {
     const remaining=merchCount(stock);
     const text = sellText()+' '+(remaining ? remaining+' '+(remaining===1?'shirt goes':'shirts go')+' back in the bag for another show.' :
       'The last shirt from the print run is gone.')+
+      (partial ? ' '+partial+' '+(partial===1?'fan took part of their order':'fans took part of their orders')+'. No charge for missing sizes.' : '')+
       (prior<3 && numbers.shirts>=3 ? ' That’s your first three sold.' : '')+
       (extra ? ' The queue moved quickly and people noticed. +1 extra Crowd Appeal.' : '');
     s.q.splice(s.qi,1,R({kind:'merch-table-sale',speaker:'Merch table',head:sold?'Count the till':'Pack the stock away',
@@ -8611,8 +8612,10 @@ function renderMerchTable(it) {
   };
   function choose(fan) {
     if(done || !q.includes(fan)) return;
-    active=fan;tray={};mistake=false;
-    message.textContent=fan.name+' wants '+merchOrderLine(fan.order)+'.';
+    if(active!==fan){active=fan;tray={};mistake=false;}
+    const canFill=canFillMerch(fan.order,stock), available=merchAvailable(fan.order);
+    message.textContent=fan.name+' wants '+merchOrderLine(fan.order)+'.'+
+      (canFill?'':merchCount(available)?' Offer what fits, or keep the stock.'+(mode==='rush'?' Part sales don’t count toward the rush bonus.':''):' None in their size. Let them move on.');
     draw();
     counter.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
   }
@@ -8622,10 +8625,26 @@ function renderMerchTable(it) {
     fan.outcome=status; q=q.filter(f=>f!==fan);
     active=null; tray={}; mistake=false;
   }
+  const merchAvailable=order=>Object.fromEntries(Object.entries(order).map(([key,n])=>[key,Math.min(stock[key],n)]));
+  function sellOrder(bag,complete) {
+    for(const key of Object.keys(bag))stock[key]-=bag[key];
+    sold+=merchCount(bag);served++;
+    if(complete && !mistake)clean++;
+    if(!complete)partial++;
+    closeOrder('Sold');panel.dataset.feedback='sale';playCues(['clap']);
+    message.textContent=(complete?'Order filled. ':'They take what fits. ')+ '$'+(sold*MERCH_PRICE)+' in the till.';
+    pulse(true);
+    (fans.querySelector('button[data-order]:not(:disabled)') || finishButton)?.focus({preventScroll:true});
+  }
   function serve() {
-    if (!active || !merchCount(tray) || done || challengePausedAt!==null) return;
-    if (!canFillMerch(tray,stock)) return;
+    if (!active || done || challengePausedAt!==null || document.hidden || $('careerNotebook').open) return;
     if (mode==='rush' && challengeNow()>=active.by) {pulse();return;}
+    if (!canFillMerch(active.order,stock)){
+      const available=merchAvailable(active.order);
+      if(merchCount(available))sellOrder(available,false);
+      return;
+    }
+    if (!merchCount(tray) || !canFillMerch(tray,stock)) return;
     if (!Object.keys(MERCH_SIZES).every(k=>(tray[k]||0)===(active.order[k]||0))) {
       mistake=true;
       if(mode==='rush') active.by-=3000;
@@ -8635,14 +8654,7 @@ function renderMerchTable(it) {
         (mode==='rush'?' · 3 seconds of patience lost.':'. Nothing charged.');
       pulse(true);return;
     }
-    for(const key of Object.keys(tray)) stock[key]-=tray[key];
-    sold+=merchCount(tray);served++;if(!mistake) clean++;
-    closeOrder('Sold');
-    panel.dataset.feedback='sale';
-    playCues(['clap']);
-    message.textContent='Order filled. $'+(sold*MERCH_PRICE)+' in the till.';
-    pulse(true);
-    (fans.querySelector('button[data-order]:not(:disabled)') || finishButton)?.focus({preventScroll:true});
+    sellOrder(tray,true);
   }
   const serveButton=makeBtn('Serve order',serve,'merch-serve');
   serveButton.setAttribute('aria-keyshortcuts','S');
@@ -8653,6 +8665,11 @@ function renderMerchTable(it) {
     pulse(true);(fans.querySelector('button[data-order]:not(:disabled)') || finishButton)?.focus({preventScroll:true});
   },'merch-pass');
   const finishButton=makeBtn('Close table',receipt,'merch-close');
+  function fanStockLabel(fan,now){
+    const unavailable=!canFillMerch(fan.order,stock), partial=merchCount(merchAvailable(fan.order));
+    const msg=unavailable?(partial?'Part order available':'Size sold out'):'';
+    return msg+(mode==='rush'?(msg?' · ':'')+Math.max(0,Math.ceil((fan.by-now)/1000))+'s left':msg?'':'Waiting');
+  }
   function draw() {
     if(done)return;
     till.textContent=merchCount(stock)+' left of '+initial+' brought · '+sold+' sold · $'+sold*MERCH_PRICE+' in till';
@@ -8665,7 +8682,7 @@ function renderMerchTable(it) {
       el.setAttribute('aria-keyshortcuts',String(q.indexOf(fan)+1));
       const name=document.createElement('strong'), list=document.createElement('span'), detail=document.createElement('small');
       name.textContent=fan.name;list.textContent=merchOrderLine(fan.order);
-      detail.textContent=!canFillMerch(fan.order,stock)?'Not enough in stock':mode==='rush'?'Patience: '+Math.max(0,Math.ceil((fan.by-challengeNow())/1000))+' s':'Waiting';
+      detail.textContent=fanStockLabel(fan,challengeNow());
       detail.className='merch-patience';
       if(mode==='rush'&&fan.by-challengeNow()<=6000)detail.dataset.low='true';
       el.append(name,list,detail);fans.append(el);
@@ -8685,7 +8702,7 @@ function renderMerchTable(it) {
         tray[key]=(tray[key]||0)+1;delete panel.dataset.feedback;draw();
       },'merch-shirt');
       el.dataset.size=key;el.setAttribute('aria-keyshortcuts',key==='kids'?'K':key==='medium'?'M':'L');
-      el.disabled=!active || stock[key]<=(tray[key]||0) || merchCount(tray)>=3;
+      el.disabled=!active || !canFillMerch(active.order,stock) || stock[key]<=(tray[key]||0) || merchCount(tray)>=3;
       const icon=document.createElement('i');icon.className='merch-shirt-icon';icon.setAttribute('aria-hidden','true');
       const name=document.createElement('strong');name.textContent=label;
       const count=document.createElement('small');count.textContent=stock[key]+' in stock'+(tray[key]?' · '+tray[key]+' in tray':'');
@@ -8693,8 +8710,10 @@ function renderMerchTable(it) {
     });
     const same=focused && counter.querySelector('[data-size="'+focused+'"]');
     if(same)(same.disabled ? counter.querySelector('button:not(:disabled)')||serveButton : same).focus({preventScroll:true});
-    serveButton.textContent=active ? 'Serve: '+merchOrderLine(tray):'Choose a customer';
-    serveButton.disabled=!active || !merchCount(tray);
+    const shortage=active && !canFillMerch(active.order,stock), available=active && merchCount(merchAvailable(active.order));
+    serveButton.textContent=shortage ? (available?'Offer '+merchOrderLine(merchAvailable(active.order))+' · $'+(MERCH_PRICE*available):'Size sold out') :
+      active?'Serve: '+merchOrderLine(tray):'Choose a customer';
+    serveButton.disabled=!active || (shortage?!available:!merchCount(tray));
     clearButton.disabled=!merchCount(tray);
     passButton.disabled=!active;
   }
@@ -8725,8 +8744,8 @@ function renderMerchTable(it) {
     if(mode==='rush'&&q.length){
       fans.querySelectorAll('[data-order]').forEach(el=>{
         const fan=q.find(item=>item.id===+el.dataset.order), detail=el.querySelector('.merch-patience');
-        if(!fan || !canFillMerch(fan.order,stock))return;
-        detail.textContent='Patience: '+Math.max(0,Math.ceil((fan.by-now)/1000))+' s';
+        if(!fan)return;
+        detail.textContent=fanStockLabel(fan,now);
         detail.toggleAttribute('data-low',fan.by-now<=6000);
       });
       job=delayChallenge(panel,pulse,220);

@@ -100,6 +100,30 @@ const { chromium } = require('playwright');
     });
     assert.deepEqual(later,[false,true]);
    }
+   if(width===1366||width===360){
+    await p.evaluate(()=>{
+     s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,stageSeen:5,scene:story.findIndex(sc=>sc.stage===5),mon:150,ca:4});
+     s.f.merchPrinted=true;s.merchStock={kids:2,medium:0,large:1};s.careerNumbers={followers:0,bestVideo:0,shirts:3};
+     s.q=[merchVisit('bcw',4,null,true)];s.qi=0;showScreen('play');buildTimeline();updateBars();show();finishTyping();save();
+    });
+    await game.getByRole('button',{name:/Open the table/}).click();
+    await serveCurrent();
+    await game.getByText('Size sold out',{exact:true}).first().waitFor();
+    assert.equal(await game.locator('.merch-serve').isDisabled(),true);
+    await game.getByRole('button',{name:'Let this fan go'}).click();
+    await serveCurrent();
+    const partial=game.getByRole('button',{name:/Offer 1 × Kids · \$10/});
+    await partial.waitFor();await checkFit();
+    if(width===1366){
+     await partial.click();assert.match(await game.locator('[role="status"]').textContent(),/take what fits/);
+    }else await game.getByRole('button',{name:'Let this fan go'}).click();
+    await game.getByRole('button',{name:'Close table'}).click();
+    const sold=width===1366?3:2;
+    assert.deepEqual(await snapshot(),[150+sold*10,4+sold,3+sold,{kids:3-sold,medium:0,large:0},true]);
+    if(width===1366)assert.match(await p.evaluate(()=>s.q[0].txt),/1 fan took part/);
+    await p.evaluate(()=>renderQ());
+    assert.equal((await snapshot())[0],150+sold*10,'no repeat charge or payout');
+   }
    assert.deepEqual(errors,[]);
    console.log(width+'×'+height+': true orders, wrong sizes don’t sell, stock and cash persist, no double payout');
    await p.close();
