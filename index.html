@@ -9209,7 +9209,15 @@ function comicMiniMark(key) {
 
 /* The lift is about the time under load; the chain is about knowing the call.
    These cut-ins share the pause-safe clock but never alter the booked winner. */
-function runLiftChallenge(box, plan, onDone) {
+function addMatchBack(controls,onBack) {
+  if (!onBack) return null;
+  const back=document.createElement('button');
+  back.type='button'; back.className='choice-btn match-challenge-back';
+  back.textContent='Back to calls'; back.onclick=onBack;
+  controls.append(back);
+  return back;
+}
+function runLiftChallenge(box, plan, onDone, onBack) {
   box.replaceChildren();
   const wrap=document.createElement('section'); wrap.className='lift-game ring-skill-game';
   wrap.dataset.load=plan.deadweight?'heavy':'assisted';
@@ -9269,7 +9277,7 @@ function runLiftChallenge(box, plan, onDone) {
   });
   tap.onclick=()=>{
     if(done||document.hidden||$('careerNotebook').open)return;
-    if(started===null)started=challengeNow();
+    if(started===null) { started=challengeNow(); if(back) back.hidden=true; }
     const left=Math.max(0,plan.ms-(challengeNow()-started));
     if(!left){finish('late');return;}
     taps++; lastTap=challengeNow();
@@ -9279,6 +9287,11 @@ function runLiftChallenge(box, plan, onDone) {
     else if(taps===1)tick();
   };
   const skip=addUntimedButton(controls,()=>finish('untimed'));
+  const back=addMatchBack(controls,()=>{
+    if(done||started!==null||!wrap.isConnected)return;
+    done=true;
+    onBack();
+  });
   wrap.append(controls);box.append(wrap); report(plan.ms);
   tap.focus({preventScroll:true});
 }
@@ -9292,7 +9305,7 @@ const CHAIN_CALL_CARDS={
 function chainCallIcon(key) {
   return '<svg aria-hidden="true" viewBox="0 0 38 36" fill="#efc284" stroke="#573232" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+CHAIN_CALL_CARDS[key][1]+'</svg>';
 }
-function runChainChallenge(box, sequence, onDone) {
+function runChainChallenge(box, sequence, onDone, onBack) {
   box.replaceChildren();
   // He adds one call on the night, so the pattern has to be watched, not remembered.
   const pool=['turn','break','wrist','hold'].filter(k=>k!==sequence.at(-1));
@@ -9315,6 +9328,11 @@ function runChainChallenge(box, sequence, onDone) {
   const buttons={};
   const skip=addUntimedButton(controls,()=>finish('untimed'));skip.textContent='Skip';
   skip.setAttribute('aria-label','Use the standard chain');
+  const back=addMatchBack(controls,()=>{
+    if(done||phase!=='ready'||!wrap.isConnected)return;
+    done=true;
+    onBack();
+  });
   function setPhase(state,label) {
     phase=state;wrap.dataset.phase=state;status.textContent=label;
   }
@@ -9367,6 +9385,7 @@ function runChainChallenge(box, sequence, onDone) {
     if(phase!=='ready'||done)return;
     setPhase('watch','Watch');
     ready.hidden=true;
+    if(back) back.hidden=true;
     skip.focus({preventScroll:true});
     later(()=>demo(0),FAST?100:220);
   };
@@ -12662,12 +12681,19 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         });
         return;
       }
+      const returnToCall = () => {
+        if (s.q?.[s.qi] !== it) return;
+        renderBout(it);
+        const call = [...choices.querySelectorAll('button[data-move]')].find(el=>el.dataset.move===key);
+        if (call?.hidden) choices.querySelector('.match-call-pages')?.reveal(call);
+        else call?.focus({preventScroll:true});
+      };
       if (timingKind === 'lift') {
-        runLiftChallenge(choices,liftChallengePlan(b),quality=>go({kind:'lift',quality}));
+        runLiftChallenge(choices,liftChallengePlan(b),quality=>go({kind:'lift',quality}),returnToCall);
         return;
       }
       if (timingKind === 'chain') {
-        runChainChallenge(choices,chainChallengePlan(b,key),quality=>go({kind:'chain',quality}));
+        runChainChallenge(choices,chainChallengePlan(b,key),quality=>go({kind:'chain',quality}),returnToCall);
         return;
       }
       if (timingKind === 'nearfall') {

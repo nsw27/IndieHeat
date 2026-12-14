@@ -37,12 +37,23 @@ const {chromium}=require('playwright');
     assert.deepEqual(clipped,[],width+'×'+height+' clipped skills controls');
    };
    await setup('veteran');
+   const back=p.getByRole('button',{name:'Back to calls',exact:true});
+   for(const move of ['slam','skill-chain']){
+    const before=await p.evaluate(()=>JSON.stringify(s.q[0].b));
+    await firstMove(move);
+    await judgeFit(move==='slam'?'.lift-game':'.chain-game');
+    await back.focus();
+    await p.keyboard.press('Enter');
+    assert.equal(await p.evaluate(()=>JSON.stringify(s.q[0].b)),before,'Backing out must not change the bout');
+    assert.equal(await p.evaluate(()=>document.activeElement.dataset.move),move,'Restore focus and reveal the same move');
+   }
    await firstMove('slam');
    assert.match(await p.locator('.lift-load').textContent(),/Assisted/);
    assert.match(await p.locator('.lift-game .ring-skill-readout').textContent(),/^0 \/ 8/);
    await p.locator('.lift-art img').evaluate(img=>img.decode());
    await judgeFit('.lift-game');
    await p.locator('.lift-press').press('Enter');
+   assert.equal(await back.isVisible(),false,'The lift has started');
    await p.evaluate(()=>{
     const btn=document.querySelector('.lift-press');
     const repeat=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true,repeat:true});
@@ -94,6 +105,7 @@ const {chromium}=require('playwright');
     observe.observe(pad,{subtree:true,attributes:true,attributeFilter:['data-signal']});
    },width===1024);
    await p.getByRole('button',{name:'Play the pattern'}).click();
+   assert.equal(await back.isVisible(),false,'The chain has started');
    if(width===1024){
     await p.locator('#careerNotebook[open]').waitFor();
     const signal=await p.locator('[data-signal=cue]').getAttribute('data-chain-key');
