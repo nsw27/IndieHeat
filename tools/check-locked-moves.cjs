@@ -30,6 +30,15 @@ const { chromium } = require('playwright');
       assert.equal(await page.locator('[data-move="skill-chain"]').getAttribute('aria-disabled'),'true');
       assert.equal(await page.locator('[data-move="body-rebound"]').getAttribute('aria-disabled'),'true');
       const beforeCue = await page.evaluate(()=>window.__chimes);
+      const reveal=async option=>{
+        if(!await option.isVisible()){
+          const before=await page.evaluate(()=>window.__chimes);
+          await page.keyboard.press(await option.getAttribute('aria-keyshortcuts'));
+          assert.ok(await option.isVisible());
+          assert.equal(await page.evaluate(()=>window.__chimes),before,'A hidden shortcut must reveal without executing');
+        }
+      };
+      await reveal(slam);
       await slam.click({force:true});
       await page.waitForFunction(()=>document.querySelector('.match-lock-announcement')?.textContent.includes('unavailable'));
       assert.equal(await slam.getAttribute('data-denied'),'true');
@@ -46,6 +55,7 @@ const { chromium } = require('playwright');
       assert.equal(await details(),before);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));
       const flash = page.locator('[data-move="flash"]');
+      await reveal(flash);
       await flash.click();
       await page.getByRole('button',{name:'Continue without timing'}).click();
       assert.equal(await page.evaluate(()=>s.q[s.qi].b.last.move),'flash');

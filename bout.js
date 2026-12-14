@@ -516,6 +516,18 @@ function comebackLiftWear(b) {
     (hasPartnerRead(b) && b.caller === 'bully' ? 4 : 3) && b.ring !== 'soft';
   return helps ? 0 : hasPartnerRead(b) && b.caller === 'bully' ? 2 : 1;
 }
+function liftChallengePlan(b) {
+  if (!hasPartnerRead(b) || b.wind < 3 || b.trust < 1) return null;
+  const deadweight = comebackLiftWear(b) > 0;
+  const windPenalty = b.wind < 5 ? 1 : 0;
+  const sorePenalty = b.careerAccess?.condition < 65 ? 1 : 0;
+  return {deadweight, taps:(deadweight ? 10 : 6)+windPenalty+sorePenalty, ms:2800};
+}
+function chainChallengePlan(b, move) {
+  if (move==='skill-redirect') return b.caller==='bully' ? ['hold','turn'] : ['wrist','turn'];
+  if (move==='skill-chain') return b.caller==='showboat' ? ['hold','turn','break'] : ['wrist','turn','break'];
+  return null;
+}
 function canCatchShowboat(b) {
   return hasPartnerRead(b) && b.caller==='showboat' && comebackCrowd(b)==='building';
 }
@@ -1021,6 +1033,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const supportBefore = b.heelLed ? b.heelSupport : undefined;
   let text, motion = 'lock', result = null, holdPhase = false;
   const exchange = boutExchange(b)?.moves[move];
+  const liftPlan = move==='slam' && delivery?.kind==='lift' ? liftChallengePlan(b) : null;
   if (b.storySpot === 'recoveryHeel' && move === 'return-cover') {
     motion = 'pin-loss';
     b.position = 'centre';
@@ -1462,6 +1475,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     } else if (move === 'slam' && b.ring === 'soft' && !b.checked) {
       b.wind -= 2; b.heat--; b.wear += 3; motion = 'bump';
       text = 'The mat gives in the corner. He gets his boots down and you take a knee. A hot comeback turns into a quiet reset.';
+    } else if (move === 'slam' && liftPlan && delivery.quality==='late') {
+      b.wind--; motion = 'reset'; b.position = 'centre';
+      text = 'The lift isn’t there. You let him put both boots down and clear the space instead of forcing it. You spend a breath setting up, but neither of you takes a fall.';
     } else if (move === 'slam' && b.wind >= 3 && b.trust > 0) {
       if (!b.drill && canReadComeback(b) && comebackCrowd(b)==='quiet')b.earlyComeback=true;
       const wear = comebackLiftWear(b);
@@ -1577,6 +1593,12 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.heat++;
       text += kind === 'clap' ? ' You come up on the clap. The next row joins in.' :
         ' The timing is clean. The room gives you a little more.';
+    }
+    if (clean && (kind === 'lift' && liftPlan && motion === 'slam' ||
+        kind === 'chain' && chainChallengePlan(b,move))) {
+      b.wind++;
+      text += kind === 'lift' ? ' You get him over without using the last of your breath.' :
+        ' You remember the full call without stopping to check. One breath saved.';
     }
     if (clean && kind === 'nearfall' && move === 'take-two' && motion === 'near-opp') {
       b.wind++;

@@ -45,3 +45,11 @@ A paid six-shirt run opens the Redgum table. The crowd places size orders: kids�
 Take the counter shift in the Kitchen scene to run five intermission orders. Match the tickets with nuggets, chips and water and send the tray out. Stock begins with two portions of each hot item; cook batches of two while there’s still food on the pass. The untimed version restocks instantly and serves one ticket at a time. In Rush mode, cooking takes a few seconds and new tickets overlap; use the wait to serve other customers. Pause freezes both the cooking and patience clocks. Wrong orders are returned without using food, but lose patience in Rush. The original +2 Rep and −2 Body apply whether you play or skip; four clean tickets earn +1 Rep, or +2 for all five clean in Rush. Redgum keeps the till and the shift never guarantees a match.
 
 Timed moves show Early, Hit here and Late directly below the needle. The marked window, optional skip, pace and scoring are unchanged.
+
+### Lift under load
+
+The optional lift challenge replaces the generic timing bar on healthy, ordinary singles slam calls. The clock starts on the first tap. A partner who helps takes six taps; someone who goes deadweight takes ten. Low Stamina and a worn-down Body add a tap each, without squeezing the 2.8-second window. A clean lift saves one Stamina but does not remove the Body wear of deadweight. If you run out of time, you put them back down: one Stamina spent, no fall or slam bonus. **Continue without timing** gives the original slam outcome. A lift that was unsafe before is still unsafe; the challenge can’t bypass the normal gates.
+
+### Chain wrestling: remember the call
+
+The optional memory panel appears when you choose a learned hold redirect or a longer chain. Read the two- or three-beat call, choose **Ready to repeat**, then pick the labelled moves in order. There’s no timer. A clean sequence saves one Stamina; a wrong answer or **Use the standard chain** uses the original result and cost. The pause screen and leaving mid-challenge work the same way as other match cut-ins. Neither challenge changes who is booked to win.
