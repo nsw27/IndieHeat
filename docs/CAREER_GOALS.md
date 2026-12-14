@@ -13,7 +13,7 @@ Story Mode puts the next few targets in Pause / Save → Recap. The title screen
 - **Showground Carnival Cup:** the cup is an optional carnival booking on the later calendar. It comes with a scheduled final, not a multi-round bracket yet. A clean final win earns the cup; a scrambled or changed finish doesn’t.
 - **Redgum Fan Favourite:** a late public Redgum singles match can earn it with a hot crowd and a clean finish, even in a loss. This is an audience award, not a belt change.
 - **Ternhaven tag championship:** the first tag card with Robby is now a tag title match. Record a completed, agreed win. If Robby splits the team, the reign stays on the record; the belts are vacated.
-- **Ternhaven / Wide Bay singles belt:** the singles match with Robby puts the winner in contention. Connor’s title programme is the doorstep, not another automatic win. The offer, a postponement and the actual result are separate facts. Walking with Robby ends the programme. Honours already earned stay earned.
+- **Ternhaven singles belt:** the singles match with Robby puts the winner in contention. Connor’s title programme is the doorstep, not another automatic win. The offer, a postponement and the actual result are separate facts. Walking with Robby ends the programme. Honours already earned stay earned.
 - **Daybreak fallout:** Robby promises a new singles programme and promises to keep Leroy (the published story’s name for the character referred to as Charlie) off the card. The player does real work to make the show happen. The crew gets Leroy back on the poster, and Robby’s promise about the player’s programme goes nowhere.
 
 ## Later expansion
