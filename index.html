@@ -2105,7 +2105,12 @@
                   </g>
                   <ellipse id="paintedContact" class="painted-contact" cx="328" cy="121" rx="30" ry="4.2" fill="#201925" opacity=".64"/>
                   <g id="opponentDownPose" aria-hidden="true">
-                    <ellipse id="opponentDownShadow" fill="#201925" opacity=".50"/>
+                    <g id="opponentDownShadow" fill="#30231e" opacity=".64">
+                      <ellipse class="down-shadow-wide" opacity=".51"/>
+                      <ellipse class="down-shadow-shoulders" opacity=".86"/>
+                      <ellipse class="down-shadow-hips" opacity=".80"/>
+                      <ellipse class="down-shadow-boots" opacity=".67"/>
+                    </g>
                     <image id="opponentDownArt" preserveAspectRatio="xMidYMax meet"/>
                   </g>
                   <!-- The shared fall is the lift silhouette and a fallback if art cannot load. -->
@@ -12226,7 +12231,7 @@ function showMatchPayoff(it) {
    happened; they change nothing and skip themselves when motion is reduced. */
 const MOVE_BEATS = {
   dropkick:{delay:.20,x:-17,y:67,jolt:[9,2],scale:1.02,sound:'dropkick',words:['DROP KICK!'],line:'Dropkick lands'},
-  slam:{delay:.40,x:-15,y:120,jolt:[5,10],scale:1.14,sound:'slam',words:['KA-THUD!'],line:'Slam hits the canvas'},
+  slam:{delay:.40,x:-15,y:120,jolt:[5,11],scale:1.14,sound:'slam',words:['KA-THUD!'],line:'Slam hits the canvas'},
   clothesline:{delay:.13,x:-17,y:69,jolt:[6,2],scale:.94,sound:'clothesline',words:['WHAP!'],line:'Quick clothesline'},
   'blocked-lift':{delay:.24,x:-103,y:119,jolt:[3,3],scale:.94,sound:'blockedLift',words:['NO LIFT!'],line:'The lift breaks down'}
 };
@@ -12281,6 +12286,36 @@ const OPPONENT_DOWN_BY_STANCE = Object.freeze({
   'el_dragon/El Dragon with a cigarette.png':'el-dragon',
   'leroy/Charlie’s Sly Wrestling Portrait.png':'charlie'
 });
+// Lower opaque edge at the shoulders, hips and boots for each trimmed sprite.
+const OPPONENT_DOWN_CONTACT = {
+  'aggressive-red-black':[.95,.89,.93],
+  'arrogant-red-white':[.73,.79,.93],
+  'bcw-brace':[.93,.86,.9],
+  'bcw-fishnet':[.9,.83,.93],
+  'bcw-pizza':[.91,.86,.91],
+  'bcw-red':[.92,.84,.88],
+  'bcw-scarred':[.91,.86,.89],
+  'bcw-shorts':[.96,.87,.91],
+  'bcw-thumbs':[.91,.91,.95],
+  'cal-ready':[.81,.85,.89],
+  'charlie':[.88,.76,.89],
+  'connor-ring':[.93,.81,.87],
+  'crimson-star':[.91,.81,.86],
+  'el-dragon':[.85,.91,.95],
+  'k-crouch':[.91,.89,.92],
+  'k-stand':[.79,.88,.95],
+  'menacing-purple':[.91,.87,.94],
+  'mismatched-punk':[.67,.81,.93],
+  'nate-ready':[.76,.82,.89],
+  'purple-mohawk':[.79,.87,.94],
+  'red-opponent':[.77,.84,.94],
+  'roaring-purple':[.91,.93,.96],
+  'robby':[.85,.89,.94],
+  'royal-purple':[.9,.79,.85],
+  'shane-ring':[.84,.86,.94],
+  'tex-ready':[.9,.86,.91],
+  'trainee':[.83,.91,.96]
+};
 const opponentDownCache = new Map();
 let liveOpponentDown = null;
 function preloadOpponentDown(stance) {
@@ -12298,21 +12333,37 @@ function preloadOpponentDown(stance) {
   }
   return opponentDownCache.get(key);
 }
-function layoutOpponentDown(art, entry, mode) {
-  const wide = art.dataset.shot === 'wide', drill = art.dataset.drill === 'true';
+// Same forward part of the canvas as Bushido's landing stance, not the
+// distant standing opponent's feet. Both cameras see the same ring plane.
+function opponentMatMark(art, width, mode) {
+  const drill = art.dataset.drill === 'true';
   const slot = drill ? 365 : art.dataset.legal ? 340 :
     art.dataset.position === 'corner' ? 293 : art.dataset.position === 'ropes' ? 304 : 323;
-  const width = Math.min(drill ? 142 : 111, 54 * entry.aspect);
-  const height = width / entry.aspect;
-  // Leave room for the impact jolt at the camera edge, including a tall window.
   const view = art.viewBox.baseVal;
-  const right = view.x + view.width - width/2 - 15;
-  const center = Math.min(slot - (mode === 'pin' && !drill ? 14 : 10),right);
-  const bottom = drill ? 181 : wide ? 133 : 131;
-  const image = $('opponentDownArt'), shadow = $('opponentDownShadow');
+  const right = view.x + view.width - width/2 - 16;
+  return { x:Math.min(slot - (mode === 'pin' && !drill ? 14 : 10),right), y:drill ? 186 : 141 };
+}
+function layoutOpponentDown(art, entry, mode) {
+  const width = Math.min(art.dataset.drill === 'true' ? 142 : 111, 54 * entry.aspect);
+  const height = width / entry.aspect;
+  const {x:center,y:mat} = opponentMatMark(art,width,mode);
+  const image = $('opponentDownArt');
   if (image.getAttribute('href') !== entry.url) image.setAttribute('href',entry.url);
-  for (const [attr,value] of Object.entries({x:center-width/2, y:bottom-height, width, height})) image.setAttribute(attr,value);
-  for (const [attr,value] of Object.entries({cx:center-3,cy:bottom-5,rx:width*.43,ry:4.1})) shadow.setAttribute(attr,value);
+  for (const [attr,value] of Object.entries({x:center-width/2,y:mat+3-height,width,height})) image.setAttribute(attr,value);
+  image.style.transformOrigin = center+'px '+mat+'px';
+  const shadow = $('opponentDownShadow');
+  shadow.style.transformOrigin = center+'px '+mat+'px';
+  const [shoulder,hip,boot] = OPPONENT_DOWN_CONTACT[entry.key] || [.83,.87,.92];
+  const edge = fraction => mat+3-height*(1-fraction);
+  const ellipses = [
+    [center-2,edge(hip)+1,width*.45,3.6],
+    [center-width*.27,edge(shoulder)+1,width*.16,3.2],
+    [center+width*.02,edge(hip)+1,width*.19,3.2],
+    [center+width*.35,edge(boot)+1,width*.10,2.3]
+  ];
+  for (const [n,ellipse] of [...shadow.children].entries()) {
+    ['cx','cy','rx','ry'].forEach((attr,i)=>ellipse.setAttribute(attr,ellipses[n][i]));
+  }
 }
 function syncOpponentDown() {
   const art = $('boutArt'), state = liveOpponentDown;
@@ -12322,11 +12373,14 @@ function syncOpponentDown() {
       now < state.starts || now >= state.ends) {
     delete art.dataset.opponentDown;
     delete art.dataset.opponentDownKey;
+    delete art.dataset.downLanding;
     return;
   }
   layoutOpponentDown(art,state.entry,state.mode);
   art.dataset.opponentDown = state.mode;
   art.dataset.opponentDownKey = state.entry.key;
+  if (state.bounce) art.dataset.downLanding = 'slam';
+  else delete art.dataset.downLanding;
 }
 function renderOpponentDown(it, stance, pin, impact, animate) {
   const entry = preloadOpponentDown(stance), last = it.b.last;
@@ -12343,7 +12397,7 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
   const beat = MOVE_BEATS[impact];
   const delay = reduced || FAST || !beat ? 0 : Math.round(beat.delay*1000) + (impact === 'slam' ? 0 : 105);
   const now = performance.now();
-  const state = liveOpponentDown = {entry,item:it,last,mode:pin?'pin':'impact',starts:now+delay,ends:pin?Infinity:now+delay+1140};
+  const state = liveOpponentDown = {entry,item:it,last,mode:pin?'pin':'impact',bounce:animate && impact==='slam' && !reduced && !FAST,starts:now+delay,ends:pin?Infinity:now+delay+1140};
   const refresh = () => { if (liveOpponentDown === state) syncOpponentDown(); };
   if (delay) setTimeout(refresh,delay + 5);
   if (!pin) setTimeout(refresh,delay+1145);
@@ -12359,9 +12413,11 @@ function layoutMoveAccent(art) {
   // Keep contact art anchored in ring coordinates on both the depth and wide cameras.
   const fall = art.dataset.actionPose==='slam' && painted;
   art.toggleAttribute('data-slam-insert',fall);
-  const mat = art.dataset.shot==='wide' ? 125 : 123;
-  $('slamOpponent').setAttribute('transform','translate('+(center-8)+' '+mat+')');
-  $('boutActionFX').setAttribute('transform','translate('+(center+(fall ? 12 : beat.x))+' '+(fall ? mat - 2 : beat.y)+')');
+  if (art.dataset.actionFx === 'slam') {
+    const mark = opponentMatMark(art,art.dataset.drill === 'true' ? 142 : 111,art.dataset.pinVictory ? 'pin' : 'impact');
+    $('slamOpponent').setAttribute('transform','translate('+mark.x+' '+mark.y+')');
+    $('boutActionFX').setAttribute('transform','translate('+mark.x+' '+mark.y+')');
+  } else $('boutActionFX').setAttribute('transform','translate('+(center+beat.x)+' '+beat.y+')');
   const fighters=['paintedOpponent','paintedContact','boutBushido'];
   for(const id of fighters)$(id).style.setProperty('--move-opp-x',center+'px');
   if(art.dataset.actionPose==='dropkick'){
@@ -12644,7 +12700,7 @@ function runPinVictory(it, pose, impact) {
     }, beatMs);
   };
   // A winning extra slam must land before the referee begins the count.
-  if (impact === 'slam' && !reduced) pinVictoryTimer = setTimeout(() => tick(1), MOVE_BEATS.slam.delay*1000+90);
+  if (impact === 'slam' && !reduced) pinVictoryTimer = setTimeout(() => tick(1), MOVE_BEATS.slam.delay*1000+245);
   else tick(1);
 }
 
