@@ -6308,7 +6308,8 @@ function offerLabel(v) {
 }
 function offerFare(o) {
   const {fuel, parking = 0, showCosts = 0} = VENUES[o.v];
-  return fuel + parking + showCosts;
+  const featured = o.earnedFeature ? 20 : 0;
+  return fuel + parking + showCosts + featured;
 }
 function framehouseExpenses(ctx) {
   return R({ speaker:'Show costs', head:'Fifty dollars before the bell',
@@ -6588,7 +6589,7 @@ function genOffers(stage, introductions = []){
     const feature = offers.find(featureEligible);
     if (feature) Object.assign(feature,{earnedFeature:true,
       name:feature.name+' · Featured singles',
-      flav:'You’ve got people asking for you, and the booker trusts you with a longer match. Keep the agreed ending with 5 Crowd and 3 Trust for +2 Rep and +2 Crowd Appeal.'});
+      flav:'You’ve got people asking for you, and the booker trusts you with a longer match. Keep the agreed ending with 5 Crowd and 3 Trust for +2 Rep and +2 Crowd Appeal. Looking the part costs $20 extra before the bell.'});
   }
   return { offers:offers.sort((a,b) => a.w - b.w), notices };
 }
@@ -8208,6 +8209,7 @@ function lockerPolitics(o, w, format, finish) {
   const n = (s.monthN * 2 + w) % 5;
   if (n === 1 && finish === 'win') return 'finish';
   if (n === 2 && curStage() >= 3) return 'title';
+  if (n === 3 && s.rp >= FEATURE_THRESHOLDS.rep) return 'favour';
   return null;
 }
 function settlePolitics(bout, approach) {
@@ -8216,7 +8218,7 @@ function settlePolitics(bout, approach) {
   const burn = () => { if (Object.hasOwn(OPP_CALLERS, opp)) s.peers[opp] = 'burned'; };
   if (approach === 'do-finish') {
     b.trust = 3; b.finish = 'loss'; rel(1); markWay('hand');
-    return { head:'His finish', txt:opp + ' looks pleased with himself. The promoter nods like this was always the plan. You don’t have the pull to move it, and you don’t try.', e:{ rp:1 } };
+    return { head:'His finish', txt:opp + ' looks pleased with himself. The promoter nods like this was always the plan. You don’t have the pull to move it, and you don’t try.' + (b.politics === 'favour' ? ' He’ll remember you gave it to him. Next month someone else will ask.' : ''), e:{ rp:1 } };
   }
   if (approach === 'old-finish') {
     if (!hasPull()) {
@@ -10731,6 +10733,7 @@ function boutLabel(b){
   if (b.politics === 'title') return 'Title match · He already said he isn’t dropping it';
   if (b.politics === 'drop') return 'Your title · They want it tonight';
   if (b.politics === 'finish') return 'Finish changed · He spoke to the promoter';
+  if (b.politics === 'favour') return 'He wants the pin · You’re the one who can give it';
   if (b.tag) return b.finish === 'win' ? 'Tag match · Your team goes over' : 'Tag match · Their team goes over';
   const finish = b.finish === 'draw' ? 'Draw booked' : b.finish === 'win' ? 'Your pin is booked' : 'Their pin is booked';
   const format = BOUT_FORMATS[b.format];
@@ -10838,6 +10841,8 @@ function renderShowCall(it){
     ? 'It’s a rumble. They put your name down so the ring didn’t look empty. In the locker room everyone is calling their own spot. Yours was meant to be a shine. Nobody is listening.'
     : politics === 'finish'
     ? opp + ' already spoke to the promoter. The finish you agreed is gone. He gets the pin.' + (hasPull() ? ' You have enough pull to hold this one finish. You still won’t be there when they make the next one.' : ' You can argue. You don’t have any pull here, and you have to be home.')
+    : politics === 'favour'
+    ? opp + ' finds you before you tape up. “You’re the one they listen to. Give me the pin tonight. I’ll remember it.”' + (hasPull() ? ' You can hold the booked finish. He’ll still ask again.' : ' You don’t have the pull to move it. He still expects you to try.')
     : politics === 'title'
     ? 'They billed it as a title match on the way in. ' + opp + ' has the belt in his bag and he already told the promoter he isn’t dropping it.' + (hasPull() ? ' You could make him put it on the line.' : ' You don’t have the pull to make that a real title match.')
     : politics === 'drop'
@@ -10877,6 +10882,10 @@ function renderShowCall(it){
     ['do-finish', 'Do his finish. You don’t have the pull to move it.'],
     ['old-finish', hasPull() ? 'Hold the finish that was booked' : 'Tell them what was booked. They don’t have to listen.'],
     ['see-promoter', hasPull() ? 'You have the pull. Use it.' : 'Go to the promoter. You don’t have any pull yet.']
+  ] : politics === 'favour' ? [
+    ['do-finish', 'Give him the pin. He’ll remember it.'],
+    ['old-finish', hasPull() ? 'Hold the booked finish. He’ll ask again.' : 'Tell him the finish is booked. He still expects you to try.'],
+    ['see-promoter', hasPull() ? 'Talk to the booker for him. Use the pull once.' : 'Go to the booker. You don’t have the pull to move it.']
   ] : politics === 'title' ? [
     ['put-champ', 'Put him over. Don’t make it a thing.'],
     ['want-belt', hasPull() ? 'You have the pull. Put the belt on the line.' : 'Tell him a title match changes hands. You can’t make him.'],
@@ -10901,7 +10910,7 @@ function renderShowCall(it){
   dl.className = 'dialogue';
   box.replaceChildren();
   const rematch = REMATCH_PLANS[bout.rematchPlan];
-  const card = matchCard(opp, b.politics === 'title' ? 'Title match' : b.politics === 'drop' ? 'Title on the line' : b.politics === 'finish' ? 'The finish moved' : rematch?.title || (b.format === 'timed' ? 'Time-limit match' : BOUT_FORMATS[b.format]?.label || 'Singles match'),
+  const card = matchCard(opp, b.politics === 'title' ? 'Title match' : b.politics === 'drop' ? 'Title on the line' : b.politics === 'finish' ? 'The finish moved' : b.politics === 'favour' ? 'He wants the pin' : rematch?.title || (b.format === 'timed' ? 'Time-limit match' : BOUT_FORMATS[b.format]?.label || 'Singles match'),
     canDrive ? (b.politics || rumble ? boutLabel(b) : rematch?.line || (house ? briefLabel(b) : boutLabel(b))) : '$' + it.fare + ' upfront · ' + fareDescription(bout.venue),
     bout.rematchPlan, !!b.tag, opponentFace(b, opp), b.mask ? maskLabel() : billedName(),
     !s.circuit && !rumble && !bout.vague ? {preview:true, masked:!!b.mask} : null);
@@ -12929,7 +12938,8 @@ function finishBout(it, result) {
   if (!b.drill && b.storySpot!=='recoveryHeel' && !b.lastLocal && !b.carny) recordStoryVenue(it.venue,draw?'Time-limit draw':result.method==='countout'?'Count-out loss':result.method==='dq'?'Disqualification loss':won?'Won the match':'Lost the match');
   const featureDelivered = b.earnedFeature && !result.changedFinish && !result.fumbled && !result.method &&
     b.heat >= FEATURE_THRESHOLDS.heat && b.trust >= FEATURE_THRESHOLDS.trust;
-  const rep = (result.changedFinish && !result.method ? surprisePinRep(won) : result.rep) + (featureDelivered ? 2 : 0);
+  const drawCost = !b.drill && !b.mask && s.ca >= CROWD_BEHIND.roar.ca && b.heat < 4 && !result.changedFinish;
+  const rep = (result.changedFinish && !result.method ? surprisePinRep(won) : result.rep) + (featureDelivered ? 2 : 0) + (drawCost ? -1 : 0);
   const expo = b.storySpot === 'expo';
   const expoWonOver = expo && !result.changedFinish && !result.method && !result.fumbled && b.heat >= 4;
   const behind = crowdBehind(b, result);
@@ -12958,6 +12968,7 @@ function finishBout(it, result) {
     if (rep > 0) bought.push('+' + rep + ' Rep');
     if (appeal > 0) bought.push('+' + appeal + ' Crowd Appeal');
     if (bought.length) text += '\n\nThis match bought you ' + bought.join(' and ') + '. Rep gets you the cue. Crowd Appeal gets the chant.';
+  if (drawCost) text += '\n\nThey came to see you. A quiet night now costs Rep. The booker expected the room.';
   }
   if (b.comebackStandout && !result.fumbled && !result.changedFinish && !result.draw && !b.drill && !b.mask)
     text += '\n\nTwo people near the curtain are still talking about that slam. They remember it even after the pin.';
@@ -14337,6 +14348,7 @@ function validState(x){
       || (i.t === 'call' && !!x.mo && i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && i.bout
         && validBout(i.bout) && Object.hasOwn(SHOW_CARDS, i.bout.venue) && (i.bout.b.format === 'tag' || Object.hasOwn(OPP_CALLERS, i.bout.opp))
         && (i.fare === offerFare({ v:i.bout.venue, reply:i.bout.reply })
+          || (i.fare === offerFare({ v:i.bout.venue, reply:i.bout.reply }) + 20 && x.mo.offers.some(o => o.id === x.mo.cal[i.w].show && o.earnedFeature))
           || (i.fare === 0 && x.mo.offers.some(o => o.id === x.mo.cal[i.w].show && o.loan))
           || (i.bout.venue === 'widebay' && [28, 72].includes(i.fare))
           || (i.bout.venue === 'tntInter' && i.fare === 65)

@@ -727,6 +727,8 @@ function matchMoveRequirements(b, key) {
   if (key === 'skill-chain') {
     skill(RING_SKILL.chain); wind(2); trust(2);
     if (nearRopes(b)) missing.push('move away from ropes');
+    if (b.ring === 'soft' && !b.checked) missing.push('check the soft mat');
+    if (b.trust < 2) missing.push('he has to listen');
   }
   if (key === 'slam' && canReadComeback(b)) wind(1);
   if (key === 'catch-showboat') wind(1);
@@ -767,7 +769,7 @@ const LOCKED_MOVE_PREVIEWS = Object.freeze({
   'rep-opening':'Get your agreed comeback back · Costs 1 Stamina',
   'body-rebound':'Big Crowd reaction without a lift · Costs 2 Stamina',
   'skill-redirect':'Build Trust without taking a fall · Costs 1 Stamina',
-  'skill-chain':'Big Crowd reaction without a lift · Costs 2 Stamina'
+  'skill-chain':'Big Crowd reaction without a lift · Costs 2 Stamina · He has to listen. A soft mat you didn’t check still spoils it'
 });
 function boutOptions(b, {includeLocked = false} = {}) {
   if (b.phase===3 && b.controlLostAt!=null) return includeLocked ? [['safe-singles','Work the short finish',[]]] : [['safe-singles','Work the short finish']];
