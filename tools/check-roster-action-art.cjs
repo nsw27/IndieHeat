@@ -51,7 +51,7 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),{exists
   for(const [key,opp] of Object.entries(names)){
    assert.equal(await seed(opp),key,opp+' entry uses its actual stance');
    await assets(key);
-   assert.match(await action('sell').innerText(),/Sell his /);
+   assert.match(await action('sell').innerText(),key==='bull'?/cutoff kick/:/Sell his /);
    await action('sell').click();
    const strike=await page.evaluate(()=>{const b=s.q[s.qi].b,a=$('boutArt');return [b.last.npcAction,a.dataset.npcKit,a.dataset.npcPose,b.finish,$('npcActionArt').getAttribute('href')===NPC_POSE_CACHE[b.opponentStyle].strike.url]});
    assert.deepEqual(strike,['strike',key,'strike','loss',true]);
@@ -63,7 +63,8 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),{exists
    assert.match(await slam.innerText(),/Give him the/);
    await slam.click();
    const spot=await page.evaluate(()=>{const b=s.q[s.qi].b;return [b.last.npcAction,b.last.motion,b.wind,b.heat,b.trust,b.wear,b.finish,b.position]});
-   assert.deepEqual(spot,['slam','bump',5,5,3,2,'loss','centre'],opp+' trade kept the booked loss');
+   const trade={nate:[6,3,4,1],duke:[4,6,3,3]}[key] || [5,5,3,2];
+   assert.deepEqual(spot,['slam','bump',...trade,'loss','centre'],opp+' trade kept the booked loss');
    assert.equal(await page.locator('#npcActionArt').evaluate(el=>el.getAttribute('href')===NPC_POSE_CACHE[s.q[s.qi].b.opponentStyle].slam.url),true);
    await page.waitForFunction(()=>$('boutArt').dataset.npcLanding==='slam');
    assert.equal(await page.locator('#npcLiftPlayer').isVisible(),false,'lift tint cleared before grounded sprite');

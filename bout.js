@@ -745,6 +745,10 @@ function regionalMoveLoad(b,move,{windBefore,wearBefore,motion,delivery}) {
   if (b.wind<0) return null; // Overreach resolves its own roll and location.
   const poorLanding=motion==='bump' && b.wear>wearBefore;
   const failedLift=move==='slam' && delivery?.kind==='lift' && delivery.quality==='late';
+  if (poorLanding && move==='npc-receive-slam') {
+    const plan=incomingSlamPlan(b);
+    return {site:plan.site,load:plan.load};
+  }
   if (poorLanding || failedLift) return {site,load:2};
   return b.wind<windBefore && (b.wind===0 || (b.regional?.[site]||0)>=2) ? {site,load:1} : null;
 }
@@ -757,10 +761,10 @@ const NPC_RING_STYLES = Object.freeze({
   shane:{file:'shane-ring.png',strike:'spinning back elbow',word:'CLACK!',slam:'turning slam'},
   cal:{file:'cal-ready.png',strike:'shoulder block',word:'THUD!',slam:'scoop slam'},
   venom:{file:'mismatched-punk.png',strike:'knee lift',word:'POP!',slam:'quick scoop slam',contactY:85},
-  nate:{file:'nate-ready.png',strike:'uppercut',word:'KRAK!',slam:'hip toss',contactY:59},
+  nate:{file:'nate-ready.png',strike:'uppercut',word:'KRAK!',slam:'hip toss',contactY:59,cover:'hook'},
   connor:{file:'connor-ring.png',strike:'discus clothesline',word:'WHAM!',slam:'sidewalk slam',contactY:51},
-  bull:{file:'arrogant-red-white.png',strike:'short kick',word:'THWACK!',slam:'snap slam',contactY:78},
-  duke:{file:'bcw-scarred.png',strike:'heavy forearm',word:'THUD!',slam:'heavy body slam',contactY:49},
+  bull:{file:'arrogant-red-white.png',strike:'short kick',word:'THWACK!',slam:'snap slam',contactY:78,cover:'quick'},
+  duke:{file:'bcw-scarred.png',strike:'heavy forearm',word:'THUD!',slam:'heavy body slam',contactY:49,cover:'heavy'},
   accountant:{file:'royal-purple.png',strike:'palm strike',word:'SMACK!',slam:'turning hip throw',contactY:62},
   clean:{file:'k-crouch.png',strike:'low chop',word:'CHOP!',slam:'scoop slam',contactY:93}
 });
@@ -775,6 +779,16 @@ function npcStrikeSpot(b) {
 function npcHeatSpot(b) {
   return npcStrikeSpot(b) && b.sixBeat && b.format==='feature' && !b.politics && b.production!=='curfew';
 }
+// These are ring trades, not new timing trials. The booker still owns the
+// finish, and the same resolver provides both the preview and the outcome.
+const INCOMING_SLAMS=Object.freeze({
+  duke:{needWind:3,needTrust:2,bodyExtra:4,wind:2,crowd:4,wear:3,trust:0,site:'back',load:3},
+  nate:{needWind:1,needTrust:1,bodyExtra:-8,wind:0,crowd:1,wear:1,trust:1,site:'tailbone',load:1},
+  usual:{needWind:2,needTrust:2,bodyExtra:0,wind:1,crowd:3,wear:2,trust:0,site:'back',load:2}
+});
+function incomingSlamPlan(b) { return INCOMING_SLAMS[b.opponentStyle] || INCOMING_SLAMS.usual; }
+function isBraydenCutoff(b,move) { return b.opponentStyle==='bull' && npcStrikeSpot(b) && ['sell','turn-sell'].includes(move); }
+
 function matchMoveRequirements(b, key) {
   const a = b.careerAccess;
   const missing = [];
@@ -807,15 +821,16 @@ function matchMoveRequirements(b, key) {
   if (key === 'slam' && canReadComeback(b)) wind(1);
   if (key === 'catch-showboat') wind(1);
   if (key==='npc-receive-slam') {
-    wind(2);trust(2);
+    const plan=incomingSlamPlan(b), condition=MATCH_STAT_THRESHOLDS.lift+plan.bodyExtra;
+    wind(plan.needWind);trust(plan.needTrust);
     if (a?.restricted) missing.push('recover from injury');
-    else if (Number.isInteger(a?.condition) && a.condition<MATCH_STAT_THRESHOLDS.lift)
-      missing.push('Body '+a.condition+'/'+MATCH_STAT_THRESHOLDS.lift);
+    else if (Number.isInteger(a?.condition) && a.condition<condition)
+      missing.push('Body '+a.condition+'/'+condition);
     for(const site of ['back','neck','tailbone']) {
       const load=Math.min(12,(b.regional?.[site]||0)+(b.strain?.[site]||0));
       if(load>=5) missing.push(REGION_LABEL[site]+' strain '+load+'/12 · let it settle below 5');
     }
-    if (nearRopes(b)) missing.push('move away from ropes');
+    if (b.position==='floor' || (nearRopes(b) && b.opponentStyle!=='nate')) missing.push('move to centre ring');
     if (b.ring==='soft' && !b.checked) missing.push('check the soft mat');
   }
   if (key==='heel-heat-slam') {
@@ -945,9 +960,11 @@ function matchChoiceHint(b, key) {
     case 'take-spot': return 'Get the Crowd back · Costs Trust';
     case 'turn-centre': return 'Gain Stamina and Trust · Clear the ropes';
     case 'turn-counter': return 'Chase a Crowd reaction · Needs 2 Stamina and Trust';
-    case 'turn-sell': return 'Gain Crowd and Trust in centre · Adds wear';
-    case 'sell': return 'Give him the lead. You take the bump. The comeback is yours to call';
-    case 'npc-receive-slam': return 'Give him a big moment before your comeback. The booked finish stays the same.';
+    case 'turn-sell': return isBraydenCutoff(b,key) ? 'His kick cuts you off and leaves you in the corner.' : 'Gain Crowd and Trust in centre · Adds wear';
+    case 'sell': return isBraydenCutoff(b,key) ? 'His kick cuts you off and leaves you in the corner.' : 'Give him the lead. You take the bump. The comeback is yours to call';
+    case 'npc-receive-slam': return b.opponentStyle==='nate' ? 'Let Nate lead you to centre. A light bump saves your breath.' :
+      b.opponentStyle==='duke' ? 'Give the Duke his big moment, but expect a hard landing.' :
+      'Give him a big moment before your comeback. The booked finish stays the same.';
     case 'ropes': return b.ring === 'tight' && !b.checked ?
       'Try to catch a breath · The ref may miss the break' : 'Recover more Stamina without taking a fall · Crowd can cool';
     case 'cutoff': return 'Fight for a quick reaction · Risk taking the bump instead';
@@ -1119,14 +1136,14 @@ function baseBoutOptions(b) {
   if (b.phase === 1 && b.format === 'sprint') return [
     ['turn-centre', 'Trade a hold and bring him to centre'],
     ['turn-counter', nearRopes(b) ? 'Catch him coming off the ropes' : 'Let him lead and hit a quick counter'],
-    ['turn-sell', npcStrikeSpot(b) ? 'Sell his '+NPC_RING_STYLES[b.opponentStyle].strike : 'Give him a short flurry and sell it']
+    ['turn-sell', isBraydenCutoff(b,'turn-sell') ? 'Take his cutoff kick into the corner' : npcStrikeSpot(b) ? 'Sell his '+NPC_RING_STYLES[b.opponentStyle].strike : 'Give him a short flurry and sell it']
   ];
   if (b.phase === 1) return [
-    ['sell', npcStrikeSpot(b) ? 'Sell his '+NPC_RING_STYLES[b.opponentStyle].strike :
+    ['sell', isBraydenCutoff(b,'sell') ? 'Take his cutoff kick into the corner' : npcStrikeSpot(b) ? 'Sell his '+NPC_RING_STYLES[b.opponentStyle].strike :
       b.caller === 'veteran' ? 'Step into his forearm and go down' : 'Take the hit and make it look convincing'],
     ['ropes', 'Make the ref call a rope break'],
     ['cutoff', 'Cut him off while he’s open'],
-    ...(npcHeatSpot(b) ? [['npc-receive-slam','Give him the '+NPC_RING_STYLES[b.opponentStyle].slam]] : [])
+    ...(npcHeatSpot(b) ? [['npc-receive-slam',b.opponentStyle==='nate' ? 'Give him the hip toss back to centre' : 'Give him the '+NPC_RING_STYLES[b.opponentStyle].slam]] : [])
   ];
   if (canReadComeback(b)) return [
     b.wind > 0 ? ['flash', 'Fight back with a quick escape'] : ['steady-comeback', 'Keep your feet and work a simple turnaround'],
@@ -1586,6 +1603,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       motion = 'strike';
       text = 'You pull him into the next exchange. The crowd comes back with you. Cal goes along with the call, but he won’t look at you after the bump.';
     }
+  } else if (isBraydenCutoff(b,move)) {
+    b.wind--;b.heat++;b.wear++;b.position='corner';motion='bump';npcAction='strike';
+    text='Brayden cuts you off with the kick before you can get going. It gets a quick pop, but you’re down in the corner and he’s still in charge.';
   } else if (b.phase === 1 && b.format === 'sprint') {
     if (move === 'turn-centre') {
       b.position = 'centre';
@@ -1612,8 +1632,12 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     }
   } else if (b.phase === 1) {
     if (move === 'npc-receive-slam') {
-      b.wind--;b.heat+=3;b.wear+=2;b.position='centre';motion='bump';npcAction='slam';
-      text='You give him the '+NPC_RING_STYLES[b.opponentStyle].slam+' you called. The canvas thuds, and the front row finally looks up. You stay down for a breath. The finish stays as booked.';
+      const plan=incomingSlamPlan(b);
+      b.wind-=plan.wind;b.heat+=plan.crowd;b.wear+=plan.wear;b.trust+=plan.trust;
+      b.position='centre';motion='bump';npcAction='slam';
+      text=b.opponentStyle==='nate' ? 'Nate takes you to the middle before the hip toss. You land lightly and he leaves you room to make the next call.' :
+        b.opponentStyle==='duke' ? 'The Duke puts his full weight behind the slam. The room comes up with the canvas. You stay flat a moment and catch your breath.' :
+        'You give him the '+NPC_RING_STYLES[b.opponentStyle].slam+' you called. The canvas thuds, and the front row finally looks up. You stay down for a breath. The finish stays as booked.';
     } else if (move === 'ropes' && b.ring === 'tight' && !b.checked) {
       b.wind--; b.wear++; motion = 'bump';
       text = 'You reach for the rope. He’s between you and the ref, who never sees your hand. You have to take the bump anyway.';
@@ -1936,7 +1960,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       (move==='frame' && motion==='strike' || move==='frame-open' && motion==='strike' || move==='trained' && b.format==='sprint')) {
     b.reelTake = move;
   }
-  if (npcOpening && ['sell','turn-sell'].includes(move) && motion==='bump') {
+  if (npcOpening && !npcAction && ['sell','turn-sell'].includes(move) && motion==='bump') {
     npcAction='strike';
     const tail=move==='turn-sell' ? 'He gives you a second to breathe before he calls the finish.' :
       b.ring==='tight' && b.caller==='bully' && !b.checked ? 'The ref steps in before he can follow up.' :

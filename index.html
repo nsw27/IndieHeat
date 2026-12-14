@@ -2141,6 +2141,7 @@
                     <image id="coverVictimArt" preserveAspectRatio="xMidYMax meet"/>
                     <ellipse id="coverPressShadow" fill="#29201f" opacity=".40"/>
                     <g id="coverPress"><image id="coverPressArt" preserveAspectRatio="xMidYMax meet"/></g>
+                    <image id="coverPairArt" preserveAspectRatio="xMidYMax meet"/>
                   </g>
                 </g>
                 <g id="boutActionFX" aria-hidden="true">
@@ -12313,6 +12314,16 @@ function matchMoveBeat(last, b) {
   if (motion==='bump' && ['slam','extra-finish'].includes(move)) return 'blocked-lift';
   return '';
 }
+function ringMoveBeat(impact,b) {
+  const base=MOVE_BEATS[impact];
+  if(impact==='npc-strike' && b.opponentStyle==='bull')
+    return {...base,delay:.14,duration:.50,jolt:[-8,2],line:'Brayden cuts you off'};
+  if(impact==='npc-slam' && b.opponentStyle==='duke')
+    return {...base,delay:.48,duration:1.19,jolt:[-6,15],scale:1.15,line:'The Duke shakes the ring'};
+  if(impact==='npc-slam' && b.opponentStyle==='nate')
+    return {...base,delay:.32,duration:.79,jolt:[-3,5],scale:.84,line:'Nate brings it back to centre'};
+  return base;
+}
 const matchPoseReady={};
 const COMBAT_POSE_GEARS={bushido:['ready','slam','clothesline','dropkick','sidekick'],merc:['ready','slam','clothesline','dropkick','bigboot']};
 function combatPoseKey(gear,move){ return gear+'-'+move; }
@@ -12769,7 +12780,10 @@ const PIN_POSES = Object.freeze({
   'bushido-down':'assets/bushido/match/result-loss.webp',
   'merc-down':'assets/merc/result-loss.webp',
   'robby-down':'assets/wrestlers/downed/robby.webp',
-  'train-down':'assets/bushido/match/training-loss.webp'
+  'train-down':'assets/bushido/match/training-loss.webp',
+  'nate-bushido-hook':'assets/wrestlers/action/nate-bushido-hook.webp',
+  'nate-merc-hook':'assets/wrestlers/action/nate-merc-hook.webp',
+  'nate-robby-hook':'assets/wrestlers/action/nate-robby-hook.webp'
 });
 const ringCoverCache = Object.create(null);
 let ringCoverScene = null, pinVictoryTimer = null, pinVictoryPending = null;
@@ -12805,6 +12819,7 @@ function clearRingCover() {
   delete art.dataset.coverSide;
   delete art.dataset.coverState;
   delete art.dataset.coverGear;
+  delete art.dataset.coverStyle;
   $('ringCoverRelease').hidden=true;
 }
 function layoutRingCover() {
@@ -12813,6 +12828,9 @@ function layoutRingCover() {
   const {side,it,phase}=state, under=side==='under';
   const winner=under?coverOpponent(it):coverPlayer(it);
   const player=coverPlayer(it);
+  const profile=under ? NPC_RING_STYLES[winner]?.cover : '';
+  const hook=profile==='hook' && phase==='cover' ? ringCoverCache['nate-'+player+'-hook'] : null;
+  const style=profile==='hook' && !hook?.aspect ? '' : profile;
   const fallen=under ? ringCoverCache[it.b.drill?'train-down':player+'-down'] : preloadOpponentDown(pinnedOpponentStance(it));
   const escaped = phase==='escape' && (under ? ringCoverCache[player+'-escape'] :
     coverOpponent(it)==='robby' ? ringCoverCache['robby-escape'] : null);
@@ -12842,6 +12860,13 @@ function layoutRingCover() {
   if(under && winner==='robby') presser.setAttribute('transform','translate('+(coverRight*2-cw)+' 0) scale(-1 1)');
   else presser.removeAttribute('transform');
   shade('coverPressShadow',coverRight-cw*.57,mat-2,cw*.32,3.4);
+  if(style==='hook'){
+    const width=Math.min(148,hook.aspect*72),height=width/hook.aspect;
+    setImage('coverPairArt',hook,{x:opponentCut+2,y:mat+1-height,width,height});
+    shade('coverVictimShadow',opponentCut+width*.49,mat-2,width*.45,4.5);
+  }
+  if(style) art.dataset.coverStyle=style;
+  else delete art.dataset.coverStyle;
   const refX=(under?247:207)-rw*.37;
   const refMat=mat-27;
   setImage('coverRefArt',ref,{x:refX,y:refMat-rh,width:rw,height:rh});
@@ -12954,7 +12979,12 @@ function runPinFinish(it,pose,impact,won) {
   pinVictoryPending = it;
   outcome.hidden = true;
   exchange.textContent = 'Referee counting';
-  dialogue.textContent = 'The referee drops to the mat and counts.';
+  const cover=won ? '' : NPC_RING_STYLES[coverOpponent(it)]?.cover;
+  const hook=cover==='hook' && ringCoverCache['nate-'+coverPlayer(it)+'-hook']?.aspect;
+  dialogue.textContent = cover==='quick' ? 'He slides straight across for the cover. The ref drops to count.' :
+    cover==='heavy' ? 'The Duke drops across your shoulders. The ref slides in low.' :
+    hook ? 'Nate hooks a leg and holds both shoulders down. The ref drops to count.' :
+    'The referee drops to the mat and counts.';
   $('boutPayoff').hidden = true;
   if (button) button.disabled = true;
   const tick = number => {
@@ -12969,7 +12999,7 @@ function runPinFinish(it,pose,impact,won) {
   const setCover=()=>{
     if(pinVictoryPending!==it || !active())return;
     beginRingCover(it,won?'over':'under','finish');
-    pinVictoryTimer=delayChallenge(count,()=>tick(1),reduced?0:165);
+    pinVictoryTimer=delayChallenge(count,()=>tick(1),reduced?0:cover==='heavy'?245:165);
   };
   pinVictoryTimer=delayChallenge(count,setCover,impact==='slam' && !reduced ? MOVE_BEATS.slam.delay*1000+245 : 0);
 }
@@ -13313,7 +13343,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   delete art.dataset.npcKit;
   if (!b.drill && (b.mask || b.bushidoGear !== false)) preloadMatchPoses();
   const impact=animate && last ? ringImpact(b,last,turn) : '';
-  const moveBeat=MOVE_BEATS[impact];
+  const moveBeat=ringMoveBeat(impact,b);
   const incoming=impact.startsWith('npc-') ? impact.slice(4) : '';
   if(incoming && npcPoses?.[incoming]?.aspect){
     art.dataset.npcPose=incoming;
@@ -13390,6 +13420,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     ringFrame.style.setProperty('--sfx-scale', ((moveBeat?.scale || punch) * room).toFixed(2));
     if(moveBeat)ringFrame.style.setProperty('--move-contact',moveBeat.delay+'s');
     else ringFrame.style.removeProperty('--move-contact');
+    if(moveBeat?.duration)ringFrame.style.setProperty('--incoming-duration',moveBeat.duration+'s');
+    else ringFrame.style.removeProperty('--incoming-duration');
     if (impact) {
       ringFrame.dataset.impact = impact;
       const lamp = $('practical');
@@ -13497,7 +13529,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     dog:'Dog in the ring', spectator:'Spectator down', gate:'Spectator on the apron'
   }[art.dataset.interruption];
   ringCue.textContent = result ? '' : last ? (incoming==='strike' && NPC_RING_STYLES[b.opponentStyle] ?
-    'His '+NPC_RING_STYLES[b.opponentStyle].strike+' lands' : MOVE_BEATS[matchMoveBeat(last,b)]?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
+    (b.opponentStyle==='bull' ? moveBeat.line : 'His '+NPC_RING_STYLES[b.opponentStyle].strike+' lands') : ringMoveBeat(matchMoveBeat(last,b),b)?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
   if (last && !result && b.controlLostAt===b.phase) ringCue.textContent=headline;
   ringCue.hidden = !ringCue.textContent;
   ringCue.toggleAttribute('data-result', !!last);
@@ -13752,7 +13784,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       $('ringFrame').dataset.call = button.dataset.tactic;
       save();
       const { motion, move, result } = b.last;
-      const moveBeat = MOVE_BEATS[matchMoveBeat(b.last,b)];
+      const moveBeat = ringMoveBeat(matchMoveBeat(b.last,b),b);
       const actionCue = moveBeat?.sound || { lock:'lock', strike:'strike', slam:'slam', tag:'tag', reset:'lock' }[motion];
       const ending = matchEnding(b,result);
       const pin = ending === 'pin';

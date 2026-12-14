@@ -19,4 +19,12 @@ Twelve standing identities now have an illustrated cover, strike and slam releas
 
 In supported singles matches, selling the strike is the existing call, not a second reward or another decision. In a featured match, taking the slam gives a bigger immediate reaction at the cost of breath and wear. The player can decline and keep the original heat choices. Its requirements and actual effects appear before the call; the referee, injured players, the soft mat, the ropes and scripted shows can rule it out. The booked winner does not change. The Duke can appear on country cards after his story scene; Connor can appear on Ternhaven cards after the split if you stay on the route where he won the belt. Neither changes an authored match or title outcome. Reduced motion shows a clear grounded outcome without the lift trail or shake.
 
+## Playable signature differences
+
+- **Brayden** takes the exchange fast with a cutoff kick. It costs one Stamina and one Body wear, gets a quick Crowd reaction and sends you into the corner. His cover slides across rather than dropping straight down.
+- **The Duke** makes the heavier slam worth more Crowd, but it needs more breath and brings a bigger hit to your back. Its ring shake and heavy press are stronger; its impact sound arrives at canvas contact.
+- **Nate** can bring you from the ropes to centre for the hip toss. It costs no Stamina and earns some Trust, but buys less Crowd. His leg hook uses the legal opponent’s actual gear; the timed referee count and shoulder-up still own the result.
+
+The pictured covers do not alter the official count or add another timing test. The choice cards use the actual resolver for stat previews.
+
 To extend the set, add the stance file and move labels to `NPC_RING_STYLES` in `bout.js`, then add that identity’s transparent `cover`, `strike` and `slam` WebPs under `assets/wrestlers/action`. Strike and slam silhouettes attack to screen left. For contact above or below the default chest height, give the kit a `contactY` in ring coordinates and check it against the cutout in-game. Keep boots complete, pose contact low for the pin/throw, preserve the existing gear and face, and leave the canvas and the other wrestler out of the image. The game composes those layers. Update `tools/check-roster-action-art.cjs` with the new playable identity.
