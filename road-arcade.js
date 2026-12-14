@@ -1,18 +1,42 @@
 /* A short pseudo-3D arcade road. Drawing and hit detection use the same
    distance, so a car never hits until it reaches the player's bumper. */
 const RoadArcade = (() => {
-  const LENGTH=18, FUEL_START=68, BURN=3.2, CRASH=17, FILL=13, CAN_VALUE=5;
-  const rows=[
-    [3.4, [[-1,'car'],[0,'fuel']]], [5.5, [[0,'ute'],[1,'fuel']]],
-    [7.8, [[0,'car'],[1,'ute'],[-1,'fuel']]], [10.1, [[-1,'ute'],[1,'car']]],
-    [12.35, [[-1,'car'],[0,'ute'],[1,'fuel']]], [14.55, [[1,'ute'],[0,'fuel']]],
-    [16.35, [[0,'car'],[1,'car']]]
-  ];
-  const MAX_SAVING=rows.reduce((n,[,cells])=>n+cells.filter(([,kind])=>kind==='fuel').length,0)*CAN_VALUE;
+  const LENGTH=18, FUEL_START=68, BURN=3.6, CRASH=17, FILL=13, CAN_VALUE=5;
+  // Each trip draws its own road from the booking, so it can't be learned by heart.
+  // Ten rows: the gaps shrink toward the end, five rows carry a fuel can, and
+  // every row leaves at least one clear lane that is reachable in time.
+  const ROW_TIMES=[2.9,4.75,6.5,8.15,9.7,11.15,12.5,13.75,14.9,16.4];
+  const FUEL_ROWS=5;
+  function seeded(seed){
+    let a=(seed*2654435761+97)>>>0;
+    return ()=>{a=(a+0x6D2B79F5)>>>0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+  }
+  function layout(variant){
+    const rnd=seeded(variant), pick=list=>list[Math.floor(rnd()*list.length)];
+    const fuelAt=new Set();
+    // Never two fuel rows in the opening pair, and always one in the fast last stretch.
+    fuelAt.add(8+Math.floor(rnd()*2));
+    while(fuelAt.size<FUEL_ROWS)fuelAt.add(1+Math.floor(rnd()*9));
+    let clear=0;
+    return ROW_TIMES.map((at,i)=>{
+      const lanes=[-1,0,1];
+      // Late rows like to put the gap on the far side of where you just were.
+      const far=lanes.filter(l=>Math.abs(l-clear)===2);
+      const open=i>=6 && far.length && rnd()<.6 ? pick(far) : pick(lanes);
+      clear=open;
+      const others=lanes.filter(l=>l!==open), cells=[];
+      if(fuelAt.has(i)){
+        cells.push([open,'fuel']);
+        const blocked=rnd()<.5 ? others : [pick(others)];
+        blocked.forEach(l=>cells.push([l,rnd()<.5?'car':'ute']));
+      }else others.forEach(l=>cells.push([l,rnd()<.5?'car':'ute']));
+      return [at,cells];
+    });
+  }
+  const MAX_SAVING=FUEL_ROWS*CAN_VALUE;
   function create(variant=0) {
-    const flip=variant%2 ? -1 : 1;
     return {t:0,lane:0,from:0,shift:0,fuel:FUEL_START,cans:0,contacts:0,arrival:null,events:[],
-      traffic:rows.flatMap(([at,cells])=>cells.map(([lane,kind])=>({at,lane:lane*flip,kind,done:false})))};
+      traffic:layout(variant).flatMap(([at,cells])=>cells.map(([lane,kind])=>({at,lane,kind,done:false})))};
   }
   function position(s) {
     const p=Math.min(1,(s.t-s.shift)/.13);
