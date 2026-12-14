@@ -55,6 +55,13 @@ const {pathToFileURL}=require('node:url');
    assert.match(await station('water').locator('small').textContent(),/Bottles ready/);
    assert.match(await station('nuggets').locator('small').textContent(),/^2/);
    await box.getByRole('button',{name:'Clear tray'}).click();
+   await station('nuggets').click();
+   await active.click();
+   assert.match(await box.locator('.canteen-tray').textContent(),/Ticket 1 · 1 of 2 items on tray: 1 × Nuggets/);
+   await station('chips').click();
+   await box.locator('.canteen-serve').click();
+   assert.match(await box.locator('.canteen-progress').textContent(),/^1 \/ 5/);
+   await init();await go();await box.getByRole('button',{name:/Untimed/}).click();
    await serve(1);
    if(width===1024){
     await p.evaluate(()=>{showScreen('title');s=parseSave(localStorage.getItem(SAVE_KEY)).s;renderQ();});

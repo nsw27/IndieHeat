@@ -10,9 +10,39 @@ const {chromium}=require('playwright');
   await page.locator('#startBtn').click();
   await page.locator('#nameIn').fill('Alex');
   await page.locator('#beginBtn').click();
+  async function workCanteen(){
+   const kitchen=page.locator('.canteen-game');
+   const intro=kitchen.getByRole('button',{name:'Work the counter · Untimed'});
+   if(!(await intro.isVisible())) return false;
+   await intro.click();
+   const foods={Nuggets:'nuggets',Chips:'chips',Water:'water'};
+   for(let n=1;n<=5;n++){
+    const ticket=kitchen.locator('[data-order="'+n+'"]');
+    await ticket.waitFor({timeout:5000});
+    if(await ticket.getAttribute('aria-pressed')!=='true') await ticket.click();
+    const order=await ticket.locator('span').textContent();
+    for(const portion of order.split(' + ')){
+     const [count,food]=portion.split(' × '), key=foods[food];
+     assert.ok(key&&Number(count)>0,order);
+     const station=kitchen.locator('[data-food="'+key+'"]');
+     if(key!=='water'&&parseInt(await station.locator('small').textContent(),10)<Number(count)){
+      await kitchen.locator('[data-batch="'+key+'"]').click();
+      await page.waitForFunction(({key,count})=>parseInt(document.querySelector(
+       '.canteen-game [data-food="'+key+'"] small')?.textContent,10)>=count,{key,count:Number(count)},{timeout:5000});
+     }
+     for(let portion=0;portion<Number(count);portion++) await station.click();
+    }
+    await kitchen.locator('.canteen-serve').click();
+    assert.match(await kitchen.locator('.canteen-progress').textContent(),new RegExp('^'+n+' / 5 served'));
+   }
+   await kitchen.getByRole('button',{name:'Close the window'}).click();
+   assert.equal(await page.evaluate(()=>Boolean(s.f.canteenShiftDone)),true);
+   return true;
+  }
   const beats = new Set(), stages = new Set(), seen = new Map();
   let final;
   for(let i=0;i<1100;i++){
+   if(await workCanteen()){beats.add('canteen-shift');continue;}
    const state=await page.evaluate(()=>{
     finishTyping();
     const screen=document.querySelector('.screen.active')?.id;
@@ -27,7 +57,8 @@ const {chromium}=require('playwright');
     const ava=sel=>[...document.querySelectorAll(sel)].filter(el=>!el.disabled&&el.getClientRects().length);
     const snapshot={stage:s.stageSeen,screen,scene:s.scene,step:s.step,qi:s.qi,month:s.monthN,t:it?.t,phase:it?.b?.phase,txt:read($('dialogue'))?.slice(0,100),mode:s.mode,body:s.bod,cash:s.mon};
     let button;
-    const untimed=ava('#choices .untimed-choice,#choices .five-count-secondary').find(el=>/without timing|skip|untimed|no timing/i.test(read(el)));
+    const untimed=ava('#choices .untimed-choice,#choices .five-count-secondary,#choices .merch-close,#choices button')
+      .find(el=>/^(Continue without timing|Untimed(?:: leave early)?|Skip timing|Skip drive|Pack up without selling)$/i.test(read(el)));
     if(untimed) button=untimed;
     else if(s.mode==='board') button=$('lockBtn');
     else {
