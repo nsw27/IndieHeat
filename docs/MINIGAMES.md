@@ -29,3 +29,7 @@ Two further opportunities to use the same visual approach without adding a bar t
 ### Mat-cam two-count
 
 In a featured singles match, choosing to give or take a near fall switches to a comic insert at canvas height. Start it yourself, then read the referee rather than a generic timing bar. Under the cover, lift your shoulder on **TWO** for a possible +1 Crowd. On top, tighten the cover on **ONE** to save 1 Stamina, then watch the other wrestler kick out on two. Missing the cue or skipping the optional timing keeps the ordinary exchange. Neither outcome changes the booked finish. The cut-in owns the two mat slaps, so the main ring view does not replay the same count a second time. Pause freezes the cue and its reaction window.
+
+### Hot tag: read the corner
+
+When you call a hot tag during a tag match comeback, get a close-up of the hands and check who is legal, whether the ref is looking and how much Stamina and Teamwork you have. A straight reach works best when the ref already sees the corner. You can call the ref over without spending Stamina, but won’t build the Crowd. For a bigger reaction, use the fake reach and dive when you have enough Teamwork and Stamina. The buttons show exact stat changes and why any approach is unavailable. After choosing your approach, slap hands to make the tag; you can change your mind, or return to the match choices, without spending anything before the slap. No timer, and the planned winner is unchanged.

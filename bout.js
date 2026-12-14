@@ -1273,7 +1273,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
         ? 'You call for a simple cover instead of the sequence. The legal wrestler gets three without asking tired legs for another run.'
         : 'Robby passes the call. The other team takes a simple cover on the legal wrestler. The ref counts three for the team that was meant to win.';
       result={won,rep:1};
-    } else ({text, motion, result} = workTag(b, move));
+    } else ({text, motion, result} = workTag(b, move, delivery));
   }
   else if (partyBooking(b) && move.startsWith('party-')) {
     if (move === 'party-hat') {
@@ -1725,7 +1725,31 @@ function tagChoiceRead(b, move) {
     default: return '';
   }
 }
-function workTag(b, move) {
+// In the hot-tag cut-in, the legal wrestler's breath and what the ref can
+// see matter more than reflexes. Keep these numbers shared by preview and play.
+function hotTagApproaches(b) {
+  const t = b.tag;
+  if (!t) return [];
+  const own = t.legal === 'you', stamina = own ? b.wind : t.wind;
+  const cleanView = !!t.lane, directCost = cleanView ? 0 : 1, directCrowd = cleanView ? 2 : 1;
+  const lungeCost = cleanView ? 1 : 2;
+  const room = Math.max(0,6-b.heat);
+  const route = (key,label,copy,cost,crowd,locked='')=>({
+    key,label,copy,locked,cost,crowd:Math.min(room,crowd),teamwork:Math.min(1,Math.max(0,4-t.sync)),
+    who:own?'Your Stamina':'Robby’s Stamina'
+  });
+  return [
+    route('direct',cleanView ? 'Reach straight for the tag' : 'Work an exchange, then tag',
+      cleanView ? 'The ref has a clear view of your corner.' : 'Bring the ref around first.',
+      directCost,directCrowd,stamina < directCost ? 'Legal wrestler needs 1 Stamina' : ''),
+    ...(!cleanView ? [route('call','Call the ref over','Save your breath. No extra cheer.',0,0)] : []),
+    route('lunge','Fake the reach, then dive','Draw them in, then cut back.',
+      lungeCost,3,t.sync < 3 ? 'Needs 3 Teamwork' : stamina < lungeCost ? 'Legal wrestler needs '+lungeCost+' Stamina' :
+        room <= directCrowd ? 'A straight tag gets the same Crowd' : '')
+  ];
+}
+
+function workTag(b, move, delivery = null) {
   const t = b.tag, you = t.legal === 'you';
   const spend = amount => {
     if (you) {
@@ -1770,8 +1794,20 @@ function workTag(b, move) {
       spend(2); b.heat += 2; t.lane = true;
       text = 'You let the isolation breathe. By the time the corner opens up, the whole room wants the tag. The one in the ring has paid for it.';
       break;
-    case 'pair-hot':
-      if (!t.lane) {
+    case 'pair-hot': {
+      const approach = delivery?.kind === 'hot-tag' &&
+        hotTagApproaches(b).find(route => route.key === delivery.route && !route.locked);
+      if (approach) {
+        if (you) b.wind -= approach.cost;
+        else t.wind -= approach.cost;
+        b.heat += approach.crowd;
+        text = approach.key === 'call'
+          ? (you ? 'Robby calls the ref over from the apron.' : 'You call the ref over from the apron.') + ' The other team holds its ground, but when the ref turns, he sees both hands meet. The legal wrestler gets out without spending another breath.'
+          : approach.key === 'lunge'
+          ? 'The other wrestler bites at the first reach. The legal wrestler cuts back and dives for the corner. The ref points as your hands slap together. The front row comes up with the fresh wrestler.'
+          : t.lane ? 'Your hands meet where the ref is already looking. He points at the tag and the fresh wrestler comes straight through the ropes.'
+          : 'You make the other team follow one more exchange. The ref comes round with them and catches the hand slap this time.';
+      } else if (!t.lane) {
         spend(1);
         text = 'You take an extra exchange to draw the ref around. He sees the tag, but the long wait takes the edge off the cheer.';
         b.heat++;
@@ -1781,6 +1817,7 @@ function workTag(b, move) {
       }
       tag(); t.sync++; motion = 'tag';
       break;
+    }
     case 'pair-stop-shortcut':
       if (!t.lane) spend(1);
       tag(); t.sync++; b.heat++; motion = 'tag'; t.shortcut = 'stopped';

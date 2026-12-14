@@ -8051,7 +8051,7 @@ function renderTapeStudy(it) {
 }
 
 // Match/promo timers count played time, not time in Pause or another tab.
-const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.promo-cam,.pack-beat,.tape-game';
+const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.promo-cam,.pack-beat,.tape-game';
 const challengeJobs = new Set();
 let challengePausedAt = null, challengePauseTotal = 0;
 function challengeNow() {
@@ -8337,6 +8337,102 @@ function runNearFall(box, onDone, {underCover} = {}) {
   box.replaceChildren(beat);
   beat.scrollIntoView({block:'nearest'});
   btn.focus({preventScroll:true});
+}
+
+/* An untimed hot-tag cut-in. Read the corner, pick your approach,
+   then commit with the hand slap. No match state changes on preview/back. */
+function runHotTag(box, it, onDone, onBack) {
+  const b = it.b, t = b.tag, own = t.legal === 'you';
+  const routes = hotTagApproaches(b);
+  const panel = document.createElement('section');
+  panel.className = 'hot-tag-beat';
+  panel.dataset.stage = 'read';
+  panel.dataset.eye = t.lane ? 'yes' : 'no';
+  panel.style.setProperty('--hot-canvas','url("'+artworkURL('assets/minigames/rope-break.webp')+'")');
+  panel.innerHTML = '<div class="hot-tag-head"><strong>THE HOT TAG</strong><span></span></div>'
+    + '<div class="hot-tag-cam" aria-hidden="true"><b></b><img class="hot-hand hot-hand-out" alt="" draggable="false">'
+    + '<img class="hot-hand hot-hand-in" alt="" draggable="false"><i></i><strong>TAG!</strong></div>'
+    + '<div class="hot-tag-read"><p></p><span></span></div><div class="hot-tag-options"></div>';
+  const name = activeRingBilling(it);
+  panel.dataset.from = own ? 'you' : 'robby';
+  const outgoing = own ? name : 'Robby', incoming = own ? 'Robby' : name;
+  const mainArt = artworkURL('assets/minigames/rope-hand-'+(b.mask?'merc':'bushido')+'.webp');
+  const partnerArt = artworkURL('assets/minigames/robby-tag-hand.webp');
+  panel.querySelector('.hot-hand-out').src = own ? mainArt : partnerArt;
+  panel.querySelector('.hot-hand-in').src = own ? partnerArt : mainArt;
+  panel.querySelector('.hot-tag-head span').textContent = outgoing+' OUT · '+incoming+' IN';
+  const sight = panel.querySelector('.hot-tag-cam b');
+  const setSight = sees => {
+    panel.dataset.eye = sees ? 'yes' : 'no';
+    sight.textContent = sees ? 'REF SEES YOUR CORNER' : 'REF LOOKING AWAY';
+  };
+  const read = panel.querySelector('.hot-tag-read p');
+  const stats = panel.querySelector('.hot-tag-read span');
+  read.setAttribute('role','status');
+  stats.textContent = 'Legal Stamina '+(own?b.wind:t.wind)+'/6 · Teamwork '+t.sync+'/4';
+  const options = panel.querySelector('.hot-tag-options');
+  let delivered = false;
+  const effects = route => {
+    const effect = document.createElement('small');
+    for (const [label,kind] of [[route.cost ? '−'+route.cost+' '+route.who : 'No Stamina cost',route.cost?'cost':'neutral'],
+      [route.crowd ? '+'+route.crowd+' Crowd' : 'Crowd unchanged',route.crowd?'gain':'neutral'],
+      ...(route.teamwork ? [['+'+route.teamwork+' Teamwork','gain']] : [])]) {
+      const chip = document.createElement('b');
+      chip.dataset.impact=kind; chip.textContent=label; effect.append(chip);
+    }
+    return effect;
+  };
+  const addButton = (label, click, cls = '', shortcut = '') => {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'choice-btn '+cls;
+    const head = document.createElement('strong'); head.textContent = label; btn.append(head);
+    if (shortcut) btn.setAttribute('aria-keyshortcuts',shortcut);
+    btn.onclick = click;
+    options.append(btn);
+    return btn;
+  };
+  const choose = (route, i) => {
+    panel.dataset.stage = 'ready';
+    setSight(true);
+    read.textContent = route.key === 'call' ? 'The ref comes around. He can see both hands now.'
+      : route.key === 'lunge' ? 'They follow the fake. Your corner is open.'
+      : t.lane ? 'Your partner is there. The ref is looking right at you.'
+      : 'One more exchange gets the ref in place. Now he can see the tag.';
+    options.replaceChildren();
+    const hit = addButton('Slap hands',() => {
+      if (delivered || !panel.isConnected) return;
+      delivered = true;
+      panel.dataset.stage = 'contact';
+      read.textContent = 'Clean tag. '+incoming+' is legal.';
+      options.querySelectorAll('button').forEach(el=>el.disabled=true);
+      delayChallenge(panel,()=>onDone(route.key),FAST ? 80 : 550);
+    },'hot-tag-commit','1');
+    hit.append(effects(route));
+    addButton('Change approach',()=>showRoutes(i),'hot-tag-back');
+    hit.focus({preventScroll:true});
+  };
+  const showRoutes = (focus = routes.findIndex(r=>!r.locked)) => {
+    panel.dataset.stage = 'read';
+    setSight(!!t.lane);
+    read.textContent = t.lane ? 'The ref can see the tag. How do you open the lane?'
+      : 'The ref is watching the other corner. How do you get him to see the tag?';
+    options.replaceChildren();
+    routes.forEach((route,i)=>{
+      const btn=addButton(route.label,()=>{
+        if (!btn.isConnected) return;
+        if (route.locked) {read.textContent=route.locked+'.';playCues(['blockedMove']);return;}
+        choose(route,i);
+      },'hot-tag-route',String(i+1));
+      const note=document.createElement('span');
+      note.textContent=route.locked || route.copy; btn.append(note,effects(route));
+      if (route.locked) { btn.dataset.locked='true';btn.setAttribute('aria-disabled','true'); }
+    });
+    addButton('Back to match choices',onBack,'hot-tag-back');
+    options.querySelectorAll('button')[Math.max(0,focus)]?.focus({preventScroll:true});
+  };
+  box.replaceChildren(panel);
+  showRoutes();
+  panel.scrollIntoView({block:'nearest'});
 }
 
 /* Comeback clap: the crowd claps three times; go on the fourth. */
@@ -10904,18 +11000,19 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       key === 'concede-cut' ? 'Get a breath · Give up the comeback and near fall' :
       key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
       (b.phase === 3 || key === 'refuse-finish' ? finishChoiceNote(it, key) : '')) || matchChoiceHint(b, key);
-    const {risk,impacts}=s.circuit ? {risk:staminaOverreach(b,key),impacts:[]} : matchChoiceReadout(b,key);
     const timing = matchTimingKind(b,key);
+    const {risk,impacts}=timing === 'hot-tag' ? {risk:null,impacts:[]} : s.circuit ? {risk:staminaOverreach(b,key),impacts:[]} : matchChoiceReadout(b,key);
     if (cost || risk || impacts.length || timing) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
-      if (cost) appendImpactText(note, cost);
+      if (cost && timing !== 'hot-tag') appendImpactText(note, cost);
       if (timing) {
         const extra = document.createElement('span');
         extra.className = 'match-timing-hint';
         extra.textContent = timing === 'rope' ?
           (key === 'heel-crawl-rope' ? 'Clean crawl: +1 extra Stamina · Risk a hit' : 'Optional rope challenge · Keep Crowd or risk a hit') :
+          timing === 'hot-tag' ? 'Read the corner · Choose how to make a legal tag' :
           timing === 'nearfall' ? (key === 'take-two' ? 'Optional mat-level count · Clean timing saves 1 Stamina' : 'Optional mat-level count · Up to +1 Crowd') : 'Optional timing · Up to +1 Crowd';
         note.append(extra);
       }
@@ -10969,6 +11066,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       renderBout(it, true, {countShown});
       choices.querySelector('button').focus({ preventScroll:true });
       };
+      if (timingKind === 'hot-tag') {
+        runHotTag(choices,it,route => go({kind:'hot-tag',route}),()=>{
+          renderBout(it); choices.querySelector('[data-move="pair-hot"]')?.focus({preventScroll:true});
+        });
+        return;
+      }
       if (timingKind === 'nearfall') {
         runNearFall(choices, quality => go({kind:'nearfall',quality}, quality !== 'untimed'), {underCover:key === 'give-two'});
         return;
@@ -10998,7 +11101,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
 }
 
 function matchTimingKind(b,key) {
-  if (b.drill || b.tag) return '';
+  if (b.drill) return '';
+  if (b.tag) return key === 'pair-hot' && b.phase === 2 ? 'hot-tag' : '';
   if (b.phase === 1 && key === 'ropes' || b.heelLed && b.phase === 4 && key === 'heel-crawl-rope') return 'rope';
   if (b.heelLed || b.mask) return '';
   if (key === 'booked' && (!bookedFinishReady(b) || nearRopes(b))) return '';
