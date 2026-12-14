@@ -46,3 +46,28 @@ test('a Carnival Cup splash follows only the recorded award, once per career',()
   assert.equal(file('assets/story-moments/carnival-cup-moment.webp').toString('ascii',8,12),'WEBP');
   assert.match(html,/return \[recap,\.\.\.\(cupSplash/);
 });
+
+test('Crimson’s two international splashes respect the booking and award',()=>{
+  const vm=require('node:vm');
+  const start=html.indexOf("{ stage:5, loc:'Crimson Star’s Big Swing'");
+  const end=html.indexOf("{ stage:5, loc:'Dragon Den'",start);
+  assert.ok(start>0 && end>start);
+  const scene=vm.runInNewContext('['+html.slice(start,end)+']')[0];
+  const before=scene.steps.findIndex(st=>st.bout==='internationalTitle');
+  const after=scene.steps.findIndex(st=>st.ctx?.bg==='crimsonAfterShow');
+  const drive=scene.steps.findIndex(st=>typeof st.ctx==='function');
+  assert.ok(before>=0 && after>before && drive>after);
+  const absent={f:{tnt:false}}, lost={f:{tnt:true,internationalChampion:false}}, won={f:{tnt:true,internationalChampion:true}};
+  for(const step of scene.steps.filter(st=>st.ctx?.bg==='crimsonAfterShow'||typeof st.ctx==='function')){
+    assert.equal(step.if(absent),false);
+    assert.equal(step.if(lost),true);
+  }
+  assert.equal(scene.steps[drive].ctx(lost).bg,'backstage');
+  assert.equal(scene.steps[drive].ctx(won).bg,'internationalBeltRide');
+  for(const p of ['crimson-after-show','international-belt-ride']){
+    const path='assets/story-moments/'+p+'.webp';
+    const b=file(path);
+    assert.equal(b.toString('ascii',8,12),'WEBP');assert.ok(b.length<650_000);
+    assert.ok(html.includes(path));
+  }
+});
