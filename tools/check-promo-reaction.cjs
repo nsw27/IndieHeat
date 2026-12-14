@@ -22,12 +22,12 @@ const {chromium}=require('playwright');
       const option=PROMO_TAKES.serious.lines[n][good?0:1];
       [...document.querySelectorAll('.promo-line')].find(b=>b.textContent.includes(option)).click();
     },{n,good:n<fits});
-    await p.evaluate(async ({hit,method,n})=>{
+    const scored=await p.evaluate(async ({hit,method,n})=>{
       const panel=document.querySelector('.promo-timing .timing-beat'),track=panel.querySelector('.timing-track'),action=panel.querySelector('.timing-hit');
       const pressBar=()=>track.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0}));
       const pressBtn=()=>action.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:' '}));
       if(method==='pointer')pressBar();else action.click();
-      if(!hit){if(method==='pointer')pressBar();else action.click();return;}
+      if(!hit){if(method==='pointer')pressBar();else action.click();return panel.dataset.result;}
       await new Promise(done=>{
        function test(){
         if(!panel.hasAttribute('data-hit-window')){requestAnimationFrame(test);return;}
@@ -40,8 +40,9 @@ const {chromium}=require('playwright');
       const zone=panel.querySelector('.timing-zone');
       const lo=Number.parseFloat(zone.style.left),hi=lo+Number.parseFloat(zone.style.width);
       if(needle<lo-.01||needle>hi+.01)throw Error('Scored marker not in gold');
+      return panel.dataset.result;
     },{hit,method,n});
-    assert.equal(await p.locator('.timing-beat').getAttribute('data-result'),hit?'hit':'miss');
+    assert.equal(scored,hit?'hit':'miss');
    }
    await p.getByRole('button',{name:'Post the video'}).waitFor();
    assert.match(await p.locator('.promo-rewards').textContent(),new RegExp(pay ? '\\+'+pay+' Crowd Appeal':'No Crowd Appeal gained'));

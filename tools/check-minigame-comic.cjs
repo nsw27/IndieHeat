@@ -43,7 +43,9 @@ const {pathToFileURL}=require('node:url');
    });
    assert.match(await page.locator('.rope-clock span').textContent(),/first press/);
    assert.match(await page.locator(".rope-beat").getAttribute("style"), /rope-break/);
-   for(let i=0;i<3;i++) await page.locator('.rope-go').click();
+   await page.evaluate(()=>{const b=document.querySelector('.rope-go');b.click();b.click();});
+   await page.locator('.rope-impact').filter({hasText:'GO!'}).waitFor();
+   await page.locator('.rope-go').click();
    await page.waitForFunction(()=>window.timingResult===true);
    await page.evaluate(()=>{
      window.timingResult='pending';

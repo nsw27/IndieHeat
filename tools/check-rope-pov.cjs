@@ -38,13 +38,25 @@ const {pathToFileURL}=require('node:url');
     await p.keyboard.press('Enter');
     assert.match(await p.locator('.rope-clock span').textContent(),/^2 \/ /);
     if(process.env.SHOTS && width===1024) await p.screenshot({path:'/tmp/ih-rope-pov-'+name+'.png'});
-    await p.evaluate(()=>{
-      const wrap=document.querySelector('.rope-beat'), b=wrap.querySelector('.rope-go');
-      const need=+wrap.querySelector('.rope-clock span').textContent.match(/\/ (\d+)/)[1];
-      for(let j=2;j<need;j++)b.click();
-      window.__reachAtEnd={result:wrap.dataset.result,copy:wrap.querySelector('.rope-impact').textContent};
+    const grab=await p.evaluate(testPenalty=>{
+      const r=document.querySelector('.rope-beat'), b=r.querySelector('.rope-go');
+      const read=()=>+r.querySelector('.rope-clock span').textContent.match(/^([0-9]+)/)[1];
+      const need=+r.querySelector('.rope-clock span').textContent.match(/\/ (\d+)/)[1];
+      const mid=Math.ceil(need/2);
+      for(let j=read();j<mid;j++)b.click();
+      const active=r.dataset.grab==='true'&&r.querySelector('.rope-impact').textContent.includes('BOOT GRAB');
+      if(testPenalty)b.click();
+      return [active,mid,read()];
+    },width===1366);
+    assert.equal(grab[0],true);assert.equal(grab[2],grab[1]-(width===1366?1:0));
+    await p.locator('.rope-impact').filter({hasText:'GO!'}).waitFor();
+    const landed=await p.evaluate(()=>{
+      const r=document.querySelector('.rope-beat'), b=r.querySelector('.rope-go');
+      const m=r.querySelector('.rope-clock span').textContent.match(/^([0-9]+) \/ (\d+)/);
+      for(let j=+m[1];j<+m[2];j++)b.click();
+      return [r.dataset.result,r.querySelector('.rope-impact').textContent];
     });
-    assert.deepEqual(await p.evaluate(()=>window.__reachAtEnd),{result:'hit',copy:'ROPE BREAK!'});
+    assert.deepEqual(landed,['hit','ROPE BREAK!']);
     await p.waitForFunction(()=>s.q[0].b.last);
     const result=await p.evaluate(()=>({wind:s.q[0].b.wind,move:s.q[0].b.last.move}));
     assert.equal(result.move,move);

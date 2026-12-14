@@ -51,3 +51,7 @@ Still needs real Windows testing: native fullscreen (F11 and Alt+Enter), display
 - Andrew helps people out; he doesn't ask to borrow petrol money.
 - Keep the booked finish intact. Mini-games are optional and change a small, visible payoff.
 - Still Andrew's call: whether Body can end near zero, stat labels on choices, and the goals board proposal.
+
+## Follow-up from main at 88d7963
+
+The older issue list above describes the integration snapshot, not current main. By 88d7963 the illustrated Merc dropkick and the mutually exclusive stance/action poses were already present. The follow-up keeps the match rules, timing windows and payouts intact, adds a visible timing-button cue when the needle enters the gold zone, and marks the next trailer slot during pack-down. Test the actual timing, not just text labels. Double duty and Windows packaging remain out of scope. Keep Claude's subsequent polish branch separate until its stricter minigames and updated tests have been reconciled.
