@@ -70,8 +70,8 @@ const {chromium}=require('playwright');
     const w=2;s.q=[{t:'ot',w,ctx:weekCtx(w,'Day Job','dayJob')}];s.qi=0;show();finishTyping();
    });
    assert.equal(await p.locator('#otActs [data-k=stay] [data-impact=gain]').innerText(),'+$50 Cash');
-   assert.equal(await p.locator('#otActs [data-k=desk] [data-impact=gain]').innerText(),'+$50–$100 Cash');
-   assert.match(await p.locator('#otActs [data-k=desk]').innerText(),/Budget 5h.*\+\$25 for a full rush/);
+   assert.equal(await p.locator('#otActs [data-k=rush] [data-impact=gain]').innerText(),'+$75 Cash');
+   assert.match(await p.locator('#otActs [data-k=rush]').innerText(),/−4 Body/);
   }
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}

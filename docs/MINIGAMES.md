@@ -60,11 +60,8 @@ Visual benchmark: the prison-lock trial in Vampire Castle. Show the pattern as a
 
 In ordinary singles, a botched lift, chain, clap or other failed exchange at zero Stamina gives control back to the opponent. The phase strip crosses out the optional beats you lost. The opponent takes you into a short version of the agreed finish; the booked winner still wins and you cannot sneak in the extra spot. A missed input adds no injury roll of its own. Skip or a clean exchange does not trigger the takeover just because you spent your last breath.
 
-### Office overtime: the quote desk
-
-**Triage the quote queue** replaces symbol matching with a scheduling decision. Three clients ask for work and the team has five hours. Each has a cheaper quote and a higher-paying quote that uses more hours; passing preserves capacity but pays nothing. Costs and bonus dollars are shown before booking, along with the upcoming clients. Play untimed, or take 12 seconds per client for an extra $25 if all three book. A timeout passes on that client; Pause stops the clock. The $50 overtime, −2 Body and next week’s lost free evenings are the same as ordinary overtime. The final receipt separates base pay, quotes and the rush bonus. Going back or resuming mid-desk returns to the overtime choice without paying twice.
-
-**Reason to keep a minigame:** it should let the player make one useful choice the surrounding scene can’t show as well: budget time, rehearse timing, make a safe save, prepare footage, or earn a visible return. Show the return and cost before play, reconcile them on the receipt, and cut the activity if its only job is to make the player click faster.
+### Office overtime
+Regular overtime pays $50 and costs 2 Body. The urgent job pays $75 and costs 4 Body. Both use next week’s free evenings; clocking off keeps them free. The quote quiz is no longer part of the shift. A minigame should offer a choice or payoff the surrounding scene can’t deliver as well.
 
 
 ### The road to Ternhaven
