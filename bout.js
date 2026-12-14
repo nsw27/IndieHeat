@@ -467,17 +467,17 @@ function boutExchange(b) {
   if (heelMayCut(b) && b.cutoffState === 'cut') return {
     cue: heelCutHeadline(b) + ' You can ask for one clear opening, call a quick counter if you have the breath, or go straight to the booked finish.',
     moves:{
-      'ask-opening': {label:'Quietly ask him for one clean opening'},
-      'quick-counter': {label:'Take a quick counter while they’re still with you'},
-      'concede-cut': {label:'Let him take it straight to the booked finish'}
+      'ask-opening': {label:'Quietly ask him for one clean opening · He may give it'},
+      'quick-counter': {label:'Take a quick counter while they’re still with you · Costs breath'},
+      'concede-cut': {label:'Let him take it straight to the booked finish · You keep the job'}
     }
   };
   if (heelMayCut(b) && !b.storySpot) return {
     cue: 'He leans in close and whispers, “Go home.” He wants the finish already. He’s standing between you and the front row. You can ask for the comeback you planned or give him a smaller opening to work with.',
     moves:{
-      'call-comeback': {label:'Call the comeback before he brings it home'},
-      'give-hope': {label:'Give the front row one glimpse of a fightback'},
-      'concede-cut': {label:'Let him take it straight to the booked finish'}
+      'call-comeback': {label:'Call the comeback before he brings it home · He wanted the time'},
+      'give-hope': {label:'Give the front row one glimpse · Then give it back'},
+      'concede-cut': {label:'Let him take it straight to the booked finish · You keep the job'}
     }
   };
   if (b.mask && b.heelCharacter && HEEL_EXCHANGES[b.phase]) {
@@ -918,14 +918,14 @@ function workLiberty(b, move) {
   b.libertyDealt = true;
   if (move === 'eat-stiff') {
     b.wear += 3; b.wind -= 2; b.heat += 1; b.impactSite = 'elbow';
-    return { motion:'bump', result:null, text:'It isn’t worked. You sell it, because if you don’t he throws another. Your ear is ringing and he nods like you passed a test you never agreed to.' };
+    return { motion:'bump', result:null, text:'It isn’t worked. You sell it, because if you don’t he throws another. Your ear is ringing. He nods like you passed a test you never agreed to. He keeps the moment. You keep the match.' };
   }
   if (move === 'fire-stiff') {
     b.wear += 2; b.heat += 2; b.trust -= 2; b.wind -= 1; b.impactSite = 'elbow';
-    return { motion:'strike', result:null, text:'You throw one back and you don’t pull it either. The room changes. He grins like this is what he came for. The ref steps in after the second one.' };
+    return { motion:'strike', result:null, text:'You throw one back and you don’t pull it either. The room changes. He grins like this is what he came for. The ref steps in after the second one. He wanted a fight. You gave him one. He’ll tell them you started it.' };
   }
   b.trust -= 1; b.heat -= 1;
-  return { motion:'lock', result:null, text:'You get the ref between you and say it out loud. He doesn’t throw another. On the way out he tells the locker room you can’t take a shot.' };
+  return { motion:'lock', result:null, text:'You get the ref between you and say it out loud. He doesn’t throw another. On the way out he tells the locker room you can’t take a shot. The match is still there. The story about you starts tonight.' };
 }
 function workRumble(b, move) {
   if (move === 'eat-stiff' || move === 'fire-stiff' || move === 'tell-ref') return workLiberty(b, move);
@@ -981,9 +981,9 @@ function baseBoutOptions(b) {
   if (b.tag) return tagOptions(b);
   if (b.format === 'rumble') return rumbleOptions(b);
   if (b.liberty && b.phase === 1 && !b.libertyDealt) return [
-    ['eat-stiff', 'Eat the stiff shot and sell it'],
-    ['fire-stiff', 'Fire back. Don’t pull it.'],
-    ['tell-ref', 'Get the ref in and call the liberty']
+    ['eat-stiff', 'Eat the stiff shot and sell it · He keeps the moment · Costs wear'],
+    ['fire-stiff', 'Fire back. Don’t pull it · The room changes · Costs trust'],
+    ['tell-ref', 'Get the ref in and call it · He stops · The locker room hears it']
   ];
   const exchange = boutExchange(b);
   if (exchange) return Object.entries(exchange.moves).map(([key, move]) => [key, move.label]);
@@ -1282,7 +1282,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.position = 'centre';
       b.wind++;
       b.heat--;
-      text = 'You nod to bring it home. The ref moves in for the agreed finish. A few people sit back before the count.';
+      text = 'You nod to bring it home. He wanted the time. You gave it to him. The ref moves in for the agreed finish. A few people sit back before the count. You kept the job.';
     } else if (move === 'ask-opening' || move === 'quick-counter') {
       const counter = move === 'quick-counter';
       const works = counter ? b.wind >= 2 && b.heat >= 3 : b.wind >= 1 && (b.trust >= 2 || b.heat >= 3);
@@ -1294,9 +1294,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.heat += works ? 2 : -1;
       motion = works ? 'strike' : 'bump';
       text = works ? (counter
-        ? 'You slip the next hold without throwing anything real. The front row gets the comeback it wanted. He follows you into the middle, but he doesn’t look pleased.'
-        : 'You ask him to leave you one opening. He hears the front row and gives it to you. You take the exchange in the middle, then nod for the booked finish.')
-        : 'He keeps hold until the referee steps close to call the finish. The comeback is gone. You can still give them the ending you agreed to.';
+        ? 'You slip the next hold without throwing anything real. The front row gets the comeback it wanted. He follows you into the middle, but he doesn’t look pleased. You took the moment back.'
+        : 'You ask him to leave you one opening. He hears the front row and gives it to you. You take the exchange in the middle, then nod for the booked finish. He wanted the time. The room made him share it.')
+        : 'He keeps hold until the referee steps close to call the finish. The comeback is gone. You can still give them the ending you agreed to. He kept the time.';
     } else {
       const called = move === 'call-comeback';
       const worked = called && b.wind >= 2 && (b.trust >= 3 || b.agreedAdjustment);
