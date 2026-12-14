@@ -50,8 +50,11 @@ const { chromium } = require('playwright');
       await p.evaluate(() => new Promise(done => {
         const wrap=document.querySelector('.clap-beat'), go=wrap.querySelector('.clap-go');
         let lagged=false;
+        const beats=[];
         const watch=new MutationObserver(()=>{
-          if (!lagged && wrap.querySelector('.clap-row i.on')) {
+          const lit=wrap.querySelectorAll('.clap-row i.on').length;
+          if(lit>beats.length) beats.push(performance.now());
+          if (!lagged && lit) {
             lagged=true;
             const until=performance.now()+360;
             while(performance.now()<until) {}
@@ -60,7 +63,10 @@ const { chromium } = require('playwright');
             watch.disconnect();
             if (go.textContent!=='GO! Fire up' || wrap.querySelectorAll('.clap-row i.on').length!==4)
               throw Error('GO prompt out of sync');
-            setTimeout(()=>{go.click();done();},150);
+            const intervals=beats.slice(2).map((time,i)=>time-beats[i+1]);
+            if (intervals.length!==2 || intervals.some(ms=>Math.abs(ms-110)>45))
+              throw Error('Clap tempo broke: '+intervals.join(', '));
+            setTimeout(()=>{go.click();done();},280);
           }
         });
         watch.observe(wrap,{attributes:true,subtree:true});go.click();
@@ -89,7 +95,7 @@ const { chromium } = require('playwright');
       await p.waitForFunction(()=>s.q[s.qi].t==='res');
       assert.equal(await p.evaluate(()=>s.q[s.qi].e.bod),-1);
       assert.deepEqual(errors,[]);
-      console.log(width+'×'+height+': keyboard-ready timing, early/on-cue/missed clap, lag-safe rope deadline, clean pack-down');
+      console.log(width+'×'+height+': keyboard-ready timing, steady clap, early/missed inputs and a fair GO window, lag-safe rope deadline, clean pack-down');
       await p.close();
     }
   } finally { await browser.close(); }

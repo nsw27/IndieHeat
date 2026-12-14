@@ -9772,10 +9772,10 @@ function runHotTag(box, it, onDone, onBack) {
 /* Comeback clap: the crowd claps three times; go on the fourth. */
 function runComebackClap(box, onDone, opts = {}) {
   box.replaceChildren();
-  const gap = opts.gap || 620, lead = 3, quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const gap = opts.gap ?? 500, lead = 3, quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap = document.createElement('div');
   wrap.className = 'clap-beat';
-  wrap.innerHTML = '<p>The crowd is clapping you up, faster each time. Go on the fourth clap.</p><div class="clap-row"></div><span class="timing-burst clap-burst" aria-live="polite"></span>';
+  wrap.innerHTML = '<p>Follow the claps. Hit Fire up on GO!</p><div class="clap-row"></div><span class="timing-burst clap-burst" aria-live="polite"></span>';
   const row = wrap.querySelector('.clap-row');
   wrap.style.setProperty('--clap-comic','url("'+artworkURL('assets/minigames/ringside-clap.webp')+'")');
   for (let i = 0; i <= lead; i++) {
@@ -9784,7 +9784,7 @@ function runComebackClap(box, onDone, opts = {}) {
     row.append(tile);
   }
   const btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'choice-btn timing-hit clap-go'; btn.textContent = 'Fire up';
+  btn.type = 'button'; btn.className = 'choice-btn timing-hit clap-go';
   wrap.append(btn); box.append(wrap);
   wrap.scrollIntoView({ block:'nearest' });
   const stage = document.querySelector('#vn .bout-stage');
@@ -9801,13 +9801,11 @@ function runComebackClap(box, onDone, opts = {}) {
   // It never touches the cue timer.
   const you = quiet ? null : document.getElementById('boutYou');
   const kick = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); };
-  const calm = () => { stage?.classList.remove('clap-on'); setTimeout(() => you?.classList.remove('clap-fired', 'clap-stomp'), 1800); };
+  const calm = () => { stage?.classList.remove('clap-on', 'clap-pulse'); setTimeout(() => you?.classList.remove('clap-fired', 'clap-stomp'), 1050); };
   let goAt = null, done = false, timer = null;
-  // Each clap comes a little quicker, with a small wobble, so the GO can't be memorised.
-  const wobble = () => FAST ? 0 : Math.round(Math.random() * 60 - 30);
-  const gaps = [gap + 80 + wobble(), gap + wobble(), gap - 80 + wobble()];
-  const lastGap = gaps[lead - 1];
-  const openFor = Math.max(220, lastGap * .45);
+  // A real rhythm: the fourth beat is predictable instead of a reaction-time surprise.
+  const openFor = 380;
+  const crowdClaps = ['clap','clapRow','clapRoom'];
   const finish = quality => {
     if (done) return; done = true;
     cancelChallengeJob(timer);
@@ -9816,10 +9814,10 @@ function runComebackClap(box, onDone, opts = {}) {
     burst.textContent = { perfect:'ON THE CLAP!', hit:'WITH THEM!', early:'TOO SOON!', late:'MISSED IT!' }[quality];
     btn.disabled = true; skip.disabled = true;
     btn.textContent = { perfect:'Perfect', hit:'With the crowd', early:'Early', late:'Late' }[quality];
-    if (wrap.dataset.result === 'hit') { pop(quality === 'perfect' ? 'FIRED UP!' : 'HERE WE GO!', 'go'); playCues(['clap','clap','cheer']); kick(you, 'clap-fired'); }
+    if (wrap.dataset.result === 'hit') { pop(quality === 'perfect' ? 'FIRED UP!' : 'HERE WE GO!', 'go'); playCues(['clapRoom','cheer']); kick(you, 'clap-fired'); }
     else playCues(['blockedMove']);
     calm();
-    delayChallenge(wrap, () => onDone(quality), FAST ? 60 : 760);
+    delayChallenge(wrap, () => onDone(quality), FAST ? 60 : 590);
   };
   const skip = addUntimedButton(wrap, () => {
     if (done) return;
@@ -9834,27 +9832,26 @@ function runComebackClap(box, onDone, opts = {}) {
       started = true;
       btn.textContent = 'Wait for GO';
       stage?.classList.add('clap-on');
-      timer = delayChallenge(wrap, () => beat(0), 400);
+      timer = delayChallenge(wrap, () => beat(0), 200);
       return;
     }
     if (goAt === null) { finish('early'); return; }
     const dt = challengeNow() - goAt;
-    finish(dt <= Math.max(110, lastGap * .2) ? 'perfect' : dt <= openFor ? 'hit' : 'late');
+    finish(dt <= 130 ? 'perfect' : dt <= openFor ? 'hit' : 'late');
   };
   const beat = i => {
     if (done || !box.contains(wrap)) return;
     const c = row.children[i];
     c.classList.add('on');
     if (i < lead) {
-      playCues(['clap']); pop('CLAP!', 'clap');
+      playCues([crowdClaps[i]]); pop('CLAP!', 'clap');
       kick(stage, 'clap-pulse'); kick(you, 'clap-stomp');
-      timer = delayChallenge(wrap, () => beat(i+1), gaps[i]);
+      timer = delayChallenge(wrap, () => beat(i+1), gap);
     } else {
       goAt = challengeNow();
       btn.textContent = 'GO! Fire up';
-      wrap.style.setProperty('--clap-window', openFor+'ms');
       wrap.classList.add('go-now');
-      playCues(['clap']);
+      playCues(['clapRoom']);
       timer = delayChallenge(wrap, () => finish('late'), openFor);
     }
   };
@@ -13886,6 +13883,8 @@ const SOUND_CUES = {
   bell:   { notes:[756,1048], wave:'sine', gap:.088, length:.25, level:.06 },
   count:  { notes:[988], wave:'sine', gap:0, length:.42, level:.11, hold:.62 },
   clap:   { noise:true, freq:1800, q:.68, length:.095, level:.07 },
+  clapRow:  { noise:true, freq:1590, q:.58, length:.12, level:.088 },
+  clapRoom: { noise:true, freq:1400, q:.52, length:.16, level:.107 },
   cheer:  { noise:true, freq:1500, q:.55, length:.85, level:.09 },
   boo:    { noise:true, freq:240, q:.8, length:.9, level:.08 },
   lock:   { notes:[165,110], wave:'sine', gap:.045, length:.09, level:.045 },

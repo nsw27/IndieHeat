@@ -6,7 +6,7 @@ These are optional. They should change a small, visible payoff, not rewrite a bo
 | --- | --- | --- |
 | Match tape | Read two untimed sequences. Pick the actual cue, not the louder detail in the crowd. | Normal study still gives up to 2 Skill and the usual scouting prep. Two good reads give 1 more Skill, within the cap. |
 | Rope break | Make repeated pulls before the next shot. | A clean break can preserve Crowd. A late reach can add wear. The standard move is still available without timing. |
-| Comeback | Listen or watch for three claps, then react to a separate GO cue. | A clean comeback can bring another row in. An untimed comeback keeps the original move. |
+| Comeback | Get the rhythm from three claps, then hit Fire up on the fourth. The GO prompt matches the loudest clap. | A clean comeback can bring another row in. An untimed comeback keeps the original move. |
 | Promo | Choose a line that fits the message and optionally time delivery. | See line and timing points separately before posting the video. |
 | Pack-down | Load ring hardware from top to bottom; mistakes reveal the next layer. | At the birthday party, a clean load saves 1 Body compared with helping normally. The trailer panel shows each piece as it goes in. |
 
