@@ -86,7 +86,7 @@ const { chromium } = require('playwright');
       assert.match(await p.locator('.rope-clock span').textContent(),/1 \/ 2 pulls · 0.0 s left/);
       await p.evaluate(()=>{show();finishTyping();});
       await p.locator('[data-party-choice="crew"]').click();
-      assert.match(await p.locator('.pack-beat p').textContent(),/clean load saves 1 Body/i);
+      assert.match(await p.locator('.pack-beat p').textContent(),/clean load inside the clock saves 1 Body/i);
       for (const [column,job] of ['ropes','canvas','boards','steel'].entries()) {
         assert.equal(await p.locator('.pack-slot[data-next]').count(),1);
         assert.match(await p.locator('.pack-slot[data-next]').textContent(),new RegExp('^'+(column+1)+'Next'));

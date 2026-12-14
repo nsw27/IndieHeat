@@ -28,7 +28,7 @@ const {pathToFileURL}=require('node:url');
    }
    const load=k=>page.locator('.pack-job[data-job="'+k+'"]').click();
    await load('steel');
-   assert.match(await page.locator('.pack-burst').textContent(),/Ropes first/);
+   assert.match(await page.locator('.pack-burst').textContent(),/still underneath/);
    assert.match(await page.locator('.pack-count').textContent(),/^0/);
    await load('ropes');
    assert.match(await page.locator('.pack-count').textContent(),/^1/);

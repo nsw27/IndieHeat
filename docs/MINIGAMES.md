@@ -85,3 +85,9 @@ The first promo practice. Three people are in front of you. Talk to the one who 
 ### Ring crew
 
 The first time helping builds Rep. Lift when the veteran lifts. A clean lift is how you get a seat with the crew. A late lift still gets the ring up. The choice to stay out of it is still there.
+
+## Gameplay pass, 15 Dec 2026
+
+- **Road to Ternhaven:** each trip draws its own ten-row road from the booking, so it can't be learned by heart. The rows close up toward the end, and late gaps often sit two lanes over. Fuel burns a little faster: with no cans, one crash leaves you short. There are still five cans, at $5 each, with the same $25 cap.
+- **Pack-down:** a 7-second clock starts on your first grab, and the pieces reshuffle after every load. The prompt no longer gives the order away. A wrong grab gets a hint about what is on top. If time runs out, the crew finishes the load and it doesn't count as clean. A clean load inside the clock still saves 1 Body. "Load it normally" is unchanged.
+- **Tape study:** six clips, two drawn for each study night and kept through a reload. The payout is unchanged: get both reads right for +1 extra Skill.

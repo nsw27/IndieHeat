@@ -9346,8 +9346,34 @@ const TAPE_READS = [
   { stamp:'03:16', label:'Spot the handoff', frames:['The regular has kept the rookie down for a long stretch.','The regular leans in and says “Ready?” so only his partner can hear.','He leaves space for the rookie to get back to his feet.'],
     ask:'What confirms the regular is giving the rookie room to fight back?',
     answers:[['He says “Ready?” and gives him space.',true],['He’s kept him down for a long time.',false],['The rookie is still on the mat.',false]],
-    lesson:'It’s the quiet word and the space he leaves. Time spent on the mat isn’t a cue by itself.' }
+    lesson:'It’s the quiet word and the space he leaves. Time spent on the mat isn’t a cue by itself.' },
+  { stamp:'02:05', label:'Spot the spot', frames:['The regular whips the rookie into the ropes.','On the rebound the regular bends low and taps his own hip twice.','The rookie leaps and rolls over his back.'],
+    ask:'What told the rookie to go over the top?',
+    answers:[['The two taps on the hip as he bent low.',true],['The speed off the ropes.',false],['The regular shouting at the crowd before the whip.',false]],
+    lesson:'The hip tap is the call for a leapfrog or a roll. Speed off the ropes is the same for every spot that follows a whip.' },
+  { stamp:'04:40', label:'Spot the finish', frames:['Both men are slow to get up after a long exchange.','The ref kneels and says something to the regular while checking his arm.','The regular nods once and grabs a front headlock.'],
+    ask:'How did the regular learn it was time to go home?',
+    answers:[['The ref passed it on while he checked the arm.',true],['They’re both tired, so it must be the end.',false],['He grabbed a front headlock.',false]],
+    lesson:'The ref carries the message from the back. A tired room or a familiar hold doesn’t tell you the finish is on.' },
+  { stamp:'00:58', label:'Spot the heat', frames:['The rookie offers a handshake before the lock-up.','The regular slaps it away and turns his back to the hard camera side.','He leans on the ropes and lets the front row abuse him.'],
+    ask:'What was the regular actually doing by turning away?',
+    answers:[['Giving the front row time to boo him.',true],['Avoiding the rookie’s handshake.',false],['Catching his breath before the lock-up.',false]],
+    lesson:'A heel turns away to let the room react. Slapping the hand is the action; giving them time to boo is the cue for what comes next.' },
+  { stamp:'05:22', label:'Spot the change', frames:['The rookie has the regular in a side headlock.','The regular squeezes the rookie’s wrist twice, quietly.','A beat later he shoots him off into the ropes.'],
+    ask:'What did the regular do to tell the rookie the hold was ending?',
+    answers:[['Two quiet squeezes on the wrist.',true],['He shot him off into the ropes.',false],['The hold had gone on for a while.',false]],
+    lesson:'The squeeze comes first and the move follows. If you only watch for the big movement, you’ll always be a beat late.' }
 ];
+const TAPE_PER_STUDY = 2;
+function tapeReadsFor(it) {
+  // Each study night draws its own clips and keeps them through a reload.
+  if (!Array.isArray(it.tapePick) || it.tapePick.some(i=>!TAPE_READS[i])) {
+    const pool = TAPE_READS.map((_,i)=>i);
+    for (let i=pool.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
+    it.tapePick = pool.slice(0,TAPE_PER_STUDY);
+  }
+  return it.tapePick.map(i=>TAPE_READS[i]);
+}
 function renderTapeStudy(it) {
   hideRight(); setLeft('n'); setAccent('#e2b47d');
   $('speaker').textContent='Tape Study'; $('speaker').className='speaker'; $('beat').textContent='The weeknight';
@@ -9362,11 +9388,12 @@ function renderTapeStudy(it) {
   tape.querySelector('.tape-header img').src=artworkURL('assets/moments/training-tape-review.webp');
   box.append(tape);
   let round=0, score=0, settled=false;
+  const reads=tapeReadsFor(it);
   const base=Math.min(30-s.sk, it.e.sk), bonus=base<30-s.sk;
   const finish = (played) => {
     if (settled || !tape.isConnected || s.q?.[s.qi]!==it) return;
     settled=true;
-    const earned=played && score===TAPE_READS.length && bonus;
+    const earned=played && score===reads.length && bonus;
     const txt=it.txt+' '+(earned ? 'You read both cues without a prompt. You keep both notes for the next time you’re in there.' :
       played ? 'You rewind the exchanges and keep the notes. Spotting a cue on tape and getting the timing right in the ring are two different things.' :
         'You watch both exchanges through and write down the quiet calls, without stopping to quiz yourself.');
@@ -9376,8 +9403,8 @@ function renderTapeStudy(it) {
   };
   const roundBox=tape.querySelector('.tape-round');
   const renderFrame = () => {
-    const read=TAPE_READS[round], strip=tape.querySelector('.tape-film');
-    tape.querySelector('.tape-header span').textContent='CLIP '+(round+1)+' / '+TAPE_READS.length+' · '+read.stamp;
+    const read=reads[round], strip=tape.querySelector('.tape-film');
+    tape.querySelector('.tape-header span').textContent='CLIP '+(round+1)+' / '+reads.length+' · '+read.stamp;
     strip.replaceChildren();
     read.frames.forEach((frame,i)=>{
       const cell=document.createElement('div'); const n=document.createElement('b');
@@ -9399,12 +9426,12 @@ function renderTapeStudy(it) {
         const note=document.createElement('p'); note.className='tape-feedback'; note.setAttribute('role','status');
         note.textContent=(correct?'✓ Good read. ':'Look again. ')+read.lesson;
         const next=document.createElement('button'); next.type='button'; next.className='choice-btn';
-        next.textContent=round+1<TAPE_READS.length?'Next clip':'Finish tape study';
+        next.textContent=round+1<reads.length?'Next clip':'Finish tape study';
         next.onclick=()=>{
           if(!next.isConnected) return;
           delete tape.dataset.readResult;
           round++;
-          if(round<TAPE_READS.length)renderFrame(); else finish(true);
+          if(round<reads.length)renderFrame(); else finish(true);
         };
         roundBox.append(note,next);next.focus({preventScroll:true});
       };
@@ -14594,9 +14621,9 @@ function runPackDown(box, onDone, opts = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'pack-beat';
   wrap.innerHTML = '<div class="pack-panel"><strong>Load the trailer</strong><span class="pack-count">0 / 4 loaded</span></div>'
-    + '<p>Take it apart from the top down. Ropes first, steel last.</p><div class="pack-trailer" aria-label="Loaded gear"></div>'
+    + '<p>Strip the ring from the top layer down, before the clock runs out.</p><div class="pack-clock" aria-hidden="true"><i><b></b></i><span></span></div><div class="pack-trailer" aria-label="Loaded gear"></div>'
     + '<div class="pack-jobs"></div><span class="pack-burst" aria-live="polite"></span>';
-  if (opts.protectBody) wrap.querySelector('p').textContent += ' A clean load saves 1 Body.';
+  if (opts.protectBody) wrap.querySelector('p').textContent += ' A clean load inside the clock saves 1 Body.';
   const packArt = opts.party ? 'assets/minigames/pack-down-trailer.webp' : 'assets/locations/off-ring/hall-loadout.webp';
   wrap.querySelector('.pack-panel').style.setProperty('--pack-comic','url("'+artworkURL(packArt)+'")');
   const count=wrap.querySelector('.pack-count');
@@ -14609,7 +14636,44 @@ function runPackDown(box, onDone, opts = {}) {
     trailer.append(slot);
   }
   const order = PACK_JOBS.map(j => j[0]);
-  let next = 0, mistakes = 0, done = false;
+  let next = 0, mistakes = 0, done = false, t0 = null, clockJob = null, timedOut = false;
+  // The crew wants the trailer shut before the last parents leave. The clock starts on your first grab.
+  const limit = FAST ? 60000 : 7000;
+  const bar = wrap.querySelector('.pack-clock b'), secs = wrap.querySelector('.pack-clock span');
+  secs.textContent = (limit/1000).toFixed(1)+' s · starts on your first grab';
+  const reshuffle = () => {
+    const left = [...jobs.querySelectorAll('.pack-job:not(:disabled)')];
+    for (let i = left.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [left[i],left[j]]=[left[j],left[i]]; }
+    left.forEach(el => jobs.append(el));
+    jobs.querySelectorAll('.pack-job:disabled').forEach(el => jobs.append(el));
+  };
+  const wrapUp = () => {
+    done = true; cancelChallengeJob(clockJob);
+    wrap.dataset.result = mistakes === 0 ? 'hit' : 'miss';
+    wrap.dataset.mistakes = String(mistakes);
+    skip.disabled = true;
+    delayChallenge(wrap, () => say(timedOut ? 'TIME’S UP · CREW FINISHED IT' : mistakes === 0 ? 'CLEAN LOAD!' : mistakes === 1 ? 'GOOD ENOUGH' : 'MESSY LOAD', mistakes === 0 ? 'ok' : 'bad'), quiet ? 0 : 380);
+    playCues(mistakes === 0 ? ['clap', 'clap'] : []);
+    delayChallenge(wrap, () => onDone(mistakes), FAST ? 60 : 1150);
+  };
+  const tick = () => {
+    if (done || !wrap.isConnected) return;
+    const left = Math.max(0, limit - (challengeNow() - t0));
+    bar.style.width = (left/limit*100)+'%';
+    secs.textContent = (left/1000).toFixed(1)+' s';
+    wrap.classList.toggle('pack-late', left < limit*.3);
+    if (left > 0) { clockJob = delayChallenge(wrap, tick, 50); return; }
+    // Out of time: the crew grabs what's left, and it doesn't count as clean.
+    mistakes++; timedOut = true;
+    for (let i = next; i < order.length; i++) {
+      const slot = trailer.children[i], job = PACK_JOBS[i];
+      slot.innerHTML = comicMiniMark(job[0])+'<span>'+job[1]+'</span>'; slot.classList.add('on'); delete slot.dataset.next;
+      jobs.querySelector('[data-job="'+job[0]+'"]')?.setAttribute('disabled','');
+    }
+    next = order.length; count.textContent = next+' / '+order.length+' loaded';
+    say('Time. The crew finishes it.', 'bad'); playCues(['blockedMove']);
+    wrapUp();
+  };
   const say = (word, kind) => {
     burst.textContent = word; burst.dataset.kind = kind;
     if (!quiet) { burst.classList.remove('go'); void burst.offsetWidth; burst.classList.add('go'); }
@@ -14625,6 +14689,7 @@ function runPackDown(box, onDone, opts = {}) {
     b.innerHTML = comicMiniMark(key)+'<span>'+label+'</span>';
     b.onclick = () => {
       if (done || b.disabled) return;
+      if (t0 === null) { t0 = challengeNow(); tick(); }
       if (key === order[next]) {
         b.disabled = true; b.classList.add('packed');
         const slot = trailer.children[next];
@@ -14638,21 +14703,13 @@ function runPackDown(box, onDone, opts = {}) {
         }
         count.textContent=next+' / '+order.length+' loaded';
         say(label+' loaded'+(next===order.length ? '.' : ' · '+(order.length-next)+' to go.'), 'ok');
-        jobs.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
         playCues([key === 'steel' ? 'slam' : 'mat']);
-        if (next === order.length) {
-          done = true;
-          wrap.dataset.result = mistakes === 0 ? 'hit' : 'miss';
-          wrap.dataset.mistakes = String(mistakes);
-          skip.disabled = true;
-          delayChallenge(wrap, () => say(mistakes === 0 ? 'CLEAN LOAD!' : mistakes === 1 ? 'GOOD ENOUGH' : 'MESSY LOAD', mistakes === 0 ? 'ok' : 'bad'), quiet ? 0 : 380);
-          playCues(mistakes === 0 ? ['clap', 'clap'] : []);
-          delayChallenge(wrap, () => onDone(mistakes), FAST ? 60 : 1150);
-        }
+        if (next === order.length) wrapUp();
+        else { reshuffle(); jobs.querySelector('button:not(:disabled)')?.focus({preventScroll:true}); }
       } else {
         mistakes++;
         b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong');
-        say(['Ropes first. The rest is still underneath.','The ropes are off. Roll up the canvas.','Canvas is away. Carry the boards next.','Only the steel frame is left.'][next], 'bad');
+        say(['That’s still underneath. What’s on top?','Still covered. What’s lying on the boards?','Not yet. What’s sitting on the frame?','Only the steel frame is left.'][next], 'bad');
         playCues(['blockedMove']);
       }
     };
@@ -14660,7 +14717,7 @@ function runPackDown(box, onDone, opts = {}) {
   }
   const skip = addUntimedButton(wrap, () => {
     if (done) return;
-    done=true;
+    done=true; cancelChallengeJob(clockJob);
     onDone(null);
   });
   skip.textContent='Load it normally';
