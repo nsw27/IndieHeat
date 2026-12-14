@@ -14978,19 +14978,30 @@ function careerGoals(state) {
   const firstShow = !!(f.publicMatchWorked || f.hallMatchOnTape || Object.values(h).some(slot=>slot.count>0));
   const legacyRoadMatch = state.log.some(e=>e.stage===6 && ['Interstate show','Robby','Twelve Minutes'].includes(e.loc) && /^(Win by|Loss by|Time-limit draw|Won |Lost )/.test(e.t));
   const onRoad = !!(h.interstate?.count || h.tntInter?.count || legacyRoadMatch);
-  if (stage<2) {
-    goals.push(target('practice','Work your first practice match','Get through the practice with your partner; it isn’t a public booking.',Number(!!(f.firstPracticeReady || f.firstPracticeWorked || f.calledPracticeReady))));
+  const practised=!!(f.firstPracticeReady || f.firstPracticeWorked || f.calledPracticeReady);
+  if (stage<2 || practised) {
+    goals.push(target('practice','Work your first practice match','Get through the practice with your partner; it isn’t a public booking.',Number(practised)));
   }
   if (stage>=1) goals.push(target('first-show','Work your first public show',f.missedKestrelShift ?
     'Ask Kestrel about a later trial. Working ring crew alone doesn’t count.' : 'Get through a match in front of a paying or walk-up crowd. A practice match doesn’t count.',Number(firstShow)));
   if (stage>=2) goals.push(target('first-pay','Take home your first wrestling pay','An envelope with cash counts. A promised fee or a meal doesn’t.',Number(!!f.paidInRing)));
   if (stage>=3) {
-    goals.push(target('repeat','Work Kestrel Youth Hall twice','Work the trial, then take another actual match at the youth hall when one comes up.',h.pcyc?.count || Number(!!f.hallMatchOnTape),2));
-    goals.push(target('followers','Reach 50 followers','Film a promo or publish a photo or clip from a show.',n.followers||0,50));
-    goals.push(target('views','Get 250 views on one video','Post a promo or a usable match clip. Photos can build your following, but don’t count as video views.',n.bestVideo||0,250));
+    const repeat=target('repeat','Work Kestrel Youth Hall twice','Work the trial, then take another actual match at the youth hall when one comes up.',h.pcyc?.count || Number(!!f.hallMatchOnTape),2);
+    const hasKestrel=upcomingGoalOffers(state).some(o=>!o.vague && o.v==='pcyc');
+    if (stage>VENUES.pcyc.stages.at(-1) && !hasKestrel && repeat.status!=='done') {
+      repeat.status='closed'; repeat.hint='Regular Kestrel dates are behind you. Matches you worked there still count in your record.';
+    }
+    goals.push(repeat);
+    const clip=f.matchHighlights==='clip';
+    goals.push(target('followers','Reach 50 followers',clip
+      ? 'Your Week → Requests & Prep → Cut a match reel. Publish it for fans; a private pitch doesn’t gain followers.'
+      : 'Film a promo on a free weeknight, or publish a ringside photo or clip.',n.followers||0,50));
+    goals.push(target('views','Get 250 views on one video',clip
+      ? 'Use Cut a match reel. If the crowd was hot, open with the crowd and end on the finish for a stronger hook.'
+      : 'Get usable match footage at a filmed show, then publish a reel. Photos don’t count toward video views.',n.bestVideo||0,250));
   }
   if (stage>=3 && (onRoad || f.hallMatchOnTape || stage>=4))
-    goals.push(target('road','Work your first interstate booking','Big drive, real match. Take the convention date or work the interstate card with Robby when it comes up.',Number(onRoad)));
+    goals.push(target('road','Work your first interstate booking','Look for an interstate date you can afford. Work a match there; travelling or helping the crew alone doesn’t count.',Number(onRoad)));
   if (stage>=4 && (h.av?.count || state.known?.av))
     goals.push(target('framehouse','Work a Framehouse Wrestling show','Bring your match footage and take a Framehouse date when offered.',h.av?.count||0));
   if (stage>=5 && (f.merchPrinted || h.bcw?.count || n.shirts))
@@ -15004,25 +15015,37 @@ function careerGoals(state) {
   }
   return goals;
 }
+function upcomingGoalOffers(state) {
+  const mo=state.mo;
+  if (!mo) return [];
+  if (state.mode==='board') return mo.offers.filter(o=>!o.passed);
+  const week=Math.max(0,mo.wk);
+  const ids=new Set(mo.cal.slice(week).filter(c=>c.show && !c.missed && !c.crewOnly).map(c=>c.show));
+  return mo.offers.filter(o=>ids.has(o.id));
+}
 function weekCareerGoal(state) {
   const open=careerGoals(state).filter(g=>g.status==='open');
-  // Point to something the player can pursue now, not the future title path.
+  const offers=upcomingGoalOffers(state).filter(o=>!o.vague && !o.standby);
+  const alreadyPaid=state.f.paidInRing;
+  const paying=offers.some(o=>o.carny==='party' || ['av','widebay','tntInter'].includes(o.v));
   const ids=['practice','first-show',
-    ...(state.f.matchHighlights==='clip' ? ['views','followers'] : []),'first-pay',
-    ...(state.f.merchPrinted ? ['merch'] : []),
-    'repeat','followers','views'];
-  for (const id of ids) {
-    const goal=open.find(g=>g.id===id);
-    if (goal) return goal;
-  }
-  return null;
+    ...(!alreadyPaid && paying ? ['first-pay'] : []),
+    ...(offers.some(o=>['tntInter','interstate'].includes(o.v)) ? ['road'] : []),
+    ...(offers.some(o=>o.v==='av') ? ['framehouse'] : []),
+    ...(offers.some(o=>o.v==='pcyc') ? ['repeat'] : []),
+    ...(state.f.matchHighlights==='clip' ? ['views','followers'] : []),
+    ...(state.f.merchPrinted && offers.some(o=>o.v==='bcw') ? ['merch'] : []),
+    'followers','first-pay','views'];
+  return ids.map(id=>open.find(g=>g.id===id)).find(Boolean) || null;
 }
 function renderCareerGoals(state) {
   const goals=careerGoals(state), box=document.createElement('section');
   box.className='career-goals';
   if (!goals.length) { box.hidden=true; return box; }
   const title=document.createElement('h3'); title.id='careerGoalsHeading'; title.tabIndex=-1; title.textContent='Career goals'; box.append(title);
+  const suggested=weekCareerGoal(state)?.id;
   const urgent = (g) => {
+    if (g.id===suggested) return 3;
     if (g.id==='first-show' || g.id==='practice') return 2;
     if (g.id==='belt' && state.f.johnnyTurn) return 2;
     if (g.id==='views' && state.f.matchHighlights==='clip' || g.id==='merch' && state.f.merchPrinted) return 1;
@@ -15498,8 +15521,12 @@ function openNotebook(initialView, focus) {
   addList('Injuries that linger', lingeringInjuries(s).map(site => [INJURIES[site].name, INJURIES[site].injury]));
   addList('Recent decisions', s.log.slice(-10).reverse().map(entry => [entry.loc || STAGES[entry.stage].name, entry.t]));
   dialog.showModal();
-  if (initialView==='goals') $('careerGoalsHeading')?.focus();
   dialog.scrollTop = 0;
+  if (initialView==='goals') {
+    const heading=$('careerGoalsHeading');
+    heading?.focus({preventScroll:true});
+    heading?.scrollIntoView({block:'start'});
+  }
 }
 
 $('notebookBtn').addEventListener('click', openNotebook);
