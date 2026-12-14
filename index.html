@@ -2742,6 +2742,7 @@ const KESTREL_TUNEUP_COST = 38; // $30 short session, $8 return bus fare.
 const KITCHEN_TABLE = { loc:'The Kitchen Table', place:'Home · After the show', bg:'onCall' };
 // Cash here is the amount the player can add to the career wallet, not gross salary.
 const WEEKLY_WORK_CASH = 100, OVERTIME_CASH = 50, SATURDAY_SHIFT_CASH = 50;
+const QUOTE_BONUS = [0,0,20,35];
 const WEIGHTS_FEE = 50, RING_SESSION_FEE = 50, CIRCUIT_RING_FEE = 10, COMEBACK_CLINIC_FEE = 10;
 var COURSE_FEE = 1500, BLOCK_FEE = 400, TRIAL_FEE = 60, WEEK_PETROL = 24;
 const SHIFT_WEEK_PAY = WEEKLY_WORK_CASH, SIDE_JOB_PAY = 75, MONTH_PAY = 4 * WEEKLY_WORK_CASH;
@@ -6930,6 +6931,7 @@ function renderQ(){
   showBoutLayout(it.t === 'bout');
   maybeLesson();
   $('choices').classList.remove('course-pay');
+  $('dbox').removeAttribute('data-week-note');
   const phone = it.t === 'collect' || (it.t === 'res' && it.speaker === 'Your phone');
   const work = it.t === 'ot' || (it.t === 'res' && ['wage', 'ot'].includes(it.kind));
   setDesk(phone ? 'phone' : work ? 'work' : it.t === 'gap' ? 'week' : it.t === 'ringside-promo' ? 'mic' : undefined);
@@ -7388,7 +7390,7 @@ function storyWeekBrief(offer, week, prep) {
     if (extra) travel.querySelector('strong').title='$'+fare+' fare and $'+extra+' additional show costs';
     const banked=[prep.drilled&&'Escape drill',prep.timing&&'+1 starting Trust',prep.rested&&'+1 starting Stamina',
       prep.promo&&'+1 opening Crowd',prep.scout&&'Tape scouting'].filter(Boolean);
-    field('banked','Prep already banked',banked.join(' · ') || 'None yet');
+    field('banked','Match prep',banked.join(' · ') || 'None yet');
   }
   const condition=field('body','Ring condition','Body '+s.bod+'/100 · '+storyBaseStamina(s.bod)+'/6 base Stamina');
   const injury = document.createElement('span'), sites=Object.keys(INJURIES).filter(site=>(s.injuries[site]||0)>0);
@@ -7403,20 +7405,44 @@ function storyWeekBrief(offer, week, prep) {
 let weekFitObserver;
 function weekChoiceTabs(box,grid,buttons) {
   const extra=buttons.filter(b=>!['work','gym','weights','mobility','light','rest','physio','promo'].includes(b.dataset.k));
-  if (!extra.length) return;
+  if (!extra.length && buttons.length<=4) return;
   const row=document.createElement('div');
   row.className='week-choice-tabs';
   row.setAttribute('role','group');
   row.setAttribute('aria-label','Weekly choice groups');
-  const tabs=['Routine','Requests & prep'].map((label,i)=>{
+  const tabs=(extra.length?['Routine','Requests & prep']:['Routine']).map((label,i)=>{
     const b=document.createElement('button'); b.type='button'; b.textContent=label+(i ? ' ('+extra.length+')' : '');
     b.setAttribute('aria-controls','acts');
     b.onclick=()=>set(i);
     row.append(b);return b;
   });
+  let shelf=0;
+  const pager=document.createElement('div');
+  pager.className='week-compact-pager';pager.setAttribute('aria-label','More weekly actions');
+  const prev=document.createElement('button'), next=document.createElement('button'), index=document.createElement('span');
+  prev.type=next.type='button';prev.textContent='‹';next.textContent='›';
+  prev.setAttribute('aria-label','Previous actions');next.setAttribute('aria-label','More actions');
+  index.setAttribute('role','status');pager.append(prev,index,next);row.append(pager);
+  prev.onclick=()=>{shelf--;applyShelf();};next.onclick=()=>{shelf++;applyShelf();};
+  function applyShelf(){
+    const list=grid.dataset.choicePage==='extra'?extra:routine;
+    const limit=innerWidth<=450 ? 2 : 0;
+    const pages=limit?Math.max(1,Math.ceil(list.length/limit)):1;
+    const enabled=box.dataset.weekLayout==='tabs'&&pages>1;
+    shelf=enabled?Math.max(0,Math.min(pages-1,shelf)):0;
+    for(const b of buttons){
+      const i=list.indexOf(b);
+      b.toggleAttribute('data-week-hide',enabled && i>=0 && Math.floor(i/limit)!==shelf);
+    }
+    pager.toggleAttribute('data-paged',enabled);
+    prev.disabled=shelf===0;next.disabled=shelf===pages-1;
+    index.textContent=enabled?(shelf+1)+' / '+pages:'';
+  }
   function set(page) {
+    shelf=0;
     grid.dataset.choicePage=page?'extra':'routine';
     tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===page)));
+    applyShelf();
     box.scrollTop=0;
   }
   const heading = label => {
@@ -7425,7 +7451,7 @@ function weekChoiceTabs(box,grid,buttons) {
   };
   const routine = buttons.filter(b=>!extra.includes(b));
   extra.forEach(b=>b.dataset.weekExtra='true');
-  grid.replaceChildren(heading('Routine'), ...routine, heading('Requests & Prep'), ...extra);
+  grid.replaceChildren(heading('Routine'), ...routine, ...(extra.length?[heading('Requests & Prep'), ...extra]:[]));
   box.dataset.weekLayout='tabs';
   box.append(row);
   set(0);
@@ -7455,6 +7481,13 @@ function weekChoiceTabs(box,grid,buttons) {
           ? '.act[data-week-extra]:not(:disabled)' : '.act:not([data-week-extra]):not(:disabled)');
         target?.focus({preventScroll:true});
       } else if (box.dataset.weekLayout === 'tabs') box.scrollTop=scroll;
+      applyShelf();
+      if(grid.contains(active)&&active.hasAttribute('data-week-hide')){
+        const list=grid.dataset.choicePage==='extra'?extra:routine;
+        const limit=2;
+        shelf=Math.floor(list.indexOf(active)/limit);applyShelf();
+        if(active.isConnected)active.focus({preventScroll:true});
+      }
     });
   };
   weekFitObserver = new ResizeObserver(fit);
@@ -7476,7 +7509,7 @@ function renderGap(it){
   const sp = $('speaker'); sp.textContent = 'Your Week'; sp.className = 'speaker narr'; setAccent(CAST.you.rim);
   const dl = $('dialogue'); dl.className = 'dialogue';
   const box = $('choices'); box.innerHTML = '';
-  const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = 'How do you spend the weeknights?';
+  const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = 'Choose a weeknight';
   const grid = document.createElement('div'); grid.className = 'acts'; grid.id = 'acts';
   grid.setAttribute('aria-label','Weekly activities');
   const next = s.mo.cal.findIndex((week, w) => w >= it.w && week.show && !week.missed);
@@ -7580,7 +7613,16 @@ function renderGap(it){
     next === it.w ? 'You’re booked this Saturday. The fuel has to be in your pocket before you leave. A shift this week is money, and less time getting the match ready.'
     : next >= 0 ? 'Prep carries into your ' + WEEKW[next].toLowerCase() + ' weekend booking.'
     : 'No match left this month. Pick what you’ll need next month: cash, recovery, practice or a bigger following.';
-  typeText(dl, prompt);
+  if (ask && prompt.length>205) {
+    stopTyping();
+    const note=document.createElement('details'), top=document.createElement('summary'), full=document.createElement('p');
+    note.className='week-request-note';
+    top.textContent=s.f.mustWork?'The bills come first':home?'They want you there':'Unpaid request · '+ask.name;
+    full.textContent=prompt;
+    note.append(top,full);dl.replaceChildren(note);
+    $('dbox').setAttribute('data-week-note','');
+    note.addEventListener('toggle',()=>{if(!note.open)$('dbox').scrollTop=0;});
+  } else typeText(dl,prompt);
 }
 function doGap(it, k, creditor){
   if (busy || s.q?.[s.qi] !== it || k === 'physio' && (s.circuit || s.f.mustWork || s.mon<PHYSIO_FEE || !lingeringInjuries(s).length)) return;
@@ -7801,13 +7843,18 @@ function renderOT(it){
   const grid = document.createElement('div'); grid.className = 'acts'; grid.id = 'otActs';
   const options=[
     ['stay','Take overtime','On top of regular pay. Give up next week’s free evenings.',choiceStatLabels({mon:OVERTIME_CASH,bod:-2})],
-    ...(!s.circuit ? [['desk','Play the quote desk','Same overtime. Match three client briefs for up to $10 extra.',choiceStatLabels({mon:OVERTIME_CASH,bod:-2})]] : []),
+    ...(!s.circuit ? [['desk','Play the quote desk','$50 base. 2 right: +$'+QUOTE_BONUS[2]+'. All 3: +$'+QUOTE_BONUS[3]+'.',['+$'+OVERTIME_CASH+'–$'+(OVERTIME_CASH+QUOTE_BONUS[3])+' Cash','−2 Body']]] : []),
     ['home','Clock off and go home','Keep your free evenings next week.',['No overtime pay']]
   ];
   grid.toggleAttribute('data-quote-offer',!s.circuit);
   options.forEach(([k, t, d, impacts]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'act'; b.dataset.k = k;
     b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = t; b.querySelector('span').textContent = d;
+    if (k==='desk') {
+      b.classList.add('quote-route');
+      const badge=document.createElement('small');badge.className='quote-route-label';badge.textContent='OPTIONAL MINIGAME';
+      b.prepend(badge);
+    }
     appendChoiceImpacts(b, impacts);
     b.onclick = () => k==='desk' ? runQuoteDesk(it) : doOT(it,k); grid.appendChild(b); });
   box.append(grid);
@@ -7883,7 +7930,7 @@ function runQuoteDesk(it) {
         }
         if(!hit)button.dataset.match='no';
         playCues([hit?'lock':'blockedMove']);
-        const bonus=correct===3 ? 10 : correct===2 ? 5 : 0;
+        const bonus=QUOTE_BONUS[correct];
         panel.querySelector('.quote-feedback').textContent=(hit?'✓ Quote accepted':'× Returned · matching quote marked')+
           (round===2?'  ·  '+correct+'/3 accepted  ·  '+(bonus?'+$'+bonus+' bonus':'Standard overtime pay'):'');
         const next=contButton(round===2?'Collect $'+(OVERTIME_CASH+bonus):'Next brief',()=>{
@@ -7958,6 +8005,12 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
       if (src) {
         pic.src = artworkURL(src);
         frameArt(pic, src);
+        const bounds = typeof PORTRAIT_FRAMES !== 'undefined' && PORTRAIT_FRAMES[src];
+        // A full-body cut-out needs a closer crop than an existing bust.
+        if (bounds) {
+          const [, , w, h, ar] = bounds;
+          pic.style.setProperty('--recap-zoom', Math.max(1.5, Math.min(2.85, h * ar / w * 1.5)));
+        }
         pic.onerror = () => frame.remove();
         frame.append(pic);
         group.append(frame);
@@ -8899,7 +8952,7 @@ function renderTapeStudy(it) {
 }
 
 // Match/promo timers count played time, not time in Pause or another tab.
-const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.promo-cam,.pack-beat,.tape-game,.reel-game,.merch-game,.canteen-game,.lift-game,.chain-game,.quote-desk,.drive-arcade';
+const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.five-count-beat,.promo-cam,.pack-beat,.tape-game,.reel-game,.merch-game,.canteen-game,.lift-game,.chain-game,.quote-desk,.drive-arcade';
 const challengeJobs = new Set();
 let challengePausedAt = null, challengePauseTotal = 0;
 function challengeNow() {
@@ -9375,6 +9428,66 @@ function runNearFall(box, onDone, {underCover} = {}) {
   box.replaceChildren(beat);
   beat.scrollIntoView({block:'nearest'});
   btn.focus({preventScroll:true});
+}
+
+/* The referee's count is its own clock. The actual pictured number is the
+   decision state, so a slow frame or a paused game cannot turn four into five. */
+function runTagFiveCount(box,it,onDone,onBack) {
+  const panel=document.createElement('section');
+  panel.className='five-count-beat';panel.dataset.count='0';
+  panel.setAttribute('aria-label','Referee’s five-count');
+  panel.innerHTML='<header><strong>THE REF’S FIVE-COUNT</strong><span></span></header>'
+    +'<div class="five-count-view" aria-hidden="true"><img alt="" draggable="false"><b>READY</b> <i></i></div>'
+    +'<div class="five-count-stakes"><span>1–3 · +1 Crowd / −1 Stamina</span><span>4 · +3 Crowd / −2 Stamina</span><span>5 · Warning / −1 Crowd / −1 Teamwork / −1 Stamina</span></div>'
+    +'<p class="sr-only" role="status"></p><footer></footer>';
+  const own=it.b.tag.legal==='you', legal=own?activeRingBilling(it):'Robby';
+  const exit=own?'Robby':activeRingBilling(it);
+  panel.querySelector('header span').textContent=legal+' stays legal';
+  if(own)panel.querySelector('.five-count-stakes span:nth-child(2)').textContent+=' / −1 Body later';
+  panel.querySelector('img').src=artworkURL('assets/referee/hall.webp');
+  const bg=$('arenaBackdrop').getAttribute('href')||artworkURL('assets/minigames/rope-break.webp');
+  panel.style.setProperty('--count-venue','url("'+bg+'")');
+  const number=panel.querySelector('.five-count-view b'), call=panel.querySelector('[role=status]');
+  const controls=panel.querySelector('footer');
+  let tick=0, started=false, done=false, job=null;
+  const live=()=>panel.isConnected && s.q?.[s.qi]===it && !document.hidden && !$('careerNotebook').open;
+  function button(label,callback,cls){
+    const el=document.createElement('button');el.type='button';el.className='choice-btn '+cls;
+    el.textContent=label;el.onclick=callback;controls.append(el);return el;
+  }
+  function finish(n) {
+    if(!live()||done)return;
+    done=true;cancelChallengeJob(job);
+    panel.dataset.result=n===5?'warning':n===4?'big':'clean';
+    number.textContent=n===5?'WARNING':n===4?'OUT AT FOUR':'CLEAR';
+    call.textContent=n===5?'Five. The referee breaks it up.':exit+' clears the ring.';
+    controls.querySelectorAll('button').forEach(el=>el.disabled=true);
+    delayChallenge(panel,()=>onDone(n),FAST?70:520);
+  }
+  function count(){
+    if(!live()||done)return;
+    ++tick;panel.dataset.count=String(tick);
+    number.textContent=tick===4?'4!':String(tick);
+    call.textContent=tick===4?'Four. Get out now.':String(tick);
+    playCues(tick===5?['blockedMove']:['count']);
+    if(tick===5){finish(5);return;}
+    job=delayChallenge(panel,count,FAST?300:660);
+  }
+  const main=button('Start the double-team',()=>{
+    if(!live()||done)return;
+    if(started){finish(Math.max(1,tick));return;}
+    started=true;back.hidden=safe.hidden=true;
+    main.textContent=exit+' out!';
+    count();
+  },'five-count-action');
+  const safe=button('Untimed: leave early',()=>finish(3),'five-count-secondary');
+  const back=button('Back to calls',()=>{if(live()&&!started&&!done)onBack();},'five-count-secondary');
+  main.addEventListener('keydown',e=>{
+    if(e.key!==' '&&e.key!=='Enter')return;
+    if(e.repeat){e.preventDefault();e.stopPropagation();return;}
+    if(started){e.preventDefault();e.stopPropagation();main.click();}
+  });
+  box.replaceChildren(panel);main.focus({preventScroll:true});
 }
 
 /* An untimed hot-tag cut-in. Read the corner, pick your approach,
@@ -10900,7 +11013,8 @@ function ringsideCall(b) {
     return (b.tag.legal === 'you' ? 'You’re' : 'Robby’s') + ' legal for the finish.';
   }
   if (partyBooking(b)) return b.phase === 0 ? 'Twenty kids on the lawn. Give them someone to scream for.'
-    : partyKidReady(b) ? 'The birthday kid wants his moment. Give it to him, keep it gentle, or give the uncle his bump?'
+    : b.partyOpenedWithKid ? 'The kids are chanting. Keep it going or change the pace?'
+    : partyKidReady(b) ? 'The birthday kid is ready. How big do you go?'
       : 'The birthday kid isn’t sure yet. Keep it gentle or go big for the uncle?';
   if (b.phase === 0) {
     if (b.format === 'sprint') return b.production === 'camera' ? 'Work the lit corner, then give them one turn.' : 'Open quick. You’ll get one turn before the finish.';
@@ -10975,6 +11089,9 @@ function ringsideReaction(b) {
   if (last.move === 'body-rebound') return 'The running comeback lands';
   if (last.move?.startsWith('hope-')) return 'The crowd sees a way back';
   if (['cut-sell','cut-breathe','cut-visible','cut-quiet'].includes(last.move)) return 'The heel cuts off the first fightback';
+  if (last.tagCount===5) return 'Five · The ref breaks it up';
+  if (last.tagCount===4) return 'Double-team lands · Out at four';
+  if (last.tagCount) return 'Quick double-team · Clear of the count';
   if (last.move === 'pair-stop-shortcut') return 'You wave Robby off. Clean tag.';
   if (last.motion === 'tag') return b.tag?.legal === 'johnny' ? 'Robby tags in' : 'You tag in';
   if (b.tag?.legal === 'johnny' && last.motion === 'bump') return 'Robby hits the mat';
@@ -11467,7 +11584,7 @@ function matchCrowdAppeal(b, result) {
 
 function finishChoiceNote(it, key) {
   const { b } = it;
-  if (key === 'safe-singles') return 'Keep the booked winner · No extra wear · Less Rep and Crowd';
+  if (key === 'safe-singles') return 'Same winner · No bump · +1 Rep · Crowd cools';
   if (key === 'booked' && nearRopes(b)) return 'Rope break likely';
   if (key === 'pair-finish' || key === 'booked') {
     if (bookedFinishReady(b)) return 'Keep the agreed winner · +3 Rep if the finish goes cleanly';
@@ -12214,7 +12331,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
       (b.phase === 3 || key === 'refuse-finish' ? finishChoiceNote(it, key) : '')) || matchChoiceHint(b, key);
     const timing = matchTimingKind(b,key);
-    const {risk,impacts}=timing === 'hot-tag' ? {risk:null,impacts:[]} : s.circuit ? {risk:staminaOverreach(b,key),impacts:[]} : matchChoiceReadout(b,key);
+    const {risk,impacts}=['hot-tag','five-count'].includes(timing) ? {risk:null,impacts:[]} : s.circuit ? {risk:staminaOverreach(b,key),impacts:[]} : matchChoiceReadout(b,key);
     if (cost || risk || impacts.length || timing) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
@@ -12226,6 +12343,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         extra.textContent = timing === 'rope' ?
           (key === 'heel-crawl-rope' ? 'Clean crawl: +1 extra Stamina · Risk a hit' : 'Optional rope challenge · Keep Crowd or risk a hit') :
           timing === 'hot-tag' ? 'Read the corner · Choose how to make a legal tag' :
+          timing === 'five-count' ? 'Leave early, or hit the bigger move on four' :
           timing === 'lift' ? 'Tap to lift' :
           timing === 'chain' ? 'Watch · Copy' :
           timing === 'nearfall' ? (key === 'take-two' ? 'Optional mat-level count · Clean timing saves 1 Stamina' : 'Optional mat-level count · Up to +1 Crowd') : 'Optional timing · Up to +1 Crowd';
@@ -12287,6 +12405,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       renderBout(it, true, {countShown});
       choices.querySelector('button').focus({ preventScroll:true });
       };
+      if (timingKind === 'five-count') {
+        runTagFiveCount(choices,it,count=>go({kind:'five-count',count}),()=>{
+          renderBout(it); choices.querySelector('[data-move="pair-double"]')?.focus({preventScroll:true});
+        });
+        return;
+      }
       if (timingKind === 'hot-tag') {
         runHotTag(choices,it,route => go({kind:'hot-tag',route}),()=>{
           renderBout(it); choices.querySelector('[data-move="pair-hot"]')?.focus({preventScroll:true});
@@ -12327,7 +12451,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     choices.append(button);
   }
   if (moveCards.some(([, , missing]) => missing.length)) choices.append(rejection);
-  if (hasPartnerRead(b) && moveCards.length>=6) pageComebackCalls(choices);
+  if (moveCards.length>=4) pageComebackCalls(choices);
 }
 
 // Keep complete call cards on screen. Pages only affect visibility, never
@@ -12346,7 +12470,7 @@ function pageComebackCalls(box) {
   status.setAttribute('role','status');
   nav.append(previous,status,next);
   box.prepend(nav);
-  const full=matchMedia('(min-width:1350px) and (min-height:850px)');
+  const full=matchMedia('(min-width:1180px) and (min-height:720px)');
   let first=0;
   const count=()=>full.matches ? 4 : 2;
   function show(start) {
@@ -12356,6 +12480,7 @@ function pageComebackCalls(box) {
     previous.disabled=first===0;
     next.disabled=last===buttons.length;
     status.textContent='Calls '+(first+1)+'–'+last+' of '+buttons.length;
+    nav.toggleAttribute('data-all-visible',buttons.length<=count());
     box.scrollTop=0;
   }
   previous.onclick=()=>{show(Math.max(0,first-count())); if(previous.disabled) next.focus({preventScroll:true});};
@@ -12373,7 +12498,7 @@ window.addEventListener('resize',()=>{matchCallPageResize?.();});
 
 function matchTimingKind(b,key) {
   if (b.drill) return '';
-  if (b.tag) return key === 'pair-hot' && b.phase === 2 ? 'hot-tag' : '';
+  if (b.tag) return key === 'pair-hot' && b.phase === 2 ? 'hot-tag' : key==='pair-double' && tagFiveCountReady(b) ? 'five-count' : '';
   if (b.phase === 1 && key === 'ropes' || b.heelLed && b.phase === 4 && key === 'heel-crawl-rope') return 'rope';
   if (b.heelLed || b.mask) return '';
   if (key === 'slam' && liftChallengePlan(b)) return 'lift';
@@ -13685,6 +13810,9 @@ function validBout(it) {
     && (b.reelTake == null || b.mediaBrief && b.production === 'camera' && ['frame-open','frame','trained'].includes(b.reelTake))
     && (b.mediaBrief == null || b.mediaBrief === true && !b.drill && !b.mask && b.format !== 'rumble')
     && (b.entranceRibDance == null || b.entranceRibDance === true && !!b.tag && it.venue === 'widebay' && !!b.johnnyAngle)
+    && (b.last?.tagCount == null || b.last.move==='pair-double' && b.sixBeat && !!b.tag && b.phase===2
+      && Number.isInteger(b.last.tagCount) && b.last.tagCount>=1 && b.last.tagCount<=5 && !b.last.result)
+    && (b.partyOpenedWithKid == null || b.partyOpenedWithKid===true && b.carny==='party' && !b.tag && !b.drill)
     && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
     && (b.reelAgenda == null || b.reelAgenda === true && b.sixBeat === true && b.caller==='showboat' && !b.tag && !b.drill)
     && (b.reelPlan == null || b.reelAgenda===true && ['all','trade','no'].includes(b.reelPlan))

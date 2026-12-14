@@ -265,24 +265,25 @@ function routineTrustCapped(b, move) {
    lawn full of kids, give the birthday kid his moment, and keep it gentle on a
    ring with no spring. The kid only comes up if the kids are already with you. */
 const PARTY_MOVES = {
-  0: [['lock','Lock up slowly so the little ones can follow'],
+  0: [['lock','Start with a slow lock-up'],
       ['party-hat','Steal the birthday kid’s party hat'],
-      ['party-high-five','High-five every kid along the apron']],
+      ['party-high-five','High-five the front row']],
   1: [['party-kid-help','Let the birthday kid “save” the day'],
-      ['party-gentle','Keep it gentle: big, slow moves they can copy'],
-      ['party-big-bump','Take the big bump the uncle keeps yelling for']]
+      ['party-gentle','Keep it gentle'],
+      ['party-big-bump','Give the uncle the big bump']]
 };
 // The normal character is a babyface. Heel beats (stealing the hat) belong on the mask.
 function partyMoves(b) {
   const moves = PARTY_MOVES[b.phase].map(m => [...m]);
   if (!b.mask && b.phase === 0) {
     const hat = moves.findIndex(m => m[0] === 'party-hat');
-    if (hat >= 0) moves[hat] = ['party-chop', 'Wave the birthday kid in to chop the heel'];
+    if (hat >= 0) moves[hat] = ['party-chop', 'Give the kid his big opening'];
   }
+  if(b.phase===1 && b.partyOpenedWithKid) moves[0]=['party-chant','Let the kids lead a chant'];
   return moves;
 }
 function partyBooking(b) { return b.carny === 'party' && !b.tag && !b.drill && (b.phase === 0 || b.phase === 1); }
-function partyKidReady(b) { return b.heat >= 3; }
+function partyKidReady(b) { return b.heat >= 3 && b.trust >= 2; }
 const CROWD_DRIFT_LINE = 'The noise settles while nothing new happens. A few people at the back go back to their drinks.';
 
 const BOUT_RINGS = {
@@ -565,7 +566,8 @@ function boutCue(b) {
   }
   if (partyBooking(b)) return b.phase === 0
     ? 'The bell is a kid with a saucepan. Twenty children sit on the grass in party hats, and the birthday kid is right at the front. Give them a match they can follow.'
-    : partyKidReady(b) ? 'The birthday kid is up on his knees, fists ready. Your opponent catches your eye and nods towards him. The uncle is yelling for a big bump from the plastic chairs.'
+    : b.partyOpenedWithKid ? 'The birthday kid has had his big moment. His friends are still chanting. You can work with that without asking him to come up again.'
+      : partyKidReady(b) ? 'The birthday kid is up on his knees, fists ready. Your opponent catches your eye and nods towards him. The uncle is yelling for a big bump from the plastic chairs.'
       : 'The kids are still deciding whether this is scary or funny. The birthday kid is holding his mum’s hand. The uncle is yelling for a big bump from the plastic chairs.';
   if (b.liberty && b.phase === 1 && !b.libertyDealt) return 'He was meant to step into your next move. Instead he throws a forearm you never agreed to, and it lands for real. He watches to see whether you’ll let it go.';
   const exchange = boutExchange(b);
@@ -674,7 +676,8 @@ function scoutedReadLabel(b) {
 function canSimplifySingles(b) {
   return b.sixBeat && b.phase===3 && !b.tag && !b.drill && !b.mask && !b.politics
     && !['timed','rumble'].includes(b.format) && !b.storySpot && !nearRopes(b)
-    && b.wind===0 && b.trust>0 && !bookedFinishReady(b);
+    && !b.heelLed && !b.faceCoach && b.trust>0
+    && (b.wind===0 && !bookedFinishReady(b) || b.careerAccess?.restricted || b.careerAccess?.condition < 30);
 }
 const RING_SKILL = { redirect:8, chain:18 };
 function skillMoves(b) {
@@ -712,6 +715,13 @@ function matchMoveRequirements(b, key) {
   }
   if (key === 'slam' && canReadComeback(b)) wind(1);
   if (key === 'catch-showboat') wind(1);
+  if (partyBooking(b)) {
+    if (['party-chop','party-kid-help'].includes(key)) {
+      trust(2);wind(1);
+      if (key==='party-kid-help' && b.heat<3) missing.push('Crowd '+b.heat+'/3');
+    }
+    if (key==='party-big-bump') wind(1);
+  }
   // Keep authored incidents, drills and old mid-match saves on their existing rules.
   if (!Number.isInteger(a?.condition) || b.tag || b.drill || b.mask || b.rookie ||
     b.politics || b.storySpot || b.liberty || b.interruptions || b.lastLocal || b.botchedSpot || b.reelAgenda) return missing;
@@ -729,6 +739,9 @@ function matchMoveRequirements(b, key) {
   return missing;
 }
 const LOCKED_MOVE_PREVIEWS = Object.freeze({
+  'party-chop':'Big opening cheer · Costs a breath · Uses the kid’s one spot',
+  'party-kid-help':'Big cheer · Costs a breath · No fall',
+  'party-big-bump':'Biggest cheer · Costs a breath, Trust and Body',
   rush:'A bigger opening reaction · Costs 2 Stamina',
   slam:'Big Crowd reaction if it lands · Costs 3 Stamina and adds wear',
   'extra-finish':'A bigger reaction if it lands · Risks the agreed ending',
@@ -774,18 +787,19 @@ function matchChoiceHint(b, key) {
   switch (key) {
     case 'skill-redirect': return '8 Skill · −1 Stamina · +1 Trust · No bump';
     case 'party-hat': return 'Give the kids a villain to scream at · Costs 1 Stamina';
-    case 'party-chop': return 'The kid gets a shot on the heel · The lawn cheers him · Get your breath back';
-    case 'party-high-five': return 'Win the little ones over · Get your breath back';
-    case 'party-kid-help': return partyKidReady(b) ? 'The big party moment · The kids are ready for it' : 'Needs the kids warmed up first · He may freeze';
-    case 'party-gentle': return 'What the parent asked for · Builds Trust · Get your breath back';
-    case 'party-big-bump': return 'Big cheer from the uncle · A lawn ring has no spring · The parent won’t like it';
+    case 'party-chop': return 'Big opening cheer · Use the kid’s one big moment now';
+    case 'party-high-five': return 'Get your breath back without taking a fall';
+    case 'party-kid-help': return 'Give the kid his big moment · No fall';
+    case 'party-chant': return 'Keep the kids cheering without taking a fall';
+    case 'party-gentle': return 'Keep the parent happy and get your breath back';
+    case 'party-big-bump': return 'Biggest cheer · The lawn ring hits hard';
     case 'squeeze-ok': return b.wind >= 3 ? 'Keep the pace · He trusts your call' : 'You’re short of breath · He will feel it in your grip';
     case 'squeeze-slow': return 'Get your breath back · He trusts you more · The crowd gets restless';
     case 'vet-extend': return 'His highlight · Big Trust gain · Costs breath and Body';
     case 'cut-stick': return 'Keep your agreed comeback · He gives less Trust · Adds wear';
     case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
-    case 'lock': return 'Build Crowd and Trust · No Stamina cost · He relaxes. Next call is easier';
+    case 'lock': return partyBooking(b) ? 'Get your partner onside without spending breath' : 'Build Crowd and Trust · No Stamina cost · He relaxes. Next call is easier';
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Spends breath you may need later';
     case 'play': return 'Save your breath · Crowd response depends on the room · Keeps you fresh for the heat';
     case 'heel': return 'Draw boos from his corner · Costs 1 Stamina';
@@ -801,7 +815,7 @@ function matchChoiceHint(b, key) {
     case 'turn-sell': return 'Gain Crowd and Trust in centre · Adds wear';
     case 'sell': return 'Give him the lead · You take the bump · He trusts the sell. Comeback is yours to call';
     case 'ropes': return b.ring === 'tight' && !b.checked ?
-      'Try to catch a breath · The ref may miss the break' : 'Buy a breath · An abrupt break can cool the Crowd';
+      'Try to catch a breath · The ref may miss the break' : 'Recover more Stamina without taking a fall · Crowd can cool';
     case 'cutoff': return 'Fight for a quick reaction · Risk taking the bump instead';
     case 'slam': {
       if (b.ring === 'soft' && !b.checked) return 'Unsafe on this mat · Costs 2 Stamina and 3 Body';
@@ -1037,6 +1051,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   const tagBefore = b.tag ? {partnerWindBefore:b.tag.wind, syncBefore:b.tag.sync} : {};
+  const tagCount=move==='pair-double' && delivery?.kind==='five-count' && tagFiveCountReady(b) && Number.isInteger(delivery.count) && delivery.count>=1 && delivery.count<=5 ? delivery.count : null;
   const supportBefore = b.heelLed ? b.heelSupport : undefined;
   let text, motion = 'lock', result = null, holdPhase = false, challengeMiss = false;
   const exchange = boutExchange(b)?.moves[move];
@@ -1325,30 +1340,36 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       result={won,rep:1};
     } else ({text, motion, result} = workTag(b, move, delivery));
   }
-  else if (partyBooking(b) && move.startsWith('party-')) {
-    if (move === 'party-hat') {
-      b.heat += 2; b.trust++; b.wind--; motion = 'strike';
+  else if (partyBooking(b) && (move==='lock'||move.startsWith('party-'))) {
+    if (move === 'lock') {
+      b.heat++;b.trust+=2;
+      text='You start with a slow lock-up. The front row can follow the hands, and your opponent knows you’re not about to rush him.';
+    } else if (move === 'party-hat') {
+      b.heat += 3; b.trust--; b.wind--; motion = 'strike';
       text = 'You pluck the paper hat off the birthday kid and put it on yourself. Twenty children scream at once. Your opponent points at you like a sheriff, and now the whole lawn knows what this match is about.';
     } else if (move === 'party-chop') {
-      b.heat += 2; b.trust++; b.wind++;
-      text = 'You wave the birthday kid up. He chops your opponent across the chest. Your opponent sells it like it broke him in half, and the lawn cheers the kid. You get your breath back while they do.';
+      b.heat += 3; b.wind--;b.partyOpenedWithKid=true;
+      text = 'You spend a breath getting the birthday kid to the apron. Your opponent sells his little chop and the lawn erupts. That’s his big moment done; you won’t ask him to do it twice.';
     } else if (move === 'party-high-five') {
-      b.heat++; b.wind++;
+      b.heat++; b.wind+=2;
       text = 'You walk the apron slapping every small hand that reaches up. One kid keeps his hand up for a second go. It’s quiet work, and your breath comes back while you do it.';
     } else if (move === 'party-kid-help') {
       b.partyKid = partyKidReady(b) ? 'hero' : 'froze';
       if (b.partyKid === 'hero') {
-        b.heat += 3; b.trust++; b.wind--; motion = 'bump';
+        b.heat += 3; b.wind--; motion = 'strike';
         text = 'You wave the birthday kid up onto the apron. He swings a tiny forearm at your opponent, and your opponent flies backwards like the kid hit him with a car. The lawn loses its mind. His mum is filming with both hands.';
       } else {
         b.heat--; b.wind--; holdPhase = false;
         text = 'You wave the birthday kid over. He looks at the ring, looks at your opponent, and hides behind his mum’s legs. Nobody had warmed him up to it. The spot dies and you get up again.';
       }
+    } else if (move==='party-chant') {
+      b.heat+=2; b.trust--;
+      text='The kids pick up the chant. You use the extra beat instead of going back to the hold. Your opponent has to wait for the next call.';
     } else if (move === 'party-gentle') {
       b.heat++; b.wind++; b.trust++;
       text = 'You slow everything down: a big arm wave, a stomp, a slow-motion slam with your opponent landing like a feather. Three kids on the grass copy the stomp. The parent gives you a thumbs-up.';
     } else {
-      b.heat += 2; b.wind--; b.wear += 2; b.partyRough = true; motion = 'bump';
+      b.heat += 4; b.wind--; b.trust--; b.wear += 2; b.partyRough = true; motion = 'bump';
       text = 'You take the big back bump the uncle keeps calling for. There’s no spring in a ring on a lawn. The kids cheer, the uncle claps, and the parent puts a hand over the youngest one’s eyes.';
     }
   }
@@ -1357,7 +1378,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.heat++; b.trust++;
       text = 'You trade holds until the front row starts following the hands. He relaxes his grip. You can work with that.';
     } else if (move === 'rush') {
-      b.heat += 2; b.wind -= 2; motion = 'strike';
+      b.heat += 3; b.wind -= 2; motion = 'strike';
       text = 'The dropkick takes him off his feet. The front row barks. You’ve spent your biggest surprise inside thirty seconds.';
     } else if (move === 'heel') {
       b.heat += 2; b.wind--;
@@ -1447,14 +1468,15 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.heat++; b.trust++; b.wear++; motion = 'bump';
       text = 'You go down on the first shot. The ref gets between you and the next one, and the front row lets him hear about it.';
     } else if (move === BOUT_CALLERS[b.caller].best) {
-      b.heat += 2; b.trust++; b.wind += move === 'cutoff' ? -1 : 1;
+      b.heat += 2; b.trust++; b.wind += move === 'cutoff' ? -1 : move === 'ropes' ? 2 : 1;
       b.wear += move === 'sell' ? 1 : 0;
       motion = move === 'sell' ? 'bump' : move === 'cutoff' ? 'strike' : 'lock';
       text = BOUT_CALLERS[b.caller].payoff;
     } else if (move === 'ropes') {
       if (!b.checked) b.heat--;
-      b.wind++;
-      text = 'The ref gets the break. Your opponent backs off. So does the crowd.';
+      b.wind += 2;
+      text = b.checked ? 'The ref sees the rope straight away. Your opponent backs off long enough for you to get two good breaths.'
+        : 'The ref gets the break. You get two good breaths, but the crowd goes quiet waiting for him to let go.';
     } else {
       b.wind--; b.trust--; b.wear += 2; motion = 'bump';
       text = move === 'sell'
@@ -1740,7 +1762,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const streakBefore = b.streak || 0;
   b.streak = b.heat > heatBefore ? Math.min(30, (b.streak || 0) + 1) : 0;
   b.bestStreak = Math.max(b.bestStreak || 0, b.streak);
-  b.last = { text, motion, result, heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(risk ? {overreach:risk} : {}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
+  b.last = { text, motion, result, heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }
@@ -1798,6 +1820,10 @@ function tagOptions(b) {
   ];
 }
 
+function tagFiveCountReady(b) {
+  return !!b.tag && b.sixBeat && !b.drill && b.phase===2 && b.tag.sync>=3 &&
+    (b.tag.legal==='you' ? b.wind : b.tag.wind)>=2;
+}
 function tagChoiceRead(b, move) {
   const t=b.tag, own=t.legal==='you', stamina=own?b.wind:t.wind;
   switch(move) {
@@ -1809,7 +1835,7 @@ function tagChoiceRead(b, move) {
     case 'pair-ref': return 'Put the ref on your corner · Builds Teamwork';
     case 'pair-wait': return 'Builds Crowd · Costs '+(own?'your':'Robby’s')+' stamina';
     case 'pair-hot': return t.lane ? 'Visible tag · Bigger crowd reaction' : 'Draw the ref around first · Costs 1 stamina';
-    case 'pair-double': return t.sync>=3&&stamina>=2 ? 'Ready · Costs the legal wrestler 2 stamina' : t.sync<3 ? 'Risky · Needs at least 3 Teamwork' : 'Risky · Legal wrestler needs 2 stamina';
+    case 'pair-double': return tagFiveCountReady(b) ? 'Clear the ring before five' : t.sync>=3&&stamina>=2 ? 'Ready · Costs the legal wrestler 2 stamina' : t.sync<3 ? 'Risky · Needs at least 3 Teamwork' : 'Risky · Legal wrestler needs 2 stamina';
     case 'pair-use-shortcut': return t.lane ? 'Ref will see the shortcut' : 'Ref isn’t looking · Risks Teamwork';
     case 'pair-stop-shortcut': return t.lane ? 'Clean tag · Builds Teamwork' : 'Clean tag once the ref turns · Costs 1 stamina';
     case 'pair-stay': return 'Keep the same wrestler legal · No wear'+
@@ -1929,7 +1955,19 @@ function workTag(b, move, delivery = null) {
       }
       break;
     case 'pair-double':
-      if (t.sync >= 3 && (you ? b.wind : t.wind) >= 2) {
+      if (tagFiveCountReady(b) && delivery?.kind==='five-count' && Number.isInteger(delivery.count) && delivery.count>=1 && delivery.count<=5) {
+        const n=delivery.count;
+        if(n===5){
+          spend(1);t.sync--;b.heat--;
+          text='The ref reaches five while you’re both still inside. He breaks it up and warns your corner. The legal wrestler stays in and the agreed finish is still on.';
+        } else if(n===4) {
+          spend(2);b.heat+=3;motion='strike';
+          text='You hit the whole double-team. On four, the extra wrestler gets back through the ropes and the crowd comes up. The ref points at the same legal wrestler.';
+        } else {
+          spend(1);b.heat++;motion='strike';
+          text='You land the first part and send the extra wrestler straight back to the apron. The ref never gets close to five. The legal wrestler still has breath for the finish.';
+        }
+      } else if (t.sync >= 3 && (you ? b.wind : t.wind) >= 2) {
         spend(2); b.heat += 3; motion = 'strike';
         text = 'You get the double-team in and clear the ring on the ref’s count. He points at the same legal wrestler.';
       } else {

@@ -62,7 +62,7 @@ In ordinary singles, a botched lift, chain, clap or other failed exchange at zer
 
 ### Office overtime: the quote desk
 
-In Story Mode, **Play the quote desk** is an alternative to taking the ordinary overtime payout. Match both symbols on each of three client briefs to one of three quotes. The wrong quotes each share one detail with the brief; on a miss, the matching quote gets an outline. Click, tap, or use 1–3. No timer. Two correct quotes earn a $5 bonus and three earn $10, on top of the same $50 overtime, −2 Body and the loss of next week’s free evenings. Nothing is applied until you collect the result. Going back or resuming a save from mid-round returns you to the overtime choice without collecting anything.
+In Story Mode, **Play the quote desk** is an alternative to taking the ordinary overtime payout. Match both symbols on each of three client briefs to one of three quotes. The wrong quotes each share one detail with the brief; on a miss, the matching quote gets an outline. Click, tap, or use 1–3. No timer. Two correct quotes earn a $20 bonus and three earn $35, on top of the same $50 overtime, −2 Body and the loss of next week’s free evenings. Nothing is applied until you collect the result. Going back or resuming a save from mid-round returns you to the overtime choice without collecting anything.
 
 
 ### The road to Ternhaven
@@ -72,3 +72,7 @@ On the long northbound trips before the tag and singles matches, play an optiona
 ### Promo camera and the beat
 
 The needle is drawn and judged from the same displayed position. Start with the primary button, then press **Say it** or tap the track as the needle crosses gold. The primary button gently pulses, brightens at the actual hit window, and takes keyboard input without waiting for key release. Untimed delivery still works. Right words alone can earn at most +2 Crowd Appeal; a total miss earns none. Clean takes earn the larger payout (up to +6 for Straight), and the normal-voice Rep bonus requires both takes to land clean. A cold post does not bring people to the next match. The phone shows a separately framed portrait, not a zoomed crop of the garage's wide story panel.
+
+### Tag-team five-count
+
+In ready Story Mode tag-team comebacks (3 Teamwork and 2 Stamina on the legal wrestler), the double-team opens a referee cut-in. Start it yourself. Clear the extra wrestler on one through three for +1 Crowd at a cost of 1 Stamina, or stay until four for +3 Crowd at a cost of 2 Stamina and the usual Body wear if you are legal. On five the referee interrupts: lose 1 Crowd and 1 Teamwork and spend 1 Stamina, but no disqualification or automatic change of finish. The same wrestler stays legal. The number on screen is the number scored. Pause freezes it; the untimed button takes the early exit at the same cost and result. Back cancels before the count. Reload before the exchange resolves returns to your choices; reload afterward keeps the result without spending again.

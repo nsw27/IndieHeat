@@ -48,10 +48,10 @@ const {chromium}=require('playwright');
     assert.match(await feedback.innerText(),i<expectedHits?/accepted/i:/returned/i);
     await fit('.quote-desk');
     assert.deepEqual(await stats(),[140,59,null,'ot']);
-    const amount=50+(expectedHits===3?10:expectedHits===2?5:0);
+    const amount=50+(expectedHits===3?35:expectedHits===2?20:0);
     await page.getByRole('button',{name:i===2?'Collect $'+amount:'Next brief',exact:true}).click();
    }
-   const amount=50+(expectedHits===3?10:expectedHits===2?5:0);
+   const amount=50+(expectedHits===3?35:expectedHits===2?20:0);
    assert.deepEqual(await stats(),[140+amount,57,'ot','res']);
    await page.reload();await page.locator('#contBtn').click();
    assert.deepEqual(await stats(),[140+amount,57,'ot','res']);

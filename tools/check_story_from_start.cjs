@@ -41,12 +41,18 @@ const {chromium}=require('playwright');
       const others=ava('#choices button').filter(el=>!el.closest('.week-choice-tabs'));
       button=others[0];
     }
+    if(!button && document.querySelector('#choices .timing-beat')) return {...snapshot,settling:true};
     if(!button) return {...snapshot,blocked:true};
     const chosen=read(button);
     button.click();
     return {...snapshot,chosen};
    });
    if(state.done){final=state;break;}
+   if(state.settling){
+    await page.waitForFunction(()=>!document.querySelector('#choices .timing-beat') ||
+      [...document.querySelectorAll('#choices button')].some(b=>!b.disabled && b.getClientRects().length));
+    continue;
+   }
    if(state.blocked)throw new Error('No available action: '+JSON.stringify(state));
    stages.add(state.stage);
    if(state.t)beats.add(state.t);
