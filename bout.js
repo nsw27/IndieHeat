@@ -730,10 +730,10 @@ function matchMoveRequirements(b, key) {
     skill(RING_SKILL.chain); wind(2); trust(2);
     if (nearRopes(b)) missing.push('move away from ropes');
     if (b.ring === 'soft' && !b.checked) missing.push('check the soft mat');
-    if (b.trust < 2) missing.push('he has to listen');
   }
   if (key === 'slam' && canReadComeback(b)) wind(1);
   if (key === 'catch-showboat') wind(1);
+  if (key === 'reel-take-back') missing.push(...reelSpotNeeds(b));
   if (partyBooking(b)) {
     if (['party-chop','party-kid-help'].includes(key)) {
       trust(2);wind(1);
@@ -758,6 +758,8 @@ function matchMoveRequirements(b, key) {
   return missing;
 }
 const LOCKED_MOVE_PREVIEWS = Object.freeze({
+  'catch-showboat':'Turn his pose into your opening · Costs 1 Stamina and risks Trust',
+  'reel-take-back':'A comeback without a lift · Costs 2 Stamina and can lose Trust',
   'party-chop':'Big opening cheer · Costs a breath · Uses the kid’s one spot',
   'party-kid-help':'Big cheer · Costs a breath · No fall',
   'party-big-bump':'Costs Stamina, Trust and Body · Clean finish: +1 Crowd Appeal',
@@ -777,11 +779,12 @@ function boutOptions(b, {includeLocked = false} = {}) {
   if (b.phase===3 && b.controlLostAt!=null) return includeLocked ? [['safe-singles','Work the short finish',[]]] : [['safe-singles','Work the short finish']];
   const reelRead = reelComebackRead(b);
   if (reelRead==='stolen') {
-    const choices = [
-      ...(canReclaimReelSpot(b) ? [['reel-take-back','Take your comeback while the crowd is with you']] : []),
-      ['reel-let-go','Let him have the clip. Go to the finish · They’ll see who wanted the lens']
-    ];
-    return includeLocked ? choices.map(([key,label])=>[key,label,[]]) : choices;
+    const reclaim=['reel-take-back','Take your comeback while the crowd is with you'];
+    const letGo=['reel-let-go','Let him have the clip. Go to the finish · They’ll see who wanted the lens'];
+    const missing=matchMoveRequirements(b,reclaim[0]);
+    // Still show the missed opening, but keep the only playable exit first.
+    if (missing.length) return includeLocked ? [[...letGo,[]],[...reclaim,missing]] : [letGo];
+    return includeLocked ? [[...reclaim,[]],[...letGo,[]]] : [reclaim,letGo];
   }
   const options = baseBoutOptions(b);
   options.push(...matchStatOptions(b),...skillMoves(b));
