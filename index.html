@@ -2083,6 +2083,11 @@
                     <image id="trainFist" x="28" y="18" width="168" height="175" preserveAspectRatio="xMidYMax meet"/>
                     <image id="trainOpen" x="18" y="14" width="178" height="180" preserveAspectRatio="xMidYMax meet"/>
                   </g>
+                  <ellipse id="boutKickShadow" cy="129" rx="24" ry="4" fill="#1a101f" opacity=".43" aria-hidden="true"/>
+                  <g id="boutActionFigure" aria-hidden="true">
+                    <image id="boutActionDropkick" class="action-dropkick" preserveAspectRatio="xMaxYMid meet"/>
+                    <image id="boutActionSlam" class="action-slam" preserveAspectRatio="xMaxYMax meet"/>
+                  </g>
                   <g id="boutResultPose">
                     <ellipse id="boutResultShadow" fill="#211927" opacity=".42"/>
                     <ellipse id="boutGroundContact" fill="#211927" opacity=".44" visibility="hidden"/>
@@ -2091,6 +2096,28 @@
                   <ellipse id="paintedContact" class="painted-contact" cx="328" cy="121" rx="30" ry="4.2" fill="#201925" opacity=".64"/>
                   <g id="paintedOpponent">
                     <g transform="translate(656 0) scale(-1 1)"><image id="oppGlow" x="275" y="12" width="140" height="180" preserveAspectRatio="xMidYMin meet"/></g>
+                  </g>
+                </g>
+                <g id="boutActionFX" aria-hidden="true">
+                  <g class="move-fx fx-dropkick">
+                    <path class="move-ink" d="M-67 12L0-5l-48 23 31-3M-55-7l39-10-31 16"/>
+                    <path class="move-line" d="M-70 11L0-5l-50 21 32-3M-55-7l39-10-31 16"/>
+                    <path class="move-spark" d="m2-6 10-15-2 15 18-2-16 9 9 8L9 7l-6 13 1-14-13 3z"/>
+                  </g>
+                  <g class="move-fx fx-clothesline">
+                    <path class="move-ink" d="M-60-1Q-22-13 15-7M-48 8Q-20 2 4 1"/>
+                    <path class="move-line" d="M-60-1Q-22-13 15-7M-48 8Q-20 2 4 1"/>
+                    <path class="move-spark" d="m0 0 10-12-3 13 16 5-19 2-4 12-3-13-10-2z"/>
+                  </g>
+                  <g class="move-fx fx-slam">
+                    <ellipse class="mat-wave" rx="50" ry="8"/>
+                    <ellipse class="mat-wave wave-outer" rx="71" ry="11"/>
+                    <path class="move-spark" d="m0-4-13-19 19 12 4-17 7 17 20-9-12 15 26 12-28-5-5 11-12-10-22 6 12-12-22-11z"/>
+                    <path class="move-line" d="M-54 9l-18 1m117-3 24 4M-33 18l-13 9m77-12 11 11"/>
+                  </g>
+                  <g class="move-fx fx-blocked-lift">
+                    <path class="move-ink" d="M-18-5l12-16 9 19 13-11m-5 22 11-5"/>
+                    <path class="move-line" d="M-18-5l12-16 9 19 13-11m-5 22 11-5"/>
                   </g>
                 </g>
                 <g class="ring-incident ring-dog" transform="translate(287 112)" fill="#d1a26f" stroke="#3b2b25" stroke-width="1.3">
@@ -10648,6 +10675,7 @@ function updateBoutCamera() {
       for (const [key,value] of Object.entries({x,y,width:w,height:h})) player.setAttribute(key,value);
     }
   }
+  layoutMoveAccent(art);
   $('boutCamera').setAttribute('aria-pressed', String(keepWideView));
 }
 
@@ -10785,6 +10813,56 @@ function showMatchPayoff(it) {
 
 /* Comic sound words over the ring. They only decorate the exchange that just
    happened; they change nothing and skip themselves when motion is reduced. */
+const MOVE_BEATS = {
+  dropkick:{delay:.20,x:-17,y:67,jolt:[9,2],scale:1.02,sound:'dropkick',words:['DROP KICK!'],line:'Dropkick lands'},
+  slam:{delay:.40,x:-15,y:120,jolt:[5,10],scale:1.14,sound:'slam',words:['KA-THUD!'],line:'Slam hits the canvas'},
+  clothesline:{delay:.13,x:-17,y:69,jolt:[6,2],scale:.94,sound:'clothesline',words:['WHAP!'],line:'Quick clothesline'},
+  'blocked-lift':{delay:.24,x:-103,y:119,jolt:[3,3],scale:.94,sound:'blockedLift',words:['NO LIFT!'],line:'The lift breaks down'}
+};
+function matchMoveBeat(last) {
+  if (!last) return '';
+  const {move,motion}=last;
+  if (move==='rush' && motion==='strike') return 'dropkick';
+  if (move==='flash' && motion==='strike') return 'clothesline';
+  if (motion==='slam') return 'slam';
+  if (motion==='bump' && ['slam','extra-finish'].includes(move)) return 'blocked-lift';
+  return '';
+}
+const matchPoseReady={};
+function preloadMatchPoses() {
+  for(const key of ['dropkick','slam']){
+    const el=$('boutAction'+(key==='slam'?'Slam':'Dropkick'));
+    if(el.dataset.loading) continue;
+    el.dataset.loading='true';
+    const url=artworkURL('assets/action-poses/action-'+key+'.webp');
+    el.setAttribute('href',url);
+    const img=new Image();
+    img.onload=()=>{matchPoseReady[key]=true;};
+    img.src=url;
+  }
+}
+function layoutMoveAccent(art) {
+  if(!art.dataset.actionFx)return;
+  const beat=MOVE_BEATS[art.dataset.actionFx];
+  const painted=art.dataset.oppArt==='true';
+  const center = !painted ? (art.dataset.drill==='true'?362:326)
+    : art.dataset.legal ? 340 : art.dataset.position==='corner' ? 293 : art.dataset.position==='ropes' ? 304 : 323;
+  // Keep contact art anchored in ring coordinates on both the depth and wide cameras.
+  $('boutActionFX').setAttribute('transform','translate('+(center+beat.x)+' '+beat.y+')');
+  const fighters=['paintedOpponent','paintedContact','boutBushido'];
+  for(const id of fighters)$(id).style.setProperty('--move-opp-x',center+'px');
+  if(art.dataset.actionPose==='dropkick'){
+    const img=$('boutActionDropkick');
+    img.setAttribute('x',center-158);img.setAttribute('y',44);
+    $('boutKickShadow').setAttribute('cx',center-80);
+    img.setAttribute('width',150);img.setAttribute('height',74);
+  }else if(art.dataset.actionPose==='slam'){
+    const img=$('boutActionSlam');
+    img.setAttribute('x',center-123);img.setAttribute('y',34);
+    img.setAttribute('width',114);img.setAttribute('height',100);
+  }
+}
+
 const RING_SFX = {
   strike:['WHAP!','SMACK!','CHOP!','POW!'], slam:['SLAM!','KA-THUD!','WHUMP!'], bump:['THUD!','OOF!','CRASH!'],
   kickout:['KICK OUT!','TWO!','NOT YET!'], rope:['ROPE!'], tag:['TAG!'], heat:['POP!','YEAH!','LISTEN!'], turn:['BLINDSIDE!']
@@ -10792,7 +10870,7 @@ const RING_SFX = {
 function ringSfx(frame, impact, playerHit, opponentHit) {
   const stage = frame.querySelector('.bout-stage') || frame;
   stage.querySelectorAll('.ring-sfx').forEach(el => el.remove());
-  const words = RING_SFX[impact];
+  const words = MOVE_BEATS[impact]?.words || RING_SFX[impact];
   if (!words || FAST || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const el = document.createElement('div'), word = document.createElement('b');
   el.className = 'ring-sfx';
@@ -10808,6 +10886,8 @@ function ringSfx(frame, impact, playerHit, opponentHit) {
 function ringImpact(b, last, turn) {
   if (turn) return 'turn';
   if (last.result && !last.result.draw && !last.result.method && !last.result.extraSpot) return 'pin';
+  const called = matchMoveBeat(last);
+  if (called) return called;
   const impact = { 'rope-break':'rope', 'near-you':'kickout', 'near-opp':'kickout', slam:'slam', bump:'bump', strike:'strike', tag:'tag', walkout:'walkout' }[last.motion];
   return impact || (b.heat >= 4 && b.heat > last.heatBefore ? 'heat' : '');
 }
@@ -11345,6 +11425,15 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   $('boutApronName').textContent = b.tutorial ? 'WAL' : !it.vague && s.known[it.venue] ? localAprons[it.venue] || 'INDIE HEAT' : 'INDIE HEAT';
   delete art.dataset.motion;
   delete art.dataset.cheer;
+  delete art.dataset.actionFx;
+  delete art.dataset.actionPose;
+  if (b.bushidoGear !== false && !b.mask && !b.tag && !b.drill) preloadMatchPoses();
+  const impact=animate && last ? ringImpact(b,last,turn) : '';
+  const moveBeat=MOVE_BEATS[impact];
+  if(moveBeat) {
+    art.dataset.actionFx=impact;
+    if(!b.mask && !b.tag && !b.drill && matchPoseReady[impact])art.dataset.actionPose=impact;
+  }
   void art.getBoundingClientRect();
   if (pinVictory) art.dataset.motion = 'pin-win';
   else if (!turn && last && (animate || result || last.holdPhase)) {
@@ -11369,12 +11458,14 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   if (animate && !pinVictory && !pinCount.hidden) ringFrame.dataset.counting = 'true';
   if (animate && last) {
     ringFrame.dataset.hit = 'true';
-    const impact = ringImpact(b, last, turn);
-    const punch = impact === 'slam' ? 1.6 : impact === 'bump' ? 1.25 : impact === 'strike' ? 1.1 : 1;
-    const room = b.heat >= 5 ? 1.35 : b.heat >= 3 ? 1.15 : 1;
-    ringFrame.style.setProperty('--jolt-x', Math.round(8 * punch * room) + 'px');
-    ringFrame.style.setProperty('--jolt-y', Math.round(4 * punch * room) + 'px');
-    ringFrame.style.setProperty('--sfx-scale', (punch * room).toFixed(2));
+    const punch = impact === 'bump' ? 1.25 : impact === 'strike' ? 1.1 : 1;
+    const room = b.heat >= 5 ? 1.26 : b.heat >= 3 ? 1.12 : 1;
+    const [jx,jy] = moveBeat?.jolt || [8*punch,4*punch];
+    ringFrame.style.setProperty('--jolt-x', Math.round(jx * room) + 'px');
+    ringFrame.style.setProperty('--jolt-y', Math.round(jy * room) + 'px');
+    ringFrame.style.setProperty('--sfx-scale', ((moveBeat?.scale || punch) * room).toFixed(2));
+    if(moveBeat)ringFrame.style.setProperty('--move-contact',moveBeat.delay+'s');
+    else ringFrame.style.removeProperty('--move-contact');
     if (impact) {
       ringFrame.dataset.impact = impact;
       const lamp = $('practical');
@@ -11447,7 +11538,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const disruption = {
     dog:'Dog in the ring', spectator:'Spectator down', gate:'Spectator on the apron'
   }[art.dataset.interruption];
-  ringCue.textContent = result ? '' : last ? headline : disruption || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
+  ringCue.textContent = result ? '' : last ? (MOVE_BEATS[matchMoveBeat(last)]?.line || headline) : disruption || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
   ringCue.hidden = !ringCue.textContent;
   ringCue.toggleAttribute('data-result', !!last);
   ringCue.setAttribute('aria-hidden', String(!last));
@@ -11623,7 +11714,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       $('ringFrame').dataset.call = button.dataset.tactic;
       save();
       const { motion, move, result } = b.last;
-      const actionCue = { lock:'lock', strike:'strike', slam:'slam', tag:'tag' }[motion];
+      const moveBeat = MOVE_BEATS[matchMoveBeat(b.last)];
+      const actionCue = moveBeat?.sound || { lock:'lock', strike:'strike', slam:'slam', tag:'tag' }[motion];
       const ending = matchEnding(b,result);
       const pin = ending === 'pin';
       const kick = motion === 'near-you' || motion === 'near-opp';
@@ -11635,7 +11727,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         : kick ? (countShown ? [] : ['count', 'count'])
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
         : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
-      playCues([...cue, ...crowdCue]);
+      playCues([...cue, ...crowdCue], moveBeat && !matchMedia('(prefers-reduced-motion: reduce)').matches ? moveBeat.delay : 0);
       renderBout(it, true, {countShown});
       choices.querySelector('button').focus({ preventScroll:true });
       };
@@ -12815,6 +12907,9 @@ const SOUND_CUES = {
   cheer:  { noise:true, freq:1500, q:.55, length:.85, level:.09 },
   boo:    { noise:true, freq:240, q:.8, length:.9, level:.08 },
   lock:   { notes:[165,110], wave:'sine', gap:.045, length:.09, level:.045 },
+  dropkick:{ noise:true, freq:820, q:1.1, length:.15, level:.105 },
+  clothesline:{ noise:true, freq:1230, q:.82, length:.09, level:.085 },
+  blockedLift:{ notes:[134,100], wave:'triangle', gap:.023, length:.059, level:.052 },
   strike: { notes:[194,84], wave:'triangle', gap:.03, length:.057, level:.075 },
   slam:   { notes:[122,57], wave:'sine', gap:.046, length:.23, level:.10 },
   ribPop: { notes:[523.25,659.25,783.99,659.25,698.46,880,783.99,523.25], wave:'triangle', gap:.115, length:.18, level:.06 },
@@ -12825,7 +12920,7 @@ const SOUND_CUES = {
 let actx = null, soundBus = null, muted = false;
 try { muted = localStorage.getItem('indieheat.mute') === '1'; } catch (e) {}
 window.__chimes = 0;
-function playCues(names){
+function playCues(names,delay=0){
   if (muted) return;
   try {
     if (!actx) {
@@ -12837,7 +12932,7 @@ function playCues(names){
       soundBus.connect(actx.destination);
     }
     if (actx.state === 'suspended') actx.resume().catch(() => {});
-    let start = actx.currentTime + .02;
+    let start = actx.currentTime + .02 + delay;
     for (const name of names) {
       const cue = SOUND_CUES[name === 'sk+' ? 'rp+' : name];
       if (!cue) continue;
@@ -12852,7 +12947,7 @@ function playCues(names){
         filter.frequency.value = cue.freq;
         filter.Q.value = cue.q;
         envelope.gain.setValueAtTime(.0001, start);
-        envelope.gain.exponentialRampToValueAtTime(cue.level, start + .06);
+        envelope.gain.exponentialRampToValueAtTime(cue.level, start + Math.min(.06,cue.length*.30));
         envelope.gain.exponentialRampToValueAtTime(.0001, start + cue.length);
         src.connect(filter); filter.connect(envelope); envelope.connect(soundBus);
         src.start(start); src.stop(start + cue.length + .02);
