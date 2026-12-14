@@ -528,7 +528,7 @@ function liftChallengePlan(b) {
   const deadweight = comebackLiftWear(b) > 0;
   const windPenalty = b.wind < 5 ? 1 : 0;
   const sorePenalty = b.careerAccess?.condition < 65 ? 1 : 0;
-  return {deadweight, taps:(deadweight ? 10 : 6)+windPenalty+sorePenalty, ms:2800};
+  return {deadweight, taps:(deadweight ? 12 : 8)+windPenalty+sorePenalty, ms:2800};
 }
 function chainChallengePlan(b, move) {
   if (move==='skill-redirect') return b.caller==='bully' ? ['hold','turn'] : ['wrist','turn'];

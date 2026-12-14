@@ -9171,7 +9171,8 @@ function runLiftChallenge(box, plan, onDone) {
   wrap.querySelector('.lift-ticks').append(...ticks);
   const controls=document.createElement('footer');
   const tap=wrap.querySelector('.lift-press');
-  let taps=0, started=null, tickJob=null, done=false;
+  let taps=0, started=null, tickJob=null, done=false, lastTap=0;
+  const slipMs=FAST?2000:360;
   function report(ms) {
     const counter=taps+' / '+plan.taps;
     if(readout.textContent!==counter)readout.textContent=counter;
@@ -9195,7 +9196,9 @@ function runLiftChallenge(box, plan, onDone) {
   }
   function tick() {
     if(done || !wrap.isConnected)return;
-    const left=Math.max(0,plan.ms-(challengeNow()-started));
+    const now=challengeNow(), left=Math.max(0,plan.ms-(now-started));
+    // Stop pushing and he sinks back down.
+    if(taps>0 && now-lastTap>slipMs){taps--;lastTap=now;wrap.classList.remove('lift-slip');void wrap.offsetWidth;wrap.classList.add('lift-slip');}
     report(left);
     if(left===0)finish('late');
     else tickJob=delayChallenge(wrap,tick,42);
@@ -9208,7 +9211,7 @@ function runLiftChallenge(box, plan, onDone) {
     if(started===null)started=challengeNow();
     const left=Math.max(0,plan.ms-(challengeNow()-started));
     if(!left){finish('late');return;}
-    taps++;
+    taps++; lastTap=challengeNow();
     report(left);
     if(taps===1 || taps===Math.ceil(plan.taps/2))playCues(['lock']);
     if(taps>=plan.taps)finish('hit');
@@ -9230,6 +9233,9 @@ function chainCallIcon(key) {
 }
 function runChainChallenge(box, sequence, onDone) {
   box.replaceChildren();
+  // He adds one call on the night, so the pattern has to be watched, not remembered.
+  const pool=['turn','break','wrist','hold'].filter(k=>k!==sequence.at(-1));
+  sequence=[...sequence,pool[Math.floor(Math.random()*pool.length)]];
   const wrap=document.createElement('section');wrap.className='chain-game ring-skill-game';
   wrap.dataset.phase='ready';
   wrap.setAttribute('aria-label','Visual chain wrestling');
@@ -9293,8 +9299,8 @@ function runChainChallenge(box, sequence, onDone) {
     playCues([sounds[key]]);
     later(()=>{
       delete button.dataset.signal;delete pips[i].dataset.live;
-      later(()=>demo(i+1),FAST?70:160);
-    },FAST?210:455);
+      later(()=>demo(i+1),FAST?70:130);
+    },FAST?210:380);
   }
   ready.onclick=()=>{
     if(phase!=='ready'||done)return;
@@ -9311,7 +9317,7 @@ function runChainChallenge(box, sequence, onDone) {
    Lower stamina means more taps to get there. */
 function runRopeBreak(box, onDone, opts = {}) {
   box.replaceChildren();
-  const need = opts.taps || 7, time = opts.time || 2600, quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const need = opts.taps || 10, time = opts.time || 3400, grabAt = Math.ceil(need / 2), grabMs = FAST ? 120 : 560, quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap = document.createElement('div');
   wrap.className = 'rope-beat';
   const gimmick = opts.merc ? 'merc' : 'bushido';
@@ -9343,7 +9349,8 @@ function runRopeBreak(box, onDone, opts = {}) {
   // the ropes shake when you grab them, the ring jolts if you're too slow.
   const ropes = quiet ? null : document.getElementById('arenaDepthFrontRopes');
   const kick = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); };
-  let taps = 0, done = false, t0 = null, tickJob = null;
+  let taps = 0, done = false, t0 = null, tickJob = null, grab = 'none';
+  const impact = wrap.querySelector('.rope-impact');
   const drawClock = () => {
     const remain = t0 === null ? time : Math.max(0, time - (challengeNow() - t0));
     clock.style.width = (remain / time * 100) + '%';
@@ -9376,8 +9383,30 @@ function runRopeBreak(box, onDone, opts = {}) {
     if (done) return;
     if (t0 === null) { t0 = challengeNow(); tickJob = delayChallenge(wrap,tick,24); }
     if (challengeNow() - t0 >= time) { drawClock(); finish(false); return; }
+    if (grab === 'on') {
+      // He has your boot: pulling now only drags you back.
+      taps = Math.max(0, taps - 1);
+      wrap.style.setProperty('--reach-progress',taps / need);
+      playCues(['blockedMove']);
+      drawClock();
+      return;
+    }
     taps++;
     wrap.style.setProperty('--reach-progress',taps / need);
+    if (grab === 'none' && taps === grabAt && taps < need) {
+      grab = 'on'; wrap.dataset.grab = 'true';
+      impact.textContent = 'BOOT GRAB! LET GO';
+      btn.textContent = 'Wait…';
+      if (!quiet) kick(stage, 'rope-wham');
+      playCues(['strike']);
+      delayChallenge(wrap, () => {
+        if (done) return;
+        grab = 'off'; delete wrap.dataset.grab;
+        impact.textContent = 'GO!';
+        btn.textContent = 'Reach (tap fast)';
+        playCues(['ropes']);
+      }, grabMs);
+    }
     drawClock();
     hand.classList.remove('pull'); void hand.offsetWidth; hand.classList.add('pull');
     lane.classList.toggle('reach-close', taps >= need - 2);
@@ -9389,7 +9418,7 @@ function runRopeBreak(box, onDone, opts = {}) {
     done = true; cancelChallengeJob(tickJob); stage?.classList.remove('rope-danger');
     if (box.contains(wrap)) onDone(null);
   });
-  wrap.querySelector('p').textContent = 'You’re down on the canvas. Tap Reach or the panel to crawl.';
+  wrap.querySelector('p').textContent = 'You’re down on the canvas. Tap fast to crawl. When he grabs your boot, stop until GO, or you slide back.';
   btn.focus({ preventScroll:true });
 }
 
@@ -9425,7 +9454,8 @@ function runNearFall(box, onDone, {underCover} = {}) {
   const clear = () => jobs.forEach(cancelChallengeJob);
   // The second slap has its own job after the first paints, so the cue
   // isn't shortened if the tab stalls or the player opens Pause.
-  const windowMs = underCover ? 560 : 480;
+  const windowMs = underCover ? 440 : 380;
+  const secondSlap = FAST ? 690 : 560 + Math.round(Math.random() * 260);
   const settle = () => {
     if (done) return;
     done = true;
@@ -9448,7 +9478,7 @@ function runNearFall(box, onDone, {underCover} = {}) {
     const cue = n === target && !quality;
     beat.dataset.live = String(cue);
     status.textContent = cue ? words[n]+'! '+action+' now.' : words[n]+'!';
-    if (n === 1) after(() => slap(2), 690);
+    if (n === 1) after(() => slap(2), secondSlap);
     else after(settle,360 + (underCover && !quality ? windowMs - 360 : 0));
   };
   btn.onclick = () => {
@@ -9513,7 +9543,8 @@ function runTagFiveCount(box,it,onDone,onBack) {
     call.textContent=tick===4?'Four. Get out now.':String(tick);
     playCues(tick===5?['blockedMove']:['count']);
     if(tick===5){finish(5);return;}
-    job=delayChallenge(panel,count,FAST?300:660);
+    // The ref's count isn't a metronome: 1 to 3 drift, and four is short.
+    job=delayChallenge(panel,count,FAST?300:tick===4?470:480+Math.round(Math.random()*340));
   }
   const main=button('Start the double-team',()=>{
     if(!live()||done)return;
@@ -9634,7 +9665,7 @@ function runComebackClap(box, onDone, opts = {}) {
   const gap = opts.gap || 620, lead = 3, quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap = document.createElement('div');
   wrap.className = 'clap-beat';
-  wrap.innerHTML = '<p>The crowd is clapping you up. Go on the fourth clap.</p><div class="clap-row"></div><span class="timing-burst clap-burst" aria-live="polite"></span>';
+  wrap.innerHTML = '<p>The crowd is clapping you up, faster each time. Go on the fourth clap.</p><div class="clap-row"></div><span class="timing-burst clap-burst" aria-live="polite"></span>';
   const row = wrap.querySelector('.clap-row');
   wrap.style.setProperty('--clap-comic','url("'+artworkURL('assets/minigames/ringside-clap.webp')+'")');
   for (let i = 0; i <= lead; i++) {
@@ -9662,7 +9693,11 @@ function runComebackClap(box, onDone, opts = {}) {
   const kick = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); };
   const calm = () => { stage?.classList.remove('clap-on'); setTimeout(() => you?.classList.remove('clap-fired', 'clap-stomp'), 1800); };
   let goAt = null, done = false, timer = null;
-  const openFor = Math.max(240, gap * .57);
+  // Each clap comes a little quicker, with a small wobble, so the GO can't be memorised.
+  const wobble = () => FAST ? 0 : Math.round(Math.random() * 60 - 30);
+  const gaps = [gap + 80 + wobble(), gap + wobble(), gap - 80 + wobble()];
+  const lastGap = gaps[lead - 1];
+  const openFor = Math.max(220, lastGap * .45);
   const finish = quality => {
     if (done) return; done = true;
     cancelChallengeJob(timer);
@@ -9694,7 +9729,7 @@ function runComebackClap(box, onDone, opts = {}) {
     }
     if (goAt === null) { finish('early'); return; }
     const dt = challengeNow() - goAt;
-    finish(dt <= Math.max(135, gap * .26) ? 'perfect' : dt <= openFor ? 'hit' : 'late');
+    finish(dt <= Math.max(110, lastGap * .2) ? 'perfect' : dt <= openFor ? 'hit' : 'late');
   };
   const beat = i => {
     if (done || !box.contains(wrap)) return;
@@ -9703,7 +9738,7 @@ function runComebackClap(box, onDone, opts = {}) {
     if (i < lead) {
       playCues(['clap']); pop('CLAP!', 'clap');
       kick(stage, 'clap-pulse'); kick(you, 'clap-stomp');
-      timer = delayChallenge(wrap, () => beat(i+1), gap);
+      timer = delayChallenge(wrap, () => beat(i+1), gaps[i]);
     } else {
       goAt = challengeNow();
       btn.textContent = 'GO! Fire up';
@@ -9775,19 +9810,50 @@ function runPromoTakes(box, it, k, onDone) {
     bubble.dataset.state = 'ask';
     if (view) { const sub = view.querySelector('.promo-vf-sub'); sub.textContent = bubble.textContent; sub.dataset.state = 'ask'; }
     step.replaceChildren();
-    const lead = document.createElement('p'); lead.className = 'promo-lead'; lead.textContent = 'Pick the line';
+    const lead = document.createElement('p'); lead.className = 'promo-lead'; lead.textContent = 'Pick the line before you freeze';
+    const clock = document.createElement('i'); clock.className = 'promo-pick-clock'; clock.setAttribute('aria-hidden','true');
+    lead.append(clock);
     step.append(lead);
+    // The phone is already rolling. Take too long and it counts as dead air.
+    const pickMs = FAST ? 60000 : [5200, 4600, 4000][i] * (matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.5 : 1);
+    const pickStart = challengeNow();
+    let picked = false;
+    const drain = () => {
+      if (picked || !clock.isConnected || s.q?.[s.qi] !== it) return;
+      const left = Math.max(0, pickMs - (challengeNow() - pickStart));
+      clock.style.setProperty('--left', (left / pickMs).toFixed(3));
+      lead.classList.toggle('promo-pick-late', left < pickMs * .35);
+      if (left > 0) { delayChallenge(cam, drain, 60); return; }
+      picked = true;
+      results.push({ fit:0, hit:0 });
+      fill();
+      bubble.textContent = '…'; bubble.dataset.state = 'none';
+      const react = cam.querySelector('.promo-react');
+      react.replaceChildren(Object.assign(document.createElement('b'), { textContent:'DEAD AIR' }));
+      react.dataset.key = 'none'; react.classList.remove('go'); void react.offsetWidth; react.classList.add('go');
+      if (view) { view.setState('none'); view.chat('none'); view.bump(-3); }
+      const note = document.createElement('p'); note.className = 'promo-note'; note.setAttribute('role','status');
+      note.textContent = '✕ You froze · 0 / 2 points';
+      step.replaceChildren(note);
+      playCues(['ca-']);
+      delayChallenge(cam, () => {
+        if (s.q?.[s.qi] !== it) return;
+        if (i + 1 < total) take(i + 1); else finish();
+      }, quiet ? 120 : 1350);
+    };
+    drain();
     const [good, bad] = plan.lines[i];
     const options = Math.random() < .5 ? [[good, 1], [bad, 0]] : [[bad, 0], [good, 1]];
     for (const [line, fit] of options) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'choice-btn promo-line'; b.textContent = '“' + line + '”';
       b.onclick = () => {
-        if (!b.isConnected || s.q?.[s.qi] !== it) return;
+        if (picked || !b.isConnected || s.q?.[s.qi] !== it) return;
+        picked = true;
         bubble.textContent = line; bubble.dataset.state = 'say';
         if (view) { const sub = view.querySelector('.promo-vf-sub'); sub.textContent = '“' + line + '”'; sub.dataset.state = 'say'; view.setState('say'); }
         const lineBox = document.createElement('div'); lineBox.className = 'promo-timing';
         step.replaceChildren(lineBox);
-        const speed = [1.85, 1.72, 1.6][i], width = [.24, .23, .22][i];
+        const speed = [1.6, 1.42, 1.26][i], width = [.2, .16, .13][i];
         runTimingBeat(lineBox, 'Start, then press SAY IT as the needle crosses gold. The bar works too.', hit => {
           const r = { fit, hit: hit === null ? null : hit ? 1 : 0 };
           results.push(r);
@@ -12482,7 +12548,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       if (timingKind === 'rope') {
         runRopeBreak(choices, reached => {
           go({kind:'rope',quality:reached === null ? 'untimed' : reached ? 'hit' : 'late'});
-        }, { merc:!!b.mask, taps: b.wind <= 2 ? 9 : b.wind <= 4 ? 7 : 6 });
+        }, { merc:!!b.mask, taps: b.wind <= 2 ? 12 : b.wind <= 4 ? 10 : 8 });
         return;
       }
       if (timingKind === 'clap') {
