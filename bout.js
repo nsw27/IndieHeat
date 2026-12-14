@@ -717,9 +717,44 @@ function skillMoves(b) {
   return [];
 }
 // Apply the same gate to the buttons, number shortcuts and move resolver.
+const REGIONAL_MOVES = Object.freeze({
+  'eat-stiff':'head', 'fire-stiff':'head', 'cover-up':'head',
+  'give-ash-finisher':'neck', 'retry-spot':'neck',
+  rush:'knee', 'turn-counter':'knee',
+  'body-rebound':'hamstring','rehearsed-comeback':'hamstring',flash:'hamstring',
+  slam:'shoulder','extra-finish':'groin','party-big-bump':'tailbone'
+});
+const PROTECT_ON_MOVE = Object.freeze({
+  rush:['knee'], 'turn-counter':['knee'], 'body-rebound':['knee','hamstring','groin'],
+  'rehearsed-comeback':['hamstring'], slam:['neck','shoulder','groin'],
+  'extra-finish':['neck','shoulder','groin']
+});
+const REGION_LABEL = {head:'Head',neck:'Neck',shoulder:'Shoulder',elbow:'Elbow',back:'Back',
+  tailbone:'Tailbone',knee:'Knee',hamstring:'Hamstring',groin:'Groin'};
+function regionalMoveLoad(b,move,{windBefore,wearBefore,motion,delivery}) {
+  const site=REGIONAL_MOVES[move];
+  if (!site || !b.sixBeat || b.drill || b.tag) return null;
+  if (move==='eat-stiff' || move==='fire-stiff') return b.libertyDealt ? {site,load:3} : null;
+  if (move==='cover-up' && b.format==='rumble') return {site,load:2};
+  if (move==='give-ash-finisher' && (b.storySpot==='ash'||b.interruptions==='ash')) return {site,load:3};
+  if (move==='retry-spot') return motion==='bump' && !b.fullSpotSaved ? {site,load:2} : null;
+  if (move==='party-big-bump') return b.partyRough ? {site,load:2} : null;
+  if (move==='flash' && b.phase!==2) return null;
+  if (b.wind<0) return null; // Overreach resolves its own roll and location.
+  const poorLanding=motion==='bump' && b.wear>wearBefore;
+  const failedLift=move==='slam' && delivery?.kind==='lift' && delivery.quality==='late';
+  if (poorLanding || failedLift) return {site,load:2};
+  return b.wind<windBefore && (b.wind===0 || (b.regional?.[site]||0)>=2) ? {site,load:1} : null;
+}
 function matchMoveRequirements(b, key) {
   const a = b.careerAccess;
   const missing = [];
+  if (b.sixBeat && !b.tag && !b.drill && !b.mask && !b.storySpot) {
+    for(const site of PROTECT_ON_MOVE[key]||[]) {
+      const load=Math.min(12,(b.regional?.[site]||0)+(b.strain?.[site]||0));
+      if(load>=5) missing.push(REGION_LABEL[site]+' strain '+load+'/12 · let it settle below 5');
+    }
+  }
   const trust = n => { if (b.trust < n) missing.push('Trust '+b.trust+'/'+n); };
   const wind = n => { if (b.wind < n) missing.push('Stamina '+b.wind+'/'+n); };
   const skill = n => { if (!(b.skill >= n)) missing.push('Skill '+(b.skill || 0)+'/'+n); };
@@ -845,7 +880,7 @@ function matchChoiceHint(b, key) {
     case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
     case 'lock': return partyBooking(b) ? 'Set the pace together. Builds full Trust.' : 'Safe. He relaxes. The next call is easier';
-    case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Spends breath you may need later' + (b.careerAccess?.condition < 65 ? ' · Sore: costs more Body' : '');
+    case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Hard on a sore knee';
     case 'play': return 'Save your breath. You stay fresh for the heat';
     case 'heel': return 'Draw boos from his corner · Costs 1 Stamina';
     case 'frame-open': return 'Give the camera a clear opening · Costs 1 Stamina';
@@ -1086,12 +1121,14 @@ function matchChoiceReadout(b,move) {
   // and never read the concealed roll from the live match.
   const preview = pinRoll => wrestleBeat({...JSON.parse(JSON.stringify(b)),pinRoll},move,{preview:'choice'});
   const low=preview(0), high=preview(99);
-  if (!low || !high) return {risk:null, impacts:[]};
+  if (!low || !high) return {risk:null, impacts:[], regional:null};
   const impacts = Object.entries(low.delta).filter(([key,value])=>value && high.delta[key]===value)
     .map(([name,value])=>({name,value}));
   const risk=low.risk && high.risk
     ? low.risk.chance >= high.risk.chance ? low.risk : high.risk : low.risk || high.risk || null;
-  return {impacts,risk};
+  const regional=low.regional && high.regional && low.regional.site===high.regional.site
+    ? {...low.regional,load:Math.min(low.regional.load,high.regional.load)} : (low.regional||high.regional) && {...(low.regional||high.regional),conditional:true};
+  return {impacts,risk,regional};
 }
 
 function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null} = {}) {
@@ -1767,14 +1804,17 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const partners = b.tag ? Math.max(0, -b.tag.wind) : 0;
   const short = Math.max(yours, partners);
   const spent = yours || !partners ? windBefore - b.wind : tagBefore.partnerWindBefore - b.tag.wind;
+  const regional=regionalMoveLoad(b,move,{windBefore,wearBefore,motion,delivery});
+  const riskSpot=(!b.tag && !b.drill && b.sixBeat && REGIONAL_MOVES[move])
+    || (move==='slam'||motion==='slam'?'shoulder':'back');
   const risk = short ? {
-    short, spent, partner:!yours, wear:yours ? Math.max(0, Math.min(12-b.wear, short >= 2 ? 2 : 1)) : 0,
+    short, spent, partner:!yours, ...(yours?{riskSpot}:{}), wear:yours ? Math.max(0, Math.min(12-b.wear, short >= 2 ? 2 : 1)) : 0,
     chance:Math.min(65, (short === 1 ? 18 : short === 2 ? 38 : 50)
       + (yours && (b.flare || b.bumpFatigue) ? 10 : 0)
       + (yours && Object.keys(b.strain || {}).length ? 8 : 0))
   } : null;
   if (preview === 'choice') {
-    return {risk, delta:{
+    return {risk, regional, delta:{
       Stamina:Math.min(6,b.wind)-windBefore, Crowd:boutLimit(b.heat,6)-heatBefore, Trust:boutLimit(b.trust,4)-trustBefore,
       'Robby Stamina':b.tag ? Math.min(6,b.tag.wind)-tagBefore.partnerWindBefore : 0,
       Teamwork:b.tag && !risk?.partner ? boutLimit(b.tag.sync,4)-tagBefore.syncBefore : 0,
@@ -1782,6 +1822,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     }};
   }
   if (preview) return risk;
+  const moveStrain={};
+  if (regional) moveStrain[regional.site]=regional.load;
   if (risk) {
     risk.hit = random() * 100 < risk.chance;
     if (risk.partner) {
@@ -1791,16 +1833,26 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     } else {
       b.wear = Math.min(12, b.wear + risk.wear);
       if (risk.hit) {
-        const site = move === 'slam' || motion === 'slam' ? 'shoulder' : 'back';
-        const load = short >= 2 ? 4 : 2;
-        b.strain ||= {};
-        b.strain[site] = Math.min(8, (b.strain[site] || 0) + load);
+        const site = riskSpot, load = short >= 2 ? 4 : 2;
+        moveStrain[site]=Math.max(moveStrain[site]||0,load);
         risk.site = site;
-        text += site === 'shoulder' ? ' Your shoulder catches as you come down. It still hurts when you lower your arm.' :
-          ' Your back tightens as you try to get your feet under you. The ache doesn’t go away when you stand up.';
       } else {
         text += ' You get through it on empty, but every step feels heavier now.';
       }
+    }
+  }
+  if (Object.keys(moveStrain).length) {
+    b.strain ||= {};
+    const words={head:'The head knock leaves you rattled.',neck:'Your neck stiffens when you turn.',
+      knee:'Your knee catches as you plant your feet.',hamstring:'The back of your thigh tightens.',
+      groin:'You feel the pull on the inside of your thigh.',tailbone:'The landing jars your tailbone.',
+      shoulder:'Your shoulder catches under the load.',back:'Your back tightens as you get to your feet.'};
+    for (const [site,amount] of Object.entries(moveStrain)){
+      const before=(b.strain[site]||0), load=Math.min(8,before+amount);
+      if(load===before){delete moveStrain[site];continue;}
+      moveStrain[site]=load-before;
+      b.strain[site]=load;
+      text+=' '+(words[site]||'You feel the strain as you stand.');
     }
   }
   if (b.tag) b.tag.wind = boutLimit(b.tag.wind, 6);
@@ -1830,7 +1882,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const streakBefore = b.streak || 0;
   b.streak = b.heat > heatBefore ? Math.min(30, (b.streak || 0) + 1) : 0;
   b.bestStreak = Math.max(b.bestStreak || 0, b.streak);
-  b.last = { text, motion, result, heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
+  b.last = { text, motion, result, heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }

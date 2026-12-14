@@ -51,8 +51,17 @@ const {chromium}=require('playwright');
    await p.locator('#notebookBtn').click();
    await p.getByRole('button',{name:'Injury map',exact:true}).click();
    assert.match(await map.innerText(),/Back · 4\/12 · Sore/);
+   await resume.click();
+   await p.evaluate(()=>{s.injuries={head:5,neck:3,shoulder:1,elbow:0,back:4,tailbone:2,knee:6,hamstring:2,groin:1};openNotebook('injuries');});
+   assert.equal(await map.getByRole('button').count(),9);
+   for(const [site,value] of Object.entries({head:5,neck:3,knee:6,hamstring:2,groin:1})){
+    assert.ok(await map.locator('svg [data-site='+site+'][data-value="'+value+'"]').count());
+    assert.equal(await map.locator('button[data-site='+site+'] [data-filled]').count(),value);
+   }
+   assert.match(await map.innerText(),/Off the card until you recover/);
+   if(width===1366&&process.env.INJURY_SHOT)await p.screenshot({path:'/tmp/ih-injury-regions.png'});
    assert.deepEqual(errors,[]);
-   console.log(width+'×'+height+': match alert, shortcut, reload, recovery and permanent map passed');
+   console.log(width+'×'+height+': nine-zone map, recovery, alert and reload passed');
    await p.close();
   }
  }finally{await browser.close();}

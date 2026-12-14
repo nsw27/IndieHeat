@@ -5,7 +5,7 @@ const {resolve}=require('node:path');
 const html=readFileSync(resolve(__dirname,'../index.html'),'utf8');
 const read=(from,to)=>html.slice(html.indexOf('function '+from+'('),html.indexOf('function '+to+'('));
 const state={mon:20,bod:60,injuries:{},f:{},monthN:2};
-const box = {s:state,WEEKW:['First','Second','Third','Fourth'],
+const box = {s:state,INJURY_THRESHOLD:5,WEEKW:['First','Second','Third','Fourth'],
   injuryRestrictions:s=>({forced:!!s.forced}),VENUES:{hall:{fuel:12},expo:{fuel:0,parking:50},widebay:{fuel:80}},
   CARNY:{party:{fuel:18}},dueFare:o=>box.offerFare(o)};
 require('node:vm').runInNewContext(

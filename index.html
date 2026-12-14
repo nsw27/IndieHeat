@@ -4099,7 +4099,12 @@ const INJURIES = {
   elbow:{ name:'Elbow', injury:'The swelling at your elbow keeps coming back.', first:'The little sac over your elbow bursts in drills. Days later the swelling goes down. The next time you train it’s back.' },
   back:{ name:'Back', injury:'Your back still catches when you’ve spent too long on your feet.', first:'Your back catches as you pick up your bag. You remember feeling the same thing at training last month.' },
   shoulder:{ name:'Shoulder', injury:'Your old shoulder tear still wakes you up some nights.', first:'You get the shoulder looked at after it stops settling between matches. They tell you there’s a tear.' },
-  tailbone:{ name:'Tailbone', injury:'The old tailbone break still makes the long drives difficult.', first:'' }
+  tailbone:{ name:'Tailbone', injury:'The old tailbone break still makes the long drives difficult.', first:'' },
+  head:{ name:'Head', injury:'The head knock hasn’t settled. You tell the booker you’re not cleared for contact.', first:'You report the head knock. The next match is off until you’ve been cleared.' },
+  neck:{ name:'Neck', injury:'Your neck catches when you turn. You keep the lifts out of the next call.', first:'' },
+  knee:{ name:'Knee', injury:'Your knee doesn’t like the landing. You leave the dropkick out.', first:'' },
+  hamstring:{ name:'Hamstring', injury:'Your hamstring tightens on the run. You plan the comeback on your feet.', first:'' },
+  groin:{ name:'Groin', injury:'The groin strain makes the wide lift stance uncomfortable.', first:'' }
 };
 const INJURY_THRESHOLD = 5;
 function injurySeverity(value){
@@ -4109,17 +4114,17 @@ const PHYSIO_FEE = 45;
 function injuryRecoveryPlan(state, activity) {
   const sore = Object.keys(INJURIES).filter(site => (state.injuries?.[site] || 0) > 0);
   if (activity === 'physio') {
-    const site = lingeringInjuries(state)[0];
+    const site = lingeringInjuries(state).find(site=>site!=='head');
     return site ? {[site]:Math.min(4, state.injuries[site])} : {};
   }
-  return Object.fromEntries(sore.filter(site=>activity==='rest' || activity==='mobility' && state.injuries[site]<INJURY_THRESHOLD)
+  return Object.fromEntries(sore.filter(site=>!(site==='head' && state.injuries.head>=INJURY_THRESHOLD) && (activity==='rest' || activity==='mobility' && state.injuries[site]<INJURY_THRESHOLD))
     .map(site=>[site, Math.min(state.injuries[site], activity==='rest'?2:1)]));
 }
 function injuryChanges(before, after) {
   return Object.keys(INJURIES).map(site=>[site,before[site]||0,after[site]||0]).filter(([,from,to])=>from!==to);
 }
 function validInjuryChanges(list) {
-  return list==null || Array.isArray(list) && list.length<=4 && list.every(row=>Array.isArray(row) && row.length===3
+  return list==null || Array.isArray(list) && list.length<=Object.keys(INJURIES).length && list.every(row=>Array.isArray(row) && row.length===3
     && Object.hasOwn(INJURIES,row[0]) && row[1]!==row[2] && row.slice(1).every(n=>Number.isInteger(n)&&n>=0&&n<=12));
 }
 function injuryChangeLabel(site, from, to) {
@@ -4362,9 +4367,9 @@ function cardNightResult(state, full) {
 function injuryRestrictions(state) {
   const lasting = lingeringInjuries(state);
   const severe = site => (state.injuries?.[site] || 0) >= 9;
-  const forced = state.bod <= 18 && (lasting.length >= 2 || lasting.some(severe))
+  const forced = lasting.includes('head') || state.bod <= 18 && (lasting.length >= 2 || lasting.some(severe))
     || state.bod <= 26 && severe('back') && (severe('shoulder') || severe('tailbone'));
-  return { forced, noLifting:state.bod < 30 || lasting.includes('back') || lasting.includes('shoulder'),
+  return { forced, noLifting:state.bod < 30 || ['back','shoulder','neck','groin'].some(site=>lasting.includes(site)),
     shortMatch:state.bod < 40 || lasting.length > 0, localOnly:lasting.includes('tailbone') || lasting.includes('back') };
 }
 const FITNESS_RELEASE = {
@@ -7756,6 +7761,7 @@ function weekBookingPrompt(offer, week, today, prep, state=s) {
   if (!offer) return 'No match left this month. Earn cash, recover, or build Skill or Crowd Appeal for the next round of bookings.';
   if (injuryHold(week)) return 'You’re sitting out this booking. Use the week to recover; you won’t be charged for travel.';
   if (bookerHold(offer.v)) return 'This booker has taken you off the card. Save the trip money for another promotion.';
+  if ((state.injuries?.head||0)>=INJURY_THRESHOLD) return 'The head knock keeps you out of contact. Take the medical review before another match.';
   if (injuryRestrictions(state).forced) return 'Getting fit enough to wrestle comes first. Compare Rest and Physio to see what each can clear.';
   const budget=weekBudget(offer,state.mon);
   const when=week===today ? 'This Saturday: ' : WEEKW[week]+' weekend: ';
@@ -7809,7 +7815,9 @@ function weekConditionSnapshot(state) {
   const limits=injuryRestrictions(state);
   const restrictions=limits.forced?['Off the card until you recover']:[
     limits.shortMatch&&'Short matches only',
-    (limits.noLifting||limits.shortMatch||state.bod<MATCH_STAT_THRESHOLDS.lift)&&'No big lifts'
+    (limits.noLifting||limits.shortMatch||state.bod<MATCH_STAT_THRESHOLDS.lift)&&'No big lifts',
+    (state.injuries?.knee||0)>=INJURY_THRESHOLD&&'No dropkicks',
+    ['hamstring','groin','knee'].some(site=>(state.injuries?.[site]||0)>=INJURY_THRESHOLD)&&'No running comeback'
   ].filter(Boolean);
   return {injuries,restrictions};
 }
@@ -7975,7 +7983,7 @@ function renderGap(it){
     acts.splice(1,2,
       ...(!gym.injured ? [{...ACTS[1],t:'Train with the promotion'}] : []), condition,
       ...(!carried.timing || !routine.ring ? [{...ACTS[2],t:'Rehearse timing'}] : []));
-    if (lingeringInjuries(s).length) acts.splice(acts.findIndex(a=>a.k==='rest')+1,0,{k:'physio',t:'Book a physio appointment'});
+    if (Object.keys(injuryRecoveryPlan(s,'physio')).length) acts.splice(acts.findIndex(a=>a.k==='rest')+1,0,{k:'physio',t:'Book a physio appointment'});
     if (carried.promo && s.ca >= 100) acts.splice(acts.findIndex(a => a.k === 'promo'),1);
   }
   if (routine && !s.f.mustWork && (s.sk < 30 || (canPlanTape(nextOffer) && !carried.scout)) &&
@@ -7986,7 +7994,7 @@ function renderGap(it){
   if(routine && !s.f.mustWork && s.f.comebackLesson==='note')acts.push({k:'comeback',t:'Work on comeback timing',
     d:'Find a partner and work on the feedback you got.',hits:['−$'+COMEBACK_CLINIC_FEE+' Cash','Timing choice']});
   if (!s.f.mustWork && curStage() >= 4 && !s.circuit && !s.mo.cal.some(c => c.gap === 'lawn')) acts.push({ k:'lawn', t:'Mow the lawn',
-    d:'Get Tara on side. No pay.', hits:['+1 Rep','−2 Body'] });
+    d:'Help Tara. The mower can jar your shoulder.', hits:['+1 Rep','−2 Body','Shoulder +1 strain'] });
   const ask = weekAsk(it.w);
   const home = ask && ask.kind === 'home';
   if (ask && !s.f.mustWork) acts.unshift(home
@@ -8074,7 +8082,7 @@ function renderGap(it){
   } else typeText(dl,prompt);
 }
 function doGap(it, k, creditor){
-  if (busy || s.q?.[s.qi] !== it || k === 'physio' && (s.circuit || s.f.mustWork || s.mon<PHYSIO_FEE || !lingeringInjuries(s).length)) return;
+  if (busy || s.q?.[s.qi] !== it || k === 'physio' && (s.circuit || s.f.mustWork || s.mon<PHYSIO_FEE || !Object.keys(injuryRecoveryPlan(s,'physio')).length)) return;
   stopTyping();
   if (k === 'collect') {
     s.q[s.qi] = { t:'collect', v:creditor, w:it.w, ctx:weekCtx(it.w, 'An unpaid envelope', 'home') };
@@ -8244,7 +8252,7 @@ function genGap(k, w){
     txt:'At the kitchen table, you rewind two exchanges. Can you read the cue before the move starts?',
     e:storyRoutineChoice('tape',w).e}];
   if (k === 'lawn') {
-    return [R({ kind:'lawn', speaker:'Redgum', head:'No pay', txt:'Tara points at the grass before she points at the ring. There is no envelope. You already paid to train. The mower bucks, your shoulder goes, and the session only starts when she says the lawn is done.', e:{bod:-2, rp:1}, mood:'tired', plate:'mow', w, ctx:weekCtx(w, 'Redgum', 'mow') }),
+    return [R({ kind:'lawn', speaker:'Redgum', head:'No pay', txt:'Tara points at the grass before she points at the ring. There is no envelope. You already paid to train. The mower bucks, your shoulder goes, and the session only starts when she says the lawn is done.', e:{bod:-2, rp:1}, impact:{shoulder:1}, mood:'tired', plate:'mow', w, ctx:weekCtx(w, 'Redgum', 'mow') }),
       L('wife', 'I read to the kids. The little one says my dragon sounds too polite. Apparently that’s why she likes yours. You’re up tomorrow. And next time the shed asks you to come early, can we find out if it’s for training or another go on the mower?', 'h', { w, ctx:weekCtx(w, 'Home', 'home') })];
   }
   if (k === 'work') {
@@ -10846,11 +10854,13 @@ function renderInjuryReview(it) {
   dl.className = 'dialogue';
   box.replaceChildren();
   const body = lingeringInjuries(s).map(site=>INJURIES[site].name.toLowerCase()).join(', ');
+  const headHold=(s.injuries.head||0)>=INJURY_THRESHOLD;
   const text = it.confirm
     ? 'This ends the career here. You can still change your mind and take time out instead.'
+    : headHold ? 'The head knock means you’re out of contact. You tell the booker and arrange a proper medical review instead of trying to work the card.'
     : 'You can’t take falls tonight. The injuries ('+body+') haven’t settled. The booker will replace you. You can sit out this weekend and the next to recover, or decide that this is your last card.';
   for (const [key,label] of it.confirm ? [['leave','Finish this career'],['back','Go back']] :
-    [['recover','Take two weekends out and stay in the game'],['review','Consider stepping away for good']]) {
+    [['recover',headHold?'Get checked and take two weekends out':'Take two weekends out and stay in the game'],['review','Consider stepping away for good']]) {
     const row = contButton(label,()=>{
       if (busy || s.q?.[s.qi] !== it) return;
       if (typing) {finishTyping();return;}
@@ -10861,7 +10871,7 @@ function renderInjuryReview(it) {
       s.f.injuryHoldUntil = s.monthN*4+it.w+2;
       const injuryRecovery=Object.fromEntries(lingeringInjuries(s).map(site=>[site,4]));
       s.q[s.qi] = R({kind:'rest',speaker:'Recovery',head:'Two weekends off',
-        txt:'You call before anyone prints the poster. You leave your gear at home. This weekend and the next are off, not your entire career. You can still work, rest or film a promo in the meantime.',
+        txt:headHold?'You report the knock and go to the review. They keep you out of contact this weekend and the next. If symptoms are still on your record, you stay off the card.':'You call before anyone prints the poster. You leave your gear at home. This weekend and the next are off, not your entire career. You can still work, rest or film a promo in the meantime.',
         e:{bod:14},injuryRecovery,w:it.w,ctx:it.ctx,mood:'hurt'});
       return renderQ();
     });
@@ -11421,6 +11431,7 @@ function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed
     crowd:s.ca, rep:s.rp, body:s.bod - (overbooked ? 18 : 0),
     restricted:injuryRestrictions(s).shortMatch
   });
+  if (b.sixBeat && !drill) b.regional={...s.injuries};
   return { t:'bout', opp, b, venue, vague, w, ctx, overbooked };
 }
 
@@ -13006,9 +13017,14 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const r = last.overreach, chip = document.createElement('span');
       chip.className = 'chip down';
       chip.textContent = r.partner ? (r.hit ? 'Robby took a knock' : 'Robby pushed through on empty') :
-        r.site ? (r.site === 'back' ? 'Back strain after match' : 'Shoulder strain after match') :
+        r.site ? INJURIES[r.site].name+' strain after match' :
         'Overextended · extra Body wear';
       payoff.append(chip);
+    }
+    for(const [site,amount] of Object.entries(last.moveStrain||{})){
+      if(last.overreach?.site===site) continue;
+      const chip=document.createElement('span');chip.className='chip down';
+      chip.textContent=INJURIES[site].name+' +'+amount+' strain after match';payoff.append(chip);
     }
     if (payoff.childElementCount) choices.append(payoff);
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : 'Through the curtain';
@@ -13100,8 +13116,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
       (b.phase === 3 || key === 'refuse-finish' ? finishChoiceNote(it, key) : '')) || matchChoiceHint(b, key);
     const timing = matchTimingKind(b,key);
-    const {risk,impacts}=['hot-tag','five-count'].includes(timing) ? {risk:null,impacts:[]} : s.circuit ? {risk:staminaOverreach(b,key),impacts:[]} : matchChoiceReadout(b,key);
-    if (cost || risk || impacts.length || timing) {
+    const {risk,impacts,regional}=['hot-tag','five-count'].includes(timing) ? {risk:null,impacts:[]} : s.circuit ? {risk:staminaOverreach(b,key),impacts:[]} : matchChoiceReadout(b,key);
+    if (cost || risk || impacts.length || timing || regional) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
@@ -13134,11 +13150,19 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         }
         note.append(strip);
       }
+      if (regional) {
+        const exposure=document.createElement('span');exposure.className='stamina-risk';
+        exposure.textContent=(regional.conditional?'Possible: ':'')+INJURIES[regional.site].name+' +'+regional.load+' strain';
+        note.append(exposure);
+      } else if (b.sixBeat && !b.drill && !b.tag && key==='slam' && timing==='lift') {
+        const exposure=document.createElement('span');exposure.className='match-timing-hint';
+        exposure.textContent='Missed lift: shoulder strain';note.append(exposure);
+      }
       if (risk) {
         const alert = document.createElement('span');
         alert.className = 'stamina-risk';
         alert.textContent = risk.partner ? 'Robby ' + risk.short + ' short · ' + risk.chance + '% knock risk · Teamwork drops' :
-          risk.short + ' Stamina short · ' + (risk.wear ? '−' + risk.wear + ' Body extra · ' : '') + risk.chance + '% strain risk';
+          risk.short + ' Stamina short · ' + (risk.wear ? '−' + risk.wear + ' Body extra · ' : '') + risk.chance + '% '+(INJURIES[risk.riskSpot]?.name.toLowerCase()||'injury')+' strain risk';
         note.append(alert);
       }
       button.setAttribute('aria-label', label);
@@ -13600,7 +13624,7 @@ function finishBout(it, result) {
     : '\n\nHe sends the clip around. You can see the bit where he let you back in, right at the end. It’s mostly his reel, but at least the room saw both of you in the match.';
   text += finishWarning(it,result);
   const impact=matchFinishInjuryImpact(b,result,wear);
-  if (b.strain) text += '\n\nThe spots you forced while out of breath caught up with you. The strain carries into the next week.';
+  if (b.strain) text += '\n\nThe strain from those exchanges carries into the next week.';
   const ending = matchEnding(b,result);
   const verdict = ending === 'elimination' ? (won ? 'Won the rumble' : 'Eliminated from the rumble') :
     ending === 'countout' ? 'Loss by count-out' : result.method === 'dq' ? 'Loss by disqualification' :
@@ -14635,11 +14659,15 @@ function validBout(it) {
     && (b.position == null || Object.hasOwn(RING_POSITIONS, b.position))
     && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
     && (b.skill == null || Number.isInteger(b.skill) && b.skill >= 0 && b.skill <= 30)
+    && (b.regional == null || typeof b.regional === 'object' && !Array.isArray(b.regional)
+      && Object.entries(b.regional).every(([site,value])=>Object.hasOwn(INJURIES,site)&&Number.isInteger(value)&&value>=0&&value<=12))
     && (b.strain == null || typeof b.strain === 'object' && !Array.isArray(b.strain)
-      && Object.entries(b.strain).every(([site,value]) => ['back','shoulder'].includes(site) && Number.isInteger(value) && value >= 1 && value <= 8))
+      && Object.entries(b.strain).every(([site,value]) => Object.hasOwn(INJURIES,site) && Number.isInteger(value) && value >= 1 && value <= 8))
+    && (b.last?.moveStrain == null || typeof b.last.moveStrain==='object' && !Array.isArray(b.last.moveStrain)
+      && Object.entries(b.last.moveStrain).every(([site,value])=>Object.hasOwn(INJURIES,site)&&Number.isInteger(value)&&value>=1&&value<=4))
     && (b.last?.overreach == null || typeof b.last.overreach.hit === 'boolean' && typeof b.last.overreach.partner === 'boolean'
       && Number.isInteger(b.last.overreach.short) && b.last.overreach.short > 0 && b.last.overreach.short <= 6
-      && (b.last.overreach.site == null || ['back','shoulder'].includes(b.last.overreach.site)))
+      && (b.last.overreach.site == null || Object.hasOwn(INJURIES,b.last.overreach.site)))
     && (b.streak == null || Number.isInteger(b.streak) && b.streak >= 0 && b.streak <= 30)
     && (b.bestStreak == null || Number.isInteger(b.bestStreak) && b.bestStreak >= (b.streak || 0) && b.bestStreak <= 30)
     && (b.takenBumps == null || Number.isInteger(b.takenBumps) && b.takenBumps >= 0 && b.takenBumps <= 200)
@@ -15528,13 +15556,18 @@ function readCareerConcerns(state) {
   return concerns.slice(0,3);
 }
 // Front and rear share an outline. The rear detail makes the lower back and
-// tailbone distinct, and numbered zones link the drawing to the four real tracks.
+// tailbone distinct, and numbered zones link the drawing to real injury tracks.
 const BODY_CHART_OUTLINE='M58 9C49 9 43 15 43 24q0 9 7 15v8L29 54q-9 4-12 14l-4 23-4 19-3 17-4 14 2 8 4 2 4-3 5-15 4-12 8-24 4-17 4 22-4 22 1 17 7 29 2 31-5 10v6h14l3-10v-27l-2-16 5-26 5 26-2 16v27l3 10h14v-6l-5-10 2-31 7-29 1-17-4-22 4-22 4 17 8 24 4 12 5 15 4 3 4-2 2-8-4-14-3-17-4-19-4-23q-3-10-12-14l-21-7v-8q7-6 7-15C73 15 67 9 58 9Z';
 const BODY_CHART_PARTS={
-  shoulder:{num:1,d:'M29 53c-9 1-13 9-15 20l12 4 9-12 1-14zM87 53c9 1 13 9 15 20l-12 4-9-12-1-14z',dot:[22,62]},
-  elbow:{num:2,d:'M10 95l16 4-5 15-13-4zM106 95l-16 4 5 15 13-4z',dot:[17,106]},
-  back:{num:3,d:'M33 87q25 8 50 0l-4 14 4 14q-25 8-50 0l4-14z',dot:[58,101]},
-  tailbone:{num:4,d:'M48 121q10 4 20 0l-3 10-7 6-7-6z',dot:[58,129]}
+  head:{num:1,d:'M58 10c-9 0-14 5-14 14 0 7 3 11 6 14q8 4 16 0c3-3 6-7 6-14 0-9-5-14-14-14z',dot:[58,23]},
+  neck:{num:2,d:'M50 39q8 4 16 0v8l9 4q-17 12-34 0l9-4z',dot:[58,48]},
+  shoulder:{num:3,d:'M29 53c-9 1-13 9-15 20l12 4 9-12 1-14zM87 53c9 1 13 9 15 20l-12 4-9-12-1-14z',dot:[22,62]},
+  elbow:{num:4,d:'M10 95l16 4-5 15-13-4zM106 95l-16 4 5 15 13-4z',dot:[17,106]},
+  back:{num:5,d:'M33 87q25 8 50 0l-4 14 4 14q-25 8-50 0l4-14z',dot:[58,101]},
+  tailbone:{num:7,d:'M48 121q10 4 20 0l-3 10-7 6-7-6z',dot:[58,129]},
+  groin:{num:6,front:true,d:'M42 117q16 8 32 0l-7 15-9 7-9-7z',dot:[58,126]},
+  hamstring:{num:8,rear:true,d:'M38 134l13 7-3 24-7 1zM78 134l-13 7 3 24 7 1z',dot:[46,151]},
+  knee:{num:9,d:'M41 169h10v13H42zM75 169H65v13h9z',dot:[46,175]}
 };
 const BODY_CHART_FRONT='M46 49l12 15 12-15M29 67q12 13 29 4 17 9 29-4M58 65v45M41 82l12 4m10 0 12-4M43 95l10 3m10 0 10-3M35 114l23 16 23-16M33 132l10 29 3 12m37-41-10 29-3 12M41 177l9 1m16 0 9-1M44 191l3 19m25-19-3 19';
 const BODY_CHART_REAR='M46 49l12 18 12-18M29 66l16 10 13-9 13 9 16-10M33 77l13 12 12-9 12 9 13-12M58 49v69M34 120q12 3 24 10 12-7 24-10M35 132q11 19 19 10m27-10q-11 19-19 10M42 150l6 24m26-24-6 24M41 178l10 2m14 0 10-2M45 189l3 19m23-19-3 19';
@@ -15544,7 +15577,7 @@ function nearInjuryPlotChange(state,site,value) {
 }
 function bodyChartFigure(state,rear){
   const shell=document.createElement('figure');
-  const parts=Object.entries(BODY_CHART_PARTS).filter(([site])=>rear||site==='shoulder'||site==='elbow');
+  const parts=Object.entries(BODY_CHART_PARTS).filter(([site,part])=>rear ? !part.front : !part.rear && site!=='back' && site!=='tailbone');
   shell.className='body-chart-figure';
   shell.innerHTML='<svg viewBox="0 0 116 224" aria-hidden="true"><path class="body-chart-outline" d="'+BODY_CHART_OUTLINE
     +'"/><path class="body-chart-lines" d="'+(rear?BODY_CHART_REAR:BODY_CHART_FRONT)+'"/>'
@@ -15572,7 +15605,7 @@ function renderConditionRecord(state) {
     const row=document.createElement('li');row.dataset.level=level.toLowerCase();row.textContent=level+' '+range;legend.append(row);
   }
   diagram.append(legend);
-  const caption=document.createElement('small');caption.textContent='Arm zones don’t track left or right.';diagram.append(caption);
+  const caption=document.createElement('small');caption.textContent='Limb zones don’t track left or right.';diagram.append(caption);
   const readings=document.createElement('ul');readings.className='condition-readings';readings.setAttribute('aria-label','Strain by body area');
   layout.append(diagram,readings);
   const select=site=>{
@@ -15580,7 +15613,7 @@ function renderConditionRecord(state) {
     for(const mark of figures.querySelectorAll('[data-site]')) mark.toggleAttribute('data-selected',mark.dataset.site===box.dataset.selection);
     for(const button of readings.querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.site===box.dataset.selection));
   };
-  for(const [site,{num}] of Object.entries(BODY_CHART_PARTS)){
+  for(const [site,{num}] of Object.entries(BODY_CHART_PARTS).sort(([,a],[,b])=>a.num-b.num)){
     const value=state.injuries?.[site]||0, severity=injurySeverity(value), heading=INJURIES[site].name+' · '+value+'/12 · '+severity;
     const row=document.createElement('li'), button=document.createElement('button');
     button.type='button';button.dataset.site=site;button.dataset.level=severity.toLowerCase();button.setAttribute('aria-pressed','false');
