@@ -10767,6 +10767,35 @@ function renderInjuryReview(it) {
   }
   typeText(dl,text);
 }
+function applyBankedWeekPrep(b,prep) {
+  if (!(prep.drilled || prep.timing || prep.rested || prep.promo)) return;
+  const before={trust:b.trust,wind:b.wind,heat:b.heat};
+  if (prep.timing) b.trust=boutLimit(b.trust+1,4);
+  if (prep.rested) b.wind=boutLimit(b.wind+1,6);
+  if (prep.promo) b.heat=boutLimit(b.heat+1,6);
+  b.prep={...prep};
+  if (prep.timing) b.prep.trustGain=b.trust-before.trust;
+  if (prep.rested) b.prep.staminaGain=b.wind-before.wind;
+  if (prep.promo) b.prep.crowdGain=b.heat-before.heat;
+}
+function openingPrepNotes(b) {
+  const p=b.prep||{}, notes=[];
+  if (p.timing) notes.push(p.trustGain==null?'Timing rehearsed':
+    p.trustGain?'Rehearsal: +1 starting Trust':'Rehearsal: Trust was already full');
+  if (p.rested) notes.push(p.staminaGain==null?'Fresh legs':
+    p.staminaGain?'Rest: +1 starting Stamina':'Rest: Stamina was already full');
+  if (p.promo) notes.push(p.crowdGain==null?'Promo brought people in':
+    p.crowdGain?'Promo or post: +1 opening Crowd':'Promo or post: Crowd was already full');
+  if (p.drilled) notes.push('Training drill ready');
+  if (b.tapeScout) notes.push('Opponent scouted');
+  return notes;
+}
+function showTripPaidLine(it,lift) {
+  if (lift || !it.fare) return '';
+  if (it.bout.b.earnedFeature) return ' $'+it.fare+' paid before the bell, including $20 for the featured slot.';
+  if (it.bout.venue==='av') return ' $'+it.fare+' paid for fuel, parking, food and gear.';
+  return '';
+}
 function genShow(w){
   const mo = s.mo, o = mo.offers.find(x => x.id === mo.cal[w].show), V = VENUES[o.v];
   const house = SHOW_CARDS[o.v];
@@ -10855,12 +10884,7 @@ function genShow(w){
       bout.b.caller==='showboat' && (format==null || format==='feature') &&
       !s.f['reelTalk_'+o.v] && (s.monthN+w)%3===0) bout.b.reelAgenda=true;
   const prep = matchPrepFor(mo.cal, w);
-  if (prep.drilled || prep.timing || prep.rested || prep.promo) {
-    bout.b.prep = prep;
-    if (prep.timing) bout.b.trust = boutLimit(bout.b.trust + 1, 4);
-    if (prep.rested) bout.b.wind = boutLimit(bout.b.wind + 1, 6);
-    if (prep.promo) bout.b.heat++;
-  }
+  applyBankedWeekPrep(bout.b,prep);
   if (!s.circuit && prep.scout && !tag && !rookie && !bout.b.politics && !bout.b.interruptions && !bout.b.storySpot && format!=='rumble') {
     bout.b.scouted=true;
     bout.b.tapeScout=true;
@@ -11197,7 +11221,9 @@ function renderShowCall(it){
     box.append(btn);
   }
   const promised = returnPurse(bout.venue);
-  typeText(dl, message + (bout.held && promised ? ` The booker quoted $${promised} for the date.` : ''));
+  const prepRead=!s.circuit && canDrive ? openingPrepNotes(b) : [];
+  typeText(dl, (prepRead.length ? 'From your week: '+prepRead.join(' · ')+'. ' : '') +
+    message + (bout.held && promised ? ` The booker quoted $${promised} for the date.` : ''));
 }
 
 function takeShowCall(it, approach){
@@ -11263,8 +11289,8 @@ function takeShowCall(it, approach){
     const practiced = !s.circuit && approach === 'talk' && s.sk < 30;
     if (practiced) bout.b.skill = Math.min(30,s.sk+1);
     const txt = lift && bout.b.production ? setup + ' ' + SHOW_CARDS[bout.venue].call
-      : bout.venue === 'av' ? setup + ' Fuel, parking, food and gear for the show cost you fifty.'
-      : setup;
+      : setup + (!s.circuit ? showTripPaidLine(it,lift) :
+        bout.venue === 'av' ? ' Fuel, parking, food and gear for the show cost you fifty.' : '');
     s.q.splice(s.qi, 1, R({ ...payoff, head:lift ? 'A seat in the van' : 'Ready for the bell',
       txt, e:lift ? { bod:-2 } : { mon:-it.fare, ...(practiced ? {sk:1} : {}) }, look:'wrestler',
       mood:lift ? 'tired' : 'd' }), bout);
@@ -12581,7 +12607,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   }
   const prepStatus = $('prepStatus');
   const prepLabels = [];
-  if (b.tapeScout && b.phase<=1) prepLabels.push('Tape study · Opponent scouted');
+  if (b.phase<=1) prepLabels.push(...openingPrepNotes(b));
   if (b.reelPlan==='all' && b.phase<=2) prepLabels.push('He wants his full reel');
   if (b.reelPlan==='trade' && !b.reelDelivered && [0,1,5,6].includes(b.phase)) {
     prepLabels.push('Your comeback follows his camera shot · Keep the crowd with you and save a breath');
@@ -12593,11 +12619,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   if (b.tutorial && b.phase === 1 && s.f.reviewedTrainingTape) prepLabels.push('From your tape: Listen for “Cutoff.” It means your partner is about to take control again.');
   if (b.bumpFatigue) prepLabels.push('Carrying bumps · −1 Starting Stamina');
   if (b.weekFatigue) prepLabels.push({shifts:'Tired from shifts',weights:'Heavy gym legs',conditioning:'Conditioning slipped'}[b.weekFatigue]);
-  if (b.prep?.drilled) prepLabels.push('Training drill ready');
-  if (b.prep?.timing) prepLabels.push('Timing rehearsed');
+  if (b.phase>1 && b.prep?.drilled) prepLabels.push('Training drill ready');
   if (b.flare) prepLabels.push(INJURIES[b.flare].name + ' flaring up');
-  if (b.prep?.rested) prepLabels.push('Fresh legs');
-  if (b.prep?.promo) prepLabels.push('Promo brought people in');
+
   if (b.headbands) prepLabels.push('Your headbands in the front row');
   const brief = $('boutBrief'), progress = $('briefProgress');
   brief.hidden = !b.production || it.w == null || turn;
@@ -14514,7 +14538,9 @@ function validBout(it) {
     && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production)
     && (b.format == null || (!b.drill && Object.hasOwn(BOUT_FORMATS, b.format)))
     && (b.format === 'tag' ? validTag(b.tag) : b.tag == null)
-    && (b.prep == null || ['drilled','rested','promo'].every(k => typeof b.prep[k] === 'boolean'))
+    && (b.prep == null || ['drilled','rested','promo'].every(k => typeof b.prep[k] === 'boolean')
+      && [['timing','trustGain'],['rested','staminaGain'],['promo','crowdGain']].every(([flag,gain])=>
+        b.prep[gain] == null || b.prep[flag]===true && [0,1].includes(b.prep[gain])))
     && (b.format === 'timed' ? b.finish === 'draw' : ['win','loss'].includes(b.finish))
     && (b.sixBeat == null || typeof b.sixBeat === 'boolean')
     && Number.isInteger(b.phase) && (b.phase >= 0 && b.phase <= (b.format === 'feature' ? 4 : 3)
