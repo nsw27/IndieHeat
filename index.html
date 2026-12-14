@@ -2104,7 +2104,11 @@
                     <image id="boutResultArt" preserveAspectRatio="xMidYMax meet"/>
                   </g>
                   <ellipse id="paintedContact" class="painted-contact" cx="328" cy="121" rx="30" ry="4.2" fill="#201925" opacity=".64"/>
-                  <!-- Shared flat fall pose; the portrait and stance still identify the opponent. -->
+                  <g id="opponentDownPose" aria-hidden="true">
+                    <ellipse id="opponentDownShadow" fill="#201925" opacity=".50"/>
+                    <image id="opponentDownArt" preserveAspectRatio="xMidYMax meet"/>
+                  </g>
+                  <!-- The shared fall is the lift silhouette and a fallback if art cannot load. -->
                   <g id="slamOpponent" aria-hidden="true">
                     <ellipse class="slam-ground" rx="43" ry="3" />
                     <g class="slam-fall">
@@ -12080,6 +12084,7 @@ function updateBoutCamera() {
     }
   }
   layoutMoveAccent(art);
+  syncOpponentDown();
   $('boutCamera').setAttribute('aria-pressed', String(keepWideView));
 }
 
@@ -12246,6 +12251,105 @@ function preloadMatchPoses() {
     img.src=url;
   }
 }
+// Match actual ring art rather than the billed name, especially in tags.
+const OPPONENT_DOWN_BY_STANCE = Object.freeze({
+  'wrestlers/bcw-thumbs.png':'bcw-thumbs',
+  'wrestlers/cal-ready.png':'cal-ready',
+  'wrestlers/shane-ring.png':'shane-ring',
+  'robby/ready.png':'robby',
+  'wrestlers/tex-ready.png':'tex-ready',
+  'wrestlers/nate-ready.png':'nate-ready',
+  'wrestlers/connor-ring.png':'connor-ring',
+  'wrestlers/aggressive-red-black.png':'aggressive-red-black',
+  'wrestlers/arrogant-red-white.png':'arrogant-red-white',
+  'wrestlers/royal-purple.png':'royal-purple',
+  'wrestlers/menacing-purple.png':'menacing-purple',
+  'wrestlers/purple-mohawk.png':'purple-mohawk',
+  'wrestlers/roaring-purple.png':'roaring-purple',
+  'wrestlers/mismatched-punk.png':'mismatched-punk',
+  'wrestlers/k-crouch.png':'k-crouch',
+  'wrestlers/k-stand.png':'k-stand',
+  'wrestlers/bcw-scarred.png':'bcw-scarred',
+  'wrestlers/bcw-pizza.png':'bcw-pizza',
+  'wrestlers/bcw-shorts.png':'bcw-shorts',
+  'wrestlers/bcw-red.png':'bcw-red',
+  'wrestlers/bcw-fishnet.png':'bcw-fishnet',
+  'wrestlers/bcw-brace.png':'bcw-brace',
+  'trainee/ready.png':'trainee',
+  'opponent/red.jpg':'red-opponent',
+  'crimson_star/Crimson Star Veteran Portrait.png':'crimson-star',
+  'el_dragon/El Dragon with a cigarette.png':'el-dragon',
+  'leroy/Charlie’s Sly Wrestling Portrait.png':'charlie'
+});
+const opponentDownCache = new Map();
+let liveOpponentDown = null;
+function preloadOpponentDown(stance) {
+  const key = OPPONENT_DOWN_BY_STANCE[stance?.replace(/^assets\//,'')];
+  if (!key) return null;
+  if (!opponentDownCache.has(key)) {
+    const url = artworkURL('assets/wrestlers/downed/'+key+'.webp');
+    const img = new Image(), entry = {key,url,aspect:0};
+    opponentDownCache.set(key,entry);
+    img.onload = () => {
+      entry.aspect = img.naturalWidth / img.naturalHeight;
+      syncOpponentDown();
+    };
+    img.src = url;
+  }
+  return opponentDownCache.get(key);
+}
+function layoutOpponentDown(art, entry, mode) {
+  const wide = art.dataset.shot === 'wide', drill = art.dataset.drill === 'true';
+  const slot = drill ? 365 : art.dataset.legal ? 340 :
+    art.dataset.position === 'corner' ? 293 : art.dataset.position === 'ropes' ? 304 : 323;
+  const width = Math.min(drill ? 142 : 111, 54 * entry.aspect);
+  const height = width / entry.aspect;
+  // Leave room for the impact jolt at the camera edge, including a tall window.
+  const view = art.viewBox.baseVal;
+  const right = view.x + view.width - width/2 - 15;
+  const center = Math.min(slot - (mode === 'pin' && !drill ? 14 : 10),right);
+  const bottom = drill ? 181 : wide ? 133 : 131;
+  const image = $('opponentDownArt'), shadow = $('opponentDownShadow');
+  if (image.getAttribute('href') !== entry.url) image.setAttribute('href',entry.url);
+  for (const [attr,value] of Object.entries({x:center-width/2, y:bottom-height, width, height})) image.setAttribute(attr,value);
+  for (const [attr,value] of Object.entries({cx:center-3,cy:bottom-5,rx:width*.43,ry:4.1})) shadow.setAttribute(attr,value);
+}
+function syncOpponentDown() {
+  const art = $('boutArt'), state = liveOpponentDown;
+  const now = performance.now();
+  if (!state?.entry.aspect || s.q?.[s.qi] !== state.item || state.item.b.last !== state.last ||
+      !$('play').classList.contains('active') || !$('vn').classList.contains('in-bout') ||
+      now < state.starts || now >= state.ends) {
+    delete art.dataset.opponentDown;
+    delete art.dataset.opponentDownKey;
+    return;
+  }
+  layoutOpponentDown(art,state.entry,state.mode);
+  art.dataset.opponentDown = state.mode;
+  art.dataset.opponentDownKey = state.entry.key;
+}
+function renderOpponentDown(it, stance, pin, impact, animate) {
+  const entry = preloadOpponentDown(stance), last = it.b.last;
+  if (!entry || !last || !(pin || !last.result && ['slam','dropkick','clothesline'].includes(impact) && animate)) {
+    if (!entry || liveOpponentDown?.item !== it || liveOpponentDown?.last !== last) liveOpponentDown=null;
+    syncOpponentDown();
+    return;
+  }
+  if (liveOpponentDown?.item === it && liveOpponentDown.last === last && liveOpponentDown.mode === (pin ? 'pin' : 'impact')) {
+    syncOpponentDown();
+    return;
+  }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const beat = MOVE_BEATS[impact];
+  const delay = reduced || FAST || !beat ? 0 : Math.round(beat.delay*1000) + (impact === 'slam' ? 0 : 105);
+  const now = performance.now();
+  const state = liveOpponentDown = {entry,item:it,last,mode:pin?'pin':'impact',starts:now+delay,ends:pin?Infinity:now+delay+1140};
+  const refresh = () => { if (liveOpponentDown === state) syncOpponentDown(); };
+  if (delay) setTimeout(refresh,delay + 5);
+  if (!pin) setTimeout(refresh,delay+1145);
+  syncOpponentDown();
+}
+
 function layoutMoveAccent(art) {
   if(!art.dataset.actionFx)return;
   const beat=MOVE_BEATS[art.dataset.actionFx];
@@ -12478,7 +12582,7 @@ function stopPinVictory() {
   pinVictoryPending = null;
 }
 
-function runPinVictory(it, pose) {
+function runPinVictory(it, pose, impact) {
   const frame = $('ringFrame'), art = $('boutArt'), count = $('pinCount'), outcome = $('boutOutcome');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const button = $('choices').querySelector('button');
@@ -12539,7 +12643,9 @@ function runPinVictory(it, pose) {
       }
     }, beatMs);
   };
-  tick(1);
+  // A winning extra slam must land before the referee begins the count.
+  if (impact === 'slam' && !reduced) pinVictoryTimer = setTimeout(() => tick(1), MOVE_BEATS.slam.delay*1000+90);
+  else tick(1);
 }
 
 const PARTY_REACTIONS = {
@@ -12659,7 +12765,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   vsRightArt = team ? team.oppLegal : reactionArt || null;
   if (!b.drill) setRight(who, mood, opponent, turn ? 'Former tag partner' : team ? 'Tonight’s other team' : 'Tonight’s opponent');
   vsRightArt = null;
+  const baseOpponentStance = b.drill ? castArt('trainee','n') : team ? team.oppLegal : opponentArtwork(opponent,who,'n');
   setRingOpponent(b.drill ? null : team ? team.oppLegal : reactionArt || opponentArtwork(opponent, who, mood));
+  preloadOpponentDown(baseOpponentStance);
+  if (team) preloadOpponentDown(team.oppApron);
   const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
   ringFrame.dataset.showMood = b.drill ? 'practice' : b.heat >= 5 ? 'roaring' : b.heat >= 3 ? 'warm' : 'quiet';
   const phases = boutPhaseOrder(b);
@@ -12904,6 +13013,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     renderBout.bumpUp = setTimeout(() => { if (still()) { renderResultPose(''); delete art.dataset.bumpDown; updateBoutCamera(); } }, 1500);
   } else if (!bumpHeld) delete art.dataset.bumpDown;
   renderRingReferee(b,it.venue);
+  renderOpponentDown(it,turn ? null : baseOpponentStance,pinVictory,impact,animate);
   updateBoutCamera();
   if (animate && !pinVictory && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
     if (s.q?.[s.qi] === it && $('vn').classList.contains('in-bout')) {
@@ -13088,7 +13198,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     if (payoff.childElementCount) choices.append(payoff);
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : 'Through the curtain';
     choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
-    if (pinVictory && animate) runPinVictory(it, pose);
+    if (pinVictory && animate) runPinVictory(it, pose, impact);
     return;
   }
   const rejection = document.createElement('span');
