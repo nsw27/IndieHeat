@@ -2255,6 +2255,7 @@
     <p class="pause-lead" id="pauseLead">Your place is saved on this device.</p>
     <div class="recap-nav" id="notebookViews" aria-label="Pause pages">
       <button id="viewRecap" type="button" aria-controls="recapBody" aria-pressed="true">Career recap</button>
+      <button id="viewInjuries" type="button" aria-controls="injuriesBody" aria-pressed="false">Injury map</button>
       <button id="viewPeople" type="button" aria-controls="peopleBody" aria-pressed="false">People</button>
       <button id="viewPromotions" type="button" aria-controls="promotionsBody" aria-pressed="false">Promotions</button>
       <button id="viewDetails" type="button" aria-controls="notebookBody" aria-pressed="false">Stats &amp; notebook</button>
@@ -2267,6 +2268,7 @@
     </div>
     <p class="file-status" id="notebookFileStatus" role="status"></p>
     <section id="recapBody" aria-label="Your career so far" hidden></section>
+    <section id="injuriesBody" aria-label="Injury map" hidden></section>
     <section id="peopleBody" aria-label="People you’ve met" hidden></section>
     <section id="promotionsBody" aria-label="Promotions and dates" hidden></section>
     <div id="notebookBody"></div>
@@ -2609,7 +2611,7 @@ const MOOD_NOTE = {
 };
 const STAT_NOTE = {
   mon: ['Money', 'Cash on hand. Training, fuel and rent come out of this.'],
-  bod: ['Body', `Physical condition carries from week to week and sets your starting Stamina. Rest and sensible conditioning help; overtime and hard falls take a toll. Big lifts need ${MATCH_STAT_THRESHOLDS.lift} Body. A running comeback needs ${MATCH_STAT_THRESHOLDS.body} Body and enough Stamina. An injury can rule them out.`],
+  bod: ['Body', `Physical condition carries from week to week and sets your starting Stamina. Rest and sensible conditioning help; overtime and hard falls take a toll. Big lifts need ${MATCH_STAT_THRESHOLDS.lift} Body. A running comeback needs ${MATCH_STAT_THRESHOLDS.body} Body and enough Stamina. An injury can rule them out. See Pause → Injury map for what’s sore and what’s restricted.`],
   rp: ['Rep', `What wrestlers and bookers think of you. At ${MATCH_STAT_THRESHOLDS.rep} or more, a partner who still trusts you can give you a clearer cue or restore an interrupted comeback. Featured bookings need ${FEATURE_THRESHOLDS.rep} Rep.`],
   ca: ['Crowd Appeal', `Who comes to see you. At ${MATCH_STAT_THRESHOLDS.crowd} or more, you can call on regulars in eligible openers. Featured bookings need ${FEATURE_THRESHOLDS.crowd} Crowd Appeal. Crowd Heat is what this room is doing right now.`],
   sk: ['Skill', 'Drills, tape and rehearsals help you learn. At 8 Skill you can redirect a hold and qualify for featured bookings if your Rep and Crowd Appeal are high enough. At 18 you can chain a no-lift comeback in suitable singles matches. Moves cost Stamina, not permanent Skill.'],
@@ -4018,6 +4020,13 @@ function injuryRecoveryPlan(state, activity) {
   }
   return Object.fromEntries(sore.filter(site=>activity==='rest' || activity==='mobility' && state.injuries[site]<INJURY_THRESHOLD)
     .map(site=>[site, Math.min(state.injuries[site], activity==='rest'?2:1)]));
+}
+function injuryChanges(before, after) {
+  return Object.keys(INJURIES).map(site=>[site,before[site]||0,after[site]||0]).filter(([,from,to])=>from!==to);
+}
+function validInjuryChanges(list) {
+  return list==null || Array.isArray(list) && list.length<=4 && list.every(row=>Array.isArray(row) && row.length===3
+    && Object.hasOwn(INJURIES,row[0]) && row[1]!==row[2] && row.slice(1).every(n=>Number.isInteger(n)&&n>=0&&n<=12));
 }
 function injuryChangeLabel(site, from, to) {
   return INJURIES[site].name + ' strain ' + from + ' → ' + to + (to === 0 ? ' (settled)' : '');
@@ -5729,10 +5738,12 @@ function choose(st, o){
   const {old, real} = applyEffects(effects);
   recordStatReceipt(o.resultHead || o.t,real);
   updateBars(old);
+  const beforeInjuries = {...s.injuries};
   s.res = { head:'You chose: ' + o.t, txt:resultText + recordImpact(o.impact) + recordBumps(o.bumps), real, ...(o.resultCtx ? { ctx:o.resultCtx } : {}) };
+  s.res.injuryChanges=injuryChanges(beforeInjuries,s.injuries);
   if (s.res.ctx) { const c=offRingContext(s.res.ctx); setBg(c.bg); setLoc(c.loc, c.place || ''); }
   save();
-  showResultView({ speaker:'Result', head:s.res.head, txt:s.res.txt, real, mood:moodFor(real), fresh:true, onCont:after });
+  showResultView({ speaker:'Result', head:s.res.head, txt:s.res.txt, injuryChanges:s.res.injuryChanges, real, mood:moodFor(real), fresh:true, onCont:after });
   busy = false;
 }
 function moodFor(real){
@@ -5746,7 +5757,7 @@ function renderStoryResult(){
   const st = sc.steps[s.step];
   const ctx = offRingContext(s.res.ctx || (typeof st?.ctx === 'function' ? st.ctx(s) : st?.ctx) || sc);
   setBg(ctx.bg); setLoc(ctx.loc, ctx.place || ''); updateTimeline(sc.stage);
-  showResultView({ speaker:'Result', head:s.res.head, txt:s.res.txt, real:s.res.real || {}, mood:moodFor(s.res.real || {}), onCont:after });
+  showResultView({ speaker:'Result', head:s.res.head, txt:s.res.txt, injuryChanges:s.res.injuryChanges, real:s.res.real || {}, mood:moodFor(s.res.real || {}), onCont:after });
 }
 /* One result layout for story choices, pay, gap activities and the day job */
 function showResultView(o){
@@ -5779,6 +5790,14 @@ function showResultView(o){
   const noCash = ['<span class="chip flat">No cash</span>', '<span class="chip flat">No cash · a feed</span>'];
   chips.innerHTML = noCash.includes(o.chips) ? o.chips : chipsHTML(o.payday ? {...o.real,mon:0} : o.real, poster);
   if (!o.payday || STAT_KEYS.some(key => key !== 'mon' && o.real?.[key])) (poster ? box : summary).append(chips);
+  if (!s.circuit && o.injuryChanges?.length) {
+    const changes=o.injuryChanges.map(([site,from,to])=>INJURIES[site].name+' '+from+' → '+to).join(' · ');
+    const link=document.createElement('button');
+    link.type='button';link.className='injury-result-link';
+    link.textContent=changes+' · Open injury map';
+    link.onclick=()=>openNotebook('injuries');
+    box.append(link);
+  }
   box.append(contButton('Continue', o.onCont));
   typeText(dl, o.txt, null, o.slow, !s.circuit && (curStage() === 0 || $('resultHeading').textContent === 'Intro fee paid'));
 }
@@ -7047,6 +7066,7 @@ function renderQRes(it){
       it.txt += '\n\nYou slip it into the pocket that isn’t full of petrol receipts. It’s not profit. It’s just the first time the thing you’ve been paying to do has paid you back.';
     }
     if (!s.circuit) it.txt += applyCareerNumbers(it);
+    const beforeInjuries={...s.injuries};
     it.txt += recordImpact(it.impact) + recordInjuryRecovery(it.injuryRecovery) + recordBumps(it.bumps, it.bumpRecovery || 0, it.kind === 'match' ? 4 : 0);
     if (it.tuition) s.tuition = Math.max(0, s.tuition + it.tuition);
     if (it.debt) {
@@ -7054,6 +7074,7 @@ function renderQRes(it){
       if (next) s.owed[v] = next;
       else delete s.owed[v];
     }
+    it.injuryChanges=injuryChanges(beforeInjuries,s.injuries);
     recordStatReceipt(it.head,real);
     it.real = real;
     it.done = true; fresh = true;
@@ -7091,7 +7112,7 @@ function renderQRes(it){
     const {opp, tone, line, tag, masked, stars, best, streak, behind} = it.matchCard;
     extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind});
   }
-  showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, accent:it.accent, onCont:nextQ });
+  showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, injuryChanges:it.injuryChanges, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, accent:it.accent, onCont:nextQ });
   if (!s.circuit && it.drive==='ternhaven') {
     const box=$('choices'), normal=box.querySelector('button[data-primary="cont"]');
     const cap=Math.min(RoadArcade.MAX_SAVING,Math.max(0,-(it.real?.mon||0)));
@@ -10430,10 +10451,10 @@ function renderInjuryReview(it) {
       s.log.push({stage:curStage(),loc:it.ctx.loc,t:key === 'leave' ? 'Stopped wrestling after serious injuries' : 'Took time out to recover'});
       if (key === 'leave') { s.f.injuryExit = true; save(); return ending(); }
       s.f.injuryHoldUntil = s.monthN*4+it.w+2;
-      for (const site of lingeringInjuries(s)) s.injuries[site] = Math.max(0,s.injuries[site]-4);
+      const injuryRecovery=Object.fromEntries(lingeringInjuries(s).map(site=>[site,4]));
       s.q[s.qi] = R({kind:'rest',speaker:'Recovery',head:'Two weekends off',
         txt:'You call before anyone prints the poster. You leave your gear at home. This weekend and the next are off, not your entire career. You can still work, rest or film a promo in the meantime.',
-        e:{bod:14},w:it.w,ctx:it.ctx,mood:'hurt'});
+        e:{bod:14},injuryRecovery,w:it.w,ctx:it.ctx,mood:'hurt'});
       return renderQ();
     });
     row.firstChild.classList.add('choice-btn');
@@ -14175,7 +14196,7 @@ function validState(x){
     || !Object.entries(x.owed).every(([v, amount]) => Object.hasOwn(VENUES, v)
       && (typeof amount === 'boolean' || (Number.isSafeInteger(amount) && amount >= 0))))) return false;
   for (const k of ['known','rel','last']) if (x[k] != null && typeof x[k] !== 'object') return false;
-  if (x.res != null && (typeof x.res !== 'object' || typeof x.res.txt !== 'string' || typeof x.res.head !== 'string' || !validEffects(x.res.real))) return false;
+  if (x.res != null && (typeof x.res !== 'object' || typeof x.res.txt !== 'string' || typeof x.res.head !== 'string' || !validEffects(x.res.real) || !validInjuryChanges(x.res.injuryChanges))) return false;
   if (x.mode != null && x.mode !== 'board' && x.mode !== 'month') return false;
   if (x.mode) {
     const m = x.mo;
@@ -14203,7 +14224,7 @@ function validState(x){
   if (x.q != null) {
     if (!Array.isArray(x.q) || !Number.isInteger(x.qi) || x.qi < 0 || x.qi > x.q.length) return false;
     const okItem = i => i && ((i.t === 'line' && okWho(i.who) && typeof i.txt === 'string') || (i.t === 'res' && typeof i.txt === 'string' && typeof i.head === 'string'
-      && validEffects(i.e) && validEffects(i.real)
+      && validEffects(i.e) && validEffects(i.real) && validInjuryChanges(i.injuryChanges)
       && (i.drive == null || !x.circuit && i.drive==='ternhaven' && i.ctx?.bg==='road' && i.e?.mon===-80)
       && (i.bumps == null || Number.isInteger(i.bumps) && i.bumps>=0 && i.bumps<=200)
       && (i.injuryRecovery == null || typeof i.injuryRecovery==='object' && !Array.isArray(i.injuryRecovery)
@@ -14839,7 +14860,7 @@ function renderCareerPromotions(state,focus) {
   if(others.length){heading('Other rooms you know');const grid=row();for(const v of others)card(grid,v,null);}
 }
 function setNotebookView(view) {
-  const panes={recap:['recapBody','viewRecap'],people:['peopleBody','viewPeople'],promotions:['promotionsBody','viewPromotions'],details:['notebookBody','viewDetails']};
+  const panes={injuries:['injuriesBody','viewInjuries'],recap:['recapBody','viewRecap'],people:['peopleBody','viewPeople'],promotions:['promotionsBody','viewPromotions'],details:['notebookBody','viewDetails']};
   for(const [name,[body,button]] of Object.entries(panes)){
     $(body).hidden=name!==view;
     $(button).setAttribute('aria-pressed',String(name===view));
@@ -14928,7 +14949,8 @@ function renderCareerRecap(state) {
     }
     body.append(card);
   }
-  if (!state.circuit) body.append(renderConditionRecord(state),renderStatReceipts(state));
+  if (!state.circuit) body.append(renderStatReceipts(state));
+  $('injuriesBody').replaceChildren(renderConditionRecord(state));
   body.append(renderCareerGoals(state));
   const honors=Object.values(CAREER_HONORS).filter(a=>state.f[a.flag]);
   const wideBayNear=recapStage(state)>=6 && !!(state.f.heldBelt || state.f.tookBeltEarly || state.f.wonRobbyContender);
@@ -14993,7 +15015,7 @@ function openNotebook(initialView, focus) {
   $('notebookFileStatus').textContent = '';
   $('viewDetails').hidden=false;
   if(!s.circuit) {renderCareerRecap(s);renderCareerPeople(s,focus);renderCareerPromotions(s,focus);}
-  setNotebookView(s.circuit?'details':['promotions','people'].includes(initialView)?initialView:'recap');
+  setNotebookView(s.circuit?'details':['promotions','people','injuries'].includes(initialView)?initialView:'recap');
   const addList = (label, lines) => {
     if (!lines.length) return;
     const title = document.createElement('h3'), list = document.createElement('ul');
@@ -15073,6 +15095,7 @@ function openNotebook(initialView, focus) {
 $('notebookBtn').addEventListener('click', openNotebook);
 $('savedRecapBtn').addEventListener('click',openSavedRecap);
 $('viewRecap').onclick=()=>setNotebookView('recap');
+$('viewInjuries').onclick=()=>setNotebookView('injuries');
 let titleNotebookState=null;
 $('viewPeople').onclick=()=>{renderCareerPeople($('title').classList.contains('active')?titleNotebookState:s);setNotebookView('people');};
 $('viewPromotions').onclick=()=>{renderCareerPromotions($('title').classList.contains('active')?titleNotebookState:s);setNotebookView('promotions');};

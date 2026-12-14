@@ -30,6 +30,7 @@ const {chromium}=require('playwright');
     const record=await p.locator('.stat-record').innerText();
     if(choice==='home')assert.match(record,/New results/);
     else {assert.ok(record.includes('+$'+(cash-140)+' Cash → $'+cash));assert.ok(record.includes('−'+(59-body)+' Body → '+body));}
+    await p.getByRole('button',{name:'Injury map',exact:true}).click();
     assert.match(await p.locator('.injury-map').innerText(),/Back · 6\/12 · Lingering/);
     assert.equal(await p.locator('.injury-map circle[data-level="sore"]').count(),1);
     await p.locator('#notebookClose').click();
