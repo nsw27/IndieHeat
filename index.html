@@ -4273,6 +4273,26 @@ function injuryRestrictions(state) {
   return { forced, noLifting:state.bod < 30 || lasting.includes('back') || lasting.includes('shoulder'),
     shortMatch:state.bod < 40 || lasting.length > 0, localOnly:lasting.includes('tailbone') || lasting.includes('back') };
 }
+const FITNESS_RELEASE = {
+  forced:'Body fit to wrestle',
+  lift:'Body ready for lifts',
+  shortMatch:'Short-match limit clears'
+};
+function fitnessChanges(before, after) {
+  const blocked=state=>{
+    const limits=injuryRestrictions(state);
+    return {...limits,lift:limits.shortMatch||state.bod<MATCH_STAT_THRESHOLDS.lift};
+  };
+  const a=blocked(before), b=blocked(after);
+  return Object.keys(FITNESS_RELEASE).filter(key=>a[key]&&!b[key]);
+}
+function recoveryForecast(state, k, gains) {
+  const injuries={...state.injuries};
+  for (const [site,amount] of Object.entries(injuryRecoveryPlan(state,k))) injuries[site]-=amount;
+  const changes=gains.map(gain=>fitnessChanges(state,{...state,injuries,bod:boutLimit(state.bod+gain,100)}));
+  return Object.keys(FITNESS_RELEASE).filter(key=>changes.some(set=>set.includes(key)))
+    .map(key=>(changes.every(set=>set.includes(key))?'':'May: ')+FITNESS_RELEASE[key]);
+}
 function careerOptions(state) {
   const body = injuryRestrictions(state), plan = ownCardPlan(state);
   return {
@@ -7067,6 +7087,7 @@ function renderQRes(it){
     }
     if (!s.circuit) it.txt += applyCareerNumbers(it);
     const beforeInjuries={...s.injuries};
+    const beforeFitness={bod:old.bod,injuries:beforeInjuries};
     it.txt += recordImpact(it.impact) + recordInjuryRecovery(it.injuryRecovery) + recordBumps(it.bumps, it.bumpRecovery || 0, it.kind === 'match' ? 4 : 0);
     if (it.tuition) s.tuition = Math.max(0, s.tuition + it.tuition);
     if (it.debt) {
@@ -7075,6 +7096,10 @@ function renderQRes(it){
       else delete s.owed[v];
     }
     it.injuryChanges=injuryChanges(beforeInjuries,s.injuries);
+    if (!s.circuit && it.injuryRecovery) {
+      const restored=fitnessChanges(beforeFitness,s).map(key=>FITNESS_RELEASE[key]);
+      if(restored.length) it.txt+='\n\nMatch fitness: '+restored.join(' · ')+'. This doesn’t change time already booked off or guarantee a booking.';
+    }
     recordStatReceipt(it.head,real);
     it.real = real;
     it.done = true; fresh = true;
@@ -7405,12 +7430,12 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
       ...(site ? [injuryChangeLabel(site,s.injuries[site],s.injuries[site]+1)] : [])]};
   }
   if (k === 'physio') {
-    return {d:'Focus on the worst injury. Takes a weeknight; no match prep.',
+    return {fitness:recoveryForecast(s,k,[3]),d:'Focus on the worst injury. Takes a weeknight; no match prep.',
       hits:['−$'+PHYSIO_FEE+' Cash',...(capped(3,'bod')?[body(capped(3,'bod'))]:[]),...relief]};
   }
   if (k === 'rest') {
     const [min,max] = STORY_REST_GAIN.map(n => capped(n,'bod'));
-    return {d,hits:[...(max ? [min === max ? body(min) : '+'+min+'–'+max+' Body'] : []),
+    return {d,fitness:recoveryForecast(s,k,STORY_REST_GAIN),hits:[...(max ? [min === max ? body(min) : '+'+min+'–'+max+' Body'] : []),
       ...(next >= 0 && !carried.rested ? ['+1 Starting Stamina'] : []), ...(!max && (next < 0 || carried.rested) ? ['Recovery week'] : []), ...(bumpFatigue() ? ['Ease bump strain'] : []),...relief]};
   }
   if (k === 'gym') return {d,hits:['−$'+RING_SESSION_FEE+' Cash','+1–4 Skill','Wear depends on the drill']};
@@ -7641,6 +7666,13 @@ function renderGap(it){
     b.title = b.querySelector('span').textContent;
     const hits = gymShort ? ['−$'+fee+' Cash'] : (preview?.hits || a.hits || []);
     appendChoiceImpacts(b, trip ? [...hits,trip] : hits);
+    if (!gymShort && preview?.fitness?.length) {
+      const readiness=preview.fitness.join(' · ');
+      b.title += ' '+readiness+'.';
+      const marker=document.createElement('strong');
+      marker.className='week-fitness';marker.textContent=readiness;
+      b.append(marker);
+    }
     if (trip.includes('short')) b.querySelector('.choice-impacts strong:last-child').dataset.impact='cost';
     b.disabled = gymShort;
     b.onclick = () => { if (!gymShort) doGap(it, a.k, creditor); }; grid.appendChild(b); });
