@@ -2289,6 +2289,7 @@
 <script src="portrait-frames.js"></script>
 <script src="bout.js?v=4"></script>
 <script src="backstage.js"></script>
+<script src="road-arcade.js"></script>
 <script>
 document.getElementById("aboutBody").append(document.getElementById("aboutCopy").content.cloneNode(true));
 document.getElementById("aboutBtn").onclick = () => document.getElementById("aboutGame").showModal();
@@ -5367,7 +5368,7 @@ function show(){
         rehearsed:title && !!s.f.cleanAgainstJohnny});
       s.q = title ? [R({speaker:'The drive north',head:'Back for the singles match',
         txt:'Eighty more in the tank. For most of the drive to Ternhaven there’s nobody in the other seat.',
-        e:{mon:-80},ctx,mood:'tired'}), match] : [match];
+        e:{mon:-80},ctx:{...ctx,place:'On the way to Ternhaven',bg:'road'},drive:'ternhaven',mood:'tired'}), match] : [match];
       s.qi = 0;
       return renderQ();
     }
@@ -6005,7 +6006,7 @@ function genPost(cfg, scene){
       it.b.heat=boutLimit(it.b.heat+2,6);
     }
     if (cfg.venue === 'widebay' && scene.loc === 'Ternhaven') {
-      return [R({ speaker:'The drive north', head:'Eighty dollars in the tank', txt:'Four hours up and four back. Before your match there are posters to put up, chairs to set and a ring to build. You’ll still be there when it comes down.', e:{mon:-80}, ctx:{loc:scene.loc,place:'On the way to Ternhaven',bg:'road'}, mood:'tired' }),
+      return [R({ speaker:'The drive north', head:'Eighty dollars in the tank', txt:'Four hours up and four back. Before your match there are posters to put up, chairs to set and a ring to build. You’ll still be there when it comes down.', e:{mon:-80}, ctx:{loc:scene.loc,place:'On the way to Ternhaven',bg:'road'}, drive:'ternhaven', mood:'tired' }),
         L('promo','I’ve got two tag belts and nothing written on the side plates yet. You boys are booked to get the pin. Give them a reason to ask when you’ll defend them.','n',{ctx:{...ctx,place:'Ternhaven · Before the tag match',bg:'ternhavenBelts'},nm:'Ternhaven Promoter'}),
         it];
     }
@@ -7010,7 +7011,95 @@ function renderQRes(it){
     extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind});
   }
   showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, accent:it.accent, onCont:nextQ });
+  if (!s.circuit && it.drive==='ternhaven') {
+    const box=$('choices'), drive=contButton('Play the drive · Save up to $12 on fuel',()=>runDriveArcade(it));
+    drive.classList.add('drive-offer');
+    box.prepend(drive);
+  }
 }
+function runDriveArcade(it) {
+  const box=$('choices');
+  if (s.q?.[s.qi]!==it || box.querySelector('.drive-arcade')) return;
+  stopTyping();
+  const panel=document.createElement('section');panel.className='drive-arcade';
+  panel.setAttribute('aria-label','Arcade drive to Ternhaven');
+  panel.innerHTML='<header><b>Road to Ternhaven</b><span>FUEL CANS <strong class="drive-cans">0</strong></span></header>'
+    +'<div class="drive-dashboard"><label>Fuel <meter class="drive-fuel" min="0" max="100" low="26" high="50" optimum="85"></meter></label>'
+    +'<label>To the venue <progress class="drive-distance" max="18" value="0"></progress></label></div>'
+    +'<canvas aria-hidden="true"></canvas><div role="status" class="drive-message">Dodge traffic. Grab fuel.</div><footer></footer>';
+  box.replaceChildren(panel);
+  const canvas=panel.querySelector('canvas'), foot=panel.querySelector('footer');
+  const message=panel.querySelector('.drive-message'), meter=panel.querySelector('.drive-fuel');
+  const progress=panel.querySelector('.drive-distance'), cans=panel.querySelector('.drive-cans');
+  canvas.width=RoadArcade.W;canvas.height=RoadArcade.H;
+  const route=RoadArcade.create(s.scene+s.step);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let started=false, frame,last=0, applied=false;
+  const active=()=>panel.isConnected && s.q?.[s.qi]===it && $('play').classList.contains('active');
+  const payable=()=>Math.min(RoadArcade.saving(route),Math.max(0,-(it.real?.mon||0)));
+  const paint=()=>{
+    RoadArcade.draw(canvas,route,reduced);
+    meter.value=route.fuel;progress.value=route.t;cans.textContent=String(route.cans);
+  };
+  const collect=()=>{
+    if(!active() || applied || route.arrival===null)return;
+    applied=true;cancelAnimationFrame(frame);
+    const rebate=payable();
+    s.q.splice(s.qi,1,R({speaker:'The drive north',head:route.arrival?'You make it to Ternhaven':'Back on the road',
+      txt:route.arrival ? (rebate ? 'The spare fuel saves you $'+rebate+' on the trip.' : 'You reach the venue without any fuel savings.') :
+        'You pull over and get enough fuel to finish the trip. You make the venue without any fuel savings. Your booking still stands.',
+      e:rebate?{mon:rebate}:{},ctx:{...it.ctx,place:'At the venue',bg:'road'},mood:route.arrival?'n':'tired'}));
+    renderQ();$('choices').querySelector('button')?.focus({preventScroll:true});
+  };
+  function tick(){
+    if(!active())return;
+    const now=challengeNow();
+    if(challengePausedAt!==null || document.hidden || $('careerNotebook').open){last=now;frame=requestAnimationFrame(tick);return;}
+    const elapsed=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
+    RoadArcade.advance(route,elapsed*(FAST?2.6:1));
+    for(const e of route.events.splice(0)){
+      panel.dataset.cue=e;message.textContent=e==='fuel'?'Fuel can picked up.':'Traffic clipped you. Fuel lost.';
+      playCues([e==='fuel'?'lock':'blockedMove']);
+    }
+    paint();
+    if(route.arrival===null)frame=requestAnimationFrame(tick);
+    else {
+      const rebate=payable();
+      panel.dataset.cue=route.arrival?'arrived':'empty';
+      message.textContent=rebate?'Arrived · $'+rebate+' saved':route.arrival?'Arrived · No fuel savings':'Out of fuel · Finish the trip without savings';
+      foot.replaceChildren(contButton('Continue to the venue',collect));foot.querySelector('button').focus({preventScroll:true});
+    }
+  }
+  function turn(step){
+    if(started&&active()&&route.arrival===null&&challengePausedAt===null&&!$('careerNotebook').open&&!document.hidden)RoadArcade.steer(route,step);
+  }
+  panel.addEventListener('keydown',e=>{
+    if(!started||e.ctrlKey||e.metaKey||e.altKey)return;
+    const step=['ArrowLeft','a','A'].includes(e.key)?-1:['ArrowRight','d','D'].includes(e.key)?1:0;
+    if(!step)return;
+    e.preventDefault();e.stopPropagation();if(!e.repeat)turn(step);
+  });
+  const start=contButton('Start driving',()=>{
+    if(started||!active())return;
+    started=true;panel.dataset.live='true';message.textContent='← / → Steer';
+    function arrow(label,shortcut,step) {
+      const button=document.createElement('button');button.type='button';
+      button.className='choice-btn';button.textContent=label;
+      button.setAttribute('aria-keyshortcuts',shortcut);button.onclick=()=>turn(step);
+      return button;
+    }
+    const left=arrow('◀ Left','ArrowLeft A',-1),right=arrow('Right ▶','ArrowRight D',1);
+    foot.replaceChildren(left,right,skip);left.focus({preventScroll:true});
+    last=challengeNow();frame=requestAnimationFrame(tick);
+  });
+  const skip=contButton('Skip drive',()=>{
+    if(!active()||applied)return;
+    applied=true;cancelAnimationFrame(frame);
+    nextQ();$('choices').querySelector('button')?.focus({preventScroll:true});
+  });
+  foot.append(start,skip);paint();start.querySelector('button').focus({preventScroll:true});
+}
+
 function rollWage(el, amt, animate){
   const n = el.querySelector('#wageN');
   if (!animate || FAST) { n.textContent = '$' + amt; if (animate) el.classList.add('pop'); return; }
@@ -8771,7 +8860,7 @@ function renderTapeStudy(it) {
 }
 
 // Match/promo timers count played time, not time in Pause or another tab.
-const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.promo-cam,.pack-beat,.tape-game,.reel-game,.merch-game,.canteen-game,.lift-game,.chain-game,.quote-desk';
+const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.promo-cam,.pack-beat,.tape-game,.reel-game,.merch-game,.canteen-game,.lift-game,.chain-game,.quote-desk,.drive-arcade';
 const challengeJobs = new Set();
 let challengePausedAt = null, challengePauseTotal = 0;
 function challengeNow() {
@@ -13625,6 +13714,7 @@ function validState(x){
     if (!Array.isArray(x.q) || !Number.isInteger(x.qi) || x.qi < 0 || x.qi > x.q.length) return false;
     const okItem = i => i && ((i.t === 'line' && okWho(i.who) && typeof i.txt === 'string') || (i.t === 'res' && typeof i.txt === 'string' && typeof i.head === 'string'
       && validEffects(i.e) && validEffects(i.real)
+      && (i.drive == null || !x.circuit && i.drive==='ternhaven' && i.ctx?.bg==='road' && i.e?.mon===-80)
       && (i.bumps == null || Number.isInteger(i.bumps) && i.bumps>=0 && i.bumps<=200)
       && (i.injuryRecovery == null || typeof i.injuryRecovery==='object' && !Array.isArray(i.injuryRecovery)
         && Object.entries(i.injuryRecovery).every(([site,amount])=>Object.hasOwn(INJURIES,site) && Number.isInteger(amount) && amount>0 && amount<=4))

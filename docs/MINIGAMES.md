@@ -64,4 +64,7 @@ In ordinary singles, a botched lift, chain, clap or other failed exchange at zer
 
 In Story Mode, **Play the quote desk** is an alternative to taking the ordinary overtime payout. Match both symbols on each of three client briefs to one of three quotes. The wrong quotes each share one detail with the brief; on a miss, the matching quote gets an outline. Click, tap, or use 1–3. No timer. Two correct quotes earn a $5 bonus and three earn $10, on top of the same $50 overtime, −2 Body and the loss of next week’s free evenings. Nothing is applied until you collect the result. Going back or resuming a save from mid-round returns you to the overtime choice without collecting anything.
 
-For travel, reserve a future minigame for long, consequential trips. A route-and-stops puzzle could let you balance fuel, a stretch break and call time without simulating every kilometre or changing the cost of an ordinary local drive.
+
+### The road to Ternhaven
+
+On the long northbound trips before the tag and singles matches, play an optional 18-second arcade drive. Race toward the painted sunset, steer with Left/Right or A/D (or the on-screen buttons), dodge cars and utes, and collect amber fuel cans. The fuel gauge drains while driving; each clip costs fuel. Arriving saves $4 per can after subtracting one for each clip, capped at $12 and never more than the fare already paid. Running empty yields no savings, but you still make the booking. Skipping takes the original route at the original cost. Pause freezes the road; reloading mid-drive goes back to the travel choice, without paying for the trip twice. Reduced motion removes the moving road stripes and roadside scenery but keeps traffic readable. Local drives stay as they were.
