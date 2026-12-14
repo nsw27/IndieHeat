@@ -51,6 +51,18 @@ const {chromium}=require('playwright');
   }
   await p.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await kids.locator('.venue-spectator-body').evaluateAll(k=>k.reduce((total,e)=>total+e.getAnimations().length,0)),0);
-  console.log('Ten kids tested across three sizes; side shuffle stays behind canvas with fixed vertical anchors. Reduced motion is static.');
+  await p.setViewportSize({width:1366,height:768});
+  const lock=p.locator('button[data-move=lock]'), hi=p.locator('button[data-move=party-high-five]');
+  assert.match(await lock.innerText(),/\+1 Trust/);
+  assert.match(await lock.innerText(),/\+1 Crowd/);
+  assert.match(await hi.innerText(),/\+2 Stamina/);
+  assert.match(await hi.innerText(),/−1 Crowd/);
+  const seed=await p.evaluate(()=>JSON.stringify(s.q[s.qi].b));
+  await lock.click();
+  assert.deepEqual(await p.evaluate(()=>{const b=s.q[s.qi].b;return [b.wind,b.heat,b.trust]}),[3,5,4]);
+  await p.evaluate(saved=>{s.q[s.qi].b=JSON.parse(saved);show();finishTyping();},seed);
+  await hi.click();
+  assert.deepEqual(await p.evaluate(()=>{const b=s.q[s.qi].b;return [b.wind,b.heat,b.trust]}),[5,3,3]);
+  console.log('Ten grounded kids tested across three sizes; reduced motion is static. Opener previews match the actual Trust, Crowd and Stamina trade-offs.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

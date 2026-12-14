@@ -4102,6 +4102,9 @@ const INJURIES = {
   tailbone:{ name:'Tailbone', injury:'The old tailbone break still makes the long drives difficult.', first:'' }
 };
 const INJURY_THRESHOLD = 5;
+function injurySeverity(value){
+  return value>=9?'Severe':value>=INJURY_THRESHOLD?'Lingering':value>0?'Sore':'Clear';
+}
 const PHYSIO_FEE = 45;
 function injuryRecoveryPlan(state, activity) {
   const sore = Object.keys(INJURIES).filter(site => (state.injuries?.[site] || 0) > 0);
@@ -7802,7 +7805,7 @@ function storyWeekBrief(offer, week, prep) {
 function weekConditionSnapshot(state) {
   const injuries=Object.keys(INJURIES).map(site=>({site,name:INJURIES[site].name,value:state.injuries?.[site]||0}))
     .filter(i=>i.value>0).sort((a,b)=>b.value-a.value)
-    .map(i=>({...i,level:i.value>=9?'Severe':i.value>=INJURY_THRESHOLD?'Lingering':'Sore'}));
+    .map(i=>({...i,level:injurySeverity(i.value)}));
   const limits=injuryRestrictions(state);
   const restrictions=limits.forced?['Off the card until you recover']:[
     limits.shortMatch&&'Short matches only',
@@ -12044,7 +12047,7 @@ function strategicPayoff(b, move, heatBefore, trustBefore) {
   if (move === 'give-two') return 'He got his near fall. He’ll work the finish the way you agreed.';
   if (move === 'take-two') return 'You got the near fall. The crowd thinks you might win it.';
   if (move === 'party-chop' || move === 'party-kid-help') return 'The kid got his moment. The lawn is with you now.';
-  if (move === 'party-high-five') return 'The kids are warm. The next spot will land.';
+  if (move === 'party-high-five') return b.heat<heatBefore ? 'You got your breath back, but lost some of the noise.' : 'You got your breath and warmed up the front row.';
   if (move === 'wait-crowd' && b.heat > heatBefore) return 'You waited and they came to you. That’s the breath you needed.';
   if (move === 'booked') return 'You did the job. The booker saw it.';
   if (move === 'rush') return 'Big opening. You spent breath you may want later.';
@@ -15489,6 +15492,7 @@ function setNotebookView(view) {
     $(body).hidden=name!==view;
     $(button).setAttribute('aria-pressed',String(name===view));
   }
+  $('careerNotebook').dataset.notebookView=view;
   $('careerNotebook').scrollTop=0;
 }
 function readCareerConcerns(state) {
@@ -15523,22 +15527,89 @@ function readCareerConcerns(state) {
   }
   return concerns.slice(0,3);
 }
+// Front and rear share an outline. The rear detail makes the lower back and
+// tailbone distinct, and numbered zones link the drawing to the four real tracks.
+const BODY_CHART_OUTLINE='M58 9C49 9 43 15 43 24q0 9 7 15v8L29 54q-9 4-12 14l-4 23-4 19-3 17-4 14 2 8 4 2 4-3 5-15 4-12 8-24 4-17 4 22-4 22 1 17 7 29 2 31-5 10v6h14l3-10v-27l-2-16 5-26 5 26-2 16v27l3 10h14v-6l-5-10 2-31 7-29 1-17-4-22 4-22 4 17 8 24 4 12 5 15 4 3 4-2 2-8-4-14-3-17-4-19-4-23q-3-10-12-14l-21-7v-8q7-6 7-15C73 15 67 9 58 9Z';
+const BODY_CHART_PARTS={
+  shoulder:{num:1,d:'M29 53c-9 1-13 9-15 20l12 4 9-12 1-14zM87 53c9 1 13 9 15 20l-12 4-9-12-1-14z',dot:[22,62]},
+  elbow:{num:2,d:'M10 95l16 4-5 15-13-4zM106 95l-16 4 5 15 13-4z',dot:[17,106]},
+  back:{num:3,d:'M33 87q25 8 50 0l-4 14 4 14q-25 8-50 0l4-14z',dot:[58,101]},
+  tailbone:{num:4,d:'M48 121q10 4 20 0l-3 10-7 6-7-6z',dot:[58,129]}
+};
+const BODY_CHART_FRONT='M46 49l12 15 12-15M29 67q12 13 29 4 17 9 29-4M58 65v45M41 82l12 4m10 0 12-4M43 95l10 3m10 0 10-3M35 114l23 16 23-16M33 132l10 29 3 12m37-41-10 29-3 12M41 177l9 1m16 0 9-1M44 191l3 19m25-19-3 19';
+const BODY_CHART_REAR='M46 49l12 18 12-18M29 66l16 10 13-9 13 9 16-10M33 77l13 12 12-9 12 9 13-12M58 49v69M34 120q12 3 24 10 12-7 24-10M35 132q11 19 19 10m27-10q-11 19-19 10M42 150l6 24m26-24-6 24M41 178l10 2m14 0 10-2M45 189l3 19m23-19-3 19';
+function nearInjuryPlotChange(state,site,value) {
+  const rows=state.res?.injuryChanges || state.q?.[state.qi]?.injuryChanges || [];
+  return rows.find(([key,,to])=>key===site&&to===value)||null;
+}
+function bodyChartFigure(state,rear){
+  const shell=document.createElement('figure');
+  const parts=Object.entries(BODY_CHART_PARTS).filter(([site])=>rear||site==='shoulder'||site==='elbow');
+  shell.className='body-chart-figure';
+  shell.innerHTML='<svg viewBox="0 0 116 224" aria-hidden="true"><path class="body-chart-outline" d="'+BODY_CHART_OUTLINE
+    +'"/><path class="body-chart-lines" d="'+(rear?BODY_CHART_REAR:BODY_CHART_FRONT)+'"/>'
+    +parts.map(([site,{num,d,dot:[x,y]}])=>{
+      const value=state.injuries?.[site]||0,level=injurySeverity(value).toLowerCase();
+      return '<g class="body-chart-zone" data-site="'+site+'" data-level="'+level+'" data-value="'+value+'" style="--load:'+value/12+'">'
+        +'<path d="'+d+'"/><circle cx="'+x+'" cy="'+y+'" r="4.65"/><text x="'+x+'" y="'+(y+.2)+'">'+num+'</text></g>';
+    }).join('')+'</svg><figcaption>'+(rear?'Back view':'Front view')+'</figcaption>';
+  return shell;
+}
 function renderConditionRecord(state) {
-  const box=document.createElement('section'); box.className='recap-card condition-record';
-  const h=document.createElement('h3');h.textContent='Injury map';box.append(h);
-  const grid=document.createElement('div');grid.className='injury-map';box.append(grid);
-  grid.innerHTML='<svg viewBox="0 0 126 166" aria-hidden="true"><path d="M51 42v-8a15 15 0 1 1 24 0v8l19 7 16 52-11 5-17-38-2 28 8 62H71l-8-46-8 46H38l8-62-2-28-17 38-11-5 16-52z"/><g></g></svg><ul></ul>';
-  const list=grid.querySelector('ul'), dots=grid.querySelector('g');
-  const notes=document.createElement('p'), limits=injuryRestrictions(state);
-  notes.textContent=limits.forced?'Off the card until you recover. Rest or physio to get back on.'
-    : [limits.shortMatch&&'Short matches only',limits.noLifting&&'no big lifts',limits.localOnly&&'local dates only'].filter(Boolean).join(' · ') || 'No match restrictions. You can take a full night.';
-  box.append(notes);
-  const points={shoulder:[81,51],elbow:[32,82],back:[63,72],tailbone:[63,96]};
-  for(const [site,[x,y]] of Object.entries(points)) {
-    const value=state.injuries?.[site]||0, level=value>=INJURY_THRESHOLD?'lingering':value?'sore':'clear';
-    const mark=document.createElementNS('http://www.w3.org/2000/svg','circle');mark.setAttribute('cx',x);mark.setAttribute('cy',y);mark.setAttribute('r',value?'6':'3');mark.dataset.level=level;dots.append(mark);
-    const row=document.createElement('li');row.dataset.level=level;row.textContent=INJURIES[site].name+' · '+value+'/12'+(value?' · '+(level==='lingering'?'Lingering':'Sore'):' · Clear');list.append(row);
+  const box=document.createElement('section');box.className='recap-card condition-record';
+  const header=document.createElement('header');header.className='condition-heading';
+  header.innerHTML='<h3>Injury map</h3><div class="condition-body"><b></b><meter min="0" max="100" aria-label="Overall Body"></meter></div>';
+  header.querySelector('b').textContent='Overall Body · '+state.bod+'/100';
+  header.querySelector('meter').value=state.bod;
+  box.append(header);
+  const layout=document.createElement('div');layout.className='condition-layout';box.append(layout);
+  const diagram=document.createElement('section');diagram.className='condition-diagram';
+  diagram.setAttribute('aria-label','Front and back injury diagram');
+  const figures=document.createElement('div');figures.className='condition-figures';
+  figures.append(bodyChartFigure(state,false),bodyChartFigure(state,true));diagram.append(figures);
+  const legend=document.createElement('ul');legend.className='condition-legend';
+  for(const [level,range] of [['Clear','0'],['Sore','1–4'],['Lingering','5–8'],['Severe','9–12']]){
+    const row=document.createElement('li');row.dataset.level=level.toLowerCase();row.textContent=level+' '+range;legend.append(row);
   }
+  diagram.append(legend);
+  const caption=document.createElement('small');caption.textContent='Arm zones don’t track left or right.';diagram.append(caption);
+  const readings=document.createElement('ul');readings.className='condition-readings';readings.setAttribute('aria-label','Strain by body area');
+  layout.append(diagram,readings);
+  const select=site=>{
+    if(box.dataset.selection===site)delete box.dataset.selection;else box.dataset.selection=site;
+    for(const mark of figures.querySelectorAll('[data-site]')) mark.toggleAttribute('data-selected',mark.dataset.site===box.dataset.selection);
+    for(const button of readings.querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.site===box.dataset.selection));
+  };
+  for(const [site,{num}] of Object.entries(BODY_CHART_PARTS)){
+    const value=state.injuries?.[site]||0, severity=injurySeverity(value), heading=INJURIES[site].name+' · '+value+'/12 · '+severity;
+    const row=document.createElement('li'), button=document.createElement('button');
+    button.type='button';button.dataset.site=site;button.dataset.level=severity.toLowerCase();button.setAttribute('aria-pressed','false');
+    const summary=document.createElement('span'), label=document.createElement('b'), badge=document.createElement('i');
+    summary.className='condition-region-caption';badge.className='condition-zone-number';badge.textContent=num;badge.setAttribute('aria-hidden','true');
+    label.textContent=heading;summary.append(badge,label);button.append(summary);
+    const bar=document.createElement('span');bar.className='condition-strain-ticks';bar.setAttribute('aria-hidden','true');
+    for(let i=0;i<12;i++) {
+      const tick=document.createElement('i');tick.toggleAttribute('data-filled',i<value);
+      if(i===4||i===8)tick.setAttribute('data-break','');bar.append(tick);
+    }
+    button.append(bar);
+    const change=nearInjuryPlotChange(state,site,value);
+    if(change){
+      const [,from,to]=change, delta=document.createElement('small');
+      delta.className='condition-change';delta.dataset.direction=to>from?'worse':'better';
+      delta.textContent=(to>from?'Flared ':'Recovered ')+from+' → '+to;
+      button.append(delta);
+    }
+    button.onclick=()=>select(site);row.append(button);readings.append(row);
+  }
+  for(const zone of figures.querySelectorAll('[data-site]'))zone.addEventListener('click',()=>select(zone.dataset.site));
+  const footer=document.createElement('div');footer.className='condition-footer';
+  const title=document.createElement('b');title.textContent='Match limits';footer.append(title);
+  const {restrictions}=weekConditionSnapshot(state);
+  for(const text of restrictions.length?restrictions:['No restrictions']){
+    const chip=document.createElement('span');chip.className='condition-limit';chip.dataset.restricted=String(!!restrictions.length);chip.textContent=text;footer.append(chip);
+  }
+  box.append(footer);
   return box;
 }
 function renderStatReceipts(state) {

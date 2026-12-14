@@ -259,7 +259,8 @@ const ROUTINE_TRUST_MOVES = new Set(['lock','sell','hope-reach','read-opening','
   'rehearsed-comeback','trained','cut-sell','cut-rest','squeeze-ok','known-chant']);
 function routineTrustCapped(b, move) {
   return b.sixBeat === true && !b.tag && !b.drill && !b.mask && !b.heelLed && !b.faceCoach
-    && b.format !== 'rumble' && ROUTINE_TRUST_MOVES.has(move);
+    && b.format !== 'rumble' && ROUTINE_TRUST_MOVES.has(move)
+    && !(partyBooking(b) && b.phase===0 && move==='lock');
 }
 /* The birthday party is a short booking with its own questions: win over a
    lawn full of kids, give the birthday kid his moment, and keep it gentle on a
@@ -832,7 +833,7 @@ function matchChoiceHint(b, key) {
     case 'skill-redirect': return '8 Skill · −1 Stamina · +1 Trust · No bump';
     case 'party-hat': return 'Give the kids a villain to scream at · Costs 1 Stamina';
     case 'party-chop': return 'Big opening cheer · Use the kid’s one big moment now';
-    case 'party-high-five': return 'Get your breath back without taking a fall';
+    case 'party-high-five': return b.heat>=4 ? 'Catch your breath. The loud crowd cools.' : 'Catch your breath and warm up the front row.';
     case 'party-kid-help': return 'Give the kid his big moment · No fall';
     case 'party-chant': return 'Keep the kids cheering without taking a fall';
     case 'party-gentle': return 'Keep the parent happy and get your breath back';
@@ -843,7 +844,7 @@ function matchChoiceHint(b, key) {
     case 'cut-stick': return 'Keep your agreed comeback · He gives less Trust · Adds wear';
     case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
-    case 'lock': return partyBooking(b) ? 'Get your partner onside without spending breath' : 'Safe. He relaxes. The next call is easier';
+    case 'lock': return partyBooking(b) ? 'Set the pace together. Builds full Trust.' : 'Safe. He relaxes. The next call is easier';
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Spends breath you may need later' + (b.careerAccess?.condition < 65 ? ' · Sore: costs more Body' : '');
     case 'play': return 'Save your breath. You stay fresh for the heat';
     case 'heel': return 'Draw boos from his corner · Costs 1 Stamina';
@@ -1405,8 +1406,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.heat += 3; b.wind--;b.partyOpenedWithKid=true;
       text = 'You spend a breath getting the birthday kid to the apron. Your opponent sells his little chop and the lawn erupts. That’s his big moment done; you won’t ask him to do it twice.';
     } else if (move === 'party-high-five') {
-      b.heat++; b.wind+=2;
-      text = 'You walk the apron slapping every small hand that reaches up. One kid keeps his hand up for a second go. It’s quiet work, and your breath comes back while you do it.';
+      b.heat += heatBefore>=4 ? -1 : 1; b.wind+=2;
+      text = 'You walk the apron slapping every small hand that reaches up. You get your breath back.'
+        + (heatBefore>=4 ? ' The front row keeps smiling, but the rest of them stop shouting while they wait for the next exchange.' :
+          ' One kid comes back for a second go. A few more start calling out.');
     } else if (move === 'party-kid-help') {
       b.partyKid = partyKidReady(b) ? 'hero' : 'froze';
       if (b.partyKid === 'hero') {
