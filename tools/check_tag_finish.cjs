@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--no-sandbox']});
   try {
-    for(const [width,height] of [[360,640],[720,540],[1366,768]]) {
+    for(const [width,height] of [[360,640],[390,844],[1024,576],[720,540],[1366,768]]) {
       const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
       page.setDefaultTimeout(7000);
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -26,6 +26,9 @@ const {chromium}=require('playwright');
       assert.match(await page.locator('#matchPrompt').textContent(),/Robby’s legal but running on empty/);
       await select(/Tag the fresh wrestler/).click();
       const tag=await snapshot();
+      assert.match(await page.locator('#bushidoStance').getAttribute('href'),/bushido|stance/i);
+      assert.equal(await page.locator('#boutBushido').evaluate(el=>getComputedStyle(el).display!=='none'),true,
+        'the legal player is shown after the tag');
       assert.deepEqual(tag,{phase:3,heat:3,legal:'you',sync:2,result:null,hold:true,wear:0});
       await page.reload();await select('Continue').click();
       assert.deepEqual(await snapshot(),tag);

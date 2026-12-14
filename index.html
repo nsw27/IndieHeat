@@ -8969,11 +8969,15 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   const zone = beat.querySelector('.timing-zone'), marker = beat.querySelector('.timing-marker');
   const track = beat.querySelector('.timing-track'), isPromo=opts.tag==='promo';
   let origin=0, shown=0, frame;
+  const markerPosition=()=>{
+    const mr=marker.getBoundingClientRect(), tr=track.getBoundingClientRect();
+    return Math.min(1,Math.max(0,(mr.left+mr.width/2-tr.left-track.clientLeft)/Math.max(1,track.clientWidth)));
+  };
   const sweepMs=(opts.speed||1.4)*1000*(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.25 : 1);
   const showNeedle=()=>{
     if (!beat.isConnected || beat.dataset.ready!=='true' || beat.dataset.quality) return;
-    shown=((challengeNow()-origin)%sweepMs)/sweepMs;
-    marker.style.left=(shown*100)+'%';
+    shown=isPromo ? ((challengeNow()-origin)%sweepMs)/sweepMs : markerPosition();
+    if(isPromo)marker.style.left=(shown*100)+'%';
     beat.toggleAttribute('data-hit-window',shown>=lo&&shown<=hi);
     frame=requestAnimationFrame(showNeedle);
   };
@@ -8999,11 +9003,10 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     if (beat.dataset.ready === 'false') {
       beat.dataset.ready = 'true';
       btn.textContent = action;
-      if (isPromo) { origin=challengeNow();shown=0;frame=requestAnimationFrame(showNeedle); }
+      origin=challengeNow();shown=0;frame=requestAnimationFrame(showNeedle);
       return;
     }
-    const mr = marker.getBoundingClientRect(), tr = track.getBoundingClientRect();
-    const pct = isPromo ? shown : Math.min(1, Math.max(0, (mr.left + mr.width / 2 - tr.left - track.clientLeft) / track.clientWidth));
+    const pct = isPromo ? shown : markerPosition();
     const hit = pct >= lo && pct <= hi;
     const quality = !hit ? (pct < lo ? 'early' : 'late') : Math.abs(pct - mid) <= half / 3 ? 'perfect' : 'hit';
     beat.dataset.result = hit ? 'hit' : 'miss';
@@ -13011,7 +13014,7 @@ function runPackDown(box, onDone, opts = {}) {
   const quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap = document.createElement('div');
   wrap.className = 'pack-beat';
-  wrap.innerHTML = '<div class="pack-panel"><strong>Pack the ring</strong><span class="pack-count">0 / 4 loaded</span></div>'
+  wrap.innerHTML = '<div class="pack-panel"><strong>Load the trailer</strong><span class="pack-count">0 / 4 loaded</span></div>'
     + '<p>Take it apart from the top down. Ropes first, steel last.</p><div class="pack-trailer" aria-label="Loaded gear"></div>'
     + '<div class="pack-jobs"></div><span class="pack-burst" aria-live="polite"></span>';
   if (opts.protectBody) wrap.querySelector('p').textContent += ' A clean load saves 1 Body.';
@@ -13022,7 +13025,8 @@ function runPackDown(box, onDone, opts = {}) {
   for (let i = 0; i < PACK_JOBS.length; i++) {
     const slot = document.createElement('i');
     slot.className = 'pack-slot';
-    slot.innerHTML = '<span class="pack-slot-number">'+(i+1)+'</span><span>Empty</span>';
+    slot.innerHTML = '<span class="pack-slot-number">'+(i+1)+'</span><span>'+(i===0?'Next':'Waiting')+'</span>';
+    if(i===0)slot.dataset.next='true';
     trailer.append(slot);
   }
   const order = PACK_JOBS.map(j => j[0]);
@@ -13047,7 +13051,12 @@ function runPackDown(box, onDone, opts = {}) {
         const slot = trailer.children[next];
         slot.innerHTML = comicMiniMark(key)+'<span>'+label+'</span>';
         slot.classList.add('on');
+        delete slot.dataset.next;
         next++;
+        if(trailer.children[next]){
+          trailer.children[next].dataset.next='true';
+          trailer.children[next].lastElementChild.textContent='Next';
+        }
         count.textContent=next+' / '+order.length+' loaded';
         say(label+' loaded'+(next===order.length ? '.' : ' · '+(order.length-next)+' to go.'), 'ok');
         jobs.querySelector('button:not(:disabled)')?.focus({preventScroll:true});

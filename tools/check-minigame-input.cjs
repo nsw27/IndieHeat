@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args:['--no-sandbox'] });
   try {
-    for (const [width,height] of [[1366,768],[1024,576],[360,640]]) {
+    for (const [width,height] of [[1366,768],[1024,576],[390,844],[360,640]]) {
       const p = await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
       const errors = [];
       p.on('pageerror',e=>errors.push(e.message));
@@ -38,6 +38,7 @@ const { chromium } = require('playwright');
         const marker=document.querySelector('.timing-marker');
         const a=marker.getAnimations()[0]; a.pause(); a.currentTime=a.effect.getTiming().duration/4;
       });
+      await p.locator('.timing-beat[data-hit-window]').waitFor();
       await p.keyboard.press('Space');
       await p.waitForFunction(()=>window.result==='perfect');
       await mount('clap',{gap:155});
@@ -80,7 +81,11 @@ const { chromium } = require('playwright');
       await p.evaluate(()=>{show();finishTyping();});
       await p.locator('[data-party-choice="crew"]').click();
       assert.match(await p.locator('.pack-beat p').textContent(),/clean load saves 1 Body/i);
-      for (const job of ['ropes','canvas','boards','steel']) await p.locator('.pack-job[data-job="'+job+'"]').click();
+      for (const [column,job] of ['ropes','canvas','boards','steel'].entries()) {
+        assert.equal(await p.locator('.pack-slot[data-next]').count(),1);
+        assert.match(await p.locator('.pack-slot[data-next]').textContent(),new RegExp('^'+(column+1)+'Next'));
+        await p.locator('.pack-job[data-job="'+job+'"]').click();
+      }
       await p.waitForFunction(()=>s.q[s.qi].t==='res');
       assert.equal(await p.evaluate(()=>s.q[s.qi].e.bod),-1);
       assert.deepEqual(errors,[]);
