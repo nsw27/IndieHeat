@@ -3494,8 +3494,8 @@ const story = [
       ? "You tell them there’s no match booked for you tonight. The bloke had paid for three tickets. He folds the paper carefully and asks your name again so he can keep an eye out for you next time."
       : "One of them looks properly confused. You’re the guy from the front of the flyer, handing out nuggets and chips." },
     { who:'you', choice:true, label:"Kitchen", prompt:"Your face is on the front of the poster, but nobody’s offered you a match. Tara’s handed you a tray of nuggets and chips. What do you do?", options:[
-      { t:"Just do it. Don’t make it weird.", e:{rp:2, bod:-2},
-        res:"You serve the food. A few people comment. You shrug it off. The contrast is the joke whether you want it or not." },
+      { t:"Work the counter. Don’t make it weird.", e:{rp:2, bod:-2}, canteen:true,
+        preview:"Unpaid shift. Serve the queue for a small Rep bonus, or skip the mini-game." },
       { t:"Ask why the guy on the poster is in the kitchen.", e:{rp:-1, bod:-2},
         res:"You keep it light. She leaves you with the second tray anyway. By pack-down the promoter has heard you think you’re too good to help." },
       { t:"Get someone else to cover if you can.", e:{rp:0},
@@ -5590,6 +5590,13 @@ function choose(st, o){
   s.log.push({ stage: sc.stage, loc: ctx.loc, t: o.t });
   const effects = typeof o.e === 'function' ? o.e(s) : o.e;
   const resultText = typeof o.res === 'function' ? o.res(s) : o.res;
+  if (o.canteen) {
+    s.f.canteenVolunteered=true;
+    s.step++;
+    s.q=[{t:'canteen-shift',ctx:CANTEEN_CONTEXT}];
+    s.qi=0;
+    return show();
+  }
   if (o.lines?.length) {
     s.step++;
     const choice = st.promptTitle ? st.promptTitle(s) : st.label;
@@ -6877,6 +6884,7 @@ function renderQ(){
   else if (it.t === 'tape-study') renderTapeStudy(it);
   else if (it.t === 'reel-cut') renderMatchReel(it);
   else if (it.t === 'merch-table') renderMerchTable(it);
+  else if (it.t === 'canteen-shift') renderCanteenShift(it);
   else if (it.t === 'self-promo') renderSelfPromo(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
@@ -8335,6 +8343,203 @@ function renderMerchTable(it) {
   buttons.firstElementChild.focus({preventScroll:true});
 }
 
+const CANTEEN_CONTEXT = {loc:'The Redgum canteen',place:'Intermission · At the counter',bg:'redgumCanteen'};
+const CANTEEN_FOOD = {
+  nuggets:{name:'Nuggets',cook:4300,key:'N',icon:'<path d="M8 13c-4 0-5 5-2 7l6 1c4-1 5-6 1-8zM19 7c-3 0-5 4-3 7l5 2c4 0 6-4 4-7zM25 18c-4 0-5 5-2 7l6 1c4-1 4-6 1-8z" fill="#e79b55"/>'},
+  chips:{name:'Chips',cook:3400,key:'C',icon:'<path d="m10 16 0-9h4v11m3-2-1-13 4-1 2 15m3 0 3-11 4 1-3 10" fill="#ffe29b"/><path d="m7 14 26 1-5 13H12z" fill="#e97456"/>'},
+  water:{name:'Water',key:'W',icon:'<path d="M16 4h7v5l4 5v13c0 3-15 3-15 0V14l4-5z" fill="#9bd8fc"/><path d="M12 17h15v6H12z" fill="#f7f2cd"/><path d="M16 4h7m-7 5h7" fill="none"/>'}
+};
+const CANTEEN_ORDERS = [
+  ['The kid with the folded poster',{nuggets:1,chips:1}],
+  ['A parent from the rail',{chips:1,water:1}],
+  ['A regular in last year’s shirt',{nuggets:1}],
+  ['Two mates sharing a tray',{nuggets:2,chips:1}],
+  ['The family before the bell',{chips:2,water:1}]
+];
+function canteenLine(order) {
+  return Object.keys(CANTEEN_FOOD).filter(k=>order[k]).map(k=>order[k]+' × '+CANTEEN_FOOD[k].name).join(' + ') || 'Empty';
+}
+function renderCanteenShift(it) {
+  hideRight(); setLeft('n'); stopTyping(); setAccent('#df8559');
+  $('speaker').textContent='Redgum canteen'; $('dialogue').textContent='';
+  const box=$('choices'), panel=document.createElement('section');
+  panel.className='canteen-game'; panel.setAttribute('aria-label','Redgum canteen order counter');
+  panel.innerHTML='<header class="canteen-head"><strong>Intermission rush</strong><span></span></header>'
+    + '<p class="canteen-progress"></p><div class="canteen-queue" aria-label="Orders"></div>'
+    + '<div class="canteen-pass" aria-label="Food stations"></div><p class="canteen-tray"></p>'
+    + '<p class="canteen-status" role="status"></p><footer class="canteen-actions"></footer>'
+    + '<small class="canteen-keys" hidden>1–3: orders · N: nuggets · C: chips · W: water · S: serve</small>';
+  const qbox=panel.querySelector('.canteen-queue'), pass=panel.querySelector('.canteen-pass'), status=panel.querySelector('.canteen-status');
+  const actions=panel.querySelector('.canteen-actions'), sub=panel.querySelector('.canteen-head span');
+  const stock={nuggets:2,chips:2}, cooking={nuggets:null,chips:null}, orders=CANTEEN_ORDERS.map(([name,food],i)=>({id:i+1,name,food}));
+  let mode='', pending=0, nextAt=0, queue=[], selected=null, tray={}, served=0, clean=0, gone=0, done=false, job;
+  const btn=(label,click,cls='', shortcut='')=>{
+    const el=document.createElement('button');el.type='button';el.className='choice-btn '+cls;
+    el.textContent=label;el.onclick=click;
+    if(shortcut)el.setAttribute('aria-keyshortcuts',shortcut);
+    return el;
+  };
+  function closeShift(skipped=false) {
+    if(done || !panel.isConnected || s.q?.[s.qi]!==it) return;
+    done=true; cancelChallengeJob(job);
+    s.f.canteenShiftDone=true;
+    const extra=clean===orders.length&&mode==='rush'?2:clean>=4?1:0;
+    const performance=skipped ? 'You serve the food and wash the trays.' : served+' of '+orders.length+' orders go out before you close the window.';
+    const note=extra ? ' Tara didn’t have to leave the door to clear the queue.' : ' You hand over the float to Tara.';
+    const txt=performance+note+' Your feet ache. The takings belong to Redgum, not you. No pay, and no promise of a match.';
+    s.q.splice(s.qi,1,R({kind:'canteen-receipt',speaker:'Redgum canteen',head:skipped?'Worked the counter':'The window comes down',
+      txt,e:{rp:2+extra,bod:-2},ctx:CANTEEN_CONTEXT,mood:extra?'h':'n'}));
+    renderQ();$('choices').querySelector('button')?.focus({preventScroll:true});
+  }
+  function drop(order) {
+    queue=queue.filter(o=>o!==order);
+    if(selected===order){selected=null;tray={};}
+  }
+  function serveOrder() {
+    if(!selected || !Object.keys(tray).length || done || challengePausedAt!==null) return;
+    if(mode==='rush' && challengeNow()>=selected.by){tick();return;}
+    if(!Object.keys(CANTEEN_FOOD).every(k=>(tray[k]||0)===(selected.food[k]||0))){
+      selected.wrong=true;
+      if (mode==='rush') selected.by-=2500;
+      status.textContent='Check the ticket: '+canteenLine(selected.food)+'. No food used.';
+      panel.dataset.feedback='wrong';
+      playCues(['blockedMove']);tick(true);return;
+    }
+    for(const key of Object.keys(stock))stock[key]-=tray[key]||0;
+    served++;if(!selected.wrong)clean++;
+    drop(selected);
+    status.textContent='Tray served. '+served+' out so far.';
+    panel.dataset.feedback='served';
+    playCues(['clap']);tick(true);focusNext();
+  }
+  const serve=btn('Serve order',serveOrder,'canteen-serve','S');
+  const clear=btn('Clear tray',()=>{tray={};paint();pass.querySelector('button:not(:disabled)')?.focus({preventScroll:true});});
+  const end=btn('Close the window',()=>closeShift(),'canteen-close');
+  function focusNext(){
+    (qbox.querySelector('[data-order][aria-pressed="true"]')||qbox.querySelector('[data-order]')||end).focus({preventScroll:true});
+  }
+  function choose(order) {
+    if(!queue.includes(order) || done)return;
+    selected=order;tray={};delete panel.dataset.feedback;
+    status.textContent='Ticket '+order.id+': '+canteenLine(order.food)+'.';
+    paint();pass.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+  }
+  function load(key){
+    if(!selected || done || (stock[key]??4)<=(tray[key]||0) || merchCount(tray)>=4)return;
+    tray[key]=(tray[key]||0)+1;delete panel.dataset.feedback;paint();
+  }
+  function batch(key){
+    if(done || cooking[key]!=null || stock[key]>2)return;
+    if(mode==='rush'){
+      cooking[key]=challengeNow()+CANTEEN_FOOD[key].cook;
+      status.textContent=CANTEEN_FOOD[key].name+' are cooking. You can serve other orders while you wait.';
+    }else{
+      stock[key]+=2;
+      status.textContent='Fresh '+CANTEEN_FOOD[key].name.toLowerCase()+' are ready.';
+    }
+    tick(true);
+  }
+  function remaining(ms) {return Math.max(0,Math.ceil(ms/1000))+'s';}
+  function paintClocks(now) {
+    qbox.querySelectorAll('[data-order]').forEach(el=>{
+      const order=queue.find(f=>f.id===+el.dataset.order), clock=el.querySelector('small');
+      if(!order || mode!=='rush')return;
+      const frac=Math.max(0,Math.min(1,(order.by-now)/order.wait));
+      clock.textContent='Patience · '+remaining(order.by-now);
+      clock.style.setProperty('--patience',(frac*100)+'%');
+      clock.toggleAttribute('data-low',frac<.3);
+    });
+    pass.querySelectorAll('[data-batch]').forEach(el=>{
+      const key=el.dataset.batch;
+      if(cooking[key]!=null){
+        el.textContent='Cooking · '+remaining(cooking[key]-now);
+      }
+    });
+  }
+  function paint(){
+    if(done)return;
+    const focused=document.activeElement;
+    const keyFocus=focused?.dataset?.food, batchFocus=focused?.dataset?.batch, orderFocus=focused?.dataset?.order;
+    panel.querySelector('.canteen-progress').textContent=served+' / '+orders.length+' served · '+gone+' left the queue · Unpaid shift';
+    qbox.replaceChildren();pass.replaceChildren();
+    for(const order of queue){
+      const customer=btn('',()=>choose(order),'canteen-order',String(queue.indexOf(order)+1));
+      customer.dataset.order=order.id;
+      customer.setAttribute('aria-pressed',String(order===selected));
+      const name=document.createElement('strong'), line=document.createElement('span'), clock=document.createElement('small');
+      name.textContent='0'+order.id+' · '+order.name;line.textContent=canteenLine(order.food);clock.textContent='Waiting';
+      customer.append(name,line,clock);qbox.append(customer);
+    }
+    if(!queue.length){
+      const empty=document.createElement('span');empty.textContent='No orders waiting.';qbox.append(empty);
+    }
+    for(const [key,data] of Object.entries(CANTEEN_FOOD)){
+      const station=document.createElement('div');
+      const add=btn('',()=>load(key),'canteen-food',data.key);add.dataset.food=key;
+      add.disabled=!selected || (stock[key]??4)<=(tray[key]||0) || merchCount(tray)>=4;
+      add.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 38 34" stroke="#321b19" stroke-width="1.7" stroke-linejoin="round">'+data.icon+'</svg>');
+      const label=document.createElement('strong'), supply=document.createElement('small');
+      label.textContent=data.name;supply.textContent=key==='water'?'Bottles ready':stock[key]+' hot portions';
+      add.append(label,supply);station.append(add);
+      if(data.cook){
+        const refill=btn('Cook +2',()=>batch(key),'canteen-batch');
+        refill.dataset.batch=key;refill.disabled=cooking[key]!=null||stock[key]>2;
+        station.append(refill);
+      }
+      pass.append(station);
+    }
+    panel.querySelector('.canteen-tray').textContent='Tray: '+canteenLine(tray);
+    serve.disabled=!selected || !Object.keys(tray).length;
+    clear.disabled=!Object.keys(tray).length;
+    paintClocks(challengeNow());
+    const same=(keyFocus && pass.querySelector('[data-food="'+keyFocus+'"]')) ||
+      (batchFocus && pass.querySelector('[data-batch="'+batchFocus+'"]')) ||
+      (orderFocus && [...qbox.children].find(el=>el.dataset.order===orderFocus));
+    if(same&&!same.disabled)same.focus({preventScroll:true});
+    else if(keyFocus||batchFocus||orderFocus)(!serve.disabled?serve:qbox.querySelector('[data-order]')||end).focus({preventScroll:true});
+  }
+  function tick(force=false){
+    if(done || !panel.isConnected)return;
+    cancelChallengeJob(job);
+    const now=challengeNow();
+    let changed=force;
+    for(const key of Object.keys(cooking))if(cooking[key]!=null&&now>=cooking[key]){
+      cooking[key]=null;stock[key]+=2;changed=true;
+      if(!force)status.textContent='Fresh '+CANTEEN_FOOD[key].name.toLowerCase()+' are ready.';
+    }
+    if(mode==='rush')for(const order of [...queue])if(now>=order.by){
+      drop(order);gone++;changed=true;
+      status.textContent='Ticket '+order.id+' left the queue. Wrong or unfinished trays don’t use food.';
+      panel.dataset.feedback='wrong';
+    }
+    while(pending<orders.length&&queue.length<(mode==='rush'?3:1)&&(!queue.length||mode==='rush'&&now>=nextAt)){
+      const order=orders[pending++];
+      order.wait=Math.max(16000,24800-order.id*1000);order.by=now+order.wait;
+      queue.push(order);changed=true;nextAt=now+(pending<3?3700:2450);
+    }
+    if(!selected&&queue.length===1){selected=queue[0];tray={};changed=true;}
+    if(changed)paint();else paintClocks(now);
+    if(mode==='rush'&&(queue.length||Object.values(cooking).some(n=>n!=null)))job=delayChallenge(panel,tick,160);
+  }
+  function begin(style){
+    if(mode||done)return;
+    mode=style;sub.textContent=style==='rush'?'LIVE QUEUE':'NO TIMER';
+    status.textContent='Pick a ticket. Load its tray. Cook a fresh batch when the hot food runs low.';
+    actions.replaceChildren(serve,clear,end); panel.querySelector('.canteen-keys').hidden=false;
+    tick(true);focusNext();
+  }
+  panel.addEventListener('keydown',e=>{
+    if(!mode||done||e.repeat||e.altKey||e.metaKey||e.ctrlKey||$('careerNotebook').open)return;
+    const k=e.key.toLowerCase(), item={n:'nuggets',c:'chips',w:'water'}[k];
+    const b=item?pass.querySelector('[data-food="'+item+'"]'):k==='s'?serve:/^[1-3]$/.test(k)?qbox.querySelectorAll('[data-order]')[+k-1]:null;
+    if(b&&!b.disabled){e.preventDefault();b.click();}
+  });
+  sub.textContent='NO PAY';
+  status.textContent='Serve orders before the next bell. Extra goodwill is possible, but there’s no envelope for you.';
+  actions.append(btn('Work the counter · Untimed',()=>begin('steady')),btn('Start the rush · Timed',()=>begin('rush')),btn('Skip service game',()=>closeShift(true)));
+  box.replaceChildren(panel);actions.firstElementChild.focus({preventScroll:true});
+}
+
 /* Tape study rewards reading what changes, not reaction speed. */
 const TAPE_READS = [
   { stamp:'01:42', label:'Spot the cutoff', frames:['The crowd rises as the rookie starts to fight back.','The regular catches his eye and steps into his path.','The regular lifts a forearm just before he takes over.'],
@@ -8419,7 +8624,7 @@ function renderTapeStudy(it) {
 }
 
 // Match/promo timers count played time, not time in Pause or another tab.
-const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.promo-cam,.pack-beat,.tape-game,.reel-game,.merch-game';
+const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.promo-cam,.pack-beat,.tape-game,.reel-game,.merch-game,.canteen-game';
 const challengeJobs = new Set();
 let challengePausedAt = null, challengePauseTotal = 0;
 function challengeNow() {
@@ -12970,6 +13175,8 @@ function validState(x){
         && Number.isInteger(i.w) && i.w>=0 && i.w<4 &&
         x.mo.cal[i.w].gap===(i.t==='gym-call'?'gym':'promo') &&
         (i.t!=='gym-call' || i.site==null || Object.hasOwn(INJURIES,i.site)))
+      || (i.t === 'canteen-shift' && !x.circuit && !x.mode && x.f.canteenVolunteered === true && !x.f.canteenShiftDone
+        && story[x.scene]?.steps[x.step-1]?.options?.some(o=>o.canteen) && i.ctx?.bg === 'redgumCanteen')
       || (i.t === 'merch-table' && !x.circuit && x.f.merchPrinted === true && merchCount(merchStock(x))>0 && !!i.ctx
         && Number.isInteger(i.heat) && i.heat>=0 && i.heat<=6 && typeof i.first === 'boolean'
         && (i.first ? i.v==='bcw' && i.w==null && i.ctx.bg==='firstShirtTable'
@@ -13222,6 +13429,7 @@ function recapGoal(state) {
     'course':['Decide how to train','Choose how much coaching you can afford or keep using open practice.'],
     'redgum-bell':['Before your short slot','Decide what to tell the people waiting for you at the curtain.'],
     'redgum-poster-reply':['Answer the fans','Decide how to respond to the people who bought tickets expecting a match.'],
+    'canteen-shift':['Work the Redgum canteen','Match each ticket and prep fresh portions before the hot trays run out.'],
     'merch-table':['Sell your shirts','Read each fan’s order and pack the matching shirt sizes.'],
     'reel-cut':['Cut a match reel','Pick two shots for your wrestling page or a private booking pitch.'],
     'self-promo':['Get the word out','Choose whether to buy the clip, do the podcast, or save the money for travel.'],
