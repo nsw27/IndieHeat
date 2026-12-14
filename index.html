@@ -2015,6 +2015,7 @@
                 <path d="M110 5h17l-3 5h-11zM374 5h17l-3 5h-11z" class="arena-practical"/>
               </g>
               <g id="boutCrowd" class="bout-crowd"></g>
+              <g id="venueSpectators" aria-hidden="true"></g>
               <image id="ringPlate" x="0" y="-52" width="500" height="375" preserveAspectRatio="none"/>
               <path class="arena-wash" d="M0 97h500v53H0z" fill="url(#arenaEdge)" opacity=".8"/>
               <path class="arena-wash" d="M12 140h476l-13 10H25z" fill="#070609" opacity=".78"/>
@@ -4496,7 +4497,8 @@ const ARENA_ART = {
   country:'country', coast:'coast', interstate:'interstate', own:'own',
   oval:'oval', carnival:'carnival', street:'street'
 };
-const arenaImage = key => 'assets/arenas/'+ARENA_ART[key]+'-crowd.webp';
+const arenaRoomImage = key => 'assets/arenas/'+ARENA_ART[key]+'-room-layer.webp';
+const arenaImage = arenaRoomImage;
 const VENUE_ARENA = {
   awf:'hall', pcyc:'club', backyard:'yard', stranger:'hired', tntInter:'convention',
   bcw:'shed', av:'camera', country:'country', widebay:'coast', interstate:'interstate', johnny:'own'
@@ -7309,9 +7311,9 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
       hits:[...choiceStatLabels(a.e).filter(label=>!label.endsWith(' unchanged')), ...(s.sk <= 27 ? ['Clean tape read: +1 Skill'] : []), ...(scout ? ['Scouting prep'] : [])]};
   }
   if (k === 'promo') {
-    const low=capped(1,'ca'), high=capped(6,'ca');
+    const low=0, high=capped(6,'ca');
     return {d,hits:[high ? (low===high ? '+'+high : '+'+low+'–'+high)+' Crowd Appeal' : 'Crowd Appeal full',
-      ...(next >= 0 && !carried.promo ? ['+1 Opening Crowd'] : [])]};
+      ...(next >= 0 && !carried.promo ? ['If it lands: +1 Opening Crowd'] : [])]};
   }
   if (k === 'media' && s.f.matchHighlights === 'clip') return {d,hits:['Public: Crowd Appeal & views','Private: Rep']};
   if (!a.e) return null;
@@ -8031,7 +8033,7 @@ function matchPrepFor(cal, week) {
   // A show you actually worked closes the window. Missed bookings leave the prep available.
   while (first > 0 && (!cal[first - 1].show || cal[first - 1].missed || cal[first - 1].crewOnly)) first--;
   const activities = new Set(cal.slice(first, week + 1).map(cell => cell.ringLight && cell.gap === 'gym' ? 'light' : cell.gap));
-  return { drilled:activities.has('gym'), timing:activities.has('light'), rested:activities.has('rest'), promo:activities.has('promo') || activities.has('media'), ...(activities.has('tape')?{scout:true}:{}) };
+  return { drilled:activities.has('gym'), timing:activities.has('light'), rested:activities.has('rest'), promo:activities.has('media') || cal.slice(first,week+1).some(cell=>cell.gap==='promo' && cell.promoLanded!==false), ...(activities.has('tape')?{scout:true}:{}) };
 }
 
 function hasPull() { return s.ow >= 4; }
@@ -8928,6 +8930,16 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   beat.innerHTML = '<p></p><div class="timing-track"><i class="timing-ticks"></i><div class="timing-zone"><b class="timing-sweet"></b></div><div class="timing-marker"></div></div><div class="timing-labels" aria-hidden="true"><span>Early</span><span class="timing-target">Hit here</span><span>Late</span></div><span class="sr-only timing-burst" aria-live="polite"></span>';
   beat.querySelector('p').textContent = prompt;
   const zone = beat.querySelector('.timing-zone'), marker = beat.querySelector('.timing-marker');
+  const track = beat.querySelector('.timing-track'), isPromo=opts.tag==='promo';
+  let origin=0, shown=0, frame;
+  const sweepMs=(opts.speed||1.4)*1000*(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.25 : 1);
+  const showNeedle=()=>{
+    if (!beat.isConnected || beat.dataset.ready!=='true' || beat.dataset.quality) return;
+    shown=((challengeNow()-origin)%sweepMs)/sweepMs;
+    marker.style.left=(shown*100)+'%';
+    beat.toggleAttribute('data-hit-window',shown>=lo&&shown<=hi);
+    frame=requestAnimationFrame(showNeedle);
+  };
   zone.style.left = (lo * 100) + '%'; zone.style.width = ((hi - lo) * 100) + '%';
   beat.style.setProperty('--timing-centre', (mid * 100) + '%');
   marker.style.animationDuration = (opts.speed || 1.4) + 's';
@@ -8939,26 +8951,28 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   beat.querySelector('p').id = 'timing-instruction';
   btn.setAttribute('aria-describedby', 'timing-instruction');
   const settle = (hit,quality) => {
+    cancelAnimationFrame(frame);
+    beat.removeAttribute('data-hit-window');
     btn.disabled = true;
     skip.disabled = true;
     delayChallenge(beat, () => onDone(hit,quality), FAST ? 60 : 640);
   };
-  btn.onclick = () => {
-    if (btn.disabled) return;
+  const press = () => {
+    if (btn.disabled || !beat.isConnected || document.hidden || $('careerNotebook').open) return;
     if (beat.dataset.ready === 'false') {
       beat.dataset.ready = 'true';
       btn.textContent = action;
+      if (isPromo) { origin=challengeNow();shown=0;frame=requestAnimationFrame(showNeedle); }
       return;
     }
-    const track = beat.querySelector('.timing-track');
     const mr = marker.getBoundingClientRect(), tr = track.getBoundingClientRect();
-    const pct = Math.min(1, Math.max(0, (mr.left + mr.width / 2 - tr.left - track.clientLeft) / track.clientWidth));
+    const pct = isPromo ? shown : Math.min(1, Math.max(0, (mr.left + mr.width / 2 - tr.left - track.clientLeft) / track.clientWidth));
     const hit = pct >= lo && pct <= hi;
     const quality = !hit ? (pct < lo ? 'early' : 'late') : Math.abs(pct - mid) <= half / 3 ? 'perfect' : 'hit';
     beat.dataset.result = hit ? 'hit' : 'miss';
     beat.dataset.quality = quality;
     marker.style.animation = 'none';
-    marker.style.left = 'calc(' + (pct * 100) + '% - 4px)';
+    marker.style.left = isPromo ? (pct * 100)+'%' : 'calc(' + (pct * 100) + '% - 4px)';
     const words = TIMING_BURST[quality], burst = beat.querySelector('.timing-burst');
     burst.textContent = words[Math.floor(Math.random() * words.length)];
     beat.querySelector('.timing-target').textContent = hit ? (quality === 'perfect' ? 'Perfect' : 'On the beat') : (quality === 'early' ? 'Too early' : 'Too late');
@@ -8966,6 +8980,15 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     playCues(hit ? (quality === 'perfect' ? ['clap', 'clap'] : ['clap']) : ['blockedMove']);
     settle(hit,quality);
   };
+  btn.onclick=press;
+  if(isPromo){
+    track.setAttribute('aria-hidden','true');
+    track.addEventListener('pointerdown',e=>{if(e.button===0 && !btn.disabled){e.preventDefault();press();btn.focus({preventScroll:true});}});
+    btn.addEventListener('pointerdown',e=>{if(e.button===0 && beat.dataset.ready==='true'){e.preventDefault();press();}});
+    btn.addEventListener('keydown',e=>{
+      if(beat.dataset.ready==='true' && (e.key===' '||e.key==='Enter')){e.preventDefault();e.stopPropagation();if(!e.repeat)press();}
+    });
+  }
   beat.append(btn);
   const skip = addUntimedButton(beat, () => {
     if (btn.disabled) return;
@@ -9525,14 +9548,19 @@ const PROMO_REACT = {
   beat:  { word:['CHEESY!','CRINGE!'], note:'Great timing, wrong line. It sounds like a cartoon.' },
   none:  { word:['CRICKETS','…'], note:'Wrong words, off the beat. You’ll do it again.' }
 };
-function promoScoreBonus(score, max) {
-  const share = max ? score / max : 0;
-  return share >= .83 ? 2 : share >= .5 ? 1 : 0;
+function promoPayoff(plan, results, state) {
+  const total=results.length, fits=results.filter(r=>r.fit).length;
+  const hits=results.filter(r=>r.hit===1).length, timed=results.filter(r=>r.hit!==null).length;
+  const clean=results.filter(r=>r.fit&&r.hit===1).length;
+  const appeal=Math.min(plan.appeal+2,
+    Math.floor(2*fits/total)+Math.round(plan.appeal*clean/total));
+  return {total,fits,hits,timed,clean,ca:Math.max(0,Math.min(100-state.ca,appeal)),
+    rp:plan.rep && clean===total && state.rp<100 ? 1 : 0, crowd:appeal>=2,
+    grade:clean===total ? 'strong' : appeal>=2 ? 'steady' : appeal ? 'rough' : 'flat'};
 }
 function runPromoTakes(box, it, k, onDone) {
   const plan = PROMO_TAKES[k] || PROMO_TAKES.short;
   const total = plan.lines.length, results = [];
-  const appealGain = bonus => Math.max(0,Math.min(100-s.ca,plan.appeal+bonus));
   const quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
   box.replaceChildren();
   const cam = document.createElement('div');
@@ -9567,8 +9595,8 @@ function runPromoTakes(box, it, k, onDone) {
         if (view) { const sub = view.querySelector('.promo-vf-sub'); sub.textContent = '“' + line + '”'; sub.dataset.state = 'say'; view.setState('say'); }
         const lineBox = document.createElement('div'); lineBox.className = 'promo-timing';
         step.replaceChildren(lineBox);
-        const speed = [1.4, 1.22, 1.06][i] || 1.2, width = [.2, .17, .14][i] || .16;
-        runTimingBeat(lineBox, 'Hit the gold for a delivery point.', hit => {
+        const speed = [1.85, 1.72, 1.6][i], width = [.24, .23, .22][i];
+        runTimingBeat(lineBox, 'Start, then press SAY IT as the needle crosses gold. The bar works too.', hit => {
           const r = { fit, hit: hit === null ? null : hit ? 1 : 0 };
           results.push(r);
           fill();
@@ -9604,30 +9632,29 @@ function runPromoTakes(box, it, k, onDone) {
     step.querySelector('button').focus({ preventScroll:true });
   };
   const finish = () => {
-    const score = fill(), max = total * 2, bonus = promoScoreBonus(score, max);
-    const grade = bonus === 2 ? 'IT GOES UP!' : bonus === 1 ? 'GOOD ENOUGH' : 'POST IT ANYWAY';
-    cam.dataset.grade = String(bonus);
-    if (view) { view.setState(bonus === 2 ? 'both' : bonus ? 'line' : 'none'); if (bonus === 2) view.floats('both'); view.dataset.grade = String(bonus); const big = view.querySelector('.promo-vf-react'); const gw = document.createElement('b'); gw.textContent = grade; big.replaceChildren(gw); big.dataset.key = bonus === 2 ? 'both' : bonus ? 'line' : 'none'; big.classList.remove('go'); void big.offsetWidth; big.classList.add('go', 'stay'); view.querySelector('.promo-vf-sub').textContent = ''; }
+    fill();
+    const result = promoPayoff(plan,results,s), strong=result.grade==='strong', steady=result.grade==='steady';
+    const grade = strong ? 'IT GOES UP!' : steady ? 'GOOD ENOUGH' : result.ca ? 'POST IT ANYWAY' : 'DIDN’T LAND';
+    cam.dataset.grade = result.grade;
+    if (view) { view.setState(strong ? 'both' : steady ? 'line' : 'none'); if (strong) view.floats('both'); view.dataset.grade = result.grade; const big = view.querySelector('.promo-vf-react'); const gw = document.createElement('b'); gw.textContent = grade; big.replaceChildren(gw); big.dataset.key = strong ? 'both' : steady ? 'line' : 'none'; big.classList.remove('go'); void big.offsetWidth; big.classList.add('go', 'stay'); view.querySelector('.promo-vf-sub').textContent = ''; }
     const step = cam.querySelector('.promo-step');
     step.replaceChildren();
     const card = document.createElement('div'); card.className = 'promo-final';
     const g = document.createElement('b'); g.textContent = grade;
     const sub = document.createElement('span');
-    const fits = results.filter(r => r.fit).length, hits = results.filter(r => r.hit).length;
-    const timed = results.filter(r => r.hit !== null).length;
+    const {fits,hits,timed,ca,rp,crowd}=result;
     sub.textContent = fits + ' of ' + total + ' lines landed' + (timed ? ' · ' + hits + ' of ' + timed + ' on the beat' : ' · Untimed delivery');
     const rewards = document.createElement('span');
     rewards.className='promo-rewards';
-    rewards.textContent = '+'+appealGain(bonus)+' Crowd Appeal' +
-      (bonus ? ' (includes +'+bonus+' performance bonus)' : '') +
-      (plan.rep && s.rp < 100 ? ' · +1 Rep' : '');
+    rewards.textContent = (ca?'+'+ca+' Crowd Appeal':'No Crowd Appeal gained') +
+      (rp ? ' · +1 Rep' : '') + (crowd?' · +1 Opening Crowd if booked':'');
     card.append(g, sub,rewards);
     step.append(card);
     const go = document.createElement('button'); go.type = 'button'; go.className = 'choice-btn'; go.textContent = 'Post the video';
-    go.onclick = () => { if (go.isConnected && s.q?.[s.qi] === it) onDone({ score, max, bonus, fits, hits, total, timed }); };
+    go.onclick = () => { if (go.isConnected && s.q?.[s.qi] === it) onDone(result); };
     step.append(go);
     go.focus({ preventScroll:true });
-    playCues(bonus === 2 ? ['ca+', 'cheer'] : bonus === 1 ? ['ca+'] : []);
+    playCues(strong ? ['ca+', 'cheer'] : ca ? ['ca+'] : []);
   };
   take(0);
 }
@@ -9661,7 +9688,7 @@ function promoViewfinder(it) {
     + '<div class="promo-vf-react"></div><p class="promo-vf-sub"></p></div>'
     + '<div class="promo-side"><span class="promo-side-head">Live chat</span><div class="promo-vf-chat"></div></div>';
   const img = view.querySelector('.promo-shot img');
-  img.src = artworkURL('assets/moments/promo-shoot-garage.webp');
+  img.src = artworkURL('assets/moments/promo-phone-take.webp');
   const shot = view.querySelector('.promo-shot');
   // The art shows someone filming him on the left; a portrait frame keeps the phone's view on him alone.
   const screen = view.querySelector('.promo-screen');
@@ -9715,7 +9742,7 @@ function promoViewfinder(it) {
   };
   view.setState = (state, take) => {
     view.dataset.state = state;
-    if (take != null) shot.style.setProperty('--push', (1 + take * .07).toFixed(2));
+    if (take != null) shot.style.setProperty('--push', '1');
     shot.classList.remove('promo-shot-pulse'); void shot.offsetWidth; shot.classList.add('promo-shot-pulse');
   };
   view.chat('ask');
@@ -9733,10 +9760,10 @@ function renderPromoCut(it) {
   ]) {
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'choice-btn'; btn.textContent = label;
     const plan = PROMO_TAKES[k], takes=plan.lines.length;
-    appendChoicePreview(btn,takes===1 ? 'One take. Get it posted quickly.' : takes+' takes. '+(k==='kids'?'Earn a little Rep too.':'Biggest baseline reach.'));
-    const base=Math.max(0,Math.min(100-s.ca,plan.appeal)), extra=Math.max(0,Math.min(2,100-s.ca-base));
-    appendChoiceImpacts(btn,[base ? '+'+base+' Crowd Appeal' : 'Crowd Appeal full',
-      ...(plan.rep && s.rp<100 ? ['+1 Rep'] : []),...(extra ? ['Up to +'+extra+' Crowd Appeal for performance'] : [])]);
+    appendChoicePreview(btn,takes===1 ? 'One take. Get it posted quickly.' : takes+' takes. '+(k==='kids'?'Clean delivery can earn Rep.':'Most potential reach if it lands.'));
+    const cap=Math.max(0,Math.min(100-s.ca,plan.appeal+2));
+    appendChoiceImpacts(btn,[cap ? 'Up to +'+cap+' Crowd Appeal' : 'Crowd Appeal full',
+      ...(plan.rep && s.rp<100 ? ['Clean takes: +1 Rep'] : [])]);
     btn.onclick = () => {
       if (busy || !btn.isConnected || s.q?.[s.qi] !== it) return;
       if (typing) { finishTyping(); return; }
@@ -9754,18 +9781,18 @@ function renderPromoCut(it) {
         R({ speaker:'Promo', head:'One line', txt:'You film it in the garage and post it before you think about it. It’s short. You get it posted before the night gets away from you.' + familyNight('promo'), e:{ ca:plan.appeal }, w:it.w, ctx:it.ctx, mood:'n' })
       ];
       const last = lines[lines.length - 1];
-      last.txt += res.bonus === 2 ? (res.hits === res.total && res.fits === res.total
-        ? ' Every line lands and you hit every beat. People send it to friends who weren’t at the show.'
-        : ' Most of the promo lands. People send it to friends who weren’t at the show.')
-        : res.bonus === 1 ? ' Most of it lands. The comments are kind.'
+      last.txt += res.grade==='strong' ? ' Every line lands and you hit every beat. People send it to friends who weren’t at the show.'
+        : res.grade==='steady' ? ' Enough of it lands for a few people to share it.'
         : ' It comes out stiff, and you can hear it. You post it anyway.';
-      if (res.bonus && last.e) last.e.ca = (last.e.ca || 0) + res.bonus;
+      if (k==='kids') last.txt=last.txt.replace('That’s the one that gets shared.','You post that one.');
+      last.e={ca:res.ca,rp:res.rp};
+      if (s.mo?.cal[it.w]) s.mo.cal[it.w].promoLanded=res.crowd;
       s.q.splice(s.qi, 1, ...lines); busy = false; renderQ();
       });
     };
     box.append(btn);
   }
-  typeText(dl, 'You’ve got the phone propped on a box. The kids are in the next room. Pick an approach. Good lines and optional timing can add up to 2 extra Crowd Appeal.');
+  typeText(dl, 'You’ve got the phone propped on a box. The kids are in the next room. Pick an approach. Good lines earn a little reach. Time the delivery to give the video a better chance.');
 }
 function renderGymCall(it) {
   hideRight(); setLeft('d'); setAccent(CAST.you.rim);
@@ -10619,22 +10646,78 @@ function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed
   return { t:'bout', opp, b, venue, vague, w, ctx, overbooked };
 }
 
+const ADULT_RINGSIDE=['hall-clap','hall-boo','hall-watch','hall-point','hall-grin','hall-heckle','hall-wave','party-parent'];
+const KIDS_RINGSIDE=['party-clap','party-cheer','party-gasp','party-point'];
+// Per-venue size and depth. A few people in the shed or birthday lawn;
+// a denser second row at the convention or a headline show.
+const ARENA_STANDS={
+  hall:[12,10],shed:[9,0],party:[12,0],convention:[21,20],club:[12,9],yard:[11,7],
+  hired:[11,7],camera:[12,9],country:[12,8],coast:[14,12],interstate:[14,12],
+  own:[13,11],oval:[14,12],carnival:[15,13],street:[15,12]
+};
+function composeVenueSpectators(key) {
+  const group=$('venueSpectators'), ns='http://www.w3.org/2000/svg';
+  group.replaceChildren();
+  if(!key)return;
+  const [front,rear]=ARENA_STANDS[key];
+  const random=rng(200+Object.keys(ARENA_STANDS).indexOf(key)*17);
+  const place=(art,x,y,height,depth,n)=>{
+    const fan=document.createElementNS(ns,'g'), sprite=document.createElementNS(ns,'image'), shadow=document.createElementNS(ns,'ellipse');
+    const wide=height*.69;
+    fan.setAttribute('class','venue-spectator');
+    fan.dataset.depth=depth;fan.dataset.sprite=art;
+    fan.setAttribute('transform','translate('+x.toFixed(1)+' '+y+') scale('+(n%4===2?-1:1)+' 1)');
+    fan.style.setProperty('--crowd-delay',(-random()*2).toFixed(2)+'s');
+    fan.style.setProperty('--crowd-tone',String(.86+random()*.18));
+    sprite.setAttribute('x',(-wide/2).toFixed(2));
+    sprite.setAttribute('y',(-height).toFixed(2));
+    sprite.setAttribute('width',wide.toFixed(2));
+    sprite.setAttribute('height',height.toFixed(2));
+    sprite.setAttribute('preserveAspectRatio','xMidYMax meet');
+    sprite.setAttribute('href',artworkURL('assets/spectators/'+art+'.webp'));
+    shadow.setAttribute('class','venue-spectator-contact');
+    shadow.setAttribute('rx',(height*.17).toFixed(1));
+    shadow.setAttribute('ry',(height*.029).toFixed(1));
+    fan.append(shadow,sprite);group.append(fan);
+  };
+  if(key==='party'){
+    for(const [i,[sprite,x]] of [['hall-watch',56],['party-parent',225],['hall-clap',454]].entries())place(sprite,x,63,37,'rear',i);
+    for(let i=0;i<front;i++){
+      if(i===4||i===8)continue;
+      place(KIDS_RINGSIDE[[0,1,3,2,0,3,1,0,2,3,2,1][i]],(i+.5)*500/front+(random()-.5)*12,65,28+random()*6,'front',i);
+    }
+    return;
+  }
+  const family=key==='oval'||key==='carnival'||key==='yard';
+  const library=key==='convention'?[...ADULT_RINGSIDE,'expo-fan']:ADULT_RINGSIDE;
+  for(const [count,depth,y,height] of [[rear,'rear',52,28],[front,'front',66,41]]){
+    for(let i=0;i<count;i++){
+      const art=family && depth==='front' && (i%7===3||i%7===5)
+        ? KIDS_RINGSIDE[(i+count)%KIDS_RINGSIDE.length] : library[(i*3+count+Object.keys(ARENA_STANDS).indexOf(key))%library.length];
+      const child=art.startsWith('party-') && art!=='party-parent';
+      place(art,(i+.5)*500/count+(random()-.5)*14,y,height*(child ? .72 : 1)+random()*6,depth,i);
+    }
+  }
+}
 let arenaArtRequest = '';
 function drawArenaBackdrop(it) {
   const b = it.b, art = $('boutArt'), plate = $('arenaBackdrop');
   const key = b.drill ? '' : EVENT_ARENA[b.carny] || (b.interruptions==='public' ? 'street' : VENUE_ARENA[it.venue]) || 'hired';
-  const src = key ? artworkURL(arenaImage(key)) : '';
+  const src = key ? artworkURL(arenaRoomImage(key)) : '';
   if (src === arenaArtRequest) return;
   arenaArtRequest = src;
   delete art.dataset.illustrated;
   plate.removeAttribute('href');
+  composeVenueSpectators('');
   if (!src) return;
   const img = new Image();
   img.src = src;
   img.decode().then(() => {
     if (arenaArtRequest !== src) return;
     plate.setAttribute('href', src);
-    plate.setAttribute('y', key==='shed' ? '-147' : '-116');
+    plate.setAttribute('y',key==='party' ? '-120' : '-131');
+    plate.setAttribute('height','336');
+    composeVenueSpectators(key);
     art.dataset.illustrated = key;
   }).catch(() => { /* A missing loose asset leaves the playable vector room. */ });
 }
@@ -13705,7 +13788,7 @@ function validState(x){
       && typeof note.name === 'string' && (note.finishHold === true ? !x.circuit && Object.hasOwn(SHOW_CARDS,note.v) : note.returned === false ? Object.hasOwn(SHOW_CARDS, note.v)
         : validBookingReply(note.v, note.reply) && (note.closed === true || !!BOOKING_REPLIES[note.reply].notice))))) return false;
     if (!m.picked.every(id => m.offers.some(o => o.id === id))) return false;
-    if (!m.cal.every(c => c && (c.ringLight == null || c.ringLight === true && c.gap === 'gym') && (c.show == null || m.offers.some(o => o.id === c.show))
+    if (!m.cal.every(c => c && (c.promoLanded==null || c.gap==='promo' && typeof c.promoLanded==='boolean') && (c.ringLight == null || c.ringLight === true && c.gap === 'gym') && (c.show == null || m.offers.some(o => o.id === c.show))
       && (c.crewOnly == null && c.keptShift == null || x.circuit && m.offers.some(o => o.id === c.show && o.standby)
         && (c.crewOnly === true && c.keptShift == null || c.keptShift === true && c.missed === true && c.crewOnly == null)))) return false;
     if (x.mode === 'month' && !x.q) return false;

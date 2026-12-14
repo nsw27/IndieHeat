@@ -1,0 +1,9 @@
+# Layered ringside art
+
+Ring crowds are scene objects, not printed on the arena painting. The ring renderer has 15 venue compositions: WAL, Redgum, birthday lawn, expo, Kestrel, fundraiser, hired hall, Framehouse, country hall, coast hall, interstate hall, the player's own theatre, oval, carnival and street show. Their wide comic plates in `assets/arenas/*-room-layer.webp` contain no people or ropes. Practice still uses its own empty ring art. The recent crowd plates are retained in the repository as alternate scene art rather than destroyed.
+
+The four separately drawn birthday children, parent, adult fans and cosplay fan live in `assets/spectators/`. They have alpha, their own SVG position, staggered motion and depth-scaled height. Outdoor family events can mix children and adults; little parties do not use arena-size crowds. Children are smaller even than an adult at the same distance. Raised poses and lighting are deliberately mild. Reduced motion disables crowd movement. The `arenaRoomImage` routing also keeps the formerly oversized faces from showing through the surrounding live scene background.
+
+The actual phone camera has its own deliberately framed portrait in `assets/moments/promo-phone-take.webp`; don't use the wider behind-the-phone garage scene as the camera itself. The new artwork was generated with the built-in image tool. Prompt set: 1990s Australian indie wrestling comics, black hand-inked linework and warm halftones; separate full-body spectators on true transparency; empty venue plates with open floors and distinct architecture; a faithful centre-framed Bushido shot facing the garage camera with clear headroom.
+
+`tools/check-venue-layers.cjs` verifies all live venue keys, loose image loads, composition layers, child dimensions and reduced motion. Set `CAPTURE_VENUES=1` for a wide-screen review of each ring.
