@@ -497,6 +497,28 @@ function canReadComeback(b) {
     !['curfew','camera'].includes(b.production) && (b.ring !== 'soft' || b.checked);
 }
 
+// Only ordinary shared comebacks use these reads; story, training and specialist
+// match calls keep their authored payoffs.
+function hasPartnerRead(b) {
+  return canReadComeback(b) && !b.drill && !b.tag && !b.rookie && !b.politics &&
+    !b.interruptions && !b.botchedSpot && !b.reelAgenda && !b.faceCoach &&
+    ['standard','feature',undefined,null].includes(b.format);
+}
+function comebackPartnerTell(b) {
+  if (!hasPartnerRead(b)) return '';
+  if (b.caller === 'bully' && b.trust < 4) return 'You whisper, “Slam?” He plants both boots. If you call it anyway, you’re doing the lifting yourself.';
+  if (b.caller === 'showboat') return 'He turns to show off for the rail. You can take that opening, but he’ll know you went off his cue.';
+  if (b.trust >= 3 && b.ring !== 'soft') return 'He leans in: “I’ll jump on your count.”';
+  return 'You whisper, “Slam?” He doesn’t answer. A quick turnaround on your feet doesn’t need his help.';
+}
+function comebackLiftWear(b) {
+  const helps = !b.drill && b.sixBeat && !b.tag && b.trust >=
+    (hasPartnerRead(b) && b.caller === 'bully' ? 4 : 3) && b.ring !== 'soft';
+  return helps ? 0 : hasPartnerRead(b) && b.caller === 'bully' ? 2 : 1;
+}
+function canCatchShowboat(b) {
+  return hasPartnerRead(b) && b.caller==='showboat' && comebackCrowd(b)==='building';
+}
 function comebackCrowd(b) {
   return b.heat >= 4 ? 'ready' : b.heat >= 2 ? 'building' : 'quiet';
 }
@@ -569,7 +591,8 @@ function boutCue(b) {
         building: 'Two kids are clapping and a few more are picking it up. One beat might be enough for the whole row.',
         ready: 'The front row is already cheering for you. Your opponent nods to tell you it’s time to fight back. If you wait, that reaction can fade.'
       }[comebackCrowd(b)];
-      return room + (b.wind < 3 ? ' Your legs feel heavy. You don’t need a lift to turn this around.' : '');
+      const tell = comebackPartnerTell(b);
+      return room + (tell ? ' '+tell : '') + (b.wind < 3 ? ' Your legs feel heavy. You don’t need a lift to turn this around.' : '');
     }
     if (b.wind < 3) return 'You can get to your feet, but your legs feel heavy. He gives you space to call the comeback.';
     if (b.heat < 3) return 'They’re watching, but nobody’s making noise yet. He holds out a wrist and waits for your call.';
@@ -670,6 +693,7 @@ function matchMoveRequirements(b, key) {
     if (nearRopes(b)) missing.push('move away from ropes');
   }
   if (key === 'slam' && canReadComeback(b)) wind(1);
+  if (key === 'catch-showboat') wind(1);
   // Keep authored incidents, drills and old mid-match saves on their existing rules.
   if (!Number.isInteger(a?.condition) || b.tag || b.drill || b.mask || b.rookie ||
     b.politics || b.storySpot || b.liberty || b.interruptions || b.lastLocal || b.botchedSpot || b.reelAgenda) return missing;
@@ -764,10 +788,11 @@ function matchChoiceHint(b, key) {
       if (b.ring === 'soft' && !b.checked) return 'Unsafe on this mat · Costs 2 Stamina and 3 Body';
       if (b.wind < 3 || !b.trust) return 'You need 3 Stamina and some Trust · A failed lift hurts';
       if (b.drill) return '−3 Stamina · Practise the lift';
-      return b.sixBeat && !b.tag && b.trust >= 3 && b.ring !== 'soft'
-        ? '−3 Stamina · He’ll jump with you, no Body cost · +1 lasting Crowd Appeal if the agreed finish holds'
-        : '−3 Stamina · −1 Body: he won’t help the lift · +1 lasting Crowd Appeal if the agreed finish holds';
+      const wear = comebackLiftWear(b);
+      return '−3 Stamina · '+(wear ? 'He won’t help you lift' : 'He’ll jump with you')+
+        ' · +1 Crowd Appeal if you keep the finish';
     }
+    case 'catch-showboat': return 'Use his pose to get the crowd behind you · He won’t like losing the spotlight';
     case 'flash': return '−1 Stamina · Builds Crowd and Trust · Keeps your breath for the finish' + (b.sixBeat && !b.tag && b.trust >= 4 && canReadComeback(b) ? ' · He feeds it: extra Crowd' : '');
     case 'wait-crowd': return (b.wind < 6 ? '+1 Stamina' : 'Stamina already full') + ({
       ready:' · Crowd −2: they’re already up', building:' · Crowd +2: let the clap spread', quiet:' · Crowd can cool: they aren’t with you yet'
@@ -937,8 +962,10 @@ function baseBoutOptions(b) {
   if (canReadComeback(b)) return [
     b.wind > 0 ? ['flash', 'Fight back with a quick escape'] : ['steady-comeback', 'Keep your feet and work a simple turnaround'],
     ['slam', 'Call the big slam'],
-    ...(!b.comebackWaited ? [['wait-crowd', 'Stay down and catch your breath']]
-      : b.wind > 0 ? [['steady-comeback', 'Keep your feet and work a simple turnaround']] : [])
+    ...(canCatchShowboat(b) ? [['catch-showboat','Cut in while he poses']] : []),
+    ...(!b.comebackWaited ? [['wait-crowd', 'Stay down and catch your breath']] : []),
+    ...(b.wind > 0 && (b.comebackWaited || hasPartnerRead(b) && (b.wind < 3 || b.trust <= 2))
+      ? [['steady-comeback', 'Keep your feet and work a simple turnaround']] : [])
   ];
   if (b.phase === 2) return [
     ['slam', 'Call the big slam'],
@@ -1417,6 +1444,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.trust++;
       motion = 'strike';
       text = 'You take the wrist and stay on your feet. He gives you a clean exchange. It’s enough for the crowd to see who’s back in it.';
+    } else if (move === 'catch-showboat') {
+      b.wind--; b.heat += 3; b.trust--; motion = 'strike';
+      text = 'He turns to milk the applause. You step into the opening and take the room back without lifting him. When he turns back around, they’re cheering you. “That was my bit,” he says under his breath.';
     } else if (move === 'wrap') {
       b.wind++;
       b.delivered = true;
@@ -1434,10 +1464,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text = 'The mat gives in the corner. He gets his boots down and you take a knee. A hot comeback turns into a quiet reset.';
     } else if (move === 'slam' && b.wind >= 3 && b.trust > 0) {
       if (!b.drill && canReadComeback(b) && comebackCrowd(b)==='quiet')b.earlyComeback=true;
-      const helps = !b.drill && b.sixBeat && !b.tag && b.trust >= 3 && b.ring !== 'soft';
-      b.wind -= 3; b.heat += canReadComeback(b) && comebackCrowd(b) === 'quiet' ? 1 : 3; b.wear += helps ? 0 : 1; motion = 'slam';
+      const wear = comebackLiftWear(b);
+      b.wind -= 3; b.heat += canReadComeback(b) && comebackCrowd(b) === 'quiet' ? 1 : 3; b.wear += wear; motion = 'slam';
       if (!b.drill && !b.mask) b.comebackStandout = true;
-      text = helps ? 'He trusts you with his body. On your count he jumps with you, and the slam looks twice as big as it felt. The chairs scrape back all at once.'
+      text = wear===0 ? 'He trusts you with his body. On your count he jumps with you, and the slam looks twice as big as it felt. The chairs scrape back all at once.'
         : b.drill
         ? 'Your partner pushes off when you call it. You turn him over clean.'
         : b.ring === 'soft'
@@ -1553,6 +1583,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text += ' You shift your weight instead of squeezing harder and save a little breath.';
     }
     if (kind === 'rope' && ['ropes','heel-crawl-rope'].includes(move) && motion !== 'bump') {
+      motion = 'rope-break';
       if (clean && move === 'heel-crawl-rope') {
         b.wind++;
         text = 'Your hand closes on the bottom rope. The ref backs them off and lets you get another breath. They’re still getting the three when you come back to the middle.';
@@ -1722,7 +1753,9 @@ function tagChoiceRead(b, move) {
     case 'pair-double': return t.sync>=3&&stamina>=2 ? 'Ready · Costs the legal wrestler 2 stamina' : t.sync<3 ? 'Risky · Needs at least 3 Teamwork' : 'Risky · Legal wrestler needs 2 stamina';
     case 'pair-use-shortcut': return t.lane ? 'Ref will see the shortcut' : 'Ref isn’t looking · Risks Teamwork';
     case 'pair-stop-shortcut': return t.lane ? 'Clean tag · Builds Teamwork' : 'Clean tag once the ref turns · Costs 1 stamina';
-    case 'pair-stay': return 'No tag · Legal wrestler gets a breath';
+    case 'pair-stay': return 'Keep the same wrestler legal · No wear'+
+      (stamina < 6 ? ' · Recover 1 Stamina' : ' · Stamina already full')+
+      (t.sync < 4 ? ' · Build Teamwork' : '');
     case 'pair-fresh-finish': return 'Ref can see the tag · Keep the booked winner · Crowd cools a little';
     case 'pair-recall-finish': return 'Get back in sync · Keep the booked winner · Crowd cools a little';
     case 'pair-simple': return 'Keep the booked winner · No extra wear · Less Rep than the full sequence';

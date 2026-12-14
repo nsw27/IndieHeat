@@ -48,6 +48,8 @@ const {pathToFileURL}=require('node:url');
     await p.waitForFunction(()=>s.q[0].b.last);
     const result=await p.evaluate(()=>({wind:s.q[0].b.wind,move:s.q[0].b.last.move}));
     assert.equal(result.move,move);
+    assert.equal(await p.locator('#boutArt').getAttribute('data-motion'),'rope-break');
+    assert.ok(await p.locator('.ref-break-mark').isVisible(),'The referee signals a seen rope break');
     if(merc) {
      assert.equal(result.wind,4,'Clean crawl must give two breaths in total');
      await p.evaluate(()=>{const b=s.q[0].b;b.phase=nextBoutPhase(b);b.last=null;wrestleBeat(b,'heel-finish-booked');});

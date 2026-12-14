@@ -29,6 +29,10 @@ const {chromium}=require('playwright');
   assert.equal(await text('pname'),'Bushido');
   await next();
   assert.equal(await p.locator('#boutArt').getAttribute('data-house'),'party');
+  assert.ok(await p.locator('.arena-front-row .arena-fan').evaluateAll(fans=>{
+    const visible=fans.filter(f=>getComputedStyle(f).display!=='none');
+    return visible.length>=8&&visible.length<=14;
+  }), 'A lawn party should read as a small front row');
   assert.equal(await scene(),'partyLawn');
   await p.evaluate(()=>{
     const it=s.q[s.qi];

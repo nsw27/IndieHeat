@@ -2071,6 +2071,10 @@
                   <g class="arena-ref arena-ref-illustration">
                     <ellipse cx="247" cy="98" rx="10" ry="2.5" fill="#241928" opacity=".57"/>
                     <image id="boutRefArt" preserveAspectRatio="xMidYMax meet"/>
+                    <g class="ref-break-mark" aria-hidden="true" transform="translate(253 49)">
+                      <path d="M0-9h25v13H12l-5 4 1-4H0z"/>
+                      <text x="12.5" y="0" text-anchor="middle">BREAK</text>
+                    </g>
                   </g>
                   <g id="trainTrainee">
                     <image id="traineeReady" x="305" y="36" width="120" height="145" preserveAspectRatio="xMidYMax meet"/>
@@ -2094,6 +2098,17 @@
                     <image id="boutResultArt" preserveAspectRatio="xMidYMax meet"/>
                   </g>
                   <ellipse id="paintedContact" class="painted-contact" cx="328" cy="121" rx="30" ry="4.2" fill="#201925" opacity=".64"/>
+                  <!-- Shared flat fall pose; the portrait and stance still identify the opponent. -->
+                  <g id="slamOpponent" aria-hidden="true">
+                    <ellipse class="slam-ground" rx="43" ry="3" />
+                    <g class="slam-fall">
+                      <path class="slam-ink" d="M-49-10q-2-6 3-9l8-1 6 4 1 4 7-4 14-2 12 3 9-5 14-1 13 7 8 2 5 5-2 4-11 1-10-6-11 1-6 5-17-1-13 2-13-1-9-3-6-1z"/>
+                      <path class="slam-head" d="M-48-14q0-4 5-4l6 1 2 3 3 2-3 1v3l-5 2-6-2z"/>
+                      <path class="slam-limb" d="M-23-13q7 3 13 8l16-3 4 4-4 4-16 1-13-4-9-5"/>
+                      <path class="slam-rim" d="m-46-16 8-1 5 4m10 0 12-3 13 3 11-5 10-1 12 6m-28 5 5 4"/>
+                      <path class="slam-boots" d="m37-13 9 2 5 4-2 4-11 1-7-4 5-3z"/>
+                    </g>
+                  </g>
                   <g id="paintedOpponent">
                     <g transform="translate(656 0) scale(-1 1)"><image id="oppGlow" x="275" y="12" width="140" height="180" preserveAspectRatio="xMidYMin meet"/></g>
                   </g>
@@ -7397,7 +7412,13 @@ function renderGap(it){
     b.onclick = () => { if (!gymShort) doGap(it, a.k, creditor); }; grid.appendChild(b); });
   if (!s.circuit && careerGoals(s).length) {
     const jump=document.createElement('button'); jump.type='button'; jump.className='week-goals-jump';
-    jump.textContent='Career goals';
+    const goal=weekCareerGoal(s);
+    jump.textContent=goal ? 'Next goal: '+goal.label : 'Career goals';
+    if (goal) {
+      jump.dataset.goal=goal.id;
+      jump.title=goal.hint;
+      jump.setAttribute('aria-label','Career goals. Next goal: '+goal.label);
+    }
     jump.onclick=()=>openNotebook('goals');
     lab.classList.add('week-goal-label'); lab.append(jump);
   }
@@ -8014,9 +8035,17 @@ function reelArchive(it,result) {
   return {
     arena:EVENT_ARENA[b.carny] || VENUE_ARENA[it.venue] || 'camera',
     opponent:String(it.opp || 'Opponent').slice(0,80),
+    ...(s.known[it.venue] && BOOKER_ROUTES[it.venue] ? {venue:it.venue} : {}),
     shot:b.reelTake || 'exchange',
     heat:b.heat,trust:b.trust,outcome:result.draw?'draw':result.won?'win':'loss'
   };
+}
+const BOOKER_ROUTES = { av:{name:'Marlowe',show:'Framehouse'} };
+function reelReturnPitch(source, state) {
+  return state.known[source.venue] && BOOKER_ROUTES[source.venue] || null;
+}
+function earnsReelGoodwill(route,source,cut,state) {
+  return !!route && cut[0]==='action' && cut[1]==='finish' && (state.rel[source.venue] || 0)<5;
 }
 const REEL_LEGACY={arena:'camera',opponent:'Archived footage',shot:'exchange',heat:3,trust:2,outcome:'unknown'};
 function matchReelCut(source, target, cut) {
@@ -8053,6 +8082,7 @@ function renderMatchReel(it) {
   const bank=panel.querySelector('.reel-bank'), timeline=panel.querySelector('.reel-timeline');
   const preview=panel.querySelector('.reel-preview'), actions=panel.querySelector('.reel-actions');
   const hot=source.heat>=4;
+  const route=reelReturnPitch(source,s);
   const shots={
     action:{title:REEL_SHOT_TITLES[source.shot],description:'Shows your timing.',img:'assets/bushido/match/reach.png',len:'08s'},
     crowd:{title:hot?'Crowd on its feet':'A quiet crowd',description:hot?'A strong opening hook.':'Not much of a hook.',len:'04s'},
@@ -8073,10 +8103,14 @@ function renderMatchReel(it) {
     const shotText=selected.map(key=>shots[key].title.toLowerCase()).join(', then ');
     const text=quick ? 'You post the uncut exchange with the crowd audible and put the full match link underneath.' :
       target==='fans' ? 'Your post cuts from '+shotText+'. You credit the operator and leave the ring audio in. It gives people who missed the show a glimpse of the night.' :
-        'You send a private cut: '+shotText+'. The full match link is right underneath. The booker can watch the whole match if they want the context.';
+        'You send a private cut: '+shotText+'. The full match link is right underneath. '+
+        (route ? 'You ask '+route.name+' about another '+route.show+' date. There’s no booking yet.' : 'The booker can watch the whole match for context.');
     const effects={...result.e};
     if (it.e?.rp) effects.rp=(effects.rp || 0)+it.e.rp;
-    if (!quick && target==='booker') s.mo.cal[it.w].gap = 'reel-pitch';
+    if (!quick && target==='booker') {
+      s.mo.cal[it.w].gap = 'reel-pitch';
+      if (earnsReelGoodwill(route,source,selected,s)) s.rel[source.venue]=(s.rel[source.venue]||0)+1;
+    }
     delete s.f.matchHighlights; delete s.matchReel;
     s.q.splice(s.qi,1,R({...result, speaker:target==='booker'&&!quick?'Booking pitch':'Your wrestling page',
       head:quick?'The original clip':target==='fans'?'Your reel is live':'The booker has your reel',
@@ -8086,7 +8120,7 @@ function renderMatchReel(it) {
   const paint = (focus='') => {
     for (const el of targets.children) el.setAttribute('aria-pressed',String(el.dataset.target===target));
     briefing.textContent=target==='fans' ? (hot?'Hook fans with the room coming alive, then show how it ended.':'The room was quiet. Start with the exchange itself, then show how it ended.') :
-      'Show your timing before the finish. A private pitch builds Rep, not public views.';
+      (route ? 'Ask '+route.name+' for another '+route.show+' date. ' : '')+'Show your timing before the finish. No public views.';
     bank.replaceChildren();
     for (const [key,shot] of Object.entries(shots)) {
       const pos=selected.indexOf(key), btn=makeBtn('',()=>{
@@ -8120,7 +8154,7 @@ function renderMatchReel(it) {
       const p=matchReelCut(source,target,selected);
       const numbers=previewCareerNumbers(p.kind,Math.min(100,s.ca+(p.e.ca||0)));
       preview.textContent=target==='fans' ? '+'+Math.min(100-s.ca,p.e.ca)+' Crowd Appeal · +'+numbers.gained+' followers · '+numbers.views+' views'
-        : '+'+p.e.rp+' Rep · No public post';
+        : '+'+p.e.rp+' Rep · No public post'+(earnsReelGoodwill(route,source,selected,s) ? ' · +1 '+route.show+' goodwill' : '');
       if (it.e?.rp) preview.textContent += ' · '+it.e.rp+' Rep for turning down the request';
     } else preview.textContent=selected.length?'Pick one more shot for the ending.':'Pick two shots in the order you want them seen.';
     exportBtn.disabled=!ready;
@@ -10417,9 +10451,13 @@ function ringsideCall(b) {
     if (b.production === 'curfew') return 'The timekeeper wants the finish now.';
     if (b.production === 'camera') return 'The comeback needs to land in the lit corner.';
     if (b.ring === 'soft' && !b.checked) return 'The mat dips under your boot. A lift could go wrong.';
-    if (canReadComeback(b)) return {quiet:'The room is quiet. Give them a small turnaround.',
-      building:'The clapping is spreading. Go now or give it one beat?',
-      ready:'They’re on their feet. Take the comeback now.'}[comebackCrowd(b)];
+    if (canReadComeback(b)) {
+      if (hasPartnerRead(b) && b.caller==='bully' && b.trust<4) return 'He won’t help with the lift. You can still fight back on your feet.';
+      if (canCatchShowboat(b)) return 'He’s turned to the crowd. Take the opening or stick to the call?';
+      return {quiet:'The room is quiet. Give them a small turnaround.',
+        building:'The clapping is spreading. Go now or give it one beat?',
+        ready:'They’re on their feet. Take the comeback now.'}[comebackCrowd(b)];
+    }
     return b.wind < 3 ? 'You’re short of breath. He’s leaving you room to make a call.' : 'He’s left you room for the comeback.';
   }
   if (b.phase === 4) return b.wind < 2 || !b.trust ? 'You’re out of step. There’s still time to take it home.' : 'He’s checking whether you want one more near fall.';
@@ -10461,6 +10499,7 @@ function ringsideReaction(b) {
   if (last.move === 'concede-cut') return 'Straight to the booked finish';
   if (last.move === 'wait-crowd') return b.heat > last.heatBefore ? 'The clap catches' : 'The room cools';
   if (last.move === 'steady-comeback') return 'A clean turnaround';
+  if (last.move === 'catch-showboat') return 'You turn his pose into your opening';
   if (last.move === 'known-chant') return 'The regulars start your chant';
   if (last.move === 'rep-cue') return 'He agrees to signal the comeback';
   if (last.move === 'rep-opening') return 'He gives you the comeback';
@@ -10707,7 +10746,9 @@ function strategicPayoff(b, move, heatBefore, trustBefore) {
   if (move === 'ropes') return 'You bought a breath. Use it before he takes over again.';
   if (move === 'cutoff') return 'You took it back. The crowd saw you refuse to stay down.';
   if (move === 'flash') return 'Quick and clean. You kept your breath for the finish.';
-  if (move === 'slam' && b.trust >= 3) return 'He jumped with you. That slam is why you built the trust.';
+  if (move === 'slam' && b.last?.motion==='slam') return comebackLiftWear(b)===0
+    ? 'He jumped on your count. Trust saved you the heavy lift.' : 'You lifted him alone. Your Body takes the wear.';
+  if (move === 'catch-showboat') return 'The crowd saw your opening. He’ll be less willing to follow the next call.';
   if (move === 'give-two') return 'He got his near fall. He’ll work the finish the way you agreed.';
   if (move === 'take-two') return 'You got the near fall. The crowd thinks you might win it.';
   if (move === 'party-chop' || move === 'party-kid-help') return 'The kid got his moment. The lawn is with you now.';
@@ -10862,7 +10903,11 @@ function layoutMoveAccent(art) {
   const center = !painted ? (art.dataset.drill==='true'?362:326)
     : art.dataset.legal ? 340 : art.dataset.position==='corner' ? 293 : art.dataset.position==='ropes' ? 304 : 323;
   // Keep contact art anchored in ring coordinates on both the depth and wide cameras.
-  $('boutActionFX').setAttribute('transform','translate('+(center+beat.x)+' '+beat.y+')');
+  const fall = art.dataset.actionPose==='slam' && painted;
+  art.toggleAttribute('data-slam-insert',fall);
+  const mat = art.dataset.shot==='wide' ? 125 : 123;
+  $('slamOpponent').setAttribute('transform','translate('+(center-8)+' '+mat+')');
+  $('boutActionFX').setAttribute('transform','translate('+(center+(fall ? 12 : beat.x))+' '+(fall ? mat - 2 : beat.y)+')');
   const fighters=['paintedOpponent','paintedContact','boutBushido'];
   for(const id of fighters)$(id).style.setProperty('--move-opp-x',center+'px');
   if(art.dataset.actionPose==='dropkick'){
@@ -11445,6 +11490,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   delete art.dataset.actionFx;
   delete art.dataset.actionPose;
   delete art.dataset.actionGear;
+  delete art.dataset.slamInsert;
   if (!b.drill && (b.mask || b.bushidoGear !== false)) preloadMatchPoses();
   const impact=animate && last ? ringImpact(b,last,turn) : '';
   const moveBeat=MOVE_BEATS[impact];
@@ -12026,13 +12072,14 @@ function finishBout(it, result) {
   if (award) text += '\n\n'+award.story;
   const feedback = b.mask || b.storySpot === 'veteran' ? null : houseFeedback(it, result);
   if (feedback) text += '\n\n' + feedback.text;
+  let savedReel = false;
   if (b.mediaBrief) {
     const video = b.production === 'camera';
     const gotIt = !result.changedFinish && !result.fumbled && !result.method && (video ? !!b.delivered : b.heat >= 4);
     if (gotIt) {
       // A new still photo doesn't discard an unedited match tape.
       if (video || s.f.matchHighlights !== 'clip') s.f.matchHighlights = video ? 'clip' : 'photo';
-      if (video && !s.circuit) s.matchReel = reelArchive(it,result);
+      if (video && !s.circuit) { s.matchReel = reelArchive(it,result); savedReel = true; }
       s.log.push({stage:curStage(),loc:ctx.loc,t:video ? 'Got a usable match clip' : 'Got a strong ringside photo'});
       text += video ? '\n\nThe operator sends the clip and the full match link. You can cut a reel for fans or a booker on a free weeknight.'
         : '\n\nThe photographer sends a clean shot of the crowd behind you.' + (s.f.matchHighlights === 'clip' ? ' You keep the match footage queued for your reel.' : ' Put the shot up on a free weeknight.');
@@ -12095,7 +12142,7 @@ function finishBout(it, result) {
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
     ...(expo ? {expoRingside:true} : b.carny === 'party' ? {partyRingside:true} : {}),
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
-      line:award ? award.name+' · '+finishLine : finishLine, ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
+      line:(award ? award.name+' · '+finishLine : savedReel && !won && !draw ? 'Lost as agreed' : finishLine)+(savedReel ? ' · Clip ready for your next free weeknight' : ''), ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
     e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.storySpot === 'recoveryHeel') {
@@ -13174,6 +13221,7 @@ function validState(x){
   if (x.matchReel != null) {
     const r=x.matchReel;
     if (x.circuit || x.f?.matchHighlights !== 'clip' || !Object.hasOwn(ARENA_ART,r.arena)
+      || (r.venue != null && (!Object.hasOwn(BOOKER_ROUTES,r.venue) || !x.known?.[r.venue]))
       || typeof r.opponent !== 'string' || r.opponent.length > 80 || !Object.hasOwn(REEL_SHOT_TITLES,r.shot)
       || !['win','loss','draw'].includes(r.outcome) || ![r.heat,r.trust].every(Number.isInteger)
       || r.heat<0 || r.heat>6 || r.trust<0 || r.trust>4) return false;
@@ -13626,6 +13674,19 @@ function careerGoals(state) {
     goals.push(title);
   }
   return goals;
+}
+function weekCareerGoal(state) {
+  const open=careerGoals(state).filter(g=>g.status==='open');
+  // Point to something the player can pursue now, not the future title path.
+  const ids=['practice','first-show',
+    ...(state.f.matchHighlights==='clip' ? ['views','followers'] : []),'first-pay',
+    ...(state.f.merchPrinted ? ['merch'] : []),
+    'repeat','followers','views'];
+  for (const id of ids) {
+    const goal=open.find(g=>g.id===id);
+    if (goal) return goal;
+  }
+  return null;
 }
 function renderCareerGoals(state) {
   const goals=careerGoals(state), box=document.createElement('section');

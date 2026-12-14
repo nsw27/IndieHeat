@@ -16,6 +16,7 @@ const {pathToFileURL}=require('node:url');
       scene:story.findIndex(x=>x.stage===4),mon:175,bod:75,rp:25,ca:cap?100:20,monthN:3,mode:'month'});
     s.mo={n:3,stage:4,offers:[],picked:[],cal:Array.from({length:4},()=>({gap:null,show:null})),wk:0,played:0};
     if(footage==='recorded' || footage==='missed'){
+      s.known.av=true;
       const bout=makeBout({opp:'Shane Danger',caller:'veteran',finish:'loss',venue:'av',w:0,
         ctx:{loc:'Framehouse',place:'Function room',bg:'show'}});
       Object.assign(bout.b,{phase:2,heat:3,wind:6,trust:4,position:'centre',format:'feature',production:'camera',mediaBrief:true});
@@ -25,7 +26,8 @@ const {pathToFileURL}=require('node:url');
       }
       b.phase=3;b.last=null;b.wind=5;b.position='centre';
       if(!wrestleBeat(b,'booked')||!b.last.result)throw Error('No booked result');
-      finishBout(bout,b.last.result);
+      const [recap]=finishBout(bout,b.last.result);
+      if (recap.matchCard.line.includes('Clip ready')!==(footage==='recorded')) throw Error('Recap misreported recorded footage');
     } else s.f.matchHighlights=footage==='legacy'?'clip':'photo';
     s.q=[{t:'gap',w:0}];s.qi=0;
     showScreen('play');buildTimeline();updateBars();show();finishTyping();
@@ -48,6 +50,7 @@ const {pathToFileURL}=require('node:url');
    assert.deepEqual(await begin('missed'),[null,null,true]);
    assert.equal(await p.locator('[data-k="media"]').count(),0);
    assert.deepEqual(await begin('recorded'),['clip','frame',true]);
+   assert.match(await p.locator('.week-goals-jump').textContent(),/Next goal: Get 250 views/);
    await open();await visible();
    assert.equal(await cut.isDisabled(),true);
    assert.match(await view.locator('[data-shot="action"]').textContent(),/Comeback in the lit corner/);
@@ -75,13 +78,19 @@ const {pathToFileURL}=require('node:url');
    assert.deepEqual(await begin('recorded',true),['clip','frame',true]);
    await open();
    await view.getByRole('button',{name:'For a booker'}).click();
+   assert.match(await view.locator('.reel-brief').textContent(),/Marlowe.*Framehouse date/);
+   const goodBefore=await p.evaluate(()=>s.rel.av);
    await shot('action').click();await shot('finish').click();
-   assert.match(await view.locator('[role="status"]').textContent(),/\+3 Rep · No public post/);
+   assert.match(await view.locator('[role="status"]').textContent(),/\+3 Rep · No public post · \+1 Framehouse goodwill/);
    const before=await p.evaluate(()=>s.rp);
    await cut.click();await p.waitForFunction(()=>s.q[0].done);
    after=await p.evaluate(()=>[s.rp,s.ca,s.careerNumbers?.bestVideo??0,s.mo.cal[0].gap,matchPrepFor(s.mo.cal,0).promo,validState(s)]);
    assert.equal(after[0],before+3+(await p.evaluate(()=>s.q[0].e.rp-3)));
    assert.deepEqual(after.slice(1),[100,0,'reel-pitch',false,true]);
+   assert.equal(await p.evaluate(()=>s.rel.av),goodBefore+1);
+   assert.equal(await p.evaluate(()=>s.mo.offers.length),0,'A pitch does not guarantee or create a booking');
+   await p.evaluate(()=>renderQ());
+   assert.equal(await p.evaluate(()=>s.rel.av),goodBefore+1,'A resolved pitch never awards goodwill twice');
    if(width===1024){
     assert.deepEqual(await begin('legacy'),['clip',null,true]);
     await open();await view.getByRole('button',{name:'Post the original clip'}).click();
