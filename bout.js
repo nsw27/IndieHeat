@@ -761,7 +761,7 @@ const NPC_RING_STYLES = Object.freeze({
   shane:{file:'shane-ring.png',strike:'spinning back elbow',word:'CLACK!',slam:'turning slam'},
   cal:{file:'cal-ready.png',strike:'shoulder block',word:'THUD!',slam:'scoop slam'},
   venom:{file:'mismatched-punk.png',strike:'knee lift',word:'POP!',slam:'quick scoop slam',contactY:85},
-  nate:{file:'nate-ready.png',strike:'uppercut',word:'KRAK!',slam:'hip toss',contactY:59,cover:'hook'},
+  nate:{file:'nate-ready.png',strike:'uppercut',word:'KRAK!',slam:'hip toss',contactY:59,cover:'lateral'},
   connor:{file:'connor-ring.png',strike:'discus clothesline',word:'WHAM!',slam:'sidewalk slam',contactY:51},
   bull:{file:'arrogant-red-white.png',strike:'short kick',word:'THWACK!',slam:'snap slam',contactY:78,cover:'quick'},
   duke:{file:'bcw-scarred.png',strike:'heavy forearm',word:'THUD!',slam:'heavy body slam',contactY:49,cover:'heavy'},

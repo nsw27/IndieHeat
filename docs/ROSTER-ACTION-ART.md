@@ -23,7 +23,7 @@ In supported singles matches, selling the strike is the existing call, not a sec
 
 - **Brayden** takes the exchange fast with a cutoff kick. It costs one Stamina and one Body wear, gets a quick Crowd reaction and sends you into the corner. His cover slides across rather than dropping straight down.
 - **The Duke** makes the heavier slam worth more Crowd, but it needs more breath and brings a bigger hit to your back. Its ring shake and heavy press are stronger; its impact sound arrives at canvas contact.
-- **Nate** can bring you from the ropes to centre for the hip toss. It costs no Stamina and earns some Trust, but buys less Crowd. His leg hook uses the legal opponent’s actual gear; the timed referee count and shoulder-up still own the result.
+- **Nate** can bring you from the ropes to centre for the hip toss. It costs no Stamina and earns some Trust, but buys less Crowd. His chest-to-chest cover leaves both of the pinned wrestler’s legs on the mat and uses the legal wrestler’s actual gear; the timed referee count and shoulder-up still own the result.
 
 The pictured covers do not alter the official count or add another timing test. The choice cards use the actual resolver for stat previews.
 

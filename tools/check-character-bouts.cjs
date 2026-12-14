@@ -70,7 +70,7 @@ const {pathToFileURL}=require('node:url');
    if(gear){
     assert.equal(await page.locator('#coverPairArt').isVisible(),true);
     assert.equal(await page.locator('#coverVictimArt').isVisible(),false,'no duplicated legal wrestler');
-    assert.equal(await page.locator('#coverPairArt').evaluate((el,k)=>el.getAttribute('href')===ringCoverCache['nate-'+k+'-hook'].url,gear),true);
+    assert.equal(await page.locator('#coverPairArt').evaluate((el,k)=>el.getAttribute('href')===ringCoverCache['nate-'+k+'-lateral'].url,gear),true);
    }
    await shot(name);
    await page.waitForFunction(()=>seenCount.includes(3)&&$('pinCount').hidden);
@@ -79,9 +79,11 @@ const {pathToFileURL}=require('node:url');
    assert.equal(await board.getAttribute('data-cover-style'),null);
   }
   await seed(Nate,3);
-  await finishPin('booked','hook','nate-bushido-pin','bushido');
+  await finishPin('booked','lateral','nate-bushido-pin','bushido');
+  await page.evaluate(()=>{ keepWideView=true; });
   await seed(Nate,3,{mask:true,bushidoGear:false});
-  await finishPin('booked','hook','nate-merc-pin','merc');
+  await finishPin('booked','lateral','nate-merc-pin-wide','merc');
+  await page.evaluate(()=>{ keepWideView=false; });
   await seed(Duke,3);
   await finishPin('booked','heavy','duke-pin');
 
@@ -101,7 +103,7 @@ const {pathToFileURL}=require('node:url');
   await button('give-two').click();
   const timing=page.locator('.nearfall-beat button.timing-hit');
   await timing.click();
-  await page.waitForFunction(()=>$('pinCount').dataset.beat==='1' && $('boutArt').dataset.coverStyle==='hook');
+  await page.waitForFunction(()=>$('pinCount').dataset.beat==='1' && $('boutArt').dataset.coverStyle==='lateral');
   await page.waitForFunction(()=>$('pinCount').dataset.beat==='2');
   await timing.click();
   await page.waitForFunction(()=>$('boutArt').dataset.coverState==='escape');
@@ -115,6 +117,6 @@ const {pathToFileURL}=require('node:url');
   await page.waitForFunction(()=>$('boutArt').dataset.coverStyle==='heavy');
   assert.equal(await page.locator('#coverPress').evaluate(el=>getComputedStyle(el).animationName),'none');
   assert.deepEqual(errors,[]);
-  console.log('Three distinct ring trades, real-time singles/tag finishes, Bushido/Merc hooks, shoulder-up and reduced motion passed.');
+  console.log('Three distinct ring trades, real-time singles/tag finishes, Bushido/Merc lateral covers, shoulder-up and reduced motion passed.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
