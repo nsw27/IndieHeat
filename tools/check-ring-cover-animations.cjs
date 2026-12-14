@@ -71,7 +71,8 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),{exists
    const first=await page.evaluate(()=>window.coverFirstBeat);
    assert.equal(first.scene,'finish');
    assert.equal(first.side,finish==='win'?'over':'under');
-   assert.equal(first.gear,finish==='win'?gear:opp==='Robby'?'robby':'visitor');
+   const coverGear=await page.evaluate(()=>coverOpponent(s.q[s.qi]));
+   assert.equal(first.gear,finish==='win'?gear:coverGear);
    assert.equal(first.slap,true);
    assert.equal(first.disabled,true);
    assert.deepEqual([first.opponent,first.bushido,first.down],['none','none','none'],'no upright or duplicated bodies');

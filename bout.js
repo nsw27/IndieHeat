@@ -723,7 +723,7 @@ const REGIONAL_MOVES = Object.freeze({
   'eat-stiff':'head', 'fire-stiff':'head', 'cover-up':'head',
   'give-ash-finisher':'neck', 'retry-spot':'neck',
   rush:'knee', 'turn-counter':'knee',
-  'body-rebound':'hamstring','rehearsed-comeback':'hamstring',flash:'hamstring',
+  'body-rebound':'hamstring','rehearsed-comeback':'hamstring',flash:'hamstring','npc-receive-slam':'back',
   slam:'shoulder','extra-finish':'groin','party-big-bump':'tailbone'
 });
 const PROTECT_ON_MOVE = Object.freeze({
@@ -747,6 +747,27 @@ function regionalMoveLoad(b,move,{windBefore,wearBefore,motion,delivery}) {
   const failedLift=move==='slam' && delivery?.kind==='lift' && delivery.quality==='late';
   if (poorLanding || failedLift) return {site,load:2};
   return b.wind<windBefore && (b.wind===0 || (b.regional?.[site]||0)>=2) ? {site,load:1} : null;
+}
+// Match roster art by its actual portrait so tags and reused names don't
+// borrow the other wrestler's strike, slam or cover.
+const NPC_RING_STYLES = Object.freeze({
+  lucky:{file:'bcw-thumbs.png',strike:'chest chop',word:'CHOP!',slam:'body slam'},
+  rocco:{file:'bcw-brace.png',strike:'short clothesline',word:'WHAM!',slam:'power slam'},
+  tex:{file:'tex-ready.png',strike:'short forearm',word:'WHAP!',slam:'body slam'},
+  shane:{file:'shane-ring.png',strike:'spinning back elbow',word:'CLACK!',slam:'turning slam'},
+  cal:{file:'cal-ready.png',strike:'shoulder block',word:'THUD!',slam:'scoop slam'},
+  venom:{file:'mismatched-punk.png',strike:'knee lift',word:'POP!',slam:'quick scoop slam'}
+});
+function npcStyleForStance(path) {
+  return Object.keys(NPC_RING_STYLES).find(k=>'assets/wrestlers/'+NPC_RING_STYLES[k].file===path) || '';
+}
+function npcStrikeSpot(b) {
+  return b.phase===1 && NPC_RING_STYLES[b.opponentStyle] && b.format!=='rumble' &&
+    !b.tag && !b.drill && !b.heelLed && !b.heelCharacter && !b.rookie && !b.faceCoach &&
+    !b.storySpot && !b.liberty && !b.interruptions && !b.botchedSpot && !b.reelAgenda && !b.carny;
+}
+function npcHeatSpot(b) {
+  return npcStrikeSpot(b) && b.sixBeat && b.format==='feature' && !b.politics && b.production!=='curfew';
 }
 function matchMoveRequirements(b, key) {
   const a = b.careerAccess;
@@ -779,6 +800,18 @@ function matchMoveRequirements(b, key) {
   }
   if (key === 'slam' && canReadComeback(b)) wind(1);
   if (key === 'catch-showboat') wind(1);
+  if (key==='npc-receive-slam') {
+    wind(2);trust(2);
+    if (a?.restricted) missing.push('recover from injury');
+    else if (Number.isInteger(a?.condition) && a.condition<MATCH_STAT_THRESHOLDS.lift)
+      missing.push('Body '+a.condition+'/'+MATCH_STAT_THRESHOLDS.lift);
+    for(const site of ['back','neck','tailbone']) {
+      const load=Math.min(12,(b.regional?.[site]||0)+(b.strain?.[site]||0));
+      if(load>=5) missing.push(REGION_LABEL[site]+' strain '+load+'/12 · let it settle below 5');
+    }
+    if (nearRopes(b)) missing.push('move away from ropes');
+    if (b.ring==='soft' && !b.checked) missing.push('check the soft mat');
+  }
   if (key==='heel-heat-slam') {
     wind(3); trust(2);
     if (a?.restricted) missing.push('recover from injury');
@@ -818,6 +851,7 @@ const LOCKED_MOVE_PREVIEWS = Object.freeze({
   'party-big-bump':'Costs Stamina, Trust and Body · Clean finish: +1 Crowd Appeal',
   rush:'A bigger opening reaction · Costs 2 Stamina',
   slam:'Big Crowd reaction if it lands · Costs 3 Stamina and adds wear',
+  'npc-receive-slam':'A bigger reaction, but you take the full bump',
   'extra-finish':'A bigger reaction if it lands · Risks the agreed ending',
   'turn-counter':'Build Crowd without taking the fall · Costs 2 Stamina',
   'take-two':'Chase a big reaction with a close pin · Costs 3 Stamina',
@@ -907,6 +941,7 @@ function matchChoiceHint(b, key) {
     case 'turn-counter': return 'Chase a Crowd reaction · Needs 2 Stamina and Trust';
     case 'turn-sell': return 'Gain Crowd and Trust in centre · Adds wear';
     case 'sell': return 'Give him the lead. You take the bump. The comeback is yours to call';
+    case 'npc-receive-slam': return 'Give him a big moment before your comeback. The booked finish stays the same.';
     case 'ropes': return b.ring === 'tight' && !b.checked ?
       'Try to catch a breath · The ref may miss the break' : 'Recover more Stamina without taking a fall · Crowd can cool';
     case 'cutoff': return 'Fight for a quick reaction · Risk taking the bump instead';
@@ -1078,12 +1113,14 @@ function baseBoutOptions(b) {
   if (b.phase === 1 && b.format === 'sprint') return [
     ['turn-centre', 'Trade a hold and bring him to centre'],
     ['turn-counter', nearRopes(b) ? 'Catch him coming off the ropes' : 'Let him lead and hit a quick counter'],
-    ['turn-sell', 'Give him a short flurry and sell it']
+    ['turn-sell', npcStrikeSpot(b) ? 'Sell his '+NPC_RING_STYLES[b.opponentStyle].strike : 'Give him a short flurry and sell it']
   ];
   if (b.phase === 1) return [
-    ['sell', b.caller === 'veteran' ? 'Step into his forearm and go down' : 'Take the hit and make it look convincing'],
+    ['sell', npcStrikeSpot(b) ? 'Sell his '+NPC_RING_STYLES[b.opponentStyle].strike :
+      b.caller === 'veteran' ? 'Step into his forearm and go down' : 'Take the hit and make it look convincing'],
     ['ropes', 'Make the ref call a rope break'],
-    ['cutoff', 'Cut him off while he’s open']
+    ['cutoff', 'Cut him off while he’s open'],
+    ...(npcHeatSpot(b) ? [['npc-receive-slam','Give him the '+NPC_RING_STYLES[b.opponentStyle].slam]] : [])
   ];
   if (canReadComeback(b)) return [
     b.wind > 0 ? ['flash', 'Fight back with a quick escape'] : ['steady-comeback', 'Keep your feet and work a simple turnaround'],
@@ -1148,7 +1185,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const tagBefore = b.tag ? {partnerWindBefore:b.tag.wind, syncBefore:b.tag.sync} : {};
   const tagCount=move==='pair-double' && delivery?.kind==='five-count' && tagFiveCountReady(b) && Number.isInteger(delivery.count) && delivery.count>=1 && delivery.count<=5 ? delivery.count : null;
   const supportBefore = b.heelLed ? b.heelSupport : undefined;
-  let text, motion = 'lock', result = null, holdPhase = false, challengeMiss = false;
+  let text, motion = 'lock', result = null, holdPhase = false, challengeMiss = false, npcAction = '';
+  const npcOpening=npcStrikeSpot(b);
   const exchange = boutExchange(b)?.moves[move];
   const liftPlan = move==='slam' && delivery?.kind==='lift' ? liftChallengePlan(b) : null;
   if (b.storySpot === 'recoveryHeel' && move === 'return-cover') {
@@ -1567,7 +1605,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text = 'You give him three quick shots and drop in the middle. One of the kids starts yelling for you to get up. Your back would happily stay down.';
     }
   } else if (b.phase === 1) {
-    if (move === 'ropes' && b.ring === 'tight' && !b.checked) {
+    if (move === 'npc-receive-slam') {
+      b.wind--;b.heat+=3;b.wear+=2;b.position='centre';motion='bump';npcAction='slam';
+      text='You give him the '+NPC_RING_STYLES[b.opponentStyle].slam+' you called. The canvas thuds, and the front row finally looks up. You stay down for a breath. The finish stays as booked.';
+    } else if (move === 'ropes' && b.ring === 'tight' && !b.checked) {
       b.wind--; b.wear++; motion = 'bump';
       text = 'You reach for the rope. He’s between you and the ref, who never sees your hand. You have to take the bump anyway.';
     } else if (move === 'sell' && b.ring === 'tight' && b.caller === 'bully' && !b.checked) {
@@ -1874,6 +1915,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   if (move === 'slam' && motion === 'bump' && b.wear > wearBefore) b.impactSite = 'shoulder';
   if (!b.tag && !b.drill && !holdPhase && b.phase !== 3 && !(b.format === 'sprint' && b.phase === 1)) {
     if (move === 'frame' || move === 'frame-open') b.position = 'ropes';
+    else if (move === 'npc-receive-slam') b.position = 'centre';
     else if (move === 'rush' || (b.phase === 1 && motion === 'bump')) b.position = 'corner';
     else if (['lock','trained','flash','ropes','cutoff'].includes(move) || motion === 'slam') b.position = 'centre';
   }
@@ -1888,12 +1930,20 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       (move==='frame' && motion==='strike' || move==='frame-open' && motion==='strike' || move==='trained' && b.format==='sprint')) {
     b.reelTake = move;
   }
+  if (npcOpening && ['sell','turn-sell'].includes(move) && motion==='bump') {
+    npcAction='strike';
+    const tail=move==='turn-sell' ? 'He gives you a second to breathe before he calls the finish.' :
+      b.ring==='tight' && b.caller==='bully' && !b.checked ? 'The ref steps in before he can follow up.' :
+      b.trust>trustBefore ? 'He gives you a moment on the mat and waits for your call.' :
+      'He stays on top of you. You’ll have to find your own opening.';
+    text='You sell the '+NPC_RING_STYLES[b.opponentStyle].strike+' and go down. '+tail;
+  }
   b.echoMove = move === 'slam' && motion !== 'slam' ? 'missed-slam' : move;
   // Crowd streak: back-to-back exchanges that raise the crowd. It never changes the result, only the match rating.
   const streakBefore = b.streak || 0;
   b.streak = b.heat > heatBefore ? Math.min(30, (b.streak || 0) + 1) : 0;
   b.bestStreak = Math.max(b.bestStreak || 0, b.streak);
-  b.last = { text, motion, result, heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
+  b.last = { text, motion, result, ...(npcAction?{npcAction}:{}), heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }

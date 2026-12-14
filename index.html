@@ -2129,6 +2129,11 @@
                   <g id="paintedOpponent">
                     <g transform="translate(656 0) scale(-1 1)"><image id="oppGlow" x="275" y="12" width="140" height="180" preserveAspectRatio="xMidYMin meet"/></g>
                   </g>
+                  <g id="npcActionLayer" aria-hidden="true">
+                    <ellipse id="npcActionShadow" fill="#29201f" opacity=".50"/>
+                    <image id="npcActionArt" preserveAspectRatio="xMidYMax meet"/>
+                    <g id="npcLiftPlayer"><image id="npcLiftPlayerArt" preserveAspectRatio="xMidYMax meet"/></g>
+                  </g>
                   <g id="ringCoverTableau" aria-hidden="true">
                     <ellipse id="coverRefShadow" fill="#2a201e" opacity=".33"/>
                     <image id="coverRefArt" preserveAspectRatio="xMidYMax meet"/>
@@ -11839,7 +11844,7 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher'],
+  push:['party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher'],
   team:['turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
   safe:['safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash']
 };
@@ -12007,7 +12012,8 @@ function setSvgArt(image,path,{x,y,width,height}) {
 function renderResultPose(key) {
   const art=$('boutArt');
   if (!key) { delete art.dataset.resultPose; $('boutResultArt').removeAttribute('href'); return; }
-  const [x,y,width,height]=RING_RESULT_BOXES[key];
+  const [x,y0,width,height]=RING_RESULT_BOXES[key];
+  const y=art.dataset.npcLanding==='slam' && ['result-loss','merc-loss'].includes(key) ? 141-height : y0;
   const src = key==='robby-loss' ? 'assets/wrestlers/downed/robby' :
     key.startsWith('merc-') ? 'assets/merc/result-'+key.slice(5) : 'assets/bushido/match/'+key;
   setSvgArt($('boutResultArt'),src+'.webp',{x,y,width,height});
@@ -12130,6 +12136,7 @@ function updateBoutCamera() {
   }
   layoutMoveAccent(art);
   syncOpponentDown();
+  layoutNpcMove(art);
   layoutRingCover();
   $('boutCamera').setAttribute('aria-pressed', String(keepWideView));
 }
@@ -12276,11 +12283,15 @@ const MOVE_BEATS = {
   bigboot:{delay:.22,x:-14,y:73,jolt:[7,7],scale:1.13,sound:'strike',words:['BIG BOOT!'],line:'Merc cuts them off with the big boot'},
   slam:{delay:.40,x:-15,y:120,jolt:[5,11],scale:1.14,sound:'slam',words:['KA-THUD!'],line:'Slam hits the canvas'},
   clothesline:{delay:.13,x:-17,y:69,jolt:[6,2],scale:.94,sound:'clothesline',words:['WHAP!'],line:'Quick clothesline'},
-  'blocked-lift':{delay:.24,x:-103,y:119,jolt:[3,3],scale:.94,sound:'blockedLift',words:['NO LIFT!'],line:'The lift breaks down'}
+  'blocked-lift':{delay:.24,x:-103,y:119,jolt:[3,3],scale:.94,sound:'blockedLift',words:['NO LIFT!'],line:'The lift breaks down'},
+  'npc-strike':{delay:.20,x:0,y:0,jolt:[-6,3],scale:.88,sound:'strike',words:['WHAP!'],line:'His strike lands'},
+  'npc-slam':{delay:.40,x:0,y:0,jolt:[-5,11],scale:1.02,sound:'slam',words:['THUD!'],line:'His slam hits the canvas'}
 };
 function matchMoveBeat(last, b) {
   if (!last) return '';
   const {move,motion}=last;
+  if (motion==='bump' && NPC_RING_STYLES[b?.opponentStyle] && ['strike','slam'].includes(last.npcAction))
+    return 'npc-'+last.npcAction;
   if (motion==='strike') {
     if (move==='rush') return 'dropkick';
     if (move==='body-rebound' && !b?.mask) return 'sidekick';
@@ -12456,8 +12467,43 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
   syncOpponentDown();
 }
 
+const NPC_POSE_CACHE = Object.create(null);
+function preloadNpcPoses(key) {
+  if (!NPC_RING_STYLES[key]) return null;
+  if (NPC_POSE_CACHE[key]) return NPC_POSE_CACHE[key];
+  const set=NPC_POSE_CACHE[key]=Object.create(null);
+  for (const pose of ['cover','slam','strike']) {
+    const url=artworkURL('assets/wrestlers/action/'+key+'-'+pose+'.webp'), image=new Image();
+    const entry=set[pose]={url,aspect:0};
+    image.onload=()=>{entry.aspect=image.naturalWidth/image.naturalHeight;layoutRingCover();};
+    image.src=url;
+  }
+  return set;
+}
+function layoutNpcMove(art) {
+  const key=art.dataset.npcKit, pose=art.dataset.npcPose;
+  const sprite=NPC_POSE_CACHE[key]?.[pose];
+  if (!sprite?.aspect) return;
+  const slam=pose==='slam', floor=141, view=art.viewBox.baseVal;
+  const near=art.dataset.position==='corner'||art.dataset.position==='ropes';
+  const start = near ? 196 : 205;
+  const width=Math.min(slam?127:121,(view.x+view.width-11)-start,110*sprite.aspect);
+  const height=width/sprite.aspect;
+  const actor=$('npcActionArt'), shadow=$('npcActionShadow');
+  if(actor.getAttribute('href')!==sprite.url) actor.setAttribute('href',sprite.url);
+  for (const [attr,val] of Object.entries({x:start,y:floor-height,width,height})) actor.setAttribute(attr,val);
+  for (const [attr,val] of Object.entries({cx:start+width*.64,cy:floor-1,rx:width*.28,ry:3.8})) shadow.setAttribute(attr,val);
+  $('boutActionFX').setAttribute('transform','translate('+(slam?194:start-7)+' '+(slam?141:72)+')'+(slam?'':' scale(-1 1)'));
+  if (slam) {
+    const down=art.dataset.mask==='true'?PIN_POSES['merc-down']:PIN_POSES['bushido-down'];
+    // The player's own cut-out becomes a brief blur during the lift, so
+    // nobody else's outfit or a featureless silhouette replaces them.
+    const lift=$('npcLiftPlayerArt');
+    setSvgArt(lift,down,{x:132,y:105,width:133,height:36});
+  }
+}
 function layoutMoveAccent(art) {
-  if(!art.dataset.actionFx)return;
+  if(!art.dataset.actionFx || art.dataset.actionFx.startsWith('npc-'))return;
   const move=art.dataset.actionFx;
   const beat=MOVE_BEATS[move];
   const painted=art.dataset.oppArt==='true';
@@ -12504,7 +12550,9 @@ const RING_SFX = {
 function ringSfx(frame, impact, playerHit, opponentHit) {
   const stage = frame.querySelector('.bout-stage') || frame;
   stage.querySelectorAll('.ring-sfx').forEach(el => el.remove());
-  const words = MOVE_BEATS[impact]?.words || RING_SFX[impact];
+  const style=$('boutArt').dataset.npcKit;
+  const words = impact==='npc-strike' && NPC_RING_STYLES[style] ? [NPC_RING_STYLES[style].word] :
+    MOVE_BEATS[impact]?.words || RING_SFX[impact];
   if (!words || FAST || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const el = document.createElement('div'), word = document.createElement('b');
   el.className = 'ring-sfx';
@@ -12724,11 +12772,16 @@ function preloadRingCoverArt() {
   }
 }
 function coverPlayer(it) { return it.b.tag?.legal==='johnny'?'robby':it.b.mask?'merc':'bushido'; }
-function coverOpponent(it) { return !it.b.tag && opponentFace(it.b,it.opp)==='johnny'?'robby':'visitor'; }
+function coverOpponent(it) {
+  if(!it.b.tag && opponentFace(it.b,it.opp)==='johnny') return 'robby';
+  const key=npcStyleForStance(pinnedOpponentStance(it));
+  const art=preloadNpcPoses(key)?.cover;
+  return art?.aspect ? key : 'visitor';
+}
 function pinnedOpponentStance(it) {
-  const b=it.b;
+  const b=it.b, who=opponentFace(b,it.opp);
   return b.drill ? castArt('trainee','n') : b.tag ? tagTeamArt(it).oppLegal :
-    coverOpponent(it)==='robby' ? ROBBY_RING.ready : opponentArtwork(it.opp,opponentFace(b,it.opp),'n');
+    who==='johnny' ? ROBBY_RING.ready : opponentArtwork(it.opp,who,'n');
 }
 function activeRingCover(state) {
   return !!state && s.q?.[s.qi]===state.it && $('vn').classList.contains('in-bout') && $('play').classList.contains('active');
@@ -12753,7 +12806,7 @@ function layoutRingCover() {
   const escaped = phase==='escape' && (under ? ringCoverCache[player+'-escape'] :
     coverOpponent(it)==='robby' ? ringCoverCache['robby-escape'] : null);
   const victim=escaped?.aspect ? escaped : fallen;
-  const press=ringCoverCache[winner+'-cover'];
+  const press=ringCoverCache[winner+'-cover'] || NPC_POSE_CACHE[winner]?.cover;
   const ref=ringCoverCache[state.refStrike?'ref-slap':'ref-ready'];
   if (!(victim?.aspect && press?.aspect && ref?.aspect)) return;
   const mat=it.b.drill?185:142;
@@ -13035,7 +13088,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   setRingOpponent(b.drill ? null : team ? team.oppLegal : reactionArt ||
     (isRobby ? robbyArenaArt(mood) : opponentArtwork(opponent, who, mood)));
   ringDownEntry=preloadOpponentDown(baseOpponentStance);
-  if (team) preloadOpponentDown(team.oppApron);
+  b.opponentStyle = turn ? '' : npcStyleForStance(baseOpponentStance);
+  const npcPoses=preloadNpcPoses(b.opponentStyle);
+  if (team) {
+    preloadOpponentDown(team.oppApron);
+    preloadNpcPoses(npcStyleForStance(team.oppApron));
+  }
   const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
   ringFrame.dataset.showMood = b.drill ? 'practice' : b.heat >= 5 ? 'roaring' : b.heat >= 3 ? 'warm' : 'quiet';
   const phases = boutPhaseOrder(b);
@@ -13240,9 +13298,16 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   delete art.dataset.actionGear;
   delete art.dataset.slamInsert;
   delete art.dataset.slamTrail;
+  delete art.dataset.npcPose;
+  delete art.dataset.npcKit;
   if (!b.drill && (b.mask || b.bushidoGear !== false)) preloadMatchPoses();
   const impact=animate && last ? ringImpact(b,last,turn) : '';
   const moveBeat=MOVE_BEATS[impact];
+  const incoming=impact.startsWith('npc-') ? impact.slice(4) : '';
+  if(incoming && npcPoses?.[incoming]?.aspect){
+    art.dataset.npcPose=incoming;
+    art.dataset.npcKit=b.opponentStyle;
+  }
   if(moveBeat) {
     art.dataset.actionFx=impact;
     const merc = !!b.mask;
@@ -13270,16 +13335,31 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   // get back up, instead of staying upright under a CRASH burst.
   const bumpHeld = !animate && renderBout.bumpItem === it && performance.now() < renderBout.bumpUntil;
   if (bumpHeld) { if (art.dataset.bumpDown) renderResultPose(b.mask ? 'merc-loss' : 'result-loss'); }
-  else { clearTimeout(renderBout.bumpDown); clearTimeout(renderBout.bumpUp); renderBout.bumpItem = null; }
+  else {
+    clearTimeout(renderBout.bumpDown); clearTimeout(renderBout.bumpUp);
+    renderBout.bumpItem = null; delete art.dataset.npcLanding;
+  }
   const takesBump = animate && !result && !livePose && !pose && playerCanBeDown && last?.motion === 'bump' && !b.drill
     && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (takesBump) {
     const fall = b.mask ? 'merc-loss' : 'result-loss';
     renderBout.bumpItem = it; renderBout.bumpUntil = performance.now() + 1500;
     const still = () => s.q?.[s.qi] === it && $('vn').classList.contains('in-bout');
-    renderBout.bumpDown = setTimeout(() => { if (still()) { renderResultPose(fall); art.dataset.bumpDown = 'true'; updateBoutCamera(); } }, 260);
-    renderBout.bumpUp = setTimeout(() => { if (still()) { renderResultPose(''); delete art.dataset.bumpDown; updateBoutCamera(); } }, 1500);
-  } else if (!bumpHeld) delete art.dataset.bumpDown;
+    const contact=incoming ? Math.round(moveBeat.delay*1000)+(incoming==='slam'?5:55) : 260;
+    renderBout.bumpDown = setTimeout(() => { if (still()) {
+      if(incoming) art.dataset.npcLanding=incoming;
+      renderResultPose(fall); art.dataset.bumpDown = 'true'; updateBoutCamera();
+    } }, contact);
+    renderBout.bumpUp = setTimeout(() => { if (still()) {
+      renderResultPose(''); delete art.dataset.bumpDown; delete art.dataset.npcLanding; updateBoutCamera();
+    } }, 1500);
+  } else if (!bumpHeld) {
+    delete art.dataset.bumpDown;
+    if (animate && incoming && playerCanBeDown && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (incoming==='slam') art.dataset.npcLanding='slam';
+      renderResultPose(b.mask?'merc-loss':'result-loss');
+    }
+  }
   renderRingReferee(b,it.venue);
   renderOpponentDown(it,turn ? null : baseOpponentStance,pinVictory,impact,animate);
   updateBoutCamera();
@@ -13405,7 +13485,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const disruption = {
     dog:'Dog in the ring', spectator:'Spectator down', gate:'Spectator on the apron'
   }[art.dataset.interruption];
-  ringCue.textContent = result ? '' : last ? (MOVE_BEATS[matchMoveBeat(last,b)]?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
+  ringCue.textContent = result ? '' : last ? (incoming==='strike' && NPC_RING_STYLES[b.opponentStyle] ?
+    'His '+NPC_RING_STYLES[b.opponentStyle].strike+' lands' : MOVE_BEATS[matchMoveBeat(last,b)]?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
   if (last && !result && b.controlLostAt===b.phase) ringCue.textContent=headline;
   ringCue.hidden = !ringCue.textContent;
   ringCue.toggleAttribute('data-result', !!last);
