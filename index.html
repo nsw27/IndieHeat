@@ -8824,23 +8824,29 @@ function runLiftChallenge(box, plan, onDone) {
   wrap.dataset.load=plan.deadweight?'heavy':'assisted';
   wrap.setAttribute('aria-label','Slam lift challenge');
   wrap.innerHTML='<header><b>Get him up</b><span class="lift-load"></span></header>'
-    +'<div class="lift-art" aria-hidden="true"><img alt="" draggable="false"><b>LIFT!</b></div>'
-    +'<p class="ring-skill-readout"></p><div class="lift-meter" aria-hidden="true"><i></i></div>';
-  wrap.querySelector('.lift-load').textContent=plan.deadweight ? 'Deadweight' : 'He jumps with you';
+    +'<button type="button" class="lift-art lift-press" aria-label="Tap to lift" aria-describedby="liftInstructions">'
+    +'<span aria-hidden="true" class="lift-ticks"></span><img alt="" draggable="false">'
+    +'<span aria-hidden="true" class="lift-prompt"><i>↑</i><b>TAP!</b></span></button>'
+    +'<div class="lift-info"><p class="ring-skill-readout" id="liftInstructions"></p><span class="lift-time" aria-hidden="true"></span></div>'
+    +'<div class="lift-meter" aria-hidden="true"><i></i></div>';
+  wrap.querySelector('.lift-load').textContent=plan.deadweight ? 'Deadweight' : 'Assisted';
   wrap.querySelector('img').src=artworkURL('assets/action-poses/action-slam.webp');
   wrap.style.setProperty('--lift-rise',0);
-  const backdrop=$('arenaBackdrop').getAttribute('href');
-  if(backdrop)wrap.style.setProperty('--skill-backdrop','url("'+backdrop+'")');
+  const key=$('boutArt').dataset.illustrated || $('boutArt').dataset.house;
+  const backdrop=$('arenaBackdrop').getAttribute('href') || artworkURL(arenaImage(Object.hasOwn(ARENA_ART,key)?key:'shed'));
+  wrap.style.setProperty('--skill-backdrop','url("'+backdrop+'")');
   const readout=wrap.querySelector('.ring-skill-readout'), meter=wrap.querySelector('.lift-meter i');
+  const time=wrap.querySelector('.lift-time'), stamp=wrap.querySelector('.lift-prompt b');
+  const ticks=Array.from({length:plan.taps},()=>document.createElement('i'));
+  wrap.querySelector('.lift-ticks').append(...ticks);
   const controls=document.createElement('footer');
-  const tap=document.createElement('button');tap.type='button';tap.className='choice-btn lift-press';tap.textContent='Lift (tap)';
-  tap.setAttribute('aria-describedby','liftInstructions');
-  readout.id='liftInstructions';
-  controls.append(tap);
+  const tap=wrap.querySelector('.lift-press');
   let taps=0, started=null, tickJob=null, done=false;
   function report(ms) {
-    if(started===null)readout.textContent=plan.taps+' taps in '+(plan.ms/1000).toFixed(1)+'s · Starts on your first tap';
-    else readout.textContent=taps+' / '+plan.taps+' · '+(ms/1000).toFixed(1)+'s left';
+    const counter=taps+' / '+plan.taps;
+    if(readout.textContent!==counter)readout.textContent=counter;
+    time.textContent=(ms/1000).toFixed(1)+'s';
+    ticks.forEach((dot,i)=>dot.toggleAttribute('data-lit',i<taps));
     wrap.style.setProperty('--lift-rise',String(taps/plan.taps));
     meter.style.width=(ms/plan.ms*100)+'%';
     wrap.classList.toggle('lift-urgent',started!==null&&ms<700);
@@ -8852,7 +8858,8 @@ function runLiftChallenge(box, plan, onDone) {
     tap.disabled=skip.disabled=true;
     wrap.dataset.result=quality;
     readout.setAttribute('role','status');
-    readout.textContent=quality==='hit'?'Over! Save 1 Stamina.':'Let him back down. Spend 1 Stamina; no fall.';
+    readout.textContent=quality==='hit'?'+1 Stamina saved':'Set him down';
+    stamp.textContent=quality==='hit'?'UP!':'DOWN';
     playCues(quality==='hit'?['clap']:['blockedMove']);
     delayChallenge(wrap,()=>onDone(quality),FAST?60:480);
   }
@@ -8873,6 +8880,7 @@ function runLiftChallenge(box, plan, onDone) {
     if(!left){finish('late');return;}
     taps++;
     report(left);
+    if(taps===1 || taps===Math.ceil(plan.taps/2))playCues(['lock']);
     if(taps>=plan.taps)finish('hit');
     else if(taps===1)tick();
   };
@@ -8893,58 +8901,79 @@ function chainCallIcon(key) {
 function runChainChallenge(box, sequence, onDone) {
   box.replaceChildren();
   const wrap=document.createElement('section');wrap.className='chain-game ring-skill-game';
-  wrap.setAttribute('aria-label','Chain wrestling call');
-  wrap.innerHTML='<header><b>Call the chain</b><span>No timer</span></header>'
-    +'<p class="ring-skill-readout" role="status"></p><div class="chain-slots"></div>';
-  const readout=wrap.querySelector('.ring-skill-readout'), slots=wrap.querySelector('.chain-slots');
+  wrap.dataset.phase='ready';
+  wrap.setAttribute('aria-label','Visual chain wrestling');
+  wrap.innerHTML='<header><b>Chain wrestling</b><span class="chain-status">Watch → Copy</span></header>'
+    +'<div class="chain-run" aria-hidden="true"></div><span class="sr-only chain-announce" role="status"></span>';
+  const status=wrap.querySelector('.chain-status'), announcement=wrap.querySelector('.chain-announce');
+  const pips=sequence.map(()=>document.createElement('i'));
+  wrap.querySelector('.chain-run').append(...pips);
   const controls=document.createElement('footer'), keys=document.createElement('div');
   keys.className='chain-keys';
-  const ready=document.createElement('button');ready.type='button';ready.className='choice-btn chain-ready';ready.textContent='Ready to repeat';
+  const ready=document.createElement('button');ready.type='button';ready.className='choice-btn chain-ready';
+  ready.setAttribute('aria-label','Play the pattern');ready.textContent='▶ Play';
   controls.append(ready);
-  let started=false, done=false, n=0;
-  const skip=addUntimedButton(controls,()=>finish('untimed'));skip.textContent='Use the standard chain';
+  const sounds={turn:'clap',break:'ropes',wrist:'mat',hold:'lock'};
+  let phase='ready', done=false, n=0, job=null;
+  const buttons={};
+  const skip=addUntimedButton(controls,()=>finish('untimed'));skip.textContent='Skip';
+  skip.setAttribute('aria-label','Use the standard chain');
+  function setPhase(state,label) {
+    phase=state;wrap.dataset.phase=state;status.textContent=label;
+  }
+  function later(fn, ms){ job=delayChallenge(wrap,fn,ms); }
   function finish(quality) {
     if(done || !wrap.isConnected)return;
-    done=true;
+    done=true;cancelChallengeJob(job);
     if(quality==='untimed'){onDone(quality);return;}
     wrap.dataset.result=quality;
-    readout.textContent=quality==='hit'?'Clean chain. Save 1 Stamina.':'Lost the call. Use the standard chain.';
+    setPhase('done',quality==='hit'?'✓ +1 Stamina':'× Standard chain');
+    announcement.textContent=status.textContent;
     for(const el of wrap.querySelectorAll('button'))el.disabled=true;
-    cards(true);
     playCues(quality==='hit'?['clap']:['blockedMove']);
-    delayChallenge(wrap,()=>onDone(quality),FAST?60:480);
-  }
-  function cards(reveal=false) {
-    slots.replaceChildren(...sequence.map((key,i)=>{
-      const slot=document.createElement('span');slot.className='chain-slot';
-      const open=reveal||i<n;
-      slot.innerHTML='<b>'+(i+1)+'</b>'+(open?chainCallIcon(key)+CHAIN_CALL_CARDS[key][0]:'<span>?</span>');
-      slot.dataset.filled=String(i<n);return slot;
-    }));
+    later(()=>onDone(quality),FAST?60:480);
   }
   for(const [i,key] of ['turn','break','wrist','hold'].entries()){
     const button=document.createElement('button'); button.type='button';button.className='choice-btn';
     button.dataset.chainKey=key;
-    button.innerHTML=chainCallIcon(key)+'<span>'+CHAIN_CALL_CARDS[key][0]+'</span>';
+    button.setAttribute('aria-label',(i+1)+' '+CHAIN_CALL_CARDS[key][0]);
+    button.innerHTML=chainCallIcon(key)+'<kbd aria-hidden="true">'+(i+1)+'</kbd>';
+    button.disabled=true;
     button.onclick=()=>{
-      if(!started||done||document.hidden||$('careerNotebook').open)return;
-      if(sequence[n]!==key){finish('miss');return;}
-      n++;cards();
+      if(phase!=='copy'||done||document.hidden||$('careerNotebook').open)return;
+      if(sequence[n]!==key){button.dataset.signal='miss';finish('miss');return;}
+      pips[n++].dataset.done='true';
+      button.dataset.signal='tap';playCues([sounds[key]]);
+      later(()=>{delete button.dataset.signal;},175);
       if(n===sequence.length)finish('hit');
-      else readout.textContent='Good. Call '+(n+1)+' of '+sequence.length+'.';
     };
-    keys.append(button);
+    buttons[key]=button;keys.append(button);
+  }
+  function demo(i) {
+    if(i===sequence.length){
+      setPhase('copy','Your turn');
+      announcement.textContent='Your turn.';
+      Object.values(buttons).forEach((btn,k)=>{btn.disabled=false;btn.setAttribute('aria-keyshortcuts',String(k+1));});
+      buttons.turn.focus({preventScroll:true});
+      return;
+    }
+    const key=sequence[i], button=buttons[key];
+    button.dataset.signal='cue';pips[i].dataset.live='true';
+    announcement.textContent=(i+1)+'. '+CHAIN_CALL_CARDS[key][0];
+    playCues([sounds[key]]);
+    later(()=>{
+      delete button.dataset.signal;delete pips[i].dataset.live;
+      later(()=>demo(i+1),FAST?70:160);
+    },FAST?210:455);
   }
   ready.onclick=()=>{
-    if(started||done)return;
-    started=true;ready.remove();keys.hidden=false;
-    [...keys.children].forEach((btn,i)=>btn.setAttribute('aria-keyshortcuts',String(i+1)));
-    readout.textContent='Pick the calls in order. There’s no rush.';
-    cards();keys.firstElementChild.focus({preventScroll:true});
+    if(phase!=='ready'||done)return;
+    setPhase('watch','Watch');
+    ready.hidden=true;
+    skip.focus({preventScroll:true});
+    later(()=>demo(0),FAST?100:220);
   };
-  keys.hidden=true;
-  wrap.append(keys,controls);box.append(wrap);cards(true);
-  readout.textContent='Look at the call, then repeat it in order.';
+  wrap.append(keys,controls);box.append(wrap);
   ready.focus({preventScroll:true});
 }
 
@@ -11880,8 +11909,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         extra.textContent = timing === 'rope' ?
           (key === 'heel-crawl-rope' ? 'Clean crawl: +1 extra Stamina · Risk a hit' : 'Optional rope challenge · Keep Crowd or risk a hit') :
           timing === 'hot-tag' ? 'Read the corner · Choose how to make a legal tag' :
-          timing === 'lift' ? 'Optional lift · Save 1 Stamina if clean' :
-          timing === 'chain' ? 'Optional memory call · Save 1 Stamina if clean' :
+          timing === 'lift' ? 'Tap to lift' :
+          timing === 'chain' ? 'Watch · Copy' :
           timing === 'nearfall' ? (key === 'take-two' ? 'Optional mat-level count · Clean timing saves 1 Stamina' : 'Optional mat-level count · Up to +1 Crowd') : 'Optional timing · Up to +1 Crowd';
         note.append(extra);
       }
