@@ -11493,6 +11493,20 @@ function featureResultLine(status) {
   return status.ready ? 'Featured bonus earned. The agreed ending, Crowd and Trust targets were all met.'
     : 'Featured bonus missed: '+status.gaps.join(' · ')+'.';
 }
+function lockedMatchAdvice(key,missing,cards) {
+  const allowed=new Set(cards.filter(([, ,needs])=>!needs.length).map(([move])=>move));
+  if (key==='reel-take-back' && allowed.has('reel-let-go')) return 'Let him keep the clip and work the agreed finish.';
+  if (missing.some(x=>/^Stamina /.test(x))) {
+    if (allowed.has('wait-crowd')) return 'Stay down and catch your breath, or use a simpler move.';
+    if (allowed.has('audible')) return 'Ask for a reset in centre ring, or use a simpler move.';
+  }
+  if (allowed.has('safe-singles') || allowed.has('pair-simple')) return 'A simple cover keeps the agreed ending without the extra move.';
+  if (allowed.has('steady-comeback')) return 'You can still work the simple turnaround without a lift.';
+  if (missing.some(x=>x==='recover from injury' || /^Body /.test(x)))
+    return 'Use a legal move here. Check the Injury Map and recovery choices before the next booking.';
+  if (missing.some(x=>/^Skill /.test(x))) return 'Use a legal move here. Train or watch match tape to build Skill between shows.';
+  return 'Choose an available move to keep the match going.';
+}
 function readMatchJob(b,{finishOnly=false}={}) {
   if (b.drill) return ''; // The practice coach explains the job on this screen.
   if (b.format==='rumble') return 'Job: stay in long enough to be noticed. No pin; over the top rope means you’re out.';
@@ -12889,7 +12903,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const benefit = document.createElement('small');
       benefit.className = 'lock-benefit';
       benefit.id = 'boutBenefit' + index;
-      benefit.textContent = LOCKED_MOVE_PREVIEWS[key];
+      benefit.textContent = LOCKED_MOVE_PREVIEWS[key] || matchChoiceHint(b,key) || 'This move is unavailable in the current exchange.';
       button.setAttribute('aria-describedby',reason.id+' '+benefit.id);
       title.append(reason,benefit);
       button.append(hint,title);
@@ -12899,9 +12913,15 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         button.removeAttribute('data-denied');
         void button.offsetWidth;
         button.dataset.denied = 'true';
+        const advice=lockedMatchAdvice(key,missing,moveCards);
+        job.querySelector('.lock-next-step')?.remove();
+        const next=document.createElement('span');
+        next.className='feature-match-progress lock-next-step';
+        next.textContent=advice;
+        job.append(next);job.hidden=false;
         rejection.textContent = '';
         requestAnimationFrame(() => {
-          if (rejection.isConnected) rejection.textContent = label+' unavailable. '+missing.join('. ')+'.';
+          if (rejection.isConnected) rejection.textContent = label+' unavailable. '+missing.join('. ')+'. '+advice;
         });
       };
       choices.append(button);
