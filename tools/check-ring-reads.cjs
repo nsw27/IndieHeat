@@ -6,7 +6,7 @@ const {pathToFileURL}=require('node:url');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
  try{
-  const sizes=[[1024,576,false],[390,844,false],[360,640,false],[1024,576,true],[390,844,true],[360,640,true]];
+  const sizes=[[1366,768,false],[1024,576,false],[390,844,false],[360,640,false],[1024,576,true],[390,844,true],[360,640,true]];
   for(const [width,height,reduced] of sizes.filter(([w])=>!process.env.TEST_WIDTH || w===Number(process.env.TEST_WIDTH))){
    const p=await browser.newPage({viewport:{width,height},reducedMotion:reduced?'reduce':'no-preference'});
    p.setDefaultTimeout(8000);
