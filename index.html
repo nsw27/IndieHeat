@@ -5904,12 +5904,21 @@ function renderChoice(st){
   typeText(dl, typeof st.prompt === 'function' ? st.prompt(s) : st.prompt || st.label, null, false, true);
 }
 
+// A mini-beat opened from a story step has no queue of its own yet: start
+// one and move the story past the step, as a choice with lines does.
+// Inside a queue, the result replaces the current item.
+function playStoryBeatResult(...items) {
+  if (s.q) { s.q.splice(s.qi, 1, ...items); renderQ(); return; }
+  s.step++;
+  s.q = items; s.qi = 0;
+  show();
+}
 function renderCrewBeat(st, o) {
   const box = $('choices');
   box.replaceChildren();
   runTimingBeat(box, 'Lift when he lifts. Hit it as the board comes up.', (hit) => {
     s.f.crewLift = hit ? 'clean' : 'late';
-    s.q.splice(s.qi, 1,
+    playStoryBeatResult(
       L('you', 'Which end do you want me on?', 'n'),
       L('vet', hit ? 'That’s the one. Keep that timing.' : 'A bit late. The lip caught it. Next one, lift when I lift.', hit ? 'n' : 'd'),
       L('narr', hit
@@ -5918,7 +5927,7 @@ function renderCrewBeat(st, o) {
       R({speaker:'Your Call', head:hit ? 'You have a seat' : 'The ring still goes up',
         txt:(hit ? 'A clean lift. ' : 'A late lift. ') + o.res, e:o.e})
     );
-    renderQ();
+    busy = false;
   }, {button:'Lift', bought:{hit:'You have a seat', miss:'The ring still goes up'}});
 }
 function renderFlyerBeat(st, o) {
@@ -5944,14 +5953,14 @@ function renderFlyerBeat(st, o) {
       if (busy) return;
       busy = true;
       s.f.flyerRead = person.read;
-      s.q.splice(s.qi, 1,
+      playStoryBeatResult(
         L('you', 'Local wrestling this Saturday. You ever been?', 'd', {ctx:FLYER_HANDOUT}),
         L('narr', person.line, 'n', {ctx:FLYER_HANDOUT}),
         L('tnt', person.read === 'clean' ? 'That one. Do it like you were talking to her the whole time.' : 'Keep trying. One person is enough.', person.read === 'clean' ? 'h' : 'n'),
         R({speaker:'Your Call', head:person.read === 'clean' ? 'The line is ready' : 'The line is still yours',
           txt:o.res(s), e:{}, ctx:FLYER_HANDOUT})
       );
-      renderQ();
+      busy = false;
     };
     box.append(button);
   }
