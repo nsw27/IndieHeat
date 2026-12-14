@@ -20,6 +20,22 @@ const {chromium}=require('playwright');
     s.q=[{t:'gap',w}];s.qi=0;buildTimeline();updateBars();show();finishTyping();
    });
    await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+   const condition=p.getByRole('region',{name:'Current injuries',exact:true});
+   assert.match(await condition.innerText(),/Back 6\/12.*Lingering[\s\S]*Elbow 2\/12.*Sore/s);
+   assert.match(await condition.innerText(),/No big lifts/);
+   assert.ok(await condition.evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight+1));
+   const map=condition.getByRole('button',{name:'Injury map',exact:true});
+   await map.click();
+   assert.ok(await p.locator('#injuriesBody').isVisible());
+   assert.match(await p.locator('#injuriesBody').innerText(),/Back · 6\/12 · Lingering/);
+   await p.locator('#notebookClose').click();
+   assert.equal(await p.evaluate(()=>document.activeElement.className),'week-condition-map');
+   if(width>450){
+    const rest=p.locator('#acts [data-k=rest]'),physio=p.locator('#acts [data-k=physio]');
+    assert.match(await rest.innerText(),/Elbow settles[\s\S]*Back −2 strain/);
+    assert.match(await physio.innerText(),/Back −4 strain/);
+    assert.equal(await physio.getByText('Back −4 strain',{exact:true}).getAttribute('title'),'Back strain 6 → 2');
+   }
    assert.equal(await p.locator('.week-request-note').count(),1);
    assert.equal(await p.locator('.week-request-note').evaluate(e=>e.open),false);
    await p.locator('.week-request-note summary').click();

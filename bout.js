@@ -694,7 +694,15 @@ function canSimplifySingles(b) {
   return b.sixBeat && b.phase===3 && !b.tag && !b.drill && !b.mask && !b.politics
     && !['timed','rumble'].includes(b.format) && !b.storySpot && !nearRopes(b)
     && !b.heelLed && !b.faceCoach && b.trust>0
-    && (b.wind===0 && !bookedFinishReady(b) || b.careerAccess?.restricted || b.careerAccess?.condition < 30);
+    && (b.wind<=1 || b.careerAccess?.restricted || b.careerAccess?.condition < 30);
+}
+function bookedCoverLoad(b) {
+  if (!canSimplifySingles(b) || !bookedFinishReady(b)) return {wear:0,site:null};
+  const wear=Math.max(0,Math.min(12-b.wear,b.flare?2:1));
+  return {wear,site:wear>(b.prep?.rested?1:0) && b.flare ? b.flare : null};
+}
+function canGiveCalHisFullSpot(b) {
+  return b.wind >= 2 && (b.rehearsed || b.trust >= 3);
 }
 const RING_SKILL = { redirect:8, chain:18 };
 function skillMoves(b) {
@@ -797,7 +805,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
     // not on the page after the walkout or a high-risk add-on.
     const booked = options.findIndex(([key]) => key==='booked');
     const slot = booked<0 ? 0 : booked + Number(bookedFinishReady(b));
-    options.splice(slot,0,['safe-singles','Call a simple cover and keep the booked result']);
+    options.splice(slot,0,['safe-singles','Use a simple cover']);
   }
   if (!b.heelLed && !b.faceCoach && !heelMayCut(b) && b.prep?.drilled && b.format !== 'rumble' && b.phase === (b.format === 'sprint' ? 0 : 2)) {
     options.push(['trained', b.tag ? 'Use the tag drill to clear the corner' :
@@ -843,8 +851,10 @@ function matchChoiceHint(b, key) {
     case 'eat-stiff': return 'Keep the exchange going · Costs Stamina and adds wear';
     case 'fire-stiff': return 'Get a reaction · Risk the relationship and take more wear';
     case 'tell-ref': return 'Stop the stiff shots · Costs Crowd and Trust';
-    case 'retry-spot': return 'Try to save the spot · Needs breath and timing';
-    case 'shorten-spot': return 'Give him a simpler opening · Costs 1 Stamina';
+    case 'retry-spot': return canGiveCalHisFullSpot(b)
+      ? 'Keep his full spot · +1 Rep if you finish as booked · Take a bump'
+      : 'Not enough breath or timing · Awkward bump';
+    case 'shorten-spot': return 'Save his moment without taking a bump';
     case 'take-spot': return 'Get the Crowd back · Costs Trust';
     case 'turn-centre': return 'Gain Stamina and Trust · Clear the ropes';
     case 'turn-counter': return 'Chase a Crowd reaction · Needs 2 Stamina and Trust';
@@ -1455,7 +1465,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     b.spotResponse = move;
     if (move === 'retry-spot') {
       b.wind -= 2;
-      if (windBefore >= 2 && (b.rehearsed || b.trust >= 3)) {
+      if (canGiveCalHisFullSpot({...b,wind:windBefore})) {
+        b.fullSpotSaved=true;
         b.heat += 2;
         b.trust++;
         motion = 'bump';
@@ -1625,7 +1636,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       'You both scramble for a cover. The bell cuts it off before either of you can get three. The front row wants another minute.';
     result = { won, draw:!won, rep, changedFinish:triedPin };
   } else {
-    let fumbled = false, won = b.finish === 'win', rep = 3;
+    let fumbled = false, won = b.finish === 'win', rep = 3, finishFlare=null;
     if (move === 'steal') {
       won = surprisePinLands(b);
       rep = surprisePinRep(won);
@@ -1640,6 +1651,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text = 'You’re half a beat out of sync. He waves off the planned spot, puts you on your back and gets the count. It looks a lot less graceful from the front row.';
     } else {
       const earned = b.heat >= 4 && b.trust >= 3;
+      if (move==='booked') {
+        const load=bookedCoverLoad(b);
+        b.wear+=load.wear;
+        finishFlare=load.site;
+      }
       text = won
         ? (earned ? 'You take the last exchange at the pace you agreed. The room is still loud from the work you did. He leaves you room to hook the leg. One. Two. Three.'
           : 'You take the last exchange at the pace you agreed. He leaves you room to hook the leg. One. Two. Three.')
@@ -1650,7 +1666,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
             : 'You give him a clear opening for his finishing move. He pulls up one leg and holds your shoulders down. You let the ref count to three.');
     }
     motion = won ? 'pin-win' : 'pin-loss';
-    result = { won, rep, fumbled };
+    if (finishFlare) text+=' You get the count, but the last exchange makes the old injury flare.';
+    result = { won, rep, fumbled, ...(finishFlare?{finishFlare}:{}) };
     if (b.format === 'sprint' && b.production === 'curfew' && move !== 'steal') b.delivered = true;
   }
   if (b.phase===2 && !holdPhase && ['all','trade'].includes(b.reelPlan) && !b.reelDelivered) {
@@ -1688,6 +1705,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.heat++;
       text += kind === 'clap' ? ' You come up on the clap. The next row joins in.' :
         ' The timing is clean. The room gives you a little more.';
+    }
+    if (kind==='timing' && move==='booked' && result && !clean && ['early','late','miss'].includes(quality)) {
+      b.heat--;
+      text += ' The count is still good, but the front row misses the beat and quiets down.';
     }
     if (clean && (kind === 'lift' && liftPlan && motion === 'slam' ||
         kind === 'chain' && chainChallengePlan(b,move))) {

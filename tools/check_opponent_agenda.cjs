@@ -110,6 +110,14 @@ const {chromium}=require('playwright');
         await clickMove('booked');
         const skip=page.getByRole('button',{name:'Continue without timing',exact:true});
         if(await skip.isVisible())await skip.click();
+        const pin=page.locator('.timing-beat[data-tag=pin]');
+        if(await pin.isVisible()){
+          await pin.getByRole('button',{name:'Start the count',exact:true}).click();
+          await pin.locator('.timing-marker').evaluate(marker=>{
+            const a=marker.getAnimations()[0];a.pause();a.currentTime=a.effect.getTiming().duration/4;
+          });
+          await pin.getByRole('button',{name:'PIN NOW',exact:true}).click();
+        }
         await page.waitForFunction(()=>s.q[s.qi].b.last?.result);
         assert.equal(await page.evaluate(()=>s.q[s.qi].b.last.result.changedFinish===true || s.q[s.qi].b.last.result.fumbled===true),false);
         await press('Through the curtain');
