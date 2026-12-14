@@ -736,6 +736,7 @@ const REGION_LABEL = {head:'Head',neck:'Neck',shoulder:'Shoulder',elbow:'Elbow',
 function regionalMoveLoad(b,move,{windBefore,wearBefore,motion,delivery}) {
   const site=REGIONAL_MOVES[move];
   if (!site || !b.sixBeat || b.drill || b.tag) return null;
+  if (move==='eat-stiff' && delivery?.kind==='tuck' && ['hit','perfect'].includes(delivery.quality)) return b.libertyDealt ? {site,load:1} : null;
   if (move==='eat-stiff' || move==='fire-stiff') return b.libertyDealt ? {site,load:3} : null;
   if (move==='cover-up' && b.format==='rumble') return {site,load:2};
   if (move==='give-ash-finisher' && (b.storySpot==='ash'||b.interruptions==='ash')) return {site,load:3};
@@ -1032,6 +1033,10 @@ function rumblePlan(b, approach) {
   b.trust = 0; b.heat = 2; b.hog = true;
   return 'You tell them the elimination that gets the pop is yours. Two of them go quiet. One says “we’ll see.” The ref wasn’t in the room.';
 }
+// The stiff shot can be read: the first one in a liberty or rumble exchange.
+function tuckReadReady(b) {
+  return !b.drill && !b.tag && b.phase === 1 && !b.libertyDealt && (b.liberty || b.format === 'rumble');
+}
 function workLiberty(b, move) {
   b.libertyDealt = true;
   if (move === 'eat-stiff') {
@@ -1212,6 +1217,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const npcOpening=npcStrikeSpot(b);
   const exchange = boutExchange(b)?.moves[move];
   const liftPlan = move==='slam' && delivery?.kind==='lift' ? liftChallengePlan(b) : null;
+  // Read the tell: only the first stiff shot of a liberty or rumble exchange.
+  const tuckShot = move==='eat-stiff' && delivery?.kind==='tuck' && tuckReadReady(b);
   if (b.storySpot === 'recoveryHeel' && move === 'return-cover') {
     motion = 'pin-loss';
     b.position = 'centre';
@@ -1841,6 +1848,15 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     if (clean && kind === 'nearfall' && move === 'take-two' && motion === 'near-opp') {
       b.wind++;
       text += ' You shift your weight instead of squeezing harder and save a little breath.';
+    }
+    if (kind === 'tuck' && tuckShot) {
+      if (clean) {
+        b.wear = Math.max(wearBefore, b.wear - 2);
+        text += ' You saw his shoulder drop and tucked your chin. It still lands, but on the top of your head, not your jaw.';
+      } else if (quality === 'flinch') {
+        b.heat--;
+        text += ' You flinched at his fake before the real one came. The front row saw you flinch.';
+      }
     }
     if (kind === 'rope' && ['ropes','heel-crawl-rope'].includes(move) && motion !== 'bump') {
       motion = 'rope-break';

@@ -91,3 +91,14 @@ The first time helping builds Rep. Lift when the veteran lifts. A clean lift is 
 - **Road to Ternhaven:** each trip draws its own ten-row road from the booking, so it can't be learned by heart. The rows close up toward the end, and late gaps often sit two lanes over. Fuel burns a little faster: with no cans, one crash leaves you short. There are still five cans, at $5 each, with the same $25 cap.
 - **Pack-down:** a 7-second clock starts on your first grab, and the pieces reshuffle after every load. The prompt no longer gives the order away. A wrong grab gets a hint about what is on top. If time runs out, the crew finishes the load and it doesn't count as clean. A clean load inside the clock still saves 1 Body. "Load it normally" is unchanged.
 - **Tape study:** six clips, two drawn for each study night and kept through a reload. The payout is unchanged: get both reads right for +1 extra Skill.
+
+### Read the tell (liberty stiff shot), added 15 Dec 2026
+
+When an opponent takes a liberty (or in a rumble's stiff-shot exchange) and you choose **Eat the shot and sell it**, an optional cut-in opens.
+
+- He sets his feet, may twitch a hip once or twice as a fake, then drops his shoulder.
+- Press **Tuck your chin** while SHOULDER! shows (380 ms, 700 ms in fast mode).
+- Clean tuck: 2 less Body wear and a lighter head load (1 instead of 3).
+- Pressing on the hip fake: −1 Crowd. Too early, too late or skipped: the plain outcome.
+- The booked finish never changes. The match card shows the deal before you commit.
+- Code: `runTuckRead` in index.html, `tuckReadReady` and the `tuck` delivery in bout.js. Test: `tools/check-tuck-read.cjs`.

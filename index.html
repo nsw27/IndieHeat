@@ -10012,6 +10012,104 @@ function runNearFall(box, onDone, {underCover,it} = {}) {
   btn.focus({preventScroll:true});
 }
 
+/* Read the tell. A liberty is a real shot, so the only skill is seeing it
+   coming: set feet, maybe a fake, then the shoulder drops. Tucking on the
+   real tell takes some of the sting out. It never changes the booked result. */
+function runTuckRead(box, it, onDone) {
+  const beat = document.createElement('section');
+  beat.className = 'nearfall-beat tuck-beat';
+  beat.dataset.live = 'false';
+  beat.dataset.tell = 'ready';
+  const opp = it?.opp || 'He';
+  const art = opponentArtwork(it?.opp);
+  const venue = $('arenaBackdrop')?.getAttribute('href') || artworkURL('assets/minigames/rope-break.webp');
+  beat.style.setProperty('--tuck-venue','url("'+venue+'")');
+  beat.innerHTML = '<p id="tuck-instruction"></p><div class="tuck-panel" aria-hidden="true">'
+    + '<span class="tuck-angle">READ THE TELL</span><img class="tuck-opp" alt="" draggable="false">'
+    + '<b class="tuck-word">SQUARE UP</b><strong class="tuck-pop"></strong></div>'
+    + '<div class="tuck-tells" aria-hidden="true"><span data-tell="feet">Feet set</span><span data-tell="fake">Hip twitch · fake</span><span data-tell="drop">Shoulder drops · TUCK</span></div>'
+    + '<div class="nearfall-status tuck-status" role="status"></div>';
+  beat.querySelector('p').textContent = opp.split(' ')[0]+' is going to throw it for real. Tuck your chin when his shoulder drops. Don’t bite on the hip.';
+  const img = beat.querySelector('.tuck-opp'), word = beat.querySelector('.tuck-word');
+  const status = beat.querySelector('.tuck-status'), burst = beat.querySelector('.tuck-pop');
+  img.src = artworkURL(art);
+  status.textContent = 'Optional · Clean tuck: 2 less Body lost · Flinch at a fake: −1 Crowd';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'choice-btn timing-hit tuck-hit';
+  btn.textContent = 'Square up';
+  btn.setAttribute('aria-describedby','tuck-instruction');
+  beat.append(btn);
+  let started = false, done = false, tell = 'ready', cueAt = null, quality = null;
+  const jobs = [];
+  const after = (fn,ms) => jobs.push(delayChallenge(beat,fn,ms));
+  const clear = () => jobs.forEach(cancelChallengeJob);
+  const windowMs = FAST ? 700 : 380;
+  const fakes = FAST ? 1 : Math.random() < .3 ? 0 : Math.random() < .7 ? 1 : 2;
+  const show = (next, text, live = false) => {
+    tell = next; beat.dataset.tell = next; beat.dataset.live = String(live);
+    word.textContent = text;
+    beat.classList.remove('tell-pulse'); void beat.offsetWidth; beat.classList.add('tell-pulse');
+  };
+  const settle = () => {
+    if (done) return;
+    done = true; clear();
+    btn.disabled = skip.disabled = true;
+    beat.dataset.live = 'false';
+    const q = quality || 'late';
+    beat.dataset.result = q === 'hit' ? 'hit' : 'miss';
+    burst.textContent = q === 'hit' ? 'TUCKED!' : q === 'flinch' ? 'BIT ON IT' : 'WHACK!';
+    playCues([q === 'hit' ? 'lock' : 'strike']);
+    status.textContent = q === 'hit' ? 'Chin down. It lands on the top of your head.' :
+      q === 'flinch' ? 'You flinched at the fake. The front row saw it.' :
+      q === 'early' ? 'You tucked too soon and had to look up again.' : 'Too slow. It catches you flush.';
+    after(() => onDone(q), FAST ? 100 : 620);
+  };
+  const sequence = () => {
+    show('feet','FEET SET');
+    status.textContent = 'Watch his shoulder…';
+    let at = FAST ? 200 : 520 + Math.round(Math.random()*360);
+    for (let n = 0; n < fakes; n++) {
+      after(() => { if (!quality) { show('fake','HIP TWITCH'); status.textContent = 'Not yet…'; } }, at);
+      at += FAST ? 300 : 420 + Math.round(Math.random()*300);
+      after(() => { if (!quality) { show('feet','FEET SET'); } }, at);
+      at += FAST ? 150 : 260 + Math.round(Math.random()*260);
+    }
+    after(() => {
+      if (quality) return;
+      show('drop','SHOULDER!', true);
+      cueAt = challengeNow();
+      status.textContent = 'Tuck now!';
+      after(() => { if (!quality) settle(); }, windowMs);
+    }, at);
+  };
+  btn.onclick = () => {
+    if (done || document.hidden || $('careerNotebook').open) return;
+    if (!started) {
+      started = true; btn.textContent = 'Tuck your chin';
+      sequence();
+      return;
+    }
+    if (quality) return;
+    quality = tell === 'fake' ? 'flinch' : tell === 'drop' && cueAt !== null && challengeNow() - cueAt <= windowMs ? 'hit' : 'early';
+    if (quality === 'hit') beat.dataset.snap = 'true';
+    if (quality === 'early') {
+      // An early tuck isn't a flinch, but he waits you out and throws it anyway.
+      status.textContent = 'Too soon. He waits for you to look up.';
+      clear();
+      after(settle, FAST ? 120 : 420);
+      return;
+    }
+    settle();
+  };
+  const skip = addUntimedButton(beat, () => {
+    if (done) return;
+    done = true; clear(); onDone('untimed');
+  });
+  box.replaceChildren(beat);
+  beat.scrollIntoView({block:'nearest'});
+  btn.focus({preventScroll:true});
+}
+
 /* The referee's count is its own clock. The actual pictured number is the
    decision state, so a slow frame or a paused game cannot turn four into five. */
 function runTagFiveCount(box,it,onDone,onBack) {
@@ -13746,6 +13844,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         extra.className = 'match-timing-hint';
         extra.textContent = timing === 'rope' ?
           (key === 'heel-crawl-rope' ? 'Clean crawl: +1 extra Stamina · Risk a hit' : 'Optional rope challenge · Keep Crowd or risk a hit') :
+          timing === 'tuck' ? 'Optional: read his tell · Clean tuck: 2 less Body lost · Flinch at a fake: −1 Crowd' :
           timing === 'hot-tag' ? 'Read the corner · Choose how to make a legal tag' :
           timing === 'five-count' ? 'Leave early, or hit the bigger move on four' :
           timing === 'lift' ? 'Tap to lift · Clean: +1 Stamina back · Too slow: no slam, −1 Stamina' + (controlCutoffEnabled(b) ? ', −1 Crowd' : '') :
@@ -13754,7 +13853,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
           timing === 'timing' && key==='booked' ? 'Time the pin · On beat: +1 Crowd · Miss: −1 Crowd' :
           timing === 'clap' && controlCutoffEnabled(b) ? 'Optional timing · Up to +1 Crowd · Off the beat: −1 Crowd' : 'Optional timing · Up to +1 Crowd';
         const compactCue=document.createElement('span');compactCue.className='match-call-timing-tag';
-        compactCue.textContent=({lift:'Lift challenge',chain:'Combo challenge',nearfall:'Time the count','hot-tag':'Tag challenge',
+        compactCue.textContent=({lift:'Lift challenge',chain:'Combo challenge',nearfall:'Time the count',tuck:'Read the tell','hot-tag':'Tag challenge',
           'five-count':'Ref count challenge',rope:'Rope challenge',clap:'Clap timing'})[timing]||(key==='booked'?'Time the pin':'Timing challenge');
         note.append(extra,compactCue);
         if (controlCutoffEnabled(b) && (timing==='chain' && b.wind<=(key==='skill-chain'?3:2) || timing==='clap' && b.wind<=1)) {
@@ -13856,6 +13955,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         runChainChallenge(choices,chainChallengePlan(b,key),quality=>go({kind:'chain',quality}),returnToCall);
         return;
       }
+      if (timingKind === 'tuck') {
+        runTuckRead(choices, it, quality => go({kind:'tuck',quality}));
+        return;
+      }
       if (timingKind === 'nearfall') {
         runNearFall(choices, quality => go({kind:'nearfall',quality}, quality !== 'untimed'), {underCover:key === 'give-two',it});
         return;
@@ -13951,6 +14054,7 @@ function arrangeMatchCalls(box) {
 
 function matchTimingKind(b,key) {
   if (b.drill) return '';
+  if (key === 'eat-stiff' && tuckReadReady(b)) return 'tuck';
   if (b.tag) return key === 'pair-hot' && b.phase === 2 ? 'hot-tag' : key==='pair-double' && tagFiveCountReady(b) ? 'five-count' : '';
   if (b.phase === 1 && key === 'ropes' || b.heelLed && b.phase === 4 && key === 'heel-crawl-rope') return 'rope';
   if (b.heelLed || b.mask) return '';
