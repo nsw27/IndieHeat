@@ -828,9 +828,9 @@ function matchChoiceHint(b, key) {
     case 'cut-stick': return 'Keep your agreed comeback · He gives less Trust · Adds wear';
     case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
-    case 'lock': return partyBooking(b) ? 'Get your partner onside without spending breath' : 'Build Crowd and Trust · No Stamina cost · He relaxes. Next call is easier';
+    case 'lock': return partyBooking(b) ? 'Get your partner onside without spending breath' : 'Safe. He relaxes. The next call is easier';
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Spends breath you may need later' + (b.careerAccess?.condition < 65 ? ' · Sore: costs more Body' : '');
-    case 'play': return 'Save your breath · Crowd response depends on the room · Keeps you fresh for the heat';
+    case 'play': return 'Save your breath. You stay fresh for the heat';
     case 'heel': return 'Draw boos from his corner · Costs 1 Stamina';
     case 'frame-open': return 'Give the camera a clear opening · Costs 1 Stamina';
     case 'eat-stiff': return 'Keep the exchange going · Costs Stamina and adds wear';
@@ -842,7 +842,7 @@ function matchChoiceHint(b, key) {
     case 'turn-centre': return 'Gain Stamina and Trust · Clear the ropes';
     case 'turn-counter': return 'Chase a Crowd reaction · Needs 2 Stamina and Trust';
     case 'turn-sell': return 'Gain Crowd and Trust in centre · Adds wear';
-    case 'sell': return 'Give him the lead · You take the bump · He trusts the sell. Comeback is yours to call';
+    case 'sell': return 'Give him the lead. You take the bump. The comeback is yours to call';
     case 'ropes': return b.ring === 'tight' && !b.checked ?
       'Try to catch a breath · The ref may miss the break' : 'Recover more Stamina without taking a fall · Crowd can cool';
     case 'cutoff': return 'Fight for a quick reaction · Risk taking the bump instead';
@@ -863,8 +863,8 @@ function matchChoiceHint(b, key) {
     case 'wrap': return 'Get a breath · Go straight to the finish';
     case 'breath': return 'Recover up to 2 Stamina · A quiet Crowd can drift · Buys the next move';
     case 'steady-comeback': return 'Build Crowd and Trust · No lift or Stamina cost · Safe way back into it';
-    case 'give-two': return 'Give him the near fall · Needs 2 Stamina and Trust · He works the finish as agreed';
-    case 'take-two': return 'Chase a bigger reaction · Needs 3 Stamina and Trust · The crowd thinks you might win it';
+    case 'give-two': return 'Give him his near fall. He works the finish as agreed';
+    case 'take-two': return 'Take the near fall. The crowd thinks you might win it';
     case 'go-home': return 'Get a breath · Give up the near fall · Straight to the finish';
     case 'shine': return 'Take a moment for yourself · Costs Stamina and adds wear';
     case 'feed-spot': return 'Gain Trust by setting up his move · Costs Stamina and adds wear · He owes you the next one';
