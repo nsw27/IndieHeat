@@ -58,7 +58,7 @@ const {chromium}=require('playwright');
     const snapshot={stage:s.stageSeen,screen,scene:s.scene,step:s.step,qi:s.qi,month:s.monthN,t:it?.t,phase:it?.b?.phase,txt:read($('dialogue'))?.slice(0,100),mode:s.mode,body:s.bod,cash:s.mon};
     let button;
     const untimed=ava('#choices .untimed-choice,#choices .five-count-secondary,#choices .merch-close,#choices button')
-      .find(el=>/^(Continue without timing|Untimed(?:: leave early)?|Skip timing|Skip drive|Pack up without selling)$/i.test(read(el)));
+      .find(el=>/^(Continue without timing|Untimed(?:: leave early)?|Skip timing|Skip drive(?: · No refund)?|Pack up without selling)$/i.test(read(el)));
     if(untimed) button=untimed;
     else if(s.mode==='board') button=$('lockBtn');
     else {

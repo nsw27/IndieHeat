@@ -1,21 +1,18 @@
 /* A short pseudo-3D arcade road. Drawing and hit detection use the same
    distance, so a car never hits until it reaches the player's bumper. */
 const RoadArcade = (() => {
-  const LENGTH=18, FUEL_START=68, BURN=3.2, CRASH=17, FILL=13;
+  const LENGTH=18, FUEL_START=68, BURN=3.2, CRASH=17, FILL=13, CAN_VALUE=5;
   const rows=[
     [3.4, [[-1,'car'],[0,'fuel']]], [5.5, [[0,'ute'],[1,'fuel']]],
     [7.8, [[0,'car'],[1,'ute'],[-1,'fuel']]], [10.1, [[-1,'ute'],[1,'car']]],
     [12.35, [[-1,'car'],[0,'ute'],[1,'fuel']]], [14.55, [[1,'ute'],[0,'fuel']]],
     [16.35, [[0,'car'],[1,'car']]]
   ];
-  function create(variant=0, mode='backroads') {
-    const highway=mode==='highway';
+  const MAX_SAVING=rows.reduce((n,[,cells])=>n+cells.filter(([,kind])=>kind==='fuel').length,0)*CAN_VALUE;
+  function create(variant=0) {
     const flip=variant%2 ? -1 : 1;
-    return {t:0,lane:0,from:0,shift:0,fuel:highway?82:FUEL_START,cans:0,contacts:0,arrival:null,events:[],
-      mode:highway?'highway':'backroads',
-      traffic:rows.flatMap(([at,cells],i)=>cells.filter(([,kind],j)=>
-        !highway || kind==='fuel' || (i%2===0 && j===0)
-      ).map(([lane,kind])=>({at,lane:lane*flip,kind,done:false})))};
+    return {t:0,lane:0,from:0,shift:0,fuel:FUEL_START,cans:0,contacts:0,arrival:null,events:[],
+      traffic:rows.flatMap(([at,cells])=>cells.map(([lane,kind])=>({at,lane:lane*flip,kind,done:false})))};
   }
   function position(s) {
     const p=Math.min(1,(s.t-s.shift)/.13);
@@ -45,14 +42,14 @@ const RoadArcade = (() => {
       if(obj.kind==='fuel'){
         s.cans++;s.fuel=Math.min(100,s.fuel+FILL);s.events.push('fuel');
       }else{
-        s.contacts++;s.fuel=Math.max(0,s.fuel-(s.mode==='highway'?10:CRASH));s.events.push('traffic');
+        s.contacts++;s.fuel=Math.max(0,s.fuel-CRASH);s.events.push('traffic');
         if(!s.fuel){s.arrival=false;return;}
       }
     }
     if(burnTo(end)&&end===LENGTH)s.arrival=true;
   }
   function projectedSaving(s){
-    return Math.max(0,Math.min(s.mode==='highway'?6:12,(s.cans-s.contacts)*(s.mode==='highway'?2:4)));
+    return Math.min(MAX_SAVING,s.cans*CAN_VALUE);
   }
   function saving(s){return s.arrival===true ? projectedSaving(s) : 0;}
   const W=880,H=398,HORIZON=116,PLAYER=332,VIEW=4.2;
@@ -157,6 +154,6 @@ const RoadArcade = (() => {
       g.strokeText(stamp,W/2,H*.54);g.fillText(stamp,W/2,H*.54);
     }
   }
-  return {create,steer,advance,saving,projectedSaving,draw,LENGTH,W,H};
+  return {create,steer,advance,saving,projectedSaving,draw,LENGTH,W,H,CAN_VALUE,MAX_SAVING};
 })();
 if(typeof module==='object')module.exports=RoadArcade;

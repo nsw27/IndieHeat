@@ -7053,8 +7053,11 @@ function renderQRes(it){
   }
   showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, accent:it.accent, onCont:nextQ });
   if (!s.circuit && it.drive==='ternhaven') {
-    const box=$('choices'), drive=contButton('Play the drive · Save up to $12 on fuel',()=>runDriveArcade(it));
+    const box=$('choices'), normal=box.querySelector('button[data-primary="cont"]');
+    const cap=Math.min(RoadArcade.MAX_SAVING,Math.max(0,-(it.real?.mon||0)));
+    const drive=contButton('Play the drive · '+(cap?'$'+RoadArcade.CAN_VALUE+' per can, max $'+cap:'No fare paid, no refund'),()=>runDriveArcade(it));
     drive.classList.add('drive-offer');
+    if(normal)normal.textContent='Skip drive · No refund';
     box.prepend(drive);
   }
 }
@@ -7064,21 +7067,24 @@ function runDriveArcade(it) {
   stopTyping();
   const panel=document.createElement('section');panel.className='drive-arcade';
   panel.setAttribute('aria-label','Arcade drive to Ternhaven');
-  panel.innerHTML='<header><b>Road to Ternhaven</b><span>FUEL CANS <strong class="drive-cans">0</strong> · <strong class="drive-estimate">$0</strong> if you arrive</span></header>'
+  panel.innerHTML='<header><b>Road to Ternhaven</b><span>FUEL CANS <strong class="drive-cans">0</strong> · <strong class="drive-estimate">$0</strong> refund on arrival</span></header>'
     +'<div class="drive-dashboard"><label>Fuel <meter class="drive-fuel" min="0" max="100" low="26" high="50" optimum="85"></meter></label>'
     +'<label>To the venue <progress class="drive-distance" max="18" value="0"></progress></label></div>'
-    +'<canvas aria-hidden="true"></canvas><div role="status" class="drive-message">Pick a route. Both get you to the show; fuel savings are optional.</div><footer></footer>';
+    +'<canvas aria-hidden="true"></canvas><div role="status" class="drive-message"></div><footer></footer>';
   box.replaceChildren(panel);
   const canvas=panel.querySelector('canvas'), foot=panel.querySelector('footer');
   const message=panel.querySelector('.drive-message'), meter=panel.querySelector('.drive-fuel');
   const progress=panel.querySelector('.drive-distance'), cans=panel.querySelector('.drive-cans'), forecast=panel.querySelector('.drive-estimate');
   canvas.width=RoadArcade.W;canvas.height=RoadArcade.H;
-  let route=RoadArcade.create(s.scene+s.step);
+  const route=RoadArcade.create(s.scene+s.step);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let started=false, frame,last=0, applied=false;
   const active=()=>panel.isConnected && s.q?.[s.qi]===it && $('play').classList.contains('active');
   const farePaid=Math.max(0,-(it.real?.mon||0));
   const payable=()=>Math.min(RoadArcade.saving(route),farePaid);
+  const cap=Math.min(farePaid,RoadArcade.MAX_SAVING);
+  message.textContent=cap ? '$'+RoadArcade.CAN_VALUE+' per can if you reach the venue. Maximum $'+cap+'.' :
+    'No fare was paid, so there’s nothing to refund. You can still play.';
   const paint=()=>{
     RoadArcade.draw(canvas,route,reduced);
     meter.value=route.fuel;progress.value=route.t;cans.textContent=String(route.cans);
@@ -7089,7 +7095,8 @@ function runDriveArcade(it) {
     applied=true;cancelAnimationFrame(frame);
     const rebate=payable();
     s.q.splice(s.qi,1,R({speaker:'The drive north',head:route.arrival?'You make it to Ternhaven':'Back on the road',
-      txt:route.arrival ? (rebate ? 'The spare fuel saves you $'+rebate+' on the trip.' : 'You reach the venue without any fuel savings.') :
+      txt:route.arrival ? (rebate ? route.cans+' '+(route.cans===1?'can was':'cans were')+' collected. $'+rebate+' back in your wallet'+
+        (rebate<route.cans*RoadArcade.CAN_VALUE?' (limited to the fare you paid).':'.') : 'You reach the venue without a fuel refund.') :
         'You pull over and get enough fuel to finish the trip. You make the venue without any fuel savings. Your booking still stands.',
       e:rebate?{mon:rebate}:{},ctx:{...it.ctx,place:'At the venue',bg:'road'},mood:route.arrival?'n':'tired'}));
     renderQ();$('choices').querySelector('button')?.focus({preventScroll:true});
@@ -7101,7 +7108,7 @@ function runDriveArcade(it) {
     const elapsed=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
     RoadArcade.advance(route,elapsed*(FAST?2.6:1));
     for(const e of route.events.splice(0)){
-      panel.dataset.cue=e;message.textContent=e==='fuel'?'Fuel can picked up.':'Traffic clipped you. Fuel lost.';
+      panel.dataset.cue=e;message.textContent=e==='fuel'?'Fuel can picked up.':'Traffic clipped you. Tank fuel lost; collected cans still count.';
       playCues([e==='fuel'?'lock':'blockedMove']);
     }
     paint();
@@ -7122,12 +7129,9 @@ function runDriveArcade(it) {
     if(!step)return;
     e.preventDefault();e.stopPropagation();if(!e.repeat)turn(step);
   });
-  const startRoute=mode=>{
+  const start=contButton('Start driving',()=>{
     if(started||!active())return;
-    route=RoadArcade.create(s.scene+s.step,mode);
-    started=true;panel.dataset.live='true';panel.dataset.route=mode;
-    const title=mode==='highway'?'Quiet highway':'Busy back roads';
-    panel.querySelector('header b').textContent=title;
+    started=true;panel.dataset.live='true';
     message.textContent='← / → Steer · Dodge traffic and grab fuel cans.';paint();
     function arrow(label,shortcut,step) {
       const button=document.createElement('button');button.type='button';
@@ -7138,17 +7142,13 @@ function runDriveArcade(it) {
     const left=arrow('◀ Left','ArrowLeft A',-1),right=arrow('Right ▶','ArrowRight D',1);
     foot.replaceChildren(left,right,skip);left.focus({preventScroll:true});
     last=challengeNow();frame=requestAnimationFrame(tick);
-  };
-  const highway=contButton('Quiet highway · Up to $6 back',()=>startRoute('highway'));
-  highway.querySelector('button').setAttribute('title','Lighter traffic and more starting fuel');
-  const start=contButton('Start driving: busy back roads · Up to $12 back',()=>startRoute('backroads'));
-  start.querySelector('button').setAttribute('title','Heavier traffic and less starting fuel');
+  });
   const skip=contButton('Skip drive',()=>{
     if(!active()||applied)return;
     applied=true;cancelAnimationFrame(frame);
     nextQ();$('choices').querySelector('button')?.focus({preventScroll:true});
   });
-  foot.append(highway,start,skip);paint();highway.querySelector('button').focus({preventScroll:true});
+  foot.append(start,skip);paint();start.querySelector('button').focus({preventScroll:true});
 }
 
 function rollWage(el, amt, animate){
