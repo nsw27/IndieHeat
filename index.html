@@ -8052,6 +8052,12 @@ function runRopeBreak(box, onDone, opts = {}) {
     w.textContent = word; el.append(w); stage.append(el);
     setTimeout(() => el.remove(), 1300);
   };
+  // In the ring he crawls toward the ropes with every tap; the ropes shake when he grabs them.
+  const you = quiet ? null : document.getElementById('boutYou');
+  const ropes = quiet ? null : document.getElementById('arenaDepthFrontRopes');
+  const kick = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); };
+  const clear = () => { you?.style.removeProperty('--reach'); you?.classList.remove('rope-strain', 'rope-reaching'); stage?.classList.remove('rope-danger'); };
+  you?.classList.add('rope-reaching');
   let taps = 0, done = false, t0 = 0, raf = 0;
   const finish = reached => {
     if (done) return; done = true;
@@ -8060,6 +8066,9 @@ function runRopeBreak(box, onDone, opts = {}) {
     wrap.querySelector('.rope-burst').textContent = reached ? 'ROPE BREAK!' : 'WHAM!';
     btn.disabled = true; btn.textContent = reached ? 'Made it' : 'Too slow';
     pop(reached ? 'BREAK!' : 'WHAM!', reached ? 'rope' : 'shot');
+    stage?.classList.remove('rope-danger');
+    if (reached) kick(ropes, 'rope-wobble'); else kick(stage, 'rope-wham');
+    setTimeout(clear, 900);
     playCues(reached ? ['ropes', 'clap'] : ['strike', 'blockedMove']);
     setTimeout(() => { if (box.contains(wrap)) onDone(reached); }, FAST ? 60 : 760);
   };
@@ -8068,6 +8077,7 @@ function runRopeBreak(box, onDone, opts = {}) {
     const left = Math.max(0, 1 - (performance.now() - t0) / time);
     clock.style.width = (left * 100) + '%';
     wrap.classList.toggle('rope-late', left < .3);
+    stage?.classList.toggle('rope-danger', left < .3);
     if (left <= 0) { finish(false); return; }
     raf = requestAnimationFrame(tick);
   };
@@ -8077,6 +8087,7 @@ function runRopeBreak(box, onDone, opts = {}) {
     taps++;
     hand.style.left = 'calc(' + Math.min(1, taps / need) * 84 + '% + 4px)';
     hand.classList.remove('pull'); void hand.offsetWidth; hand.classList.add('pull');
+    you?.style.setProperty('--reach', Math.min(1, taps / need).toFixed(2)); kick(you, 'rope-strain');
     if (taps % 2 === 1) playCues(['mat']);
     if (taps >= need) finish(true);
   };
