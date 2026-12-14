@@ -1,0 +1,13 @@
+# Comic panel continuity
+
+New art should match the scene's timing, location and named cast. Check the actual story branch before illustrating it. A venue establishing shot does not need invented wrestlers. A pre-show briefing should not read as two wrestlers chatting during a match.
+
+## Character reference
+
+- Andrew in everyday clothes: `assets/bushido/casual/Bushido in burgundy and denim.png`. Keep the face shape, blue eyes, short beard, deep side part, copper-brown shoulder-length hair and visible tattoo edges. Don't replace the portrait with a generic muscular face.
+- Bushido in gear: `assets/bushido/wrestler/Determined Bushido Tightens His Glove-6.png`. Keep the navy headband and gear, samurai sleeve and separate skull and heart shoulder/arm markings. Use the approved image itself as the identity reference, not a text-only description or a newer illustration that already drifted.
+- The scripted Framehouse opponent is Redgum Regular, mapped to `assets/wrestlers/bcw-thumbs.png`. He is not Bushido's teammate, does not wear matching gear and is not shown in the camera rehearsal panel. The story has him avoid settling the match plan before the bell.
+
+## Framehouse camera test
+
+Use `assets/arenas/framehouse-room-layer.webp` as the room reference: teal uprights and exposed beams, cream rear wall with high windows, burgundy curtains, timber bleachers and floor. The panel shows the empty ring before doors, testing the angle and lighting. The nearer corner is visible on the camera, while the pillar blocks the far side. Keep the comic art large without covering illustrated details with caption text.

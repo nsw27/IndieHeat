@@ -17,3 +17,9 @@ for(const [scene,asset,caption] of [
   assert.match(html,new RegExp("ctx:\\{[^\\n]+bg:'"+scene+"'"));
   assert.match(css,/\.moment-panel\[data-impact-panel\] img\s*\{[\s\S]*?object-fit: contain/);
 });
+
+test('Framehouse teaches the camera angle before doors, not while a match is underway',()=>{
+  assert.match(html,/place:'Framehouse Wrestling · Camera test before doors',bg:'framehouseCameraCorner'/);
+  assert.match(html,/framehouseCameraCorner:.*empty lit corner/);
+  assert.match(html,/venue:'av', win:false, opp:'Redgum Regular'/);
+});
