@@ -3102,7 +3102,7 @@ const story = [
       ? "You went to Kestrel to set up the ring, not to wrestle. By the time you got a last-minute spot, there was no way your wife could get the kids looked after and make it to the hall. On Sunday you pull up the video so she can see what she missed."
       : "Your wife got a sitter for Kestrel and came with a friend. From the ring you spotted her clapping. On Sunday you start to mention the next show and realise it’s another whole Saturday to work out, not just another ten minutes in a ring." },
     { who:'wife', mood:'n', txt:"I wanted to see the match, and I want to see another one. I just need to know which Saturday I’m giving away before somebody sticks your face on a flier. I can’t get a sitter on a few hours’ notice every time." },
-    { who:'narr', txt:"You show your grandfather the Kestrel footage on your phone. When you hit the mat, he asks you to rewind. Not because he liked it. He wants to see where your head landed. He watches the rest with his arms folded. When it ends, he says he hated watching you get thrown about." },
+    { who:'narr', ctx:{loc:'After the Debut',place:'Home · Watching the match back',bg:'debutReplay'}, txt:"You show your grandfather the Kestrel footage on your phone. When you hit the mat, he asks you to rewind. Not because he liked it. He wants to see where your head landed. He watches the rest with his arms folded. When it ends, he says he hated watching you get thrown about." },
     { who:'wife', mood:'d', txt:"He saw you get up fine in the video. Then he saw how long it took you to get out of the car today. I think that’s the part he can’t square." },
     { who:'you', mood:'s', txt:"I wanted him to see that the crowd cared whether I got back up. He just wanted me to stop landing on my back. I don’t know what to say to that." }
   ]},
@@ -4587,6 +4587,10 @@ function setBg(key){
   revealPlace();
 }
 const MOMENTS = {
+  debutReplay: {src:'assets/story-moments/debut-replay.webp',room:'home',alt:'Andrew holds up his phone to show his grandfather the Kestrel match. His grandfather watches with his arms folded.',panel:'#282229',edge:'#daaa72',ink:'#ffead0',pos:'center'},
+  bedtimeBook: {src:'assets/story-moments/bedtime-dragon.webp',room:'home',alt:'Andrew reads a picture book about a dragon with his daughters by the light of a bedside lamp.',panel:'#302334',edge:'#df9970',ink:'#ffeacb',pos:'center'},
+  firstShirtTable: {src:'assets/story-moments/first-shirt-table.webp',room:'shed',alt:'The first small pile of wrestling shirts sits next to a pay envelope and a battered gear bag.',panel:'#2b222a',edge:'#d79663',ink:'#fce6ca',pos:'center'},
+  ternhavenBelts: {src:'assets/story-moments/ternhaven-tag-belts.webp',room:'coastHall',alt:'Two tag-team belts with blank nameplates lie on a scuffed gear trunk beside the curtain.',panel:'#211d22',edge:'#dca968',ink:'#ffe9c5',pos:'center'},
   redgumExterior: { src:'assets/moments/redgum-shed-exterior.webp', room:'street', alt:'Redgum’s rusty training shed, with the roller door open and long grass outside.', panel:'#282020', edge:'#cd935f', ink:'#f7e0c4', pos:'center' },
   partySetup: { src:'assets/moments/party-ring-setup.webp', room:'yard', alt:'Wrestlers unload boards and set up a ring on a front lawn strung with balloons and bunting.', panel:'#292326', edge:'#e5aa78', ink:'#f6e4cb', pos:'center' },
   firstPay: { src:'assets/moments/first-pay.webp', room:'street', alt:'After the show, Bushido takes his first pay envelope outside the hall.', panel:'#21191a', edge:'#e2a477', ink:'#fce7d1', pos:'center' },
@@ -5304,7 +5308,7 @@ function show(){
       Object.assign(match.b, {heat:Number(shirts) + Number(headbands) + Number(!!s.f.promoNext_bcw), trust:shirts ? 1 : 2,
         headbands, storySpot:shirts ? 'merch' : undefined, format:'feature', production:'local', ring:'tight'});
       delete s.f.promoNext_bcw;
-      s.q = shirts ? [R({kind:'first-shirts',speaker:'Merch table', head:'The first shirts', txt:s.f.fanHeadbands ? 'Thirty back from the first batch. You’re still down thirty on the printing bill.' :
+      s.q = shirts ? [R({kind:'first-shirts',speaker:'Merch table', head:'The first shirts', plate:'firstShirtTable',txt:s.f.fanHeadbands ? 'Thirty back from the first batch. You’re still down thirty on the printing bill.' :
         'Thirty back from the shirts. Near the end of service the booker asks you to fill a short slot before the last match. You get your boots on before he can find someone else.', e:{mon:30, ca:2}, ctx}), match] : [match];
       s.qi = 0;
       return renderQ();
@@ -5951,7 +5955,7 @@ function genPost(cfg, scene){
     }
     if (cfg.venue === 'widebay' && scene.loc === 'Ternhaven') {
       return [R({ speaker:'The drive north', head:'Eighty dollars in the tank', txt:'Four hours up and four back. Before your match there are posters to put up, chairs to set and a ring to build. You’ll still be there when it comes down.', e:{mon:-80}, ctx:{loc:scene.loc,place:'On the way to Ternhaven',bg:'road'}, mood:'tired' }),
-        L('promo','I’ve got two tag belts and nothing written on the side plates yet. You boys are booked to get the pin. Give them a reason to ask when you’ll defend them.','n',{ctx,nm:'Ternhaven Promoter'}),
+        L('promo','I’ve got two tag belts and nothing written on the side plates yet. You boys are booked to get the pin. Give them a reason to ask when you’ll defend them.','n',{ctx:{...ctx,place:'Ternhaven · Before the tag match',bg:'ternhavenBelts'},nm:'Ternhaven Promoter'}),
         it];
     }
     return [it];
@@ -6920,6 +6924,7 @@ function renderQRes(it){
   }
   if (it.plate) setBg(it.plate);
   if (it.plate === 'firstPay') setLoc('The back door', 'After the show · First pay envelope');
+  if (it.plate === 'firstShirtTable') setLoc('Redgum', 'Merch table · First sales');
   // Injuries affect the result text and mood, not where the scene takes place.
   let extra = null;
   const payday = it.kind === 'wage' || it.kind === 'ot';
@@ -7593,7 +7598,9 @@ function genGap(k, w){
   if (k === 'promo') return [{t:'promo-cut', w, ctx:weekCtx(w,'Filming a promo','home')}];
   const map = { rest:['Rest', 'Rested up', 'rest', { bod:ri(...STORY_REST_GAIN) }, 'n', 'home'] }[k];
   const bought = k === 'rest' ? ' You bought Saturday. The body will be there for it.' : '';
-  return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + bought + familyNight(k), e:map[3], injuryRecovery:k === 'rest' && !s.circuit ? injuryRecoveryPlan(s,k) : undefined, bumpRecovery:k === 'rest' ? 22 : 0, mood:map[4], w, ctx:weekCtx(w, 'Your Week', map[5]) })];
+  const bookMoment = k === 'rest' && !s.circuit && !s.f.bedtimeArtSeen;
+  if (bookMoment) s.f.bedtimeArtSeen = true;
+  return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + bought + familyNight(k), e:map[3], injuryRecovery:k === 'rest' && !s.circuit ? injuryRecoveryPlan(s,k) : undefined, bumpRecovery:k === 'rest' ? 22 : 0, mood:map[4], w, ctx:weekCtx(w, bookMoment ? 'Bedtime at home' : 'Your Week', bookMoment ? 'bedtimeBook' : map[5]) })];
 }
 function renderOT(it){
   hideRight(); setLeft('tired');
@@ -8692,7 +8699,7 @@ function redgumPressureOpening(){
     L('narr','You bend for the second boot and the floor seems to tilt when you stand. You’ve got a hand on the wall before you realise you put it there. The bell hasn’t gone. Tara’s on the other side of the curtain.',null,{ctx:REDGUM_BELL,sceneBeat:'redgumBell'}),
     {t:'redgum-bell',ctx:REDGUM_BELL}
   ];
-  if (s.f.merchPrinted) lines.unshift(R({kind:'first-shirts',speaker:'Merch table',head:'The first shirts',txt:'The door volunteer leaves thirty from the shirts beside your bag. Half the printing bill, before you’ve even put the boots on.',e:{mon:30,ca:2},ctx:REDGUM_BELL}));
+  if (s.f.merchPrinted) lines.unshift(R({kind:'first-shirts',speaker:'Merch table',head:'The first shirts',plate:'firstShirtTable',txt:'The door volunteer leaves thirty from the shirts beside your bag. Half the printing bill, before you’ve even put the boots on.',e:{mon:30,ca:2},ctx:REDGUM_BELL}));
   return lines;
 }
 function renderRedgumPressure(it) {
