@@ -543,7 +543,10 @@ function reelComebackRead(b) {
   if (b.phase!==2 || !b.reelAgenda || b.reelPlan!=='trade' || b.reelDelivered) return '';
   return b.trust>=2 && b.heat>=2 && b.wind>0 ? 'open' : 'stolen';
 }
-function canReclaimReelSpot(b) { return b.heat>=3 && b.wind>=3; }
+function reelSpotNeeds(b) {
+  return [[b.heat,'Crowd'],[b.wind,'Stamina']].filter(([value])=>value<3).map(([value,label])=>label+' '+value+'/3');
+}
+function canReclaimReelSpot(b) { return reelSpotNeeds(b).length===0; }
 
 function comebackCrowd(b) {
   return b.heat >= 4 ? 'ready' : b.heat >= 2 ? 'building' : 'quiet';

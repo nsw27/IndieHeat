@@ -28,6 +28,10 @@ const {chromium}=require('playwright');
           branch==='no'?'Stick to the match you were booked for':'Give him one move in exchange for your comeback');
         assert.match(await dialogue(),branch==='all'||branch==='shortchange'?/clip will be about him/:branch==='no'?/less inclined to help/:/He agrees, but/);
         await press('Continue');
+        if(['trade','reclaim','cede'].includes(branch)) {
+          assert.match(await page.locator('#prepStatus').textContent(),/Your comeback follows his camera shot/);
+          assert.equal(await page.locator('#ringCue[data-plan-cue]').count(),0,'Never reveal his decision before the cue');
+        }
         await page.evaluate(branch=>{
           const b=s.q[s.qi].b;b.phase=2;b.wind=4;b.heat=2;b.position='centre';
           if(branch==='reclaim'){b.trust=1;b.heat=3;}
@@ -43,9 +47,13 @@ const {chromium}=require('playwright');
         if(branch==='all')await clickMove('feed-his-reel');
         else if(branch==='trade'){
           await page.getByText('He gave you the cue. The comeback is yours.',{exact:true}).waitFor();
+          assert.equal(await page.locator('#ringCue[data-plan-cue="open"]').textContent(),'YOUR CUE');
+          assert.match(await page.locator('#matchJob').textContent(),/His cue: “Yours.”/);
           await clickMove('trade-his-reel');
         } else if(['reclaim','cede'].includes(branch)){
           await page.getByText('He keeps posing. That was meant to be your cue.',{exact:true}).waitFor();
+          assert.equal(await page.locator('#ringCue[data-plan-cue="stolen"]').textContent(),'HE KEEPS THE CAMERA');
+          if(branch==='cede')assert.match(await page.locator('#matchJob').textContent(),/Crowd 1\/3 · Stamina 0\/3/);
           assert.equal(await page.locator('button[data-move="reel-take-back"]').count(),Number(branch==='reclaim'));
           const impacts=await page.locator('button[data-move="'+(branch==='reclaim'?'reel-take-back':'reel-let-go')+'"]').innerText();
           assert.match(impacts,branch==='reclaim'?/−2 Stamina/:/\+1 Stamina/);
@@ -59,6 +67,7 @@ const {chromium}=require('playwright');
           assert.equal(await page.getByRole('button',{name:/run of moves|comeback you agreed/}).count(),0);
           continue;
         }
+        assert.equal(await page.locator('#ringCue[data-plan-cue]').count(),0,'Cue ends when the exchange is resolved');
         const b=await page.evaluate(()=>s.q[s.qi].b);
         assert.equal(b.finish,'loss');
         if(branch==='shortchange'){assert.equal(b.reelShortchanged,true);assert.match(await dialogue(),/move you promised/);continue;}

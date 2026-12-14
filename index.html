@@ -11230,12 +11230,13 @@ function crowdLine(b) {
   const name = billedName().split(' ')[0].toUpperCase();
   return ['', 'They’re watching.', 'Come on.', 'Clap. Clap. Clap.', 'LET’S GO.', 'ON THEIR FEET.', name.length > 16 ? name + '!' : name + '. ' + name + '.'][b.heat] || '';
 }
-function readMatchJob(b) {
+function readMatchJob(b,{finishOnly=false}={}) {
   if (b.drill) return ''; // The practice coach explains the job on this screen.
   if (b.format==='rumble') return 'Job: stay in long enough to be noticed. No pin; over the top rope means you’re out.';
   const winner=b.format==='timed' ? 'Planned: draw at the bell.' :
     b.finish==='win' ? (b.tag?'Planned: your team wins.':'Planned: you win.') :
     b.tag?'Planned: the other team wins.':'Planned: your opponent wins.';
+  if (finishOnly) return winner;
   const wind=b.tag && b.tag.legal==='johnny' ? b.tag.wind : b.wind;
   if (b.phase===3 && nearRopes(b)) return winner+' Move away from the ropes before the pin.';
   if (wind<=1) return winner+' '+(b.tag && b.tag.legal==='johnny'?'Robby is':'You’re')+' low on Stamina. Look for a reset or a simpler move.';
@@ -12281,7 +12282,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const prepLabels = [];
   if (b.tapeScout && b.phase<=1) prepLabels.push('Tape study · Opponent scouted');
   if (b.reelPlan==='all' && b.phase<=2) prepLabels.push('He wants his full reel');
-  if (b.reelPlan==='trade' && b.phase<=2 && !b.reelDelivered) prepLabels.push('Agreed backstage · One highlight each');
+  if (b.reelPlan==='trade' && !b.reelDelivered && [0,1,5,6].includes(b.phase)) {
+    prepLabels.push('Your comeback follows his camera shot · Keep the crowd with you and save a breath');
+  }
   if(b.comebackRehearsed && b.phase<=2)prepLabels.push('Comeback cue rehearsed');
   if (b.entranceRibDance && b.phase===0 && !last) prepLabels.push('Dance entrance · +2 opening Heat');
   if (b.faceCoach) prepLabels.push('You’re calling for the rookie');
@@ -12452,7 +12455,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     bully:'From the opener: take the rope where the referee can see your boot.',
     showboat:'From the opener: cut him off while he’s arguing with the front row.'
   }[b.caller] : headline;
-  const job=$('matchJob'), jobText=!s.circuit && !last && !turn ? readMatchJob(b) : '';
+  const spotCue = !last && !turn ? reelComebackRead(b) : '';
+  const needs = spotCue==='stolen' ? reelSpotNeeds(b) : [];
+  const spotRead = spotCue==='open' ? 'His cue: “Yours.”' : spotCue==='stolen' && needs.length
+    ? 'To take it back, you needed '+needs.join(' · ')+'.' : '';
+  const job=$('matchJob'), jobText=!s.circuit && !last && !turn
+    ? spotRead ? readMatchJob(b,{finishOnly:true})+' '+spotRead : readMatchJob(b) : '';
   job.textContent=jobText;job.hidden=!jobText;
   const showCallInFull = !!last || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6;
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
@@ -12470,10 +12478,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const disruption = {
     dog:'Dog in the ring', spectator:'Spectator down', gate:'Spectator on the apron'
   }[art.dataset.interruption];
-  ringCue.textContent = result ? '' : last ? (MOVE_BEATS[matchMoveBeat(last)]?.line || headline) : disruption || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
+  ringCue.textContent = result ? '' : last ? (MOVE_BEATS[matchMoveBeat(last)]?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
   if (last && !result && b.controlLostAt===b.phase) ringCue.textContent=headline;
   ringCue.hidden = !ringCue.textContent;
   ringCue.toggleAttribute('data-result', !!last);
+  if (spotCue) ringCue.dataset.planCue=spotCue;
+  else delete ringCue.dataset.planCue;
   ringCue.setAttribute('aria-hidden', String(!last));
   if (last) ringCue.setAttribute('role', 'status');
   else ringCue.removeAttribute('role');
