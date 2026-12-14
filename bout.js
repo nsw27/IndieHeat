@@ -358,7 +358,9 @@ function heelMayCut(b) {
 
 function heelCutHeadline(b) {
   if (!heelMayCut(b) || b.cutoffState !== 'cut') return '';
-  return b.heat >= 3 ? 'He cut you off. The crowd’s still calling for you.' : 'He cut you off. The room’s gone quiet.';
+  return b.heat >= 3
+    ? 'He cut you off. He wants the time. The crowd’s still calling for you.'
+    : 'He cut you off. He wants the time. The room’s gone quiet.';
 }
 
 function heelCrowdRead(b) {
@@ -579,7 +581,7 @@ function boutCue(b) {
     : b.partyOpenedWithKid ? 'The birthday kid has had his big moment. His friends are still chanting. You can work with that without asking him to come up again.'
       : partyKidReady(b) ? 'The birthday kid is up on his knees, fists ready. Your opponent catches your eye and nods towards him. The uncle is yelling for a big bump from the plastic chairs.'
       : 'The kids are still deciding whether this is scary or funny. The birthday kid is holding his mum’s hand. The uncle is yelling for a big bump from the plastic chairs.';
-  if (b.liberty && b.phase === 1 && !b.libertyDealt) return 'He was meant to step into your next move. Instead he throws a forearm you never agreed to, and it lands for real. He watches to see whether you’ll let it go.';
+  if (b.liberty && b.phase === 1 && !b.libertyDealt) return 'He was meant to step into your next move. Instead he throws a forearm you never agreed to, and it lands for real. He wants the moment. He watches to see whether you’ll let it go.';
   const exchange = boutExchange(b);
   if (exchange) return exchange.cue;
   if (b.interruptions === 'shed') {
