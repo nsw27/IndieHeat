@@ -16,3 +16,9 @@ Use `assets/arenas/framehouse-room-layer.webp` as the room reference: teal uprig
 
 - **Garage promo:** Match the shelf, fan and ladder from `assets/moments/promo-shoot-garage.webp`; it's the same garage on another night. Andrew records himself this time. Keep this splash out of the missed-trial route, which is a booking follow-up rather than promo filming.
 - **Carnival Cup:** Reference `assets/arenas/carnival-room-layer.webp` for the outdoor showground and grandstand. Match Bushido's approved gear and ink. Show the celebration after the match recap, only when that career has actually earned the cup. No change to how the result or award is decided.
+
+## Wrestler reaction art rollout
+
+Check large hands before integrating an asset: count four fingers and the thumb, check how each attaches and compare the two hands to one another. The garage promo uses a natural closed-fist gesture instead of the malformed open hand.
+
+First roster pass is scoped to named wrestlers with an authored beat and a matching approved full-body reference. Shane gets a showboat pose only while he keeps the camera; Tex gets a guard for veteran pressure; Nate gets a lost-cue pose (also when he asks for the corner cue in Story); Cal gets a frustrated pose when he misses his calls. Preserve their side of the ring, use the same art for the VS portrait and the ring where possible, and fall back to existing poses for other opponents, finish animations, tag matches and drills. Additional wrestlers need their own reference and contextual trigger rather than a reused generic reaction.

@@ -1,6 +1,6 @@
 """Measure every cut-out portrait so the game can frame it consistently.
 
-For each transparent PNG under assets/, find the box around the opaque figure
+For each transparent PNG and WebP wrestler reaction under assets/, find the box around the opaque figure
 and write it to portrait-frames.js. The game uses the box to put every
 character at the same size and eye line in a portrait card, no matter how much
 empty space the source image has around the figure.
@@ -42,7 +42,9 @@ def measure(path):
 
 def main():
     frames = {}
-    for path in sorted((ROOT / "assets").rglob("*.png")):
+    assets = ROOT / "assets"
+    sources = list(assets.rglob("*.png")) + list((assets / "wrestlers").glob("*-pose.webp"))
+    for path in sorted(sources):
         if "moments" in path.parts or "venues" in path.parts or "promos" in path.parts:
             continue
         box = measure(path)

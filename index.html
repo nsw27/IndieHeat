@@ -5103,6 +5103,25 @@ const NAMED_WRESTLER_ART = {
   'connor': { n:'connor-ring.png', casual:'connor-casual.png' },
   'tex wilde': { n:'tex-ready.png' }
 };
+const NAMED_WRESTLER_REACTIONS=Object.freeze({
+  shaneCamera:'assets/wrestlers/shane-camera-pose.webp',
+  texPressure:'assets/wrestlers/tex-pressure-pose.webp',
+  nateReset:'assets/wrestlers/nate-reset-pose.webp',
+  calStumble:'assets/wrestlers/cal-stumble-pose.webp'
+});
+function matchReactionArt(b,opponent) {
+  if (b.tag || b.drill || b.turnDisplayed || b.last?.result) return '';
+  const art=NAMED_WRESTLER_REACTIONS;
+  if (opponent==='Shane Danger' && !b.last && reelComebackRead(b)==='stolen') return art.shaneCamera;
+  if (opponent==='Tex Wilde' && !b.last && (veteranAsks(b) || b.phase===1 && b.storySpot==='veteran')) return art.texPressure;
+  if (opponent==='Nate Vale' && b.rookieReset==='lost' && b.phase===1) return art.nateReset;
+  if (opponent==='Cal Mercer' && !b.last && b.botchedSpot && b.phase===1) return art.calStumble;
+  return '';
+}
+function storyReactionArt(name,scene) {
+  return name==='Nate Vale' && scene?.t==='line' && scene.ctx?.loc==='The Rookie’s Corner' && scene.mood==='s'
+    ? NAMED_WRESTLER_REACTIONS.nateReset : '';
+}
 function namedWrestlerArt(opp, mood, casual = false) {
   const art = NAMED_WRESTLER_ART[opp?.trim().toLowerCase()];
   if (!art) return null;
@@ -5136,7 +5155,7 @@ function portraitPath(who, mood, look, handprint, billed) {
   }
   if (who === 'promo' && isCoastPromoter(billed)) return castArt('coastPromo', mood);
   if (who !== 'trainee' && ['opp','vet','heavy'].includes(who) && s.q?.[s.qi]?.t !== 'bout' && curBg !== 'connorCoaches') {
-    const backstage = namedWrestlerArt(billed, mood, true);
+    const backstage = storyReactionArt(billed,s.q?.[s.qi]) || namedWrestlerArt(billed, mood, true);
     if (backstage) return backstage;
   }
   return billed && (['opp','vet','heavy','johnny','trainee'].includes(who))
@@ -8156,7 +8175,7 @@ function genGap(k, w){
     s.f.cornerNightStarted=true;
     const ctx={loc:'The Rookie’s Corner',place:'Local hall · No booking tonight',bg:'show'};
     return [
-      L('opp','My lift’s also my corner man and he’s been put on the door. Can you sit where I can see you? If I look lost, tap your knee once. I’ll know to go back to the wristlock.','n',{ctx,nm:'Nate Vale'}),
+      L('opp','My lift’s also my corner man and he’s been put on the door. Can you sit where I can see you? If I look lost, tap your knee once. I’ll know to go back to the wristlock.','s',{ctx,nm:'Nate Vale'}),
       L('narr','You take the last folding chair. A kid at the rail asks Nate for an elbow drop. “How many?” he asks. “All of them,” she says.',null,{ctx,sceneBeat:'cornerBell'}),
       L('narr','The bell goes. Nate looks towards the kid, then to the wrong corner. His opponent gives him the wrist and waits. Nate’s still searching the room.',null,{ctx}),
       {t:'corner-night',ctx,w}
@@ -12489,10 +12508,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const showboatEntrance = opponent === 'Shane Danger' && b.phase === 0 && !last;
   const mood = turn ? 'a' : opponentHit ? 'hurt' : who === 'johnny' ? 'd' : showboatEntrance ? 'h' : 'a';
   const team = b.tag && !turn ? tagTeamArt(it) : null;
-  vsRightArt = team ? team.oppLegal : null;
+  const reactionArt=matchReactionArt(b,opponent);
+  vsRightArt = team ? team.oppLegal : reactionArt || null;
   if (!b.drill) setRight(who, mood, opponent, turn ? 'Former tag partner' : team ? 'Tonight’s other team' : 'Tonight’s opponent');
   vsRightArt = null;
-  setRingOpponent(b.drill ? null : team ? team.oppLegal : opponentArtwork(opponent, who, mood));
+  setRingOpponent(b.drill ? null : team ? team.oppLegal : reactionArt || opponentArtwork(opponent, who, mood));
   const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
   ringFrame.dataset.showMood = b.drill ? 'practice' : b.heat >= 5 ? 'roaring' : b.heat >= 3 ? 'warm' : 'quiet';
   const phases = boutPhaseOrder(b);
