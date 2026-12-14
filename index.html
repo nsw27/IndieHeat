@@ -6987,6 +6987,25 @@ function bookingPlan(o) {
   return {replacing, cashHeld, short:Math.max(0,cashHeld + dueFare(o) - s.mon),
     tripShort:Math.max(0,otherTotal + weekTripCost(o) - s.mon)};
 }
+function bookingCashSchedule(offers,cash) {
+  let reserve=0,firstShort=null;
+  for (const offer of [...offers].sort((a,b)=>a.w-b.w)) {
+    reserve+=weekTripCost(offer);
+    if (!firstShort && reserve>cash) firstShort={week:offer.w,amount:reserve-cash};
+  }
+  return {reserve,firstShort};
+}
+function bookingValue(o) {
+  if (o.standby) return 'Help the crew · No match promised';
+  if (o.traineeLead) return 'Trainee referral · Late opening';
+  if (o.earnedFeature) return 'Longer match · Bonus available';
+  if (o.held) return 'Priority return date';
+  if (o.carny==='party') return 'Win over a family crowd';
+  if (o.carny==='carnival' && o.name==='Showground Carnival Cup') return 'Cup final';
+  if (o.carny || o.rumble || o.vague) return 'Match offer';
+  return {camera:'Chance to get match footage',walkup:'Win over passing fans',local:'Work in front of local regulars',
+    community:'Work a family crowd',curfew:'Short match · Make it count'}[SHOW_CARDS[o.v]?.production] || 'Match offer';
+}
 function removeBoardPick(o) {
   const i = s.mo.picked.indexOf(o.id);
   if (i >= 0) s.mo.picked.splice(i,1);
@@ -6995,10 +7014,10 @@ function drawBookingDeal(button,o) {
   const row = button.querySelector('.offer-deal');
   row.hidden = !!s.circuit;
   if (row.hidden) return;
-  const plan = o.standby ? 'Standby · no match promised' : o.traineeLead ? 'Late opening' : o.held ? 'Held date' : 'Match offer';
+  const plan = bookingValue(o);
   const extra = bookingExtra(o);
   const cash = o.standby || o.traineeLead ? 'No pay promised' : o.carny === 'party' ? '$20 from the party' : offerPayNote(o.v,o.held);
-  const items = [['standby',plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' on the day']] : [])];
+  const items = [['standby',plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' show-day costs']] : [])];
   row.replaceChildren(...items.map(([kind,copy])=>{
     const tag = document.createElement('span');
     tag.dataset.kind = kind;
@@ -7026,7 +7045,7 @@ function updateBoardUI(){
     const balance = payBalance(o.v);
     b.querySelector('.fare').dataset.impact = fare ? 'cost' : 'info';
     if (!s.circuit) {
-      b.querySelector('.fare').textContent = fare ? '$'+fare+' upfront' : '$0 upfront';
+      b.querySelector('.fare').textContent = fare ? '$'+fare+' before the bell' : 'No fare before the bell';
       drawBookingDeal(b,o);
       b.querySelector('.st').textContent = o.passed ? 'Date gone · someone else is booked.' :
         injuryHold(o.w) ? 'Off this weekend for recovery.' :
@@ -7048,7 +7067,7 @@ function updateBoardUI(){
   if (s.circuit) {
     $('boardPlanNote').textContent = picked.length ? '$'+total+' in fares. $'+Math.max(0,cash-total)+' left.' : 'Set your travel money aside before you book.';
   } else {
-    const extras = picked.reduce((sum,o)=>sum+bookingExtra(o),0), reserve = total + extras;
+    const {reserve,firstShort}=bookingCashSchedule(picked,cash), extras=reserve-total;
     $('boardReserve').textContent = fmt('mon',reserve);
     $('boardLeft').textContent = cash >= reserve ? fmt('mon',cash-reserve) : '$'+(reserve-cash)+' short';
     $('boardLeft').parentElement.dataset.balance = cash >= reserve ? 'ready' : 'short';
@@ -7064,7 +7083,7 @@ function updateBoardUI(){
     if (injuryRestrictions(s).forced) notes.push('Your injuries may keep you off a card. Give yourself time to recover before the bell.');
     if (picked.length === SLOTS) notes.push('A third worked show adds wear and can leave you with less stamina.');
     if (extras) notes.push('$'+extras+' of this is due on show days.');
-    if (reserve>cash) notes.push('Earn the shortfall before travelling or change your dates.');
+    if (firstShort) notes.push('Without more income, the first shortfall is $'+firstShort.amount+' before the '+WEEKW[firstShort.week].toLowerCase()+' weekend.');
     $('boardPlanNote').textContent = notes.join(' ');
   }
   const lb = $('lockBtn'); if (lb) lb.textContent = mo.picked.length ? 'Book ' + mo.picked.length + (mo.picked.length === 1 ? ' date' : ' dates') : 'Take no bookings';
@@ -7087,8 +7106,10 @@ function explainUnaffordableBooking(o) {
   const pass = document.createElement('button');
   pass.type = 'button';
   pass.className = 'choice-btn';
-  pass.textContent = replacing ? 'Pass on this offer and keep the original date' : 'Let this date go';
+  pass.textContent = replacing ? 'Decline and keep the original date' : 'Decline this offer';
+  if (!s.circuit) appendChoicePreview(pass,'Give up this date · Hurts your relationship with the promoter.');
   pass.onclick = () => {
+    if (!pass.isConnected || s.mode!=='board' || o.passed || s.mo.picked.includes(o.id)) return;
     o.passed = true;
     s.rel[o.v] = Math.max(-4, (s.rel[o.v] || 0) - 1);
     s.f.missedDates = (s.f.missedDates || 0) + 1;
@@ -7097,7 +7118,18 @@ function explainUnaffordableBooking(o) {
   };
   const advice = document.createElement('p');
   advice.textContent = 'Drop another date to free up cash, take a cheaper booking, or keep a weekend free and work a shift to save for next month.';
-  msg.append(advice,pass);
+  msg.append(advice);
+  if (!s.circuit) {
+    const back=document.createElement('button');
+    back.type='button';back.className='choice-btn';back.textContent='Back to offers';
+    appendChoicePreview(back,'Keep the offer open · No relationship penalty.');
+    back.onclick=()=>{
+      msg.replaceChildren();
+      [...document.querySelectorAll('#offers .offer')].find(button=>button.dataset.id===o.id)?.focus({preventScroll:true});
+    };
+    msg.append(back);
+  }
+  msg.append(pass);
 }
 function toggleOffer(id){
   if (s.mode !== 'board' || busy) return;
