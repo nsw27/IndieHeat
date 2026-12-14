@@ -9,7 +9,7 @@ const {chromium}=require('playwright');
   p.setDefaultTimeout(8000);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
-  for(const [width,height] of [[2048,1152],[1366,768],[1024,576],[390,844],[360,640]]){
+  for(const [width,height] of [[2560,1080],[2048,1152],[1366,768],[1024,576],[390,844],[360,640]]){
    await p.setViewportSize({width,height});
    await p.evaluate(()=>{
     s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,
@@ -34,6 +34,14 @@ const {chromium}=require('playwright');
    const rects=await boxes('#acts button:not([data-week-extra])');
    assert.equal(rects.length,width<=450?2:6,JSON.stringify({width,height,layout,rects}));
    if(width>=1024){
+    const career=await p.evaluate(()=>{
+     const pane=$('bars').getBoundingClientRect();
+     return ['sk','mon','bod','rp','ca'].map(id=>{
+      const e=document.getElementById('row-'+id), r=e.getBoundingClientRect();
+      return {id,top:r.top,bottom:r.bottom,visible:r.height>0 && r.top>=pane.top-1 && r.bottom<=Math.min(innerHeight,pane.bottom)+1};
+     });
+    });
+    assert.ok(career.every(r=>r.visible),JSON.stringify({width,height,career}));
     assert.ok(rects.every(([,top,bottom,parent])=>top>=0&&bottom<=Math.min(parent,height)+2),JSON.stringify({width,height,layout,rects}));
     if(width===2048)assert.equal(new Set(rects.map(([,y])=>y)).size,1);
    }
@@ -62,8 +70,8 @@ const {chromium}=require('playwright');
     const w=2;s.q=[{t:'ot',w,ctx:weekCtx(w,'Day Job','dayJob')}];s.qi=0;show();finishTyping();
    });
    assert.equal(await p.locator('#otActs [data-k=stay] [data-impact=gain]').innerText(),'+$50 Cash');
-   assert.equal(await p.locator('#otActs [data-k=desk] [data-impact=gain]').innerText(),'+$50–$85 Cash');
-   assert.match(await p.locator('#otActs [data-k=desk]').innerText(),/2 right: \+\$20.*All 3: \+\$35/);
+   assert.equal(await p.locator('#otActs [data-k=desk] [data-impact=gain]').innerText(),'+$50–$100 Cash');
+   assert.match(await p.locator('#otActs [data-k=desk]').innerText(),/Budget 5h.*\+\$25 for a full rush/);
   }
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
