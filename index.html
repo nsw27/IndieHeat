@@ -763,6 +763,7 @@
   .pin-count[data-beat="1"] span:nth-child(1),
   .pin-count[data-beat="2"] span:nth-child(2),
   .pin-count[data-beat="3"] span:nth-child(3) { opacity: 1; animation: pin-beat-in .20s ease-out both; }
+  .pin-count[data-beat="3"] span:nth-child(3) { color:#ffdb62; text-shadow:4px 4px 0 #9c471d; }
   @keyframes pin-beat-in { from { transform: scale(1.22); } to { transform: scale(1); } }
   .pin-count[data-total="2"] span:last-child { display: none; }
   .ring-frame[data-counting="true"] .pin-count:not([data-beat]) span { animation: count-pop .62s ease-out both; }
@@ -957,7 +958,7 @@
     animation: into-cover .18s ease-out;
   }
   @keyframes into-cover { from { transform: none; } }
-  .ring-frame[data-counting="true"] .arena-ref { animation: referee-count .62s ease-out both; }
+  .ring-frame[data-counting="true"]:not(:has(.pin-count[data-beat])) .arena-ref { animation: referee-count .62s ease-out both; }
   .arena-position-light { fill: #d0f6ff; opacity: .10; transition: transform .28s ease, fill .28s ease, opacity .28s ease; }
   .bout-art:not([data-position]) .arena-position-light,
   .bout-art[data-position=""] .arena-position-light { display: none; }
@@ -11990,7 +11991,13 @@ function runPinVictory(it, pose) {
     if (pinVictoryPending !== it) return;
     if (!active()) { stopPinVictory(); present(false); return; }
     count.dataset.beat = String(number);
-    playCues(['count']);
+    if (!reduced) for (const ref of frame.querySelectorAll('.arena-ref')) {
+      const slap = ref.animate([
+        {translate:'0 0'}, {translate:number===3 ? '0 13px' : '0 9px',offset:.16}, {translate:'0 0'}
+      ], {duration:285,easing:'ease-out'});
+      slap.id = 'pin-slap-'+number;
+    }
+    playCues(['pinSlap']);
     pinVictoryTimer = setTimeout(() => {
       if (pinVictoryPending !== it) return;
       if (number < 3) tick(number + 1);
@@ -13903,6 +13910,7 @@ const SOUND_CUES = {
   blockedMove:{ notes:[240,155], wave:'triangle', gap:.085, length:.10, level:.08 },
   bell:   { notes:[756,1048], wave:'sine', gap:.088, length:.25, level:.06 },
   count:  { notes:[988], wave:'sine', gap:0, length:.42, level:.11, hold:.62 },
+  pinSlap:{ noise:true, freq:430, q:.77, length:.16, level:.125 },
   clap:   { noise:true, freq:1800, q:.68, length:.095, level:.07 },
   clapRow:  { noise:true, freq:1590, q:.58, length:.12, level:.088 },
   clapRoom: { noise:true, freq:1400, q:.52, length:.16, level:.107 },
