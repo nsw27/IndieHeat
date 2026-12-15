@@ -17,7 +17,7 @@ const {chromium}=require('playwright');
    buildTimeline();updateBars(null);show();finishTyping();
   });
   await p.evaluate(()=>document.fonts.ready);
-  assert.match(await p.locator('.week-request-note summary').textContent(),/Separate unpaid request · Crimson Star/);
+  assert.match(await p.locator('.week-inbox-open').textContent(),/Crimson Star · Load the ring trailer/);
   await p.locator('.week-booking-art').evaluate(img=>img.decode());
   assert.match(await p.locator('.week-trip-charge[data-charge=show]').textContent(),/\$18 show-day costs/);
   assert.match(await p.locator('.week-trip-charge[data-charge=travel]').textContent(),/\$8 travel/);

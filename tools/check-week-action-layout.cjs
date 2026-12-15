@@ -36,11 +36,14 @@ const {chromium}=require('playwright');
     assert.match(await physio.innerText(),/Back −4 strain/);
     assert.equal(await physio.getByText('Back −4 strain',{exact:true}).getAttribute('title'),'Back strain 6 → 2');
    }
-   assert.equal(await p.locator('.week-request-note').count(),1);
-   assert.equal(await p.locator('.week-request-note').evaluate(e=>e.open),false);
-   await p.locator('.week-request-note summary').click();
-   assert.match(await p.locator('.week-request-note p').innerText(),/The ropes are at my place/);
-   await p.locator('.week-request-note summary').click();
+   const messages=p.locator('.week-inbox-open');
+   assert.ok(await messages.isVisible());
+   await messages.click();
+   assert.match(await p.locator('#inboxReader .inbox-body-copy').innerText(),/The ropes are at my place/);
+   await p.keyboard.press('Escape');
+   assert.equal(await p.locator('#careerInbox').evaluate(e=>e.open),false);
+   assert.equal(await p.locator('#careerNotebook').evaluate(e=>e.open),false);
+   assert.equal(await messages.evaluate(e=>document.activeElement===e),true);
    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    const boxes=async selector=>p.locator(selector).evaluateAll(els=>els.filter(e=>e.getClientRects().length).map(e=>{
     const r=e.getBoundingClientRect(), parent=e.closest('#choices').getBoundingClientRect();
@@ -59,7 +62,7 @@ const {chromium}=require('playwright');
     });
     assert.ok(career.every(r=>r.visible),JSON.stringify({width,height,career}));
     assert.ok(rects.every(([,top,bottom,parent])=>top>=0&&bottom<=Math.min(parent,height)+2),JSON.stringify({width,height,layout,rects}));
-    if(width===2048)assert.equal(new Set(rects.map(([,y])=>y)).size,1);
+    if(width===2048)assert.ok(new Set(rects.map(([,y])=>y)).size<=2);
    }
    if(layout==='tabs'){
     const extra=p.getByRole('button',{name:/Requests & prep/});

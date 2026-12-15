@@ -2303,6 +2303,7 @@
       <button id="viewDetails" type="button" aria-controls="notebookBody" aria-pressed="false">Stats &amp; notebook</button>
     </div>
     <div class="file-tools" id="pauseTools">
+      <button id="inboxFromPause" type="button">Messages</button>
       <button id="returnToTitle" class="menu-act" type="button">Main menu</button>
       <button id="quitFromPause" class="menu-act" type="button">Quit game</button>
       <button id="downloadCareer" type="button">Download a copy</button>
@@ -2314,6 +2315,13 @@
     <section id="peopleBody" aria-label="People you’ve met" hidden></section>
     <section id="promotionsBody" aria-label="Promotions and dates" hidden></section>
     <div id="notebookBody"></div>
+  </div>
+</dialog>
+<dialog class="career-notebook career-inbox" id="careerInbox" aria-labelledby="inboxTitle">
+  <form method="dialog" class="notebook-top"><h2 id="inboxTitle">Messages</h2><button type="submit" autofocus>Close</button></form>
+  <div class="inbox-grid">
+    <nav class="inbox-list" id="inboxList" aria-label="Inbox"></nav>
+    <article class="inbox-reader" id="inboxReader" aria-labelledby="inboxSubject"></article>
   </div>
 </dialog>
 <dialog class="career-notebook" id="aboutGame" aria-labelledby="aboutTitle">
@@ -3975,7 +3983,11 @@ const story = [
           { who:'you', mood:'d', txt:"I told you before you printed the card. I’m not on it if he is." },
           { who:'johnny', mood:'s', txt:"I know. I’ve got the hall paid for and six matches to fill. Can I at least tell them you had to work?" },
           { who:'you', mood:'n', txt:"Tell them I pulled out. I’ll take my name off the poster I shared." },
-          { who:'narr', txt:"You sit in the car for a while before starting it. Lucky Lachlan messages first. He says if you ever get a room and a ring, he’ll be there. Tex Wilde texts the same thing before you get home." }
+          { who:'narr', txt:"You sit in the car for a while before starting it. Lucky Lachlan messages first. Tex Wilde texts before you get home.",
+            mail:[
+              {id:'lachlan-a-room',channel:'dm',sender:'Lucky Lachlan',subject:'If you put on a show',body:'If you ever get a room and a ring, I’ll be there.'},
+              {id:'tex-a-room',channel:'dm',sender:'Tex Wilde',subject:'If you put on a show',body:'If you get a room and a ring, count me in.'}
+            ] }
         ],
         res:"You lose Robby’s date. Two wrestlers offer to work a card of yours." },
       { t:"Do the show and deal with it after.",
@@ -4567,7 +4579,7 @@ function endingFor(state){
    ===================================================================== */
 const $ = id => document.getElementById(id);
 function freshState(){
-  return { name:'', ringName:'', babyfaceNamed:false, mercName:'', mon:220, tuition:0, bod:75, rp:10, ca:0, sk:0, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], stageSeen:-1, layout:1,
+  return { name:'', ringName:'', babyfaceNamed:false, mercName:'', mon:220, tuition:0, bod:75, rp:10, ca:0, sk:0, ow:0, owSeen:false, scene:0, step:0, f:{}, log:[], inbox:[], stageSeen:-1, layout:1,
            known:{}, rel:{}, owed:{}, injuries:{}, bumpCount:0, bumpLoad:0, peers:{}, clipCards:{}, tagTeam:{sync:2,plan:'none',active:false}, bookingReplies:{}, heldDate:null, backstage:{ seen:{}, pending:[] }, q:null, qi:0, qctx:null, res:null, mode:null, mo:null, monthN:0, last:{} };
 }
 let s = freshState();
@@ -5706,7 +5718,8 @@ function show(){
   if (s.f.redgumPressCounterSeen && st.redgumPressFollowup && !s.f.redgumPosterReplySeen) {
     s.f.redgumPosterReplySeen = true;
     s.q = [
-      L('narr','After pack-down, there’s a message on your wrestling page. “We left at intermission. Did we miss you?” The old poster is still pinned above it.',null,{ctx:REDGUM_POST_CTX}),
+      L('narr','After pack-down, there’s a message on your wrestling page. The old poster is still pinned above it.',null,{ctx:REDGUM_POST_CTX,
+        mail:[{id:'redgum-missed-you',channel:'dm',sender:'A fan',subject:'After the show',body:'We left at intermission. Did we miss you?'}]}),
       {t:'redgum-poster-reply',ctx:REDGUM_POST_CTX}
     ];
     s.qi = 0;
@@ -5970,6 +5983,10 @@ function renderLine(st, onCont){
   dl.className = 'dialogue' + (narr ? ' narr' : '');
   const box = $('choices'); box.innerHTML = '';
   box.appendChild(contButton(showStoryBeat(st.sceneBeat,true) || 'Continue', onCont || next));
+  if(!s.circuit && st.mail?.length){
+    const entries=st.mail.map(({id,...mail})=>addCareerMail(id,null,mail));
+    box.prepend(messagesButton(entries[0]));
+  }
   if (st.reveal) dl.dataset.reveal = 'poster';
   const variant = st.byFlag && Object.keys(st.byFlag).find(key => s.f[key]);
   typeText(dl, variant ? st.byFlag[variant] : typeof st.txt === 'function' ? st.txt(s) : st.txt, null, st.slow, !s.circuit && curStage() === 0);
@@ -7758,6 +7775,7 @@ function renderQRes(it){
     extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind});
   }
   showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, injuryChanges:it.injuryChanges, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, matchPay:!!it.paySlip, accent:it.accent, onCont:nextQ });
+  if (it.kind==='outreach-messages') $('choices').prepend(messagesButton(inboxItems().find(m=>m.id==='outreach:full')));
   if (it.comicPanels?.length) {
     const button=document.createElement('button');
     button.type='button'; button.className='choice-btn highlight-open';
@@ -7937,6 +7955,116 @@ function weekAsk(w) {
   const pool = errandPool(w);
   return pool.length ? pool[(s.monthN * 4 + w) % pool.length] : null;
 }
+// Email and DMs share one saved inbox. Reading never spends a weeknight.
+const MAIL_SUBJECT = {
+  wife:'Plans with the kids',tnt:'Load the ring trailer',vet:'Return the hall chairs',
+  cobra:'Pickup at the station',pwife:'Bring the esky',leroy:'Pick up my gear',
+  johnny:'Airport pickup',av:'Airport pickup for the show',promo:'Collect the merch box'
+};
+const MAIL_ICON = {
+  email:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+  dm:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4v-4H3V5a1 1 0 0 1 1-1Z"/><path d="M7 9h10M7 13h7"/></svg>'
+};
+function inboxItems(){
+  return Array.isArray(s.inbox) ? s.inbox.filter(m=>m && typeof m.id==='string') : [];
+}
+function addCareerMail(id,w,mail) {
+  const entries=inboxItems(), old=entries.find(m=>m.id===id);
+  if(old)return old;
+  const entry={...mail,id,when:Number.isInteger(w)?'Month '+s.monthN+' · '+WEEKW[w]+' week':'Chapter '+(curStage()+1),read:false};
+  s.inbox=[entry,...entries].slice(0,32);
+  return entry;
+}
+const FAMILY_WEAK = {
+  tnt:' He looks at the kids on your lock screen. “I had a house. She kept it. I stopped going home and the yard stayed.”',
+  vet:' “My girl used to sit at ringside. She doesn’t come now. Don’t let yours make you the one who leaves early.”',
+  johnny:' “You’ve got people to get back to. That’s why they can still ask you. Mine stopped answering.”',
+  leroy:' “Wife and kids. I tried that. The shed’s the only thing that stayed.”',
+  cobra:' “Don’t look at me like you’ve still got all of yours. Enjoy it while they pick up.”',
+  av:' “I don’t film the ones who leave for school concerts. They don’t look hungry.”',
+  promo:' “Blokes with families always need the money and never stay for the beers. You’ll do the drive.”'
+};
+function weekMail(ask,w,home){
+  const frozen=!!s.f.mustWork;
+  return addCareerMail('week:'+s.monthN+':'+w+':'+ask.who,w,{
+    channel:home?'dm':'email',sender:ask.name,who:ask.who,subject:MAIL_SUBJECT[ask.who],
+    body:ask.ask,
+    aside:!home ? FAMILY_WEAK[ask.who]?.trim() : '',
+    badge:home?'Family plans':'Unpaid request',
+    context:frozen?'Bills take priority this week. This request is not available.':home
+      ?'Spends the evening with family instead of doing another activity.'
+      :'Takes the evening. No pay. Choosing another activity can cost Reputation.'
+  });
+}
+function messagesButton(selected) {
+  const button=document.createElement('button');button.type='button';button.className='week-inbox-open';
+  button.setAttribute('aria-haspopup','dialog');
+  const refresh=()=>{
+    const unread=inboxItems().filter(m=>!m.read).length;
+    button.innerHTML=MAIL_ICON.email+'<b>Messages</b><span class="inbox-unread"></span><span class="inbox-teaser"></span><span class="inbox-chevron" aria-hidden="true">›</span>';
+    button.querySelector('.inbox-unread').textContent=unread?unread+' new':'';
+    const teaser=button.querySelector('.inbox-teaser');
+    teaser.textContent=selected?selected.sender+' · '+selected.subject:'Open inbox';
+  };
+  refresh();
+  button.onclick=()=>openCareerInbox(selected?.id,refresh);
+  return button;
+}
+function openCareerInbox(selected,onClose) {
+  const dialog=$('careerInbox'),list=$('inboxList'),reader=$('inboxReader');
+  if(dialog.open)return;
+  let current=selected||inboxItems()[0]?.id;
+  const prior=document.activeElement;
+  const labelled=(tag,cls,value)=>{
+    const el=document.createElement(tag);el.className=cls;el.textContent=value;return el;
+  };
+  const channel=m=>m.channel==='dm'?'DM':'Email';
+  function draw(markRead){
+    const entries=inboxItems(), mail=entries.find(m=>m.id===current);
+    if(markRead && mail && !mail.read){mail.read=true;save();}
+    list.replaceChildren(labelled('p','inbox-list-label','Inbox · '+entries.filter(m=>!m.read).length+' unread'));
+    for(const message of entries){
+      const row=labelled('button','inbox-row','');row.type='button';row.dataset.mailId=message.id;
+      if(message.id===current)row.setAttribute('aria-current','true');
+      row.innerHTML=MAIL_ICON[message.channel]||MAIL_ICON.email;
+      row.append(labelled('b','inbox-sender',message.sender),
+        labelled('span','inbox-channel',channel(message)),
+        labelled('span','inbox-row-subject',message.subject));
+      if(!message.read)row.append(labelled('span','inbox-new','New'));
+      row.onclick=()=>{
+        current=message.id;draw(true);
+        [...list.querySelectorAll('button')].find(b=>b.dataset.mailId===current)?.focus({preventScroll:true});
+        if(matchMedia('(max-width:600px)').matches)reader.scrollIntoView({block:'nearest'});
+      };
+      list.append(row);
+    }
+    reader.replaceChildren();
+    if(!mail){
+      const title=labelled('h3','','No messages yet');title.id='inboxSubject';
+      reader.append(title,labelled('p','inbox-body-copy','Emails and DMs show up here as you receive them.'));
+      return;
+    }
+    const stamp=labelled('p','inbox-reader-date',channel(mail)+' · '+mail.when);
+    const subject=labelled('h3','',mail.subject);subject.id='inboxSubject';
+    const byline=labelled('div','inbox-byline','');
+    const avatar=labelled('span','inbox-avatar',mail.sender.replace(/^Your |^The /,'').split(/\s+/).slice(0,2).map(w=>w[0]).join(''));
+    avatar.setAttribute('aria-hidden','true');byline.append(avatar);
+    byline.append(labelled('b','','From: '+mail.sender));
+    if(mail.badge)byline.append(labelled('span','inbox-badge',mail.badge));
+    reader.append(stamp,subject,byline,labelled('p','inbox-body-copy',mail.body));
+    if(mail.aside){
+      const aside=labelled('details','inbox-aside','');
+      aside.append(labelled('summary','','What they’ve said before'),labelled('p','',mail.aside));reader.append(aside);
+    }
+    const activeWeek=s.q?.[s.qi];
+    if(mail.context&&activeWeek?.t==='gap'&&mail.id.startsWith('week:'+s.monthN+':'+activeWeek.w+':'))
+      reader.append(labelled('p','inbox-context',mail.context));
+    reader.scrollTop=0;
+  }
+  dialog.addEventListener('close',()=>{onClose?.();prior?.focus({preventScroll:true});},{once:true});
+  // The native Escape action closes this dialog; don't also open the pause menu.
+  draw(true);dialog.showModal();
+}
 function snubAsk(ask, beats) {
   if (!ask) return beats;
   const line = beats && beats[0];
@@ -7952,15 +8080,6 @@ function snubAsk(ask, beats) {
   }
   return beats;
 }
-const FAMILY_WEAK = {
-  tnt:' He looks at the kids on your lock screen. “I had a house. She kept it. I stopped going home and the yard stayed.”',
-  vet:' “My girl used to sit at ringside. She doesn’t come now. Don’t let yours make you the one who leaves early.”',
-  johnny:' “You’ve got people to get back to. That’s why they can still ask you. Mine stopped answering.”',
-  leroy:' “Wife and kids. I tried that. The shed’s the only thing that stayed.”',
-  cobra:' “Don’t look at me like you’ve still got all of yours. Enjoy it while they pick up.”',
-  av:' “I don’t film the ones who leave for school concerts. They don’t look hungry.”',
-  promo:' “Blokes with families always need the money and never stay for the beers. You’ll do the drive.”'
-};
 function familyJab(w) {
   const lines = [
     'He sees the drawing in your bag. “Cute. I had a boy that age. He doesn’t use my name now. You’ll work twice as hard and still go home to them. That’s the weakness.”',
@@ -8388,7 +8507,6 @@ function renderGap(it){
   grid.setAttribute('aria-label','Weekly activities');
   const next = s.mo.cal.findIndex((week, w) => w >= it.w && week.show && !week.missed && !week.crewOnly);
   const nextOffer = s.mo.offers.find(o => o.id === s.mo.cal[next]?.show);
-  const standby = nextOffer?.standby;
   const carried = matchPrepFor(s.mo.cal, it.w);
   const details = next < 0
     ? { rest:'Recover before the next month.', promo:'Keep your name in circulation.' }
@@ -8483,39 +8601,22 @@ function renderGap(it){
   }
   if (!s.circuit) weekChoiceTabs(box,grid,[...grid.children]);
   box.append(grid);
-  if (ask && !s.f.mustWork) {
-    setRight(ask.who, home ? 'h' : 'd', ask.name, home ? 'Wants you there' : 'Wants it for nothing');
-    sp.textContent = ask.name; sp.className = 'speaker';
-    setAccent(CAST[ask.who].rim);
-    // A weeknight favour isn’t the promoter of the next booking.
-    if (nextOffer?.carny!=='party') setLoc(ask.name, home ? 'With the kids' : 'Unpaid');
-  }
-  const weak = ask && !home ? (FAMILY_WEAK[ask.who] || '') : '';
-  const prompt = ask && s.f.mustWork
-    ? (home
-      ? 'She was going to take you with them. “' + ask.ask + '” The bills take the week. She says she’ll send photos, and she means it.'
-      : ask.name + ' still wanted you. “' + ask.ask + '” The bills came first. You tell them you can’t.' + weak)
-    : ask ? (home ? ask.ask : ask.ask + ' Say yes and the week is gone. Nobody pays you. Say no and they remember.' + weak)
-    : s.f.mustWork ? 'The bills didn’t clear. This week is a shift at the real job. The gym, the promo and the shed wait until you’ve been paid.' :
-    standby ? 'Redgum asked you to bring your gear, but there’s no match promised. If you stay on ring crew, your prep carries into the next match you work.' :
-    !s.circuit ? weekBookingPrompt(nextOffer,next,it.w,carried) :
-    next === it.w ? 'You’re booked this Saturday. Fuel first. A shift pays it and costs you a bit of the night.'
-    : next >= 0 ? 'Prep carries into your ' + WEEKW[next].toLowerCase() + ' weekend booking.'
-    : 'No match left this month. Cash, recovery, practice or a bigger following. Pick the one Saturday will thank you for.';
-  if (ask && (prompt.length>205 || nextOffer?.carny==='party')) {
+  if (ask && !s.circuit) {
     stopTyping();
-    const note=document.createElement('details'), top=document.createElement('summary'), full=document.createElement('p');
-    note.className='week-request-note';
-    top.textContent=s.f.mustWork?'The bills come first':home?'They want you there':
-      (nextOffer?.carny==='party'?'Separate unpaid request · ':'Unpaid request · ')+ask.name;
-    full.textContent=prompt;
-    note.append(top,full);dl.replaceChildren(note);
+    dl.replaceChildren(messagesButton(weekMail(ask,it.w,home)));
     $('dbox').setAttribute('data-week-note','');
-    note.addEventListener('toggle',()=>{
-      if(!note.open)$('dbox').scrollTop=0;
-      box.querySelector('.week-choice-tabs')?.dispatchEvent(new Event('week-fit'));
-    });
-  } else typeText(dl,prompt);
+  } else {
+    if(ask && !s.f.mustWork) {
+      setRight(ask.who,home?'h':'d',ask.name,home?'Wants you there':'Wants it for nothing');
+      sp.textContent=ask.name;sp.className='speaker';setAccent(CAST[ask.who].rim);
+    }
+    typeText(dl,ask ? ask.ask : s.f.mustWork
+      ? 'Bills come first. Clock in to cover them.'
+      : !s.circuit ? weekBookingPrompt(nextOffer,next,it.w,carried)
+      : next === it.w ? 'You’re booked this Saturday. Fuel first.'
+      : next >= 0 ? 'Prep carries into your '+WEEKW[next].toLowerCase()+' weekend booking.'
+      : 'No match left this month. Work, rest or train before the next card.');
+  }
 }
 function doGap(it, k, creditor){
   if (busy || s.q?.[s.qi] !== it || k === 'physio' && (s.circuit || s.f.mustWork || s.mon<PHYSIO_FEE || !Object.keys(injuryRecoveryPlan(s,'physio')).length)) return;
@@ -8665,7 +8766,11 @@ function regularWorkBeat(w, followup = false) {
 function genGap(k, w){
   if(k==='outreach') {
     s.f.askedOutsideWrestlers=true;
-    return [R({speaker:'Your messages',head:'Seen. No reply.',
+    addCareerMail('outreach:seen',w,{channel:'dm',sender:'Wrestler on the card',subject:'Asking about a spot',
+      body:'You asked if there was room for you on the card.',badge:'Seen · No reply'});
+    addCareerMail('outreach:full',w,{channel:'dm',sender:'Another wrestler on the card',subject:'Asking about a spot',
+      body:'Card’s full, mate.',badge:'Reply'});
+    return [R({kind:'outreach-messages',speaker:'Your messages',head:'Seen. No reply.',
       txt:'One wrestler reads it without answering. Another tells you the card is full. Later you see him asking the booker for a longer match. Even if there’s room, neither of them wants to share it. Nobody forwards your name. Put the match where the booker can see it without going through them.',w,ctx:weekCtx(w,'Your messages','home'),mood:'n'})];
   }
   if(k==='post-tape') return [R({kind:'media-match-tape',speaker:'Your wrestling page',head:'The full match is up',
@@ -17818,7 +17923,9 @@ $('dbox').addEventListener('click', ev => {
   if (!s.circuit || $('vn').dataset.payoff) return;
   const b = $('choices').querySelector('button[data-primary="cont"]'); if (b) b.click();
 });
+$('inboxFromPause').onclick=()=>openCareerInbox();
 document.addEventListener('keydown', ev => {
+  if ($('careerInbox').open) return;
   if (ev.key === 'Escape' && !$('careerNotebook').open && !filesDialog.open
     && ($('play').classList.contains('active') || $('chapter').classList.contains('active'))) {
     ev.preventDefault();
