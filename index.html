@@ -13112,7 +13112,9 @@ function updateBoutCamera() {
       const frames = stance
         ? { stance:[104,31,140,143], guard:[91,33,157,160], reach:[88,34,163,143] }
         : { stance:[109,24,126,140], guard:[99,24,142,140], reach:[99,24,142,140] };
-      const ready=pose==='stance' && art.dataset.approvedGear!=='false' && matchPoseReady[combatPoseKey(stance?'bushido':'merc','ready')];
+      const fightback=stance && pose==='reach' && art.hasAttribute('data-fightback-pose');
+      const ready=art.dataset.approvedGear!=='false' && (fightback ? matchPoseReady['bushido-fightback']
+        : pose==='stance' && matchPoseReady[combatPoseKey(stance?'bushido':'merc','ready')]);
       if (roster) {
         const path=circuitWrestlerStand(roster);
         const [left,top,span,tall,aspect]=PORTRAIT_FRAMES[path] || [0,0,1,1,.68];
@@ -13122,7 +13124,7 @@ function updateBoutCamera() {
         for(const [key,value] of Object.entries({cx:center,cy:floor-1,rx:width*span*.4,ry:3.8}))shadow.setAttribute(key,value);
         art.dataset.playerGround='ready';
       } else if (ready?.aspect) {
-        const depth = wide ? 112 : 123;
+        const depth = fightback ? (wide ? 118 : 126) : wide ? 112 : 123;
         const center=stance ? 167 : 169, floor=144;
         const width=depth*ready.aspect;
         if (player.getAttribute('href') !== ready.url) player.setAttribute('href',ready.url);
@@ -13318,7 +13320,7 @@ function ringMoveBeat(impact,b) {
   return base;
 }
 const matchPoseReady={};
-const COMBAT_POSE_GEARS={bushido:['ready','kneel','seated','slam','clothesline','dropkick','sidekick'],merc:['ready','kneel','seated','slam','clothesline','dropkick','bigboot']};
+const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick'],merc:['ready','kneel','seated','slam','clothesline','dropkick','bigboot']};
 function combatPoseKey(gear,move){ return gear+'-'+move; }
 function preloadMatchPoses() {
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
@@ -13328,7 +13330,7 @@ function preloadMatchPoses() {
     const img=new Image(), entry=matchPoseReady[key]={url,aspect:0};
     img.onload=()=>{
       entry.aspect=img.naturalWidth/img.naturalHeight;
-      if ($('vn').classList.contains('in-bout') && move==='ready') updateBoutCamera();
+      if ($('vn').classList.contains('in-bout') && ['ready','fightback'].includes(move)) updateBoutCamera();
     };
     img.src=url;
   }
@@ -13739,11 +13741,9 @@ function drawMatchMeter(id, value, max, label, guide, change = 0) {
     delta.textContent=signedStat(id,change);
     void row.offsetWidth;
     row.dataset.statDirection=change>0?'up':'down';
+    // Keep the signed receipt next to the total until the next exchange;
+    // only its visual pulse ends. A save redraw doesn't replay the award.
     row.append(delta);
-    setTimeout(()=>{
-      if(!delta.isConnected)return;
-      delta.remove();delete row.dataset.statDirection;
-    },1300);
   }
 }
 function practiceChoiceNote(b, key) {
@@ -14314,6 +14314,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const roster=circuitWrestler();
   art.dataset.approvedGear = String(!roster && (b.mask || b.bushidoGear !== false));
   art.dataset.mask = String(!!b.mask);
+  const fightbackPose=!roster && !b.mask && b.bushidoGear!==false && !b.drill && !b.tag && !turn && !result &&
+    last?.motion==='strike' && ['reel-take-back','call-comeback','rehearsed-comeback','steady-comeback'].includes(last.move);
+  art.toggleAttribute('data-fightback-pose',fightbackPose);
   if (b.mask) {
     for (const [pose, file] of Object.entries(MERC_RING)) {
       const ready=pose==='stance' && matchPoseReady['merc-ready'];
@@ -14326,7 +14329,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   } else {
     for (const [pose, file] of Object.entries(bushidoMatchFile)) {
       if (pose === 'fist' || pose === 'open') continue;
-      const ready=pose==='stance' && b.bushidoGear!==false && matchPoseReady['bushido-ready'];
+      const ready=pose==='reach' && fightbackPose ? matchPoseReady['bushido-fightback'] :
+        pose==='stance' && b.bushidoGear!==false && matchPoseReady['bushido-ready'];
       const href = roster ? artworkURL(circuitWrestlerStand(roster)) : ready?.aspect ? ready.url : artworkURL('assets/bushido/match/' + file + '.png');
       if (bushidoMatchArt[pose].getAttribute('href') !== href) {
         bushidoMatchArt[pose].dataset.ready = '';

@@ -52,18 +52,31 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     if(!wrestleBeat(it.b,'reel-take-back'))throw Error('Expected the comeback to be playable');
     renderBout(it,true);finishTyping();
    });
+   const loss=p.locator('label:has(#boutWind) .match-stat-delta');
+   const gain=p.locator('label:has(#boutHeat) .match-stat-delta');
+   assert.equal(await loss.textContent(),'−2');
+   assert.equal(await gain.textContent(),'+2');
+   assert.equal(await loss.evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'match-delta-hit');
    if(gear==='bushido') {
      assert.equal(await reaction.getAttribute('data-reaction'),'fightback');
+     await p.waitForFunction(()=>$('boutArt').hasAttribute('data-fightback-pose') &&
+       $('bushidoReach').getAttribute('href')?.endsWith('bushido-fightback.webp'));
      assert.equal(await reaction.locator('blockquote').textContent(),'My turn!');
      await p.waitForFunction(()=>$('exchangePanel').querySelector('img').complete && $('exchangePanel').querySelector('img').naturalWidth>0);
      if(process.env.CAPTURE_PLAYER && !reduced) {
        await p.waitForTimeout(880);
        await p.screenshot({path:process.env.CAPTURE_PLAYER});
      }
-   }else assert.doesNotMatch(await reaction.locator('img').getAttribute('src'),/bushido-comeback-close/);
+   }else {
+     assert.doesNotMatch(await reaction.locator('img').getAttribute('src'),/bushido-comeback-close/);
+     assert.equal(await ring.getAttribute('data-fightback-pose'),null);
+   }
    assert.equal(await reaction.locator('img').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'exchange-comic-pan');
    assert.equal(await reaction.locator('blockquote').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'exchange-comic-throb');
+   await p.waitForTimeout(1450);
+   assert.equal(await loss.textContent(),'−2','receipt remains visible after its glow finishes');
    await stage('lock','breath');
+   assert.equal(await loss.count(),0,'next exchange clears the old delta');
    if(gear==='bushido') {
      assert.equal(await reaction.getAttribute('data-reaction'),'breath');
      assert.equal(await reaction.locator('blockquote').textContent(),'Breathe. Listen.');
@@ -120,12 +133,6 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     assert.equal(await ring.getAttribute('data-get-up'),'kickout','interactive kickout still gets the transitional pose');
     assert.equal(await p.locator('#choices button').first().isEnabled(),true);
     await p.evaluate(()=>s.q[s.qi].b.position='corner');
-   await stage('lock','breath');
-   if(gear==='bushido') {
-     assert.equal(await reaction.getAttribute('data-reaction'),'breath');
-     assert.equal(await reaction.locator('blockquote').textContent(),'Breathe. Listen.');
-     assert.match(await reaction.locator('img').getAttribute('src'),/bushido-seated\.webp$/);
-   }
     await stage('bump','sell');
     await p.waitForFunction(()=>ringRecoveryFrames.some(x=>x.href?.includes('-seated.webp')));
     await stage('rope-break','ropes',2);
