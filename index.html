@@ -6192,10 +6192,10 @@ const VENUES = {
   johnny:    { name:'', who:'johnny', role:'Running his own show', foodChance:.35 },
 };
 const SHOW_CARDS = {
-  awf: { production:'curfew', lateArc:'cover', theme:'hall', arc:'tow',
+  awf: { production:'curfew', theme:'hall', arc:'tow',
     call:'The hall caretaker is waiting with his keys. You’ve got the short slot before they clear the floor.',
     pay:'The caretaker is stacking chairs around the door table. The promoter is counting the float beside him.' },
-  pcyc: { production:'curfew', lateArc:'raise', theme:'club', arc:'tickets',
+  pcyc: { production:'curfew', theme:'club', arc:'tickets',
     call:'The junior basketball draw goes up on the wall as they finish the tape. They need everybody off the court on time.',
     pay:'The line for the canteen has cleared. The promoter has the door takings next to the unsold team raffle tickets.' },
   backyard: { production:'community', lateArc:'rookie', theme:'yard', arc:'tow', bg:'yard',
@@ -6204,16 +6204,16 @@ const SHOW_CARDS = {
   stranger: { production:'curfew', lateArc:'runningOrder', theme:'hall', arc:'tickets',
     call:'There’s one show licence pinned up by the door and a finish time underlined twice. The booker asks you to keep the match short.',
     pay:'The promoter’s bag is zipped and resting against the door. You can still catch them before the keys change hands.' },
-  tntInter: { production:'walkup', lateArc:'finisher', theme:'convention', arc:'clip',
+  tntInter: { production:'walkup', rivalryArc:'finisher', theme:'convention', arc:'clip',
     call:'Your crowd is mostly people on their way between stalls. You’ve got an opening to give them a reason to stop.',
     pay:'The stalls around the ring have started packing. The booker is by the service exit signing the floor staff out.' },
-  bcw: { production:'local', lateArc:'rookie', theme:'shed', arc:'slot',
+  bcw: { production:'local', rivalryArc:'cover', lateArc:'rookie', theme:'shed', arc:'slot',
     call:'The boys he came with have the front rows. The booker wants you to make the local look like the hardest bloke in town.',
     pay:'The owners are counting the door in the same corner they keep the belts. A couple of trainees are already taking the ring down.' },
   av: { production:'camera', lateArc:'runningOrder', theme:'camera', arc:'clip',
     call:'One corner has lights. The other has a pillar between it and the camera. The booker wants the comeback on the side he can sell.',
     pay:'The camera cases are open beside the cash tin. The promoter is talking about what he can cut into a trailer.' },
-  country: { production:'local', lateArc:'runningOrder', theme:'hall', arc:'tow',
+  country: { production:'local', rivalryArc:'raise', lateArc:'runningOrder', theme:'hall', arc:'tow',
     call:'Your opponent’s footy club took most of the seats. The promoter wants somebody brave enough to wind them up.',
     pay:'The promoter has moved the cash tin to the kitchen. The woman washing up asks you how far you’ve got to drive.' },
   widebay: { production:'community', lateArc:'rookie', theme:'coast', arc:'slot',
@@ -6359,7 +6359,10 @@ function payApproachRelation(v, approach) {
 function showPayChoiceRead(v, approach, terms) {
   const balance = payBalance(v), advance = terms.travelAdvance || 0;
   const parts = [];
-  if (v === 'widebay') {
+  const purse = validBookingReply(v, terms.reply) ? BOOKING_REPLIES[terms.reply].purse : null;
+  if (purse) {
+    parts.push('$' + (purse - Math.min(purse, advance)) + ' agreed show pay' + (advance ? ' after travel advance' : ''));
+  } else if (v === 'widebay') {
     const cash = widebayPay(terms.early, approach);
     parts.push('$' + (cash - Math.min(cash, advance)) + ' tonight' +
       (advance ? ' after the travel advance' : '') + (cash < 50 ? ' · $' + (50-cash) + ' still owed' : ''));
@@ -6382,7 +6385,9 @@ function showPayChoiceRead(v, approach, terms) {
   else if (approach === 'quiet') parts.push('Keep it private · No extra work');
   return parts.join(' · ');
 }
-function showPay(v, { approach, held, early, unpaid }) {
+function showPay(v, { approach, held, early, unpaid, reply }) {
+  const purse = validBookingReply(v, reply) ? BOOKING_REPLIES[reply].purse : null;
+  if (purse) return { cash:purse, promised:purse };
   if (v === 'widebay') {
     const cash = widebayPay(early, approach);
     return { cash, promised:50 };
@@ -6455,7 +6460,7 @@ function postBeats(v, won, opp, cfg, vague, ctx){
   // Ring action wraps up before we cut backstage for the envelope.
   if (ctx) B.forEach(beat => { beat.ctx = cfg.quiet ? ctx : {...ctx, place:'Ringside · After the bell', bg:venueRoom(v,{carny:cfg.carny},vague) || 'show'}; beat.ringBilling = !cfg.quiet; });
   const bellBeats = B.length;
-  if (cfg.ask) B.push({ t:'pay', v, won, vague, held:cfg.held, travelAdvance:cfg.travelAdvance, carny:cfg.carny, partyId:cfg.partyId });
+  if (cfg.ask) B.push({ t:'pay', v, won, vague, held:cfg.held, reply:cfg.reply, travelAdvance:cfg.travelAdvance, carny:cfg.carny, partyId:cfg.partyId });
   else {
     B.push(...promoterPay(v, vague, 'quiet', cfg));
   }
@@ -6488,7 +6493,7 @@ function promoterPay(v, vague, approach, terms = {}) {
       : 'I said up to fifty. I’ve got cameras to pay for. Ask me when I see you next.')
       : 'That’s yours. Tell the event page what a good night it was when you share the clip.'));
   } else if (cash) {
-    beats.push(line('Here’s a fifty. It’s all I’ve got left for the wrestlers.'));
+    beats.push(line(terms.reply && BOOKING_REPLIES[terms.reply]?.purse ? 'Here’s the '+cash+' we agreed before the show.' : 'Here’s a fifty. It’s all I’ve got left for the wrestlers.'));
   } else if (approach === 'crew') {
     beats.push(line('Cheers for staying back. The trainees usually do it for the ring time.'));
   } else if (approach === 'public') {
@@ -6685,7 +6690,9 @@ function storyPast(loc) {
   const at = story.findIndex(sc => sc.loc === loc);
   return at >= 0 && s.scene > at;
 }
-function offerPayNote(v, held) {
+function offerPayNote(v, held, reply) {
+  const purse = validBookingReply(v, reply) && BOOKING_REPLIES[reply].purse;
+  if (purse) return '$'+purse+' guaranteed after the bell';
   if (v === 'widebay') return '$50 quoted · worth it for the room';
   if (v === 'av') return held ? '$40 quoted · a filmed card' : '$30–50 quoted · a filmed card';
   if (v === 'tntInter') return '$50 if available · a long drive, a bigger room';
@@ -7123,7 +7130,7 @@ function drawBookingDeal(button,o) {
   if (row.hidden) return;
   const plan = bookingValue(o);
   const extra = bookingExtra(o);
-  const cash = o.standby || o.traineeLead ? 'No pay promised' : o.carny === 'party' ? '$20 from the party' : offerPayNote(o.v,o.held);
+  const cash = o.standby || o.traineeLead ? 'No pay promised' : o.carny === 'party' ? '$20 from the party' : offerPayNote(o.v,o.held,o.reply);
   const items = [['standby',plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' show-day costs']] : [])];
   row.replaceChildren(...items.map(([kind,copy])=>{
     const tag = document.createElement('span');
@@ -7168,7 +7175,7 @@ function updateBoardUI(){
         broke ? 'You’re $' + short + ' short. Tap for options.' :
         o.standby ? (sel ? 'On your card · ' : '') + 'Standby · you give up the Saturday shift' :
         o.traineeLead ? (sel ? 'On your card · ' : '') + 'Late opening · no pay promised' :
-        status + ' · ' + offerPayNote(o.v, o.held) + (balance ? ' · $' + balance + ' still owed' : '');
+        status + ' · ' + offerPayNote(o.v, o.held, o.reply) + (balance ? ' · $' + balance + ' still owed' : '');
       b.querySelector('.fare').textContent = fare ? '$'+fare : 'Free';
     }
   });
@@ -10108,38 +10115,35 @@ function runNearFall(box, onDone, {underCover,it} = {}) {
   btn.focus({preventScroll:true});
 }
 
-/* Read the tell. A liberty is a real shot, so the only skill is seeing it
-   coming: set feet, maybe a fake, then the shoulder drops. Tucking on the
-   real tell takes some of the sting out. It never changes the booked result. */
+/* Read the tell in the comic panel. A clean read reduces the hit’s wear; it never changes the booked result. */
 function runTuckRead(box, it, onDone) {
   const beat = document.createElement('section');
   beat.className = 'nearfall-beat tuck-beat';
   beat.dataset.live = 'false';
   beat.dataset.tell = 'ready';
-  const opp = it?.opp || 'He';
   const art = opponentArtwork(it?.opp);
   const venue = $('arenaBackdrop')?.getAttribute('href') || artworkURL('assets/minigames/rope-break.webp');
   beat.style.setProperty('--tuck-venue','url("'+venue+'")');
   beat.innerHTML = '<p id="tuck-instruction"></p><div class="tuck-panel" aria-hidden="true">'
     + '<span class="tuck-angle">READ THE TELL</span><img class="tuck-opp" alt="" draggable="false">'
     + '<b class="tuck-word">SQUARE UP</b><strong class="tuck-pop"></strong></div>'
-    + '<div class="tuck-tells" aria-hidden="true"><span data-tell="feet">Feet set</span><span data-tell="fake">Hip twitch · fake</span><span data-tell="drop">Shoulder drops · TUCK</span></div>'
+    + '<div class="tuck-tells" aria-hidden="true"><span data-tell="feet">Feet set</span><span data-tell="fake">Hip twitch · fake</span><span data-tell="drop">Shoulder drops · NOW</span></div>'
     + '<div class="nearfall-status tuck-status" role="status"></div>';
-  beat.querySelector('p').textContent = opp.split(' ')[0]+' is going to throw it for real. Tuck your chin when his shoulder drops. Don’t bite on the hip.';
+  beat.querySelector('p').textContent = 'Press Slip the shot when the panel says NOW. Ignore the fake.';
   const img = beat.querySelector('.tuck-opp'), word = beat.querySelector('.tuck-word');
   const status = beat.querySelector('.tuck-status'), burst = beat.querySelector('.tuck-pop');
   img.src = artworkURL(art);
-  status.textContent = 'Optional · Clean tuck: 2 less Body lost · Flinch at a fake: −1 Crowd';
+  status.textContent = 'Optional · Clean dodge: 2 less Body lost · Flinch at a fake: −1 Crowd';
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'choice-btn timing-hit tuck-hit';
-  btn.textContent = 'Square up';
+  btn.textContent = 'Watch the opponent';
   btn.setAttribute('aria-describedby','tuck-instruction');
   beat.append(btn);
   let started = false, done = false, tell = 'ready', cueAt = null, quality = null;
   const jobs = [];
   const after = (fn,ms) => jobs.push(delayChallenge(beat,fn,ms));
   const clear = () => jobs.forEach(cancelChallengeJob);
-  const windowMs = FAST ? 700 : 380;
+  const windowMs = FAST ? 950 : 440;
   const fakes = FAST ? 1 : Math.random() < .3 ? 0 : Math.random() < .7 ? 1 : 2;
   const show = (next, text, live = false) => {
     tell = next; beat.dataset.tell = next; beat.dataset.live = String(live);
@@ -10153,11 +10157,11 @@ function runTuckRead(box, it, onDone) {
     beat.dataset.live = 'false';
     const q = quality || 'late';
     beat.dataset.result = q === 'hit' ? 'hit' : 'miss';
-    burst.textContent = q === 'hit' ? 'TUCKED!' : q === 'flinch' ? 'BIT ON IT' : 'WHACK!';
+    burst.textContent = q === 'hit' ? 'GLANCING HIT!' : q === 'flinch' ? 'BIT ON IT' : 'WHACK!';
     playCues([q === 'hit' ? 'lock' : 'strike']);
-    status.textContent = q === 'hit' ? 'Chin down. It lands on the top of your head.' :
+    status.textContent = q === 'hit' ? 'You see it coming. It clips you instead of landing clean.' :
       q === 'flinch' ? 'You flinched at the fake. The front row saw it.' :
-      q === 'early' ? 'You tucked too soon and had to look up again.' : 'Too slow. It catches you flush.';
+      q === 'early' ? 'You moved too soon. He waited you out.' : 'Too slow. It catches you flush.';
     after(() => onDone(q), FAST ? 100 : 620);
   };
   const sequence = () => {
@@ -10166,22 +10170,22 @@ function runTuckRead(box, it, onDone) {
     let at = FAST ? 200 : 520 + Math.round(Math.random()*360);
     for (let n = 0; n < fakes; n++) {
       after(() => { if (!quality) { show('fake','HIP TWITCH'); status.textContent = 'Not yet…'; } }, at);
-      at += FAST ? 300 : 420 + Math.round(Math.random()*300);
+      at += FAST ? 550 : 420 + Math.round(Math.random()*300);
       after(() => { if (!quality) { show('feet','FEET SET'); } }, at);
       at += FAST ? 150 : 260 + Math.round(Math.random()*260);
     }
     after(() => {
       if (quality) return;
-      show('drop','SHOULDER!', true);
+      show('drop','NOW!', true);
       cueAt = challengeNow();
-      status.textContent = 'Tuck now!';
+      status.textContent = 'Slip the shot!';
       after(() => { if (!quality) settle(); }, windowMs);
     }, at);
   };
   btn.onclick = () => {
     if (done || document.hidden || $('careerNotebook').open) return;
     if (!started) {
-      started = true; btn.textContent = 'Tuck your chin';
+      started = true; btn.textContent = 'Slip the shot';
       sequence();
       return;
     }
@@ -10189,8 +10193,8 @@ function runTuckRead(box, it, onDone) {
     quality = tell === 'fake' ? 'flinch' : tell === 'drop' && cueAt !== null && challengeNow() - cueAt <= windowMs ? 'hit' : 'early';
     if (quality === 'hit') beat.dataset.snap = 'true';
     if (quality === 'early') {
-      // An early tuck isn't a flinch, but he waits you out and throws it anyway.
-      status.textContent = 'Too soon. He waits for you to look up.';
+      // Anticipating the real cue costs the chance to lessen the hit.
+      status.textContent = 'Too soon. He waits for you to move back.';
       clear();
       after(settle, FAST ? 120 : 420);
       return;
@@ -10329,44 +10333,70 @@ function runHotTag(box, it, onDone, onBack) {
     options.querySelectorAll('button').forEach(el=>el.disabled=true);
     delayChallenge(panel,()=>onDone(route.key),FAST?80:550);
   };
+  const lanes = ['inside','ropes'];
+  const rivalArt = artworkURL(tagTeamArt(it).oppLegal);
   const drawLanes = blocked => {
-    laneBoard.hidden=false;
-    laneBoard.replaceChildren(...['inside','ropes'].map(lane=>{
-      const tile=document.createElement('span');tile.dataset.guard=String(lane===blocked);
-      tile.textContent=laneName[lane]+(lane===blocked?' · Rival':' · Open');return tile;
+    laneBoard.hidden = false;
+    laneBoard.replaceChildren(...lanes.map(lane => {
+      const tile = document.createElement('span');
+      tile.dataset.guard = String(lane === blocked);
+      if (lane === blocked) {
+        const guard = document.createElement('img');
+        guard.src = rivalArt; guard.alt = ''; guard.draggable = false; tile.append(guard);
+      }
+      const label = document.createElement('b');
+      label.textContent = laneName[lane] + (lane === blocked ? ' · Blocked' : ' · Open');
+      tile.append(label); return tile;
     }));
   };
-  const chooseLunge = (route,i) => {
-    // The opponent starts on the nearest line and follows the first fake.
-    // A wide ring position starts the guard toward the ropes instead.
-    const start=['ropes','corner'].includes(b.position)?'ropes':'inside';
-    panel.dataset.stage='fake';setSight(!!t.lane);drawLanes(start);
-    read.textContent='Rival holds '+laneName[start].toLowerCase()+'. Threaten the open lane to draw them across.';
+  const safeReset = (readout, route) => {
+    panel.dataset.stage='blocked'; laneBoard.hidden=true;
+    read.textContent=readout;
     options.replaceChildren();
-    for(const [n,lane] of ['inside','ropes'].entries())addButton('Fake '+laneName[lane].toLowerCase(),()=>{
-      if(!panel.isConnected || delivered)return;
-      const baited=lane!==start;
-      const payoff=baited?route:routes.find(r=>r.key==='direct'&&!r.locked);
-      panel.dataset.stage='lane';setSight(true);drawLanes(lane);
-      const other=lane==='inside'?'ropes':'inside';
-      read.textContent=(baited?'Rival follows '+laneName[lane].toLowerCase()+'. ':'He holds his ground. No big reaction. ')+laneName[other]+' is open.';
-      options.replaceChildren();
-      for(const [j,path] of ['inside','ropes'].entries()){
-        const blocked=path===lane;
-        const btn=addButton('Dive '+laneName[path].toLowerCase(),()=>{
-          if(blocked){
-            panel.dataset.stage='blocked';laneBoard.hidden=true;
-            read.textContent='He cuts you off. The ref can see a plain tag after the reset.';
-            options.replaceChildren();
-            const reset=addButton('Make the plain tag',()=>commit(hotTagBlockedRoute(b)),'hot-tag-commit','1');
-            reset.append(effects(hotTagBlockedRoute(b)));reset.focus({preventScroll:true});
-          }else commit(payoff || route);
-        },'hot-tag-route',String(j+1));
-        if(blocked){const note=document.createElement('span');note.textContent='Guarded · Cut off before the tag';btn.append(note,effects(hotTagBlockedRoute(b)));}
-        else btn.append(effects(payoff || route));
+    const reset=addButton('Make the plain tag',()=>commit(route),'hot-tag-commit','1');
+    reset.append(effects(route)); reset.focus({preventScroll:true});
+  };
+  const chooseLunge = (route,i) => {
+    // Stable for this exchange (Back/Save can't reroll it), but not given away by ring position.
+    const start=lanes[((b.pinRoll || 0) + (b.phase || 0) + (own ? 0 : 1)) % 2];
+    const other=lanes.find(lane=>lane!==start);
+    panel.dataset.stage='fake'; setSight(!!t.lane); drawLanes(start);
+    read.textContent='Fake to the open side. When the rival moves, dive into the gap before it closes.';
+    options.replaceChildren();
+    for(const [n,lane] of lanes.entries())addButton('Fake '+laneName[lane].toLowerCase(),()=>{
+      if(!panel.isConnected || delivered || challengePausedAt!==null || document.hidden)return;
+      if(lane===start){
+        const plain=routes.find(r=>r.key==='direct'&&!r.locked);
+        safeReset('He holds his ground. Take the plain tag instead.',plain);
+        return;
       }
-      addButton('Change approach',()=>showRoutes(i),'hot-tag-back');
-      options.querySelector('button')?.focus({preventScroll:true});
+      panel.dataset.stage='lane'; setSight(true); drawLanes(other);
+      read.textContent='Gap '+laneName[start].toLowerCase()+'! Dive now.';
+      playCues(['lock']);
+      options.replaceChildren();
+      const windowMs=FAST?2600:1650, until=challengeNow()+windowMs;
+      const miss=()=>safeReset('He shuts the gap. The ref can still see a plain tag after the reset.',hotTagBlockedRoute(b));
+      const close=delayChallenge(panel,miss,windowMs);
+      for(const [j,path] of lanes.entries()) {
+        const btn=addButton('Dive '+laneName[path].toLowerCase(),()=>{
+          if(!panel.isConnected || delivered || challengePausedAt!==null || document.hidden)return;
+          cancelChallengeJob(close);
+          if(challengeNow()>=until || path!==start) miss();
+          else commit(route);
+        },'hot-tag-route',String(j+1));
+        btn.dataset.open=String(path===start);
+      }
+      const clock=document.createElement('progress');
+      clock.className='hot-tag-window'; clock.max=windowMs; clock.value=windowMs;
+      clock.setAttribute('aria-label','Time before the gap closes'); options.append(clock);
+      const tick=()=>{
+        if(!clock.isConnected||delivered)return;
+        clock.value=Math.max(0,until-challengeNow());
+        if(clock.value)delayChallenge(panel,tick,55);
+      };
+      delayChallenge(panel,tick,55);
+      // Don't focus the answer. Move focus to the equivalent physical button.
+      options.querySelectorAll('button')[n]?.focus({preventScroll:true});
     },'hot-tag-route',String(n+1));
     addButton('Change approach',()=>showRoutes(i),'hot-tag-back');
     options.querySelector('button')?.focus({preventScroll:true});
@@ -11219,7 +11249,9 @@ function genShow(w){
   const opponents = bookingOpponentPool(s,o.v);
   const previous = lastSinglesOpponent(s);
   const called = o.rematch?.opp || reply?.opponent || (o.circuitCard ? 'Rocco Steel' : '');
-  const opp = tag ? 'Ternhaven Challengers' : called || chooseFreshOpponent(opponents, previous);
+  const sharedFootage = !o.vague && !o.carny && !o.publicShow && !o.rumble && !o.earnedFeature
+    && backstageArcForShow(s,o.v,curStage()) === 'finisher';
+  const opp = tag ? 'Ternhaven Challengers' : called || (sharedFootage ? 'Kid Venom' : chooseFreshOpponent(opponents, previous));
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const cup = !s.circuit && o.carny==='carnival' && o.name==='Showground Carnival Cup' && !s.f.carnivalCupWon;
@@ -13940,7 +13972,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         extra.className = 'match-timing-hint';
         extra.textContent = timing === 'rope' ?
           (key === 'heel-crawl-rope' ? 'Clean crawl: +1 extra Stamina · Risk a hit' : 'Optional rope challenge · Keep Crowd or risk a hit') :
-          timing === 'tuck' ? 'Optional: read his tell · Clean tuck: 2 less Body lost · Flinch at a fake: −1 Crowd' :
+          timing === 'tuck' ? 'Optional: read his tell · Clean dodge: 2 less Body lost · Flinch at a fake: −1 Crowd' :
           timing === 'hot-tag' ? 'Read the corner · Choose how to make a legal tag' :
           timing === 'five-count' ? 'Leave early, or hit the bigger move on four' :
           timing === 'lift' ? 'Tap to lift · Clean: +1 Stamina back · Too slow: no slam, −1 Stamina' + (controlCutoffEnabled(b) ? ', −1 Crowd' : '') :
@@ -14512,7 +14544,7 @@ function finishBout(it, result) {
     travelAdvance:it.travelAdvance, ctx:{loc:CARNY.party.name,place:'By the driveway · Pack-down',bg:'partyLawn'}}];
   if (b.awardCard==='international') return [recap];
   const backstage = expo ? {...ctx,place:'Larkhaven · Crew table after the match',bg:'expoCrew'} : afterMatchContext(ctx,false);
-  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, ending, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny, partyId:b.partyId }, it.vague, backstage);
+  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, ending, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, reply:it.reply, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny, partyId:b.partyId }, it.vague, backstage);
   if (expo) {
     while (beats[0]?.ctx?.place === 'Ringside · After the bell') beats.shift();
     beats.unshift(L('narr',expoWonOver
@@ -14541,10 +14573,8 @@ function finishBout(it, result) {
     { nm:'Mick “The Rig” Doyle', ctx:backstage }));
   const house = b.production && SHOW_CARDS[it.venue];
   const stage = curStage();
-  const late = stage >= 4 && stage < 7 && !s.bookingReplies[it.venue]
-    && !s.backstage.pending.some(deal => deal.v === it.venue);
-  const arc = house && (s.backstage.seen[house.arc] && late ? house.lateArc : house.arc);
-  if (w != null && s.mo && arc && !s.backstage.seen[arc]) beats.push({ t:'backstage', arc, v:it.venue, vague:it.vague, ctx:backstage });
+  const arc = house && backstageArcForShow(s, it.venue, stage);
+  if (w != null && s.mo && arc && (arc !== 'finisher' || it.opp === 'Kid Venom' && !b.tag && !b.mask && !result.method)) beats.push({ t:'backstage', arc, v:it.venue, vague:it.vague, ctx:backstage });
   if (w != null && s.mo && feedback?.rep && !s.mo.returnInvited && stage < 7) {
     s.mo.returnInvited = true;
     beats.push({t:'return-date', v:it.venue, vague:it.vague, ctx:backstage});
@@ -14826,6 +14856,18 @@ function runPackDown(box, onDone, opts = {}) {
   if (opts.protectBody) wrap.querySelector('p').textContent += ' A clean load inside the clock saves 1 Body.';
   const packArt = opts.party ? 'assets/minigames/pack-down-trailer.webp' : 'assets/locations/off-ring/hall-loadout.webp';
   wrap.querySelector('.pack-panel').style.setProperty('--pack-comic','url("'+artworkURL(packArt)+'")');
+  const stack = document.createElement('div');
+  stack.className = 'pack-stack';
+  stack.setAttribute('aria-label','Ring layers, top to bottom');
+  for (const [key,label] of PACK_JOBS) {
+    const layer=document.createElement('span');
+    layer.innerHTML=comicMiniMark(key)+'<b>'+label+'</b>';
+    stack.append(layer);
+  }
+  const loading = document.createElement('div');
+  loading.className = 'pack-loading';
+  const slots = wrap.querySelector('.pack-trailer');
+  slots.before(loading); loading.append(stack,slots);
   const count=wrap.querySelector('.pack-count');
   const trailer = wrap.querySelector('.pack-trailer'), jobs = wrap.querySelector('.pack-jobs'), burst = wrap.querySelector('.pack-burst');
   for (let i = 0; i < PACK_JOBS.length; i++) {
@@ -14841,12 +14883,6 @@ function runPackDown(box, onDone, opts = {}) {
   const limit = FAST ? 60000 : 7000;
   const bar = wrap.querySelector('.pack-clock b'), secs = wrap.querySelector('.pack-clock span');
   secs.textContent = (limit/1000).toFixed(1)+' s · starts on your first grab';
-  const reshuffle = () => {
-    const left = [...jobs.querySelectorAll('.pack-job:not(:disabled)')];
-    for (let i = left.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [left[i],left[j]]=[left[j],left[i]]; }
-    left.forEach(el => jobs.append(el));
-    jobs.querySelectorAll('.pack-job:disabled').forEach(el => jobs.append(el));
-  };
   const wrapUp = () => {
     done = true; cancelChallengeJob(clockJob);
     wrap.dataset.result = mistakes === 0 ? 'hit' : 'miss';
@@ -14867,6 +14903,7 @@ function runPackDown(box, onDone, opts = {}) {
     mistakes++; timedOut = true;
     for (let i = next; i < order.length; i++) {
       const slot = trailer.children[i], job = PACK_JOBS[i];
+      stack.children[i].classList.add('off');
       slot.innerHTML = comicMiniMark(job[0])+'<span>'+job[1]+'</span>'; slot.classList.add('on'); delete slot.dataset.next;
       jobs.querySelector('[data-job="'+job[0]+'"]')?.setAttribute('disabled','');
     }
@@ -14892,6 +14929,7 @@ function runPackDown(box, onDone, opts = {}) {
       if (t0 === null) { t0 = challengeNow(); tick(); }
       if (key === order[next]) {
         b.disabled = true; b.classList.add('packed');
+        stack.children[next].classList.add('off');
         const slot = trailer.children[next];
         slot.innerHTML = comicMiniMark(key)+'<span>'+label+'</span>';
         slot.classList.add('on');
@@ -14905,7 +14943,7 @@ function runPackDown(box, onDone, opts = {}) {
         say(label+' loaded'+(next===order.length ? '.' : ' · '+(order.length-next)+' to go.'), 'ok');
         playCues([key === 'steel' ? 'slam' : 'mat']);
         if (next === order.length) wrapUp();
-        else { reshuffle(); jobs.querySelector('button:not(:disabled)')?.focus({preventScroll:true}); }
+        else jobs.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
       } else {
         mistakes++;
         b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong');
@@ -14920,7 +14958,7 @@ function runPackDown(box, onDone, opts = {}) {
     done=true; cancelChallengeJob(clockJob);
     onDone(null);
   });
-  skip.textContent='Load it normally';
+  skip.textContent='Load at normal pace';
   box.append(wrap);
   wrap.scrollIntoView({ block:'nearest' });
   jobs.querySelector('button').focus({ preventScroll:true });
@@ -14988,7 +15026,7 @@ function renderPayChoice(it) {
   const balance = payBalance(it.v);
   const both = balance > 0 && it.v === 'av';
   const early = it.v === 'widebay' && it.w == null && it.ctx.loc === 'Ternhaven';
-  const promised = it.held ? returnPurse(it.v) : 0;
+  const promised = BOOKING_REPLIES[it.reply]?.purse || (it.held ? returnPurse(it.v) : 0);
   const cue = (it.carny && CARNY[it.carny] ? CARNY[it.carny].after : (SHOW_CARDS[it.v]?.pay || 'The promoter is by the door while the crew stack chairs.')) +
     (early ? ' You’re still waiting for the promised fifty.'
       : promised ? ` The booker quoted $${promised} when they held the date.` : '');
@@ -15003,13 +15041,13 @@ function renderPayChoice(it) {
     const button = document.createElement('button');
     button.className = 'choice-btn';
     button.textContent = label;
-    appendChoicePreview(button, showPayChoiceRead(it.v, approach, {early, travelAdvance:it.travelAdvance, carny:it.carny}));
+    appendChoicePreview(button, showPayChoiceRead(it.v, approach, {early, reply:it.reply, travelAdvance:it.travelAdvance, carny:it.carny}));
     button.onclick = () => {
       if (!button.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
       const settle = mistakes => {
       if (s.q?.[s.qi] !== it) return;
-      const beats = promoterPay(it.v, it.vague, approach, { early, held:it.held, travelAdvance:it.travelAdvance, carny:it.carny });
+      const beats = promoterPay(it.v, it.vague, approach, { early, held:it.held, reply:it.reply, travelAdvance:it.travelAdvance, carny:it.carny });
       if (mistakes != null) {
         const pay = beats.find(beat => beat.e && beat.e.bod < 0) || beats.find(beat => beat.txt && beat.e);
         if (pay) { if (mistakes === 0 && pay.e.bod < 0) pay.e.bod += 1; pay.txt += PACK_LINE[mistakes > 1 ? 'many' : mistakes]; }
@@ -15018,7 +15056,7 @@ function renderPayChoice(it) {
       save();
       renderQ();
       };
-      if (approach === 'crew') runPackDown(choices, settle); else settle(null);
+      if (approach === 'crew') runPackDown(choices, settle, {protectBody:true}); else settle(null);
     };
     choices.append(button);
   }
@@ -15097,7 +15135,9 @@ function renderBackstage(it) {
   if (it.callback) hideRight();
   else {
     const p = promoterOf(it.v, it.vague);
-    setRight(p.who, 'n', p.nm, p.role);
+    const wrestler = {cover:['opp','Lucky Lachlan'],raise:['opp','Shane Danger'],finisher:['opp','Kid Venom']}[it.arc];
+    if (wrestler) setRight(wrestler[0], 'n', wrestler[1], 'Wrestler');
+    else setRight(p.who, 'n', p.nm, p.role);
   }
   $('speaker').textContent = it.callback ? 'Your phone' : 'Backstage';
   $('speaker').className = 'speaker';
@@ -15542,9 +15582,21 @@ function clearSave(key = saveKey()){
 const okWho = w => w === 'narr' || w === 'you' || Object.hasOwn(CAST, w);
 const validEffects = value => value == null || typeof value === 'object' && !Array.isArray(value)
   && STAT_KEYS.every(k => value[k] == null || (['ca','sk'].includes(k) ? Number.isInteger(value[k]) : Number.isFinite(value[k])));
+function backstageArcForShow(state, v, stage) {
+  const house = SHOW_CARDS[v], venue = VENUES[v];
+  if (!house || !venue || stage < venue.stages[0] || stage > venue.stages[1]) return null;
+  const {seen, pending} = state.backstage;
+  if (!seen[house.arc]) return house.arc;
+  if (stage < 4 || stage >= 7 || state.bookingReplies[v] || pending.some(deal => deal.v === v)) return null;
+  // Don't start a dispute whose next-date offer can't be fulfilled at this venue.
+  if (stage < venue.stages[1] && house.rivalryArc && !seen[house.rivalryArc]) return house.rivalryArc;
+  return house.lateArc && !seen[house.lateArc] ? house.lateArc : null;
+}
 function venueHasArc(v, arc) {
   const house = SHOW_CARDS[v];
-  return !!house && (house.arc === arc || house.lateArc === arc);
+  // Keep review saves from before these incidents moved to open venues loadable.
+  return !!house && (house.arc === arc || house.lateArc === arc || house.rivalryArc === arc
+    || (v === 'awf' && arc === 'cover') || (v === 'pcyc' && arc === 'raise'));
 }
 function validBookingReply(v, reply) {
   return Object.hasOwn(BOOKING_REPLIES, reply)
@@ -15840,6 +15892,7 @@ function validState(x){
         && i.w >= 0 && i.w < 4 && (i.confirm == null || typeof i.confirm === 'boolean'))
       || (i.t === 'return-date' && !!i.ctx && !!x.mo && Object.hasOwn(SHOW_CARDS, i.v) && Number.isInteger(i.w) && i.w >= 0 && i.w < 4)
       || (i.t === 'pay' && Object.hasOwn(VENUES, i.v) && typeof i.won === 'boolean' && !!i.ctx
+        && (i.reply == null || validBookingReply(i.v, i.reply) && !!BOOKING_REPLIES[i.reply].offer)
         && (i.held == null || typeof i.held === 'boolean' && Object.hasOwn(SHOW_CARDS, i.v)))
       || (i.t === 'door' && i.ctx && typeof i.ctx.loc === 'string')
       || (i.t === 'duty' && i.ctx && typeof i.ctx.loc === 'string' && typeof i.opp === 'string' && Object.hasOwn(VENUES, i.v)
@@ -16402,7 +16455,7 @@ function renderCareerPromotions(state,focus) {
       line(WEEKW[o.w]+' weekend · '+status,'promotion-meta');
       const extra=bookingExtra(o);
       const costs=(dueFare(o) ? fmt('mon',dueFare(o))+' upfront' : 'No cash due upfront')+(extra?' · '+fmt('mon',extra)+' extra on the day':'');
-      line(costs+' · '+(o.standby||o.traineeLead?'No pay promised':o.carny==='party'?'$20 from the party':offerPayNote(v,o.held)));
+      line(costs+' · '+(o.standby||o.traineeLead?'No pay promised':o.carny==='party'?'$20 from the party':offerPayNote(v,o.held,o.reply)));
       if(o.publicShow) line('This date is outdoors between acts. Make the comeback clear before the cameras and foot traffic move on.');
     } else {
       const active=recapStage(state)>=VENUES[v].stages[0] && recapStage(state)<=VENUES[v].stages[1];

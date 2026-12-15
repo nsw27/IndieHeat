@@ -30,7 +30,7 @@ In a featured singles match, choosing to give or take a near fall switches to a 
 
 ### Hot tag: read the corner
 
-A straight tag or calling the ref keeps it safe. The illustrated cut-in shows both wrestlers’ Stamina and warns you if the incoming partner is gassed. For a bigger reaction, use the fake and dive if you have enough Teamwork and Stamina. Read which lane the rival is guarding: threaten the open lane so they follow, then cut back through the gap. Faking into a guard lets you take a plain tag, not the big crowd reaction. Diving into their guard costs the original Stamina, loses the reaction, and leaves a legal tag after the ref resets it. Every route shows what it costs before you commit. No timer, no spend if you back out before contact, and no change to the booked winner.
+A straight tag or calling the ref keeps it safe. The illustrated cut-in shows both wrestlers’ Stamina and warns if the incoming partner is gassed. If you have the Teamwork and Stamina to risk it, fake into the open lane. The rival’s portrait moves across and is briefly out of the way. Press the numbered key or click the open dive before the visible gap meter closes (1.65 s). The hold changes between exchanges, not when you back out. A fake into the guard keeps the plain-tag payout; a missed or blocked dive spends the attempted Stamina without the crowd bump. The referee still sees a legal tag after the reset. The safe approach has no timer, and neither route changes the booked winner. Pause freezes the gap.
 
 ### Cut a match reel
 
@@ -89,7 +89,7 @@ The first time helping builds Rep. Lift when the veteran lifts. A clean lift is 
 ## Gameplay pass, 15 Dec 2026
 
 - **Road to Ternhaven:** each trip draws its own ten-row road from the booking, so it can't be learned by heart. The rows close up toward the end, and late gaps often sit two lanes over. Fuel burns a little faster: with no cans, one crash leaves you short. There are still five cans, at $5 each, with the same $25 cap.
-- **Pack-down:** a 7-second clock starts on your first grab, and the pieces reshuffle after every load. The prompt no longer gives the order away. A wrong grab gets a hint about what is on top. If time runs out, the crew finishes the load and it doesn't count as clean. A clean load inside the clock still saves 1 Body. "Load it normally" is unchanged.
+- **Pack-down:** a 7-second clock starts on your first grab, with an illustrated ring-layer strip beside the trailer. The pieces are shuffled at the start, then stay put while you play. A wrong grab gets a hint about what is on top. If time runs out, the crew finishes the load and it doesn't count as clean. A clean load inside the clock still saves 1 Body. "Load at normal pace" keeps the ordinary outcome.
 - **Tape study:** six clips, two drawn for each study night and kept through a reload. The payout is unchanged: get both reads right for +1 extra Skill.
 
 ### Read the tell (liberty stiff shot), added 15 Dec 2026
@@ -97,8 +97,8 @@ The first time helping builds Rep. Lift when the veteran lifts. A clean lift is 
 When an opponent takes a liberty (or in a rumble's stiff-shot exchange) and you choose **Eat the shot and sell it**, an optional cut-in opens.
 
 - He sets his feet, may twitch a hip once or twice as a fake, then drops his shoulder.
-- Press **Tuck your chin** while SHOULDER! shows (380 ms, 700 ms in fast mode).
-- Clean tuck: 2 less Body wear and a lighter head load (1 instead of 3).
+- Press **Slip the shot** while **NOW!** shows (440 ms, 950 ms in fast mode).
+- Clean read: 2 less Body wear and lower strain. The hit still clips you.
 - Pressing on the hip fake: −1 Crowd. Too early, too late or skipped: the plain outcome.
 - The booked finish never changes. The match card shows the deal before you commit.
 - Code: `runTuckRead` in index.html, `tuckReadReady` and the `tuck` delivery in bout.js. Test: `tools/check-tuck-read.cjs`.

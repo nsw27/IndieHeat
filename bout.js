@@ -1852,7 +1852,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     if (kind === 'tuck' && tuckShot) {
       if (clean) {
         b.wear = Math.max(wearBefore, b.wear - 2);
-        text += ' You saw his shoulder drop and tucked your chin. It still lands, but on the top of your head, not your jaw.';
+        text += ' You saw the shoulder drop and slipped the worst of the shot. It clips you, but you stay in the match.';
       } else if (quality === 'flinch') {
         b.heat--;
         text += ' You flinched at his fake before the real one came. The front row saw you flinch.';
@@ -2092,7 +2092,7 @@ function hotTagApproaches(b) {
       cleanView ? 'The ref has a clear view of your corner.' : 'Bring the ref around first.',
       directCost,directCrowd,stamina < directCost ? 'Legal wrestler needs 1 Stamina' : ''),
     ...(!cleanView ? [route('call','Call the ref over','Save your breath. No extra cheer.',0,0)] : []),
-    route('lunge','Fake the reach, then dive','Draw them in, then cut back.',
+    route('lunge','Fake the reach, then dive','Read the open side and beat the closing gap. A cut-off spends the Stamina without the cheer.',
       lungeCost,3,t.sync < 3 ? 'Needs 3 Teamwork' : stamina < lungeCost ? 'Legal wrestler needs '+lungeCost+' Stamina' :
         room <= directCrowd ? 'A straight tag gets the same Crowd' : '')
   ];

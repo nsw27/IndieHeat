@@ -112,61 +112,61 @@ const BACKSTAGE_ARCS = {
       ]
     }
   },
-  // Later visits: the people you help can still hang you out to dry.
+  // Keep these arc and reply keys stable for careers already in progress.
   cover: {
     offer: {
-      title:'Cover for Lachlan',
-      prompt:'Lucky Lachlan pulls you aside at the merch table. A bigger show two hours north wants him the same night as this hall’s next card. It pays three times as much. He asks you to tell the booker he’s crook if anybody asks, just this once.',
+      title:'Lachlan hasn’t made bell time',
+      prompt:'Lucky Lachlan calls from the road. The opener is in ten minutes and he won’t make it. He asks you to tell the booker he’s running late and take the match if she needs someone. You’ve already worked once tonight.',
       options:[
-        { label:'Say you’ll cover for him', preview:'Help a mate get the bigger booking · You’re in it if it comes out', text:'Lachlan grips your hand and says you’re a lifesaver. He already has the drive planned.', e:{}, follow:true },
-        { label:'Tell him to ask the booker himself', preview:'Stay out of it · Lachlan won’t forget you said no', text:'Lachlan says “fair enough” in the voice people use when it isn’t. He goes to find someone else.', e:{}, peerName:'Lucky Lachlan', peer:'overruled' }
+        { label:'Tell the booker and cover the opener', preview:'Keep the card moving · Take a second match on tired legs', text:'You pass on his message, then work the short opener the booker asks for. Lachlan walks in halfway through the next match.', e:{bod:-2,rp:1}, follow:true },
+        { label:'Pass on the message but leave the match alone', preview:'Protect your body · The booker finds a different stand-in', text:'You tell the booker he’s late and that you’re done for the night. She swaps the first two matches and calls someone still in gear.', e:{} }
       ]
     },
     callback: {
-      title:'The booker found the other poster',
-      prompt:'The booker saw Lachlan on the poster for the show up north. When she asked him, Lachlan said covering was your idea and you’d sorted it with her. She wants to hear it from you.',
+      title:'Lachlan thinks you took his spot',
+      prompt:'The booker tells Lachlan the stand-in worked well enough that she might use you in the opener again. He tells the locker room you were angling for his slot. You still have the message where he asked for cover.',
       options:[
-        { label:'Tell her the truth, including your part', preview:'Clear the air · You both wear it', text:'You tell her he asked and you said yes. She says she’d rather know than be lied to. Lachlan hears it from her, not you, and he stops saying hello.', e:{rp:1}, rel:1, peerName:'Lucky Lachlan', peer:'bumped' },
-        { label:'Wear it so he keeps the booking', preview:'Protect Lachlan · Your name takes the hit', text:'You say it was your idea. The booker writes something down and stops looking at you. Lachlan sends a thumbs-up and nothing else.', e:{rp:-2}, rel:-2, reply:'cover-hold' },
-        { label:'Ask for both of you in the same room', preview:'Make him say it to your face · Risk the booker’s patience', text:'Lachlan tries the same story with you standing there and can’t finish it. The booker books you against him next time and tells you both to sort it out in the ring.', e:{rp:1}, rel:-1, reply:'cover-rematch' }
+        { label:'Show the booker his message in private', preview:'Clear up who asked · Keep out of the locker-room argument', text:'The booker checks the time on the message against the run sheet. She leaves your name on the list but keeps the conversation between you.', e:{rp:1}, rel:1 },
+        { label:'Leave the opener to Lachlan', preview:'Put the argument down · Give up this hall’s next date', text:'You tell the booker you were only standing in and you’ll sit the next date out. Lachlan gets his opener back. You get a weekend at home.', e:{bod:2}, reply:'cover-hold' },
+        { label:'Offer to work the opener against him', preview:'Get the next date · Lachlan starts with less Trust', text:'The booker needs an opener and you’re both free. She books the two of you together and tells Lachlan she expects him to stick to the call.', e:{}, peerName:'Lucky Lachlan', peer:'bumped', reply:'cover-rematch' }
       ]
     }
   },
   raise: {
     offer: {
-      title:'Ask for more together',
-      prompt:'Shane Danger has done the sums. The hall is full every month and the undercard still gets forty dollars. He wants the four of you to go to the booker together and ask for sixty. “If we all ask, she can’t say no to everyone.”',
+      title:'Four wrestlers, one pay ask',
+      prompt:'Shane Danger says four of you are on forty each, and fuel keeps eating it. He wants you all to ask for sixty before accepting another date, so the booker can’t go down the list and fill it at forty.',
       options:[
-        { label:'Put your name on it with the others', preview:'Stand with the undercard · The booker will remember who asked', text:'Shane writes four names on the back of a run sheet. Yours is second.', e:{}, follow:true },
-        { label:'Keep your head down for now', preview:'Stay out of the pay fight · The others notice', text:'Shane shrugs and says he’ll leave a space for you. The others look at you a bit longer than usual.', e:{rp:-1} }
+        { label:'Agree to hold out together', preview:'Ask for better pay as a group · No deal yet', text:'You tell him to put your name on the message, with the other three. Nobody’s been paid or promised a date.', e:{}, follow:true },
+        { label:'Keep your booking separate from the pay ask', preview:'Keep the offered date in play · Negotiate your own rate', text:'You tell him you won’t bargain for someone else’s money. Shane leaves your name off the message.', e:{} }
       ]
     },
     callback: {
-      title:'Shane got his sixty',
-      prompt:'The booker rings you. Shane came in on his own on Tuesday and took sixty for himself. He told her the rest of you were “happy as you are”. She wants to know if that’s true before she prints the pay sheet.',
+      title:'Shane took a separate deal',
+      prompt:'The booker asks if forty will still get you there. She’s already offered Shane sixty to run his usual match and help set up. He took it and said he wasn’t speaking for the others anymore. There’s no missing money, just three people left bargaining on their own.',
       options:[
-        { label:'Ask for the sixty for all four', preview:'Back pay for the undercard · Shane will remember who rang', text:'You tell her what Shane told the rest of you. She goes quiet, then agrees to fifty for the undercard. The other three hear it was you who rang back.', e:{mon:20,rp:2}, rel:-1, peerName:'Shane Danger', peer:'burned', reply:'raise-fifty' },
-        { label:'Tell her you’re fine with forty', preview:'Keep the booker happy · The undercard stays on forty', text:'She thanks you for being easy to work with. At the next show the other three change in the car park.', e:{rp:-2}, rel:2 },
-        { label:'Call Shane out in front of the locker room', preview:'Win over the locker room · Shane won’t trust you in the ring', text:'You read out the run sheet with four names on it. Shane laughs it off until nobody laughs with him. The booker puts you two on the next card.', e:{rp:1,ow:1}, peerName:'Shane Danger', peer:'burned', reply:'raise-rematch' }
+        { label:'Ask for fifty before taking another date', preview:'Get a written $50 show guarantee instead of $40', text:'She won’t match Shane’s deal. She can put fifty against your name for the next show. You ask her to put it in the booking message.', e:{}, rel:-1, reply:'raise-fifty' },
+        { label:'Turn down the forty and tell the other two', preview:'Back the pay ask · Give up the next paid date at this hall', text:'You let the other two know what was offered, without telling them what to do. The booker fills your date from the reserve list.', e:{rp:2}, rel:-1, reply:'raise-hold' },
+        { label:'Take the forty if Shane works the match with you', preview:'Keep a paid date · Shane starts with less Trust', text:'The booker needs somebody across from Shane and agrees to keep the show rate at forty. You and Shane can talk pay after the bell; the finish is still the booker’s call.', e:{}, peerName:'Shane Danger', peer:'burned', reply:'raise-rematch' }
       ]
     }
   },
   finisher: {
     offer: {
-      title:'Kid Venom wants your finish',
-      prompt:'Kid Venom is cutting a highlight reel for a promoter interstate. He asks if he can use your finish on it, just for the reel. “Nobody down there has seen it. It’s not like I’m doing it here.”',
+      title:'Venom wants the match footage',
+      prompt:'Kid Venom needs a reel for an interstate booker. He asks for a clip from the match you just worked together. It’s the only angle he has with a crowd in the shot. You tell him he can use it privately, if the two of you get credited.',
       options:[
-        { label:'Let him borrow it for the reel', preview:'Help him get the booking · It’s your move on the tape', text:'He thanks you twice and asks you to show him the grip. You walk him through it on the crash mat.', e:{}, follow:true },
-        { label:'Help him build his own finish', preview:'A late night on the crash mat · Kid Venom would work with you again', text:'You stay an hour after the show and help him find something that suits his size. He lands it on the third go and laughs like a kid.', e:{bod:-3,sk:1}, peerName:'Kid Venom', peer:'trusted' }
+        { label:'Send him the clip for his private reel', preview:'Help his pitch · No permission to post it publicly', text:'You send the clip with the show name and both names in the message. He says he’ll use that credit.', e:{}, follow:true },
+        { label:'Offer him a link to the credited match instead', preview:'Help without handing over the raw clip', text:'You send the event video and point him to the near fall. Anyone who opens it can see who worked the match.', e:{} }
       ]
     },
     callback: {
-      title:'Your finish is on his poster',
-      prompt:'The expo card is out. Kid Venom is on it, and the photo is him hitting your finish. The page calls it “the Venom Drop”. People at work have started sending you the link.',
+      title:'The clip went public without your name',
+      prompt:'Venom has put your exchange up as his own highlight. He cropped the event slate and tagged the show, not you. The expo page shared it. People are asking for him back, and most of them don’t know who he worked.',
       options:[
-        { label:'Let it go and find a new finish', preview:'Keep the peace · Lose the move the crowd knows you for', text:'You tell him congratulations and mean about half of it. You start working on something new in the garage.', e:{rp:1,ca:-2,sk:1} },
-        { label:'Ask the booker for a match over it', preview:'Settle it in the ring · Kid Venom won’t make it easy', text:'The booker loves it. Two blokes, one finish. She puts it on the next card and tells you both to make it look personal.', e:{ca:2}, rel:1, peerName:'Kid Venom', peer:'bumped', reply:'finisher-rematch' },
-        { label:'Post the old clip that shows it was yours', preview:'The crowd sees whose move it was · The booker won’t like the comments', text:'The old clip gets more views in a night than anything you’ve posted. Kid Venom stops replying. So does the booker, for a while.', e:{ca:3}, rel:-2, peerName:'Kid Venom', peer:'burned' }
+        { label:'Ask the expo page to correct the credit', preview:'Get your name on the clip · No rematch requested', text:'You send the original event link. The page adds both names to the caption. You get credit without sending anybody after Venom.', e:{ca:2}, rel:1 },
+        { label:'Pitch a rematch with both names on the poster', preview:'Use the attention to get a featured date · Venom starts with less Trust', text:'The booker sees people asking for more and offers you a featured rematch. You ask for both names on the poster before you say yes.', e:{}, peerName:'Kid Venom', peer:'bumped', reply:'finisher-rematch' },
+        { label:'Post your own full-angle clip', preview:'Reach more people · Strain things with Venom and the expo', text:'You post the full exchange under both names. The crowd gets to see both sides of the exchange. Venom takes his tag off the post.', e:{ca:3}, rel:-2, peerName:'Kid Venom', peer:'burned' }
       ]
     }
   }
@@ -186,9 +186,10 @@ const BOOKING_REPLIES = {
   'run-sprint': { arc:'runningOrder', offer:'The booker has reserved a short slot before the main event.', format:'sprint' },
   'run-timed': { arc:'runningOrder', offer:'The booker has reserved a fixed time-limit draw.', format:'timed' },
   'run-hold': { arc:'runningOrder', notice:'The booker filled the slot after you gave it back.' },
-  'cover-hold': { arc:'cover', notice:'The booker has gone quiet since you took the blame for Lachlan’s night off.' },
-  'cover-rematch': { arc:'cover', offer:'The booker put you across from Lucky Lachlan. You both know why.', opponent:'Lucky Lachlan' },
-  'raise-fifty': { arc:'raise', offer:'The undercard is on fifty now. The booker kept a date for you anyway.' },
-  'raise-rematch': { arc:'raise', offer:'The booker put you across from Shane Danger after the run sheet came out.', opponent:'Shane Danger' },
-  'finisher-rematch': { arc:'finisher', offer:'Two blokes, one finish. The booker has you against Kid Venom.', opponent:'Kid Venom', format:'feature' }
+  'cover-hold': { arc:'cover', notice:'You gave the opener back to Lucky Lachlan and sat this date out.' },
+  'cover-rematch': { arc:'cover', offer:'The booker has you and Lucky Lachlan opening together.', opponent:'Lucky Lachlan' },
+  'raise-fifty': { arc:'raise', offer:'$50 show guarantee in writing, paid after you work the card.', purse:50 },
+  'raise-hold': { arc:'raise', notice:'You turned down forty. The booker has filled this date.' },
+  'raise-rematch': { arc:'raise', offer:'The booker has put you across from Shane Danger. $40 guaranteed after the show.', purse:40, opponent:'Shane Danger' },
+  'finisher-rematch': { arc:'finisher', offer:'The booker has you against Kid Venom again. Both names are on the card.', opponent:'Kid Venom', format:'feature' }
 };

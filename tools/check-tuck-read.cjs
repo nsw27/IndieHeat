@@ -51,12 +51,12 @@ const {chromium}=require('playwright');
     await p.evaluate(()=>{show();finishTyping();});
     await p.locator('[data-move="eat-stiff"]').click();
     const beat=p.locator('.tuck-beat');await beat.waitFor();
-    assert.match(await beat.innerText(),/Clean tuck: 2 less Body lost/);
+    assert.match(await beat.innerText(),/Clean dodge: 2 less Body lost/);
     if(action==='skip'){await p.getByRole('button',{name:'Continue without timing'}).click();}
     else {
-     await p.getByRole('button',{name:'Square up'}).click();
+     await p.getByRole('button',{name:'Watch the opponent'}).click();
      await p.waitForFunction(t=>document.querySelector('.tuck-beat')?.dataset.tell===t,action==='tuck'?'drop':'fake');
-     await p.getByRole('button',{name:'Tuck your chin'}).click();
+     await p.keyboard.press('Enter');
      if(width===1366&&action==='tuck') await p.screenshot({path:'/tmp/tuck-hit.png'});
     }
     await p.waitForFunction(()=>s.q[s.qi].b.last);
@@ -65,7 +65,7 @@ const {chromium}=require('playwright');
     return r;
    };
    const tuck=await play('tuck'), flinch=await play('flinch'), skip=await play('skip');
-   assert.equal(tuck.wear,numbers.hit.wear);assert.match(tuck.text,/tucked your chin/);
+   assert.equal(tuck.wear,numbers.hit.wear);assert.match(tuck.text,/slipped the worst of the shot/);
    assert.equal(flinch.heat,numbers.flinch.heat);assert.match(flinch.text,/flinched/);
    assert.equal(skip.wear,numbers.plain.wear);
    const overflow=await p.evaluate(()=>{show();finishTyping();return document.documentElement.scrollWidth>innerWidth+1;});

@@ -34,7 +34,7 @@ const {pathToFileURL}=require('node:url');
    assert.match(await page.locator('.pack-count').textContent(),/^1/);
    assert.equal(await page.locator('.pack-slot.on').textContent(),'Ropes');
    assert.equal(await page.locator('.pack-slot.on svg').count(),1);
-   await page.getByRole('button',{name:'Load it normally'}).click();
+   await page.getByRole('button',{name:'Load at normal pace'}).click();
    await page.waitForFunction(()=>s.q[s.qi].t==='res');
    assert.equal(await page.evaluate(()=>s.q[s.qi].e.bod),-2);
    await page.evaluate(()=>{

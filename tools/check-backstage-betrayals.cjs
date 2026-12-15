@@ -10,15 +10,33 @@ const {pathToFileURL}=require('node:url');
   const page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
-  const cases=[['awf','cover','Lucky Lachlan'],['pcyc','raise','Shane Danger'],['tntInter','finisher','Kid Venom']];
+  const cases=[['bcw','cover','Lucky Lachlan'],['country','raise','Shane Danger'],['tntInter','finisher','Kid Venom']];
   for(const [v,arc,who] of cases){
-   assert.equal(await page.evaluate(([v,arc])=>SHOW_CARDS[v].lateArc===arc && venueHasArc(v,arc),[v,arc]),true);
+   const live=await page.evaluate(([v,arc,who])=>{
+    s=freshState(); Object.assign(s,{name:'Andrew',stageSeen:5,scene:story.findIndex(x=>x.stage===5),monthN:4,mode:'month',mon:350,bod:90});
+    const first=backstageArcForShow(s,v,5);
+    s.backstage.seen[first]=true;
+    const next=backstageArcForShow(s,v,5);
+    const ctx={loc:'Hall',place:'The ring',bg:'hall'};
+    s.mo={n:4,stage:5,offers:[],picked:[],cal:[{},{},{},{}],wk:0,played:0};
+    const bout=makeBout({opp:who,caller:OPP_CALLERS[who],finish:'loss',venue:v,w:0,ctx});
+    bout.b.production=SHOW_CARDS[v].production;
+    const returned=finishBout(bout,{won:false,rep:1}).find(it=>it.t==='backstage');
+    return {first,next,returned:returned?.arc,valid:venueHasArc(v,arc),expired:backstageArcForShow(s,v,8)};
+   },[v,arc,who]);
+   assert.equal(live.next,arc);assert.equal(live.returned,arc);assert.equal(live.valid,true);assert.equal(live.expired,null);
    const callback=await page.evaluate(arc=>BACKSTAGE_ARCS[arc].callback.options.length,arc);
    for(let i=0;i<callback;i++){
     const start=async (cb)=>page.evaluate(([v,arc,cb])=>{
      s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,stageSeen:5,mon:200,scene:story.findIndex(x=>x.stage===5),monthN:3});
      showScreen('play');buildTimeline();updateBars();
-     s.q=[{t:'backstage',arc,v,callback:cb,w:1,ctx:{loc:'Backstage',place:'After the show',bg:'locker'}}];s.qi=0;show();finishTyping();
+     s.mode='month';
+     s.mo={n:3,wk:1,stage:5,offers:[],picked:[],played:1,cal:[{},{},{},{}]};
+     if(cb){
+      s.backstage.pending=[{arc,v,due:13}];s.backstage.seen[arc]=true;
+      s.q=[{t:'gap',w:1}];
+     }else s.q=[{t:'backstage',arc,v,callback:false,w:1,ctx:{loc:'Backstage',place:'After the show',bg:'locker'}}];
+     s.qi=0;show();finishTyping();
     },[v,arc,cb]);
     // The offer: commit, so a follow-up is scheduled.
     await start(false);
@@ -39,11 +57,29 @@ const {pathToFileURL}=require('node:url');
      assert.equal(after.reply[v],option.reply);
      const reply=await page.evaluate(r=>BOOKING_REPLIES[r],option.reply);
      if(reply.opponent)assert.equal(reply.opponent,who);
+     const path=await page.evaluate(([v,r])=>{
+      s.known[v]=true;s.mode='month';s.monthN++;
+      const set=genOffers(5), match=set.offers.find(o=>o.reply===r), notice=set.notices.find(o=>o.reply===r);
+      const data=BOOKING_REPLIES[r];
+      if(!match) return {notice:!!notice};
+      s.mo.offers=set.offers;s.mo.wk=match.w;s.mo.cal[match.w].show=match.id;
+      const show=genShow(match.w).find(i=>i.t==='call')?.bout;
+      if(!show) return {missing:true,match};
+      const payout=finishBout(show,{won:show.b.finish==='win',rep:1}).find(i=>i.t==='pay');
+      const env=promoterPay(v,false,'quiet',payout).find(i=>i.speaker==='Pay');
+      return {opp:show.opp,trust:show.b.trust,book:payout?.reply,paid:data.purse?env.e.mon:null, board:offerPayNote(v,false,r)};
+     },[v,option.reply]);
+     if(reply.notice) assert.equal(path.notice,true);
+     else {
+      assert.equal(path.book,option.reply,JSON.stringify(path));
+      if(reply.opponent){assert.equal(path.opp,who);assert.ok(path.trust<=1,JSON.stringify(path));}
+      if(reply.purse){assert.equal(path.paid,reply.purse);assert.match(path.board,new RegExp(reply.purse+' guaranteed'));}
+     }
     }
     assert.ok(await page.evaluate(v=>Object.entries(s.bookingReplies).every(([vv,r])=>validBookingReply(vv,r)),v));
    }
   }
   assert.deepEqual(errors,[]);
-  console.log('cover, raise and finisher arcs: offers schedule a follow-up, every follow-up previews, records the person and books the promised rematch');
+  console.log('Three live rivalry triggers, following-week callbacks, next-month dates, reduced rematch Trust and show-day pay passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
