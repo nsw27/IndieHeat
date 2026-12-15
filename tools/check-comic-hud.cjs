@@ -20,6 +20,21 @@ const {pathToFileURL}=require('node:url');
    ];
   });
   assert.deepEqual(states,['clap','up','down','down','up','watch']);
+  if(width===1366) {
+   const loaded=await p.evaluate(async()=>{
+    const cards=['booked','safe-singles','slam','body-rebound','refuse-finish','rope-break','pair-hot','lock','guard','party-high-five'].map(ComicHud.moveArt);
+    const week=['work','collect','gym','mobility','weights','physio','promo','media','tape','travel','booking','crew','backstage','merch'].map(action=>{
+      const button=document.createElement('button');ComicHud.careerArt(button,action);return button.firstElementChild;
+    });
+    return Promise.all([...cards,...week].map(async node=>{
+      const img=node.querySelector('img');await img.decode();
+      return {key:node.dataset.ink,ready:img.naturalWidth>=200};
+    }));
+   });
+   assert.equal(new Set(loaded.map(row=>row.key)).size,24);
+   assert.ok(loaded.every(row=>row.ready));
+  }
+
   await p.evaluate(()=>{
    s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,bod:75,sk:15,stageSeen:3,scene:story.findIndex(sc=>sc.stage===3)});
    const it=makeBout({opp:'Brayden “The Bull” Hart',caller:'showboat',finish:'win',venue:'pcyc',w:2,ctx:{loc:'A kid’s birthday party',place:'On the lawn',bg:'partyLawn'}});
@@ -32,9 +47,15 @@ const {pathToFileURL}=require('node:url');
    assert.match(await damage.textContent(),/75\/100.*Wear this match \+2.*Back strain 5\/12/s);
    assert.equal(await crowd.getAttribute('data-reaction'),'clap');
    assert.equal(await crowd.locator('.comic-crowd-stack .on').count(),3);
-   assert.equal(await crowd.locator('.clap-left').evaluate(el=>getComputedStyle(el).animationName),'none');
+   assert.equal(await crowd.locator('img').first().evaluate(el=>getComputedStyle(el).animationName),'none');
+   await crowd.locator('img').first().evaluate(el=>el.decode());
+   await crowd.locator('.comic-clap-contact').evaluate(el=>el.decode());
+   await p.emulateMedia({reducedMotion:'no-preference'});
+   assert.equal(await crowd.locator('.comic-clap-contact').evaluate(el=>getComputedStyle(el).animationName),'comic-clap-frame');
+   await p.emulateMedia({reducedMotion:'reduce'});
    const card=p.locator('#choices [data-move="safe-singles"]');
    await card.locator('.comic-move-art[data-ink="cover"]').waitFor({state:'visible'});
+   await card.locator('.comic-move-art img').evaluate(el=>el.decode());
    const clipping=await p.locator('#choices button[data-move]:visible').evaluateAll(bs=>bs.some(e=>e.getBoundingClientRect().bottom>innerHeight));
    assert.equal(clipping,false,width+' choices are visible');
    if(process.env.COMIC_SHOT) {
