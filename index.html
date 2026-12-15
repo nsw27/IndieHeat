@@ -5597,6 +5597,7 @@ function setDesk(kind, title = ''){
   delete vn.dataset.payoff;
   delete vn.dataset.resultSize;
   delete vn.dataset.payday;
+  delete vn.dataset.matchPay;
   delete vn.dataset.storyBeat;
   $('storyBeat').hidden = true;
   $('resultHeading').hidden = true;
@@ -6212,6 +6213,8 @@ function showResultView(o){
   const vn = $('vn'), heading = $('resultHeading');
   vn.dataset.payoff = 'story';
   vn.toggleAttribute('data-payday', !!o.payday);
+  if (o.matchPay) vn.dataset.matchPay='result';
+  else if (vn.dataset.matchPay==='result') delete vn.dataset.matchPay;
   vn.dataset.resultSize = !o.extra && o.txt.length <= 290 ? 'short' : 'long';
   vn.querySelector('.main').scrollTop = 0;
   $('dbox').scrollTop = 0;
@@ -6233,8 +6236,9 @@ function showResultView(o){
   }
   const chips = document.createElement('div'); chips.className = poster ? 'chips recap-rewards' : 'chips';
   const noCash = ['<span class="chip flat">No cash</span>', '<span class="chip flat">No cash · a feed</span>'];
-  chips.innerHTML = noCash.includes(o.chips) ? o.chips : chipsHTML(o.payday ? {...o.real,mon:0} : o.real, poster);
-  if (!o.payday || STAT_KEYS.some(key => key !== 'mon' && o.real?.[key])) (poster ? box : summary).append(chips);
+  const cashShown=o.payday || o.matchPay;
+  chips.innerHTML = !cashShown && noCash.includes(o.chips) ? o.chips : chipsHTML(cashShown ? {...o.real,mon:0} : o.real, poster);
+  if (!cashShown || STAT_KEYS.some(key => key !== 'mon' && o.real?.[key])) (poster ? box : summary).append(chips);
   if (!s.circuit && o.injuryChanges?.length) {
     const changes=o.injuryChanges.map(([site,from,to])=>INJURIES[site].name+' '+from+' → '+to).join(' · ');
     const link=document.createElement('button');
@@ -6632,6 +6636,7 @@ function promoterPay(v, vague, approach, terms = {}) {
   const withheld = Math.min(cash, terms.travelAdvance || 0);
   const e = { mon:cash - withheld, bod:body, rp:penalty };
   const debt = short ? { v, change:short } : undefined;
+  const paySlip = {v, promised:terms.carny==='party' ? 20 : promised, gross:terms.carny==='party' ? cash+20 : cash, withheld};
   const line = text => L(promoter.who, text, 'n', { nm:promoter.nm, role:promoter.role });
   s.rel[v] = Math.max(-4, (s.rel[v] || 0) + payApproachRelation(v, approach));
 
@@ -6651,12 +6656,12 @@ function promoterPay(v, vague, approach, terms = {}) {
   }
   let text;
   if (v === 'widebay') {
-    text = `You get $${cash} after unloading, wrestling and packing the ring away. The full return trip costs $80 in fuel alone.`;
+    text = 'You’ve unloaded, wrestled and packed the ring away. The full return trip still costs $80 in fuel alone.';
   } else if (v === 'tntInter' && !terms.unpaid) {
     text = cash ? 'The fifty covers the convention car park. The four hours in the car and all the work around the match come out of your day.'
       : 'There’s nothing left for you. Fifty dollars for parking, four hours driving and you still helped get the ring out.';
   } else if (cash) {
-    text = `You count $${cash} in the envelope. Some of it will go straight back into the car or your gear.`;
+    text = 'You count the envelope. Some of it will go straight back into the car or your gear.';
   } else if (terms.carny && CARNY[terms.carny]) {
     const partyV = terms.carny === 'party' ? (PARTY_VARIANTS.find(v => v.id === terms.partyId) || PARTY_VARIANTS[0]) : null;
     text = partyV ? partyV.after + (partyV.id === 'balloons' ? '' : ' The parent settles the $20 before you pack down.') : CARNY[terms.carny].after;
@@ -6664,17 +6669,17 @@ function promoterPay(v, vague, approach, terms = {}) {
   } else {
     text = food ? pick('foodT', T.foodTxt) : 'You worked the booking. There’s no money for you.';
   }
-  if (withheld) text += ` The booker keeps $${withheld} for the trip they covered.`;
-  if (short) text += ` You were quoted $${promised}. You write down the $${short} missing.`;
+  if (withheld) text += ' The booker deducts the advance that covered part of the trip.';
+  if (short) text += ' You write down what’s missing before you leave.';
   beats.push(R({ kind:cash || terms.carny === 'party' ? 'env' : food ? 'food' : 'unpaid', speaker:'Pay', firstPayEligible:cash > withheld,
     head:short ? 'Short of what was promised' : cash ? 'An envelope' : terms.carny === 'party' ? 'Twenty dollars and cake' : food ? 'Leftover food' : terms.carny ? 'Pack-down' : 'Unpaid booking',
-    txt:text, e, debt, chips:!e.mon && !penalty && !body ? `<span class="chip flat">${food ? 'No cash · a feed' : 'No cash'}</span>` : undefined,
+    txt:text, e, debt, paySlip, chips:!e.mon && !penalty && !body ? `<span class="chip flat">${food ? 'No cash · a feed' : 'No cash'}</span>` : undefined,
     mood:short || (!cash && terms.carny !== 'party') ? 's' : 'n' }));
   if (oldPay) {
     const remaining = payBalance(v) - oldPay;
     beats.push(R({ kind:'env', speaker:'Back pay', head:'Money from an earlier show',
       txt:`Another $${oldPay} goes towards the old tab.` + (remaining ? ` You still have $${remaining} from those dates.` : ' That clears the old balance.'),
-      e:{mon:oldPay}, debt:{v, change:-oldPay}, mood:'h' }));
+      e:{mon:oldPay}, debt:{v, change:-oldPay}, paySlip:{v,promised:0,gross:oldPay,withheld:0}, mood:'h' }));
   }
   return beats;
 }
@@ -7718,12 +7723,13 @@ function renderQRes(it){
     }
     if (fresh) { const pc = $('pcard'); pc.classList.remove('slump'); void pc.offsetWidth; pc.classList.add('slump'); }
   }
+  if (it.paySlip) extra = showEnvelopeReceipt(it);
   if (it.kind === 'bills' && s.mo && !s.circuit) extra = monthLedger();
   if (it.matchCard) {
     const {opp, tone, line, tag, masked, stars, best, streak, behind} = it.matchCard;
     extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind});
   }
-  showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, injuryChanges:it.injuryChanges, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, accent:it.accent, onCont:nextQ });
+  showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, injuryChanges:it.injuryChanges, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, matchPay:!!it.paySlip, accent:it.accent, onCont:nextQ });
   if (it.comicPanels?.length) {
     const button=document.createElement('button');
     button.type='button'; button.className='choice-btn highlight-open';
@@ -15656,7 +15662,7 @@ function renderPartyAftershow(it) {
       if (rel) s.rel[it.v] = (s.rel[it.v] || 0) + rel;
       s.log.push({stage:curStage(),loc:ctx.loc,t:label});
       s.q.splice(s.qi,1,R({kind:'env',speaker:'After the show',head,txt:line,
-        e,firstPayEligible:cash>0,mood:key==='photos'?'d':key==='crew'?'tired':'n',ctx:key==='photos'?{...ctx,place:'Front lawn · By the cake table',bg:'partySide'}:ctx,w:it.w,ringBilling:true}));
+        e,paySlip:{v:it.v,promised:PARTY_PAY,gross:PARTY_PAY,withheld},firstPayEligible:cash>0,mood:key==='photos'?'d':key==='crew'?'tired':'n',ctx:key==='photos'?{...ctx,place:'Front lawn · By the cake table',bg:'partySide'}:ctx,w:it.w,ringBilling:true}));
       // Older queued party bookings ended in a generic locker-room fork.
       if (s.q[s.qi+1]?.t === 'door') s.q.splice(s.qi+1,1);
       renderQ();
@@ -15670,6 +15676,46 @@ function renderPartyAftershow(it) {
     (withheld ? ' $'+withheld+' goes back to the crew for the lift. ' : ' ') +
     'You’ve done your share of pack-down. The crew are still loading the trailer, and a few kids are hanging around hoping for a photo. How do you spend the last bit of the afternoon?');
 }
+function showEnvelope(title, state, rows) {
+  const card=document.createElement('section');
+  card.className='show-envelope';
+  card.dataset.envelope=state;
+  card.setAttribute('aria-label',title);
+  if (state!=='empty') {
+    const image=document.createElement('img');
+    image.alt='';
+    image.src=artworkURL('assets/comic-buttons/show-envelope.webp');
+    image.onerror=()=>{image.remove();card.dataset.envelopeArt='none';};
+    card.append(image);
+  }
+  const note=document.createElement('div');note.className='show-envelope-note';
+  const header=document.createElement('h3');header.textContent=title;
+  const values=document.createElement('dl');
+  for (const [kind,label,text] of rows) {
+    const row=document.createElement('div');row.dataset.payLine=kind;
+    const caption=document.createElement('dt');caption.textContent=label;
+    const figure=document.createElement('dd');figure.textContent=text;
+    row.append(caption,figure);values.append(row);
+  }
+  note.append(header,values);card.append(note);
+  return card;
+}
+
+function showEnvelopeReceipt(it) {
+  const {v,promised,gross,withheld}=it.paySlip;
+  const cash=it.real?.mon || 0, recovered=it.debt?.change<0;
+  const short=Math.max(0,promised-gross);
+  const rows=[
+    ['quoted',recovered?'Earlier shows':'Quoted for this show',recovered?'Back pay':promised?fmt('mon',promised):'No set amount'],
+    ...(withheld ? [['gross','Pay before deduction',fmt('mon',gross)],['withheld','Travel advance deducted',fmt('mon',withheld)]] : []),
+    ['received','Cash received',fmt('mon',cash)],
+    ...(short ? [['short','Still owed for this show',fmt('mon',short)]] : []),
+    ...((recovered || payBalance(v)>short) ? [['balance','Total still owing',fmt('mon',payBalance(v))]] : []),
+    ['wallet','Wallet now',fmt('mon',s.mon)]
+  ];
+  return showEnvelope(recovered?'Back pay receipt':'Show pay receipt',gross?'paid':'empty',rows);
+}
+
 function renderPayChoice(it) {
   hideRight();
   setLeft('tired');
@@ -15683,12 +15729,16 @@ function renderPayChoice(it) {
   const balance = payBalance(it.v);
   const both = balance > 0 && it.v === 'av';
   const early = it.v === 'widebay' && it.w == null && it.ctx.loc === 'Ternhaven';
-  const promised = BOOKING_REPLIES[it.reply]?.purse || (it.held ? returnPurse(it.v) : 0);
-  const cue = (it.carny && CARNY[it.carny] ? CARNY[it.carny].after : (SHOW_CARDS[it.v]?.pay || 'The promoter is by the door while the crew stack chairs.')) +
-    (early ? ' You’re still waiting for the promised fifty.'
-      : promised ? ` The booker quoted $${promised} when they held the date.` : '');
-  typeText(dialogue, cue + (balance ? ` There’s also $${balance} still owing from earlier shows.` : '') +
-    (balance && !both ? ' Tonight’s envelope is separate. You can chase the old pay on a free weeknight.' : ''));
+  const promised = (validBookingReply(it.v,it.reply) ? BOOKING_REPLIES[it.reply].purse : 0)
+    || (it.held || it.v==='widebay' ? returnPurse(it.v) : 0);
+  $('vn').dataset.matchPay='ask';
+  const cue = it.carny && CARNY[it.carny] ? CARNY[it.carny].after : SHOW_CARDS[it.v]?.pay || 'The promoter is by the door while the crew stack chairs.';
+  typeText(dialogue, cue+(balance && !both ? ' Tonight’s envelope is separate. You can chase the old pay on a free weeknight.' : ''));
+  choices.append(showEnvelope('Before you ask','ask',[
+    ['quoted','Quoted for this show',promised?fmt('mon',promised):'No set amount'],
+    ...(it.travelAdvance ? [['withheld','Travel advance already covered',fmt('mon',it.travelAdvance)]] : []),
+    ...(balance ? [['balance','Already owed from earlier shows',fmt('mon',balance)]] : [])
+  ]));
   for (const [approach, label] of [
     ['quiet', both ? 'Ask about both envelopes in private' : 'Catch the promoter alone'],
     ['crew', it.v === 'widebay' ? 'Help with the last gear and ask afterwards' : 'Stay for pack-down and ask afterwards'],
@@ -15698,6 +15748,7 @@ function renderPayChoice(it) {
     const button = document.createElement('button');
     button.className = 'choice-btn';
     button.textContent = label;
+    button.dataset.payApproach = approach;
     appendChoicePreview(button, showPayChoiceRead(it.v, approach, {early, reply:it.reply, travelAdvance:it.travelAdvance, carny:it.carny}));
     button.onclick = () => {
       if (!button.isConnected || s.q?.[s.qi] !== it) return;
@@ -16504,6 +16555,9 @@ function validState(x){
         && Object.entries(i.impact).every(([site, amount]) => Object.hasOwn(INJURIES, site)
           && Number.isInteger(amount) && amount > 0 && amount <= 5))
       && (i.tuition == null || (Number.isSafeInteger(i.tuition) && Math.abs(i.tuition) <= 1500))
+      && (i.paySlip == null || (Object.hasOwn(VENUES,i.paySlip.v)
+        && ['promised','gross','withheld'].every(key=>Number.isSafeInteger(i.paySlip[key]) && i.paySlip[key]>=0)
+        && i.paySlip.withheld<=i.paySlip.gross))
       && (i.debt == null || (Object.hasOwn(VENUES, i.debt.v) && Number.isSafeInteger(i.debt.change))))
       || ((i.t === 'gap' || i.t === 'ot' || i.t === 'show') && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && !!x.mo) || (i.t === 'monthEnd' && !!x.mo) || (i.t === 'bout' && validBout(i))
       || (['circuit-standby','circuit-crew'].includes(i.t) && !!x.circuit && !!i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4
