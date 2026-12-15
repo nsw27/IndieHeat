@@ -55,16 +55,19 @@ const {resolve}=require('node:path');
   assert.ok(names.includes('rest') && names.includes('physio'));
   const checkHighlights=async keys=>{for(const key of keys){
     const card=p.locator('#acts .act[data-k="'+key+'"]');
+    await p.evaluate(()=>document.activeElement?.blur());
     await card.hover();
-    const colors=()=>card.evaluate(b=>[getComputedStyle(b).backgroundColor,getComputedStyle(b.querySelector('.week-action-detail')).color]);
-    assert.deepEqual(await colors(),['rgb(255, 244, 207)','rgb(38, 25, 22)'],key+' hover ink');
+    const highlighted=()=>card.evaluate(b=>getComputedStyle(b).backgroundColor==='rgb(255, 244, 207)' &&
+      [...b.querySelectorAll(':scope > b,:scope > .week-action-detail,:scope > .week-fitness')]
+        .every(el=>getComputedStyle(el).color==='rgb(38, 25, 22)' && getComputedStyle(el).textShadow==='none'));
+    assert.equal(await highlighted(),true,key+' hover ink');
     assert.equal(await card.locator('[title]').count(),0);
     assert.equal(await card.getAttribute('title'),null);
     if(key==='rest' && process.env.WEEK_HOVER_SHOT)await p.screenshot({path:process.env.WEEK_HOVER_SHOT});
     await p.mouse.move(0,0);
     // Focus brought in by keyboard receives the same ink and paper.
     await p.keyboard.press('Tab');await card.focus();
-    assert.deepEqual(await colors(),['rgb(255, 244, 207)','rgb(38, 25, 22)'],key+' focus ink');
+    assert.equal(await highlighted(),true,key+' focus ink');
   }};
   await checkHighlights(names);
   const extras=p.locator('.week-choice-tabs button').filter({hasText:'Requests'});
