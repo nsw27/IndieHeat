@@ -4723,7 +4723,7 @@ function drawCircuitRoster(current) {
   }
   for(const [key,entry] of available){
     const button=document.createElement('button');button.type='button';button.dataset.circuitWrestler=key;
-    const img=document.createElement('img');img.alt='';img.src=artworkURL(circuitWrestlerStand(entry)||'assets/bushido/wrestler/Determined Bushido Tightens His Glove-6.png');
+    const img=document.createElement('img');img.alt='';img.src=artworkURL(circuitWrestlerStand(entry)||BUSHIDO_RING_PORTRAIT.ready);
     const name=document.createElement('b');name.textContent=entry.name;
     const caption=document.createElement('small');caption.textContent=entry.type;
     button.append(img,name,caption);box.append(button);
@@ -5121,11 +5121,23 @@ function paintVenue(key){
   revealPlace();
 }
 
+// Keep asymmetrical ink consistent between the status card, recap and mic.
+const BUSHIDO_RING_PORTRAIT = Object.freeze({
+  ready:'assets/wrestlers/bushido-comeback-close.webp',
+  laugh:'assets/wrestlers/bushido-mic-laugh.webp',
+  rally:'assets/wrestlers/bushido-crowd-rally.webp',
+  worn:'assets/action-poses/bushido-seated.webp'
+});
 const PLAYER_ART = {
   casual: { n:'Bushido in burgundy and denim.png', h:'Bushido in burgundy and denim.png', a:'Puzzled Bushido with a questioning shrug.png', d:'Steady gaze, quiet resolve.png', s:'Bushido’s Quiet Wallet Worry.png' },
   training: { n:'Bushido’s focused ready stance.png', d:'Bushido’s focused dumbbell curl.png', a:'Bushido’s Fierce Sideward Glare.png', h:'Bushido’s delighted thumbs-up portrait.png', s:'Bewildered Bushido with a questioning gesture.png', hurt:'Sweaty Bushido Finding Balance.png', tired:'Exhausted lifter catching his breath.png', stride:'Rear-view Bushido stride.png' },
   work: { n:'Bushido in a Tailored Navy Suit.png', tired:'Weary gentleman at day’s end.png' },
-  wrestler: { n:'Determined Bushido Tightens His Glove-6.png', d:'Determined Bushido Tightens His Glove-6.png', h:'Laughing Bushido in comic style-7.png', a:'Angry Bushido Fighter Points Ringside-1.png', comic:'Angry Bushido comic portrait-5.png', s:'Bushido’s Dramatic Facepalm-3.png', hurt:'Bushido in Defeat-1.png', tired:'Bushido in Defeat-1.png', win:'Bushido warrior’s triumphant victory pose-4.png', laugh:'Laughing Bushido in comic style-7.png', lost:'Bushido’s Confused Samurai Tattoo Portrait-2.png' }
+  wrestler: {
+    n:BUSHIDO_RING_PORTRAIT.ready, d:BUSHIDO_RING_PORTRAIT.ready,
+    a:BUSHIDO_RING_PORTRAIT.ready, comic:BUSHIDO_RING_PORTRAIT.ready,
+    h:BUSHIDO_RING_PORTRAIT.laugh, laugh:BUSHIDO_RING_PORTRAIT.laugh, win:BUSHIDO_RING_PORTRAIT.rally,
+    s:BUSHIDO_RING_PORTRAIT.worn, hurt:BUSHIDO_RING_PORTRAIT.worn, tired:BUSHIDO_RING_PORTRAIT.worn, lost:BUSHIDO_RING_PORTRAIT.worn
+  }
 };
 const CAST_ART = {
   pwife: { folder:'story-cast', n:'tara.png', a:'tara-angry.png' },
@@ -5361,7 +5373,8 @@ function portraitPath(who, mood, look, handprint, billed) {
     const lost = last && last.t === 'bout' && last.result && !last.result.won && !last.result.draw;
     const comic = look === 'wrestler' && mood === 'a' && s.q?.[s.qi]?.t === 'bout' && set.comic;
     const face = won && set.win ? 'win' : lost && set.lost ? 'lost' : comic ? 'comic' : mood;
-    return 'assets/bushido/' + look + '/' + (set[face] || set[mood] || set.n);
+    const art = set[face] || set[mood] || set.n;
+    return look==='wrestler' ? art : 'assets/bushido/' + look + '/' + art;
   }
   if (who === 'promo' && isCoastPromoter(billed)) return castArt('coastPromo', mood);
   if (who !== 'trainee' && ['opp','vet','heavy'].includes(who) && s.q?.[s.qi]?.t !== 'bout' && curBg !== 'connorCoaches') {
@@ -8991,9 +9004,9 @@ const REMATCH_PLANS = {
 function recapPlayerArt(masked, recap = null) {
   if(circuitWrestler()) return circuitWrestlerStand();
   if (masked) return recap?.win ? 'assets/merc/Triumphant Camouflage Heel Taunt.png' : 'assets/merc/bust.png';
-  if (recap?.win) return 'assets/bushido/wrestler/Bushido warrior’s triumphant victory pose-4.png';
-  if (recap && !recap.win && recap.stars != null && recap.stars < 2) return 'assets/bushido/wrestler/Bushido in Defeat-1.png';
-  return 'assets/bushido/wrestler/' + PLAYER_ART.wrestler.n;
+  if (recap?.win) return BUSHIDO_RING_PORTRAIT.rally;
+  if (recap && !recap.win && recap.stars != null && recap.stars < 2) return BUSHIDO_RING_PORTRAIT.worn;
+  return BUSHIDO_RING_PORTRAIT.ready;
 }
 function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billing = billedName(), recap = null) {
   const card = document.createElement('section');
@@ -12682,7 +12695,7 @@ function renderEntranceMic(it) {
   const reacts=answering && reply!=='work';
   const hero=masked
     ? (reply==='work'||!answering?'assets/merc/heel-handshake-close.webp':'assets/merc/heel-heat-close.webp')
-    : (reply==='snap'?'assets/bushido/wrestler/Bushido’s spontaneous belly laugh-1.png':reply==='fans'?'assets/wrestlers/bushido-crowd-rally.webp':'assets/wrestlers/bushido-comeback-close.webp');
+    : (reply==='snap'?BUSHIDO_RING_PORTRAIT.laugh:reply==='fans'?BUSHIDO_RING_PORTRAIT.rally:BUSHIDO_RING_PORTRAIT.ready);
   const rival=mic.stung && (reply==='snap' || !answering && replies.at(-1)==='snap') ? mic.stung
     : reacts?(mic.react||mic.art):round===2 && !answering?(mic.press||mic.art):mic.art;
   const portrait=(side,art,who,isSpeaking,style='')=>{

@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const {resolve}=require('node:path');
 const {pathToFileURL}=require('node:url');
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
  try{
 
   for(const [width,height,opponent,masked,route,expected] of [
@@ -50,12 +50,24 @@ const {pathToFileURL}=require('node:url');
    assert.equal(await panel.getAttribute('data-live-mic'),'walkout');
    assert.equal(await panel.getAttribute('data-heel'),String(masked));
    await panel.getByRole('button',{name:'Step through the ropes'}).click();
+   const faceSafe=async()=>assert.equal(await panel.evaluate(el=>{
+     const stage=el.querySelector('.mic-stage').getBoundingClientRect(), bubble=el.querySelector('blockquote');
+     // The CSS animation scales in from the centre, never outside this safe lane.
+     const box=bubble.getBoundingClientRect();
+     return Number.parseFloat(getComputedStyle(bubble).fontSize)>=(innerWidth>700?23:19)
+       && box.left>=stage.left && box.right<=stage.right && box.top>=stage.top && box.bottom<=stage.bottom
+       && [...el.querySelectorAll('.mic-portrait')].every(p=>{
+         const portrait=p.getBoundingClientRect();
+         return box.bottom+7<=portrait.top || box.left>=portrait.right+3 || box.right<=portrait.left-3;
+       });
+   }),true,'lettering stays in its own gutter at '+width+'×'+height);
    const fought=[];
    for(const [round,key] of route.entries()){
     assert.equal(await panel.getAttribute('data-live-mic'),'answer');
     assert.equal(await panel.locator('.mic-portrait[data-side=rival] figcaption').textContent(),opponent);
     assert.equal(await panel.locator('[data-entrance-answer]').count(),3);
     assert.equal(await panel.locator('.mic-round').textContent(),'Exchange '+(round+1)+' / 3');
+    await faceSafe();
     if(round===1 && width===1366)assert.match(await panel.locator('blockquote').textContent(),/camera guy/);
     if(round===1 && width===1024)assert.match(await panel.locator('blockquote').textContent(),/negotiating/);
     const allButtons=await panel.locator('[data-entrance-answer]').evaluateAll(bs=>bs.every(b=>b.getBoundingClientRect().right<=innerWidth+1 && b.getBoundingClientRect().bottom<=innerHeight+1));
@@ -72,6 +84,8 @@ const {pathToFileURL}=require('node:url');
     assert.equal(await panel.getAttribute('data-live-mic'),'reply');
     assert.equal(await panel.locator('blockquote').textContent(),line);
     assert.equal(await panel.locator('blockquote').getAttribute('data-speaker'),'player');
+    await faceSafe();
+    if(!masked && key==='snap')assert.match(await panel.locator('.mic-portrait[data-side=player] img').getAttribute('src'),/bushido-mic-laugh\.webp$/);
     await panel.locator('.mic-after').waitFor({state:'visible'});
     fought.push(await p.evaluate(()=>s.q[s.qi].replies.at(-1)));
     if(process.env.CAPTURE_MIC && round===0 && width===1366){
@@ -99,6 +113,14 @@ const {pathToFileURL}=require('node:url');
   }
   const check=await browser.newPage();
   await check.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
+  const portraits=await check.evaluate(()=>{
+   return ['n','a','h','tired','win','lost'].map(m=>portraitPath('you',m,'wrestler'))
+     .concat(recapPlayerArt(false,{win:true}),recapPlayerArt(false,{win:false,stars:1}));
+  });
+  assert.deepEqual(portraits.map(x=>x.split('/').at(-1)),[
+    'bushido-comeback-close.webp','bushido-comeback-close.webp','bushido-mic-laugh.webp','bushido-seated.webp',
+    'bushido-crowd-rally.webp','bushido-seated.webp','bushido-crowd-rally.webp','bushido-seated.webp'
+  ]);
   const consequence=await check.evaluate(()=>{
    const b=startBout({body:60,finish:'loss',caller:'showboat'});Object.assign(b,{phase:1,botchedSpot:true,sixBeat:true,wind:2,trust:1,heat:3});
    const played=wrestleBeat(b,'retry-spot');
