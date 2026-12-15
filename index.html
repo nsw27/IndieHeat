@@ -7517,13 +7517,14 @@ function renderCal(){
   el.hidden = false;
   const board = s.mode === 'board';
   const showName = w => { const id = board ? mo.picked.find(pid => mo.offers.find(x => x.id === pid).w === w) : mo.cal[w].show; const o = id && mo.offers.find(x => x.id === id); return o ? o.name : null; };
-  let h = `<h4>This month · Month ${NUMW[(mo.n - 1) % 12]}</h4>`;
+  let h = `<h4>Month ${NUMW[(mo.n - 1) % 12]}</h4>`;
   for (let w = 0; w < 4; w++) {
     const cell = mo.cal[w], g = cell.gap, sn = !cell.missed && showName(w);
     const cls = 'wk' + (!board && mo.wk === w ? ' now' : '') + (!board && w < mo.wk ? ' done' : '');
     h += `<div class="${cls}" id="calw${w}"><b>${WEEKW[w]}</b><span class="${g ? '' : 'free'}">${g ? (cell.gap === 'lawn' ? 'Redgum lawn · no pay' : GAPNAME[g]) : 'Weeknights open'}</span><span class="${sn ? 'show' : 'free'}" data-show="1"></span></div>`;
   }
   el.innerHTML = h;
+  el.querySelector('h4').prepend(ComicHud.badge('week'));
   for (let w = 0; w < 4; w++) {
     const cell = mo.cal[w];
     el.querySelector(`#calw${w} [data-show]`).textContent = cell.keptShift ? 'Worked Saturday' : cell.crewOnly ? 'Ring crew only' : cell.missed ? 'Pulled out' : showName(w) || 'Free weekend';
@@ -8285,7 +8286,7 @@ function storyWeekBrief(offer, week, prep, currentWeek = s.mo?.wk ?? 0) {
     if(offer.carny==='party') {
       const art=document.createElement('img');
       art.className='week-booking-art'; art.alt='';
-      art.src=artworkURL('assets/moments/party-ring-setup.webp');
+      art.src=artworkURL('assets/comic-planner/birthday.webp');
       date.querySelector('small').textContent=WEEKW[week]+' weekend'+(offer.v==='widebay'?' · Coastal League':' · Private booking');
       date.querySelector('strong').textContent=offer.name.replace(/^Ternhaven · /,'')+(offer.standby?' · Standby':'');
       date.classList.add('week-booking-party'); date.append(art);
@@ -8295,12 +8296,18 @@ function storyWeekBrief(offer, week, prep, currentWeek = s.mo?.wk ?? 0) {
     const travel=field('prep','Trip budget',offCard ? 'Off the card · No travel charge' :
       total ? '$'+total+' needed · '+(short?'$'+short+' short':'$'+left+' left') : 'Nothing due upfront');
     travel.dataset.short=String(!offCard && !!short);
+    travel.querySelector('small').prepend(ComicHud.badge('fuel'));
     if(total && !offCard) {
       const meter=document.createElement('div');
       meter.className='week-trip-meter';
       meter.setAttribute('aria-hidden','true');
-      meter.style.setProperty('--trip-funded',(Math.max(0,total-short)/total*100)+'%');
-      travel.append(meter);
+      const funded=Math.max(0,total-short)/total*100;
+      meter.style.setProperty('--trip-funded',funded+'%');
+      const funding=document.createElement('strong');
+      funding.className='week-trip-percent';funding.textContent=Math.floor(funded)+'%';
+      funding.title='Share of this trip your current cash covers';
+      const track=document.createElement('div');track.className='week-trip-progress';track.append(meter,funding);
+      travel.append(track);
       const charges=document.createElement('div');
       charges.className='week-trip-charges';
       const charge=(kind,amount,label)=>{
@@ -8355,7 +8362,7 @@ function renderWeekCondition(state, held) {
   const {injuries,restrictions}=weekConditionSnapshot(state);
   const el=document.createElement('section'), head=document.createElement('strong');
   el.className='week-condition';el.setAttribute('aria-label','Current injuries');
-  head.className='week-condition-title';head.textContent='Current injuries';el.append(head);
+  head.className='week-condition-title';head.append(ComicHud.badge('injury'),'Current injuries');el.append(head);
   const list=document.createElement('ul');list.className='week-condition-list';
   for (const {site,name,value,level} of injuries) {
     const row=document.createElement('li'), label=document.createElement('b'), meter=document.createElement('meter'), severity=document.createElement('small');
@@ -8558,7 +8565,7 @@ function renderGap(it){
     b.querySelector('.ico').innerHTML = (a.k === 'media' ? ACT_ICON.promo : ACT_ICON[a.k==='physio'?'rest':a.k]) || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
     const mark = document.createElement('i'); mark.className = 'act-mark'; mark.setAttribute('aria-hidden','true');
     mark.innerHTML = b.querySelector('.ico').innerHTML; b.append(mark);
-    ComicHud.careerArt(b,a.k==='errand'&&!home?'crew':a.k==='outreach'?'collect':a.k==='post-tape'?'tape':a.k);
+    ComicHud.careerArt(b,a.k==='errand'&&!home?'crew':a.k==='outreach'?'collect':a.k==='post-tape'?'tape':a.k,!s.circuit);
     b.querySelector('b').textContent = a.t;
     const preview = routine ? storyWeekPreview(a.k,it.w,next,carried,nextOffer) : null;
     b.querySelector('span').textContent = gymShort ? 'You need $'+fee+' for this session.' : (preview?.d || details[a.k] || a.d);
@@ -8592,6 +8599,7 @@ function renderGap(it){
       jump.title=goal.hint;
       jump.setAttribute('aria-label','Career goals. Next goal: '+goal.label);
     }
+    jump.prepend(ComicHud.badge('goal'));
     jump.onclick=()=>openNotebook('goals');
     lab.classList.add('week-goal-label'); lab.append(jump);
   }
@@ -17965,6 +17973,7 @@ document.addEventListener('keydown', ev => {
 });
 
 /* Title screen backdrop, sound toggle and any saved career */
+ComicHud.mountStatusArt();
 buildRingCrowd();
 $('ringPlate').setAttribute('href', artworkURL('assets/rings/plate.png'));
 $('refPlate').src = artworkURL(portraitPath('ref', 'n'));
