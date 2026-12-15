@@ -1,0 +1,51 @@
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+const {resolve} = require('node:path');
+const {pathToFileURL}=require('node:url');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
+ try {
+ for(const [width,height] of [[1366,768],[1024,576],[390,844]]) {
+  const p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  await p.goto(pathToFileURL(resolve(__dirname,'../index.html')).href+'?fast');
+  const states=await p.evaluate(()=>{
+   const base={heat:3};return [
+     ComicHud.crowdRead(base)[0],
+     ComicHud.crowdRead({heat:5,last:{heatBefore:3}})[0],
+     ComicHud.crowdRead({heat:3,last:{heatBefore:5}})[0],
+     ComicHud.crowdRead({heat:4,mask:true})[0],
+     ComicHud.crowdRead({heat:6,mask:true,heelCued:true,heelSupport:4})[0],
+     ComicHud.crowdRead({heat:6,last:{result:{method:'medical'}}})[0],
+   ];
+  });
+  assert.deepEqual(states,['clap','up','down','down','up','watch']);
+  await p.evaluate(()=>{
+   s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,bod:75,sk:15,stageSeen:3,scene:story.findIndex(sc=>sc.stage===3)});
+   const it=makeBout({opp:'Brayden “The Bull” Hart',caller:'showboat',finish:'win',venue:'pcyc',w:2,ctx:{loc:'A kid’s birthday party',place:'On the lawn',bg:'partyLawn'}});
+   Object.assign(it.b,{phase:3,format:'sprint',sixBeat:true,carny:'party',position:'centre',wind:4,trust:4,careerAccess:{condition:29,restricted:false},heat:3,wear:2,regional:{back:3},strain:{back:2},bushidoGear:true});
+   s.q=[it];s.qi=0;showScreen('play');buildTimeline();updateBars();show();finishTyping();
+  });
+  const damage=p.locator('.comic-damage'), crowd=p.locator('.comic-crowd');
+  assert.equal(await damage.isVisible(),width>=980);
+  if(width>=980) {
+   assert.match(await damage.textContent(),/75\/100.*Wear this match \+2.*Back strain 5\/12/s);
+   assert.equal(await crowd.getAttribute('data-reaction'),'clap');
+   assert.equal(await crowd.locator('.comic-crowd-stack .on').count(),3);
+   assert.equal(await crowd.locator('.clap-left').evaluate(el=>getComputedStyle(el).animationName),'none');
+   const card=p.locator('#choices [data-move="safe-singles"]');
+   await card.locator('.comic-move-art[data-ink="cover"]').waitFor({state:'visible'});
+   const clipping=await p.locator('#choices button[data-move]:visible').evaluateAll(bs=>bs.some(e=>e.getBoundingClientRect().bottom>innerHeight));
+   assert.equal(clipping,false,width+' choices are visible');
+   if(process.env.COMIC_SHOT) {
+     await p.waitForFunction(()=>document.querySelector('#boutArt')?.dataset.illustrated==='party');
+     await p.screenshot({path:resolve(process.env.COMIC_SHOT,'Indie-Heat-comic-hud-'+width+'.png')});
+   }
+   await damage.click();assert.equal(await p.locator('dialog[open], [role="dialog"]:visible').count()>0,true);
+  }
+  assert.deepEqual(errors,[]);
+  console.log(width+'×'+height+': crowd feedback, HUD values, format and reduced motion verified');
+  await p.close();
+ }
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -2324,6 +2324,7 @@
 <script src="bout.js?v=4"></script>
 <script src="backstage.js"></script>
 <script src="road-arcade.js"></script>
+<script src="comic-hud.js"></script>
 <script>
 document.getElementById("aboutBody").append(document.getElementById("aboutCopy").content.cloneNode(true));
 document.getElementById("aboutBtn").onclick = () => document.getElementById("aboutGame").showModal();
@@ -12511,7 +12512,16 @@ function updateBoutCamera() {
     const base = wide ? 142 : 139;
     const pixelW = art.clientWidth, pixelH = art.clientHeight;
     const ratio = pixelW > 0 && pixelH > 0 ? pixelW / pixelH : 2.3;
-    const width = Math.max(wide ? 285 : 265, Math.min(wide ? 476 : 390, ratio * base));
+    const comic = matchMedia('(min-width:980px)').matches &&
+      $('ringFrame').hasAttribute('data-comic-shot') &&
+      $('choices').querySelector('.match-call-heading[data-count="3"]:not([data-locks-open])');
+    if (!$('ringFrame').classList.contains('rope-wobble')) {
+      const rope=$('arenaDepthFrontRopes');
+      if (rope) rope.setAttribute('d', comic
+        ? 'M-150 62H650M-150 100H650M-150 139H650'
+        : 'M26 62Q250 67 474 62M26 100Q250 105 474 100M26 139Q250 144 474 139');
+    }
+    const width = comic ? ratio * base : Math.max(wide ? 285 : 265, Math.min(wide ? 476 : 390, ratio * base));
     // A tall window shows the raked seats above the ring instead of empty dark.
     const height = Math.min(base + 100, Math.max(base, width / ratio));
     art.toggleAttribute('data-tall', height > base + 6);
@@ -13413,6 +13423,7 @@ function runPinFinish(it,pose,impact,won) {
     }
     renderResultPose(pose);
     if (won && it.b.tag?.legal !== 'johnny') setLeft('win');
+    ComicHud.render(it,s.bod,()=>openNotebook('injuries'));
     updateBoutCamera();
     if (replay) {
       const behind=crowdBehind(it.b,it.b.last.result);
@@ -13923,10 +13934,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   drawMatchMeter('boutTrust',b.trust,4,['Gone','Low','Fair','Good','Strong'][b.trust],guide);
   if (support) drawMatchMeter('boutSupport',b.heelSupport,4,
     {quiet:'Quiet',building:'Clapping',ready:'Ready for comeback'}[heelCrowdRead(b)],guide);
+  ComicHud.render(it,s.bod,()=>openNotebook('injuries'),showFinishCount);
   const counting = last?.motion === 'rope-break';
   const chant = counting ? 'Count it' : crowdLine(b);
   const crowdBar = $('crowdBar');
-  crowdBar.hidden = !chant;
+  crowdBar.hidden = !chant && (!last || ComicHud.crowdRead(b)[0]==='watch');
   $('crowdChant').textContent = chant;
   const signWord = b.mask ? ['','','BOO','BOO','OUT','BOO','NO'][b.heat]
     : ['','','HEY','YES','GO','UP','YES'][b.heat];
@@ -14077,6 +14089,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.className = 'choice-btn';
     button.dataset.tactic = Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
+    button.append(ComicHud.moveArt(suplex?'suplex':key));
     button.id = 'matchCall' + index;
     if (index < 9) button.setAttribute('aria-keyshortcuts', String(index + 1));
     const hint = document.createElement('kbd');
@@ -14340,6 +14353,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   }
   if (moveCards.some(([, , missing]) => missing.length)) choices.append(rejection);
   arrangeMatchCalls(choices);
+  updateBoutCamera();
 }
 
 // Playable calls stay on one board. The disclosure is only for unavailable
@@ -14383,6 +14397,7 @@ function arrangeMatchCalls(box) {
   const set=expanded=>{
     if(!expanded && locked.includes(document.activeElement)) toggle.focus({preventScroll:true});
     toggle.setAttribute('aria-expanded',String(expanded));
+    heading.toggleAttribute('data-locks-open',expanded);
     toggle.textContent=(expanded?'Hide locked calls':'Show locked calls')+' ('+locked.length+')';
     locked.forEach(el=>{el.hidden=!expanded;});
   };
