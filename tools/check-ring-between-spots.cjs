@@ -19,14 +19,27 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     Object.assign(it.b,{mask:gear==='merc',wind:4,bushidoGear:true});
     s.q=[it];s.qi=0;buildTimeline();updateBars();showScreen('play');show();finishTyping();
    },gear);
-   const ring=p.locator('#boutArt'), result=p.locator('#boutResultArt');
+   const ring=p.locator('#boutArt');
+   await p.evaluate(()=>{
+    window.ringRecoveryFrames=[];
+    const art=$('boutArt');
+    new MutationObserver(()=>{
+      const kind=art.dataset.getUp;
+      if(!kind)return;
+      const svg=$('boutResultArt');
+      window.ringRecoveryFrames.push({kind,href:svg.getAttribute('href'),
+        hidden:getComputedStyle($('boutBushido')).display==='none',
+        floor:+svg.getAttribute('y') + +svg.getAttribute('height')});
+    }).observe(art,{attributes:true,attributeFilter:['data-get-up']});
+   });
+
    await p.waitForFunction(gear=>['ready','kneel'].every(key=>matchPoseReady[gear+'-'+key]?.aspect>0),gear);
    assert.equal(await ring.getAttribute('data-ring-life'),'circle');
    assert.equal(await p.locator('#boutBushido').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'ring-feel-out');
-   const stage=async(motion,move,phase=1)=>p.evaluate(({motion,move,phase})=>{
+   const stage=async(motion,move,phase=1,countShown=false)=>p.evaluate(({motion,move,phase,countShown})=>{
     const it=s.q[s.qi];Object.assign(it.b,{phase,last:{motion,move,text:'Stay with the call.',heatBefore:it.b.heat,trustBefore:it.b.trust,windBefore:it.b.wind}});
-    renderBout(it,true);finishTyping();
-   },{motion,move,phase});
+    renderBout(it,true,{countShown});finishTyping();
+   },{motion,move,phase,countShown});
    await stage('reset','audible');
    assert.equal(await ring.getAttribute('data-ring-life'),'reset');
    assert.equal(await p.locator('#paintedOpponent').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'ring-give-space');
@@ -36,21 +49,26 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     assert.equal(await p.evaluate(()=>ringRecovery),null);
    }else{
     await p.locator('#boutArt[data-bump-down=true]').waitFor();
-    await p.locator('#boutArt[data-get-up=bump]').waitFor();
-    assert.match(await result.getAttribute('href'),new RegExp(gear+'-kneel\\.webp$'));
-    assert.equal(await p.locator('#boutBushido').evaluate(el=>getComputedStyle(el).display),'none');
-    assert.equal(await result.evaluate(i=>+i.getAttribute('y') + +i.getAttribute('height')),143);
-    if(gear==='bushido'&&process.env.RING_SHOT) await p.screenshot({path:'/tmp/ih-bushido-knee-test.png'});
-    await p.locator('#boutArt[data-get-up]').waitFor({state:'hidden'});
+    await p.waitForFunction(()=>ringRecoveryFrames.some(x=>x.kind==='bump'));
+    const frame=await p.evaluate(()=>ringRecoveryFrames.find(x=>x.kind==='bump'));
+    assert.match(frame.href,new RegExp(gear+'-kneel\\.webp$'));
+    assert.equal(frame.hidden,true);
+    assert.equal(frame.floor,143);
+    await p.waitForFunction(()=>!$('boutArt').dataset.resultPose);
     assert.equal(await ring.getAttribute('data-result-pose'),null);
     await stage('near-you','give-two',4);
     await p.locator('#boutArt[data-cover-state=escape]').waitFor();
-    await p.locator('#boutArt[data-get-up=kickout]').waitFor();
+    await p.waitForFunction(()=>ringRecoveryFrames.some(x=>x.kind==='kickout'));
     assert.equal(await p.locator('#choices button').first().isEnabled(),true,'get-up does not extend the input lock');
     await stage('reset','audible');
     assert.equal(await ring.getAttribute('data-get-up'),null);
     await p.waitForTimeout(540);
     assert.equal(await ring.getAttribute('data-result-pose'),null,'stale recovery never overwrites a later beat');
+    await stage('near-you','give-two',4,true);
+    assert.equal(await ring.getAttribute('data-cover-scene'),null,'interactive count is not repeated');
+    assert.equal(await ring.getAttribute('data-get-up'),'kickout','interactive kickout still gets the transitional pose');
+    assert.equal(await p.locator('#choices button').first().isEnabled(),true);
+
    }
    assert.deepEqual(errors,[]);
    console.log(gear,width+'×'+height,reduced?'reduced motion':'grounded mat to knee, then stand; near fall and fast input verified');
