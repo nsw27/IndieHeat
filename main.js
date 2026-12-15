@@ -2,6 +2,16 @@ const { app, BrowserWindow, dialog, ipcMain, screen, shell } = require('electron
 const fs = require('node:fs');
 const path = require('node:path');
 
+const STUDIO_LINKS = new Set([
+  'https://www.thatcherproductions.org/',
+  'https://www.patreon.com/cw/thatcherproductions'
+]);
+
+function openStudioLink({url}, openExternal = shell.openExternal) {
+  if (STUDIO_LINKS.has(url)) void openExternal(url).catch(error=>console.warn('Could not open studio link:',error.message));
+  return {action:'deny'};
+}
+
 let mainWindow;
 let toggleFullscreen;
 let isFullscreen;
@@ -181,7 +191,7 @@ function createWindow() {
     preferredFullscreen = enter;
     applyFullscreen(enter);
   };
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  contents.setWindowOpenHandler(details => openStudioLink(details));
   contents.on('will-navigate', event => event.preventDefault());
   contents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && !input.isAutoRepeat && (input.key === 'F11' || (input.alt && input.key === 'Enter'))) {
