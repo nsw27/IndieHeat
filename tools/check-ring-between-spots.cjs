@@ -58,23 +58,26 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    assert.equal(await gain.textContent(),'+2');
    assert.equal(await loss.evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'match-delta-hit');
    if(gear==='bushido') {
-     assert.equal(await reaction.getAttribute('data-reaction'),'fightback');
+     assert.equal(await reaction.getAttribute('data-reaction'),'rally');
+     assert.match(await reaction.locator('img').getAttribute('src'),/bushido-crowd-rally\.webp$/);
      await p.waitForFunction(()=>$('boutArt').hasAttribute('data-fightback-pose') &&
        $('bushidoReach').getAttribute('href')?.endsWith('bushido-fightback.webp'));
-     assert.equal(await reaction.locator('blockquote').textContent(),'My turn!');
+     assert.equal(await reaction.locator('blockquote').textContent(),'Let me hear you!');
      await p.waitForFunction(()=>$('exchangePanel').querySelector('img').complete && $('exchangePanel').querySelector('img').naturalWidth>0);
      if(process.env.CAPTURE_PLAYER && !reduced) {
        await p.waitForTimeout(880);
        await p.screenshot({path:process.env.CAPTURE_PLAYER});
      }
    }else {
-     assert.doesNotMatch(await reaction.locator('img').getAttribute('src'),/bushido-comeback-close/);
+     assert.doesNotMatch(await reaction.locator('img').getAttribute('src'),/bushido-(comeback-close|crowd-rally)/);
      assert.equal(await ring.getAttribute('data-fightback-pose'),null);
    }
    assert.equal(await reaction.locator('img').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'exchange-comic-pan');
    assert.equal(await reaction.locator('blockquote').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'exchange-comic-throb');
    await p.waitForTimeout(1450);
    assert.equal(await loss.textContent(),'−2','receipt remains visible after its glow finishes');
+   await stage('strike','flash',1);
+   if(gear==='bushido')assert.equal(await reaction.getAttribute('data-reaction'),'fightback','ordinary strike does not get the crowd rally splash');
    await stage('lock','breath');
    assert.equal(await loss.count(),0,'next exchange clears the old delta');
    if(gear==='bushido') {

@@ -14133,17 +14133,23 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat) {
   const homeGear=!b.mask && b.bushidoGear!==false && !circuitWrestler();
   const rally=last.move==='wait-crowd' && b.heat>last.heatBefore;
   const comeback=homeGear && !useOpponent && !ref && (landed || rally);
+  // Look to the front row only when the player actually has them. Ordinary
+  // strikes and quiet resets still use the lower-key fighting panel.
+  const crowdRally=comeback && (rally || (b.heat>last.heatBefore &&
+    (b.phase===2 || ['reel-take-back','rehearsed-comeback','steady-comeback','call-comeback'].includes(last.move))));
+
   const breathing=homeGear && !useOpponent && !ref && !comeback &&
     (last.move==='breath' || last.move==='wait-crowd' || b.wind<=1);
   const path=ref ? 'assets/referee/'+($('boutArt').dataset.refArt||'club')+'.webp'
     : useOpponent ? closeTaunt ? 'assets/wrestlers/shane-ring-taunt-close.webp' : shane ? NAMED_WRESTLER_REACTIONS.shaneCamera : opponentArtwork(opponent,who,'a')
+    : crowdRally ? 'assets/wrestlers/bushido-crowd-rally.webp'
     : comeback ? 'assets/wrestlers/bushido-comeback-close.webp'
     : breathing ? 'assets/action-poses/bushido-seated.webp'
     : portraitPath('you',landed?'a':b.wind<=1?'hurt':'d',b.mask?'mask':'wrestler',false,player);
   const words=ref ? 'Break! Back it up.' : useOpponent
     ? shane ? last.move==='reel-let-go' ? 'Keep that camera on me.' : 'Can’t hear ya!'
       : b.opponentStyle==='bull' ? 'You’re not going anywhere.' : 'Up you get.'
-    : rally ? 'I hear you!'
+    : crowdRally ? (rally ? 'I hear you!' : 'Let me hear you!')
       : landed ? b.mask ? 'That shut you up.' : last.move==='reel-take-back' ? 'My turn!' : 'Still in this!'
       : breathing ? 'Breathe. Listen.' : motion==='reset' ? 'Back to centre.' : 'Stay with it.';
   const picture=panel.querySelector('img');
@@ -14159,7 +14165,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat) {
   panel.dataset.speaker=ref?'ref':useOpponent?'other':'you';
   panel.dataset.beat=motion || 'exchange';
   panel.toggleAttribute('data-closeup',closeTaunt || comeback);
-  panel.dataset.reaction=ref?'ref':closeTaunt?'taunt':comeback?'fightback':breathing?'breath':'exchange';
+  panel.dataset.reaction=ref?'ref':closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
   panel.style.setProperty('--reaction-delay',animate?(moveBeat?.delay ?? (tookHit ? .26 : 0))+'s':'0s');
   panel.classList.remove('exchange-reveal');
   panel.hidden=false;
