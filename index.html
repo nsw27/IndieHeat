@@ -11855,6 +11855,8 @@ function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed
   if (b.sixBeat) {
     if (!drill) b.skill = s.sk || 0;
     if (!drill && venue==='country' && opp==='Damian') b.damianSuplex=true;
+    if (!drill && venue==='tntInter' && opp==='Damian') b.expoCrossbody=true;
+    if (!drill && venue==='bcw' && opp==='Rocco Steel') b.mercPowerbomb=true;
     b.wind = storyBaseStamina(body);
     if (!drill && bumpFatigue() && b.wind > 1) { b.wind--; b.bumpFatigue = true; }
   }
@@ -12673,6 +12675,8 @@ const MOVE_BEATS = {
   dropkick:{delay:.20,x:-17,y:67,jolt:[9,2],scale:1.02,sound:'dropkick',words:['DROP KICK!'],line:'Dropkick lands'},
   sidekick:{delay:.27,x:-14,y:67,jolt:[10,4],scale:1.09,sound:'dropkick',words:['SIDE KICK!'],line:'Jumping side kick lands'},
   bigboot:{delay:.22,x:-14,y:73,jolt:[7,7],scale:1.13,sound:'strike',words:['BIG BOOT!'],line:'Merc cuts them off with the big boot'},
+  powerbomb:{delay:.44,x:-14,y:121,jolt:[6,14],scale:1.17,sound:'slam',words:['POWERBOMB!'],line:'The sit-out powerbomb lands'},
+  crossbody:{delay:.31,x:-14,y:70,jolt:[11,7],scale:1.04,sound:'dropkick',words:['CROSSBODY!'],line:'The top-rope crossbody lands'},
   slam:{delay:.40,x:-15,y:120,jolt:[5,11],scale:1.14,sound:'slam',words:['KA-THUD!'],line:'Slam hits the canvas'},
   clothesline:{delay:.13,x:-17,y:69,jolt:[6,2],scale:.94,sound:'clothesline',words:['WHAP!'],line:'Quick clothesline'},
   'blocked-lift':{delay:.24,x:-103,y:119,jolt:[3,3],scale:.94,sound:'blockedLift',words:['NO LIFT!'],line:'The lift breaks down'},
@@ -12685,12 +12689,13 @@ function matchMoveBeat(last, b) {
   if (motion==='bump' && NPC_RING_STYLES[b?.opponentStyle] && ['strike','slam'].includes(last.npcAction))
     return 'npc-'+last.npcAction;
   if (motion==='strike') {
+    if (move==='expo-crossbody') return 'crossbody';
     if (move==='rush') return 'dropkick';
     if (move==='body-rebound' && !b?.mask) return 'sidekick';
     if (b?.mask && ['heel-cutoff','heel-heat-shortcut'].includes(move)) return 'bigboot';
     if (move==='flash' || b?.mask && move==='cut-visible') return 'clothesline';
   }
-  if (motion==='slam') return 'slam';
+  if (motion==='slam') return move==='merc-powerbomb'?'powerbomb':'slam';
   if (motion==='bump' && ['slam','extra-finish'].includes(move)) return 'blocked-lift';
   return '';
 }
@@ -13783,7 +13788,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     }
   }
   renderRingReferee(b,it.venue);
-  renderOpponentDown(it,turn ? null : baseOpponentStance,pinVictory,impact,animate);
+  renderOpponentDown(it,turn ? null : baseOpponentStance,pinVictory,['powerbomb','crossbody'].includes(impact)?'slam':impact,animate);
   updateBoutCamera();
   if (animate && !countedFinish && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
     if (s.q?.[s.qi] === it && $('vn').classList.contains('in-bout')) {
@@ -13792,11 +13797,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     }
   }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2140);
   ringFrame.querySelector('.suplex-cut-in')?.remove();
-  if (animate && last?.motion==='slam' && last.move==='slam' && isDamianSuplex(b)) {
+  const panel = last && COMIC_SIGNATURE_PLATES[comicFrameKind(last,b)];
+  if (animate && panel) {
     const cut=document.createElement('img');
     cut.className='suplex-cut-in';
     cut.alt='';
-    cut.src=artworkURL('assets/highlights/bushido-damian-country-suplex.webp');
+    cut.src=artworkURL(panel);
     cut.onerror=()=>cut.remove();
     ringFrame.append(cut);
     setTimeout(()=>cut.remove(),1460);
@@ -14223,6 +14229,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         runChainChallenge(choices,chainChallengePlan(b,key),quality=>go({kind:'chain',quality}),returnToCall);
         return;
       }
+      if (timingKind === 'crossbody') {
+        runTimingBeat(choices,'Press LEAP as the needle crosses gold. If you are off the beat, Damian steps out of range.',
+          (hit,quality)=>go({kind:'crossbody',quality}),
+          {zone:[.40,.60],speed:1.52,button:'Leap',onBack:returnToCall,bought:{hit:'+3 Crowd',miss:'−1 Crowd · −1 Body'}});
+        return;
+      }
       if (timingKind === 'tuck') {
         runTuckRead(choices, it, quality => go({kind:'tuck',quality}));
         return;
@@ -14263,7 +14275,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
 const COMPACT_MATCH_CALLS={
   flash:'Quick escape',slam:'Big slam','catch-showboat':'Cut in on his pose',
   'wait-crowd':'Stay down and breathe','steady-comeback':'Simple turnaround',
-  'body-rebound':'Jumping side kick','skill-chain':'Chain the wrist escape',
+  'body-rebound':'Jumping side kick','merc-powerbomb':'Sit-out powerbomb','expo-crossbody':'Top-rope crossbody','skill-chain':'Chain the wrist escape',
   'rehearsed-comeback':'Use the rehearsed cue','known-chant':'Start their chant',
   'rep-opening':'Ask for your comeback','rep-cue':'Ask for a clear cue',
   'turn-centre':'Bring him to centre','quick-counter':'Counter now'
@@ -14323,6 +14335,7 @@ function arrangeMatchCalls(box) {
 function matchTimingKind(b,key) {
   if (b.drill) return '';
   if (key === 'eat-stiff' && tuckReadReady(b)) return 'tuck';
+  if (key === 'expo-crossbody') return 'crossbody';
   if (b.tag) return key === 'pair-hot' && b.phase === 2 ? 'hot-tag' : key==='pair-double' && tagFiveCountReady(b) ? 'five-count' : '';
   if (b.phase === 1 && key === 'ropes' || b.heelLed && b.phase === 4 && key === 'heel-crawl-rope') return 'rope';
   if (b.heelLed || b.mask) return '';
@@ -14335,7 +14348,13 @@ function matchTimingKind(b,key) {
   return '';
 }
 
+const COMIC_SIGNATURE_PLATES = Object.freeze({
+  suplex:'assets/highlights/bushido-damian-country-suplex.webp',
+  powerbomb:'assets/highlights/merc-rocco-redgum-powerbomb.webp',
+  crossbody:'assets/highlights/bushido-damian-expo-top-rope-crossbody.webp'
+});
 const COMIC_PANEL_TITLE = Object.freeze({
+  powerbomb:'Sit-out powerbomb',crossbody:'Top-rope crossbody',
   suplex:'Snap suplex', dropkick:'Dropkick', sidekick:'Jumping side kick', bigboot:'Big boot',
   slam:'Slam hits the canvas', clothesline:'Clothesline', 'npc-strike':'The cutoff',
   'npc-slam':'The counter slam', rope:'Rope break', kickout:'Shoulder up!',
@@ -14414,8 +14433,8 @@ function openComicReplay(it,trigger) {
     const frame=frames[at], last=at===frames.length-1;
     stage.replaceChildren();stage.dataset.panel=frame.kind;
     const img=(className,path)=>{const el=document.createElement('img');el.className=className;el.alt='';el.draggable=false;el.src=artworkURL(path);return el;};
-    if(frame.kind==='suplex') {
-      stage.append(img('comic-replay-plate','assets/highlights/bushido-damian-country-suplex.webp'));
+    if(Object.hasOwn(COMIC_SIGNATURE_PLATES,frame.kind)) {
+      stage.append(img('comic-replay-plate',COMIC_SIGNATURE_PLATES[frame.kind]));
     } else {
       stage.append(img('comic-replay-room',arenaRoomImage(frame.arena)));
       const ring=document.createElement('i');ring.className='comic-replay-canvas';stage.append(ring);
@@ -15103,9 +15122,12 @@ function takeDuty(it, take) {
   s.f.knewDouble = true;
   s.f.mercCount = (s.f.mercCount || 0) + 1;
   if (s.mo) s.mo.merc = (s.mo.merc || 0) + 1;
-  const opp = maskOpp(it.opp);
+  const useRocco = heelCharacter && it.v==='bcw' && it.opp!=='Rocco Steel' && !s.f.redgumMercRocco;
+  const opp = useRocco ? 'Rocco Steel' : maskOpp(it.opp);
+  if (useRocco) s.f.redgumMercRocco=true;
   const bout = makeBout({ opp, caller:OPP_CALLERS[opp], finish:'loss', venue:it.v, vague:it.vague, w:it.w, ctx:{ ...it.ctx, place:'Second half · ' + mercName() } });
   bout.b.mask = true;
+  if (useRocco) { bout.b.ring=VENUES.bcw.ring; bout.b.production=SHOW_CARDS.bcw.production; }
   bout.b.format = heelCharacter ? (s.f.heelRegular ? 'feature' : undefined) : 'sprint';
   bout.b.wind = Math.max(1, (bout.b.wind || 2) - 2);
   if (heelCharacter) Object.assign(bout.b, { heelCharacter:true, heelLed:true, heelSupport:0, heat:1, wear:1 });
@@ -15894,6 +15916,8 @@ function validBout(it) {
     && (b.ring == null || Object.hasOwn(BOUT_RINGS, b.ring))
     && (b.position == null || Object.hasOwn(RING_POSITIONS, b.position))
     && (b.damianSuplex==null || b.damianSuplex===true && it.venue==='country' && it.opp==='Damian')
+    && (b.expoCrossbody==null || b.expoCrossbody===true && it.venue==='tntInter' && it.opp==='Damian')
+    && (b.mercPowerbomb==null || b.mercPowerbomb===true && it.venue==='bcw' && it.opp==='Rocco Steel')
     && validComicPanels(b.comicPanels)
     && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
     && (b.rideFuelRoll == null || it.venue==='country' && Number.isInteger(b.rideFuelRoll) && b.rideFuelRoll>=0 && b.rideFuelRoll<=99)

@@ -836,6 +836,27 @@ function matchMoveRequirements(b, key) {
     if (b.position==='floor' || (nearRopes(b) && b.opponentStyle!=='nate')) missing.push('move to centre ring');
     if (b.ring==='soft' && !b.checked) missing.push('check the soft mat');
   }
+  if (key==='merc-powerbomb') {
+    wind(4); trust(3);
+    if (a?.restricted) missing.push('recover from injury');
+    else if (!(a?.condition>=72)) missing.push('Body '+(a?.condition||0)+'/72');
+    if (nearRopes(b) || b.position==='floor') missing.push('move to centre ring');
+    if (b.ring==='soft' && !b.checked) missing.push('check the soft mat');
+    const back=Math.min(12,(b.regional?.back||0)+(b.strain?.back||0));
+    if (back>=5) missing.push('Back strain '+back+'/12 · let it settle below 5');
+  }
+  if (key==='expo-crossbody') {
+    wind(3); trust(2); skill(10);
+    if (b.heat<3) missing.push('Crowd '+b.heat+'/3');
+    if (b.conditioningSlip) missing.push('Conditioning slipped · do mobility, footwork or an active gym session');
+    if (a?.restricted) missing.push('recover from injury');
+    else if (!(a?.condition>=55)) missing.push('Body '+(a?.condition||0)+'/55');
+    for (const site of ['knee','hamstring','groin']){
+      const load=Math.min(12,(b.regional?.[site]||0)+(b.strain?.[site]||0));
+      if(load>=5) missing.push(REGION_LABEL[site]+' strain '+load+'/12 · let it settle below 5');
+    }
+    if (b.position==='floor') missing.push('get back inside the ring');
+  }
   if (key==='heel-heat-slam') {
     wind(3); trust(2);
     if (a?.restricted) missing.push('recover from injury');
@@ -883,6 +904,8 @@ const LOCKED_MOVE_PREVIEWS = Object.freeze({
   'rep-cue':'Build Trust and get a clear call for the next opening',
   'rep-opening':'Get your agreed comeback back · Costs 1 Stamina',
   'body-rebound':'Big Crowd reaction without a lift · Costs 2 Stamina',
+  'merc-powerbomb':'−4 Stamina · −2 Body · +4 Crowd · Same booked finish',
+  'expo-crossbody':'−3 Stamina · Time the leap for +3 Crowd · Same booked finish',
   'heel-heat-slam':'Trade 3 Stamina and 1 Body for a bigger crowd reaction',
   'skill-redirect':'Build Trust without taking a fall · Costs 1 Stamina',
   'skill-chain':'Big Crowd reaction without a lift · Costs 2 Stamina · He has to listen. A soft mat you didn’t check still spoils it'
@@ -900,6 +923,8 @@ function boutOptions(b, {includeLocked = false} = {}) {
   }
   const options = baseBoutOptions(b);
   options.push(...matchStatOptions(b),...skillMoves(b));
+  if (canCallMercPowerbomb(b)) options.unshift(['merc-powerbomb','Plant Rocco with the sit-out powerbomb']);
+  if (canCallExpoCrossbody(b)) options.unshift(['expo-crossbody','Go up for the top-rope crossbody']);
   if (b.phase===2 && b.reelPlan==='all') options.push(['feed-his-reel','Give him the run of moves he asked for']);
   if (reelRead==='open') options.unshift(['trade-his-reel','Take the comeback you agreed on']);
   if (b.comebackRehearsed && canReadComeback(b) && b.wind>0 && comebackCrowd(b)==='building') options.push(['rehearsed-comeback','Use the cue you rehearsed']);
@@ -949,6 +974,8 @@ function matchChoiceHint(b, key) {
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
     case 'lock': return partyBooking(b) ? 'Set the pace together. Builds full Trust.' : 'Safe. He relaxes. The next call is easier';
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Hard on a sore knee';
+    case 'merc-powerbomb': return '−4 Stamina · −2 Body · +4 Crowd · Give Rocco room for his comeback';
+    case 'expo-crossbody': return '−3 Stamina · Hit the timing for +3 Crowd. Early or late: lose 1 Body and the pop.';
     case 'heel-heat-slam': return 'Big Crowd reaction · Costs 3 Stamina and 1 Body · Leaves room for their comeback';
     case 'play': return 'Save your breath. You stay fresh for the heat';
     case 'heel': return 'Draw boos from his corner · Costs 1 Stamina';
@@ -1209,6 +1236,14 @@ function matchChoiceReadout(b,move) {
   return {impacts,risk,regional};
 }
 
+function canCallMercPowerbomb(b) {
+  return b.mercPowerbomb===true && b.mask && b.heelLed && b.phase===1 && !b.drill && !b.tag;
+}
+function canCallExpoCrossbody(b) {
+  return b.expoCrossbody===true && b.phase===2 && !b.mask && !b.tag && !b.drill && !b.carny
+    && !b.heelLed && !b.faceCoach && !b.rookie && !b.botchedSpot
+    && (!b.storySpot || b.storySpot==='expo') && !b.politics && !b.heelCut && !b.liberty && !b.reelAgenda;
+}
 function isDamianSuplex(b) { return b.damianSuplex===true && !b.mask && !b.tag && !b.drill && !b.carny && b.interruptions!=='public'; }
 function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null} = {}) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
@@ -1461,6 +1496,20 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     } else {
       b.trust--; b.wear++;
       text = 'You squeeze once, but he can feel your arm shaking. He keeps going because you told him to, and the next bump lands on legs that weren’t ready for it.';
+    }
+  } else if (move==='merc-powerbomb') {
+    b.wind-=4; b.wear+=2; b.heat+=4; b.heelSupport++; b.position='centre';
+    motion='slam';
+    text='The ring shakes under the sit-out powerbomb. Rocco stays down long enough for the boos to turn into calls for him to get up.';
+  } else if (move==='expo-crossbody') {
+    b.wind-=3; b.position='centre';
+    if (delivery?.kind==='crossbody' && delivery.quality==='hit') {
+      b.heat+=3; motion='strike';
+      text='You leave the top rope as Damian turns. The crossbody lands and the fans walking past the stalls stop to look.';
+    } else {
+      b.wear++; b.heat--; motion='bump';
+      text='Damian is out of range when you leave the corner. You land alone and need a breath. The match goes on; the booked finish hasn’t changed.';
+      challengeMiss=true;
     }
   } else if (exchange) {
     b.heat += exchange.quietOnly && b.heat >= 4 ? 0 : exchange.heat || 0;
