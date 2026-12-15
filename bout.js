@@ -720,6 +720,7 @@ function skillMoves(b) {
 }
 // Apply the same gate to the buttons, number shortcuts and move resolver.
 const REGIONAL_MOVES = Object.freeze({
+  'expo-crossbody':'knee','merc-powerbomb':'back',
   'eat-stiff':'head', 'fire-stiff':'head', 'cover-up':'head',
   'give-ash-finisher':'neck', 'retry-spot':'neck',
   rush:'knee', 'turn-counter':'knee',
@@ -731,7 +732,7 @@ const PROTECT_ON_MOVE = Object.freeze({
   'rehearsed-comeback':['hamstring'], slam:['neck','shoulder','groin'],
   'extra-finish':['neck','shoulder','groin']
 });
-const REGION_LABEL = {head:'Head',neck:'Neck',shoulder:'Shoulder',elbow:'Elbow',back:'Back',
+const REGION_LABEL = {head:'Head',nose:'Nose',neck:'Neck',shoulder:'Shoulder',elbow:'Elbow',back:'Back',
   tailbone:'Tailbone',knee:'Knee',hamstring:'Hamstring',groin:'Groin'};
 function regionalMoveLoad(b,move,{windBefore,wearBefore,motion,delivery}) {
   const site=REGIONAL_MOVES[move];
@@ -910,7 +911,29 @@ const LOCKED_MOVE_PREVIEWS = Object.freeze({
   'skill-redirect':'Build Trust without taking a fall · Costs 1 Stamina',
   'skill-chain':'Big Crowd reaction without a lift · Costs 2 Stamina · He has to listen. A soft mat you didn’t check still spoils it'
 });
+function canAssessRingInjury(b) {
+  return b.sixBeat && !!b.production && !!b.careerAccess && !b.drill && !b.tag && !b.mask && !b.storySpot &&
+    !b.politics && !b.awardCard && !b.carny && !b.lastLocal && !['rumble','timed'].includes(b.format);
+}
+function ringInjuryFor(b,delta) {
+  if (!canAssessRingInjury(b)) return null;
+  const sum=site=>Math.min(12,(b.regional?.[site]||0)+(b.strain?.[site]||0));
+  if (delta.head && (sum('head')>=5 || delta.head>=4)) return {site:'head',kind:'stop'};
+  if (delta.nose && (sum('nose')>=5 || delta.nose>=4)) return {site:'nose',kind:'stop'};
+  const muscle=['shoulder','back','hamstring','groin'].find(site=>delta[site]>=2 && sum(site)>=8);
+  if(muscle) return {site:muscle,kind:'stop'};
+  const site=['nose','shoulder','back','knee','hamstring','groin','elbow','tailbone','neck']
+    .find(site=>delta[site] && sum(site)>=3);
+  return site && !b.inRingInjury ? {site,kind:'modify'} : null;
+}
 function boutOptions(b, {includeLocked = false} = {}) {
+  if (b.inRingInjury?.kind==='stop') return [];
+  if (b.inRingInjury?.kind==='modify') {
+    const exit=['injury-adjust','Signal the ref and go to a short finish'];
+    const choices=baseBoutOptions(b).filter(([key])=>['lock','sell','breath','play','wait-crowd','ropes'].includes(key))
+      .filter(([key])=>b.phase!==3 && !matchMoveRequirements(b,key).length);
+    return (b.controlLostAt==null ? [exit,...choices] : [exit]).map(row=>includeLocked?[...row,[]]:row);
+  }
   if (b.phase===3 && b.controlLostAt!=null) return includeLocked ? [['safe-singles','Work the short finish',[]]] : [['safe-singles','Work the short finish']];
   const reelRead = reelComebackRead(b);
   if (reelRead==='stolen') {
@@ -958,6 +981,7 @@ function matchChoiceHint(b, key) {
       ...(b.heat > 0 ? ['Crowd cools'] : [])].join(' · ');
   }
   switch (key) {
+    case 'injury-adjust': return 'No extra fall for you · Keep the booked winner · No big crowd spot';
     case 'skill-redirect': return '8 Skill · −1 Stamina · +1 Trust · No bump';
     case 'party-hat': return 'Give the kids a villain to scream at · Costs 1 Stamina';
     case 'party-chop': return 'Big opening cheer · Use the kid’s one big moment now';
@@ -1257,7 +1281,13 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const liftPlan = move==='slam' && delivery?.kind==='lift' ? liftChallengePlan(b) : null;
   // Read the tell: only the first stiff shot of a liberty or rumble exchange.
   const tuckShot = move==='eat-stiff' && delivery?.kind==='tuck' && tuckReadReady(b);
-  if (b.storySpot === 'recoveryHeel' && move === 'return-cover') {
+  if (move==='injury-adjust') {
+    b.phase=3; b.position='centre';
+    result={won:b.finish==='win',rep:2};
+    motion=result.won?'pin-win':'pin-loss';
+    text=result.won ? 'Your opponent takes a simple cover and gives you the booked win without another fall.'
+      : 'You call off the big spots and give your partner the booked pin from a simple hold.';
+  } else if (b.storySpot === 'recoveryHeel' && move === 'return-cover') {
     motion = 'pin-loss';
     b.position = 'centre';
     b.trust++;
@@ -1974,6 +2004,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   if (preview) return risk;
   const moveStrain={};
   if (regional) moveStrain[regional.site]=regional.load;
+  if (!result && canAssessRingInjury(b) && move==='eat-stiff' && regional?.load===3) {
+    const faceHit=random();
+    if (faceHit<.05) moveStrain.nose=4;
+    else if (faceHit<.26) moveStrain.nose=3;
+  }
   if (risk) {
     risk.hit = random() * 100 < risk.chance;
     if (risk.partner) {
@@ -1993,7 +2028,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   }
   if (Object.keys(moveStrain).length) {
     b.strain ||= {};
-    const words={head:'The head knock leaves you rattled.',neck:'Your neck stiffens when you turn.',
+    const words={head:'The head knock leaves you rattled.',nose:'You feel blood from your nose.',neck:'Your neck stiffens when you turn.',
       knee:'Your knee catches as you plant your feet.',hamstring:'The back of your thigh tightens.',
       groin:'You feel the pull on the inside of your thigh.',tailbone:'The landing jars your tailbone.',
       shoulder:'Your shoulder catches under the load.',back:'Your back tightens as you get to your feet.'};
@@ -2006,6 +2041,21 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     }
   }
   if (b.tag) b.tag.wind = boutLimit(b.tag.wind, 6);
+  const injuryAlert=!result ? ringInjuryFor(b,moveStrain) : null;
+  if (injuryAlert) {
+    b.inRingInjury=injuryAlert;
+    if (injuryAlert.kind==='stop') {
+      b.phase=3; holdPhase=false;
+      result={won:false,rep:0,method:'medical'};
+      motion='bump';
+      text += injuryAlert.site==='head' ? ' You lose your place and the ref sees you’re not steady. They stop the match for a suspected concussion.'
+        : injuryAlert.site==='nose' ? ' The ref calls for help. It might be a break, so the match is stopped.'
+        : ' You can’t move comfortably. The ref stops the match for assessment of a possible tear.';
+    } else {
+      text += injuryAlert.site==='nose' ? ' The ref checks the nosebleed and clears you to finish. The big spots are off.'
+        : ' The ref checks on you. You can work a simpler finish, but the big spots are off.';
+    }
+  }
   if (b.heelLed) b.heelSupport = boutLimit(b.heelSupport,4);
   b.heat = boutLimit(b.heat, 6);
   b.wind = boutLimit(b.wind, 6);
@@ -2041,7 +2091,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const streakBefore = b.streak || 0;
   b.streak = b.heat > heatBefore ? Math.min(30, (b.streak || 0) + 1) : 0;
   b.bestStreak = Math.max(b.bestStreak || 0, b.streak);
-  b.last = { text, motion, result, ...(npcAction?{npcAction}:{}), heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
+  b.last = { text, motion, result, ...(npcAction?{npcAction}:{}), heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(injuryAlert?{injuryAlert}:{}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }
