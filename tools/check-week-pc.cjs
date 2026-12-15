@@ -32,13 +32,21 @@ const {chromium}=require('playwright');
      const rect=await button.boundingBox();
      assert.ok(rect.y>=0&&rect.y+rect.height<=height,JSON.stringify({width,height,rect}));
     }
+    if(width===1280){
+     const [rest,promo,work]=await Promise.all(['rest','promo','work'].map(key=>p.locator('#acts [data-k='+key+']').boundingBox()));
+     assert.ok(Math.abs(rest.y-promo.y)<1 && Math.abs(rest.width-promo.width)<1);
+     assert.ok(rest.width>work.width*1.4,'Two remaining cards should fill the row');
+    }
     assert.equal(await p.locator('.week-choice-tabs').isVisible(),false);
     assert.deepEqual(await p.locator('.week-choice-heading:visible').allTextContents(),['Routine','Requests & Prep']);
     if(process.env.SCREENSHOT && width===1280) await p.screenshot({path:process.env.SCREENSHOT});
    }else{
     await p.getByRole('button',{name:/Requests & prep/i}).click();
     assert.equal(await p.locator('#acts button:visible:not([data-week-extra])').count(),0);
-    assert.ok(await p.locator('#acts button[data-week-extra]:visible').count()>=3);
+    const extras=p.locator('#acts button[data-week-extra]:visible');
+    assert.equal(await extras.count(),2);
+    await p.getByRole('button',{name:'More actions',exact:true}).click();
+    assert.equal(await extras.count(),1);
     await p.getByRole('button',{name:'Routine',exact:true}).click();
    }
    assert.equal(await p.evaluate(()=>document.scrollingElement.scrollHeight>innerHeight+1),false);
@@ -65,7 +73,8 @@ const {chromium}=require('playwright');
   assert.match(await p.locator('.week-brief-prep').textContent(),new RegExp(budget.total+' needed.*5 left'));
   assert.match(await p.locator('.week-brief-banked').textContent(),/starting Stamina.*opening Crowd/);
   await p.evaluate(()=>{s.mon=WEIGHTS_FEE;show();finishTyping();});
-  assert.ok((await p.locator('.act[data-k=weights]').textContent()).includes('Trip short by $'+budget.total));
+  const showCosts=budget.total-budget.fare;
+  assert.match(await p.locator('.act[data-k=weights]').textContent(),new RegExp('Show costs \\$'+showCosts+' short'));
   await p.evaluate(()=>{s.mon=0;show();finishTyping();});
   assert.match(await p.locator('.act[data-k=work]').textContent(),/Covers the trip/);
   assert.equal(await p.locator('.week-brief-prep').getAttribute('data-short'),'true');
