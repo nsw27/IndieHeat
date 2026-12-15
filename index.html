@@ -2243,6 +2243,11 @@
             </div>
           </div>
         <figure class="moment-panel" id="momentPanel" hidden><img alt=""><figcaption hidden></figcaption></figure>
+        <figure id="exchangePanel" class="exchange-panel" hidden>
+          <img alt="">
+          <blockquote></blockquote>
+          <figcaption></figcaption>
+        </figure>
         <div class="dbox" id="dbox" tabindex="0" role="region" aria-label="Scene text">
           <div class="dialogue-head">
             <div class="speaker" id="speaker">—</div>
@@ -14098,6 +14103,49 @@ function drawVsStatus(it, animate) {
   drawVsApron(it, animate);
 }
 
+// Illustrated inserts are presentation only. The underlying call, choices,
+// clock and booked winner still come from the match.
+function drawExchangePanel(it, opponent, who, animate, moveBeat) {
+  const panel=$('exchangePanel'), b=it.b, last=b.last;
+  if (!last || last.result || b.tag || b.drill || b.format==='rumble' ||
+      b.turnDisplayed || last.injuryAlert || $('boutArt').dataset.interruption ||
+      ['near-you','near-opp'].includes(last.motion)) {
+    panel.hidden=true;
+    return;
+  }
+  const motion=last.motion;
+  const ref=motion==='rope-break';
+  const tookHit=motion==='bump';
+  const landed=['strike','slam'].includes(motion);
+  const shane=who==='shane' || opponent==='Shane Danger';
+  const useOpponent=tookHit || last.move==='reel-let-go' || last.move==='concede-cut';
+  const player=activeRingBilling(it);
+  const path=ref ? 'assets/referee/'+($('boutArt').dataset.refArt||'club')+'.webp'
+    : useOpponent ? shane ? NAMED_WRESTLER_REACTIONS.shaneCamera || opponentArtwork(opponent,who,'h') : opponentArtwork(opponent,who,'a')
+    : portraitPath('you',landed?'a':b.wind<=1?'hurt':'d',b.mask?'mask':'wrestler',false,player);
+  const words=ref ? 'Break! Back it up.' : useOpponent
+    ? shane ? last.move==='reel-let-go' ? 'Keep that camera on me.' : 'Can’t hear ya!'
+      : b.opponentStyle==='bull' ? 'You’re not going anywhere.' : 'Up you get.'
+    : landed ? b.mask ? 'That shut you up.' : 'Still in this.'
+      : last.move==='wait-crowd' ? 'Come on. Let me hear you.'
+      : b.wind<=1 ? 'Just need a breath.' : motion==='reset' ? 'Back to centre.' : 'Stay with it.';
+  const picture=panel.querySelector('img');
+  const fallback=(useOpponent?$('portSvgR'):$('portSvg')).querySelector('img')?.getAttribute('src');
+  const src=path?artworkURL(path):fallback;
+  if (!src) {panel.hidden=true;return;}
+  // Start from the matched cut-out each time; use the billed identity, not
+  // a generic portrait if somebody else is legal.
+  picture.onerror=()=>{panel.hidden=true;};
+  if(picture.getAttribute('src')!==src)picture.src=src;
+  panel.querySelector('blockquote').textContent=words;
+  panel.querySelector('figcaption').textContent=ref ? 'Referee' : useOpponent ? opponent : player;
+  panel.dataset.speaker=ref?'ref':useOpponent?'other':'you';
+  panel.dataset.beat=motion || 'exchange';
+  panel.style.setProperty('--reaction-delay',animate?(moveBeat?.delay ?? (tookHit ? .26 : 0))+'s':'0s');
+  panel.classList.remove('exchange-reveal');
+  panel.hidden=false;
+  if (animate) {void panel.offsetWidth;panel.classList.add('exchange-reveal');}
+}
 const ringerSeen = new WeakSet();
 function renderBout(it, animate = false, {countShown = false} = {}) {
   stopPinVictory();
@@ -14566,6 +14614,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     ? 'The announcer says the winner of your singles match goes to the front of the queue for a title shot. You put out a hand. Robby drops you from behind while the crowd is still working out whether you’re teammates.'
     : last ? last.text : boutCue(b);
   showMatchPayoff(it);
+  drawExchangePanel(it,opponent,who,animate,moveBeat);
   const disruption = {
     dog:'Dog in the ring', spectator:'Spectator down', gate:'Spectator on the apron'
   }[art.dataset.interruption];

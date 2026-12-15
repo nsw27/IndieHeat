@@ -44,7 +44,15 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    await stage('reset','audible');
    assert.equal(await ring.getAttribute('data-ring-life'),'reset');
    assert.equal(await p.locator('#paintedOpponent').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'ring-give-space');
+   const reaction=p.locator('#exchangePanel');
+   assert.equal(await reaction.getAttribute('data-speaker'),'you');
    await stage('bump','sell');
+   assert.equal(await reaction.getAttribute('data-speaker'),'other');
+   assert.equal(await reaction.locator('figcaption').textContent(),'Shane Danger');
+   assert.equal(await reaction.locator('blockquote').textContent(),'Can’t hear ya!');
+   await p.waitForFunction(()=>$('exchangePanel').querySelector('img').naturalWidth>0);
+   const stats=await p.locator('.bout-meters').boundingBox(), panel=await reaction.boundingBox();
+   assert.ok(stats && panel && stats.width>panel.width*1.9,'meters span both sides of the spread');
    await p.waitForFunction(()=>$('boutArt').clientWidth < $('ringBoard').parentElement.clientWidth*.73);
    const resultWidth=await ring.evaluate(el=>el.clientWidth);
    const controls=await p.locator('#choices').boundingBox();
@@ -87,6 +95,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     await stage('rope-break','ropes',2);
     assert.equal(await ring.getAttribute('data-result-pose'),gear+'-seated');
     assert.equal(await ring.getAttribute('data-get-up'),'rope');
+    assert.equal(await reaction.getAttribute('data-speaker'),'ref');
     assert.equal(await p.locator('#choices button').first().isEnabled(),true);
     await stage('rope-break','booked',3);
     assert.equal(await ring.getAttribute('data-result-pose'),null,'an opponent’s rope break does not seat the player');
