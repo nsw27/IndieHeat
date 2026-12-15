@@ -8,9 +8,9 @@ const {pathToFileURL}=require('node:url');
 
   for(const [width,height,opponent,masked,route,expected] of [
     [1366,768,'Shane Danger',false,['snap','fans','work'],[4,3]],
-    [1024,576,'Shane Danger',false,['work','snap','snap'],[3,2]],
+    [1024,576,'Shane Danger',false,['work','snap','snap'],[4,2]],
     [390,844,'Tex Wilde',false,['fans','work','fans'],[3,4]],
-    [360,640,'Rocco Steel',true,['fans','snap','fans'],[4,2]]
+    [360,640,'Rocco Steel',true,['fans','snap','fans'],[5,2]]
   ]){
    const p=await browser.newPage({viewport:{width,height},reducedMotion:width===1366?'no-preference':'reduce'});
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
@@ -118,7 +118,13 @@ const {pathToFileURL}=require('node:url');
       assert.equal(await panel.locator('blockquote').textContent(),line);
       assert.deepEqual(await p.evaluate(()=>{const b=s.q[s.qi+1].b; return [b.heat,b.trust];}),before);
     }
+    if(round===2)await p.evaluate(()=>{
+      window.micBellCues=[];
+      const original=playCues;
+      playCues=(names,...args)=>{micBellCues.push(...names);return original(names,...args);};
+    });
     await next();
+    if(round===2)assert.equal(await p.evaluate(()=>micBellCues.filter(c=>c==='bell').length),1,'only one opening bell');
    }
    assert.deepEqual(fought,route);
    assert.equal(await panel.isVisible(),false);assert.ok(await p.locator('#boutArt').isVisible());
@@ -136,6 +142,17 @@ const {pathToFileURL}=require('node:url');
   })));
   assert.equal(sheets.length,7);
   assert.ok(sheets.every(([,width,height])=>width===3*height && height>=400));
+  const matrix=await check.evaluate(()=>{
+    const fixtures=[...Object.entries(LIVE_MICS).map(([key,m])=>[{key},m.rounds]),
+      ...Object.entries(MERC_MIC).map(([key,rounds])=>[{key,maskBilling:true},rounds])];
+    return fixtures.map(([it,rounds])=>[it.key,!!it.maskBilling,...[1,2].map(round=>{
+      const reads=MIC_REPLIES.map(previous=>micExchangeLine(it,round,rounds[round],[previous,previous]));
+      return [new Set(reads.map(r=>r.bait)).size,new Set(reads.map(r=>r.answers[0])).size,reads.every(r=>r.angle.reactions.length===3)];
+    })]);
+  });
+  assert.equal(matrix.length,9);
+  for(const [name,mask,...rounds] of matrix)assert.deepEqual(rounds,[[3,3,true],[3,3,true]],name+' '+mask);
+  assert.deepEqual(await check.evaluate(()=>[entranceMicDeltas({heat:2,trust:3},'snap','snap'),entranceMicDeltas({heat:2,trust:3},'snap','fans')]),[{heat:1,trust:-1},{heat:2,trust:-1}]);
   const personal=await check.evaluate(()=>{
    const init=(bod,injuries)=>{
      s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,

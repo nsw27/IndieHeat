@@ -12643,7 +12643,7 @@ const MERC_MIC={
   rocco:[
     ['I’m not moving for somebody in a hood. You want my spot, you come and take it.',
       'Your spot? I thought that was the chair you sit in while the rest of us unload.',
-      'Stand up for your hero, Redgum. That way he can see exactly who’s watching.',
+      'Stand up for your hero. That way he can see exactly who’s watching.',
       'Stay right where you are. Makes it easier for me.'],
     [['You haven’t been here long enough to talk about who does the work.','They know what happens to people who talk like you here.','You’ve got the whole ring. Walk over.'],
       'Long enough to count the number of times you pulled your weight. I didn’t need both hands.',
@@ -12725,6 +12725,79 @@ const LIVE_MICS=Object.freeze({
     ]}
 });
 const MIC_REPLIES=['snap','fans','work'];
+// Each exchange’s sharp reply answers the taunt that actually played. The
+// index deliberately follows MIC_REPLIES so old mid-promo saves still branch.
+const MIC_PAYOFFS={
+  crimson:{
+    reactions:['Crimson studies you a beat longer than he meant to.','Crimson turns his ear to the chant. He taught you to wait for that.','Crimson opens his hand like he did on your first day.'],
+    counters:[
+      ['No. Coming back and earning your spot does. That’s why I’m standing here.','You didn’t have to help them choose who to cheer for.','When you stop showing me the way, I’ll know I’m ready.'],
+      ['I’m stepping back to give you room. Come and find out.','Took me a while to hear them. Now I know when to listen and when to go.','With that handshake. Then you can stop going easy on me.']
+    ]},
+  shane:{
+    reactions:['Shane looks to his camera mate. The lens stays on you.','The front row starts calling your name. Shane checks whether it’s being filmed.','Shane signals his camera mate to keep rolling. He gives the ref a nod.'],
+    counters:[
+      ['Made me look good? You spent my comeback checking the red light.','You didn’t call them grown-ups when you needed them to share the clip.','Not negotiating. I wanted to see if you could put the phone down for three minutes.'],
+      ['Carry the show? I carried your side of the ring in too.','If they paid to see you, stop looking at the camera and look at them.','Your name’s bigger because the bloke who made the poster is you.']
+    ]},
+  damian:{
+    reactions:['Damian starts to laugh, then realises who the laugh is for.','Damian drags the mic to the far side. The boos follow him across.','He glances at the ref, then backs off the ropes.'],
+    counters:[
+      ['On mute? That’s the best your promos have ever sounded.','They’d cheer a door opening if you were on the way out.','The camera can keep up. Let’s see if you can.'],
+      ['I’ve got enough left to work a match. What have you got after the trailer?','If you want them quiet, you’re doing a terrific job of picking the wrong target.','I care if the match is worth clipping. You only care if you’re in frame.']
+    ]},
+  rocco:{
+    reactions:['Rocco steps off the ropes. He’s not leaning on anything now.','He finds a regular who usually backs him. The bloke doesn’t look up.','Rocco takes centre ring and lets the ref have his mic.'],
+    counters:[
+      ['A photo? I’ll take one if they let the smoke clear before the bell.','They’ve got a sense of humour. Shame it took your entrance to test it.','You heard the first sensible thing all night and still had to get another word in.'],
+      ['You dragged your entrance out like they pay by the minute. Don’t start rushing now.','If you want them quiet, you’ll have to give them less to cheer for.','Centre it is. First time tonight you’ve asked for anything smaller than the whole building.']
+    ]},
+  tex:{
+    reactions:['Tex’s jaw moves once. He decides it can wait for the bell.','Tex listens to the noise instead of talking over it.','Tex catches your eye and gives the smallest nod.'],
+    counters:[
+      ['Then send the boots a booking fee. They’re doing most of the talking.','Won’t help me find my feet. Might help you find out who they’re cheering for.','Never asked for a favour. Never will.'],
+      ['Then close it. You’ve still got the whole ring to cross.','You can ask them again after I’m up off the mat.','I’ll hear the call. I won’t need you to repeat it.']
+    ]},
+  heel_shane:{
+    reactions:['Shane snaps his fingers at his camera mate. Nobody moves.','The room boos Merc. Shane turns away to hide his grin from the camera.','Shane waves the camera away and takes one step closer.'],
+    counters:[
+      ['Good. The exit’s the one bit of this building you never put in a photo of yourself.','Then make sure the camera has a clear shot when you stop looking at it.','Tell me where to stand without checking the monitor first.'],
+      ['I don’t need to talk from up there. I can see the finish from here.','Ask him for a close-up. I want everyone to see the moment you stop smiling.','Quit stalling? You’ve turned getting pinned into a screen test.']
+    ]},
+  heel_damian:{
+    reactions:['Damian yanks the mic back up. The ref taps the bell to get his attention.','The boos come from both sides of the aisle. Merc bows to the cheaper seats.','Damian stops pacing. He leaves a hand on the top rope.'],
+    counters:[
+      ['Hard to miss. You put your name where the date’s supposed to go.','No, they paid to see you win. That’s what makes this funny.','You said you’d come close. You’re still holding the ropes.'],
+      ['I’ll spell it right on the apology you can post tomorrow.','I hear them now. You’ll hear them better when you stop talking.','Middle. No ropes to grab there. Ring it.']
+    ]},
+  heel_rocco:{
+    reactions:['Rocco looks from Merc to the crew by the curtain. Nobody steps in.','The boos sweep the hall. Merc cups an ear until the last row joins in.','Rocco stands his ground. The ref keeps a strip of canvas between you.'],
+    counters:[
+      ['Long enough to count the number of times you pulled your weight. I didn’t need both hands.','They know what happens? Great. They can explain it to you afterwards.','Quit telling me where to walk. You’re not calling this from the corner.'],
+      ['You’ve practised that line. Shame you never practise the part after it.','I’m counting on it. I want him to hear these boos every time he drives past.','Middle. Good. No one to hide behind there.']
+    ]},
+  heel_tex:{
+    reactions:['Tex rolls one shoulder and puts the mic a little farther from his mouth.','Tex waits out the boos. Merc doesn’t. He holds the mic to the crowd.','Tex sets his feet. Merc finally takes his eyes off the front row.'],
+    counters:[
+      ['You know what used to come next. That’s not the same thing.','Then they know the way out. I won’t have to show them.','Reach if you like. I know what happens when a bloke has both hands busy.'],
+      ['You’d better be as good as they remember.','Good. I want witnesses when they run out of excuses for you.','Ref, ring it before he asks for another minute.']
+    ]}
+};
+function micExchangeLine(it,round,row,replies) {
+  const [planned,...answers]=round===0?micOpening(it,row):row;
+  const last=MIC_REPLIES.indexOf(replies[round-1]);
+  const angle=MIC_PAYOFFS[(it.maskBilling?'heel_':'')+it.key];
+  let bait=Array.isArray(planned)?planned[last]:planned;
+  if(round===1 && it.opening==='worn' && it.key==='rocco'){
+    bait=['If my booking’s so easy, how come you need both hands just to get through the ropes?','They can make noise. They can’t carry you through a full match.','Save your breath. You’ll need it after the first fall.'][last];
+    answers[0]=['I used both hands to get in. You use every mate you’ve got to stay here.','They don’t have to carry me. They carried in the chairs you’re still playing to.','Save yours too. They’ve already heard all the good bits of that speech.'][last];
+  }else if(round===1 && it.opening==='reel' && it.key==='shane'){
+    bait=['I said I’d give you the cue. I didn’t say you could take the frame.','The people who were there can see it again when I post my cut.','I do work for them. That’s why I know whose face belongs on the screen.'][last];
+    answers[0]=['Your cue came after the camera stopped filming me. That wasn’t a coincidence.','Post the whole thing for once. Leave the bit where they cheer for me in.','Work the other side of the ring tonight. See if they still follow you.'][last];
+  }else if(round>0 && last>=0)answers[0]=angle.counters[round-1][last];
+  return {bait,answers,angle};
+}
+
 function micFlag(key,masked) {return 'liveMic_'+(masked?'heel_':'')+key;}
 function entranceMicKey(bout,state=s) {
   const b=bout.b;
@@ -12743,10 +12816,10 @@ function entranceMicQueue(bout) {
   return !key?[]:[{t:'entrance-mic',key,step:0,replies:[],opening,maskBilling:!!bout.b.mask,ringBilling:true,w:bout.w,
     ctx:{...bout.ctx,place:'At the curtain · Before the bell'}}];
 }
-function entranceMicDeltas(b,key,round) {
-  // The first shot can get a big pop. Repeatedly cutting him down costs
-  // cooperation, while a straight answer can earn it back before the bell.
-  const [h,t]={snap:[round===0?2:1,-1],fans:[1,0],work:[0,1]}[key];
+function entranceMicDeltas(b,key,previous) {
+  // Changing tack earns a bigger reaction. Repeating a put-down is still
+  // playable, but won't get the same response twice in a row.
+  const [h,t]={snap:[previous==='snap'?1:2,-1],fans:[1,0],work:[0,1]}[key];
   return {heat:boutLimit(b.heat+h,6)-b.heat,trust:boutLimit(b.trust+t,4)-b.trust};
 }
 function entranceMicChips({heat,trust},masked) {
@@ -12775,18 +12848,13 @@ function renderEntranceMic(it) {
   const b=match.b, masked=!!b.mask, lines=masked?MERC_MIC[it.key]:mic.rounds;
   const replies=it.replies||[], answering=it.step===2, walkout=it.step===0;
   const round=Math.max(0,replies.length-(answering?1:0));
-  const [bait,...answers]=round===0?micOpening(it,lines[round]):lines[round];
+  const {bait:rivalLine,answers,angle}=micExchangeLine(it,round,lines[round],replies);
   const reply=answering?replies[round]:'';
-  const rivalLine=Array.isArray(bait)?bait[MIC_REPLIES.indexOf(replies[round-1])]:bait;
   const name=masked?maskLabel():billedName();
   const mood=reply==='snap'?'stung':reply==='fans'?'crowd':'ready';
-  const response=masked
-    ? ({snap:'He steps in. The ref puts a hand between you.',fans:'The boos drown him out. You let them.',work:'He stops smiling. Neither of you steps back.'}[reply])
-    : it.key==='crimson'
-      ? ({snap:round===0?'Crimson lowers his mic. That’s a proud little smirk.':'Crimson studies you a beat longer than he meant to.',fans:'Crimson turns his ear towards the room.',work:'Crimson gives you the little nod you know from training.'}[reply])
-      : ({snap:it.key==='shane'?'Shane’s grin drops.':mic.name+' takes a step towards you.',
-          fans:mic.name+' looks out at the front row, waiting for them to stop.',
-          work:mic.name+' lowers the mic and gives you a nod.'}[reply]);
+  const response=it.key==='crimson' && round===0 && reply==='snap'
+    ? 'Crimson lowers his mic. That’s a proud little smirk.'
+    : angle.reactions[MIC_REPLIES.indexOf(reply)];
   const crowd=reply==='work'?'':masked?'BOOO!':reply==='snap'?'OHHH!':'YEAH!';
   stopTyping();hideRight();setAccent('#fbd02c');
   const box=$('choices');
@@ -12863,12 +12931,14 @@ function renderEntranceMic(it) {
       s.f[micFlag(it.key,masked)]=true;
       b.liveMicAnswer=replies.at(-1);
       s.q.splice(s.qi,1);renderQ();
-    },round===2?'bell':null)));
+    })));
   }else{
-    const actions=masked?['Cut him down','Turn the room against you','Get in his face']:['Fire back','Work the crowd','Keep it about the match'];
+    const repeating=replies.at(-1)==='snap';
+    const actions=masked?[repeating?'Dig in again':'Cut him down','Turn the room against you','Get in his face']
+      :[repeating?'Fire back again':'Fire back','Work the crowd','Keep it about the match'];
     for(const [index,key] of MIC_REPLIES.entries()){
       const button=node('button','choice-btn');button.type='button';button.dataset.entranceAnswer=key;button.setAttribute('aria-keyshortcuts',String(index+1));
-      const deltas=entranceMicDeltas(b,key,round);
+      const deltas=entranceMicDeltas(b,key,replies.at(-1));
       button.append(node('strong','',(index+1)+'  '+actions[index]),node('small','','“'+answers[index]+'”'));
       appendChoiceImpacts(button,entranceMicChips(deltas,masked));
       button.onclick=()=>move(()=>{

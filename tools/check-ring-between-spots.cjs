@@ -44,6 +44,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
      if(!wrestleBeat(it.b,move) || it.b.last.motion!==motion)throw Error('Expected a real under-cover near fall');
     } else Object.assign(it.b,{phase,last:{motion,move,text:'Stay with the call.',heatBefore:it.b.heat,trustBefore:it.b.trust,windBefore:it.b.wind}});
     renderBout(it,true,{countShown});finishTyping();
+    return $('boutArt').dataset.getUp ?? null;
    },{motion,move,phase,countShown});
    await stage('reset','audible');
    assert.equal(await ring.getAttribute('data-ring-life'),'reset');
@@ -145,10 +146,10 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     assert.equal(await ring.getAttribute('data-get-up'),null);
     await p.waitForTimeout(540);
     assert.equal(await ring.getAttribute('data-result-pose'),null,'stale recovery never overwrites a later beat');
-    await stage('near-you','give-two',4,true);
+    const interactivePose=await stage('near-you','give-two',4,true);
     assert.equal(await ring.getAttribute('data-cover-scene'),null,'interactive count is not repeated');
     assert.equal(await reaction.getAttribute('data-reaction'),'two');
-    assert.equal(await ring.getAttribute('data-get-up'),'kickout','interactive kickout still gets the transitional pose');
+    assert.equal(interactivePose,'kickout','the interactive release takes the transitional pose on its first frame');
     assert.equal(await p.locator('#choices button').first().isEnabled(),true);
     await p.evaluate(()=>s.q[s.qi].b.position='corner');
     await stage('bump','sell');
