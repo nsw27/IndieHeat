@@ -9611,7 +9611,7 @@ function renderTapeStudy(it) {
 }
 
 // Match/promo timers count played time, not time in Pause or another tab.
-const CHALLENGE_PANEL = '.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.five-count-beat,.promo-cam,.pack-beat,.tape-game,.reel-game,.merch-game,.canteen-game,.lift-game,.chain-game,.drive-arcade';
+const CHALLENGE_PANEL = '.crossbody-beat,.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.five-count-beat,.promo-cam,.pack-beat,.tape-game,.reel-game,.merch-game,.canteen-game,.lift-game,.chain-game,.drive-arcade';
 const challengeJobs = new Set();
 let challengePausedAt = null, challengePauseTotal = 0;
 function challengeNow() {
@@ -10331,8 +10331,62 @@ function runTagFiveCount(box,it,onDone,onBack) {
   box.replaceChildren(panel);main.focus({preventScroll:true});
 }
 
-/* An untimed hot-tag cut-in. Read the corner, pick your approach,
-   then commit with the hand slap. No match state changes on preview/back. */
+/* The Expo reads a turn, not a meter. Use the same paused clock for the cue and the input. */
+function crossbodyJudgment(cueAt,windowMs,pressedAt) {
+  return cueAt==null || pressedAt<cueAt ? 'early' : pressedAt-cueAt<windowMs ? 'hit' : 'late';
+}
+function runCrossbodyCue(box,it,onDone,onBack) {
+  const panel=document.createElement('section');
+  panel.className='crossbody-beat'; panel.dataset.pose='turned-away';
+  panel.setAttribute('aria-label','Top-rope crossbody');
+  panel.innerHTML='<div class="crossbody-scene"><span class="crossbody-placard">TOP ROPE</span><i aria-hidden="true"></i><img class="crossbody-rival" alt="" draggable="false"><strong class="crossbody-pop"></strong></div>'
+    +'<p id="crossbody-tip">Wait until Damian turns, then press Leap.</p><p class="crossbody-read" role="status" aria-atomic="true">Damian hasn’t seen you yet.</p>';
+  panel.style.setProperty('--crossbody-room','url("'+artworkURL(arenaRoomImage('convention'))+'")');
+  panel.querySelector('.crossbody-rival').src=artworkURL(opponentArtwork(it.opp));
+  const read=panel.querySelector('.crossbody-read'), pop=panel.querySelector('.crossbody-pop');
+  const buttons=document.createElement('div');
+  buttons.className='crossbody-controls';
+  const hit=document.createElement('button');hit.type='button';
+  hit.className='choice-btn crossbody-go';hit.setAttribute('aria-describedby','crossbody-tip');
+  hit.setAttribute('aria-keyshortcuts','1');hit.textContent='Climb the corner';
+  const back=document.createElement('button');back.type='button';back.className='choice-btn crossbody-back';back.textContent='Back to calls';
+  buttons.append(hit,back);panel.append(buttons);
+  const isReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const windowMs=FAST?1000:isReduced?720:580;
+  let started=false,done=false,cueAt=null,turnJob=null,closeJob=null;
+  function settle(quality) {
+    if(done || !panel.isConnected)return;
+    done=true;
+    cancelChallengeJob(turnJob);cancelChallengeJob(closeJob);
+    const landed=quality==='hit';
+    panel.dataset.pose=landed?'hit':'miss';
+    hit.disabled=true;
+    pop.textContent=landed?'CONNECTED':quality==='early'?'TOO EARLY':'TOO LATE';
+    read.textContent=landed?'You caught him as he turned.':quality==='early'?'You went before Damian was ready. He stepped out of range.':'Damian turned and moved on. You land on your own.';
+    delayChallenge(panel,()=>onDone(quality),FAST?75:520);
+  }
+  back.onclick=()=>{if(!started && panel.isConnected)onBack();};
+  hit.onclick=()=>{
+    if(done || !panel.isConnected || challengePausedAt!==null || document.hidden || $('careerNotebook').open)return;
+    if(started) return settle(crossbodyJudgment(cueAt,windowMs,challengeNow()));
+    started=true;
+    back.hidden=true; hit.textContent='Leap';
+    panel.dataset.pose='waiting';
+    read.textContent='Damian is still facing the crowd.';
+    turnJob=delayChallenge(panel,()=>{
+      if(done)return;
+      cueAt=challengeNow();panel.dataset.pose='turn';
+      pop.textContent='NOW!'; read.textContent='Damian turned. Leap now!';
+      playCues(['lock']);
+      closeJob=delayChallenge(panel,()=>settle('late'),windowMs);
+    },FAST?460:670+Math.random()*510);
+  };
+  box.replaceChildren(panel);
+  panel.scrollIntoView({block:'nearest'});
+  hit.focus({preventScroll:true});
+}
+
+/* Read the corner, then time the dive or make the plain tag. */
 function runHotTag(box, it, onDone, onBack) {
   const b = it.b, t = b.tag, own = t.legal === 'you';
   const routes = hotTagApproaches(b);
@@ -14230,9 +14284,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         return;
       }
       if (timingKind === 'crossbody') {
-        runTimingBeat(choices,'Press LEAP as the needle crosses gold. If you are off the beat, Damian steps out of range.',
-          (hit,quality)=>go({kind:'crossbody',quality}),
-          {zone:[.40,.60],speed:1.52,button:'Leap',onBack:returnToCall,bought:{hit:'+3 Crowd',miss:'−1 Crowd · −1 Body'}});
+        runCrossbodyCue(choices,it,quality=>go({kind:'crossbody',quality}),returnToCall);
         return;
       }
       if (timingKind === 'tuck') {
@@ -14447,7 +14499,8 @@ function openComicReplay(it,trigger) {
     prev.disabled=at===0;next.disabled=last;
     if(last)playing=false;
     toggle.textContent=playing?'Pause':last?'Replay':'Play';
-    if(playing)timer=setTimeout(()=>{if(!dialog.open)return;if(!document.hidden)at++;draw();},2300);
+    if(playing)timer=setTimeout(()=>{if(!dialog.open)return;if(!document.hidden)at++;draw();},
+      Object.hasOwn(COMIC_SIGNATURE_PLATES,frame.kind)?2850:2150);
   }
   bottom.append(prev,trail,next,toggle,close);
   dialog.append(top,stage,bottom);$('game').append(dialog);
