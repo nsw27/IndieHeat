@@ -89,9 +89,9 @@ const STORY_EXCHANGES = {
     }},
   ash: { phase:1, cue:'Declan calls a second finisher. He knows how to slow down and make the first one matter. Instead, he’s watching the front row for anyone who boos.',
     moves:{
-      'slow-ash':{ label:'Go back to a hold and let the crowd catch up', heat:2, trust:1, text:'Declan gives you a real struggle in the hold. You give the room time to see it. When he takes the rope to escape, the front row finally boos.' },
-      'give-ash-finisher':{ label:'Give him another big move', heat:-1, trust:1, wind:-2, wear:2, text:'The move lands. Somebody claps once. You’re still getting your breath when Declan asks which finisher is next.' },
-      'show-ash-boos':{ label:'Give the front row time to boo him', heat:2, trust:-1, text:'You leave space for the boos. He asks them what their problem is. For a moment you’ve actually got a heel.' }
+      'slow-ash':{ label:'Slow it down. Make the hold matter.', heat:1, trust:1, text:'Declan actually sells the hold. The front row leans in to see if he can get out. He waits for your next call instead of insisting on another finish.' },
+      'give-ash-finisher':{ label:'Give him the next finisher', heat:-1, trust:2, wind:-2, wear:2, text:'The slam lands. One bloke claps once and goes back to his phone. Declan thanks you under his breath. He’ll listen to your next call, even if the room won’t.' },
+      'show-ash-boos':{ label:'Give the front row time to boo him', heat:2, trust:-1, text:'You leave a beat of silence. The boos roll in. Declan glares at you for not drowning them out.' }
     }},
   veteran: { phase:2, cue:'The veteran wants to cut you off again. The front row starts clapping for you to get up. You’ve got time for one call before he reaches you.',
     moves:{
@@ -1007,6 +1007,9 @@ function matchChoiceHint(b, key) {
     case 'party-big-bump': return 'The uncle shares the clip if you keep the finish · +1 Crowd Appeal';
     case 'squeeze-ok': return b.wind >= 3 ? 'Keep the pace · He trusts your call' : 'You’re short of breath · He will feel it in your grip';
     case 'squeeze-slow': return 'Get your breath back · He trusts you more · The crowd gets restless';
+    case 'slow-ash': return 'Get them watching again without taking a bump.';
+    case 'give-ash-finisher': return b.trust>=4 ? 'He’s already with you. This only gives him another big spot.' : 'Let him look strong so he follows your next call.';
+    case 'show-ash-boos': return 'Biggest Crowd gain. Declan takes it personally.';
     case 'vet-extend': return 'His highlight · Big Trust gain · Costs breath and Body';
     case 'cut-stick': return 'Keep your agreed comeback · He gives less Trust · Adds wear';
     case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';

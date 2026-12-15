@@ -13347,6 +13347,11 @@ function crowdLine(b) {
   if (practice === 'shed') return b.heat >= 3 ? 'The trainees start clapping.' : 'The Redgum trainees watch from the wall.';
   if (b.heelLed && b.heelCued) return b.heelSupport >= 3 ? 'The babyface has the room' : 'A few cheer for the babyface';
   if (b.heelLed && b.heelSupport >= 3) return b.heelSupport >= 4 ? 'UP! UP!' : 'Clapping for the babyface';
+  if(b.storySpot==='ash'){
+    if(b.last?.move==='give-ash-finisher') return 'One clap. Then quiet.';
+    if(b.last?.move==='slow-ash') return 'The front row leans in.';
+    if(b.last?.move==='show-ash-boos') return 'BOO! BOO!';
+  }
   if (b.storySpot === 'recoveryHeel') return b.heat >= 4 ? 'The front row is shouting at the ref.' : b.heat >= 2 ? 'They’re booing you. They want Tex to catch you.' : 'They’re waiting to see what you’ll try.';
   if (b.mask) return ['', '', 'Boo.', 'BOO.', 'GET HIM OUT.', 'WHO IS THAT.', maskLabel().toUpperCase() + '. BOO.'][b.heat] || '';
   const name = billedName().split(' ')[0].toUpperCase();
@@ -14876,7 +14881,7 @@ function vsStatusLines(it) {
       opp:'Other team · ' + (['Not following you','Wary of you','Working with you','With you','Trusts you completely'][b.trust] || '') };
   }
   const mood = b.drill ? 'Your practice partner' : ['Not following you','Wary of you','Working with you','With you','Trusts you completely'][b.trust] || '';
-  const role = !b.drill && !b.mask && b.sixBeat ? OPPONENT_ROLES[b.caller] : '';
+  const role = !b.drill && it.opp==='Cleric Declan' ? 'Veteran heel · Hates the boos' : !b.drill && !b.mask && b.sixBeat ? OPPONENT_ROLES[b.caller] : '';
   return { you, opp:(role ? role + ' · ' : '') + mood };
 }
 // Tag matches put both members of each team on the VS page: the legal
@@ -14954,8 +14959,10 @@ function namedExchangePanel(opponent,b) {
     return {kind:'tex', path:'assets/wrestlers/tex-exchange-close.webp', words:'Your turn after this.'};
   if(opponent==='Cal Mercer' && last.move==='retry-spot' && !b.fullSpotSaved)
     return {kind:'cal', path:'assets/wrestlers/cal-exchange-close.webp', words:'Leave it.'};
-  if(opponent==='Cleric Declan' && ['slow-ash','show-ash-boos'].includes(last.move))
+  if(opponent==='Cleric Declan' && last.move==='show-ash-boos')
     return {kind:'declan',path:'assets/wrestlers/declan-boos-close.webp',words:'What’s your problem?'};
+  if(opponent==='Cleric Declan' && last.move==='give-ash-finisher')
+    return {kind:'declan-quiet',path:'assets/crowd-inserts/declan-one-clap.webp',words:'Another one?',speaker:'Front row'};
   if(opponent==='Rocco Steel' && b.caller==='bully' && last.motion==='bump')
     return {kind:'rocco', path:'assets/wrestlers/rocco-exchange-close.webp', words:'On your feet.'};
   return null;
@@ -15047,10 +15054,10 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
   if(picture.getAttribute('src')!==src)picture.src=src;
   panel.querySelector('blockquote').textContent=words;
-  panel.querySelector('figcaption').textContent=ref ? 'Referee' : useOpponent ? opponent : player;
+  panel.querySelector('figcaption').textContent=named?.speaker || (ref ? 'Referee' : useOpponent ? opponent : player);
   panel.dataset.speaker=ref?'ref':useOpponent?'other':'you';
   panel.dataset.beat=motion || 'exchange';
-  panel.toggleAttribute('data-closeup',closeTaunt || comeback || mercHeat || named?.kind==='declan');
+  panel.toggleAttribute('data-closeup',closeTaunt || comeback || mercHeat || named?.kind?.startsWith('declan'));
   panel.dataset.reaction=onlyTwo?'two':ref?'ref':mercHeat?(mercHandshake?'merc-handshake':'merc-heat'):named?named.kind:closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
   panel.style.setProperty('--reaction-delay',animate?(moveBeat?.delay ?? (tookHit ? .26 : 0))+'s':'0s');
   panel.classList.remove('exchange-reveal');
@@ -15521,7 +15528,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       : 'For the featured bonus: '+featured.gaps.join(' · ')+'.';
     job.append(target);
   }
-  const showCallInFull = !!last || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6;
+  const showCallInFull = !!last || (b.storySpot==='ash' && b.phase===1) || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6;
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
   $('boutDetails').hidden = showCallInFull;
@@ -15813,7 +15820,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const ending = matchEnding(b,result);
       const pin = ending === 'pin';
       const kick = motion === 'near-you' || motion === 'near-opp';
-      const crowdCue = !result && !kick && b.heat > b.last.heatBefore
+      const crowdCue = move==='give-ash-finisher' && !result ? ['clap'] : move==='show-ash-boos' && !result && b.heat>b.last.heatBefore ? ['boo']
+        : !result && !kick && b.heat > b.last.heatBefore
         ? b.heelLed && b.heelCued ? (b.heelSupport >= 3 ? ['cheer'] : ['clap']) : b.mask ? ['boo'] : b.heat >= 4 ? ['cheer'] : b.heat >= 2 ? ['clap','clap'] : []
         : [];
       const cue = ending === 'elimination' ? (result.won ? ['mat','bell','cheer'] : ['mat'])
@@ -15902,7 +15910,8 @@ const COMPACT_MATCH_CALLS={
   'body-rebound':'Jumping side kick','merc-powerbomb':'Sit-out powerbomb','expo-crossbody':'Top-rope crossbody','skill-chain':'Chain the wrist escape',
   'rehearsed-comeback':'Use the rehearsed cue','known-chant':'Start their chant',
   'rep-opening':'Ask for your comeback','rep-cue':'Ask for a clear cue',
-  'turn-centre':'Bring him to centre','quick-counter':'Counter now'
+  'turn-centre':'Bring him to centre','quick-counter':'Counter now',
+  'slow-ash':'Work the hold','give-ash-finisher':'Feed his finisher','show-ash-boos':'Let them boo'
 };
 function arrangeMatchCalls(box) {
   const cards=[...box.querySelectorAll('button[data-move]')];

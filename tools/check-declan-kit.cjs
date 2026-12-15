@@ -39,7 +39,26 @@ const {pathToFileURL}=require('node:url');
    assert.equal(await bust.count(),1);
    assert.equal(await bust.evaluate(el=>getComputedStyle(el).scale),'-1 1');
    assert.equal(await page.evaluate(()=>s.q[s.qi].b.finish),'loss');
-   await page.evaluate(()=>{const it=s.q[s.qi];it.b.phase=1;it.b.last=null;it.b.heat=2;it.b.trust=3;if(!wrestleBeat(it.b,'show-ash-boos'))throw Error('Boo choice unavailable');renderBout(it,true);finishTyping();});
+   const trades=await page.evaluate(()=>{
+    const it=s.q[s.qi];Object.assign(it.b,{phase:1,last:null,heat:2,trust:1,wind:5});
+    renderBout(it);
+    const calls=['slow-ash','give-ash-finisher','show-ash-boos'];
+    return calls.map(key=>{
+      const scratch=structuredClone(it.b);
+      const read=matchChoiceReadout(scratch,key);
+      wrestleBeat(scratch,key);
+      return {key,impacts:read.impacts.map(x=>[x.name,x.value]),after:[scratch.heat,scratch.trust,scratch.wind,scratch.finish]};
+    });
+   });
+   assert.deepEqual(trades,[
+    {key:'slow-ash',impacts:[['Crowd',1],['Trust',1]],after:[3,2,5,'loss']},
+    {key:'give-ash-finisher',impacts:[['Stamina',-2],['Crowd',-1],['Trust',2],['Body wear',-2]],after:[1,3,3,'loss']},
+    {key:'show-ash-boos',impacts:[['Crowd',2],['Trust',-1]],after:[4,0,5,'loss']}
+   ]);
+   const calls=page.locator('#choices button[data-move]');
+   assert.equal(await calls.count(),3);
+   await page.locator('button[data-move="show-ash-boos"]').click();
+   await page.evaluate(()=>finishTyping());
    assert.match(await page.locator('#exchangePanel blockquote').textContent(),/your problem/);
    await page.waitForFunction(()=>$('exchangePanel').querySelector('img').complete && $('exchangePanel').querySelector('img').naturalWidth>0);
    const frame=await page.locator('#exchangePanel').evaluate(panel=>{
@@ -52,12 +71,16 @@ const {pathToFileURL}=require('node:url');
    await page.evaluate(()=>{const it=s.q[s.qi];it.b.phase=1;it.b.last=null;it.b.heat=2;it.b.trust=3;if(!wrestleBeat(it.b,'give-ash-finisher'))throw Error('Finisher choice unavailable');renderBout(it,true);finishTyping();});
    assert.equal(await page.evaluate(()=>s.q[s.qi].b.last.npcAction),'slam');
    await page.waitForFunction(()=>$('npcActionArt').getAttribute('href')?.endsWith('declan-slam.webp'));
+   await page.waitForFunction(()=>$('exchangePanel').dataset.reaction==='declan-quiet' && $('exchangePanel').querySelector('img').naturalWidth>0);
+   assert.equal(await page.locator('#exchangePanel figcaption').textContent(),'Front row');
+   assert.equal(await page.evaluate(()=>crowdLine(s.q[s.qi].b)),'One clap. Then quiet.');
+   if(process.env.DECLAN_SHOTS) await page.screenshot({path:'/tmp/ih-declan-quiet-'+width+'.png'});
    await page.evaluate(()=>{const it=s.q[s.qi];it.b.phase=3;it.b.last=null;it.b.trust=4;it.b.wind=6;it.b.position='centre';it.b.ring='standard';it.b.pinRoll=0;if(!wrestleBeat(it.b,'booked'))throw Error('Booked choice unavailable');renderBout(it,true);});
    await page.waitForFunction(()=>$('coverPressArt').getAttribute('href')?.endsWith('declan-cover.webp'));
    assert.equal(await page.evaluate(()=>s.q[s.qi].b.last.result.won),false);
    if(process.env.DECLAN_SHOTS) await page.screenshot({path:'/tmp/ih-declan-cover-'+width+'.png'});
    assert.deepEqual(errs,[]);
-   console.log(width+'×'+height+': entrance, standing pose, boo reaction, finisher, and booked cover');
+   console.log(width+'×'+height+': entrance, all three tradeoffs, two reactions and booked cover');
    await page.close();
   }
  } finally {await browser.close();}
