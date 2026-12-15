@@ -68,3 +68,7 @@ At the interstate heat beat there are three distinct trade-offs. Working the hol
 ### Interstate pack-down payoff
 
 The first hall’s undercard decision now returns after the tag match at the original drive-home step, before the following weekend’s Declan offer. Help before doors and the wrestler in jeans takes the other end of the board: no extra pack-down wear. Leave them to it and the crew leaves the boards behind: −2 Body at the end of the night. It costs −2 Body up front to help, while passing keeps that energy for the match. The unrelated second hall’s pack-down stays as written. Older saves without a recorded choice and players with an active ring medical restriction do not pick up a retroactive pack-down charge. No story step was inserted or reindexed.
+
+### Ternhaven booking pitch
+
+The first Ternhaven step replaces the original recap with a kitchen-table choice. Both pitches use the interstate tag footage, include a follow-up after silence, and offer flyer/ring work. Public promo builds Crowd Appeal (+2); a full private tape builds Reputation (+2) without drawing fans. Both lead to the same tag slot, preserve the $80 trip and $50-per-wrestler crew-work offer, and put the booker’s reply in the in-game inbox. The first visit and the existing tag-card payment are not duplicated. Later saves keep their existing story indexes and do not re-play the pitch.

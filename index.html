@@ -2817,6 +2817,12 @@ const LATE_STORY_PLATES = Object.freeze({
   saturday:{loc:'One More Saturday',place:'Kitchen table · Thursday night',bg:'oneMoreSaturdayOffer'}
 });
 
+const COAST_PITCH={loc:'Send the Tape',place:'Kitchen table · After the interstate show',bg:'coastalPitch'};
+const COAST_REPLY={loc:'Coastal League Wrestling',place:'At home · Reply from Ternhaven',bg:'home'};
+const coastPitchDone=state=>!!(state.f.coastPitchPublic || state.f.coastPitchPrivate);
+const COAST_PITCH_OFFER='You and Robby are on the comeback card. I need hands for flyers and setup before doors. Fifty each to work if you’re on crew. Four hours each way; fuel’s yours.';
+const coastPitchReply=(how,txt)=>({who:'promo',nm:'Ternhaven Promoter',mood:'n',ctx:COAST_REPLY,txt,
+  mail:[{id:'ternhaven-comeback-offer',channel:'dm',sender:'Ternhaven Promoter',subject:'The comeback card',body:how+' '+COAST_PITCH_OFFER}]});
 const INTERSTATE_PLATES = Object.freeze({
   undercard:{loc:'Interstate show',place:'Backstage · An hour to doors',bg:'interstateUndercard'},
   soundcheck:{loc:'The next hall',place:'Next weekend · Sound check',bg:'interstateSoundcheck'}
@@ -3728,10 +3734,34 @@ const story = [
     { if:s=>s.f.workedAsh, who:'narr', ctx:{loc:'Twelve Minutes',place:'Interstate · Pack-down',bg:'hallLoadout'}, txt:"By the time the first board comes up, his mates have changed and gone. Declan knows which end of the ring needs lifting first. He tells you on the way to his car." }
   ]},
   { stage:6, loc:'Ternhaven', intro:['widebay'], place:'Ternhaven · Four hours north', bg:'coastHall', steps:[
-    { who:'narr', careerEcho:'entrance', txt:"The promoter’s taped a fresh Coastal League poster over the tape marks from his last show. A couple of cards up here fell over. You and Robby called after the last one and offered to put flyers out and get the ring up, not just drive in for a match. You put the interstate bout online with a promo for the trip and checked back when he didn’t answer. He finally put both of you down for a tag match on the comeback card." },
-    { who:'narr', txt:"Their ring is a metre shorter than you’re used to. In the run-through two locals get turned around and stop in the middle. Nobody’s hurt. With people in the seats and the next match waiting, you won’t have the same time to sort it out." },
-    { who:'narr', txt:"The promoter isn’t just running the card. He’s got boots under the table and his own name pencilled in to wrestle. He tells you he wants to win the singles belt. You ask how much ring time he’s had. He changes the subject. That’s when you ask for the ring before doors." },
-    { who:'promo', nm:'Ternhaven Promoter', role:'Promoter · Wants to wrestle', mood:'h', txt:"Four hours up, four back. Fifty each. I need you for the ring and the posters. Use the ring when it’s up if you like. I’ve got the door to sort out. I’ll pick the rest up in the match." },
+    { who:'you', careerEcho:'entrance', choice:true, label:'Pitching Ternhaven',ctx:COAST_PITCH,
+      prompt:"Coastal League lost a couple of shows. Their booker hasn’t answered. You and Robby can send the interstate tag tape and offer to help with flyers and the ring. Do you post it or go direct?",
+      options:[
+        {t:'Post the tag clip with a short promo, then send the link.',f:'coastPitchPublic',e:{ca:2},
+          preview:'Get the tag act in front of local fans. Still follow up with the booker.',
+          lines:[
+            {who:'narr',ctx:COAST_PITCH,txt:"You leave one clean tag and the crowd’s reaction in the cut. Robby holds the phone while you explain who you are and why you want to work up north. You don’t announce a show you haven’t got."},
+            {who:'narr',ctx:COAST_PITCH,txt:"A couple of regulars up there share it. The booker reads your message and leaves it. You try again on Thursday: you and Robby can get there early enough to do flyers and build the ring."},
+            coastPitchReply('Two of our regulars sent me your clip.',"Two of our regulars sent me your clip. "+COAST_PITCH_OFFER)
+          ],
+          resultCtx:COAST_REPLY,resultHead:'A date, not just a view count',res:"The tag slot is confirmed. The clip made a few fans. The offer to do the work is what got the reply. Budget $80 for the return tank."},
+        {t:'Send the full match privately and offer to help on the day.',f:'coastPitchPrivate',e:{rp:2},
+          preview:'Show the booker you can work a full match. No public post or fan boost.',
+          lines:[
+            {who:'narr',ctx:COAST_PITCH,txt:"You send the full interstate tag. He can see the reset and the finish, not just the loud bit. There’s no reply. On Thursday you send one more message: what time do the doors open, and when do you need hands for the boards?"},
+            coastPitchReply('I watched the full match. You boys can keep a room with you without dragging it out.',"I watched the full match. You boys can keep a room with you without dragging it out. "+COAST_PITCH_OFFER)
+          ],
+          resultCtx:COAST_REPLY,resultHead:'On the comeback card',res:"The tag slot is confirmed. You earned the booker’s respect, not a public following. Budget $80 for the return tank."}
+      ]},
+    { who:'narr', ctx:s=>coastPitchDone(s)?COAST_REPLY:null, txt:s=>coastPitchDone(s)
+      ? "He sends you a video of the new setup. The ring’s a metre shorter than the one you know. Two locals get turned around in the middle and stop. You ask when you can come in and practise before the doors open."
+      : "Their ring is a metre shorter than you’re used to. In the run-through two locals get turned around and stop in the middle. Nobody’s hurt. With people in the seats and the next match waiting, you won’t have the same time to sort it out." },
+    { who:'narr', ctx:s=>coastPitchDone(s)?COAST_REPLY:null, txt:s=>coastPitchDone(s)
+      ? "On the call the booker mentions his own name is pencilled in to wrestle. He wants to win the singles belt. You ask how much ring time he’s had. He changes the subject. You ask again about a run-through."
+      : "The promoter isn’t just running the card. He’s got boots under the table and his own name pencilled in to wrestle. He tells you he wants to win the singles belt. You ask how much ring time he’s had. He changes the subject. That’s when you ask for the ring before doors." },
+    { who:'promo', nm:'Ternhaven Promoter', role:'Promoter · Wants to wrestle', mood:'h', ctx:s=>coastPitchDone(s)?COAST_REPLY:null,
+      txt:s=>coastPitchDone(s) ? "Use the ring when it’s up if you like. I’ve got the door to sort out. I’ll pick the rest up in the match."
+        : "Four hours up, four back. Fifty each. I need you for the ring and the posters. Use the ring when it’s up if you like. I’ve got the door to sort out. I’ll pick the rest up in the match." },
     { who:'narr', txt:"A few wrestlers are planning to drive up and livestream the comeback card. They’ve already decided it’ll go the way his other shows did.",
       byFlag:{
         refusedApronJump:"Riley’s never wrestled a show. He’s online tonight offering to run the feed while the others drive up to trash the card. He calls you a coward and brings up the apron again. A couple of people who weren’t even at the shed share it.",
@@ -5044,6 +5074,7 @@ function setBg(key){
 const MOMENTS = {
   interstateUndercard:{src:'assets/story-moments/declan-undercard.webp',room:'backstage',decisionRoom:'backstage',alt:'Cleric Declan holds forth in his red and black vestment while two disinterested cronies neglect their warm-up.',panel:'#261838',edge:'#dda361',ink:'#fff1d9',pos:'center top',bill:'Cleric Declan',impact:'One hour to doors'},
   interstateSoundcheck:{src:'assets/story-moments/declan-soundcheck.webp',room:'interstateHall',decisionRoom:'interstateHall',alt:'Cleric Declan jabs a finger at his entrance track on the playback deck beside the empty hall.',panel:'#301925',edge:'#ec7859',ink:'#fff1da',pos:'center top',bill:'Cleric Declan',impact:'12-minute entrance. 10-minute match.'},
+  coastalPitch:{src:'assets/story-moments/ternhaven-tape-pitch.webp',room:'home',decisionRoom:'home',alt:'A laptop showing a paused tag match sits beside wrist tape and rough notes on the kitchen table.',panel:'#17293d',edge:'#dda35e',ink:'#fff1db',pos:'center',impact:'A good tape gets watched. Showing up gets you booked.'},
   interstateLoadoutShared:{src:'assets/story-moments/interstate-packdown-shared.webp',room:'backstage',alt:'The wrestler in jeans takes the other end of a ring board after the show.',panel:'#27212c',edge:'#d4a269',ink:'#fff0d9',pos:'center',impact:'Last stack. Two sets of hands.'},
   interstateLoadoutLeft:{src:'assets/story-moments/interstate-packdown-left.webp',room:'backstage',alt:'The partly stripped ring and a pile of boards are still waiting at pack-down.',panel:'#1c2634',edge:'#d19758',ink:'#ffedd8',pos:'center',impact:'The ring still has to come down.'},
   declanEntrance:{src:'assets/story-moments/declan-entrance.webp',room:'interstateHall',alt:'Cleric Declan gives a mock blessing in the aisle as the crowd loses interest in his entrance.',panel:'#301925',edge:'#ed7859',ink:'#fff1da',pos:'center',bill:'Cleric Declan',impact:'Twelve minutes later…'},
