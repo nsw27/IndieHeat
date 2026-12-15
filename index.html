@@ -6925,6 +6925,12 @@ function featureReadiness(state = s) {
 function featureReady(state = s) {
   return featureReadiness(state).every(([,have,need]) => have >= need);
 }
+// This is an offer policy, not a new rule for validating older saves.
+function chooseEarnedFeature(offers,state=s) {
+  const eligible=offers.filter(o=>!o.outreach && featureEligible(o)
+    && !(o.v==='bcw' && state.f.redgumKeepsLocals));
+  return (state.f.framehouseSawTheWork && eligible.find(o=>o.v==='av')) || eligible[0];
+}
 function featureEligible(o) {
   return ['bcw','av','country'].includes(o.v) && !o.vague && !o.reply && !o.held && !o.clipCard &&
     !o.carny && !o.rumble && !o.publicShow && !o.standby && !o.traineeLead && !o.circuitCard;
@@ -7083,10 +7089,15 @@ function genOffers(stage, introductions = []){
   }
   // Upgrade one ordinary slot. Story events and earned return bookings stay intact.
   if (!s.circuit && stage >= 4 && featureReady()) {
-    const feature = offers.find(o=>!o.outreach && featureEligible(o));
+    const feature = chooseEarnedFeature(offers);
+    const redgum=offers.find(o=>o.v==='bcw' && featureEligible(o) && s.f.redgumKeepsLocals);
+    if(redgum)redgum.flav='Redgum still wants you to make a local look good. The longer slots go to their regulars, even with people asking for you.';
     if (feature) Object.assign(feature,{earnedFeature:true,
       name:feature.name+' · Featured singles',
-      flav:'You’ve got people asking for you, and the booker trusts you with a longer match. Keep the agreed ending with 5 Crowd and 3 Trust for +2 Rep and +2 Crowd Appeal. Looking the part costs $20 extra before the bell.'});
+      flav:(feature.v==='av' && s.f.framehouseSawTheWork
+        ? 'Marlowe saw you hold the room without changing the finish. He wants you in a longer slot. '
+        : 'You’ve got people asking for you, and the booker trusts you with a longer match. ')+
+        'Keep the agreed ending with 5 Crowd and 3 Trust for +2 Rep and +2 Crowd Appeal. Looking the part costs $20 extra before the bell.'});
   }
   return { offers:offers.sort((a,b) => a.w - b.w), notices };
 }
@@ -11847,6 +11858,42 @@ function showTripPaidLine(it,lift) {
   if (it.bout.venue==='av') return ' $'+it.fare+' paid for fuel, parking, food and gear.';
   return '';
 }
+function shaneReelReturn(state,offer,tag) {
+  const note=state.shaneReelHistory;
+  return !state.circuit && note && !note.resolved && note.v===offer.v && !tag && !offer.vague &&
+    !offer.reply && !offer.carny && !offer.publicShow && !offer.rumble && !offer.rematch &&
+    !offer.outreach && !offer.clipCard && !offer.traineeLead && !offer.circuitCard &&
+    backstageArcForShow(state,offer.v,curStage())!=='finisher' ? note.read : '';
+}
+function rememberSpotlight(it,result) {
+  const {b,opp,venue:v}=it;
+  if (s.circuit || b.drill || b.tag || b.mask || b.rookie || b.carny || b.storySpot || b.liberty ||
+      b.interruptions || b.politics || b.lastLocal || !Object.hasOwn(SHOW_CARDS,v)) return '';
+  const clean=!result.changedFinish && !result.fumbled && !result.method &&
+    (b.finish==='draw' ? result.draw : !result.draw && !!result.won===(b.finish==='win'));
+  let note='';
+  if(opp==='Shane Danger' && b.reelRecall && s.shaneReelHistory?.v===v && s.shaneReelHistory.read===b.reelRecall) {
+    // Pulling out never gets here. A worked rematch closes the callback.
+    s.shaneReelHistory.resolved=true;
+  } else if(opp==='Shane Danger' && clean && !s.shaneReelHistory) {
+    const read=b.reelOutcome==='reclaimed'?'threat':b.reelOutcome==='ceded'||b.reelDelivered==='all'?'useful':'';
+    if(read) {
+      s.shaneReelHistory={v,read};
+      note=read==='threat'
+        ? 'Shane asks his mate to take your comeback out of the clip. He says it makes the opener look more over than him.'
+        : 'Shane sends you the clip. You only appear when he needs someone to fall. “Can get you back here next time,” he says.';
+    }
+  }
+  if(clean && b.heat>=4 && b.trust>=3 && v==='bcw' && !s.f.redgumKeepsLocals) {
+    s.f.redgumKeepsLocals=true;
+    note+=(note?' ':'')+'The owners let you know they need you next time. When you ask about a longer slot, they point you towards the local you just put over. “That’s his time.”';
+  }
+  if(clean && b.heat>=4 && b.trust>=3 && v==='av' && !s.f.framehouseSawTheWork) {
+    s.f.framehouseSawTheWork=true;
+    note+=(note?' ':'')+'Marlowe rewinds to the crowd coming up. “You got them without changing the finish. If you’re back on my board when you’re ready, you’re the first person I’m looking at for the longer slot.”';
+  }
+  return note;
+}
 function genShow(w){
   const mo = s.mo, o = mo.offers.find(x => x.id === mo.cal[w].show), V = VENUES[o.v];
   const house = SHOW_CARDS[o.v];
@@ -11878,14 +11925,15 @@ function genShow(w){
   if (o.standby) return [{t:'circuit-standby', w, ctx:{...ctx, bg:'home'}}];
   const reply = BOOKING_REPLIES[o.reply];
   const tag = !party && isJohnnyTagBooking(o);
-  const format = tag ? 'tag' : chooseMatchFormat(house, party ? {...o, rumble:false} : o);
+  const recall=shaneReelReturn(s,o,tag);
+  const format = tag ? 'tag' : recall ? (o.earnedFeature?'feature':null) : chooseMatchFormat(house, party ? {...o, rumble:false} : o);
   const opponents = bookingOpponentPool(s,o.v);
   const previous = lastSinglesOpponent(s);
   const proposed = o.rematch?.opp || reply?.opponent || (o.circuitCard ? 'Rocco Steel' : '');
   const called = proposed && circuitMirror(proposed) ? '' : proposed;
   const sharedFootage = !o.vague && !o.carny && !o.publicShow && !o.rumble && !o.earnedFeature
     && backstageArcForShow(s,o.v,curStage()) === 'finisher';
-  const opp = tag ? 'Ternhaven Challengers' : called || (sharedFootage && !circuitMirror('Damian') ? 'Damian' : chooseFreshOpponent(opponents, previous));
+  const opp = tag ? 'Ternhaven Challengers' : recall ? 'Shane Danger' : called || (sharedFootage && !circuitMirror('Damian') ? 'Damian' : chooseFreshOpponent(opponents, previous));
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const cup = !s.circuit && o.carny==='carnival' && o.name==='Showground Carnival Cup' && !s.f.carnivalCupWon;
@@ -11925,7 +11973,7 @@ function genShow(w){
   if (tag) startTag(bout.b, s.tagTeam.sync, s.tagTeam.plan, s.tagTeam.shortcut);
   bout.b.politics = !party && !cup && (s.circuit || o.v!=='widebay') ? lockerPolitics(o, w, format, bout.b.finish) : null;
   if (bout.b.politics) bout.b.finish = 'loss';
-  if (!cup && !tag && !rookie && !o.rematch && format !== 'rumble' && o.carny !== 'party' && !bout.b.politics && s.monthN >= 2 && (s.monthN + w) % 2 === 1) bout.b.liberty = true;
+  if (!recall && !cup && !tag && !rookie && !o.rematch && format !== 'rumble' && o.carny !== 'party' && !bout.b.politics && s.monthN >= 2 && (s.monthN + w) % 2 === 1) bout.b.liberty = true;
   // Most of them protect their own time. A trusted partner is the exception.
   if (!s.circuit && (bout.b.caller === 'bully' || bout.b.caller === 'veteran') &&
       !tag && !rookie && !o.rematch && !o.carny && !o.publicShow && !bout.b.liberty &&
@@ -11935,6 +11983,12 @@ function genShow(w){
       !bout.b.liberty && !bout.b.politics && !bout.b.heelCut && !bout.b.storySpot &&
       bout.b.caller==='showboat' && (format==null || format==='feature') &&
       !s.f['reelTalk_'+o.v] && (s.monthN+w)%3===0) bout.b.reelAgenda=true;
+  if(recall && !bout.b.politics) {
+    bout.b.reelAgenda=true;
+    bout.b.reelRecall=recall;
+    if(recall==='threat')bout.b.trust=Math.min(1,bout.b.trust);
+    else if(history!=='burned')bout.b.trust=Math.max(3,bout.b.trust);
+  }
   const prep = matchPrepFor(mo.cal, w);
   applyBankedWeekPrep(bout.b,prep);
   if (!s.circuit && prep.scout && !tag && !rookie && !bout.b.politics && !bout.b.interruptions && !bout.b.storySpot && format!=='rumble') {
@@ -12225,7 +12279,11 @@ function renderShowCall(it){
     s.f.heard = false;
   }
   if (b.earLine) message += b.earLine;
-  if (canDrive && b.reelAgenda) message += ' '+opp+' runs through the moves he wants for his reel. You ask where your comeback goes. He says the crowd can get behind you on the next card. Tonight he’s got someone filming.';
+  if (canDrive && b.reelAgenda) message += b.reelRecall==='threat'
+    ? ' Shane remembers the front row chanting for you. “My mate’s filming again. I call the comeback this time.” If you trade for a spot, don’t expect him to give you the cue.'
+    : b.reelRecall==='useful'
+    ? ' Shane got you onto the match sheet. His favour comes with a shot list. “Same as last time, yeah? My mate’s already set up.”'
+    : ' '+opp+' runs through the moves he wants for his reel. You ask where your comeback goes. He says the crowd can get behind you on the next card. Tonight he’s got someone filming.';
   if (canDrive && b.tapeScout) message += ' You saw this regular’s opening on tape. If he sticks to the match, you’ll have a chance to read his first cutoff.';
   if (canDrive && b.bumpFatigue) message += ' The falls are still with you. You start with one less Stamina.';
   if (canDrive && b.weekFatigue) message += ' ' + ROUTINE_LINES[b.weekFatigue];
@@ -12314,7 +12372,7 @@ function renderShowCall(it){
     if (booked) add('Booked finish',booked.replace('Agreed ending: ',''),'finish').classList.add('starting-finish');
     else if (politics) add('Finish','Under discussion','disputed');
     if (call) add('Booker’s call',call,'request');
-    if (canDrive && b.reelAgenda && !politics && !rumble) add('His ask','Get his moves on camera','pressure');
+    if (canDrive && b.reelAgenda && !politics && !rumble) add('His ask',b.reelRecall==='threat'?'He wants control of the comeback':b.reelRecall==='useful'?'His favour: set up his clip again':'Get his moves on camera','pressure');
     if (extra) add(rematch ? 'Rematch' : 'Format',extra);
     const featured = featuredBonusStatus(b);
     if (featured) message += ' Featured bonus ('+featured.reward+'): '+featured.target;
@@ -12391,7 +12449,9 @@ function takeShowCall(it, approach){
       b.reelPlan=approach.slice(5);
       if(b.reelPlan==='no')b.trust=boutLimit(b.trust-1,4);
       setup=b.reelPlan==='all'?'He smiles when you stop asking about your comeback. Going along will take more out of you, and the clip will be about him.'
-        : b.reelPlan==='trade'?'“One for your clip. Then give me my comeback.” He agrees, but he’s already looking past you to see where his mate is setting up the camera.'
+        : b.reelPlan==='trade' ? (b.reelRecall==='threat'
+          ? 'He says yes without looking at you. If he keeps the camera, bank 3 Crowd and 3 Stamina so you can take a short comeback without his cue.'
+          : '“One for your clip. Then give me my comeback.” He agrees, but he’s already looking past you to see where his mate is setting up the camera.')
         :'You tell him the match already has an opening and a finish. He puts the list away. He’s less inclined to help if you need to change anything out there.';
       s.log.push({stage:curStage(),loc:ctx.loc,t:b.reelPlan==='all'?'Agreed to set up his highlight moves':b.reelPlan==='trade'?'Traded one highlight for a comeback':'Kept the agreed match instead of adding highlight moves'});
     } else if (approach === 'photo') {
@@ -15764,6 +15824,8 @@ function finishBout(it, result) {
     : '\n\nHe sends the clip around. You can see the bit where he let you back in, right at the end. It’s mostly his reel, but at least the room saw both of you in the match.';
   if (conditioning.wear) text += '\n\nWithout recent exercise the match takes more out of you.' +
     (conditioning.appeal ? ' The slower pace also takes a point off the Crowd Appeal you earned tonight.' : '');
+  const recallNote=rememberSpotlight(it,result);
+  if(recallNote) text+='\n\n'+recallNote;
   text += finishWarning(it,result);
   const impact=matchFinishInjuryImpact(b,result,wear);
   if (b.strain) text += '\n\nThe strain from those exchanges carries into the next week.';
@@ -17060,6 +17122,7 @@ function validBout(it) {
     && (b.partyOpenedWithKid == null || b.partyOpenedWithKid===true && b.carny==='party' && !b.tag && !b.drill)
     && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
     && (b.reelAgenda == null || b.reelAgenda === true && b.sixBeat === true && b.caller==='showboat' && !b.tag && !b.drill)
+    && (b.reelRecall == null || it.opp==='Shane Danger' && b.reelAgenda===true && ['useful','threat'].includes(b.reelRecall))
     && (b.reelPlan == null || b.reelAgenda===true && ['all','trade','no'].includes(b.reelPlan))
     && (b.reelDelivered == null || b.reelDelivered===b.reelPlan && ['all','trade'].includes(b.reelDelivered))
     && (b.reelOutcome == null || b.reelDelivered==='trade' && ['reclaimed','ceded'].includes(b.reelOutcome))
@@ -17152,6 +17215,9 @@ function validState(x){
       || !['win','loss','draw'].includes(r.outcome) || ![r.heat,r.trust].every(Number.isInteger)
       || r.heat<0 || r.heat>6 || r.trust<0 || r.trust>4) return false;
   }
+  if (x.shaneReelHistory != null && (x.circuit || !Object.hasOwn(SHOW_CARDS,x.shaneReelHistory.v) ||
+      !['useful','threat'].includes(x.shaneReelHistory.read) ||
+      (x.shaneReelHistory.resolved != null && x.shaneReelHistory.resolved!==true))) return false;
   if (x.lastSinglesOpponent != null && (typeof x.lastSinglesOpponent !== 'string' || x.lastSinglesOpponent.length > 80)) return false;
   if (x.recentWeeks != null && (!Array.isArray(x.recentWeeks) || x.recentWeeks.length > 3 ||
     !x.recentWeeks.every(k => k === null || Object.hasOwn(GAPNAME,k)))) return false;
@@ -17852,6 +17918,9 @@ function personConnection(id,state) {
   if(id==='cobra'&&f.trainedWithCobra) return 'You trained at his open mat.';
   if(id==='nate'&&f.cornerNightChoice==='cue') return 'You gave him the cue he asked for from ringside. The trainer noticed.';
   if(id==='rocco'&&f.favour_collect) return 'He brought up the tape he gave you when he wanted a better spot on the coast card.';
+  if(id==='shane'&&state.shaneReelHistory) return state.shaneReelHistory.read==='threat'
+    ? 'He remembers whose name the crowd chanted during his clip.'
+    : 'He remembers who set up his highlight. A favour from him usually comes with another ask.';
   if(id==='shane'&&state.peers?.[name]==='ride-refused') return 'He remembers that you wouldn’t drive him. He’s less willing to follow your calls in the ring.';
   if(id==='shane'&&f.favour_share) return f.favour_share==='guarantee'?'He agreed to share your flyer once you guaranteed his spot and extra pay.':'He stopped offering to share your flyer once you told him it didn’t buy him a spot.';
   if(id==='av'&&f.warOwned) return 'You paid for your own camera and gave wrestlers their matches.';
@@ -17945,7 +18014,11 @@ function renderCareerPromotions(state,focus) {
       if(state.heldDate===v) line('The booker is holding a date for you.');
     }
     if(named && !o?.vague) line('Contact: '+house[1]+'.');
-    if(named && !o?.vague && !o?.publicShow) line(house[2]);
+    if(named && !o?.vague && !o?.publicShow) {
+      line(house[2]);
+      if(v==='bcw' && state.f.redgumKeepsLocals) line('They’ll use you on the card, but the regulars get the featured slots.');
+      if(v==='av' && state.f.framehouseSawTheWork) line('Marlowe put you ahead for a longer slot after seeing you get the crowd up without changing the finish.');
+    }
     if(state.f['holdAfterFinish_'+v]>=state.monthN && state.f['holdAfterFinish_'+v]) line('On hold after a repeated changed finish. You can still work elsewhere.');
     const owed=payBalance(v,state);
     if(owed) line(fmt('mon',owed)+' still owed from an envelope.');

@@ -553,7 +553,7 @@ function canCatchShowboat(b) {
 // He'll share the camera only when he trusts the call and can hear it working.
 function reelComebackRead(b) {
   if (b.phase!==2 || !b.reelAgenda || b.reelPlan!=='trade' || b.reelDelivered) return '';
-  return b.trust>=2 && b.heat>=2 && b.wind>0 ? 'open' : 'stolen';
+  return b.reelRecall!=='threat' && b.trust>=2 && b.heat>=2 && b.wind>0 ? 'open' : 'stolen';
 }
 function reelSpotNeeds(b) {
   return [[b.heat,'Crowd'],[b.wind,'Stamina']].filter(([value])=>value<3).map(([value,label])=>label+' '+value+'/3');
