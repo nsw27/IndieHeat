@@ -5194,6 +5194,9 @@ const VENUE_ART = {
 };
 const PAINTED = {
   roadPainted:{room:'assets/locations/off-ring/regional-road-dawn.webp',panel:'#141b30',edge:'#cb9b71',ink:'#fff0d6'},
+  kitchen:{room:'assets/locations/off-ring/redgum-canteen-empty.webp',panel:'#291d23',edge:'#d89263',ink:'#fff0cf'},
+  quietCarPark:{room:'assets/locations/off-ring/quiet-hall-car-park.webp',panel:'#182130',edge:'#d8a274',ink:'#fff0d4'},
+  countryRingCheck:{room:'assets/locations/off-ring/country-ring-check.webp',panel:'#30251d',edge:'#e0ab72',ink:'#fff1d3'},
   home:{room:'assets/locations/off-ring/home-after-hours.webp',panel:'#221d25',edge:'#cda267',ink:'#fff0d6'},
   ovalShow:{room:arenaImage('oval'),panel:'#30251a',edge:'#eeb56e',ink:'#fff1d1'},
   carnivalShow:{room:arenaImage('carnival'),panel:'#302122',edge:'#eda46b',ink:'#fff1d1'},
@@ -5241,7 +5244,7 @@ const LIGHT = {
   redgumShed:'bulb', framehouse:'camera', countryHall:'window', coastHall:'dusk',
   hall:'fluoro', show:'spots', shed:'bulb', switchyard:'bulb', yard:'string', bay:'dusk',
   trainingHall:'string', dayJob:'fluoro', trainingYard:'string', home:'window', street:'harsh', lunchStreet:'window',
-  backstage:'bulb', kitchen:'harsh', road:'window', roadPainted:'window', venue:'spots'
+  backstage:'bulb', kitchen:'harsh', road:'window', roadPainted:'window', quietCarPark:'bulb', countryRingCheck:'spots', venue:'spots'
 };
 const BACK_ROOM_BY_VENUE={bcw:'redgumLocker',widebay:'coastLocker',av:'framehouseCrew',tntInter:'expoCrew'};
 const BACK_ROOM_BY_SCENE={redgumShed:'redgumLocker',shed:'redgumLocker',coastHall:'coastLocker',bay:'coastLocker',framehouse:'framehouseCrew',venue:'framehouseCrew',convention:'expoCrew'};
@@ -5267,6 +5270,8 @@ function offRingContext(ctx, venue) {
   if (ctx?.bg==='street' && /^Kestrel side door$/i.test(ctx.loc||'')) return {...ctx,bg:'kestrelDoor'};
   if (ctx?.bg==='street' && /^(The car park|Pack-Down)$/i.test(ctx.loc||'') &&
       /boots still open|1am|pack.down/i.test(ctx.place||'')) return {...ctx,bg:'hallLoadout'};
+  if (ctx?.bg==='street' && /^The car park$/i.test(ctx.loc||'')) return {...ctx,bg:'quietCarPark'};
+  if (ctx?.bg==='shed' && ctx.loc==='The Ring' && /Country show/i.test(ctx.place||'')) return {...ctx,bg:'countryRingCheck'};
   return ctx;
 }
 function applyLight(key) {
@@ -5390,6 +5395,19 @@ function opponentArtwork(opp, who = 'opp', mood = 'n') {
 }
 const MERC_ART = { n:'bust.png', d:'stand.png', h:'taunt.png', a:'reach.png', s:'bust.png', hurt:'bust.png', tired:'stand.png' };
 const MERC_RING = { stance:'ready', reach:'reach', guard:'guard' };
+const NAMED_BOOKER_ART = Object.freeze({
+  kestrel:'party-booker.webp', countryBooker:'country-promoter.webp',
+  dennis:'dennis-karp.webp', raffleOrganiser:'raffle-organiser.webp'
+});
+function namedBookerId(name) {
+  const key=(name || '').trim().toLowerCase().replace(/^the /,'');
+  return ({'kestrel booker':'kestrel','pat · kestrel contact':'kestrel','party booker':'kestrel',
+    'country promoter':'countryBooker','dennis karp':'dennis','organiser':'raffleOrganiser'})[key] || '';
+}
+function namedBookerArt(name) {
+  const file=NAMED_BOOKER_ART[namedBookerId(name)];
+  return typeof file==='string' ? 'assets/story-cast/'+file : '';
+}
 function portraitPath(who, mood, look, handprint, billed) {
   if (who === 'you' && circuitWrestler()) return circuitWrestlerStand();
   if (who === 'you' && handprint) return "assets/bushido/training/Bushido's post-practice bruised portrait.png";
@@ -5406,7 +5424,7 @@ function portraitPath(who, mood, look, handprint, billed) {
     const art = set[face] || set[mood] || set.n;
     return look==='wrestler' ? art : 'assets/bushido/' + look + '/' + art;
   }
-  if (who === 'promo' && /^(The Party Booker|Kestrel Booker|Pat · Kestrel contact)$/i.test(billed || '')) return 'assets/story-cast/party-booker.webp';
+  if (who === 'promo' && namedBookerArt(billed)) return namedBookerArt(billed);
   if (who === 'promo' && isCoastPromoter(billed)) return castArt('coastPromo', mood);
   if (who !== 'trainee' && ['opp','vet','heavy'].includes(who) && s.q?.[s.qi]?.t !== 'bout' && curBg !== 'connorCoaches') {
     const storyLine=s.q?.[s.qi] || {t:'line',ctx:{loc:story[s.scene]?.loc},mood};
@@ -8206,9 +8224,11 @@ function openCareerInbox(selected,onClose) {
     const subject=labelled('h3','',mail.subject);subject.id='inboxSubject';
     const byline=labelled('div','inbox-byline','');
     const avatar=labelled('span','inbox-avatar',mail.sender.replace(/^Your |^The /,'').split(/\s+/).slice(0,2).map(w=>w[0]).join(''));
-    if(mail.id.startsWith('party:')){
+    const bookerFace=mail.who==='promo' && namedBookerArt(mail.sender)
+      || (mail.id.startsWith('party:') && portraitPath(mail.who,'n',null,false,mail.sender));
+    if(bookerFace){
       const portrait=document.createElement('img');
-      portrait.alt='';portrait.src=artworkURL(portraitPath(mail.who,'n',null,false,mail.sender));
+      portrait.alt='';portrait.src=artworkURL(bookerFace);
       avatar.replaceChildren(portrait);avatar.classList.add('party-inbox-portrait');
     }
     avatar.setAttribute('aria-hidden','true');byline.append(avatar);
@@ -15559,7 +15579,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.className = 'choice-btn';
     button.dataset.tactic = Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    button.append(ComicHud.moveArt(suplex?'suplex':key,b));
+    button.append(ComicHud.moveArt(suplex?'suplex':key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear)));
     button.id = 'matchCall' + index;
     if (index < 9) button.setAttribute('aria-keyshortcuts', String(index + 1));
     const hint = document.createElement('kbd');
@@ -18428,6 +18448,9 @@ const STORY_PEOPLE = {
   av:{name:'Marlowe',cast:'av',role:'Framehouse promoter',bio:'Runs the cards with a camera nearby. He talks about getting your name out and wants to know what will look good on tape.'},
   johnny:{name:'Robby',cast:'johnny',role:'Wrestler',bio:'He’s willing to spend half a day in a car for ten minutes in the ring. He’s usually got a joke about it by the time you turn off the highway.'},
   kestrel:{name:'Kestrel Booker',role:'Books the youth hall',bio:'He wants a full match on tape and a photo in the gear you’ll wear. His early slot is a trial, not an automatic place on the roster.'},
+  countryBooker:{name:'The Country Promoter',role:'Runs the hall show',bio:'Owns the ring and books the local card. He knows every squeak in those boards, although he won’t thank you for pointing one out.'},
+  dennis:{name:'Dennis Karp',role:'Runs the whole building',bio:'Promoter, ring announcer, referee and merch seller. Sometimes all during the same match.'},
+  raffleOrganiser:{name:'The Organiser',role:'Runs the backyard raffle',bio:'The ring is borrowed, the barbecue is on and the raffle is the point of the day. She can give you a short match.'},
   terno:{name:'Ternhaven Promoter',cast:'coastPromo',role:'Runs the coast shows',bio:'He’s putting on shows a long way from the city. Getting the boards in and putting up the posters are part of the deal.'},
   nate:{name:'Nate Vale',wrestler:true,role:'Rookie wrestler',bio:'Still learning which person to listen to once the bell goes. He’d rather have one cue he can remember than ten spots he can’t.'},
   cal:{name:'Cal Mercer',wrestler:true,role:'Wrestler',bio:'Wants enough room to call his side of a match. He remembers whether his partner gives him that room.'},
@@ -18448,6 +18471,7 @@ function isCoastPromoter(name) {
 }
 function identifyStoryPerson(who,name) {
   if (who === 'promo' && isCoastPromoter(name)) return 'terno';
+  if (who === 'promo' && namedBookerArt(name)) return namedBookerId(name);
   if (name) {
     if (name==='Voice on the phone') return '';
     const key=Object.keys(STORY_PEOPLE).find(id=>STORY_PEOPLE[id].name===name);
@@ -18531,7 +18555,7 @@ function renderCareerPeople(state,focus) {
     const card=document.createElement('article'), portrait=document.createElement('figure'), text=document.createElement('div');
     card.className='person-card'; card.dataset.person=id;
     portrait.setAttribute('aria-hidden','true');
-    const file=person.cast?castArt(person.cast,'n'):person.wrestler?opponentArtwork(person.name):null;
+    const file=namedBookerArt(person.name)||(person.cast?castArt(person.cast,'n'):person.wrestler?opponentArtwork(person.name):null);
     const placeholder=()=>{portrait.textContent=person.name.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('');};
     if(file) {
       const img=new Image();img.alt='';img.loading='lazy';img.addEventListener('error',placeholder,{once:true});

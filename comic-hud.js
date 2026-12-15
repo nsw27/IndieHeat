@@ -108,15 +108,14 @@ const ComicHud = (() => {
     }
     container.replaceChildren(tile);
   }
-  function moveInk(key,bout) {
+  function moveInk(key,bout,storyBushido=false) {
     if(bout?.tag && key==='extra-finish') return 'double-team';
-    // Nate throws a hip toss, not the generic scoop slam. Leave it plain
-    // until that specific throw has a clean illustration.
-    if(key==='npc-receive-slam' && bout?.opponentStyle==='nate') return null;
+    // The illustrated receiver is Bushido, not Merc or a Circuit slot.
+    if(key==='npc-receive-slam' && bout?.opponentStyle==='nate') return storyBushido && !bout.mask ? 'nate-hip-toss' : null;
     return Object.keys(keys).find(id=>keys[id].test(key)) || null;
   }
-  function moveArt(key,bout) {
-    const ink=moveInk(key,bout);
+  function moveArt(key,bout,storyBushido=false) {
+    const ink=moveInk(key,bout,storyBushido);
     return ink ? artStrip(ink) : document.createDocumentFragment();
   }
   function careerArt(button,key,issue=false){

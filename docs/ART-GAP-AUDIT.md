@@ -1,6 +1,6 @@
-# Story artwork: birthday booking pass
+# Story artwork: placeholder replacement
 
-## Replaced
+## Birthday booking
 
 | Beat | Art in use |
 | --- | --- |
@@ -11,10 +11,24 @@
 
 The earlier arrival illustration and the separate party-side, match and pack-down treatments remain. The local private party is connected to a show you've worked, not branded as a Kestrel hall show or a Ternhaven show. Ternhaven's later party is a separate offer.
 
-## Remaining artwork verified from the renderer / story definitions
 
-- **Named bookers still using the generic SVG portrait:** the Country Promoter, Dennis Karp and the backyard raffle organiser. Each needs an individual portrait based on the character's actual job and venue. Keep the anonymous silhouette for a genuinely unknown booker until the introduction.
-- **Off-ring backgrounds:** the generic kitchen scene behind Redgum's lead-in and some unnamed car-park/street transitions can still use the procedural illustration. The canteen gameplay itself already has a dedicated illustrated panel, and the named chemist, Kestrel side door and Wattleford street have their own art.
-- **Move-specific art:** Nate's hip toss intentionally has no thumbnail rather than showing the wrong throw. Draw the actual throw using Nate's approved teal gear and two clearly readable figures before adding it to the button.
+## Story cast and locations
 
-This is a targeted Story-mode audit, not a claim that every portrait, variant and branch has been reviewed. Prioritise named faces and scenes the player must read before adding more alternate reactions.
+| Beat | Replacement |
+| --- | --- |
+| Country promoter | `assets/story-cast/country-promoter.webp`: weathered face, work cap and flannel for the hall's owner |
+| Dennis Karp | `assets/story-cast/dennis-karp.webp`: the one-man show still wearing the referee shirt |
+| Backyard raffle organiser | `assets/story-cast/raffle-organiser.webp`: a volunteer with the raffle tickets, not another anonymous promoter |
+| Redgum's kitchen before doors | `assets/locations/off-ring/redgum-canteen-empty.webp`: the empty shed counter; the later crowd panel remains separate |
+| Unnamed hall car park | `assets/locations/off-ring/quiet-hall-car-park.webp`: unbranded after-show exterior; authored locations keep their own backgrounds |
+| Country ring inspection | `assets/locations/off-ring/country-ring-check.webp`: quiet, empty hall before doors; the live match arena is unchanged |
+
+Named bookers carry the same portraits into dialogue and any matching contacts or inbox messages. The story still gates the notebook on actually meeting them. An unknown promoter stays unknown. The car-park painting does not replace Wattleford or the pack-down artwork.
+
+## Move-card art
+
+Nate's hip toss uses `assets/comic-buttons/nate-hip-toss.webp` in Bushido's Story bouts. It's the instant after Nate releases him, shown separately from the existing in-ring animation. No reuse for Merc or Circuit avatars. The match call and result are unchanged.
+
+## Remaining
+
+Generic or deliberately anonymous contacts still use the fallback. A broader sweep of late career and Circuit mode would be needed to check every variant; the assets here are tied to the specific audited beats.
