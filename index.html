@@ -11614,7 +11614,7 @@ function showCallChoiceRead(it, approach) {
   })[approach] || '';
 }
 function startingPeerTrust(history) {
-  return history==='burned' ? 0 : ['bumped','overruled','ride-refused'].includes(history) ? 1 : history==='trusted' ? 3 : 2;
+  return history==='burned' ? 0 : ['bumped','overruled','ride-refused','reported-pressure'].includes(history) ? 1 : history==='trusted' ? 3 : 2;
 }
 function countryFuelPaid(roll) {
   return roll >= 90 ? 20 : roll >= 65 ? 10 : 0;
@@ -11682,6 +11682,7 @@ function renderShowCall(it){
     it.history === 'bumped' ? ' He asks if anybody else’s name was in your slot before you got here.' :
     it.history === 'overruled' ? ' Cal asks if he’s allowed to call his own spots this time.' :
     it.history === 'ride-refused' ? ' Shane is still short with you about the lift. He’s not keen to add anything to the call.' :
+    it.history === 'reported-pressure' ? ' He’s still telling people you made him look bad in front of the ref. He doesn’t volunteer anything beyond the agreed finish.' :
     it.history === 'trusted' ? ' He nods. “Last one was good. Let’s do it again.”' : '';
   const house = b.production && SHOW_CARDS[it.bout.venue];
   const houseCall = b.interruptions === 'public'
@@ -12312,7 +12313,9 @@ function ringsideReaction(b) {
   if (!last.result && b.controlLostAt===b.phase) return 'CUT OFF · He takes control · the comeback is his';
   if (matchEnding(b,last.result) === 'elimination') return last.result.won ? 'Last wrestler in' : 'Over the top rope';
   if (last.result?.method === 'countout') return 'The referee counts you out · the match is over';
-  if (last.result?.method === 'medical') return 'Medical stoppage · The referee ends it';
+  if (last.result?.method === 'medical') return last.injuryPressure && !b.medicalAccount
+    ? 'He still wants his spot · The ref is close enough to hear you'
+    : 'Medical stoppage · The referee ends it';
   if (last.result?.method === 'dq') return 'Referee calls for the bell';
   if (last.result?.extraSpot === 'landed') return b.tag ? 'Double-team lands · the room is up' : 'Big slam lands · the room is up';
   if (last.result?.extraSpot === 'missed') return 'The extra spot falls apart · the room cools';
@@ -13614,9 +13617,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   ringFrame.dataset.nearRopes = String(nearRopes(b));
   art.dataset.position = position;
   outcome.hidden = !result || showFinishCount;
-  outcome.dataset.result = turn ? 'turn' : !result ? '' : result.draw ? 'draw' : result.won ? 'win' : 'loss';
+  outcome.dataset.result = turn ? 'turn' : !result ? '' : result.method==='medical' ? 'medical' : result.draw ? 'draw' : result.won ? 'win' : 'loss';
   outcome.textContent = turn ? 'Robby turns on you' : !result ? '' : ending === 'elimination' ? (result.won ? 'You win the rumble' : 'You’re eliminated') : ending === 'countout' ? 'Count-out' :
-    result.method === 'medical' ? 'Match stopped for assessment' : result.method === 'dq' ? 'Disqualification' : result.draw ? 'Draw' : pinVictory ? 'You win by pinfall · 3 count' : result.won ? 'You win'
+    result.method === 'medical' ? (last.injuryPressure && !b.medicalAccount ? 'He’s still trying to get you up' : 'Match stopped for assessment') : result.method === 'dq' ? 'Disqualification' : result.draw ? 'Draw' : pinVictory ? 'You win by pinfall · 3 count' : result.won ? 'You win'
       : b.finish === 'loss' && !result.fumbled && !result.changedFinish && ending === 'pin' ? 'You lose · As booked: job done' : 'You lose';
   if (!turn && ending === 'pin') {
     if (result.changedFinish) outcome.textContent += ' · Finish changed';
@@ -13624,7 +13627,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     else if (result.fumbled) outcome.textContent += ' · Finish broke down';
     else if (['safe','safe-singles','pair-simple'].includes(last.move)) outcome.textContent += ' · Quick finish';
   }
-  if (animate && result && !turn && !countedFinish && !b.drill) {
+  if (animate && result && !turn && !countedFinish && !b.drill && !(last.injuryPressure && !b.medicalAccount)) {
     const behindNow = crowdBehind(b, result);
     const stampLine = behindNow === 'roar' ? 'They’re chanting your name' : behindNow === 'warm' ? 'The rail is still with you' : outcome.textContent;
     finishStamp(result,ending,stampLine);
@@ -14042,7 +14045,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     if(last.injuryAlert){
       const warning=document.createElement('strong');
       warning.className='chip down';
-      warning.textContent=last.injuryAlert.kind==='stop' ? 'Medical stoppage · No further wrestling' :
+      warning.textContent=last.injuryAlert.kind==='stop' ? (last.injuryPressure?'You can’t continue · Get the ref’s attention':'Medical stoppage · No further wrestling') :
         INJURIES[last.injuryAlert.site].name+' injury · Short finish available';
       payoff.append(warning);
     }
@@ -14053,7 +14056,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     }
     if (payoff.childElementCount) choices.append(payoff);
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : 'Through the curtain';
-    choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    if (last.result?.method==='medical' && last.injuryPressure && !b.medicalAccount) {
+      appendMedicalAccountChoices(it,choices);
+    } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (countedFinish && animate) runPinFinish(it,pose,impact,pinVictory);
     else if (kickout && !turn && animate && !countShown) runNearFallReplay(it,last.motion==='near-you');
     return;
@@ -14263,6 +14268,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const cue = ending === 'elimination' ? (result.won ? ['mat','bell','cheer'] : ['mat'])
         : pin ? (motion==='slam' && actionCue ? [actionCue] : [])
         : kick ? []
+        : result?.method==='medical' && b.last.injuryPressure ? ['mat']
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
         : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
       const cameraCue = ['trade-his-reel','reel-take-back'].includes(move) ? ['cameraSnap'] : [];
@@ -14673,6 +14679,42 @@ function workedMatchSkill(b, result) {
   // out, a referee stoppage, or a separate drill with its own training system.
   return !b.drill && !result.method ? 1 : 0;
 }
+function medicalAccountFriction(b) {
+  // At the local card the regular is the booker's own guy.
+  return b.production==='local';
+}
+function applyMedicalAccount(state,it) {
+  const {b,opp,venue,ctx}=it;
+  if (!b.last?.injuryPressure) return '';
+  if (b.medicalAccount==='ref') {
+    if (Object.hasOwn(OPP_CALLERS,opp) && state.peers[opp]!=='burned') state.peers[opp]='reported-pressure';
+    if (medicalAccountFriction(b)) {
+      state.rel[venue]=Math.max(-4,(state.rel[venue]||0)-1);
+      return ' The ref writes down that he tried to pull you up. The booker tells you not to make a thing of it about one of his regulars. The other wrestler hears who spoke to the ref.';
+    }
+    return ' The ref writes down that he tried to pull you up. The booker doesn’t argue with the stoppage, but the other wrestler tells the locker room you made him look bad.';
+  }
+  return ' You tell the ref you can’t continue and leave the argument there. Later you write down exactly what he said. By the time you open the group chat, he’s already said you just forgot the next spot.';
+}
+function appendMedicalAccountChoices(it,box) {
+  const b=it.b;
+  for (const [key,label,preview] of [
+    ['ref','Tell the ref he tried to make you continue','The ref records it · He’ll remember you spoke up'+(medicalAccountFriction(b)?' · Strains things with this booker':'')],
+    ['later','Tell the ref you’re done. Write it down later','Same stoppage · Keep your own account · He gets his story out first']
+  ]) {
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='choice-btn';btn.dataset.medicalAccount=key;
+    btn.setAttribute('aria-keyshortcuts',key==='ref'?'1':'2');
+    btn.textContent=label;
+    appendChoicePreview(btn,preview);
+    btn.onclick=()=>{
+      if(!btn.isConnected || s.q?.[s.qi]!==it || b.medicalAccount)return;
+      stopTyping();
+      b.medicalAccount=key;playCues(['bell']);advanceBout(it);
+    };
+    box.append(btn);
+  }
+}
 function finishMedicalBout(it,result) {
   const {b,w,ctx}=it, site=b.inRingInjury.site;
   const wear=2+b.wear, impact=matchFinishInjuryImpact(b,result,wear) || {};
@@ -14682,7 +14724,8 @@ function finishMedicalBout(it,result) {
   s.log.push({stage:curStage(),loc:ctx.loc,t:'Medical stoppage · '+INJURIES[site].name});
   const backstage=afterMatchContext(ctx,false);
   const recap=R({kind:'match',speaker:'After the bell',head:'Medical stoppage',mood:'hurt',w,
-    txt:'There’s no winner. The ref ended the match to get you assessed. The booker takes you off contact until you’re cleared. This is recorded as an injury, not a broken finish.',
+    txt:'There’s no winner. The ref calls it and gets you assessed. The injury keeps you off contact until you’re cleared.'+
+      applyMedicalAccount(s,it),
     e:{bod:-wear},impact,bumps:b.takenBumps||0,ctx:backstage,
     matchCard:{opp:it.opp,tag:false,masked:false,tone:'',line:'Referee stopped the match · No winner'}});
   if (b.comicPanels?.length) recap.comicPanels=b.comicPanels.slice();
@@ -16011,6 +16054,8 @@ function validBout(it) {
     && (b.strain == null || typeof b.strain === 'object' && !Array.isArray(b.strain)
       && Object.entries(b.strain).every(([site,value]) => Object.hasOwn(INJURIES,site) && Number.isInteger(value) && value >= 1 && value <= 8))
     && (b.inRingInjury==null || Object.hasOwn(INJURIES,b.inRingInjury.site) && ['modify','stop'].includes(b.inRingInjury.kind))
+    && (b.last?.injuryPressure==null || b.last.injuryPressure===true && b.inRingInjury?.kind==='stop' && b.last.result?.method==='medical')
+    && (b.medicalAccount==null || ['ref','later'].includes(b.medicalAccount) && b.last?.injuryPressure===true)
     && (b.last?.injuryAlert==null || b.inRingInjury && b.last.injuryAlert.site===b.inRingInjury.site && b.last.injuryAlert.kind===b.inRingInjury.kind)
     && (b.last?.moveStrain == null || typeof b.last.moveStrain==='object' && !Array.isArray(b.last.moveStrain)
       && Object.entries(b.last.moveStrain).every(([site,value])=>Object.hasOwn(INJURIES,site)&&Number.isInteger(value)&&value>=1&&value<=4))
@@ -16154,7 +16199,7 @@ function validState(x){
   if (x.f.promoPractice != null && (!Number.isInteger(x.f.promoPractice) || x.f.promoPractice<0 || x.f.promoPractice>PROMO_PRACTICE_LIMIT)) return false;
   if (!x.log.every(l => l && Number.isInteger(l.stage) && STAGES[l.stage] && typeof l.t === 'string')) return false;
   if (x.peers != null && (Array.isArray(x.peers) || typeof x.peers !== 'object'
-    || !Object.entries(x.peers).every(([opp, note]) => Object.hasOwn(OPP_CALLERS, opp) && ['trusted','burned','bumped','overruled','ride-refused'].includes(note)))) return false;
+    || !Object.entries(x.peers).every(([opp, note]) => Object.hasOwn(OPP_CALLERS, opp) && ['trusted','burned','bumped','overruled','ride-refused','reported-pressure'].includes(note)))) return false;
   if (x.tagTeam !== undefined && (!x.tagTeam || !Number.isInteger(x.tagTeam.sync)
     || x.tagTeam.sync < 0 || x.tagTeam.sync > 4 || !['none','signal','steady'].includes(x.tagTeam.plan)
     || typeof x.tagTeam.active !== 'boolean')) return false;
@@ -16792,7 +16837,7 @@ function personConnection(id,state) {
   if(id==='shane'&&state.peers?.[name]==='ride-refused') return 'He remembers that you wouldn’t drive him. He’s less willing to follow your calls in the ring.';
   if(id==='shane'&&f.favour_share) return f.favour_share==='guarantee'?'He agreed to share your flyer once you guaranteed his spot and extra pay.':'He stopped offering to share your flyer once you told him it didn’t buy him a spot.';
   if(id==='av'&&f.warOwned) return 'You paid for your own camera and gave wrestlers their matches.';
-  return {trusted:'Would work with you again.',burned:'Remembers you changing the finish.',bumped:'Remembers losing a slot.',overruled:'Remembers you taking over the match.'}[state.peers?.[name]] || '';
+  return {trusted:'Would work with you again.',burned:'Remembers you changing the finish.',bumped:'Remembers losing a slot.',overruled:'Remembers you taking over the match.','reported-pressure':'Resents that you told the ref he tried to keep the match going after the injury.'}[state.peers?.[name]] || '';
 }
 function renderCareerPeople(state,focus) {
   const panel=$('peopleBody'), seen=peopleForCareer(state);
@@ -17198,7 +17243,8 @@ function openNotebook(initialView, focus) {
   if (s.heldDate) followUps.unshift([creditorLabel(s.heldDate), 'A date is being held for you']);
   addList('Dates and follow-ups', followUps);
   const contacts = { trusted:'Would work with you again', burned:'Remembers the finish changing',
-    bumped:'Remembers losing a slot', overruled:'Remembers you taking over the match' };
+    bumped:'Remembers losing a slot', overruled:'Remembers you taking over the match',
+    'ride-refused':'Remembers the lift you refused','reported-pressure':'Resents you reporting the pressure to the referee' };
   addList('Locker-room contacts', Object.entries(s.peers).map(([who, status]) => [who, contacts[status]]));
   addList('Injuries that linger', lingeringInjuries(s).map(site => [INJURIES[site].name, INJURIES[site].injury]));
   addList('Recent decisions', s.log.slice(-10).reverse().map(entry => [entry.loc || STAGES[entry.stage].name, entry.t]));

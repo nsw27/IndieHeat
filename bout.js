@@ -915,6 +915,9 @@ function canAssessRingInjury(b) {
   return b.sixBeat && !!b.production && !!b.careerAccess && !b.drill && !b.tag && !b.mask && !b.storySpot &&
     !b.politics && !b.awardCard && !b.carny && !b.lastLocal && !['rumble','timed'].includes(b.format);
 }
+function wrestlerPressuresAfterInjury(b,alert) {
+  return alert.kind==='stop' && (b.caller==='bully' || b.caller==='showboat' || b.trust<=2);
+}
 function ringInjuryFor(b,delta) {
   if (!canAssessRingInjury(b)) return null;
   const sum=site=>Math.min(12,(b.regional?.[site]||0)+(b.strain?.[site]||0));
@@ -2042,15 +2045,22 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   }
   if (b.tag) b.tag.wind = boutLimit(b.tag.wind, 6);
   const injuryAlert=!result ? ringInjuryFor(b,moveStrain) : null;
+  const injuryPressure=!!(injuryAlert && wrestlerPressuresAfterInjury(b,injuryAlert));
   if (injuryAlert) {
     b.inRingInjury=injuryAlert;
     if (injuryAlert.kind==='stop') {
       b.phase=3; holdPhase=false;
       result={won:false,rep:0,method:'medical'};
       motion='bump';
-      text += injuryAlert.site==='head' ? ' You lose your place and the ref sees you’re not steady. They stop the match for a suspected concussion.'
-        : injuryAlert.site==='nose' ? ' The ref calls for help. It might be a break, so the match is stopped.'
-        : ' You can’t move comfortably. The ref stops the match for assessment of a possible tear.';
+      if(injuryPressure) {
+        text += injuryAlert.site==='head'
+          ? ' “I think I’m concussed.” He hears you. “We’ve still got my spot.” He takes your arm and tries to haul you up anyway. When the ref comes over he tells them you just need a second.'
+          : ' You tell him you can’t go on. “We’ve still got my spot.” He tries to pull you up anyway. When the ref comes over he says you’re just selling it.';
+      } else {
+        text += injuryAlert.site==='head' ? ' You lose your place. Your opponent calls the ref over, then asks if they can still get their part on the next card.'
+          : injuryAlert.site==='nose' ? ' The ref calls it off for a possible break. Your opponent starts asking about his next booking before you’re through the curtain.'
+          : ' The ref sees you can’t move comfortably and stops the match for assessment. Your opponent is already asking how they’ll explain it to the booker.';
+      }
     } else {
       text += injuryAlert.site==='nose' ? ' The ref checks the nosebleed and clears you to finish. The big spots are off.'
         : ' The ref checks on you. You can work a simpler finish, but the big spots are off.';
@@ -2091,7 +2101,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const streakBefore = b.streak || 0;
   b.streak = b.heat > heatBefore ? Math.min(30, (b.streak || 0) + 1) : 0;
   b.bestStreak = Math.max(b.bestStreak || 0, b.streak);
-  b.last = { text, motion, result, ...(npcAction?{npcAction}:{}), heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(injuryAlert?{injuryAlert}:{}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
+  b.last = { text, motion, result, ...(npcAction?{npcAction}:{}), heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(injuryAlert?{injuryAlert}:{}), ...(injuryPressure?{injuryPressure:true}:{}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }

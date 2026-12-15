@@ -7,7 +7,8 @@ const f=new Function(bout+'\n'+section('const INJURIES =','function injuryChange
  '\n'+section('function injuryRestrictions(', 'const FITNESS_RELEASE')+
  '\n'+section('function matchFinishInjuryImpact(','function conditioningMatchCost')+
  '\nfunction lingeringInjuries(state){return Object.keys(state.injuries).filter(k=>state.injuries[k]>=5);}' +
- '\nreturn {startBout,boutOptions,wrestleBeat,matchStatAccess,injuryRestrictions,injuryRecoveryPlan,matchFinishInjuryImpact,ringInjuryFor};')();
+ '\nconst OPP_CALLERS={"Rocco Steel":"bully"};\n'+section('function medicalAccountFriction(', 'function appendMedicalAccountChoices(')+
+ '\nreturn {applyMedicalAccount,startBout,boutOptions,wrestleBeat,matchStatAccess,injuryRestrictions,injuryRecoveryPlan,matchFinishInjuryImpact,ringInjuryFor};')();
 function setup(regional={},extra={}) {
  return Object.assign(f.startBout({body:80,finish:'loss',caller:'bully',drill:false}),{
    sixBeat:true,phase:1,wind:5,trust:3,heat:3,liberty:true,production:'local',regional,
@@ -26,6 +27,25 @@ const nose=setup();assert.ok(f.wrestleBeat(nose,'eat-stiff',{random:()=>.01}));
 assert.equal(nose.last.result.method,'medical');assert.equal(nose.inRingInjury.site,'nose');
 const head=setup({head:2});assert.ok(f.wrestleBeat(head,'eat-stiff',{random:()=>.99}));
 assert.equal(head.last.result.method,'medical');assert.equal(head.inRingInjury.site,'head');
+assert.equal(head.last.injuryPressure,true);
+assert.ok(head.last.text.includes('tries to haul you up anyway'));
+const report={b:{...head,medicalAccount:'ref'},opp:'Rocco Steel',venue:'bcw'};
+const quiet={b:{...head,medicalAccount:'later'},opp:'Rocco Steel',venue:'bcw'};
+const fresh=()=>({peers:{},rel:{bcw:0}});
+const speaks=fresh(), writes=fresh();
+assert.ok(f.applyMedicalAccount(speaks,report).includes('ref writes down'));
+assert.ok(f.applyMedicalAccount(writes,quiet).includes('gets their story out first') ||
+  f.applyMedicalAccount(writes,quiet).includes('already said'));
+assert.equal(speaks.peers['Rocco Steel'],'reported-pressure');
+assert.equal(speaks.rel.bcw,-1);
+assert.equal(writes.peers['Rocco Steel'],undefined);
+assert.equal(writes.rel.bcw,0);
+assert.equal(report.b.last.result.method,'medical');
+assert.equal(quiet.b.last.result.method,'medical');
+const staysProfessional=setup({head:2},{caller:'veteran',trust:4});
+assert.ok(f.wrestleBeat(staysProfessional,'eat-stiff',{random:()=>.99}));
+assert.equal(staysProfessional.last.result.method,'medical');
+assert.equal(staysProfessional.last.injuryPressure,undefined);
 head.last=null;
 assert.equal(f.boutOptions(head).length,0);
 const muscle=setup({hamstring:6},{strain:{hamstring:2}});
