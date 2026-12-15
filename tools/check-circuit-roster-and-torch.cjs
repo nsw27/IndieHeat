@@ -85,10 +85,13 @@ const {resolve}=require('node:path');
    const clean=finishBout(it,it.b.last.result);
    s.q=[clean[1]];s.qi=0;showScreen('play');show();finishTyping();
    delete s.f.torchPassed;const fallen=finishBout(it,{won:false,rep:-1,fumbled:true});
+   window.showRoughTorch=()=>{s.q=[fallen[1]];s.qi=0;showScreen('play');show();finishTyping();};
+   const walked=finishBout(it,{won:false,rep:-1,method:'countout'});
+   if (walked.length!==1 || !walked[0].txt.includes('counts you out')) throw Error('A walkout must not show an in-ring panel');
    return [clean[0].txt,clean[1].txt,fallen[0].txt,!!s.f.torchPassed,s.f.internationalChampion??false,preloadOpponentDown('assets/wrestlers/crimson-star-ring.webp')?.key,clean[1].ctx.bg,fallen[1].ctx.bg];
  });
  assert.match(outcomes[0],/holds it up himself/);assert.match(outcomes[0],/Circuit unlock: Crimson Star/);assert.match(outcomes[1],/next one’s yours to call/);
- assert.match(outcomes[2],/doesn’t make a show/);assert.deepEqual(outcomes.slice(3),[false,false,'crimson-star','crimsonHandRaise','walHall']);
+ assert.match(outcomes[2],/doesn’t make a show/);assert.deepEqual(outcomes.slice(3),[false,false,'crimson-star','crimsonHandRaise','crimsonQuietFinish']);
  await p.waitForFunction(()=>document.querySelector('#momentPanel img').naturalWidth>0);
  assert.match(await p.locator('#momentPanel img').getAttribute('src'),/crimson-hand-raise\.webp/);
  for(const [width,height] of [[1366,768],[1024,576],[390,844]]){
@@ -97,6 +100,18 @@ const {resolve}=require('node:path');
    assert.ok(panel && panel.height>=85 && panel.x>=0 && panel.x+panel.width<=width+1);
    assert.equal(await p.locator('#momentPanel img').evaluate(el=>getComputedStyle(el).objectFit),'contain');
    if(process.env.CIRCUIT_SHOT && width===1366)await p.screenshot({path:resolve(process.env.CIRCUIT_SHOT,'Indie-Heat-Crimson-hand-raise.png')});
+ }
+ await p.evaluate(()=>showRoughTorch());
+ await p.locator('#momentPanel img').evaluate(el=>el.decode());
+ assert.match(await p.locator('#momentPanel img').getAttribute('src'),/crimson-quiet-finish\.webp/);
+ assert.equal(await p.locator('#momentPanel figcaption').textContent(),'After the bell');
+ for(const [width,height] of [[1366,768],[1024,576],[390,844]]){
+   await p.setViewportSize({width,height});
+   const box=await p.locator('#momentPanel').boundingBox();
+   const next=await p.getByRole('button',{name:'Continue',exact:true}).filter({visible:true}).boundingBox();
+   assert.ok(box && box.height>=85 && box.x>=0 && box.x+box.width<=width+1);
+   assert.ok(next && next.y+next.height<=height+1);
+   if(process.env.CIRCUIT_SHOT && width===1366)await p.screenshot({path:resolve(process.env.CIRCUIT_SHOT,'Indie-Heat-Crimson-rough-finish.png')});
  }
  await p.reload();
  await p.locator('#circuitBtn').click();
