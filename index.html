@@ -13153,8 +13153,9 @@ function updateBoutCamera() {
   } else {
     delete art.dataset.trainPose;
     delete art.dataset.trainee;
+    // Coming through for a tag switches the legal figure, not the art style.
     const painted = bushidoGear && art.dataset.turn !== 'true' && art.dataset.legal !== 'johnny' &&
-      !/^(walkout|tag)/.test(motion);
+      !/^walkout/.test(motion);
     if (painted && bushidoMatchArt[pose].dataset.ready === 'true') art.dataset.bushidoPose = pose;
     else delete art.dataset.bushidoPose;
     art.dataset.oppArt = $('oppGlow').dataset.ready === 'true' ? 'true' : '';
@@ -14257,11 +14258,39 @@ function namedExchangePanel(opponent,b) {
 }
 function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=false) {
   const panel=$('exchangePanel'), b=it.b, last=b.last;
-  if (!last || last.result || b.tag || b.drill || b.format==='rumble' ||
+  // A legal hand slap isn't automatically a highlight. Only cut to the
+  // wrestler who really came in once the tag brings the crowd up.
+  const hotTag=b.tag && !s.circuit && !b.mask && b.bushidoGear!==false &&
+    ['you','johnny'].includes(b.tag.legal) && last?.move==='pair-hot' && last.motion==='tag' &&
+    b.heat>=4 && b.heat-last.heatBefore>=2;
+  if (!last || last.result || (b.tag && !hotTag) || b.drill || b.format==='rumble' ||
       b.turnDisplayed || last.injuryAlert || $('boutArt').dataset.interruption ||
       (['near-you','near-opp'].includes(last.motion) && (!nearResolved || last.result))) {
     panel.hidden=true;
     syncExchangeScore();
+    return;
+  }
+  if(hotTag) {
+    const robby=b.tag.legal==='johnny', name=robby?'Robby':activeRingBilling(it);
+    const picture=panel.querySelector('img');
+    picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
+    const src=artworkURL(robby?'assets/robby/hot-tag-close.webp':'assets/wrestlers/bushido-hot-tag-close.webp');
+    if(picture.getAttribute('src')!==src)picture.src=src;
+    panel.querySelector('blockquote').textContent='HOT TAG!';
+    panel.querySelector('figcaption').textContent=name+' is legal';
+    panel.dataset.speaker='you';
+    panel.dataset.beat='tag';
+    panel.dataset.reaction=robby?'tag-robby':'tag-bushido';
+    panel.setAttribute('data-closeup','');
+    // The hand slap happens first. The cut-in never gates the controls.
+    panel.style.setProperty('--reaction-delay',animate?'.14s':'0s');
+    panel.classList.remove('exchange-reveal');
+    panel.hidden=false;
+    if(comicExchangeDesktop.matches) {
+      $('dialogue').textContent='The ref sees the slap. '+name+' is in, and the front row is on its feet.';
+    }
+    syncExchangeScore();
+    if(animate && !FAST){void panel.offsetWidth;panel.classList.add('exchange-reveal');}
     return;
   }
   const motion=last.motion;
@@ -14510,11 +14539,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     const fresh = b.tag.wind >= 4 ? 'fresh' : b.tag.wind < 2 ? 'spent' : 'tiring';
     if (s.circuit) tagStatus.textContent = (johnny ? 'Robby legal' : 'You’re legal') + ' · Robby ' + fresh + ' · ' + sync;
     else {
+      const refSawTag=last?.move==='pair-hot' && last.motion==='tag';
       const chips=[
         [johnny?'Legal: Robby':'Legal: You',false],
         ['Robby stamina: '+b.tag.wind+'/6',false],
         ['Teamwork: '+b.tag.sync+'/4',b.tag.sync>=3],
-        [b.tag.lane?'Ref sees your corner':'Ref looking away',b.tag.lane]
+        [refSawTag?'Ref saw the tag':b.tag.lane?'Ref sees your corner':'Ref looking away',refSawTag||b.tag.lane]
       ];
       tagStatus.replaceChildren(...chips.map(([label,ready])=>{
         const span=document.createElement('span');span.textContent=label;span.dataset.ready=String(ready);return span;
