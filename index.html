@@ -2225,6 +2225,9 @@
               </svg>
               <div class="pin-count" id="pinCount" aria-hidden="true" hidden><span>1</span><span>2</span><span>3</span></div>
               <div id="ringCoverRelease" class="cover-release-stamp" hidden aria-hidden="true">ONLY TWO <b>·</b> KICK OUT!</div>
+              <figure id="crowdInsert" class="ring-crowd-insert" hidden aria-hidden="true">
+                <img alt=""><figcaption></figcaption>
+              </figure>
               </div>
               <div class="ring-feedback">
               <div class="crowd-bar" id="crowdBar" hidden><span>Crowd</span><b id="crowdChant"></b></div>
@@ -13932,6 +13935,39 @@ function stopPinVictory() {
   pinVictoryPending=null;
   clearRingCover();
 }
+const crowdInsertSeen=new WeakSet();
+let crowdInsertJobs=[];
+function clearCrowdInsert() {
+  for(const job of crowdInsertJobs)cancelChallengeJob(job);
+  crowdInsertJobs=[];
+  $('crowdInsert').hidden=true;
+}
+function queueCrowdInsert(it,{contact=0,nearResolved=false}={}) {
+  const b=it.b, last=b.last, insert=$('crowdInsert');
+  if(FAST || !matchMedia('(min-width:780px)').matches || !last || last.result || b.drill || b.tag ||
+    b.heelLed || b.mask || b.turnDisplayed || b.format==='rumble' || last.injuryAlert ||
+    $('boutArt').dataset.interruption || crowdInsertSeen.has(last) || !Number.isFinite(last.heatBefore))return;
+  const gain=b.heat-last.heatBefore;
+  const near=nearResolved && ['near-you','near-opp'].includes(last.motion);
+  const party=b.carny==='party';
+  const rally=b.phase===2 && ['strike','slam','lock'].includes(last.motion) &&
+    (last.motion!=='lock' || last.move==='wait-crowd') && gain>=2;
+  if(b.heat<4 || gain<1 || (!near && !rally && !(party && ['party-high-five','party-chop','party-kid-help','party-chant'].includes(last.move))))return;
+  crowdInsertSeen.add(last);
+  const current=()=>s.q?.[s.qi]===it && it.b.last===last && $('vn').classList.contains('in-bout');
+  insert.dataset.scene=party?'birthday':'front-row';
+  insert.dataset.call=near?'two':'rally';
+  insert.querySelector('img').src=artworkURL('assets/crowd-inserts/'+insert.dataset.scene+'.webp');
+  insert.querySelector('figcaption').textContent=near?'THAT WAS CLOSE!':party?'GO, '+activeRingBilling(it).toUpperCase()+'!':'COME ON!';
+  const show=()=>{
+    if(!current() || ringCoverScene)return;
+    insert.hidden=false;
+    const dwell=matchMedia('(prefers-reduced-motion: reduce)').matches?2300:1600;
+    crowdInsertJobs.push(delayChallenge(insert,()=>{if(current())insert.hidden=true;},dwell));
+  };
+  const delay=(near?180:Math.ceil(contact*1000)+600);
+  crowdInsertJobs.push(delayChallenge(insert,show,delay));
+}
 function runNearFallReplay(it, under) {
   if (FAST) return;
   const count=$('pinCount'), next=$('choices').querySelector('button');
@@ -13958,6 +13994,7 @@ function runNearFallReplay(it, under) {
         // close-up cut in; the input unlock and the booked outcome are unchanged.
         drawExchangePanel(it,it.opp,opponentFace(it.b,it.opp),true,null,true);
         updateBoutCamera();
+        queueCrowdInsert(it,{nearResolved:true});
       },420);
     },n===1?ms:150);
   };
@@ -14198,6 +14235,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
 const ringerSeen = new WeakSet();
 function renderBout(it, animate = false, {countShown = false} = {}) {
   stopPinVictory();
+  clearCrowdInsert();
   meetStoryPerson(null,it.opp);
   const b = it.b, last = b.last, result = last?.result;
   if (!b.drill && b.phase === 0 && !last && !ringerSeen.has(b)) {
@@ -14668,6 +14706,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     : last ? last.text : boutCue(b);
   showMatchPayoff(it);
   drawExchangePanel(it,opponent,who,animate,moveBeat,kickout && (countShown || !animate || FAST));
+  if(animate)queueCrowdInsert(it,{contact:moveBeat?.delay||0,nearResolved:kickout && countShown});
   const disruption = {
     dog:'Dog in the ring', spectator:'Spectator down', gate:'Spectator on the apron'
   }[art.dataset.interruption];
