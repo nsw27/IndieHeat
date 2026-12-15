@@ -7628,6 +7628,7 @@ function renderQ(){
   else if (it.t === 'ot') renderOT(it);
   else if (it.t === 'call') renderShowCall(it);
   else if (it.t === 'party-crew') renderPartyCrew(it);
+  else if (it.t === 'entrance-mic') renderEntranceMic(it);
   else if (it.t === 'injury-review') renderInjuryReview(it);
   else if (it.t === 'recovery-story') renderRecoveryStory(it);
   else if (it.t === 'redgum-bell') renderRedgumPressure(it);
@@ -12571,11 +12572,101 @@ function takeShowCall(it, approach){
         bout.venue === 'av' ? ' Fuel, parking, food and gear for the show cost you fifty.' : '');
     s.q.splice(s.qi, 1, R({ ...payoff, head:lift ? 'A seat in the van' : 'Ready for the bell',
       txt:txt+crewLine+passengerLine, e:lift ? { bod:-2 } : { ...trip, ...(practiced ? {sk:1} : {}) }, look:'wrestler',
-      mood:lift ? 'tired' : 'd' }), bout);
+      mood:lift ? 'tired' : 'd' }), ...entranceMicQueue(bout), bout);
     }
   }
   renderQ();
   $('choices').querySelector('button')?.focus({ preventScroll:true });
+}
+
+// Live exchanges are separate from the recorded promo takes. Only book
+// mic time for a named rival on a full indoor match, once per career.
+const LIVE_MICS=Object.freeze({
+  shane:{name:'Shane Danger',art:'assets/wrestlers/shane-ring-taunt-close.webp',
+    bait:'Go on, give him a hand. It’s not easy being the least interesting bloke in somebody else’s highlight reel.',
+    answer:'If it’s your highlight reel, why did your mate keep filming me?',
+    sting:'Shane laughs too loudly and looks straight at his mate. He hands the mic back without looking at you.'},
+  damian:{name:'Damian',art:'assets/wrestlers/mismatched-punk.png',
+    bait:'I heard they booked you off a clip. Don’t worry. I’ll make sure your next one’s got an ending.',
+    answer:'Sure. Just put my name on this one before you stick it on a poster.',
+    sting:'The front row gets the joke before Damian does. When he catches up, his smile goes.'},
+  rocco:{name:'Rocco Steel',art:'assets/wrestlers/rocco-exchange-close.webp',
+    bait:'He says he wants more ring time. Ref, keep the count slow. Lying down’s still ring time.',
+    answer:'You’ve been timing your own entrance for ten minutes. I reckon we can start the match now.',
+    sting:'A regular laughs into his drink. Rocco gives him a look, then turns that look on you.'},
+  tex:{name:'Tex Wilde',art:'assets/wrestlers/tex-exchange-close.webp',
+    bait:'I’ve had ring boots that lasted longer than most blokes who turn up here. Let’s see if this pair makes it to the bell.',
+    answer:'I’m standing here, Tex. Your boots had to be carried in.',
+    sting:'Tex gives the crowd half a grin. When he passes you, he says you’d better be listening once the bell goes.'}
+});
+function entranceMicKey(bout,state=s) {
+  const b=bout.b;
+  if(state.circuit || (story[state.scene]?.stage ?? 0)<4 || !b.sixBeat || b.drill || b.mask || b.tag || b.rookie || b.carny || b.liberty ||
+    b.politics || b.storySpot || b.awardCard || b.interruptions || bout.vague || (b.format!=null && b.format!=='feature'))return '';
+  return Object.keys(LIVE_MICS).find(key=>LIVE_MICS[key].name===bout.opp && !state.f['liveMic_'+key])||'';
+}
+function entranceMicQueue(bout) {
+  const key=entranceMicKey(bout);
+  return !key?[]:[{t:'entrance-mic',key,step:0,w:bout.w,ctx:{...bout.ctx,place:'At the curtain · Before the bell'}}];
+}
+function entranceMicDeltas(b,answer) {
+  const spec={snap:[2,-1],fans:[1,0],work:[0,1]}[answer];
+  const heat=boutLimit(b.heat+spec[0],6)-b.heat;
+  const trust=boutLimit(b.trust+spec[1],4)-b.trust;
+  return {heat,trust};
+}
+function renderEntranceMic(it) {
+  const match=s.q?.[s.qi+1], mic=LIVE_MICS[it.key], replying=it.step===1;
+  if(match?.t!=='bout' || !mic || mic.name!==match.opp) {
+    $('choices').replaceChildren(contButton('Continue to the ring',nextQ));
+    return;
+  }
+  const b=match.b;
+  setLeft('d');hideRight();stopTyping();setAccent('#e3a257');
+  setLoc(it.ctx.loc,replying?'Inside the ropes · Before the bell':'At the curtain · Before the bell');
+  const box=$('choices'), panel=document.createElement('section');panel.className='entrance-mic-card';
+  panel.dataset.liveMic=replying?'answer':'walkout';
+  const portrait=document.createElement('figure');portrait.className='entrance-mic-portrait';
+  const pic=document.createElement('img');pic.alt='';
+  pic.src=artworkURL(replying?mic.art:'assets/wrestlers/bushido-crowd-rally.webp');
+  const label=document.createElement('figcaption');label.textContent=replying?mic.name:billedName();
+  portrait.append(pic,label);
+  const content=document.createElement('div');
+  const heading=document.createElement('h2');heading.textContent=replying?'He’s got the mic':'Your music hits';
+  const speech=document.createElement(replying?'blockquote':'p');
+  speech.textContent=replying?'“'+mic.bait+'”':'The announcer gets your name out. You see the front row turn towards you as you come through the curtain. '+mic.name+' is already inside the ropes, asking for the mic.';
+  const controls=document.createElement('div');controls.className='entrance-mic-options';
+  if(!replying) {
+    controls.append(contButton('Step through the ropes',()=>{
+      if(s.q?.[s.qi]!==it || it.step!==0)return;
+      it.step=1;renderQ();$('choices').querySelector('button')?.focus({preventScroll:true});
+    }));
+  } else {
+    const choices=[
+      ['snap','Fire back','“'+mic.answer+'”',mic.sting],
+      ['fans','Give the front row the next word','“That what you lot came to see?”','A kid at the rail yells “Nah!” You let the laugh roll through the room and give the mic back.'],
+      ['work','Let him talk. Signal for the bell.','No reply. Give the referee the nod.','He gets the last word. You keep it off the mic; when you meet in the middle, he’s ready to work.']
+    ];
+    for(const [key,action,line,reaction] of choices){
+      const button=document.createElement('button');button.type='button';button.className='choice-btn';button.dataset.entranceAnswer=key;
+      const short=document.createElement('strong');short.textContent=action;
+      const quote=document.createElement('small');quote.textContent=line;
+      const {heat,trust}=entranceMicDeltas(b,key);
+      const chips=[heat?('+'+heat+' Opening Crowd'):'Crowd unchanged',
+        trust?(trust>0?'+':'−')+Math.abs(trust)+' Starting Trust':'Trust unchanged'];
+      button.append(short,quote);appendChoiceImpacts(button,chips);
+      button.onclick=()=>{
+        if(s.q?.[s.qi]!==it || it.step!==1)return;
+        b.heat+=heat;b.trust+=trust;b.liveMicAnswer=key;s.f['liveMic_'+it.key]=true;
+        s.q.splice(s.qi,1,R({speaker:'Before the bell',head:key==='snap'?'They heard that':key==='fans'?'Let the crowd answer':'You save it for the ring',
+          txt:(key==='work'?'':line+' ')+reaction+' '+chips.join(' · ')+'. The booked finish still stands.',
+          ctx:{...it.ctx,place:'Inside the ropes · The ref calls for the bell'},ringBilling:true,w:it.w,mood:key==='snap'?'h':'d'}));
+        renderQ();
+      };
+      controls.append(button);
+    }
+  }
+  content.append(heading,speech,controls);panel.append(portrait,content);box.replaceChildren(panel);
 }
 
 // Body persists across bookings. This is the base before any match-specific preparation or fatigue.
@@ -14707,6 +14798,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   }
   if(b.comebackRehearsed && b.phase<=2)prepLabels.push('Comeback cue rehearsed');
   if (b.entranceRibDance && b.phase===0 && !last) prepLabels.push('Dance entrance · +2 opening Heat');
+  if (b.liveMicAnswer && b.phase===0 && !last)
+    prepLabels.push({snap:'The front row heard your comeback on the mic',fans:'The front row already has a side',work:'You kept it about the match'}[b.liveMicAnswer]);
   if (b.faceCoach) prepLabels.push('You’re calling for the rookie');
 
   if (b.tutorial && b.phase === 1 && s.f.reviewedTrainingTape) prepLabels.push('From your tape: Listen for “Cutoff.” It means your partner is about to take control again.');
@@ -17197,6 +17290,8 @@ function validBout(it) {
     && (b.audibleUsed == null || typeof b.audibleUsed === 'boolean')
     && (b.reelTake == null || b.mediaBrief && b.production === 'camera' && ['frame-open','frame','trained'].includes(b.reelTake))
     && (b.mediaBrief == null || b.mediaBrief === true && !b.drill && !b.mask && b.format !== 'rumble')
+    && (b.liveMicAnswer == null || b.sixBeat && !b.drill && !b.tag && ['snap','fans','work'].includes(b.liveMicAnswer)
+      && Object.values(LIVE_MICS).some(mic=>mic.name===it.opp))
     && (b.entranceRibDance == null || b.entranceRibDance === true && !!b.tag && it.venue === 'widebay' && !!b.johnnyAngle)
     && (b.last?.tagCount == null || b.last.move==='pair-double' && b.sixBeat && !!b.tag && b.phase===2
       && Number.isInteger(b.last.tagCount) && b.last.tagCount>=1 && b.last.tagCount<=5 && !b.last.result)
@@ -17427,6 +17522,9 @@ function validState(x){
           : Number.isInteger(i.w) && i.w >= 0 && i.w < 4))
       || (i.t === 'collect' && !!x.mo && i.ctx && Object.hasOwn(VENUES, i.v) && !!x.owed?.[i.v]
         && Number.isInteger(i.w) && i.w >= 0 && i.w < 4)
+      || (i.t === 'entrance-mic' && !x.circuit && !!i.ctx && [0,1].includes(i.step) && Object.hasOwn(LIVE_MICS,i.key)
+        && !x.f['liveMic_'+i.key] && x.q[x.q.indexOf(i)+1]?.t==='bout'
+        && x.q[x.q.indexOf(i)+1].opp===LIVE_MICS[i.key].name)
       || (i.t === 'ringside-promo' && !!i.ctx && Object.hasOwn(VENUES, i.v) && typeof i.opp === 'string'
         && ['won','draw','changed','titlePromo'].every(key => typeof i[key] === 'boolean'))
       || (i.t === 'clip-rematch' && !!i.ctx && !!x.mo && Object.hasOwn(SHOW_CARDS, i.v)

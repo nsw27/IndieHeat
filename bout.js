@@ -178,7 +178,11 @@ function boutPhaseOrder(b) {
   return [0,1,...(hasPlannedCutoff(b) ? [5,6] : []),2,
     ...(b.format === 'feature' && (!b.skippedNearFall || b.controlLostAt!=null) ? [4] : []),3];
 }
+function missedPartnerRetry(b) {
+  return b.sixBeat && !b.drill && b.botchedSpot && b.spotResponse==='retry-spot' && !b.fullSpotSaved;
+}
 function nextBoutPhase(b) {
+  if (b.phase===1 && missedPartnerRetry(b)) return 3;
   if (b.controlLostAt != null && b.controlLostAt===b.phase) return 3;
   if (b.phase === 2 && (['wrap','reel-let-go'].includes(b.last?.move) || b.cutoffState === 'conceded')) return 3;
   const order = boutPhaseOrder(b);
@@ -944,7 +948,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
       .filter(([key])=>b.phase!==3 && !matchMoveRequirements(b,key).length);
     return (b.controlLostAt==null ? [exit,...choices] : [exit]).map(row=>includeLocked?[...row,[]]:row);
   }
-  if (b.phase===3 && b.controlLostAt!=null) return includeLocked ? [['safe-singles','Work the short finish',[]]] : [['safe-singles','Work the short finish']];
+  if (b.phase===3 && (b.controlLostAt!=null || missedPartnerRetry(b))) return includeLocked ? [['safe-singles','Work the short finish',[]]] : [['safe-singles','Work the short finish']];
   const reelRead = reelComebackRead(b);
   if (reelRead==='stolen') {
     const reclaim=['reel-take-back','Take your comeback while the crowd is with you'];
@@ -1019,7 +1023,7 @@ function matchChoiceHint(b, key) {
     case 'tell-ref': return 'Stop the stiff shots · Costs Crowd and Trust';
     case 'retry-spot': return canGiveCalHisFullSpot(b)
       ? 'Keep his full spot · +1 Rep if you finish as booked · Take a bump'
-      : 'Not enough breath or timing · Awkward bump';
+      : 'Not enough breath or timing · Awkward bump · Straight to the short finish';
     case 'shorten-spot': return 'Save his moment without taking a bump';
     case 'take-spot': return 'Get the Crowd back · Costs Trust';
     case 'turn-centre': return 'Gain Stamina and Trust · Clear the ropes';
@@ -1686,7 +1690,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
         b.heat--;
         b.wear++;
         motion = 'bump';
-        text = 'He misses it again and you take an awkward bump getting out of his way. Someone starts counting the attempts. Cal finally stops asking.';
+        b.position='centre';
+        text = 'He misses it again and you take an awkward bump getting out of his way. Someone starts counting the attempts. Cal stops asking, catches the ref’s eye and calls the short cover. The agreed finish is still on.';
       }
     } else if (move === 'shorten-spot') {
       b.heat += b.cobraReset ? 2 : 1;
