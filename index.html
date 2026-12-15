@@ -1770,10 +1770,12 @@
     </div>
   </div>
   <div id="circuitMenu" class="screen title">
-    <div class="namecard">
+    <div class="namecard circuit-roster-card">
       <h2>The Circuit</h2>
       <p>Three months on the local cards. You’ve got gear, a match on tape and $140 for the road. Work four shows across three venues, pay the bills and finish fit enough to keep taking dates.</p>
       <p class="circuit-offer" id="circuitSaveNote" hidden></p>
+      <h3 id="circuitRosterTitle">Choose your wrestler</h3>
+      <div id="circuitRoster" class="circuit-roster" aria-labelledby="circuitRosterTitle"></div>
       <div class="titlebtns">
         <button id="resumeCircuit" onclick="continueGame(CIRCUIT_SAVE_KEY)" hidden>Resume Circuit</button>
         <button id="startCircuit" onclick="newCircuit()">Start Circuit</button>
@@ -3549,7 +3551,15 @@ const story = [
       ? "You’ve got an international belt in your bag and no envelope to go with it. On the way home you set it on the passenger seat so you can look at it at the red lights."
       : "There’s no envelope at the end. While you finish untying your boots, Crimson’s asking somebody for the hall manager’s number."  },
     { if:s=>!s.f.tnt, who:'narr', txt:"By morning the crowd size is the story, not the matches. Someone posts a photo of the empty seats. You recognise a few of the people laughing at it." },
-    { if:s=>!s.f.tnt, who:'you', mood:'s', txt:"Crimson hasn’t messaged. I don’t know what I’d say if he did." }
+    { if:s=>!s.f.tnt, who:'you', mood:'s', txt:"Crimson hasn’t messaged. I don’t know what I’d say if he did." },
+    { if:s=>s.f.tnt && s.f.publicMatchWorked && !injuryRestrictions(s).forced, who:'tnt', mood:'n', ctx:{loc:'One More With Crimson',place:'WAL · Some weeks later',bg:'backyardShow'},
+      txt:"I put my name down opposite yours for the last match of the night. Not an international show. No belt. Just the room where it started. Want the spot?" },
+    { if:s=>s.f.tnt && s.f.publicMatchWorked && !injuryRestrictions(s).forced, who:'you', choice:true, label:'One more with Crimson', prompt:'Crimson Star offers you the main event at WAL. He wants you to take the last fall, then stay in the ring with him.',
+      options:[
+        {t:'Work the match with Crimson Star',f:'torchBooked',e:{},preview:'An exhibition, not a title match. Keep the agreed finish and leave him the ring at the end.',res:'He pulls an old running order out of his pocket. His name used to go last. Tonight yours does.'},
+        {t:'Watch from the corner',e:{},preview:'Keep the night off your Body. Be there for him without taking the match.',res:'He nods. “Then stand where I can see you.” You’re there when he walks through the curtain.'}
+      ] },
+    { if:s=>s.f.torchBooked, who:'narr', bout:'torch' }
   ]},
   { stage:5, loc:'Dragon Den', place:'A year on · Open mat', bg:'switchyard', steps:[
     { who:'narr', txt:"A year on and it’s still coming back. A trainee you barely know mentions Leroy’s name and stops. Somebody else finishes it. He’s still talking about you. He’s still talking about your wife." },
@@ -4604,6 +4614,47 @@ function presentRoom(){
 }
 let startingCircuit = false, identityPrompt = null;
 const CIRCUIT_MONTHS = 3;
+const CIRCUIT_ROSTER=Object.freeze({
+  original:{name:'Create your own',type:'Name your wrestler',file:'',style:''},
+  nate:{name:'Nate Vale',type:'Technical rookie',file:'nate-ready.png',style:'nate'},
+  cal:{name:'Cal Mercer',type:'Stocky powerhouse',file:'cal-ready.png',style:'cal'},
+  shane:{name:'Shane Danger',type:'Travelling showman',file:'shane-ring.png',style:'shane'},
+  tex:{name:'Tex Wilde',type:'Ring veteran',file:'tex-ready.png',style:'tex'},
+  rocco:{name:'Rocco Steel',type:'Heavy-handed brawler',file:'bcw-brace.png',style:'rocco'},
+  damian:{name:'Damian',type:'Flashy risk-taker',file:'mismatched-punk.png',style:'venom'}
+});
+let circuitPick='original';
+function circuitWrestler(state=s) {
+  const key=state?.circuit?.wrestler;
+  return key!=='original' && Object.hasOwn(CIRCUIT_ROSTER,key||'') ? CIRCUIT_ROSTER[key] : null;
+}
+function circuitWrestlerStand(entry=circuitWrestler()) {return entry?'assets/wrestlers/'+entry.file:'';}
+function circuitWrestlerDown(entry=circuitWrestler()) {
+  return entry?'assets/wrestlers/downed/'+entry.file.replace(/\.png$/,'.webp'):'';
+}
+function drawCircuitRoster() {
+  const box=$('circuitRoster');
+  box.replaceChildren();
+  Object.entries(CIRCUIT_ROSTER).forEach(([key,entry])=>{
+    const button=document.createElement('button');button.type='button';button.dataset.circuitWrestler=key;
+    button.setAttribute('aria-pressed',String(circuitPick===key));
+    const img=document.createElement('img');img.alt='';img.src=artworkURL(circuitWrestlerStand(entry.file?entry:null)||castArt('you','n')||'assets/bushido/wrestler/Determined Bushido Tightens His Glove-6.png');
+    const name=document.createElement('b');name.textContent=entry.name;
+    const caption=document.createElement('small');caption.textContent=entry.type;
+    button.append(img,name,caption);box.append(button);
+    button.onclick=()=>{
+      circuitPick=key;
+      for(const choice of box.children)choice.setAttribute('aria-pressed',String(choice===button));
+      $('startCircuit').textContent=key==='original'?'Create wrestler':'Play as '+entry.name;
+    };
+  });
+}
+function startCircuitRun(name,ringName='',wrestler='original'){
+  s=freshState();
+  Object.assign(s,{name,ringName,mon:140,rp:18,ca:8,circuit:{shows:0,venues:[],wrestler},known:{bcw:true,av:true},stageSeen:6,babyfaceNamed:true});
+  s.f.hallMatchOnTape=true;
+  $('nm').textContent=s.name;resetPlayUI();updateBars(null);buildTimeline();show();
+}
 function toName(kind = 'start'){
   stopTyping();
   identityPrompt = kind === 'start' ? null : kind;
@@ -4644,12 +4695,18 @@ function openCircuitMenu(){
   $('circuitSaveNote').textContent = data
     ? `${billedName(data)} · ${data.completed ? 'Run complete' : 'Month '+data.monthN+' of '+CIRCUIT_MONTHS}`
     : saveIssueMessage(CIRCUIT_SAVE_KEY);
+  circuitPick=data?.circuit?.wrestler || 'original';
+  drawCircuitRoster();
   showScreen('circuitMenu');
   $(data ? 'resumeCircuit' : 'startCircuit').focus();
 }
 function newCircuit(){
   if (!confirmReplacement(CIRCUIT_SAVE_KEY, 'Replace your current Circuit run?')) return;
   startingCircuit = true;
+  if(circuitPick!=='original' && Object.hasOwn(CIRCUIT_ROSTER,circuitPick)) {
+    const entry=CIRCUIT_ROSTER[circuitPick];
+    return startCircuitRun(entry.name,entry.name,circuitPick);
+  }
   toName();
 }
 function start(){
@@ -4680,11 +4737,7 @@ function start(){
   }
   s = freshState();
   s.name = name;
-  if (startingCircuit) s.ringName = $('ringNameIn').value.trim();
-  if (startingCircuit) {
-    Object.assign(s, {mon:140, rp:18, ca:8, circuit:{shows:0, venues:[]}, known:{bcw:true,av:true}, stageSeen:6});
-    s.f.hallMatchOnTape = true;
-  }
+  if (startingCircuit) return startCircuitRun(name,$('ringNameIn').value.trim());
   $('nm').textContent = s.name;
   resetPlayUI(); updateBars(null); buildTimeline(); show();
 }
@@ -5195,6 +5248,7 @@ function namedWrestlerArt(opp, mood, casual = false) {
   return casual && art.casual ? 'assets/story-cast/' + art.casual : 'assets/wrestlers/' + (art[mood] || art.n);
 }
 function opponentArtwork(opp, who = 'opp', mood = 'n') {
+  if (opp==='Crimson Star') return 'assets/wrestlers/crimson-star-ring.webp';
   if (who === 'trainee') return castArt('trainee', mood);
   const namedArt = namedWrestlerArt(opp, mood);
   if (namedArt) return namedArt;
@@ -5207,6 +5261,7 @@ function opponentArtwork(opp, who = 'opp', mood = 'n') {
 const MERC_ART = { n:'bust.png', d:'stand.png', h:'taunt.png', a:'reach.png', s:'bust.png', hurt:'bust.png', tired:'stand.png' };
 const MERC_RING = { stance:'stand-ring.png', reach:'reach-ring.png', guard:'taunt-ring.png' };
 function portraitPath(who, mood, look, handprint, billed) {
+  if (who === 'you' && circuitWrestler()) return circuitWrestlerStand();
   if (who === 'you' && handprint) return "assets/bushido/training/Bushido's post-practice bruised portrait.png";
   if (who === 'you' && usesMaskBilling(s.q?.[s.qi])) {
     return 'assets/merc/' + (MERC_ART[mood] || MERC_ART.n);
@@ -5626,6 +5681,14 @@ function show(){
     return renderQ();
   }
   if (st.bout) {
+    if (st.bout === 'torch') {
+      s.step++;
+      const ctx={loc:'One More With Crimson',place:'WAL · In the ring',bg:'backyardShow'};
+      const match=makeBout({opp:'Crimson Star',caller:'veteran',finish:'win',venue:'awf',ctx});
+      Object.assign(match.b,{storySpot:'torch',format:'feature',trust:4,bushidoGear:true,ring:'standard'});
+      s.q=[match];s.qi=0;
+      return renderQ();
+    }
     if (st.bout === 'internationalTitle') {
       s.step++;
       const ctx={loc:'Crimson Star’s international show',place:'International Championship · In the ring',bg:'show'};
@@ -6267,7 +6330,7 @@ function bookingOpponentPool(state, venue) {
   const names=[...OPPS];
   if(state.peers['Nate Vale']==='trusted')names.push('Nate Vale');
   if(state.peers['Cal Mercer'])names.push('Cal Mercer');
-  if(state.circuit)return names;
+  if(state.circuit)return names.filter(opp=>opp!==circuitWrestler(state)?.name);
   const visited=location=>story.some((scene,index)=>scene.loc===location&&index<state.scene);
   // Offer these as ordinary singles dates only after their story introduction.
   // No scripted winners, new championship stakes or promotion reveals.
@@ -8580,6 +8643,7 @@ const REMATCH_PLANS = {
 // The recap shows how the night went: the victory pose for a win, the
 // defeat portrait for a rough loss, the usual ring portrait otherwise.
 function recapPlayerArt(masked, recap = null) {
+  if(circuitWrestler()) return circuitWrestlerStand();
   if (masked) return recap?.win ? 'assets/merc/Triumphant Camouflage Heel Taunt.png' : 'assets/merc/bust.png';
   if (recap?.win) return 'assets/bushido/wrestler/Bushido warrior’s triumphant victory pose-4.png';
   if (recap && !recap.win && recap.stars != null && recap.stars < 2) return 'assets/bushido/wrestler/Bushido in Defeat-1.png';
@@ -11388,7 +11452,8 @@ function genShow(w){
   const format = tag ? 'tag' : chooseMatchFormat(house, party ? {...o, rumble:false} : o);
   const opponents = bookingOpponentPool(s,o.v);
   const previous = lastSinglesOpponent(s);
-  const called = o.rematch?.opp || reply?.opponent || (o.circuitCard ? 'Rocco Steel' : '');
+  const proposed = o.rematch?.opp || reply?.opponent || (o.circuitCard ? 'Rocco Steel' : '');
+  const called = proposed===circuitWrestler()?.name ? '' : proposed;
   const sharedFootage = !o.vague && !o.carny && !o.publicShow && !o.rumble && !o.earnedFeature
     && backstageArcForShow(s,o.v,curStage()) === 'finisher';
   const opp = tag ? 'Ternhaven Challengers' : called || (sharedFootage ? 'Damian' : chooseFreshOpponent(opponents, previous));
@@ -11531,6 +11596,7 @@ function renderCircuitStandby(it){
 }
 
 function opponentFace(b, opp){
+  if(opp==='Crimson Star') return 'tnt';
   if (b.drill) return 'trainee';
   if (b.storySpot === 'johnny' || opp === CAST.johnny.name) return 'johnny';
   if (opp === 'Nate Vale') return 'opp';
@@ -11539,6 +11605,7 @@ function opponentFace(b, opp){
 
 function boutLabel(b){
   if (b.drill) return 'Practice';
+  if (b.storySpot==='torch') return 'One More With Crimson · Exhibition';
   if (b.format === 'rumble') return 'Rumble · Your shine was never written down';
   if (b.politics === 'title') return 'Title match · He already said he isn’t dropping it';
   if (b.politics === 'drop') return 'Your title · They want it tonight';
@@ -12458,6 +12525,7 @@ function setRingOpponent(path) {
 // appropriate down pose separately; matches under the hood never use Bushido’s kit.
 function resultPoseFor(b, result, ending, turn) {
   if (!result || result.draw || result.method || ending !== 'pin' || turn || b.storySpot==='recoveryHeel') return '';
+  if(circuitWrestler() && result.won) return '';
   if (b.tag?.legal==='johnny') return result.won ? '' : 'robby-loss';
   if (b.mask) return b.drill ? '' : (result.won ? 'merc-win' : 'merc-loss');
   if (b.drill) return result.won ? 'training-win' : 'training-loss';
@@ -12478,7 +12546,8 @@ function renderResultPose(key) {
   if (!key) { delete art.dataset.resultPose; $('boutResultArt').removeAttribute('href'); return; }
   const [x,y0,width,height]=RING_RESULT_BOXES[key];
   const y=art.dataset.npcLanding==='slam' && ['result-loss','merc-loss'].includes(key) ? 141-height : y0;
-  const src = key==='robby-loss' ? 'assets/wrestlers/downed/robby' :
+  const rosterDown=circuitWrestlerDown();
+  const src = rosterDown && key.startsWith('result-') ? rosterDown.slice(0,-5) : key==='robby-loss' ? 'assets/wrestlers/downed/robby' :
     key.startsWith('merc-') ? 'assets/merc/result-'+key.slice(5) : 'assets/bushido/match/'+key;
   setSvgArt($('boutResultArt'),src+'.webp',{x,y,width,height});
   const shadow=$('boutResultShadow'), down=key.endsWith('loss') || key.endsWith('hurt');
@@ -12501,6 +12570,7 @@ function renderRingReferee(b, venue) {
 function updateBoutCamera() {
   const art = $('boutArt');
   const motion = art.dataset.motion || '';
+  const roster=circuitWrestler();
   const bushidoGear = art.dataset.bushidoGear === 'true';
   const wide = keepWideView || !!ringCoverScene || art.dataset.resultPose || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
     || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
@@ -12592,7 +12662,15 @@ function updateBoutCamera() {
         ? { stance:[104,31,140,143], guard:[91,33,157,160], reach:[88,34,163,143] }
         : { stance:[109,24,126,140], guard:[99,24,142,140], reach:[99,24,142,140] };
       const ready=pose==='stance' && art.dataset.approvedGear!=='false' && matchPoseReady[combatPoseKey(stance?'bushido':'merc','ready')];
-      if (ready?.aspect) {
+      if (roster) {
+        const path=circuitWrestlerStand(roster);
+        const [left,top,span,tall,aspect]=PORTRAIT_FRAMES[path] || [0,0,1,1,.68];
+        const height=105/tall,width=height*aspect,center=166,floor=140;
+        for(const [key,value] of Object.entries({x:center-width*(left+span/2),y:floor-height*(top+tall),width,height}))player.setAttribute(key,value);
+        const shadow=$('paintedPlayerShadow');
+        for(const [key,value] of Object.entries({cx:center,cy:floor-1,rx:width*span*.4,ry:3.8}))shadow.setAttribute(key,value);
+        art.dataset.playerGround='ready';
+      } else if (ready?.aspect) {
         const depth = wide ? 112 : 123;
         const center=stance ? 167 : 169, floor=144;
         const width=depth*ready.aspect;
@@ -12806,6 +12884,7 @@ function preloadMatchPoses() {
 }
 // Match actual ring art rather than the billed name, especially in tags.
 const OPPONENT_DOWN_BY_STANCE = Object.freeze({
+  'wrestlers/crimson-star-ring.webp':'crimson-star',
   'wrestlers/bcw-thumbs.png':'bcw-thumbs',
   'wrestlers/cal-ready.png':'cal-ready',
   'wrestlers/shane-ring.png':'shane-ring',
@@ -13260,7 +13339,7 @@ function preloadRingCoverArt() {
     image.src=url;
   }
 }
-function coverPlayer(it) { return it.b.tag?.legal==='johnny'?'robby':it.b.mask?'merc':'bushido'; }
+function coverPlayer(it) { return circuitWrestler()?.style || (it.b.tag?.legal==='johnny'?'robby':it.b.mask?'merc':'bushido'); }
 function coverOpponent(it) {
   if(!it.b.tag && opponentFace(it.b,it.opp)==='johnny') return 'robby';
   const key=npcStyleForStance(pinnedOpponentStance(it));
@@ -13290,12 +13369,15 @@ function layoutRingCover() {
   const state=ringCoverScene, art=$('boutArt');
   if(!activeRingCover(state))return;
   const {side,it,phase}=state, under=side==='under';
+  if(under && it.b.storySpot==='torch') return; // never substitute another wrestler’s paired pin
   const winner=under?coverOpponent(it):coverPlayer(it);
   const player=coverPlayer(it);
   const profile=under ? NPC_RING_STYLES[winner]?.cover : '';
   const pair=profile==='lateral' && phase==='cover' ? ringCoverCache['nate-'+player+'-lateral'] : null;
   const style=profile==='lateral' && !pair?.aspect ? '' : profile;
-  const fallen=under ? ringCoverCache[it.b.drill?'train-down':player+'-down'] : preloadOpponentDown(pinnedOpponentStance(it));
+  const roster=circuitWrestler();
+  if(roster) preloadNpcPoses(roster.style);
+  const fallen=under ? (roster ? preloadOpponentDown(circuitWrestlerStand(roster)) : ringCoverCache[it.b.drill?'train-down':player+'-down']) : preloadOpponentDown(pinnedOpponentStance(it));
   const escaped = phase==='escape' && (under ? ringCoverCache[player+'-escape'] :
     coverOpponent(it)==='robby' ? ringCoverCache['robby-escape'] : null);
   const victim=escaped?.aspect ? escaped : fallen;
@@ -13596,6 +13678,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   ringDownEntry=preloadOpponentDown(baseOpponentStance);
   b.opponentStyle = turn ? '' : npcStyleForStance(baseOpponentStance);
   const npcPoses=preloadNpcPoses(b.opponentStyle);
+  if (circuitWrestler()) preloadNpcPoses(circuitWrestler().style);
   if (team) {
     preloadOpponentDown(team.oppApron);
     preloadNpcPoses(npcStyleForStance(team.oppApron));
@@ -13618,6 +13701,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     ? { 0:'They promised you a shine', 1:'Someone throws it for real', 3:'The pop was never yours' }
     : b.heelCharacter ? { 0:'Opening · give them someone to back', 1:'Heat · take over and listen', 5:'Hope · leave a small opening', 6:'Cutoff · take control again', 2:'Comeback · cue the babyface', 4:'Near fall · make them believe', 3:'Finish · give them the booked pin' }
     : { 0:'Shine · show them who to get behind', 1:'Heat · he takes the match', 5:'Hope · show you can fight back', 6:'Cutoff · the heel shuts it down', 2:'Comeback · you fight back', 4:'Near fall · almost three', 3:'Finish · take it home' };
+  if (b.storySpot === 'torch') Object.assign(STAGE_JOB,{
+    0:'A last match together · The first hold',1:'Let the veteran set the pace',
+    2:'Your call · Show what you learned',3:'Bring it home together'
+  });
   if (b.storySpot === 'recoveryHeel') Object.assign(STAGE_JOB,{
     0:'Opening · Let them catch you without a fall',1:'Heat · Work the room, not your body',3:'Finish · Give them the agreed pin'
   });
@@ -13682,7 +13769,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   art.dataset.turn = String(turn);
   art.toggleAttribute('data-takeover',!!last && !result && b.controlLostAt===b.phase);
   art.dataset.bushidoGear = 'true';
-  art.dataset.approvedGear = String(b.mask || b.bushidoGear !== false);
+  const roster=circuitWrestler();
+  art.dataset.approvedGear = String(!roster && (b.mask || b.bushidoGear !== false));
   art.dataset.mask = String(!!b.mask);
   if (b.mask) {
     for (const [pose, file] of Object.entries(MERC_RING)) {
@@ -13697,7 +13785,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     for (const [pose, file] of Object.entries(bushidoMatchFile)) {
       if (pose === 'fist' || pose === 'open') continue;
       const ready=pose==='stance' && b.bushidoGear!==false && matchPoseReady['bushido-ready'];
-      const href = ready?.aspect ? ready.url : artworkURL('assets/bushido/match/' + file + '.png');
+      const href = roster ? artworkURL(circuitWrestlerStand(roster)) : ready?.aspect ? ready.url : artworkURL('assets/bushido/match/' + file + '.png');
       if (bushidoMatchArt[pose].getAttribute('href') !== href) {
         bushidoMatchArt[pose].dataset.ready = '';
         bushidoMatchArt[pose].setAttribute('href', href);
@@ -13820,7 +13908,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     const merc = !!b.mask;
     const key = combatPoseKey(merc?'merc':'bushido',impact);
     // Only replace the wrestler we have matching art for, never the legal tag partner.
-    if (!b.drill && b.tag?.legal !== 'johnny' && (merc || b.bushidoGear !== false) && matchPoseReady[key]?.aspect) {
+    if (!roster && !b.drill && b.tag?.legal !== 'johnny' && (merc || b.bushidoGear !== false) && matchPoseReady[key]?.aspect) {
       art.dataset.actionGear = merc ? 'merc' : 'bushido';
       art.dataset.actionPose = impact;
     }
@@ -14975,6 +15063,18 @@ function finishBout(it, result) {
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   if (b.carny === 'party') return [recap, {t:'pay', v:it.venue, won, carny:'party', partyId:b.partyId, w,
     travelAdvance:it.travelAdvance, ctx:{loc:CARNY.party.name,place:'By the driveway · Pack-down',bg:'partyLawn'}}];
+  if (b.storySpot==='torch') {
+    const clean=won && !result.changedFinish && !result.fumbled && !result.method;
+    s.f.torchFinished=true;
+    if(clean) {
+      s.f.torchPassed=true;
+      recap.txt='The ref’s hand hits three. You start to get up and clear the ring, the way he taught you. Crimson catches your wrist and holds it up himself. The people who watched your first lock-up are on their feet.';
+      recap.matchCard.line='Won as agreed · Crimson Star raises your hand';
+      return [recap,L('tnt','You listened when the room got loud. You knew when it was time. The next one’s yours to call.','n',{ctx:{...ctx,place:'At the ropes · After the bell'}})];
+    }
+    recap.txt='Crimson stays in the ring after the bell. He waits for you at the ropes, but he doesn’t make a show of raising your hand.';
+    return [recap,L('tnt','We didn’t get the ending we planned. You’ll remember this one. That’s as useful as getting it right sometimes.','s',{ctx:{...ctx,place:'At the ropes · After the bell'}})];
+  }
   if (b.awardCard==='international') return [recap];
   const backstage = expo ? {...ctx,place:'Larkhaven · Crew table after the match',bg:'expoCrew'} : afterMatchContext(ctx,false);
   const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, ending, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, reply:it.reply, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny, partyId:b.partyId }, it.vague, backstage);
@@ -16172,6 +16272,7 @@ function validState(x){
     const run = x.circuit;
     if (!run || !Number.isInteger(x.monthN) || x.monthN < 1 || x.monthN > CIRCUIT_MONTHS || (!x.mode && !x.completed)
       || !Number.isInteger(run.shows) || run.shows < 0 || run.shows > CIRCUIT_MONTHS * SLOTS
+      || run.wrestler != null && (typeof run.wrestler!=='string' || !Object.hasOwn(CIRCUIT_ROSTER,run.wrestler))
       || run.standbyOffered != null && typeof run.standbyOffered !== 'boolean'
       || run.traineeHelped != null && !Object.hasOwn(CIRCUIT_TRAINEES, run.traineeHelped)
       || !Array.isArray(run.venues) || run.venues.length > run.shows || new Set(run.venues).size !== run.venues.length

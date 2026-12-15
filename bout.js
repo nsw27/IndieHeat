@@ -32,6 +32,13 @@ const INTERRUPTION_CALLS = {
   'play-intrusion': { heat:1, trust:-1, wind:-1, text:'You play to the row that’s laughing. The steward gets the bloke down, but your opponent asks why you gave him a bigger audience. It takes a beat to get your match back.' }
 };
 const STORY_EXCHANGES = {
+  torch:{phase:2,cue:'Crimson gives you the same wrist he used at the first lesson. This time he doesn’t tell you what comes next.',
+    moves:{
+      'torch-reversal':{label:'Turn the wrist and use the reversal he taught you',heat:2,wind:1,trust:1,
+        text:'He doesn’t have to tell you to look up. You show the hold to the whole room, turn it back on him, and wait until they see what you’ve done. He has to grin before he reaches for the rope.'},
+      'torch-let-it-breathe':{label:'Give the room one beat to come to you',heat:1,wind:2,
+        text:'You don’t rush to fill the silence. A trainee at the rail starts clapping. Crimson gives you the wrist again when the rest of the room joins in.'}
+    }},
   recoveryHeel: {
     0:{cue:'You agreed to keep it on the mat and on your feet. Let the babyface win the first exchange without asking them to throw you.',
       moves:{

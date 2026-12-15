@@ -1,0 +1,68 @@
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const {resolve}=require('node:path');
+
+(async()=>{
+ const c=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
+ try{
+ const p=await c.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
+ let errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.goto(pathToFileURL(resolve(__dirname,'../index.html')).href+'?fast');
+ await p.locator('#circuitBtn').click();
+ assert.equal(await p.locator('#circuitRoster button').count(),7);
+ await p.locator('#circuitRoster [data-circuit-wrestler=rocco]').click();
+ assert.equal(await p.locator('#circuitRoster [data-circuit-wrestler=rocco]').getAttribute('aria-pressed'),'true');
+ if(process.env.CIRCUIT_SHOT)await p.screenshot({path:resolve(process.env.CIRCUIT_SHOT,'Indie-Heat-Circuit-roster.png')});
+ await p.getByRole('button',{name:'Play as Rocco Steel'}).click();
+ assert.equal(await p.evaluate(()=>s.circuit.wrestler),'rocco');
+ const slot=await p.evaluate(()=>{
+   const saved=JSON.stringify({v:SAVE_V,s});const state=parseSave(saved).s;
+   const legacy=JSON.parse(saved);delete legacy.s.circuit.wrestler;
+   const malicious=JSON.parse(saved);malicious.s.circuit.wrestler='not-in-roster';
+   let rejected=false;try{parseSave(JSON.stringify(malicious))}catch{rejected=true}
+   return [state.circuit.wrestler,saveKey(state)===CIRCUIT_SAVE_KEY,bookingOpponentPool(s,'bcw').includes('Rocco Steel'),
+     circuitWrestler(parseSave(JSON.stringify(legacy)).s),rejected];
+ });
+ assert.deepEqual(slot,['rocco',true,false,null,true]);
+ await p.reload();
+ await p.locator('#circuitBtn').click();
+ await p.locator('#resumeCircuit').click();
+ assert.equal(await p.evaluate(()=>s.circuit.wrestler),'rocco');
+ assert.match(await p.locator('#portSvg img').getAttribute('src'),/bcw-brace\.png/);
+ await p.evaluate(()=>{
+   const it=makeBout({opp:'Tex Wilde',caller:'veteran',finish:'win',venue:'bcw',w:0,ctx:{loc:'Redgum',place:'In the ring',bg:'show'}});
+   s.mode='month';s.q=[it];s.qi=0;showScreen('play');show();finishTyping();
+ });
+ await p.waitForFunction(()=>document.querySelector('#boutArt').dataset.bushidoPose==='stance');
+ assert.match(await p.locator('#bushidoStance').getAttribute('href'),/bcw-brace\.png/);
+ assert.match(await p.locator('#portSvg img').getAttribute('src'),/bcw-brace\.png/);
+ await p.evaluate(()=>renderResultPose('result-loss'));
+ assert.match(await p.locator('#boutResultArt').getAttribute('href'),/downed\/bcw-brace\.webp/);
+ const torch=await p.evaluate(()=>{
+   s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,stageSeen:5,bod:80});
+   const sc=story.findIndex(row=>row.loc==='Crimson Star’s Big Swing');
+   const step=story[sc].steps.findIndex(row=>row.bout==='torch');
+   s.scene=sc;s.step=step;s.f={...s.f,tnt:true,publicMatchWorked:true,torchBooked:true};s.q=null;s.qi=0;
+   showScreen('play');show();finishTyping();
+   const it=s.q[s.qi];return [it.opp,it.b.storySpot,it.b.finish,validBout(it),s.circuit??null,story[sc].steps.some(row=>row.bout==='internationalTitle')];
+ });
+ assert.deepEqual(torch,['Crimson Star','torch','win',true,null,true]);
+ await p.waitForFunction(()=>document.querySelector('#oppGlow').dataset.ready==='true');
+ assert.match(await p.locator('#oppGlow').getAttribute('href'),/crimson-star-ring\.webp/);
+ if(process.env.CIRCUIT_SHOT){await p.waitForTimeout(250);await p.screenshot({path:resolve(process.env.CIRCUIT_SHOT,'Indie-Heat-Crimson-torch.png')});}
+ const outcomes=await p.evaluate(()=>{
+   const it=s.q[s.qi];Object.assign(it.b,{phase:2,wind:3,trust:4,heat:2});
+   if(!wrestleBeat(it.b,'torch-reversal') || it.b.wind!==4 || it.b.heat!==4) throw Error('Reversal cue is missing or did not land');
+   Object.assign(it.b,{phase:3,last:null});
+   if(!wrestleBeat(it.b,'booked'))throw Error('Booked pin unavailable');
+   const clean=finishBout(it,it.b.last.result);
+   delete s.f.torchPassed;const fallen=finishBout(it,{won:false,rep:-1,fumbled:true});
+   return [clean[0].txt,clean[1].txt,fallen[0].txt,!!s.f.torchPassed,s.f.internationalChampion??false,preloadOpponentDown('assets/wrestlers/crimson-star-ring.webp')?.key];
+ });
+ assert.match(outcomes[0],/holds it up himself/);assert.match(outcomes[1],/next one’s yours to call/);
+ assert.match(outcomes[2],/doesn’t make a show/);assert.deepEqual(outcomes.slice(3),[false,false,'crimson-star']);
+ assert.deepEqual(errs,[]);
+ console.log('Circuit chooser, separate save/migration, selected art and no mirror match passed. Torch exhibition loads Crimson’s art, preserves the title route, and pays off only on a clean booked finish.');
+ }finally{await c.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});
