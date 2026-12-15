@@ -4,7 +4,7 @@ const {pathToFileURL}=require('node:url');
 const {resolve}=require('node:path');
 
 (async()=>{
- const c=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
+ const c=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
  try{
  const p=await c.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
  let errs=[];p.on('pageerror',e=>errs.push(e.message));
@@ -71,9 +71,26 @@ const {resolve}=require('node:path');
    const step=story[sc].steps.findIndex(row=>row.bout==='torch');
    s.scene=sc;s.step=step;s.f={...s.f,tnt:true,publicMatchWorked:true,torchBooked:true};s.q=null;s.qi=0;
    showScreen('play');show();finishTyping();
-   const it=s.q[s.qi];return [it.opp,it.b.storySpot,it.b.finish,validBout(it),s.circuit??null,story[sc].steps.some(row=>row.bout==='internationalTitle')];
+   const it=s.q[s.qi+1];return [it.opp,it.b.storySpot,it.b.finish,validBout(it),s.circuit??null,story[sc].steps.some(row=>row.bout==='internationalTitle')];
  });
  assert.deepEqual(torch,['Crimson Star','torch','win',true,null,true]);
+ const panel=p.locator('.entrance-mic-card');
+ await panel.getByRole('button',{name:'Step through the ropes'}).click();
+ assert.match(await panel.locator('blockquote').textContent(),/first day/);
+ assert.equal(await panel.locator('.mic-portrait[data-side=rival] figcaption').textContent(),'Crimson Star');
+ if(process.env.CIRCUIT_SHOT){
+   await panel.locator('.mic-portrait img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+   await p.screenshot({path:resolve(process.env.CIRCUIT_SHOT,'Indie-Heat-Crimson-Promo.png')});
+ }
+ for(const key of ['snap','fans','work']){
+   const c=panel.locator('[data-entrance-answer="'+key+'"]');
+   const line=await c.locator('small').textContent();
+   await c.click();
+   assert.equal(await panel.locator('blockquote').textContent(),line);
+   assert.equal(await p.evaluate(()=>validState(parseSave(localStorage.getItem(SAVE_KEY)).s)),true);
+   await panel.locator('[data-primary=cont]').click();
+ }
+ assert.deepEqual(await p.evaluate(()=>[s.q[s.qi].b.finish,s.q[s.qi].b.storySpot,s.f.liveMic_crimson,entranceMicKey(s.q[s.qi])]),['win','torch',true,'']);
  await p.waitForFunction(()=>document.querySelector('#oppGlow').dataset.ready==='true');
  assert.match(await p.locator('#oppGlow').getAttribute('href'),/crimson-star-ring\.webp/);
  if(process.env.CIRCUIT_SHOT){await p.waitForTimeout(250);await p.screenshot({path:resolve(process.env.CIRCUIT_SHOT,'Indie-Heat-Crimson-torch.png')});}

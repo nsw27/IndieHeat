@@ -5796,8 +5796,8 @@ function show(){
       s.step++;
       const ctx={loc:'One More With Crimson',place:'WAL · In the ring',bg:'walHall'};
       const match=makeBout({opp:'Crimson Star',caller:'veteran',finish:'win',venue:'awf',ctx});
-      Object.assign(match.b,{storySpot:'torch',format:'feature',trust:4,bushidoGear:true,ring:'standard'});
-      s.q=[match];s.qi=0;
+      Object.assign(match.b,{storySpot:'torch',format:'feature',trust:3,bushidoGear:true,ring:'standard'});
+      s.q=[...entranceMicQueue(match),match];s.qi=0;
       return renderQ();
     }
     if (st.bout === 'internationalTitle') {
@@ -12593,7 +12593,110 @@ function takeShowCall(it, approach){
 }
 
 // Live mic battles are separate from the recorded promo takes.
+const CRIMSON_MIC={name:'Crimson Star',art:'assets/crimson_star/Crimson Star Veteran Portrait.png',
+  react:'assets/crimson_star/TNT regains composure.png', rounds:[
+    ['The first day, you wouldn’t look me in the eye. Now you’re at the top of my card. Tell them why you belong there.',
+      'You charged me fifty bucks to find out. Tonight they get to see what I bought.',
+      'Don’t tell him. Show him who you stuck around to see.',
+      'You gave me a start. I earned the walk through that curtain.'],
+    [['That fifty got you through the gate. Doesn’t mean I owe you the building.',
+      'They’re loud for you now. Will they stay with you once I stop helping?',
+      'You did earn the walk. I’m asking about the part where I stop showing you the way.'],
+      'I’m not asking for the building. Just the bit of canvas you’re standing on.',
+      'You taught me to listen to them. If they go quiet, I’ll give them a reason not to.',
+      'You don’t have to give me the next step. You already taught me how to find it.'],
+    [['I can still make you take a step back. Look at your feet.','Good. The first day you were too busy listening to me to hear them.','All right. Where do we start, then?'],
+      'I’m not stepping back. I’m giving you room to come and find out.',
+      'You heard him, WAL. Make sure we can hear you when it gets hard.',
+      'Same way we started the first day. Open hand. Look me in the eye.']
+  ]};
+// Separate material for Merc: he works the room against its local favourite,
+// not for its approval. No references to the man or career under his hood.
+const MERC_MIC={
+  shane:[
+    ['I hope you can see the camera through that hood. It’s the only reason they’ll remember you.',
+      'Your own camera bloke asked where the exit was. I told him to wait for the count.',
+      'Get your phones out. He’s going to want proof it wasn’t as bad as he remembers.',
+      'Tell your camera bloke to stay on that side. Nowhere for you to hide.'],
+    [['He knows where the exit is. It’s where you’ll be when we’re done.','They came to film me, not the bloke in a hood.','He stays where I tell him. So do you.'],
+      'You keep pointing at that camera because you can’t look me in the eye.',
+      'Of course you came to film him. You lot always point your phones at a wreck.',
+      'Good. Plant your feet and say it without looking for your mark.'],
+    [['You won’t be talking when I’m standing over you.','Laugh now. You’ll be begging for the right angle soon.','You want me close? Quit stalling.'],
+      'I don’t need to talk from up there. I can see the finish from here.',
+      'When he looks for you, keep filming. I want him to see nobody got up.',
+      'Ref, ring it. Let’s see how he looks without a second take.']
+  ],
+  damian:[
+    ['That hood makes a nice target. I’m going to knock the stitching loose.',
+      'Aim all you like. You couldn’t find your name on a poster without making the print twice as big.',
+      'You lot already bought the poster? They don’t give refunds for disappointment.',
+      'Get close enough to read the stitching. I dare you.'],
+    [['You’ve been looking at my posters, then.','These people didn’t pay to hear you talk.','Stay right there and I will.'],
+      'Hard to miss. You put your name where the date’s supposed to go.',
+      'No, they paid to see you win. That’s what makes this funny.',
+      'Big words from a bloke still standing next to the ropes.'],
+    [['Keep my name in your mouth. It’s the only part of tonight you’ll get right.','You’ll hear them when I put you down.','Meet me in the middle and find out.'],
+      'I’ll spell it right on the apology you can post tomorrow.',
+      'Listen to them now. That’s the sound of people realising what they paid for.',
+      'Middle. No ropes to grab there. Ring it.']
+  ],
+  rocco:[
+    ['I’m not moving for somebody in a hood. You want my spot, you come and take it.',
+      'Your spot? I thought that was the chair you sit in while the rest of us unload.',
+      'Stand up for your hero, Redgum. That way he can see exactly who’s watching.',
+      'Stay right where you are. Makes it easier for me.'],
+    [['You haven’t been here long enough to talk about who does the work.','They know what happens to people who talk like you here.','You’ve got the whole ring. Walk over.'],
+      'Long enough to count the number of times you pulled your weight. I didn’t need both hands.',
+      'They know what happens? Great. They can explain it to you afterwards.',
+      'Quit telling me where to walk. You’re not calling this from the corner.'],
+    [['I’m going to enjoy shutting you up.','These people won’t let you forget this.','You want the middle? Take it.'],
+      'You’ve practised that line. Shame you never practise the part after it.',
+      'I’m counting on it. I want him to hear these boos every time he drives past.',
+      'Ref, ring it before he starts making another speech.']
+  ],
+  tex:[
+    ['I’ve seen plenty of tough blokes hide behind a mask. You’ll come out of yours the same way they did.',
+      'I hide behind a mask. You hide behind being here first.',
+      'Go on, clap for him. A museum gets quiet when everybody goes home.',
+      'If you’re after the mask, the knot’s near the back. Come round and get it.'],
+    [['Being here first is why I know what comes next.','These people have watched me send better home.','You keep talking like you want me to reach for it.'],
+      'You know what used to come next. That’s not the same thing.',
+      'Then they know the way out. I won’t have to show them.',
+      'Reach if you like. I know what a bloke does when he’s got both hands busy.'],
+    [['You’d better be as good as you think you are.','They’ll still be here after you’re gone.','You want to do this? Put the mic down.'],
+      'You’d better be as good as they remember.',
+      'Good. I want witnesses when they run out of excuses for you.',
+      'Ref, ring it before he asks for another minute.']
+  ]
+};
+function micOpening(it,original) {
+  // Snapshot this at walkout. Do not move a personal jab onto a different
+  // injury if the player saves or returns to the scene.
+  if(it.opening==='reel')return [
+    'Last time I gave you an inch, you went straight for my camera. Not making that mistake twice.',
+    'You promised me a comeback. I took it when you stopped looking for me.',
+    'Don’t ask the camera how it went. Ask the people who were there.',
+    'There’s a room full of people out here, Shane. Work for them tonight.'
+  ];
+  if(it.opening==='worn'){
+    const worn={
+      crimson:'There was a time I had to tell you to stop training. Now I hear you still won’t. What are you trying to prove?',
+      shane:'You want me to put you in my reel? I’d have to cut the bit where you brace yourself to get through the ropes.',
+      rocco:'You’re holding yourself up on the ropes before we’ve even started. And they reckon I’m the one who’s past it.'
+    };
+    const counters={
+      crimson:'That I know when to stop now. I also know when it’s worth showing up.',
+      shane:'Funny how you noticed. Thought you never watched anyone else’s footage.',
+      rocco:'I am using the ropes. You’ve been leaning on the same booking for years.'
+    };
+    return worn[it.key]?[worn[it.key],counters[it.key],...original.slice(2)]:original;
+  }
+  return original;
+}
+
 const LIVE_MICS=Object.freeze({
+  crimson:CRIMSON_MIC,
   shane:{name:'Shane Danger',art:'assets/wrestlers/shane-ring-taunt-close.webp',react:'assets/wrestlers/shane-shrug.png',stung:'assets/wrestlers/shane-mic-stung.webp',press:'assets/wrestlers/shane-camera-pose.webp',
     rounds:[
       ['Go on, give him a hand. It’s not easy being the least interesting bloke in somebody else’s highlight reel.',
@@ -12613,7 +12716,7 @@ const LIVE_MICS=Object.freeze({
     rounds:[
       ['He wants more ring time. Ref, keep the count slow. Lying down’s still ring time.', 'Ten minutes for your entrance and now you’re worried about the clock?', 'What do you reckon? Can he count to three without the ref?', 'We’ll both get our time when it starts.'],
       [['You timed my entrance? Next you’ll be asking for a photo.','Whole room full of comedians tonight.','That’s the first sensible thing you’ve said.'], 'Sure. Can you fit in the shot without the smoke machine?', 'You lot came for a show, not his stopwatch.', 'Good. Let’s give them something to watch.'],
-      [['Cute. Don’t expect me to be this patient once the bell goes.','Keep yelling. I like it when they remember who shut them up.','Take the middle when you hear the bell. I’ll meet you there.'], 'Patient? I’ve seen your knee warm up faster than you.', 'You heard him. Don’t let him shut you up.', 'Middle it is. Ring it.']
+      [['Cute. Don’t expect me to be this patient once the bell goes.','Keep yelling. I like it when they remember who shut them up.','Take the middle when you hear the bell. I’ll meet you there.'], 'Patient? You dragged that entrance out like they’re paying by the minute.', 'You heard him. Don’t let him shut you up.', 'Middle it is. Ring it.']
     ]},
   tex:{name:'Tex Wilde',art:'assets/wrestlers/tex-exchange-close.webp',react:'assets/wrestlers/tex-pressure-pose.webp',
     rounds:[
@@ -12623,25 +12726,22 @@ const LIVE_MICS=Object.freeze({
     ]}
 });
 const MIC_REPLIES=['snap','fans','work'];
-const MERC_MIC=[
-  ['Someone’s dressed up for his big night. Can you even see the crowd through that hood?',
-    'Can see you fine. It’s the empty chairs behind you I’m struggling with.', 'Boo louder. He thinks you’re here for him.', 'The hood’s not taking your spot. I’m here to work.'],
-  [['Funny. Those people still showed up hoping to see you get pinned.','Hear them boo? That’s what they think of you.','Then quit talking like you’re doing us a favour.'],
-    'They paid to see somebody get pinned. Keep waving; it might be you.', 'Listen to that. I haven’t even touched him and you’re all on your feet.', 'No favour. Just meet me in the middle.'],
-  [['You’d last five seconds here without the costume.','Looks like they made their minds up about you.','See you in the middle, then.'],
-    'Five seconds? Longer than your last chant.', 'Keep those boos warm. You’ve got a whole match to get through.', 'Keep your crowd. Ref, ring it.']
-];
 function micFlag(key,masked) {return 'liveMic_'+(masked?'heel_':'')+key;}
 function entranceMicKey(bout,state=s) {
   const b=bout.b;
+  if(!state.circuit && b.storySpot==='torch' && bout.opp===CRIMSON_MIC.name && !b.mask
+    && !state.f[micFlag('crimson',false)])return 'crimson';
   if(state.circuit || (story[state.scene]?.stage ?? 0)<4 || !b.sixBeat || b.drill ||
     (b.mask && (!b.heelCharacter || !state.f.heelRegular)) || b.tag || b.rookie || b.carny || b.liberty ||
     b.politics || b.storySpot || b.awardCard || b.interruptions || bout.vague || (b.format!=null && b.format!=='feature'))return '';
-  return Object.keys(LIVE_MICS).find(key=>LIVE_MICS[key].name===bout.opp && !state.f[micFlag(key,b.mask)])||'';
+  return Object.keys(LIVE_MICS).find(key=>key!=='crimson' && (!b.mask || Object.hasOwn(MERC_MIC,key)) && LIVE_MICS[key].name===bout.opp && !state.f[micFlag(key,b.mask)])||'';
 }
 function entranceMicQueue(bout) {
   const key=entranceMicKey(bout);
-  return !key?[]:[{t:'entrance-mic',key,step:0,replies:[],maskBilling:!!bout.b.mask,ringBilling:true,w:bout.w,
+  const worn=!bout.b.mask && ['crimson','shane','rocco'].includes(key) &&
+    (s.bod<45 || Math.max(0,...Object.values(bout.b.regional||{}))>=4);
+  const opening=worn?'worn':key==='shane' && !bout.b.mask && bout.b.reelRecall==='threat'?'reel':undefined;
+  return !key?[]:[{t:'entrance-mic',key,step:0,replies:[],opening,maskBilling:!!bout.b.mask,ringBilling:true,w:bout.w,
     ctx:{...bout.ctx,place:'At the curtain · Before the bell'}}];
 }
 function entranceMicDeltas(b,key,round) {
@@ -12650,14 +12750,18 @@ function entranceMicDeltas(b,key,round) {
   const [h,t]={snap:[round===0?2:1,-1],fans:[1,0],work:[0,1]}[key];
   return {heat:boutLimit(b.heat+h,6)-b.heat,trust:boutLimit(b.trust+t,4)-b.trust};
 }
-function entranceMicChips({heat,trust}) {
-  return [heat?'+'+heat+' Opening Crowd':'Crowd unchanged',
+function entranceMicChips({heat,trust},masked) {
+  return [heat?'+'+heat+(masked?' Opening Heat':' Opening Crowd'):(masked?'Heat unchanged':'Crowd unchanged'),
     trust?(trust>0?'+':'−')+Math.abs(trust)+' Starting Trust':'Trust unchanged'];
 }
 function validMicQueueItem(i,state) {
   const bout=state.q[state.q.indexOf(i)+1], b=bout?.b, mic=LIVE_MICS[i.key];
   if (state.circuit || !i.ctx || !Object.hasOwn(LIVE_MICS,i.key) || bout?.t!=='bout' || bout.opp!==mic.name ||
       !!i.maskBilling!==!!b?.mask || state.f[micFlag(i.key,i.maskBilling)] || ![0,1,2].includes(i.step)) return false;
+  if ((i.key==='crimson')!==(b.storySpot==='torch') ||
+      (b.mask && !Object.hasOwn(MERC_MIC,i.key)) ||
+      (i.opening!=null && (b.mask || !(i.opening==='worn' && ['crimson','shane','rocco'].includes(i.key) ||
+        i.opening==='reel' && i.key==='shane' && b.reelRecall==='threat')))) return false;
   if (i.replies==null) return i.step<2 && !i.last && !b.mask; // The original one-taunt saves start at turn one.
   return Array.isArray(i.replies) && i.replies.length<=(i.step===2?3:2)
     && (i.step!==0 || i.replies.length===0) && i.replies.every(key=>MIC_REPLIES.includes(key))
@@ -12669,17 +12773,21 @@ function renderEntranceMic(it) {
     $('choices').replaceChildren(contButton('Continue to the ring',nextQ));
     return;
   }
-  const b=match.b, masked=!!b.mask, lines=masked?MERC_MIC:mic.rounds;
+  const b=match.b, masked=!!b.mask, lines=masked?MERC_MIC[it.key]:mic.rounds;
   const replies=it.replies||[], answering=it.step===2, walkout=it.step===0;
   const round=Math.max(0,replies.length-(answering?1:0));
-  const [bait,...answers]=lines[round];
+  const [bait,...answers]=round===0?micOpening(it,lines[round]):lines[round];
   const reply=answering?replies[round]:'';
   const rivalLine=Array.isArray(bait)?bait[MIC_REPLIES.indexOf(replies[round-1])]:bait;
   const name=masked?maskLabel():billedName();
   const mood=reply==='snap'?'stung':reply==='fans'?'crowd':'ready';
-  const response=reply==='snap' ? (it.key==='shane'?'Shane’s grin drops.':mic.name+' takes a step towards you.')
-    : reply==='fans' ? (masked?'Your opponent waits for the boos to die down.':mic.name+' looks out at the front row, waiting for them to stop.')
-    : mic.name+' lowers the mic and gives you a nod.';
+  const response=masked
+    ? ({snap:'He steps in. The ref puts a hand between you.',fans:'The boos drown him out. You let them.',work:'He stops smiling. Neither of you steps back.'}[reply])
+    : it.key==='crimson'
+      ? ({snap:'Crimson almost smiles. He catches himself.',fans:'Crimson turns his ear towards the room.',work:'Crimson gives you the little nod you know from training.'}[reply])
+      : ({snap:it.key==='shane'?'Shane’s grin drops.':mic.name+' takes a step towards you.',
+          fans:mic.name+' looks out at the front row, waiting for them to stop.',
+          work:mic.name+' lowers the mic and gives you a nod.'}[reply]);
   const crowd=reply==='work'?'':masked?'BOOO!':reply==='snap'?'OHHH!':'YEAH!';
   stopTyping();hideRight();setAccent('#fbd02c');
   const box=$('choices');
@@ -12695,11 +12803,11 @@ function renderEntranceMic(it) {
   const reacts=answering && reply!=='work';
   const hero=masked
     ? (reply==='work'||!answering?'assets/merc/heel-handshake-close.webp':'assets/merc/heel-heat-close.webp')
-    : (reply==='snap'?BUSHIDO_RING_PORTRAIT.laugh:reply==='fans'?BUSHIDO_RING_PORTRAIT.rally:BUSHIDO_RING_PORTRAIT.ready);
+    : (reply==='snap' && it.key!=='crimson' && it.opening!=='worn'?BUSHIDO_RING_PORTRAIT.laugh:reply==='fans'?BUSHIDO_RING_PORTRAIT.rally:BUSHIDO_RING_PORTRAIT.ready);
   const rival=mic.stung && (reply==='snap' || !answering && replies.at(-1)==='snap') ? mic.stung
     : reacts?(mic.react||mic.art):round===2 && !answering?(mic.press||mic.art):mic.art;
   const portrait=(side,art,who,isSpeaking,style='')=>{
-    const fig=node('figure','mic-portrait');fig.dataset.side=side;if(side==='rival'){fig.dataset.character=it.key;fig.dataset.mirror=String(it.key==='shane' && art!==mic.stung);}fig.dataset.speaking=String(isSpeaking);fig.dataset.pose=style;
+    const fig=node('figure','mic-portrait');fig.dataset.side=side;if(side==='rival'){fig.dataset.character=it.key;fig.dataset.mirror=String(it.key==='crimson' || it.key==='shane' && art!==mic.stung);}fig.dataset.speaking=String(isSpeaking);fig.dataset.pose=style;
     const pic=node('img');pic.src=artworkURL(art);pic.alt='';
     fig.append(pic,node('figcaption','',who));return fig;
   };
@@ -12729,20 +12837,20 @@ function renderEntranceMic(it) {
     control.append(contButton('Step through the ropes',()=>move(()=>{it.step=1;it.replies=[];},'slam')));
   }else if(answering){
     const after=node('div','mic-after');after.dataset.mood=mood;after.setAttribute('role','status');
-    after.append(node('strong','',response));appendChoiceImpacts(after,entranceMicChips(it.last));
+    after.append(node('strong','',response));appendChoiceImpacts(after,entranceMicChips(it.last,masked));
     control.append(after,contButton(round===2?'Ring the bell':'Hear his reply',()=>move(()=>{
       if(round<2){it.step=1;delete it.last;return;}
       s.f[micFlag(it.key,masked)]=true;
       b.liveMicAnswer=replies.at(-1);
       s.q.splice(s.qi,1);renderQ();
-    },'bell')));
+    },round===2?'bell':null)));
   }else{
-    const actions=['Fire back',masked?'Draw the boos':'Work the crowd','Keep it about the match'];
+    const actions=masked?['Cut him down','Turn the room against you','Get in his face']:['Fire back','Work the crowd','Keep it about the match'];
     for(const [index,key] of MIC_REPLIES.entries()){
       const button=node('button','choice-btn');button.type='button';button.dataset.entranceAnswer=key;button.setAttribute('aria-keyshortcuts',String(index+1));
       const deltas=entranceMicDeltas(b,key,round);
       button.append(node('strong','',(index+1)+'  '+actions[index]),node('small','','“'+answers[index]+'”'));
-      appendChoiceImpacts(button,entranceMicChips(deltas));
+      appendChoiceImpacts(button,entranceMicChips(deltas,masked));
       button.onclick=()=>move(()=>{
         b.heat+=deltas.heat;b.trust+=deltas.trust;
         (it.replies ||= []).push(key);it.last=deltas;it.step=2;
@@ -12752,7 +12860,7 @@ function renderEntranceMic(it) {
   }
   const readout=node('div','mic-readout');
   readout.append(node('b','',answering?'The reaction':walkout?'Live at ringside':'Your call'),
-    node('span','','Opening Crowd '+b.heat+'/6  ·  Starting Trust '+b.trust+'/4'));
+    node('span','',(masked?'Opening Heat ':'Opening Crowd ')+b.heat+'/6  ·  Starting Trust '+b.trust+'/4'));
   panel.append(head,stage,readout,control);box.replaceChildren(panel);
 }
 

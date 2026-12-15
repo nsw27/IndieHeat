@@ -49,6 +49,7 @@ const {pathToFileURL}=require('node:url');
    const panel=p.locator('.entrance-mic-card');
    assert.equal(await panel.getAttribute('data-live-mic'),'walkout');
    assert.equal(await panel.getAttribute('data-heel'),String(masked));
+   if(masked) assert.match(await panel.locator('.mic-readout').textContent(),/Opening Heat/);
    await panel.getByRole('button',{name:'Step through the ropes'}).click();
    const faceSafe=async()=>assert.equal(await panel.evaluate(el=>{
      const stage=el.querySelector('.mic-stage').getBoundingClientRect(), bubble=el.querySelector('blockquote');
@@ -68,6 +69,10 @@ const {pathToFileURL}=require('node:url');
     assert.equal(await panel.locator('[data-entrance-answer]').count(),3);
     assert.equal(await panel.locator('.mic-round').textContent(),'Exchange '+(round+1)+' / 3');
     await faceSafe();
+    if(masked && round===0) {
+      assert.match(await panel.locator('blockquote').textContent(),/my spot/);
+      assert.match(await panel.locator('[data-entrance-answer=work]').textContent(),/Get in his face/i);
+    }
     if(round===1 && width===1366)assert.match(await panel.locator('blockquote').textContent(),/camera guy/);
     if(round===1 && width===1024)assert.match(await panel.locator('blockquote').textContent(),/negotiating/);
     const allButtons=await panel.locator('[data-entrance-answer]').evaluateAll(bs=>bs.every(b=>b.getBoundingClientRect().right<=innerWidth+1 && b.getBoundingClientRect().bottom<=innerHeight+1));
@@ -113,6 +118,24 @@ const {pathToFileURL}=require('node:url');
   }
   const check=await browser.newPage();
   await check.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
+  const personal=await check.evaluate(()=>{
+   const init=(bod,injuries)=>{
+     s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,
+       scene:story.findIndex(row=>row.stage===5),bod,injuries});
+     const match=makeBout({opp:'Shane Danger',caller:'showboat',finish:'win',venue:'av',ctx:{loc:'Framehouse',bg:'show'}});
+     match.b.format='feature';
+     return [entranceMicQueue(match)[0],match];
+   };
+   const [healthy,normal]=init(80,{});
+   const [hurt,injured]=init(70,{shoulder:4});
+   const text=micOpening(hurt,LIVE_MICS.shane.rounds[0])[0];
+   const [plain,feud]=init(80,{});
+   Object.assign(feud.b,{reelAgenda:true,reelRecall:'threat'});
+   const [callback]=entranceMicQueue(feud);
+
+   return [healthy.opening??null,hurt.opening,text,normal.b.finish,injured.b.finish,callback.opening,micOpening(callback,LIVE_MICS.shane.rounds[0])[0]];
+  });
+  assert.deepEqual(personal,[null,'worn','You want me to put you in my reel? I’d have to cut the bit where you brace yourself to get through the ropes.','win','win','reel','Last time I gave you an inch, you went straight for my camera. Not making that mistake twice.']);
   const portraits=await check.evaluate(()=>{
    return ['n','a','h','tired','win','lost'].map(m=>portraitPath('you',m,'wrestler'))
      .concat(recapPlayerArt(false,{win:true}),recapPlayerArt(false,{win:false,stars:1}));
