@@ -87,9 +87,9 @@ const STORY_EXCHANGES = {
       'copy-johnny':{ label:'Give him a taste of his own shortcut', heat:2, trust:-1, wind:-1, motion:'strike', text:'Robby catches what you’re trying and grins. The crowd sees both of you pull at the ropes. It gets loud, but they don’t know who to get behind.' },
       'clean-johnny':{ label:'Get clear and work the comeback clean', heat:1, trust:1, motion:'strike', text:'You get a shoulder up and pull the comeback into the middle. Robby gives you the exchange. The kids in the row he used to play to are chanting for you.' }
     }},
-  ash: { phase:1, cue:'Cleric Declan calls another finisher before anybody has taken a hold. People are still settling after the entrance. He’s looking around to see who’s booing him.',
+  ash: { phase:1, cue:'Declan calls a second finisher. He knows how to slow down and make the first one matter. Instead, he’s watching the front row for anyone who boos.',
     moves:{
-      'slow-ash':{ label:'Go back to a hold and let the crowd catch up', heat:2, trust:1, text:'You sit in the hold long enough for everyone to see who’s trying to get out. The first real boo of the match comes when Declan grabs the rope.' },
+      'slow-ash':{ label:'Go back to a hold and let the crowd catch up', heat:2, trust:1, text:'Declan gives you a real struggle in the hold. You give the room time to see it. When he takes the rope to escape, the front row finally boos.' },
       'give-ash-finisher':{ label:'Give him another big move', heat:-1, trust:1, wind:-2, wear:2, text:'The move lands. Somebody claps once. You’re still getting your breath when Declan asks which finisher is next.' },
       'show-ash-boos':{ label:'Give the front row time to boo him', heat:2, trust:-1, text:'You leave space for the boos. He asks them what their problem is. For a moment you’ve actually got a heel.' }
     }},
@@ -779,7 +779,8 @@ const NPC_RING_STYLES = Object.freeze({
   bull:{file:'arrogant-red-white.png',strike:'short kick',word:'THWACK!',slam:'snap slam',contactY:78,cover:'quick'},
   duke:{file:'bcw-scarred.png',strike:'heavy forearm',word:'THUD!',slam:'heavy body slam',contactY:49,cover:'heavy'},
   accountant:{file:'royal-purple.png',strike:'palm strike',word:'SMACK!',slam:'turning hip throw',contactY:62},
-  clean:{file:'k-crouch.png',strike:'low chop',word:'CHOP!',slam:'scoop slam',contactY:93}
+  clean:{file:'k-crouch.png',strike:'low chop',word:'CHOP!',slam:'scoop slam',contactY:93},
+  declan:{file:'declan-ready.webp',strike:'open-hand chop',word:'CHOP!',slam:'big slam',contactY:73}
 });
 function npcStyleForStance(path) {
   return Object.keys(NPC_RING_STYLES).find(k=>'assets/wrestlers/'+NPC_RING_STYLES[k].file===path) || '';
@@ -1565,6 +1566,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     if (b.heelLed) b.heelSupport += exchange.support ??
       (['hope-feed','cut-visible'].includes(move) || move === 'hope-tease' && trustBefore >= 2 ? 1 : 0);
     motion = exchange.motion || (exchange.wear ? 'bump' : 'lock');
+    if (move==='give-ash-finisher' && b.opponentStyle==='declan') npcAction='slam';
   } else if (move === 'trained') {
     b.prep.drilled = false;
     if (b.tag) {

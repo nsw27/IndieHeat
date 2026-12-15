@@ -1,0 +1,55 @@
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {resolve}=require('node:path');
+const {pathToFileURL}=require('node:url');
+
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
+ try {
+  for(const [width,height] of [[1366,768],[1024,576]]){
+   const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+   page.setDefaultTimeout(8000);
+   const errs=[];page.on('pageerror',e=>errs.push(e.message));
+   await page.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href));
+   const status=await page.evaluate(async()=>{
+    s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,bod:87,sk:15,mon:300});
+    s.scene=story.findIndex(sc=>sc.loc==='Robby');s.stageSeen=story[s.scene].stage;
+    s.step=story[s.scene].steps.findIndex(st=>st.label==='Twelve minutes');showScreen('play');updateBars();show();finishTyping();
+    const paths=[
+      ...Object.values(INTERSTATE_PLATES).map(c=>MOMENTS[c.bg].src),MOMENTS.declanEntrance.src,
+      opponentArtwork('Cleric Declan'),opponentArtwork('Mick “The Rig” Doyle'),
+      'assets/wrestlers/downed/declan.webp','assets/wrestlers/declan-boos-close.webp',
+      ...['cover','slam','strike'].map(x=>'assets/wrestlers/action/declan-'+x+'.webp')
+    ];
+    await Promise.all(paths.map(path=>{const i=new Image();i.src=artworkURL(path);return i.decode();}));
+    return {style:npcStyleForStance(paths[3]),down:opponentDownKey(paths[3]),mick:paths[4]};
+   });
+   assert.deepEqual(status,{style:'declan',down:'declan',mick:'assets/wrestlers/roaring-purple.png'});
+   await page.getByRole('button',{name:/^Work him/}).click();
+   await page.evaluate(()=>finishTyping());
+   await page.getByRole('button',{name:'Continue',exact:true}).click();
+   await page.evaluate(()=>finishTyping());
+   await page.waitForFunction(()=>$('momentPanel').querySelector('img').src.endsWith('declan-entrance.webp') && !$('momentPanel').hidden);
+   assert.match(await page.locator('#dialogue').textContent(),/checks his phone/);
+   if(process.env.DECLAN_SHOTS) await page.screenshot({path:'/tmp/ih-declan-entrance-'+width+'.png'});
+   await page.getByRole('button',{name:'Continue',exact:true}).click();
+   await page.evaluate(()=>finishTyping());
+   await page.waitForFunction(()=>$('oppGlow').getAttribute('href')?.endsWith('declan-ready.webp'));
+   assert.equal(await page.evaluate(()=>s.q[s.qi].b.finish),'loss');
+   await page.evaluate(()=>{const it=s.q[s.qi];it.b.phase=1;it.b.last=null;it.b.heat=2;it.b.trust=3;if(!wrestleBeat(it.b,'show-ash-boos'))throw Error('Boo choice unavailable');renderBout(it,true);finishTyping();});
+   assert.match(await page.locator('#exchangePanel blockquote').textContent(),/your problem/);
+   await page.waitForFunction(()=>$('exchangePanel').querySelector('img').complete && $('exchangePanel').querySelector('img').naturalWidth>0);
+   if(process.env.DECLAN_SHOTS) await page.screenshot({path:'/tmp/ih-declan-reaction-'+width+'.png'});
+   await page.evaluate(()=>{const it=s.q[s.qi];it.b.phase=1;it.b.last=null;it.b.heat=2;it.b.trust=3;if(!wrestleBeat(it.b,'give-ash-finisher'))throw Error('Finisher choice unavailable');renderBout(it,true);finishTyping();});
+   assert.equal(await page.evaluate(()=>s.q[s.qi].b.last.npcAction),'slam');
+   await page.waitForFunction(()=>$('npcActionArt').getAttribute('href')?.endsWith('declan-slam.webp'));
+   await page.evaluate(()=>{const it=s.q[s.qi];it.b.phase=3;it.b.last=null;it.b.trust=4;it.b.wind=6;it.b.position='centre';it.b.ring='standard';it.b.pinRoll=0;if(!wrestleBeat(it.b,'booked'))throw Error('Booked choice unavailable');renderBout(it,true);});
+   await page.waitForFunction(()=>$('coverPressArt').getAttribute('href')?.endsWith('declan-cover.webp'));
+   assert.equal(await page.evaluate(()=>s.q[s.qi].b.last.result.won),false);
+   if(process.env.DECLAN_SHOTS) await page.screenshot({path:'/tmp/ih-declan-cover-'+width+'.png'});
+   assert.deepEqual(errs,[]);
+   console.log(width+'×'+height+': entrance, standing pose, boo reaction, finisher, and booked cover');
+   await page.close();
+  }
+ } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

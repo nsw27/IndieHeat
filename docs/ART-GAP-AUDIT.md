@@ -52,3 +52,13 @@ The panels describe what's on the table, not which option the player picks. Outc
 | Twelve minutes | `interstate-soundcheck.webp` | The next hall's sound desk puts the long entrance track beside the ten-minute match limit. The decision now stays in that hall instead of returning to the drive backdrop. |
 
 Both choices keep their original consequences and switch from the setup art to the venue after the choice, including when reloading. `tools/check-interstate-art.cjs` covers each outcome at desktop and compact sizes.
+
+The two setup illustrations have been superseded by `declan-undercard.webp` and `declan-soundcheck.webp`. Declan's face, purple lightning gear and right-arm tattoo match his existing ring appearance. He has a live nameplate on both panels. The original still lifes are not presented on these pages anymore.
+
+### Cleric Declan's finished art set
+
+The approved design is a heavyweight Black wrestler with half-tied shoulder-length locs, a close beard, red-and-black singlet, white collar tab and burgundy ring boots. The gold-edged entrance vestment only appears before the bell. The undercard panel shows his two unprepared cronies, sound check shows him defending his track, and the aisle panel shows the crowd losing interest. The entrance illustration is only on the accepted match branch and does not make the player sit through a simulated twelve minutes.
+
+The match uses his own full-figure stance, strike, slam, downed art and cover, with a separate close-up when the interstate crowd actually boos him. The old purple wrestler remains available to Mick “The Rig” Doyle and other unrelated uses. Declan's original match rewards, booked finish and decisions were kept. `tools/check-declan-kit.cjs` exercises the art and actual match entry; `tools/check-interstate-art.cjs` covers both choices and save/resume at four window sizes.
+
+The story now distinguishes Declan from the two wrestlers he brings: their six-hour drive earns respect, but the crew avoids training, setup and pack-down and races through finishers. Declan can pace a hold; he just won't do it until the player calls for it. The pack-down beat only follows the match when the player takes it.

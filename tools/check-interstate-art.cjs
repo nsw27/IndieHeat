@@ -4,10 +4,10 @@ const {resolve}=require('node:path');
 const {pathToFileURL}=require('node:url');
 
 const scenarios=[
-  {loc:'Robby',label:'The undercard',file:'interstate-undercard.webp',pick:/^Take them aside/,cost:0,body:-2,rep:4,leadin:true},
-  {loc:'Robby',label:'The undercard',file:'interstate-undercard.webp',pick:/^Not your card/,cost:0,body:0,rep:-1,leadin:false},
-  {loc:'Robby',label:'Twelve minutes',file:'interstate-soundcheck.webp',pick:/^Give the room/,cost:0,body:2,rep:0,flag:'passedAsh',leadin:true},
-  {loc:'Robby',label:'Twelve minutes',file:'interstate-soundcheck.webp',pick:/^Work him/,cost:0,body:0,rep:0,flag:'workedAsh',leadin:false}
+  {loc:'Robby',label:'The undercard',file:'declan-undercard.webp',pick:/^Take them aside/,cost:0,body:-2,rep:4,leadin:true},
+  {loc:'Robby',label:'The undercard',file:'declan-undercard.webp',pick:/^Not your card/,cost:0,body:0,rep:-1,leadin:false},
+  {loc:'Robby',label:'Twelve minutes',file:'declan-soundcheck.webp',pick:/^Give the room/,cost:0,body:2,rep:0,flag:'passedAsh',leadin:true},
+  {loc:'Robby',label:'Twelve minutes',file:'declan-soundcheck.webp',pick:/^Work him/,cost:0,body:0,rep:0,flag:'workedAsh',leadin:false}
 ];
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
@@ -31,6 +31,14 @@ const scenarios=[
         const panel=page.locator('#momentPanel');
         await page.waitForFunction(f=>{const i=$('momentPanel').querySelector('img');return !$('momentPanel').hidden && i.src.endsWith('/'+f) && i.complete && i.naturalWidth>=1200;},file);
         const art=await panel.boundingBox();
+        assert.equal(await panel.locator(".moment-bill").textContent(),"Cleric Declan");
+        assert.ok(await panel.locator("figcaption").isVisible());
+        const caption=await panel.locator('figcaption').boundingBox();
+        for(const tag of ['strong','span']){
+          const piece=await panel.locator('figcaption '+tag).boundingBox();
+          assert.ok(piece && piece.y>=caption.y && piece.y+piece.height<=art.y+art.height+1
+            && piece.x>=art.x && piece.x+piece.width<=art.x+art.width+1,'Opponent label and cue fit in the comic frame '+JSON.stringify({tag,art,caption,piece}));
+        }
         assert.ok(art && art.height>=112 && art.y+art.height<=height+1,width+'×'+height+' '+label+' panel bounds '+JSON.stringify(art));
         const choice=page.locator('#choices button.choice-btn').filter({hasText:pick});
         await choice.scrollIntoViewIfNeeded();
