@@ -110,6 +110,9 @@ const ComicHud = (() => {
   }
   function moveInk(key,bout,storyBushido=false) {
     if(bout?.tag && key==='extra-finish') return 'double-team';
+    if(key==='framehouse-slip') return 'camera-call';
+    if(key==='framehouse-return') return 'forearm';
+    if(key==='framehouse-short') return 'lock-up';
     // The illustrated receiver is Bushido, not Merc or a Circuit slot.
     if(key==='npc-receive-slam' && bout?.opponentStyle==='nate') return storyBushido && !bout.mask ? 'nate-hip-toss' : null;
     return Object.keys(keys).find(id=>keys[id].test(key)) || null;

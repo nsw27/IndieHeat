@@ -87,6 +87,15 @@ const STORY_EXCHANGES = {
       'copy-johnny':{ label:'Give him a taste of his own shortcut', heat:2, trust:-1, wind:-1, motion:'strike', text:'Robby catches what you’re trying and grins. The crowd sees both of you pull at the ropes. It gets loud, but they don’t know who to get behind.' },
       'clean-johnny':{ label:'Get clear and work the comeback clean', heat:1, trust:1, motion:'strike', text:'You get a shoulder up and pull the comeback into the middle. Robby gives you the exchange. The kids in the row he used to play to are chanting for you.' }
     }},
+  firstFramehouse:{ phase:1, cue:'The forearm lands harder than you agreed. The light is still on your side of the ring. You can give Marlowe one clear exchange and still let the regular take the fall.',
+    moves:{
+      'framehouse-slip':{label:'Slip the next shot into the light',heat:2,trust:1,wind:-1,motion:'strike',position:'centre',
+        text:'You duck under the next forearm into the lit corner. The regular follows you. For a second they think you’ve got him, and the camera sees both faces. You steer back to centre for his pin.'},
+      'framehouse-return':{label:'Answer him with a stiff shot',heat:3,trust:-1,wind:-2,wear:2,motion:'strike',
+        text:'The room hears the reply. He rushes you away from the light and stops listening. The crowd is louder, but it’ll be harder to get him to the finish.'},
+      'framehouse-short':{label:'Keep it on the mat and call it short',trust:1,wind:1,position:'centre',
+        text:'You take away the space for another shot. He settles into the hold and you get enough breath to agree on the cover. The room doesn’t rise, but you’re still on your feet when you need to be.'}
+    }},
   ash: { phase:1, cue:'Declan calls a second finisher. He knows how to slow down and make the first one matter. Instead, he’s watching the front row for anyone who boos.',
     moves:{
       'slow-ash':{ label:'Slow it down. Make the hold matter.', heat:1, trust:1, text:'Declan actually sells the hold. The front row leans in to see if he can get out. He waits for your next call instead of insisting on another finish.' },
@@ -1021,6 +1030,9 @@ function matchChoiceHint(b, key) {
     case 'heel-heat-slam': return 'Big Crowd reaction · Costs 3 Stamina and 1 Body · Leaves room for their comeback';
     case 'play': return 'Save your breath. You stay fresh for the heat';
     case 'heel': return 'Draw boos from his corner · Costs 1 Stamina';
+    case 'framehouse-slip': return 'Give Marlowe a clear clip · Keep the booked pin.';
+    case 'framehouse-return': return 'Get a bigger reaction · He’s harder to work with.';
+    case 'framehouse-short': return 'Save your body · Go to the booked pin without a big camera moment.';
     case 'frame-open': return 'Give the camera a clear opening · Costs 1 Stamina';
     case 'eat-stiff': return 'Keep the exchange going · Costs Stamina and adds wear';
     case 'fire-stiff': return 'Get a reaction · Risk the relationship and take more wear';
@@ -1570,6 +1582,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       (['hope-feed','cut-visible'].includes(move) || move === 'hope-tease' && trustBefore >= 2 ? 1 : 0);
     motion = exchange.motion || (exchange.wear ? 'bump' : 'lock');
     if (move==='give-ash-finisher' && b.opponentStyle==='declan') npcAction='slam';
+    if (move==='framehouse-slip') {b.delivered=true;b.reelTake='frame';}
   } else if (move === 'trained') {
     b.prep.drilled = false;
     if (b.tag) {
