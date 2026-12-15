@@ -1761,6 +1761,8 @@
         <div class="title-tools">
           <button id="savedRecapBtn" type="button" aria-haspopup="dialog" hidden>Career recap</button>
           <button id="saveFilesBtn" type="button" aria-haspopup="dialog">Save files</button>
+          <button type="button" data-audio-master onclick="toggleMute()" aria-pressed="false">Sound: On</button>
+          <button type="button" data-audio-music onclick="toggleMusic()" aria-pressed="false">Music: On</button>
           <button id="aboutBtn" type="button" aria-haspopup="dialog">About</button>
           <button id="quitBtn" type="button" class="ghostbtn">Quit</button>
           <button data-desktop-fullscreen type="button" title="Toggle fullscreen (F11 or Alt+Enter)" hidden>Fullscreen</button>
@@ -1822,7 +1824,7 @@
       <div class="hud-actions">
         <button class="mute" id="notebookBtn" type="button" aria-haspopup="dialog" title="Pause and save your place.">Pause / Save</button>
         <button class="mute" data-desktop-fullscreen data-hud-fullscreen type="button" title="Toggle fullscreen (F11 or Alt+Enter)" hidden>Fullscreen</button>
-        <button class="mute" id="muteBtn" onclick="toggleMute()" aria-pressed="false">Sound: On</button>
+        <button class="mute" id="muteBtn" data-audio-master onclick="toggleMute()" aria-pressed="false">Sound: On</button>
       </div>
       <div class="chapter-progress" style="flex:1; min-width:0;">
         <div class="timeline" id="timeline"></div>
@@ -2307,6 +2309,7 @@
       <button id="returnToTitle" class="menu-act" type="button">Main menu</button>
       <button id="quitFromPause" class="menu-act" type="button">Quit game</button>
       <button id="downloadCareer" type="button">Download a copy</button>
+      <button type="button" data-audio-music onclick="toggleMusic()" aria-pressed="false">Music: On</button>
       <button data-desktop-fullscreen type="button" title="Toggle fullscreen (F11 or Alt+Enter)" hidden>Fullscreen</button>
     </div>
     <p class="file-status" id="notebookFileStatus" role="status"></p>
@@ -2349,6 +2352,7 @@
 <script src="backstage.js"></script>
 <script src="road-arcade.js"></script>
 <script src="comic-hud.js"></script>
+<script src="game-audio.js"></script>
 <script>
 document.getElementById("aboutBody").append(document.getElementById("aboutCopy").content.cloneNode(true));
 document.getElementById("aboutBtn").onclick = () => document.getElementById("aboutGame").showModal();
@@ -7844,12 +7848,15 @@ function runDriveArcade(it) {
     RoadArcade.advance(route,elapsed*(FAST?2.6:1));
     for(const e of route.events.splice(0)){
       panel.dataset.cue=e;message.textContent=e==='fuel'?'Fuel can picked up.':'Traffic clipped you. Tank fuel lost; collected cans still count.';
-      playCues([e==='fuel'?'lock':'blockedMove']);
+      playCues([e==='fuel'?'success':'strike']);
     }
     paint();
     if(route.arrival===null)frame=requestAnimationFrame(tick);
     else {
       const rebate=payable();
+      panel.dataset.live='false';
+      syncSoundtrack();
+      playCues([route.arrival?'success':'blockedMove']);
       panel.dataset.cue=route.arrival?'arrived':'empty';
       message.textContent=rebate?'Arrived · $'+rebate+' saved':route.arrival?'Arrived · No fuel savings':'Out of fuel · Finish the trip without savings';
       foot.replaceChildren(contButton('Continue to the venue',collect));foot.querySelector('button').focus({preventScroll:true});
@@ -7867,6 +7874,7 @@ function runDriveArcade(it) {
   const start=contButton('Start driving',()=>{
     if(started||!active())return;
     started=true;panel.dataset.live='true';
+    syncSoundtrack();
     message.textContent='← / → Steer · Dodge traffic and grab fuel cans.';paint();
     function arrow(label,shortcut,step) {
       const button=document.createElement('button');button.type='button';
@@ -9539,7 +9547,7 @@ function renderMerchTable(it) {
     sold+=merchCount(bag);served++;
     if(complete && !mistake)clean++;
     if(!complete)partial++;
-    closeOrder('Sold');panel.dataset.feedback='sale';playCues(['clap']);
+    closeOrder('Sold');panel.dataset.feedback='sale';playCues(['success']);
     message.textContent=(complete?'Order filled. ':'They take what fits. ')+ '$'+(sold*MERCH_PRICE)+' in the till.';
     pulse(true);
     (fans.querySelector('button[data-order]:not(:disabled)') || finishButton)?.focus({preventScroll:true});
@@ -10113,7 +10121,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     if (opts.bought) burst.textContent += ' · ' + (hit ? opts.bought.hit : opts.bought.miss);
     beat.querySelector('.timing-target').textContent = hit ? (quality === 'perfect' ? 'Perfect' : 'On the beat') : (quality === 'early' ? 'Too early' : 'Too late');
     btn.textContent = hit ? (quality === 'perfect' ? 'Perfect' : 'Timed') : quality === 'early' ? 'Early' : 'Late';
-    playCues(hit ? (quality === 'perfect' ? ['clap', 'clap'] : ['clap']) : ['blockedMove']);
+    playCues([hit ? (quality === 'perfect' ? 'perfect' : 'success') : 'blockedMove']);
     settle(hit,quality);
   };
   btn.onclick=press;
@@ -10208,7 +10216,7 @@ function runLiftChallenge(box, plan, onDone, onBack) {
     readout.setAttribute('role','status');
     readout.textContent=quality==='hit'?'+1 Stamina saved':'Set him down';
     stamp.textContent=quality==='hit'?'UP!':'DOWN';
-    playCues(quality==='hit'?['clap']:['blockedMove']);
+    playCues([quality==='hit'?'success':'blockedMove']);
     delayChallenge(wrap,()=>onDone(quality),FAST?60:480);
   }
   function tick() {
@@ -10293,7 +10301,7 @@ function runChainChallenge(box, sequence, onDone, onBack) {
     setPhase('done',quality==='hit'?'✓ +1 Stamina':'× Missed call');
     announcement.textContent=status.textContent;
     for(const el of wrap.querySelectorAll('button'))el.disabled=true;
-    playCues(quality==='hit'?['clap']:['blockedMove']);
+    playCues([quality==='hit'?'success':'blockedMove']);
     later(()=>onDone(quality),FAST?60:480);
   }
   for(const [i,key] of ['turn','break','wrist','hold'].entries()){
@@ -13964,10 +13972,15 @@ function drawVsStatus(it, animate) {
   drawVsApron(it, animate);
 }
 
+const ringerSeen = new WeakSet();
 function renderBout(it, animate = false, {countShown = false} = {}) {
   stopPinVictory();
   meetStoryPerson(null,it.opp);
   const b = it.b, last = b.last, result = last?.result;
+  if (!b.drill && b.phase === 0 && !last && !ringerSeen.has(b)) {
+    ringerSeen.add(b);
+    playCues(['bell']);
+  }
   const turn = !!b.turnDisplayed;
   const ending = matchEnding(b,result);
   const countedFinish = !turn && ending === 'pin';
@@ -16410,11 +16423,47 @@ const SOUND_CUES = {
   ropes:  { notes:[181,147,116], wave:'triangle', gap:.037, length:.08, level:.035 },
   mat:    { notes:[82], wave:'sine', gap:0, length:.19, level:.09 }
 };
-let actx = null, soundBus = null, muted = false;
-try { muted = localStorage.getItem('indieheat.mute') === '1'; } catch (e) {}
+let actx = null, soundBus = null, muted = false, musicMuted = false;
+try {
+  muted = localStorage.getItem('indieheat.mute') === '1';
+  musicMuted = localStorage.getItem('indieheat.musicOff') === '1';
+} catch (e) {}
+function syncSoundtrack() {
+  const vn = $('vn'), inPlay = $('play').classList.contains('active');
+  const road = inPlay && $('choices').querySelector('.drive-arcade[data-live="true"]');
+  const front = $('title').classList.contains('active') || $('circuitMenu').classList.contains('active');
+  const planner = inPlay && !vn.classList.contains('in-bout') &&
+    (vn.dataset.desk === 'week' || vn.classList.contains('booking-board')) &&
+    !$('choices').querySelector('.timing-beat,.reel-game');
+  GameAudio.soundtrack(front ? 'title' : road ? 'drive' : planner ? 'planner' : '',
+    !muted && !musicMuted && !document.hidden && !$('careerNotebook').open);
+}
+function initRecordedAudio() {
+  // Only actual input may unlock sound. Leave the intro silent until then.
+  const unlock = e => {
+    if (!e.isTrusted || e.type === 'keydown' && (e.repeat || e.key === 'Tab')) return;
+    GameAudio.prime();
+    syncSoundtrack();
+  };
+  document.addEventListener('pointerdown', unlock, true);
+  document.addEventListener('keydown', unlock, true);
+  document.addEventListener('click', e => {
+    const button = e.target.closest?.('button');
+    if (!e.isTrusted || !button || button.disabled || button.matches('[data-audio-master],[data-audio-music]')) return;
+    if (!button.closest('#choices') || button.closest('[data-week-layout]')) playCues(['uiTap']);
+  }, true);
+  const observer = new MutationObserver(syncSoundtrack);
+  for (const id of ['title','circuitMenu','play','vn','careerNotebook'])
+    observer.observe($(id),{attributes:true,attributeFilter:['class','data-desk','open']});
+  observer.observe($('choices'),{childList:true});
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden) GameAudio.stopEffects();
+    syncSoundtrack();
+  });
+}
 window.__chimes = 0;
 function playCues(names,delay=0){
-  if (muted) return;
+  if (muted || document.hidden || !names.length) return;
   try {
     if (!actx) {
       if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
@@ -16427,6 +16476,12 @@ function playCues(names,delay=0){
     if (actx.state === 'suspended') actx.resume().catch(() => {});
     let start = actx.currentTime + .02 + delay;
     for (const name of names) {
+      const recorded = GameAudio.cue(name, start - actx.currentTime, () => !muted && !document.hidden);
+      if (recorded !== null) {
+        start += recorded;
+        window.__chimes++;
+        continue;
+      }
       const cue = SOUND_CUES[name === 'sk+' ? 'rp+' : name];
       if (!cue) continue;
       if (cue.noise) {
@@ -16463,12 +16518,27 @@ function playCues(names,delay=0){
     }
   } catch (e) {}
 }
-function paintMute(){ const b = $('muteBtn'); b.textContent = muted ? 'Sound: Off' : 'Sound: On'; b.setAttribute('aria-pressed', muted ? 'true' : 'false'); }
+function paintMute(){
+  for (const [select, label, off] of [['data-audio-master','Sound',muted],['data-audio-music','Music',musicMuted]]) {
+    document.querySelectorAll('['+select+']').forEach(button=>{
+      button.textContent = label + (off ? ': Off' : ': On');
+      button.setAttribute('aria-pressed', String(off));
+    });
+  }
+}
+function toggleMusic(){
+  musicMuted = !musicMuted;
+  try { localStorage.setItem('indieheat.musicOff', musicMuted ? '1' : '0'); } catch (e) {}
+  paintMute();
+  syncSoundtrack();
+}
 function toggleMute(){
   muted = !muted;
   if (soundBus) soundBus.gain.setValueAtTime(muted ? 0 : 1, actx.currentTime);
+  if (muted) GameAudio.stopEffects();
   try { localStorage.setItem('indieheat.mute', muted ? '1' : '0'); } catch (e) {}
   paintMute();
+  syncSoundtrack();
 }
 
 /* ---------- Local save (versioned; anything odd falls back to a new game) ---------- */
@@ -18009,7 +18079,7 @@ $('ringPlate').setAttribute('href', artworkURL('assets/rings/plate.png'));
 $('refPlate').src = artworkURL(portraitPath('ref', 'n'));
 document.querySelectorAll('img[data-menu-art]').forEach(img=>{img.src=artworkURL('assets/comic-buttons/'+img.dataset.menuArt+'.webp');});
 $('titlePortrait').src = artworkURL(portraitPath('you', 'd', 'wrestler'));
-setBg('show'); paintMute(); initTitle();
+setBg('show'); paintMute(); initRecordedAudio(); initTitle();
 </script>
 </body>
 </html>
