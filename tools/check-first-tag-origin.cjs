@@ -30,11 +30,31 @@ const {chromium}=require('playwright');
     s.step=story[s.scene].steps.findIndex(st=>st.firstTagOrigin);showScreen('play');updateBars();show();finishTyping();
    },width===1366);
    assert.match(await p.locator('#dialogue').textContent(),width===1366?/Larkhaven/:/haven’t worked with/);
+   const checkSpread=async caption=>{
+    const boxes=await p.evaluate(()=>{
+     const box=id=>{const r=$(id).getBoundingClientRect();return {top:r.top,right:r.right,bottom:r.bottom,left:r.left,height:r.height,width:r.width};};
+     const action=$('choices').querySelector('button[data-primary="cont"]');
+     const button=action?.getBoundingClientRect();
+     const detail=$('storyDetail');
+     return {
+      caption:detail.querySelector('figcaption').textContent,
+      inset:box('storyDetail'), hero:box('momentPanel'), reading:box('dbox'),
+      next:{top:button.top,bottom:button.bottom,left:button.left,right:button.right},
+      source:new URL(detail.firstElementChild.style.backgroundImage.slice(5,-2),location.href).href, image:$('momentPanel').querySelector('img').src,
+     };
+    });
+    assert.equal(boxes.caption,caption);
+    assert.equal(boxes.source,boxes.image,'Detail comes from the current beat only');
+    assert.ok(boxes.inset.height>=64 && boxes.hero.right<=boxes.inset.left,'Distinct illustration columns');
+    assert.ok(boxes.reading.top>=boxes.inset.bottom,'Dialogue must not cover the detail');
+    assert.ok(boxes.next.top>=boxes.reading.bottom && boxes.next.bottom<=height,'Continue must be visible below dialogue');
+   };
    const next=()=>p.getByRole('button',{name:'Continue',exact:true}).click().then(()=>p.evaluate(()=>finishTyping()));
    await next();
    assert.match(await p.locator('#dialogue').textContent(),/Fifty each.*eight minutes|Fifty each.*Eight minutes/);
    await p.waitForFunction(()=>$('portSvgR').querySelector('img')?.src.endsWith('wade-clown.webp') && $('portSvgR').querySelector('img').naturalWidth>300);
    assert.equal(await p.evaluate(()=>peopleForCareer(s).has('wade')),true);
+   assert.equal(await p.locator('#storyDetail').isVisible(),false);
    if(process.env.FIRST_TAG_SHOTS)await p.screenshot({path:'/tmp/ih-first-tag-wade-booking-'+width+'.png'});
    await next();
    assert.match(await p.locator('#dialogue').textContent(),/laces for me/);
@@ -68,6 +88,7 @@ const {chromium}=require('playwright');
    await next();
    assert.match(await p.locator('#dialogue').textContent(),/Don’t ring it yet/);
    await p.waitForFunction(()=>$('speaker').querySelector('.wade-dialogue-inset')?.naturalWidth>0 && $('portSvgR').querySelector('img')?.src.endsWith('wade-clown-bloodied.webp'));
+   await checkSpread('Wade won’t call it');
    if(process.env.FIRST_TAG_SHOTS)await p.screenshot({path:'/tmp/ih-first-tag-wade-'+width+'.png'});
    await next();
    await p.waitForFunction(()=>$('momentPanel').querySelector('img').src.endsWith('one-off-clown-late.webp') && $('momentPanel').querySelector('img').naturalWidth>1200 && !$('momentPanel').hidden);
@@ -76,6 +97,7 @@ const {chromium}=require('playwright');
    await next();
    assert.match(await p.locator('#dialogue').textContent(),/full hour/);
    await p.waitForFunction(()=>$('momentPanel').querySelector('img').src.endsWith('one-off-crowd-leaves.webp') && $('momentPanel').querySelector('img').naturalWidth>1200 && !$('momentPanel').hidden);
+   await checkSpread('The walkout');
    if(process.env.FIRST_TAG_SHOTS)await p.screenshot({path:'/tmp/ih-first-tag-walkout-'+width+'.png'});
    await next();
    assert.match(await p.locator('#dialogue').textContent(),/never noticed it emptying/);
@@ -85,6 +107,7 @@ const {chromium}=require('playwright');
    await next();await next();
    assert.match(await p.locator('#dialogue').textContent(),/Framehouse/);
    await p.waitForFunction(()=>$('momentPanel').querySelector('img').complete && $('momentPanel').querySelector('img').naturalWidth>1200);
+   await checkSpread('The tag footage');
    if(process.env.FIRST_TAG_SHOTS)await p.screenshot({path:'/tmp/ih-first-tag-'+width+'.png'});
    await next();
    assert.equal(await p.evaluate(()=>s.mon),250,'No generic payday after Wade disappears.');

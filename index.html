@@ -2246,6 +2246,10 @@
             </div>
           </div>
         <figure class="moment-panel" id="momentPanel" hidden><img alt=""><figcaption hidden></figcaption></figure>
+        <figure class="story-detail" id="storyDetail" hidden>
+          <div class="story-detail-art" aria-hidden="true"></div>
+          <figcaption></figcaption>
+        </figure>
         <figure id="exchangePanel" class="exchange-panel" hidden>
           <img alt="">
           <blockquote></blockquote>
@@ -5167,8 +5171,35 @@ const MOMENTS = {
   bills: { src:'assets/moments/bills.png', panel:'#2a1c16', edge:'#c4895a', ink:'#f6d7b0', pos:'center 40%' },
   onCall: { src:'assets/moments/on-call.png', panel:'#1c1820', edge:'#d0a070', ink:'#f3dcc4', pos:'center 42%' }
 };
+// A second panel pulls out something already in the picture. Coordinates
+// are the focus of the detail crop, not a new story event or a future tease.
+const STORY_DETAILS = {
+  robbyExpoWatch:['At the rail','80% 30%',3.0],
+  oneOffBoots:['Under the curtain','38% 84%',2.8],
+  oneOffClownMain:['Wade won’t call it','77% 0%',2.45],
+  oneOffClownLate:['A room going quiet','44% 16%',2.8],
+  oneOffCrowdLeaves:['The walkout','14% 29%',2.25],
+  oneOffPayTable:['The empty tin','23% 71%',2.7],
+  oneOffRingReturn:['The tag footage','68% 33%',3.5],
+  framehouseTapeReview:['Marlowe checks the tape','30% 55%',3.1],
+  gabeSideDoor:['Outside the hall','81% 14%',2.6],
+  interstateLoadoutShared:['The other end','82% 29%',2.5],
+  interstateLoadoutLeft:['All that’s left','27% 71%',2.4],
+};
+function syncStoryDetail(key, art){
+  const fig=$('storyDetail'), detail=Object.hasOwn(STORY_DETAILS,key) ? STORY_DETAILS[key] : null;
+  fig.hidden=!art || !detail;
+  const plate=fig.firstElementChild;
+  if (fig.hidden) { plate.removeAttribute('style'); fig.lastElementChild.textContent=''; return; }
+  const [caption,position,zoom]=detail;
+  plate.style.backgroundImage='url("'+artworkURL(art.src)+'")';
+  plate.style.backgroundPosition=position;
+  plate.style.backgroundSize=(zoom*100)+'% auto';
+  fig.lastElementChild.textContent=caption;
+}
 /* Key moments are their own comic panel, not a background (ui.css, Moment panels). */
-function syncMoment(art){
+function syncMoment(art, key){
+  syncStoryDetail(key, art);
   document.body.dataset.moment = art ? '1' : '';
   for (const id of ['momentPanel', 'chapterMoment']) {
     const fig = $(id);
@@ -5201,7 +5232,7 @@ function paintMoment(key){
   if (key === curBg || !MOMENTS[key]) return;
   curBg = key; bgFlip = !bgFlip;
   const art = MOMENTS[key];
-  syncMoment(art);
+  syncMoment(art, key);
   $('vn').dataset.scene = key;
   document.body.dataset.scene = key;
   document.body.dataset.painted = '1';
