@@ -3,8 +3,16 @@
 const ComicHud = (() => {
   const base='assets/comic-buttons/';
   const keys={
-    pin:/^(booked|take-two|give-two|pair-finish|heel-finish-booked|steal|centre-cover)/,
+    nearfall:/^(take-two|give-two|heel-close-two)$/,
+    suplex:/^suplex$/,
+    powerbomb:/^merc-powerbomb$/,
+    crossbody:/^expo-crossbody$/,
+    pin:/^(booked|pair-finish|heel-finish-booked|steal|centre-cover)/,
     cover:/^(safe-singles|pair-simple|heel-finish-simple|injury-adjust)/,
+    regroup:/^(audible|turn-centre|back-to-hold|go-home|wrap)$/,
+    'ref-reset':/^(signal-steward|ask-ref|tell-ref|let-ref-see|pair-stop-shortcut)$/,
+    forearm:/forearm|^(party-chop|catch-showboat|fire-stiff|stiff-out|turn-counter|quick-counter|strike)$/,
+    breath:/^(breath|wait-crowd|heel-listen|cut-rest|concede-cut)$/,
     lift:/slam|powerbomb|suplex|extra-finish|big-bump/,
     strike:/kick|counter|rebound|strike|forearm|chop|crossbody|rush/,
     stop:/refuse|walkout|call-off|signal-steward|ask-ref|tell-ref/,

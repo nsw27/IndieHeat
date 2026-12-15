@@ -22,7 +22,7 @@ const {pathToFileURL}=require('node:url');
   assert.deepEqual(states,['clap','up','down','down','up','watch']);
   if(width===1366) {
    const loaded=await p.evaluate(async()=>{
-    const cards=['booked','safe-singles','slam','body-rebound','refuse-finish','rope-break','pair-hot','lock','guard','party-high-five'].map(ComicHud.moveArt);
+    const cards=['booked','safe-singles','slam','body-rebound','refuse-finish','rope-break','pair-hot','lock','guard','party-high-five','suplex','merc-powerbomb','expo-crossbody','take-two','audible','ask-ref','party-chop','breath'].map(ComicHud.moveArt);
     const week=['work','collect','gym','mobility','weights','physio','promo','media','tape','travel','booking','crew','backstage','merch'].map(action=>{
       const button=document.createElement('button');ComicHud.careerArt(button,action);return button.firstElementChild;
     });
@@ -31,7 +31,7 @@ const {pathToFileURL}=require('node:url');
       return {key:node.dataset.ink,ready:img.naturalWidth>=200};
     }));
    });
-   assert.equal(new Set(loaded.map(row=>row.key)).size,24);
+   assert.equal(new Set(loaded.map(row=>row.key)).size,32);
    assert.ok(loaded.every(row=>row.ready));
   }
 
@@ -56,6 +56,7 @@ const {pathToFileURL}=require('node:url');
    const card=p.locator('#choices [data-move="safe-singles"]');
    await card.locator('.comic-move-art[data-ink="cover"]').waitFor({state:'visible'});
    await card.locator('.comic-move-art img').evaluate(el=>el.decode());
+   assert.equal(await p.locator('#choices button[data-move=booked] .comic-move-art img').evaluate(el=>getComputedStyle(el).objectFit),'contain');
    const clipping=await p.locator('#choices button[data-move]:visible').evaluateAll(bs=>bs.some(e=>e.getBoundingClientRect().bottom>innerHeight));
    assert.equal(clipping,false,width+' choices are visible');
    if(process.env.COMIC_SHOT) {
