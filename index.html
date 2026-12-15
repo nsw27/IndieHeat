@@ -13945,20 +13945,26 @@ function clearCrowdInsert() {
 function queueCrowdInsert(it,{contact=0,nearResolved=false}={}) {
   const b=it.b, last=b.last, insert=$('crowdInsert');
   if(FAST || !matchMedia('(min-width:780px)').matches || !last || last.result || b.drill || b.tag ||
-    b.heelLed || b.mask || b.turnDisplayed || b.format==='rumble' || last.injuryAlert ||
+    b.turnDisplayed || b.format==='rumble' || last.injuryAlert ||
     $('boutArt').dataset.interruption || crowdInsertSeen.has(last) || !Number.isFinite(last.heatBefore))return;
   const gain=b.heat-last.heatBefore;
   const near=nearResolved && ['near-you','near-opp'].includes(last.motion);
   const party=b.carny==='party';
+  const heel=!!(b.heelLed || b.mask);
+  // Boos are good heat, not babyface support. Only a visible shortcut
+  // that actually turns up the heat earns this reaction.
+  const boos=heel && !party && !b.heelCued && gain>=2 &&
+    ['heel-handshake','heel-shine-cheat','heel-cutoff','heel-heat-shortcut'].includes(last.move);
+  if(heel && !boos)return;
   const rally=b.phase===2 && ['strike','slam','lock'].includes(last.motion) &&
     (last.motion!=='lock' || last.move==='wait-crowd') && gain>=2;
-  if(b.heat<4 || gain<1 || (!near && !rally && !(party && ['party-high-five','party-chop','party-kid-help','party-chant'].includes(last.move))))return;
+  if(b.heat<4 || gain<1 || (!boos && !near && !rally && !(party && ['party-high-five','party-chop','party-kid-help','party-chant'].includes(last.move))))return;
   crowdInsertSeen.add(last);
   const current=()=>s.q?.[s.qi]===it && it.b.last===last && $('vn').classList.contains('in-bout');
-  insert.dataset.scene=party?'birthday':'front-row';
-  insert.dataset.call=near?'two':'rally';
+  insert.dataset.scene=boos?'boos':party?'birthday':'front-row';
+  insert.dataset.call=boos?'boo':near?'two':'rally';
   insert.querySelector('img').src=artworkURL('assets/crowd-inserts/'+insert.dataset.scene+'.webp');
-  insert.querySelector('figcaption').textContent=near?'THAT WAS CLOSE!':party?'GO, '+activeRingBilling(it).toUpperCase()+'!':'COME ON!';
+  insert.querySelector('figcaption').textContent=boos?'BOOO!':near?'THAT WAS CLOSE!':party?'GO, '+activeRingBilling(it).toUpperCase()+'!':'COME ON!';
   const show=()=>{
     if(!current() || ringCoverScene)return;
     insert.hidden=false;
