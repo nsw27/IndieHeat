@@ -6524,7 +6524,7 @@ const ACT_ICON = {
   collect:'<svg viewBox="0 0 24 24"><path d="M4 8l8 5 8-5M4 8v8h16V8"/></svg>',
   errand:'<svg viewBox="0 0 24 24"><path d="M5 16h14M7 16l1-5h8l1 5M9 11V8h6v3"/></svg>'
 };
-const GAPNAME = { work:'Day job', weights:'Weights gym', mobility:'Mobility', physio:'Physio appointment', repay:'Paid back a loan', favour:'Repaid a favour', gym:'Wrestling training', light:'Footwork and timing', study:'Watched training', rest:'Rest', promo:'Promo', media:'Match highlights', 'reel-pitch':'Sent a booking reel', outreach:'Messaged other wrestlers', 'post-tape':'Posted your full match', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
+const GAPNAME = { work:'Day job', weights:'Weights gym', mobility:'Mobility', physio:'Physio appointment', repay:'Paid back a loan', favour:'Repaid a favour', gym:'Wrestling training', light:'Footwork and timing', study:'Watched training', rest:'Rest', promo:'Promo', media:'Match highlights', 'reel-pitch':'Sent a booking reel', outreach:'Messaged other wrestlers', 'post-tape':'Posted your full match', 'drought-clip':'Filmed a backyard match gag', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
 
 /* ---------- Beat builders ---------- */
 const L = (who, txt, mood, extra) => Object.assign({ t:'line', who, txt, mood }, extra || {});
@@ -7626,6 +7626,7 @@ function renderQ(){
   else if (it.t === 'gym-call') renderGymCall(it);
   else if (it.t === 'tape-study') renderTapeStudy(it);
   else if (it.t === 'reel-cut') renderMatchReel(it);
+  else if (it.t === 'drought-clip') renderDroughtClip(it);
   else if (it.t === 'merch-table') renderMerchTable(it);
   else if (it.t === 'canteen-shift') renderCanteenShift(it);
   else if (it.t === 'self-promo') renderSelfPromo(it);
@@ -8541,6 +8542,11 @@ function weekChoiceTabs(box,grid,buttons) {
   fit();
 }
 // The full set remains visible on large screens. Short layouts use the two groups.
+function canShootDroughtClip(w,state=s,stage=curStage()) {
+  return !!(!state.circuit && stage>=4 && state.babyfaceNamed && mercName(state)
+    && !state.f.mustWork && !state.f.droughtClipPosted && !injuryRestrictions(state).forced
+    && state.mo?.cal && !state.mo.cal.some((week,i)=>i>=w && week.show && !week.missed && !week.crewOnly));
+}
 function renderGap(it){
   const cell = s.mo.cal[it.w];
   if (cell.gap === 'ot') {
@@ -8585,6 +8591,13 @@ function renderGap(it){
   if (routine && !s.f.mustWork && (s.sk < 30 || (canPlanTape(nextOffer) && !carried.scout)) &&
       (curStage()>=2 || s.f.hallMatchOnTape)) acts.push({k:'tape',t:'Watch match tape'});
   if (routine && !s.f.mustWork && availableShowMedia()) acts.push({k:'media',t:matchMediaAction(s.f.matchHighlights)[0]});
+  if (canShootDroughtClip(it.w)) {
+    const appeal=Math.min(DROUGHT_CLIP_APPEAL,Math.max(0,100-s.ca));
+    const reach=previewCareerNumbers('media-drought-clip',s.ca+appeal);
+    acts.push({k:'drought-clip',t:'Film '+billedName()+' vs '+maskLabel(),
+      d:'No match on the calendar. Play both parts in a backyard gag. Takes a weeknight.',
+      hits:[...(appeal?['+'+appeal+' Crowd Appeal']:[]),reach.views+' video views','No cash or bumps']});
+  }
   if (!s.f.mustWork && canAskWrestlers(s,curStage())) acts.push({k:'outreach',t:'Message wrestlers on other cards',
     d:'Ask if their booker needs another wrestler. Uses a weeknight.',hits:['No date promised']});
   if (!s.f.mustWork && canPostArchive(s,curStage())) acts.push({k:'post-tape',t:'Post your full match',
@@ -8607,10 +8620,10 @@ function renderGap(it){
     const cashChange = a.k==='work' ? WEEKLY_WORK_CASH : -fee;
     const trip = routine && !gymShort && nextOffer && !bookerHold(nextOffer.v) && !injuryHold(next) ? weekTripImpact(nextOffer,cashChange) : '';
     b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span>';
-    b.querySelector('.ico').innerHTML = (a.k === 'media' ? ACT_ICON.promo : ACT_ICON[a.k==='physio'?'rest':a.k]) || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
+    b.querySelector('.ico').innerHTML = (['media','drought-clip'].includes(a.k) ? ACT_ICON.promo : ACT_ICON[a.k==='physio'?'rest':a.k]) || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
     const mark = document.createElement('i'); mark.className = 'act-mark'; mark.setAttribute('aria-hidden','true');
     mark.innerHTML = b.querySelector('.ico').innerHTML; b.append(mark);
-    ComicHud.careerArt(b,a.k==='errand'&&!home?'crew':a.k==='outreach'?'collect':a.k==='post-tape'?'tape':a.k,!s.circuit);
+    ComicHud.careerArt(b,a.k==='errand'&&!home?'crew':a.k==='outreach'?'collect':a.k==='post-tape'?'tape':a.k==='drought-clip'?'promo':a.k,!s.circuit);
     b.querySelector('b').textContent = a.t;
     const preview = routine ? storyWeekPreview(a.k,it.w,next,carried,nextOffer) : null;
     b.querySelector('span').textContent = gymShort ? 'You need $'+fee+' for this session.' : (preview?.d || details[a.k] || a.d);
@@ -8675,6 +8688,7 @@ function doGap(it, k, creditor){
   if (busy || s.q?.[s.qi] !== it || k === 'physio' && (s.circuit || s.f.mustWork || s.mon<PHYSIO_FEE || !Object.keys(injuryRecoveryPlan(s,'physio')).length)) return;
   if (k==='outreach' && (s.f.mustWork || !canAskWrestlers(s,curStage()))) return;
   if (k==='post-tape' && (s.f.mustWork || !canPostArchive(s,curStage()))) return;
+  if (k==='drought-clip' && !canShootDroughtClip(it.w)) return;
   stopTyping();
   if (k === 'collect') {
     s.q[s.qi] = { t:'collect', v:creditor, w:it.w, ctx:weekCtx(it.w, 'An unpaid envelope', 'home') };
@@ -8698,7 +8712,7 @@ function doGap(it, k, creditor){
   s.mo.cal[it.w].gap = k;
   if (k === 'work') s.f.mustWork = false;
   const beats = genGap(k, it.w);
-  if (ask && !broke && ['work','gym','weights','mobility','light','rest','physio','promo','media','tape','corner','comeback','lawn','outreach','post-tape'].includes(k)) snubAsk(ask, beats);
+  if (ask && !broke && ['work','gym','weights','mobility','light','rest','physio','promo','media','tape','corner','comeback','lawn','outreach','post-tape','drought-clip'].includes(k)) snubAsk(ask, beats);
   s.q.splice(s.qi, 1, ...beats);
   busy = false; renderQ();
 }
@@ -8817,6 +8831,7 @@ function regularWorkBeat(w, followup = false) {
     e:{mon:amt,bod:worn ? -2 : -1},impact:site ? {[site]:1} : undefined,amt,payLabel:'Regular work pay',mood:worn ? 'tired' : 'n',w,ctx:weekCtx(w,'Day Job','dayJob')});
 }
 function genGap(k, w){
+  if(k==='drought-clip')return [{t:k,w,frame:0,txt:'',ctx:weekCtx(w,'The phone-camera match','home')}];
   if(k==='outreach') {
     s.f.askedOutsideWrestlers=true;
     addCareerMail('outreach:seen',w,{channel:'dm',sender:'Wrestler on the card',subject:'Asking about a spot',
@@ -9467,6 +9482,70 @@ function renderMatchReel(it) {
   paint();targets.firstElementChild.focus({preventScroll:true});
 }
 
+
+// The camera never shows both gimmicks at once. Cut the playback straight
+// from one still to the next; never add a split screen or a second sprite.
+const DROUGHT_CLIP_APPEAL=3;
+const DROUGHT_CLIP_SHOTS=Object.freeze([
+  {file:'bushido-open',side:'blue',sfx:'WHOOSH!',caption:'You swing at absolutely nothing. The phone is propped against a pot plant.',next:'Cut to the sell'},
+  {file:'merc-sell',side:'red',sfx:'WHAM!',caption:'Across the yard, your other self sells it a beat late. Leave that in.',next:'Cut to the comeback'},
+  {file:'merc-reply',side:'red',sfx:'WHIP!',caption:'You glare at the empty space and throw your big comeback. There’s still nobody there.',next:'Cut to the payoff'},
+  {file:'bushido-chair',side:'blue',sfx:'CLACK!',caption:'Back by the garage, you drop into a lawn chair. It creaks louder than the hit.',next:'Post the video'}
+]);
+function renderDroughtClip(it) {
+  hideRight(); stopTyping(); setLeft('n');
+  const me=billedName(), heel=maskLabel();
+  const box=$('choices'), clip=document.createElement('section');
+  clip.className='drought-film';
+  clip.setAttribute('aria-label','Phone-camera match');
+  const head=document.createElement('header');
+  const title=document.createElement('h2');title.textContent=me+' vs '+heel;
+  const kicker=document.createElement('b');kicker.textContent='One phone. Two gimmicks. No booking.';
+  head.append(kicker,title);
+  const stage=document.createElement('figure');stage.className='drought-viewfinder';
+  const draw=(focus=false)=>{
+    const {file,side,sfx,caption,next}=DROUGHT_CLIP_SHOTS[it.frame];
+    clip.dataset.side=side;
+    const still=document.createElement('img');
+    still.alt=(side==='blue'?me:heel)+' alone in the shot.';
+    still.src=artworkURL('assets/drought-clip/'+file+'.webp');
+    const slate=document.createElement('b');slate.className='drought-slate';
+    slate.textContent='REC • SHOT '+(it.frame+1)+' / '+DROUGHT_CLIP_SHOTS.length+' · '+(side==='blue'?me:heel);
+    const sound=document.createElement('strong');sound.className='drought-sfx';sound.textContent=sfx;
+    sound.setAttribute('aria-hidden','true');
+    // Replace the old still outright rather than fading it over the new one.
+    stage.replaceChildren(still,slate,sound);
+    const words=document.createElement('p');words.className='drought-caption';
+    words.setAttribute('role','status');words.textContent=caption;
+    const nav=document.createElement('footer');
+    const action=contButton(next,()=>{
+      if(s.q?.[s.qi]!==it || !clip.isConnected) return;
+      if(it.frame<DROUGHT_CLIP_SHOTS.length-1){it.frame++;save();draw(true);return;}
+      s.f.droughtClipPosted=true;
+      s.q.splice(s.qi,1,R({kind:'media-drought-clip',speaker:'Your wrestling page',head:'The match nobody booked',
+        txt:'Someone shares the lawn-chair fall. The comments start arguing over which version of you sold it better. It’s your most ridiculous clip. It’s not match tape, and there’s no envelope, but people are still watching.'+(it.txt?' '+it.txt.trim():''),
+        w:it.w,e:{ca:DROUGHT_CLIP_APPEAL,...it.e},ctx:weekCtx(it.w,'Your wrestling page','home'),mood:'h'}));
+      renderQ();
+    });
+    nav.append(action);
+    if(it.frame===DROUGHT_CLIP_SHOTS.length-1) {
+      const replay=document.createElement('button');replay.type='button';replay.className='choice-btn';replay.textContent='Replay the cuts';
+      replay.onclick=()=>{if(s.q?.[s.qi]===it){it.frame=0;save();draw(true);}};
+      nav.prepend(replay);
+    }
+    const edit=document.createElement('aside');edit.className='drought-edit';
+    const label=document.createElement('b');label.textContent='On the edit desk';
+    const steps=document.createElement('ol');steps.className='drought-steps';steps.setAttribute('aria-label','Shot progress');
+    for(let i=0;i<DROUGHT_CLIP_SHOTS.length;i++){
+      const step=document.createElement('li');step.textContent=String(i+1).padStart(2,'0');
+      step.dataset.done=String(i<it.frame);if(i===it.frame)step.setAttribute('aria-current','step');steps.append(step);
+    }
+    edit.append(label,steps,words,nav);
+    clip.replaceChildren(head,stage,edit);
+    if(focus)action.querySelector('button').focus({preventScroll:true});
+  };
+  box.replaceChildren(clip);draw();
+}
 
 const MERCH_SIZES = {kids:'Kids',medium:'Adult M',large:'Adult L'};
 const MERCH_INITIAL = {kids:2,medium:2,large:2};
@@ -17175,6 +17254,10 @@ function validState(x){
         && Number.isInteger(i.heat) && i.heat>=0 && i.heat<=6 && typeof i.first === 'boolean'
         && (i.first ? i.v==='bcw' && i.w==null && i.ctx.bg==='firstShirtTable'
           : !!x.mo && Object.hasOwn(SHOW_CARDS,i.v) && Number.isInteger(i.w) && i.w>=0 && i.w<4))
+      || (i.t === 'drought-clip' && !x.circuit && !x.f.droughtClipPosted && !!x.mo && i.ctx?.bg==='home'
+        && x.babyfaceNamed && !!mercName(x) && typeof i.txt==='string' && (i.e==null || [-1,-2].includes(i.e.rp))
+        && Number.isInteger(i.w) && i.w>=0 && i.w<4 && x.mo.cal[i.w].gap==='drought-clip'
+        && Number.isInteger(i.frame) && i.frame>=0 && i.frame<DROUGHT_CLIP_SHOTS.length)
       || (i.t === 'reel-cut' && !x.circuit && !!x.mo && i.ctx?.bg === 'home' && x.f.matchHighlights === 'clip'
         && typeof i.txt === 'string' && (i.e == null || [-1,-2].includes(i.e.rp))
         && Number.isInteger(i.w) && i.w>=0 && i.w<4 && x.mo.cal[i.w].gap === 'media')
@@ -17474,6 +17557,7 @@ function recapGoal(state) {
 const CAREER_NUMBER_LIMIT = 999999999;
 const CAREER_NUMBER_LABELS = ['followers','bestVideo','shirts'];
 const CAREER_MEDIA = Object.freeze({
+  'media-drought-clip':[32,490],
   promo:[9,65], 'media-video':[24,260], 'media-photo':[14,0], 'celebrity-video':[19,380],
   'media-match-tape':[12,110],
   'media-reel-rough':[19,185], 'media-reel-cut':[36,230], 'media-reel-roar':[24,410], 'media-reel-chant':[42,320]
@@ -17535,12 +17619,14 @@ function careerGoals(state) {
     }
     goals.push(repeat);
     const clip=f.matchHighlights==='clip';
+    const backyard=canShootDroughtClip(state.mo?.wk ?? 0,state,stage);
+    const backyardHint='No show left this month? Film the phone-camera match in Your Week → Requests & Prep.';
     goals.push(target('followers','Reach 50 followers',clip
       ? 'Your Week → Requests & Prep → Cut a match reel. Publish it for fans; a private pitch doesn’t gain followers.'
-      : 'Film a promo on a free weeknight, or publish a ringside photo or clip.',n.followers||0,50));
+      : backyard ? backyardHint : 'Film a promo on a free weeknight, or publish a ringside photo or clip.',n.followers||0,50));
     goals.push(target('views','Get 250 views on one video',clip
       ? 'Use Cut a match reel. If the crowd was hot, open with the crowd and end on the finish for a stronger hook.'
-      : 'Get usable match footage at a filmed show, then publish a reel. Photos don’t count toward video views.',n.bestVideo||0,250));
+      : backyard ? backyardHint : 'Get usable match footage at a filmed show, then publish a reel. Photos don’t count toward video views.',n.bestVideo||0,250));
   }
   if (stage>=3 && (onRoad || f.hallMatchOnTape || stage>=4))
     goals.push(target('road','Work your first interstate booking','Look for an interstate date you can afford. Work a match there; travelling or helping the crew alone doesn’t count.',Number(onRoad)));
