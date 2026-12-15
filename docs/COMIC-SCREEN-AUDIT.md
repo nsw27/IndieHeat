@@ -31,3 +31,9 @@ their ready state; their separate functional tests cover the timing and payouts.
 This audit is template coverage, not a full branch-by-branch run through every
 story choice or a native Windows verification. No packaging or release is part
 of the pass. Match rules, save format, fees, rewards and story branching are unchanged.
+
+Baseline exceptions reproduced unchanged: the older trip test still expects the
+retired “Earn the shortfall” wording, and the older injury-map test expects nine
+buttons after the Nose region was added. The updated screen audit opens both
+screens; independent tests exercised the inbox, live match calls, canteen,
+promo and month ledger.
