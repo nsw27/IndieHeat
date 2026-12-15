@@ -91,7 +91,7 @@ const {resolve}=require('node:path');
    return [clean[0].txt,clean[1].txt,fallen[0].txt,!!s.f.torchPassed,s.f.internationalChampion??false,preloadOpponentDown('assets/wrestlers/crimson-star-ring.webp')?.key,clean[1].ctx.bg,fallen[1].ctx.bg];
  });
  assert.match(outcomes[0],/holds it up himself/);assert.match(outcomes[0],/Circuit unlock: Crimson Star/);assert.match(outcomes[1],/next one’s yours to call/);
- assert.match(outcomes[2],/doesn’t make a show/);assert.deepEqual(outcomes.slice(3),[false,false,'crimson-star','crimsonHandRaise','crimsonQuietFinish']);
+ assert.match(outcomes[2],/rests a hand on your shoulder/);assert.deepEqual(outcomes.slice(3),[false,false,'crimson-star','crimsonHandRaise','crimsonQuietFinish']);
  await p.waitForFunction(()=>document.querySelector('#momentPanel img').naturalWidth>0);
  assert.match(await p.locator('#momentPanel img').getAttribute('src'),/crimson-hand-raise\.webp/);
  for(const [width,height] of [[1366,768],[1024,576],[390,844]]){
@@ -104,7 +104,7 @@ const {resolve}=require('node:path');
  await p.evaluate(()=>showRoughTorch());
  await p.locator('#momentPanel img').evaluate(el=>el.decode());
  assert.match(await p.locator('#momentPanel img').getAttribute('src'),/crimson-quiet-finish\.webp/);
- assert.equal(await p.locator('#momentPanel figcaption').textContent(),'After the bell');
+ assert.equal(await p.locator('#momentPanel figcaption').textContent(),'A word from Crimson');
  for(const [width,height] of [[1366,768],[1024,576],[390,844]]){
    await p.setViewportSize({width,height});
    const box=await p.locator('#momentPanel').boundingBox();
