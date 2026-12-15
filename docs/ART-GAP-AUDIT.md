@@ -43,3 +43,12 @@ Generic or deliberately anonymous contacts still use the fallback. A broader swe
 | One More Saturday | `one-more-saturday-offer.webp` | The last offer the player can act on, only if the date choice is still open. |
 
 The panels describe what's on the table, not which option the player picks. Outcomes switch back to the relevant room, including when resumed from a save. Text, choices and money stay live and the underlying decisions are unchanged.
+
+## Interstate decisions
+
+| Beat | Illustration | When it appears |
+| --- | --- | --- |
+| The undercard | `interstate-undercard.webp` | Untied boots and an unused practice mat show that the crew aren't ready, without depicting the outcome. |
+| Twelve minutes | `interstate-soundcheck.webp` | The next hall's sound desk puts the long entrance track beside the ten-minute match limit. The decision now stays in that hall instead of returning to the drive backdrop. |
+
+Both choices keep their original consequences and switch from the setup art to the venue after the choice, including when reloading. `tools/check-interstate-art.cjs` covers each outcome at desktop and compact sizes.
