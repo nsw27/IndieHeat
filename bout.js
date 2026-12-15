@@ -382,7 +382,7 @@ function heelLedExchange(b) {
       'heel-shine-arm':{label:'Call a clean escape and give them the first exchange', support:2, trust:1, motion:'bump',
         text:'You call the escape from the hold. You take the fall and let them stand where the front row can see them. The kid by the post has already picked a side.'},
       'heel-shine-cheat':{label:'Pull the handshake, then let them catch you clean', support:1, heat:2, wind:-1, motion:'bump',
-        text:'You pull the handshake. They catch you trying a second shortcut and you go down. The crowd boos you; a few start clapping for the babyface.'}
+        text:'You pull the handshake. They catch your next trick and drop you. The front row boos, then claps for them.'}
     }
   };
   if (b.phase === 1) return {
@@ -391,7 +391,7 @@ function heelLedExchange(b) {
       'heel-heat-hold':{label:'Take the wrist and slow it down', support:1, heat:1, wind:1, trust:1, motion:'lock',
         text:'You take the wrist and stay in the middle. You call the next opening under your breath. They can hear you; the crowd can only see them trying to reach the ropes.'},
       'heel-heat-shortcut':{label:'Cut them off with a cheap big boot', heat:2, wind:-1, trust:-1, motion:'strike',
-        text:'You catch them turning with the big boot where half the room can see it. They boo you. That doesn’t mean they’re asking for the babyface yet.'},
+        text:'You cut them off with a cheap boot. The front row boos you, but they’re not calling for the babyface yet.'},
       'heel-heat-slam':{label:'Plant them with a body slam',heat:3,wind:-3,wear:1,motion:'slam',position:'centre',
         text:'You call it low, set your feet and plant them in the centre. The canvas thuds. You leave them enough room to sell the fall before you close in.'}
     }

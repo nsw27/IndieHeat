@@ -76,6 +76,10 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    const portrait=await panel.boundingBox(), bubble=await panel.locator('blockquote').boundingBox();
    assert.ok(bubble.height>0 && bubble.y+bubble.height<=portrait.y+portrait.height,'dialogue balloon has room');
    assert.ok(await p.locator('#choices button').first().isEnabled(),'next exchange remains usable');
+   if(mode==='caught') {
+    const fits=await p.evaluate(()=>$('dialogue').getBoundingClientRect().bottom<=$('dbox').getBoundingClientRect().bottom);
+    assert.equal(fits,true,'the entire Shine caption must be readable without scrolling');
+   }
    const cards=await p.evaluate(()=>{
     const rec={masked:true};const colors=[true,false].map(preview=>{
      const card=matchCard('Shane Danger','Test card','', '',false,'shane',maskLabel(),{...rec,preview});
