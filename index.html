@@ -5347,7 +5347,7 @@ function opponentArtwork(opp, who = 'opp', mood = 'n') {
   return face ? 'assets/wrestlers/' + face.file : castArt(who, mood);
 }
 const MERC_ART = { n:'bust.png', d:'stand.png', h:'taunt.png', a:'reach.png', s:'bust.png', hurt:'bust.png', tired:'stand.png' };
-const MERC_RING = { stance:'stand-ring.png', reach:'reach-ring.png', guard:'taunt-ring.png' };
+const MERC_RING = { stance:'ready', reach:'reach', guard:'guard' };
 function portraitPath(who, mood, look, handprint, billed) {
   if (who === 'you' && circuitWrestler()) return circuitWrestlerStand();
   if (who === 'you' && handprint) return "assets/bushido/training/Bushido's post-practice bruised portrait.png";
@@ -8983,6 +8983,7 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
   const path = opponentArtwork(opp, who);
   if (recap) {
     card.classList.add(recap.preview ? 'match-preview' : 'match-recap');
+    card.toggleAttribute('data-merc-corners',!!recap.masked);
     const lights = document.createElement('div');
     lights.className = 'recap-lights';
     lights.setAttribute('aria-hidden', 'true');
@@ -13112,12 +13113,10 @@ function updateBoutCamera() {
     }
     if (art.dataset.bushidoPose) {
       const stance = art.dataset.mask !== 'true';
-      const frames = stance
-        ? { stance:[104,31,140,143], guard:[91,33,157,160], reach:[88,34,163,143] }
-        : { stance:[109,24,126,140], guard:[99,24,142,140], reach:[99,24,142,140] };
+      const frames = { stance:[104,31,140,143], guard:[91,33,157,160], reach:[88,34,163,143] };
       const fightback=stance && pose==='reach' && art.hasAttribute('data-fightback-pose');
-      const ready=art.dataset.approvedGear!=='false' && (fightback ? matchPoseReady['bushido-fightback']
-        : pose==='stance' && matchPoseReady[combatPoseKey(stance?'bushido':'merc','ready')]);
+      const ready=art.dataset.approvedGear!=='false' && (!stance ? matchPoseReady['merc-'+MERC_RING[pose]]
+        : fightback ? matchPoseReady['bushido-fightback'] : pose==='stance' && matchPoseReady['bushido-ready']);
       if (roster) {
         const path=circuitWrestlerStand(roster);
         const [left,top,span,tall,aspect]=PORTRAIT_FRAMES[path] || [0,0,1,1,.68];
@@ -13126,11 +13125,13 @@ function updateBoutCamera() {
         const shadow=$('paintedPlayerShadow');
         for(const [key,value] of Object.entries({cx:center,cy:floor-1,rx:width*span*.4,ry:3.8}))shadow.setAttribute(key,value);
         art.dataset.playerGround='ready';
-      } else if (ready?.aspect) {
-        const depth = fightback ? (wide ? 118 : 126) : wide ? 112 : 123;
+      } else if (!stance || ready?.aspect) {
+        // Merc's old waist-up images extended below the camera or were already clipped.
+        // Keep each complete illustration above the same canvas contact line.
+        const depth = !stance ? (wide ? 108 : 116) : fightback ? (wide ? 118 : 126) : wide ? 112 : 123;
         const center=stance ? 167 : 169, floor=144;
-        const width=depth*ready.aspect;
-        if (player.getAttribute('href') !== ready.url) player.setAttribute('href',ready.url);
+        const width=depth*(ready?.aspect || .76);
+        if (ready?.url && player.getAttribute('href') !== ready.url) player.setAttribute('href',ready.url);
         for (const [key,value] of Object.entries({x:center-width/2,y:floor-depth,width,height:depth})) player.setAttribute(key,value);
         const shadow=$('paintedPlayerShadow');
         for (const [key,value] of Object.entries({cx:center,cy:floor-1,rx:width*.40,ry:3.8})) shadow.setAttribute(key,value);
@@ -13325,7 +13326,7 @@ function ringMoveBeat(impact,b) {
   return base;
 }
 const matchPoseReady={};
-const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick'],merc:['ready','kneel','seated','slam','clothesline','dropkick','bigboot']};
+const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick'],merc:['ready','reach','guard','kneel','seated','slam','clothesline','dropkick','bigboot']};
 function combatPoseKey(gear,move){ return gear+'-'+move; }
 function preloadMatchPoses() {
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
@@ -13335,7 +13336,7 @@ function preloadMatchPoses() {
     const img=new Image(), entry=matchPoseReady[key]={url,aspect:0};
     img.onload=()=>{
       entry.aspect=img.naturalWidth/img.naturalHeight;
-      if ($('vn').classList.contains('in-bout') && ['ready','fightback'].includes(move)) updateBoutCamera();
+      if ($('vn').classList.contains('in-bout') && ['ready','fightback','guard','reach'].includes(move)) updateBoutCamera();
     };
     img.src=url;
   }
@@ -14193,6 +14194,11 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   const named=!ref && namedExchangePanel(opponent,b);
   const useOpponent=!!named || tookHit || last.move==='reel-let-go' || last.move==='concede-cut';
   const closeTaunt=shane && useOpponent && last.move!=='reel-let-go';
+  // Cheating earns a heel cut-in only when the audience actually reacts.
+  // If the babyface catches Merc, their reply keeps the panel instead.
+  const mercHeat=b.mask && !ref && !useOpponent && !b.heelCued && b.heat>last.heatBefore
+    && ['heel-handshake','heel-cutoff','heel-heat-shortcut'].includes(last.move);
+  const mercHandshake=mercHeat && last.move==='heel-handshake';
   const player=activeRingBilling(it);
   const homeGear=!b.mask && b.bushidoGear!==false && !circuitWrestler();
   const rally=last.move==='wait-crowd' && b.heat>last.heatBefore;
@@ -14208,6 +14214,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   const path=ref ? 'assets/referee/'+refArt+(onlyTwo?'-two-close.webp':'-break-close.webp')
     : named ? named.path
     : useOpponent ? closeTaunt ? 'assets/wrestlers/shane-ring-taunt-close.webp' : shane ? NAMED_WRESTLER_REACTIONS.shaneCamera : opponentArtwork(opponent,who,'a')
+    : mercHeat ? 'assets/merc/'+(mercHandshake?'heel-handshake-close.webp':'heel-heat-close.webp')
     : crowdRally ? 'assets/wrestlers/bushido-crowd-rally.webp'
     : comeback ? 'assets/wrestlers/bushido-comeback-close.webp'
     : breathing ? 'assets/action-poses/bushido-seated.webp'
@@ -14215,6 +14222,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   const words=ref ? (onlyTwo ? 'Only two!' : last.move==='booked' ? 'Foot on the rope!' : 'Rope! Break it up!') : named ? named.words : useOpponent
     ? shane ? last.move==='reel-let-go' ? 'Keep that camera on me.' : 'Can’t hear ya!'
       : b.opponentStyle==='bull' ? 'You’re not going anywhere.' : 'Up you get.'
+    : mercHeat ? (mercHandshake ? 'Too slow.' : 'Boo louder!')
     : crowdRally ? (rally ? 'I hear you!' : 'Let me hear you!')
       : landed ? b.mask ? 'That shut you up.' : last.move==='reel-take-back' ? 'My turn!' : 'Still in this!'
       : breathing ? 'Breathe. Listen.' : motion==='reset' ? 'Back to centre.' : 'Stay with it.';
@@ -14230,8 +14238,8 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   panel.querySelector('figcaption').textContent=ref ? 'Referee' : useOpponent ? opponent : player;
   panel.dataset.speaker=ref?'ref':useOpponent?'other':'you';
   panel.dataset.beat=motion || 'exchange';
-  panel.toggleAttribute('data-closeup',closeTaunt || comeback);
-  panel.dataset.reaction=onlyTwo?'two':ref?'ref':named?named.kind:closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
+  panel.toggleAttribute('data-closeup',closeTaunt || comeback || mercHeat);
+  panel.dataset.reaction=onlyTwo?'two':ref?'ref':mercHeat?(mercHandshake?'merc-handshake':'merc-heat'):named?named.kind:closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
   panel.style.setProperty('--reaction-delay',animate?(moveBeat?.delay ?? (tookHit ? .26 : 0))+'s':'0s');
   panel.classList.remove('exchange-reveal');
   panel.hidden=false;
@@ -14244,6 +14252,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   clearCrowdInsert();
   meetStoryPerson(null,it.opp);
   const b = it.b, last = b.last, result = last?.result;
+  $('vn').toggleAttribute('data-merc-corners',!!b.mask && !b.drill);
   if (!b.drill && b.phase === 0 && !last && !ringerSeen.has(b)) {
     ringerSeen.add(b);
     playCues(['bell']);
@@ -14392,8 +14401,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   art.toggleAttribute('data-fightback-pose',fightbackPose);
   if (b.mask) {
     for (const [pose, file] of Object.entries(MERC_RING)) {
-      const ready=pose==='stance' && matchPoseReady['merc-ready'];
-      const href = ready?.aspect ? ready.url : artworkURL('assets/merc/' + file);
+      const href=artworkURL('assets/action-poses/merc-'+file+'.webp');
       if (bushidoMatchArt[pose].getAttribute('href') !== href) {
         bushidoMatchArt[pose].dataset.ready = '';
         bushidoMatchArt[pose].setAttribute('href', href);
