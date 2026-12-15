@@ -69,6 +69,10 @@ const {pathToFileURL}=require('node:url');
     assert.equal(await panel.locator('[data-entrance-answer]').count(),3);
     assert.equal(await panel.locator('.mic-round').textContent(),'Exchange '+(round+1)+' / 3');
     await faceSafe();
+    assert.equal(await panel.locator('.mic-portrait').evaluateAll(els=>{
+      const [a,b]=els.map(el=>el.querySelector('.mic-atlas').getBoundingClientRect());
+      return Math.abs(a.width-b.width)<1 && Math.abs(a.height-b.height)<1;
+    }),true,'both promo portraits share the same crop');
     if(masked && round===0) {
       assert.match(await panel.locator('blockquote').textContent(),/my spot/);
       assert.match(await panel.locator('[data-entrance-answer=work]').textContent(),/Get in his face/i);
@@ -90,7 +94,10 @@ const {pathToFileURL}=require('node:url');
     assert.equal(await panel.locator('blockquote').textContent(),line);
     assert.equal(await panel.locator('blockquote').getAttribute('data-speaker'),'player');
     await faceSafe();
-    if(!masked && key==='snap')assert.match(await panel.locator('.mic-portrait[data-side=player] img').getAttribute('src'),/bushido-mic-laugh\.webp$/);
+    assert.match(await panel.locator('.mic-portrait[data-side=player] img').getAttribute('src'),
+      masked?/promo-battle\/merc\.webp$/:/promo-battle\/bushido\.webp$/);
+    const actor=panel.locator('.mic-portrait[data-side=player]');
+    assert.equal(await actor.getAttribute('data-expression'),key==='work'?'angry':'taunt');
     await panel.locator('.mic-after').waitFor({state:'visible'});
     fought.push(await p.evaluate(()=>s.q[s.qi].replies.at(-1)));
     if(process.env.CAPTURE_MIC && round===0 && width===1366){
@@ -118,6 +125,12 @@ const {pathToFileURL}=require('node:url');
   }
   const check=await browser.newPage();
   await check.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
+  const sheets=await check.evaluate(()=>Promise.all(['bushido','merc',...Object.keys(LIVE_MICS)].map(async who=>{
+    const atlas=new Image();atlas.src=artworkURL('assets/promo-battle/'+who+'.webp');
+    await atlas.decode();return [who,atlas.naturalWidth,atlas.naturalHeight];
+  })));
+  assert.equal(sheets.length,7);
+  assert.ok(sheets.every(([,width,height])=>width===3*height && height>=400));
   const personal=await check.evaluate(()=>{
    const init=(bod,injuries)=>{
      s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,
