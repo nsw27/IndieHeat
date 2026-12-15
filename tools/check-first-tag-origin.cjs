@@ -30,7 +30,7 @@ const {chromium}=require('playwright');
     s.step=story[s.scene].steps.findIndex(st=>st.firstTagOrigin);showScreen('play');updateBars();show();finishTyping();
    },width===1366);
    assert.match(await p.locator('#dialogue').textContent(),width===1366?/Larkhaven/:/haven’t worked with/);
-   const checkSpread=async caption=>{
+   const checkSpread=async (caption,reverse)=>{
     const boxes=await p.evaluate(()=>{
      const box=id=>{const r=$(id).getBoundingClientRect();return {top:r.top,right:r.right,bottom:r.bottom,left:r.left,height:r.height,width:r.width};};
      const action=$('choices').querySelector('button[data-primary="cont"]');
@@ -44,7 +44,11 @@ const {chromium}=require('playwright');
      };
     });
     assert.equal(boxes.caption,caption);
-    assert.equal(boxes.source,boxes.image,'Detail comes from the current beat only');
+    if (reverse) {
+     assert.notEqual(boxes.source,boxes.image,'This spread needs a new angle, not a crop');
+     assert.ok(boxes.source.endsWith('/'+reverse));
+     assert.equal(await p.locator('#storyDetail [role=img]').count(),1);
+    } else assert.equal(boxes.source,boxes.image,'Detail comes from the current beat only');
     assert.ok(boxes.inset.height>=64 && boxes.hero.right<=boxes.inset.left,'Distinct illustration columns');
     assert.ok(boxes.reading.top>=boxes.inset.bottom,'Dialogue must not cover the detail');
     assert.ok(boxes.next.top>=boxes.reading.bottom && boxes.next.bottom<=height,'Continue must be visible below dialogue');
@@ -97,7 +101,7 @@ const {chromium}=require('playwright');
    await next();
    assert.match(await p.locator('#dialogue').textContent(),/full hour/);
    await p.waitForFunction(()=>$('momentPanel').querySelector('img').src.endsWith('one-off-crowd-leaves.webp') && $('momentPanel').querySelector('img').naturalWidth>1200 && !$('momentPanel').hidden);
-   await checkSpread('The walkout');
+   await checkSpread('The walkout','one-off-walkout-reverse.webp');
    if(process.env.FIRST_TAG_SHOTS)await p.screenshot({path:'/tmp/ih-first-tag-walkout-'+width+'.png'});
    await next();
    assert.match(await p.locator('#dialogue').textContent(),/never noticed it emptying/);
@@ -107,7 +111,7 @@ const {chromium}=require('playwright');
    await next();await next();
    assert.match(await p.locator('#dialogue').textContent(),/Framehouse/);
    await p.waitForFunction(()=>$('momentPanel').querySelector('img').complete && $('momentPanel').querySelector('img').naturalWidth>1200);
-   await checkSpread('The tag footage');
+   await checkSpread('The tag footage','one-off-marlowe-reaction.webp');
    if(process.env.FIRST_TAG_SHOTS)await p.screenshot({path:'/tmp/ih-first-tag-'+width+'.png'});
    await next();
    assert.equal(await p.evaluate(()=>s.mon),250,'No generic payday after Wade disappears.');

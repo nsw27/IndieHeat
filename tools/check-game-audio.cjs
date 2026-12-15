@@ -16,6 +16,12 @@ const { chromium } = require('playwright');
     await page.addInitScript(() => {
       const AudioElement = window.Audio;
       window.audioProbe = [];
+      window.playedAudio = [];
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function(){
+        if (this instanceof AudioElement) playedAudio.push(this.src);
+        return play.call(this);
+      };
       window.Audio = function Audio(src) {
         const player = src ? new AudioElement(src) : new AudioElement();
         window.audioProbe.push(player);
@@ -38,10 +44,15 @@ const { chromium } = require('playwright');
     assert.equal(await music.textContent(),'Music: Off');
     assert.equal(await playing('menu-rock',true),0);
     // Music-only mute must still play gameplay feedback.
-    await page.evaluate(()=>playCues(['slam','pinSlap','bell','cheer','success','blockedMove']));
+    await page.evaluate(()=>playCues(['slam','pinSlap','bell','ringRoar','ringRise','strike','mat','success','blockedMove']));
     await page.waitForFunction(() => audioProbe.some(a=>!a.loop && a.readyState>=2 && !a.paused));
     await page.waitForFunction(() => audioProbe.filter(a=>!a.loop).length>=10 &&
        audioProbe.filter(a=>!a.loop).every(a=>a.readyState>=2 && !a.error));
+    if (!packaged) {
+      await page.waitForFunction(()=>[
+        'ring-heavy-bump','pin-slap','ring-finish','ringside-roar','ringside-rise','ring-punch','ring-mat-bump'
+      ].every(file=>playedAudio.some(src=>src.endsWith('/'+file+'.ogg'))));
+    }
     const master = page.locator('#title [data-audio-master]');
     await master.click();
     assert.equal(await master.textContent(),'Sound: Off');
@@ -77,6 +88,8 @@ const { chromium } = require('playwright');
       renderQ();
     });
     assert.ok((await sounds()).filter(([loop])=>loop).every(([,paused])=>paused),'No soundtrack masking match cues');
+    if (!packaged) await page.waitForFunction(()=>playedAudio.some(src=>src.endsWith('/ring-opening.ogg')));
+
     await page.waitForFunction(() => audioProbe.some(a=>!a.loop && !a.paused && a.readyState>=2));
     await page.evaluate(()=>{
       s=freshState();s.name='Ari';s.scene=story.findIndex(sc=>sc.loc==='Ternhaven');s.stageSeen=6;s.step=0;s.mon=120;

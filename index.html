@@ -5178,9 +5178,9 @@ const STORY_DETAILS = {
   oneOffBoots:['Under the curtain','38% 84%',2.8],
   oneOffClownMain:['Wade won’t call it','77% 0%',2.45],
   oneOffClownLate:['A room going quiet','44% 16%',2.8],
-  oneOffCrowdLeaves:['The walkout','14% 29%',2.25],
+  oneOffCrowdLeaves:['The walkout','50% 43%','cover','assets/story-moments/one-off-walkout-reverse.webp','Seen between the vacated chairs, a parent leads a child toward the exit.'],
   oneOffPayTable:['The empty tin','23% 71%',2.7],
-  oneOffRingReturn:['The tag footage','68% 33%',3.5],
+  oneOffRingReturn:['The tag footage','50% 33%','cover','assets/story-moments/one-off-marlowe-reaction.webp','From the camcorder’s point of view, Marlowe looks down at the footage and smiles.'],
   framehouseTapeReview:['Marlowe checks the tape','30% 55%',3.1],
   gabeSideDoor:['Outside the hall','81% 14%',2.6],
   interstateLoadoutShared:['The other end','82% 29%',2.5],
@@ -5190,11 +5190,16 @@ function syncStoryDetail(key, art){
   const fig=$('storyDetail'), detail=Object.hasOwn(STORY_DETAILS,key) ? STORY_DETAILS[key] : null;
   fig.hidden=!art || !detail;
   const plate=fig.firstElementChild;
+  const alt=!fig.hidden && detail[4];
+  if (alt) plate.removeAttribute('aria-hidden');
+  else plate.setAttribute('aria-hidden','true');
+  if (alt) { plate.setAttribute('role','img'); plate.setAttribute('aria-label',alt); }
+  else { plate.removeAttribute('role'); plate.removeAttribute('aria-label'); }
   if (fig.hidden) { plate.removeAttribute('style'); fig.lastElementChild.textContent=''; return; }
-  const [caption,position,zoom]=detail;
-  plate.style.backgroundImage='url("'+artworkURL(art.src)+'")';
+  const [caption,position,zoom,reverse]=detail;
+  plate.style.backgroundImage='url("'+artworkURL(reverse || art.src)+'")';
   plate.style.backgroundPosition=position;
-  plate.style.backgroundSize=(zoom*100)+'% auto';
+  plate.style.backgroundSize=zoom==='cover' ? 'cover' : (zoom*100)+'% auto';
   fig.lastElementChild.textContent=caption;
 }
 /* Key moments are their own comic panel, not a background (ui.css, Moment panels). */
@@ -14978,7 +14983,7 @@ function runPinFinish(it,pose,impact,won) {
       const behind=crowdBehind(it.b,it.b.last.result);
       const line=!won && behind==='roar'?'They’re chanting your name':!won && behind==='warm'?'The rail is still with you':outcome.textContent;
       if (!it.b.drill) finishStamp({won}, 'pin', line);
-      playCues(['bell', it.b.drill ? 'clap' : won || behind==='roar' ? 'cheer' : 'boo']);
+      playCues(['bell', it.b.drill ? 'clap' : won || behind==='roar' ? 'ringRoar' : 'boo']);
       art.dataset.cheer = 'true';
       frame.dataset.pop = 'true';
     }
@@ -15228,7 +15233,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   $('vn').toggleAttribute('data-merc-corners',!!b.mask && !b.drill);
   if (!b.drill && b.phase === 0 && !last && !ringerSeen.has(b)) {
     ringerSeen.add(b);
-    playCues(['bell']);
+    playCues(['openingBell']);
   }
   const turn = !!b.turnDisplayed;
   const ending = matchEnding(b,result);
@@ -15976,9 +15981,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const kick = motion === 'near-you' || motion === 'near-opp';
       const crowdCue = move==='give-ash-finisher' && !result ? ['clap'] : move==='show-ash-boos' && !result && b.heat>b.last.heatBefore ? ['boo']
         : !result && !kick && b.heat > b.last.heatBefore
-        ? b.heelLed && b.heelCued ? (b.heelSupport >= 3 ? ['cheer'] : ['clap']) : b.mask ? ['boo'] : b.heat >= 4 ? ['cheer'] : b.heat >= 2 ? ['clap','clap'] : []
+        ? b.heelLed && b.heelCued ? (b.heelSupport >= 3 ? ['ringRoar'] : ['clap']) : b.mask ? ['boo'] : b.heat >= 4 ? ['ringRoar'] : b.heat >= 2 ? ['ringRise'] : []
         : [];
-      const cue = ending === 'elimination' ? (result.won ? ['mat','bell','cheer'] : ['mat'])
+      const cue = ending === 'elimination' ? (result.won ? ['mat','bell','ringRoar'] : ['mat'])
         : pin ? (motion==='slam' && actionCue ? [actionCue] : [])
         : kick ? []
         : result?.method==='medical' && b.last.injuryPressure ? ['mat']
@@ -17808,7 +17813,7 @@ function playCues(names,delay=0){
         window.__chimes++;
         continue;
       }
-      const cue = SOUND_CUES[name === 'sk+' ? 'rp+' : name];
+      const cue = SOUND_CUES[{ 'sk+':'rp+', openingBell:'bell', ringRise:'clap', ringRoar:'cheer' }[name] || name];
       if (!cue) continue;
       if (cue.noise) {
         const len = Math.floor(actx.sampleRate * cue.length);
