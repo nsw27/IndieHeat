@@ -12595,7 +12595,7 @@ function takeShowCall(it, approach){
 // Live mic battles are separate from the recorded promo takes.
 const CRIMSON_MIC={name:'Crimson Star', rounds:[
     ['The first day, you wouldn’t look me in the eye. Now you’re at the top of my card. Tell them why you belong there.',
-      'The gate was the cheap part. I paid in petrol, training and Mondays I could barely get out of bed.',
+      'The gate was the cheap part. Petrol, training, Mondays I could barely get out of bed. And I wouldn’t change a damn thing, because this is where I belong!',
       'Don’t tell him. Show him who you stuck around to see.',
       'You gave me a start. I earned the walk through that curtain.'],
     [['Plenty of blokes leave blood and sweat in this ring. That doesn’t make it yours.',
@@ -12685,7 +12685,7 @@ function micOpening(it,original) {
       rocco:'You’re holding yourself up on the ropes before we’ve even started. And they reckon I’m the one who’s past it.'
     };
     const counters={
-      crimson:'That I know when to stop now. I also know when it’s worth showing up.',
+      crimson:'I know when to stop. I know what it cost to get here. And I wouldn’t change a damn thing, because this is where I belong!',
       shane:'Funny how you noticed. Thought you never watched anyone else’s footage.',
       rocco:'I am using the ropes. You’ve been leaning on the same booking for years.'
     };
@@ -12783,7 +12783,7 @@ function renderEntranceMic(it) {
   const response=masked
     ? ({snap:'He steps in. The ref puts a hand between you.',fans:'The boos drown him out. You let them.',work:'He stops smiling. Neither of you steps back.'}[reply])
     : it.key==='crimson'
-      ? ({snap:'Crimson almost smiles. He catches himself.',fans:'Crimson turns his ear towards the room.',work:'Crimson gives you the little nod you know from training.'}[reply])
+      ? ({snap:round===0?'Crimson lowers his mic. That’s a proud little smirk.':'Crimson studies you a beat longer than he meant to.',fans:'Crimson turns his ear towards the room.',work:'Crimson gives you the little nod you know from training.'}[reply])
       : ({snap:it.key==='shane'?'Shane’s grin drops.':mic.name+' takes a step towards you.',
           fans:mic.name+' looks out at the front row, waiting for them to stop.',
           work:mic.name+' lowers the mic and gives you a nod.'}[reply]);
@@ -12804,7 +12804,7 @@ function renderEntranceMic(it) {
   const expression={smirk:0,angry:1,taunt:2};
   const playerMood=answering ? (reply==='work'?'angry':'taunt')
     : !walkout && (it.opening==='worn' || round>0 && replies.at(-1)==='snap')?'angry':'smirk';
-  const rivalMood=walkout?'smirk':answering?(reply==='snap'?'angry':reply==='fans'?'angry':'smirk')
+  const rivalMood=walkout?'smirk':answering?(reply==='snap'?(it.key==='crimson' && round===0?'smirk':'angry'):reply==='fans'?'angry':'smirk')
     : (round===0 || it.key==='crimson' || replies.at(-1)!=='snap')?'taunt':'angry';
   const playerKey=masked?'merc':'bushido';
   const portrait=(side,key,who,isSpeaking,mood)=>{
@@ -12823,17 +12823,22 @@ function renderEntranceMic(it) {
     : '“'+(answering?answers[MIC_REPLIES.indexOf(reply)]:rivalLine)+'”';
   const speech=node(walkout?'p':'blockquote','mic-speech',words);
   speech.dataset.speaker=walkout?'intro':answering?'player':'rival';
-  speech.setAttribute('aria-label',(walkout?'Entrance':answering?name:mic.name)+': '+words);
+  const voice=walkout?'Before the bell':answering?name:mic.name;
+  speech.dataset.voice=voice;
+  speech.setAttribute('aria-label',voice+': '+words);
   stage.append(speech);
   const vs=node('b','mic-vs','VS');vs.setAttribute('aria-hidden','true');stage.append(vs);
-  if(!walkout && !answering){
-    const score=node('div','mic-score');
-    for(const [stat,n,cap] of [[masked?'Opening Heat':'Opening Crowd',b.heat,6],['Starting Trust',b.trust,4]]) {
-      const tick=node('span','mic-meter');
-      const bar=node('i','');bar.style.setProperty('--ready',((n/cap)*100)+'%');bar.setAttribute('aria-hidden','true');
-      tick.append(node('b','',stat),node('strong','',n+'/'+cap),bar);score.append(tick);
-    }
-    stage.append(score);
+  const score=node('div','mic-score');score.setAttribute('aria-label','What carries into the match');
+  const stats=[
+    [masked?'Opening Heat':'Opening Crowd',b.heat,6,masked?'Boos build noise for their comeback.':'More noise helps power your comeback.',masked?'Sets up their comeback.':'Helps your comeback.'],
+    ['Starting Trust',b.trust,4,'More cooperation opens moves like lifts.','Opens moves like lifts.']
+  ];
+  for(const [stat,n,cap,benefit,brief] of stats){
+    const meter=node('div','mic-meter');
+    const bar=node('span','mic-meter-bar');
+    bar.setAttribute('aria-hidden','true');bar.style.setProperty('--ready',((n/cap)*100)+'%');
+    meter.append(node('b','',stat),node('strong','',n+'/'+cap),bar,node('small','mic-meter-full',benefit),node('small','mic-meter-brief',brief));
+    score.append(meter);
   }
   if(answering && crowd){
     const hit=node('div','mic-crowd',crowd);hit.dataset.boo=String(masked);
@@ -12873,10 +12878,7 @@ function renderEntranceMic(it) {
       control.append(button);
     }
   }
-  const readout=node('div','mic-readout');
-  readout.append(node('b','',answering?'The reaction':walkout?'Live at ringside':'Your call'),
-    node('span','',(masked?'Opening Heat ':'Opening Crowd ')+b.heat+'/6  ·  Starting Trust '+b.trust+'/4'));
-  panel.append(head,stage,readout,control);box.replaceChildren(panel);
+  panel.append(head,stage,score,control);box.replaceChildren(panel);
 }
 
 // Body persists across bookings. This is the base before any match-specific preparation or fatigue.

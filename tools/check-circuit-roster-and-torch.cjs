@@ -86,6 +86,14 @@ const {resolve}=require('node:path');
    const c=panel.locator('[data-entrance-answer="'+key+'"]');
    const line=await c.locator('small').textContent();
    await c.click();
+   if(key==='snap'){
+     assert.match(await panel.locator('blockquote').textContent(),/wouldn’t change a damn thing, because this is where I belong!/);
+     assert.equal(await panel.locator('.mic-portrait[data-side=rival]').getAttribute('data-expression'),'smirk');
+     if(process.env.CIRCUIT_SHOT){
+       await panel.locator('.mic-atlas img').evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode())));
+       await p.screenshot({path:resolve(process.env.CIRCUIT_SHOT,'Indie-Heat-Crimson-Belongs.png')});
+     }
+   }
    assert.equal(await panel.locator('blockquote').textContent(),line);
    assert.equal(await p.evaluate(()=>validState(parseSave(localStorage.getItem(SAVE_KEY)).s)),true);
    await panel.locator('[data-primary=cont]').click();

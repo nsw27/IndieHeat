@@ -49,7 +49,8 @@ const {pathToFileURL}=require('node:url');
    const panel=p.locator('.entrance-mic-card');
    assert.equal(await panel.getAttribute('data-live-mic'),'walkout');
    assert.equal(await panel.getAttribute('data-heel'),String(masked));
-   if(masked) assert.match(await panel.locator('.mic-readout').textContent(),/Opening Heat/);
+   assert.match(await panel.locator('.mic-score').textContent(),masked?/Opening Heat.*Boos/:/Opening Crowd.*comeback/);
+   assert.match(await panel.locator('.mic-score').textContent(),/Starting Trust.*lifts/);
    await panel.getByRole('button',{name:'Step through the ropes'}).click();
    const faceSafe=async()=>assert.equal(await panel.evaluate(el=>{
      const stage=el.querySelector('.mic-stage').getBoundingClientRect(), bubble=el.querySelector('blockquote');
@@ -67,11 +68,15 @@ const {pathToFileURL}=require('node:url');
     assert.equal(await panel.getAttribute('data-live-mic'),'answer');
     assert.equal(await panel.locator('.mic-portrait[data-side=rival] figcaption').textContent(),opponent);
     assert.equal(await panel.locator('[data-entrance-answer]').count(),3);
+    assert.equal(await panel.locator('blockquote').getAttribute('data-voice'),opponent);
     assert.equal(await panel.locator('.mic-round').textContent(),'Exchange '+(round+1)+' / 3');
     await faceSafe();
     assert.equal(await panel.locator('.mic-portrait').evaluateAll(els=>{
       const [a,b]=els.map(el=>el.querySelector('.mic-atlas').getBoundingClientRect());
-      return Math.abs(a.width-b.width)<1 && Math.abs(a.height-b.height)<1;
+      return Math.abs(a.width-b.width)<1 && Math.abs(a.height-b.height)<1 && els.every((el,i)=>{
+        const fig=el.getBoundingClientRect(), cast=[a,b][i];
+        return cast.left>=fig.left && cast.right<=fig.right && cast.bottom<=fig.bottom+1;
+      });
     }),true,'both promo portraits share the same crop');
     if(masked && round===0) {
       assert.match(await panel.locator('blockquote').textContent(),/my spot/);
