@@ -56,6 +56,15 @@ const {resolve}=require('node:path');
  assert.match(await p.locator('#portSvg img').getAttribute('src'),/bcw-brace\.png/);
  await p.evaluate(()=>renderResultPose('result-loss'));
  assert.match(await p.locator('#boutResultArt').getAttribute('href'),/downed\/bcw-brace\.webp/);
+ await p.evaluate(()=>{
+   s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,stageSeen:5});
+   s.scene=story.findIndex(row=>row.loc==='Crimson Star’s Big Swing');
+   s.step=story[s.scene].steps.findIndex(row=>row.ctx?.bg==='crimsonCurtainCall');
+   s.f={...s.f,tnt:true,publicMatchWorked:true};
+   showScreen('play');show();finishTyping();
+ });
+ await p.waitForFunction(()=>document.querySelector('#momentPanel img').naturalWidth>0);
+ assert.match(await p.locator('#momentPanel img').getAttribute('src'),/crimson-curtain-call\.webp/);
  const torch=await p.evaluate(()=>{
    s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,stageSeen:5,bod:80});
    const sc=story.findIndex(row=>row.loc==='Crimson Star’s Big Swing');
@@ -74,11 +83,21 @@ const {resolve}=require('node:path');
    Object.assign(it.b,{phase:3,last:null});
    if(!wrestleBeat(it.b,'booked'))throw Error('Booked pin unavailable');
    const clean=finishBout(it,it.b.last.result);
+   s.q=[clean[1]];s.qi=0;showScreen('play');show();finishTyping();
    delete s.f.torchPassed;const fallen=finishBout(it,{won:false,rep:-1,fumbled:true});
-   return [clean[0].txt,clean[1].txt,fallen[0].txt,!!s.f.torchPassed,s.f.internationalChampion??false,preloadOpponentDown('assets/wrestlers/crimson-star-ring.webp')?.key];
+   return [clean[0].txt,clean[1].txt,fallen[0].txt,!!s.f.torchPassed,s.f.internationalChampion??false,preloadOpponentDown('assets/wrestlers/crimson-star-ring.webp')?.key,clean[1].ctx.bg,fallen[1].ctx.bg];
  });
  assert.match(outcomes[0],/holds it up himself/);assert.match(outcomes[0],/Circuit unlock: Crimson Star/);assert.match(outcomes[1],/next one’s yours to call/);
- assert.match(outcomes[2],/doesn’t make a show/);assert.deepEqual(outcomes.slice(3),[false,false,'crimson-star']);
+ assert.match(outcomes[2],/doesn’t make a show/);assert.deepEqual(outcomes.slice(3),[false,false,'crimson-star','crimsonHandRaise','walHall']);
+ await p.waitForFunction(()=>document.querySelector('#momentPanel img').naturalWidth>0);
+ assert.match(await p.locator('#momentPanel img').getAttribute('src'),/crimson-hand-raise\.webp/);
+ for(const [width,height] of [[1366,768],[1024,576],[390,844]]){
+   await p.setViewportSize({width,height});
+   const panel=await p.locator('#momentPanel').boundingBox();
+   assert.ok(panel && panel.height>=85 && panel.x>=0 && panel.x+panel.width<=width+1);
+   assert.equal(await p.locator('#momentPanel img').evaluate(el=>getComputedStyle(el).objectFit),'contain');
+   if(process.env.CIRCUIT_SHOT && width===1366)await p.screenshot({path:resolve(process.env.CIRCUIT_SHOT,'Indie-Heat-Crimson-hand-raise.png')});
+ }
  await p.reload();
  await p.locator('#circuitBtn').click();
  assert.equal(await p.locator('[data-circuit-wrestler=crimson]').count(),1);
@@ -87,10 +106,12 @@ const {resolve}=require('node:path');
    return [readCircuitUnlocks(old).has('connor'),readCircuitUnlocks(old).has('robby'), readCircuitUnlocks(old).has('duke')];
  });
  assert.deepEqual(migrated,[true,true,false]);
+ await p.setViewportSize({width:1024,height:576});
+ await p.reload();
  await p.evaluate(()=>{
    const all=new Set(Object.keys(CIRCUIT_ROSTER));storeCircuitUnlocks(all);openCircuitMenu();
  });
- await p.setViewportSize({width:1024,height:576});
+ await p.waitForFunction(()=>document.querySelector('#startCircuit').getBoundingClientRect().bottom<=innerHeight);
  const fit=await p.locator('#startCircuit').boundingBox();
  assert.ok(fit && fit.y+fit.height <= 576,'Start button is below the window');
  await p.locator('[data-circuit-wrestler=bull]').click();
