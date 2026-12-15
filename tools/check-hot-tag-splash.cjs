@@ -24,6 +24,8 @@ const {pathToFileURL}=require('node:url');
     s.q=[it];s.qi=0;showScreen('play');buildTimeline();updateBars();show();finishTyping();
    },{out,mask,route});
    const panel=p.locator('#exchangePanel'), game=p.locator('.hot-tag-beat');
+   const portraitSelector=out==='you'?'#pcard .vs-apron[data-robby] img':'#portSvg img[data-vs-bust=robby]';
+   assert.match(await p.locator(portraitSelector).getAttribute('src'),/robby-ring.webp/);
    assert.equal(await panel.isVisible(),false);
    await p.locator('[data-move="pair-hot"]').click();
    await game.waitFor();
@@ -54,10 +56,42 @@ const {pathToFileURL}=require('node:url');
     const next=p.locator('#choices button[data-primary=cont]');
     assert.equal(await next.isEnabled(),true,'no delay on choosing to move on');
     const bounding=await next.boundingBox();assert.ok(bounding.y+bounding.height<=height+1);
-    if(reduce)assert.equal(await panel.locator('img').evaluate(el=>getComputedStyle(el).animationName),'none');
+    const motion=await panel.evaluate(el=>({
+     body:getComputedStyle(el.querySelector('img')).animationName,
+     title:getComputedStyle(el.querySelector('blockquote')).animationName,
+     speed:getComputedStyle(el,'::before').animationName,
+     ring:getComputedStyle(el,'::after').animationName
+    }));
+    assert.deepEqual(motion,reduce?{body:'none',title:'none',speed:'none',ring:'none'}:
+      {body:'tag-fresh-rush',title:'tag-title-pulse',speed:'tag-speed-pass',ring:'tag-ink-ring'});
+    const robby=p.locator(legal==='johnny'?'#portSvg img[data-vs-bust=robby]':'#pcard .vs-apron[data-robby] img');
+    await robby.evaluate(img=>img.decode());
+    if(!reduce)await p.waitForTimeout(470);
+    const framed=await robby.evaluate(img=>{
+      const image=img.getBoundingClientRect(), frame=img.parentElement.getBoundingClientRect();
+      // Face landmarks from the canonical ring cutout. Keep the entire
+      // quiff, eye line and beard inside both slots.
+      return image.left+image.width*.50>frame.left && image.left+image.width*.70<frame.right
+        && image.top+image.height*.034>=frame.top-1 && image.top+image.height*.233<frame.bottom-1;
+    });
+    assert.equal(framed,true,'Robby’s complete head fits the top bar');
+    const caption=await p.evaluate(()=>{
+     const line=document.createRange();line.selectNodeContents($('dialogue'));
+     return {line:line.getBoundingClientRect().bottom,box:$('dbox').getBoundingClientRect().bottom};
+    });
+    assert.ok(caption.line<=caption.box,'the whole call fits in the dialogue box: '+JSON.stringify(caption));
     if(process.env.CAPTURE_TAG) {
-     if(!reduce)await p.waitForTimeout(360);
      await p.screenshot({path:process.env.CAPTURE_TAG+'-'+name.toLowerCase()+'.png'});
+     if(!reduce && process.env.TAG_FRAMES){
+      const clip=await panel.boundingBox();
+      for(let j=0;j<17;j++){
+       await panel.evaluate((el,t)=>{
+        for(const anim of el.getAnimations({subtree:true})){anim.pause();anim.currentTime=t;}
+       },j*85);
+       await p.screenshot({clip,path:process.env.TAG_FRAMES+'/frame-'+String(j).padStart(2,'0')+'.png'});
+      }
+      await panel.evaluate(el=>el.getAnimations({subtree:true}).forEach(a=>a.play()));
+     }
     }
     await next.click();
     assert.equal(await panel.isVisible(),false,'no repeated splash after continuing');

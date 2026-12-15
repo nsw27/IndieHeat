@@ -5395,7 +5395,8 @@ function paintCard(side, who, mood, nm, role, hurt, handprint){
   const it = s.q && s.q[s.qi];
   if (L && !(it && (it.kind === 'wage' || it.kind === 'ot'))) $('pcard').classList.remove('slump');
   const recap = L && who === 'you' && it?.t === 'res' && it.matchCard;
-  const path = !L && vsRightArt ? vsRightArt : recap ? recapPlayerArt(recap.masked) :
+  const robbyVs = L && who === 'johnny' && it?.t === 'bout' && it.b.tag?.legal === 'johnny' && !it.b.turnDisplayed;
+  const path = robbyVs ? ROBBY_VS_ART : !L && vsRightArt ? vsRightArt : recap ? recapPlayerArt(recap.masked) :
     (L && who === 'you' && it?.t !== 'bout' && MOMENTS[curBg]?.portrait) || portraitPath(who, mood, L ? sceneLook() : null, handprint, nm);
   const key = who + '|' + mood + '|' + hurt + '|' + path;
   if (key !== (L ? curPortKey : curPortKeyR)) {
@@ -5404,7 +5405,8 @@ function paintCard(side, who, mood, nm, role, hurt, handprint){
       art.alt = '';
       art.onerror = () => { if (art.parentNode === el) el.innerHTML = portraitSVG(c, mood, hurt); };
       art.src = artworkURL(path);
-      frameArt(art, path);
+      if (robbyVs) art.dataset.vsBust='robby';
+      else frameArt(art, path);
       el.replaceChildren(art);
     } else {
       el.innerHTML = portraitSVG(c, mood, hurt);
@@ -10942,6 +10944,7 @@ function runHotTag(box, it, onDone, onBack) {
     if(delivered || !panel.isConnected || challengePausedAt!==null || $('careerNotebook').open || document.hidden)return;
     delivered=true;
     panel.dataset.stage='contact';
+    panel.toggleAttribute('data-hot-slap',route.crowd>=2 && b.heat+route.crowd>=4);
     read.textContent=(route.key==='blocked'?'Cut off. The ref resets the exchange, then sees the tag. ':'Clean tag. ')+incoming+' is legal.';
     options.querySelectorAll('button').forEach(el=>el.disabled=true);
     delayChallenge(panel,()=>onDone(route.key),FAST?80:550);
@@ -14182,6 +14185,7 @@ function vsStatusLines(it) {
 // wrestler gets the big face, the partner waits on the apron beside it.
 // The visiting team starts their first man and tags in the fresh one to
 // cut you off, so their faces swap after the opening too.
+const ROBBY_VS_ART='assets/robby/robby-ring.webp';
 function tagTeamArt(it) {
   const b = it.b, opp = it.opp || 'The Other Team';
   const first = cardWrestler(opp);
@@ -14192,7 +14196,7 @@ function tagTeamArt(it) {
   const theirFresh = b.phase !== 0;
   const robby = b.tag.legal === 'johnny';
   const you = portraitPath('you', 'd', 'wrestler');
-  return { oppLegal:theirFresh ? z : a, oppApron:theirFresh ? a : z, youApron:robby ? you : castArt('johnny', 'n'),
+  return { oppLegal:theirFresh ? z : a, oppApron:theirFresh ? a : z, youApron:robby ? you : ROBBY_VS_ART,
     youApronName:robby ? (b.mask ? maskLabel() : billedName()) : 'Robby', oppSwap:theirFresh ? 'b' : 'a', youSwap:robby ? 'robby' : 'you' };
 }
 function drawVsApron(it, animate) {
@@ -14283,11 +14287,11 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
     panel.dataset.reaction=robby?'tag-robby':'tag-bushido';
     panel.setAttribute('data-closeup','');
     // The hand slap happens first. The cut-in never gates the controls.
-    panel.style.setProperty('--reaction-delay',animate?'.14s':'0s');
+    panel.style.setProperty('--reaction-delay',animate?'.07s':'0s');
     panel.classList.remove('exchange-reveal');
     panel.hidden=false;
     if(comicExchangeDesktop.matches) {
-      $('dialogue').textContent='The ref sees the slap. '+name+' is in, and the front row is on its feet.';
+      $('dialogue').textContent='The ref sees the tag. The front row erupts.';
     }
     syncExchangeScore();
     if(animate && !FAST){void panel.offsetWidth;panel.classList.add('exchange-reveal');}
