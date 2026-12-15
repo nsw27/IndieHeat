@@ -4188,6 +4188,13 @@ function validInjuryChanges(list) {
   return list==null || Array.isArray(list) && list.length<=Object.keys(INJURIES).length && list.every(row=>Array.isArray(row) && row.length===3
     && Object.hasOwn(INJURIES,row[0]) && row[1]!==row[2] && row.slice(1).every(n=>Number.isInteger(n)&&n>=0&&n<=12));
 }
+function shouldShowInjuryAlert(changes) {
+  // Only interrupt for a new injury, a marked jump, or a worsening threshold.
+  // The first step deeper into a lingering injury (5 → 6) is worth calling out.
+  return changes?.some(([,from,to])=>to>from && (
+    from===0 || to-from>=2 || [INJURY_THRESHOLD,INJURY_THRESHOLD+1,9].some(mark=>from<mark&&to>=mark)
+  ));
+}
 function injuryChangeLabel(site, from, to) {
   return INJURIES[site].name + ' strain ' + from + ' → ' + to + (to === 0 ? ' (settled)' : '');
 }
@@ -6253,16 +6260,25 @@ function showResultView(o){
   const cashShown=o.payday || o.matchPay;
   chips.innerHTML = !cashShown && noCash.includes(o.chips) ? o.chips : chipsHTML(cashShown ? {...o.real,mon:0} : o.real, poster);
   if (!cashShown || STAT_KEYS.some(key => key !== 'mon' && o.real?.[key])) (poster ? box : summary).append(chips);
+  const autoInjury = !s.circuit && o.fresh && shouldShowInjuryAlert(o.injuryChanges);
+  let injuryLink;
   if (!s.circuit && o.injuryChanges?.length) {
     const changes=o.injuryChanges.map(([site,from,to])=>INJURIES[site].name+' '+from+' → '+to).join(' · ');
-    const link=document.createElement('button');
+    const link=injuryLink=document.createElement('button');
     link.type='button';link.className='injury-result-link';
     link.textContent=changes+' · Open injury map';
+    link.setAttribute('aria-haspopup','dialog');
     link.onclick=()=>openNotebook('injuries');
     box.append(link);
   }
   box.append(contButton('Continue', o.onCont));
   typeText(dl, o.txt, null, o.slow, !s.circuit && (curStage() === 0 || $('resultHeading').textContent === 'Intro fee paid'));
+  if (autoInjury) requestAnimationFrame(()=>{
+    if (!injuryLink.isConnected || !$('play').classList.contains('active') ||
+        vn.classList.contains('in-bout') || document.querySelector('dialog[open]')) return;
+    finishTyping();
+    openNotebook('injuries',{injuryAlert:o.injuryChanges,returnFocus:box.querySelector('button[data-primary="cont"]')});
+  });
 }
 function after(){
   if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.res = null;
@@ -17634,13 +17650,26 @@ function bodyChartFigure(state,rear){
     }).join('')+'</svg><figcaption>'+(rear?'Back view':'Front view')+'</figcaption>';
   return shell;
 }
-function renderConditionRecord(state) {
+function renderConditionRecord(state, alertChanges) {
   const box=document.createElement('section');box.className='recap-card condition-record';
   const header=document.createElement('header');header.className='condition-heading';
   header.innerHTML='<h3>Injury map</h3><div class="condition-body"><b></b><meter min="0" max="100" aria-label="Overall Body"></meter></div>';
   header.querySelector('b').textContent='Overall Body · '+state.bod+'/100';
   header.querySelector('meter').value=state.bod;
   box.append(header);
+  const worsened=new Set();
+  if (alertChanges) {
+    const banner=document.createElement('ul');banner.className='condition-update';
+    banner.setAttribute('aria-label','What got worse');
+    for (const [site,from,to] of alertChanges) {
+      if (to<=from) continue;
+      worsened.add(site);
+      const pill=document.createElement('li');
+      pill.textContent=INJURIES[site].name+' '+from+' → '+to;
+      banner.append(pill);
+    }
+    box.append(banner);
+  }
   const layout=document.createElement('div');layout.className='condition-layout';box.append(layout);
   const diagram=document.createElement('section');diagram.className='condition-diagram';
   diagram.setAttribute('aria-label','Front and back injury diagram');
@@ -17681,7 +17710,12 @@ function renderConditionRecord(state) {
     }
     button.onclick=()=>select(site);row.append(button);readings.append(row);
   }
-  for(const zone of figures.querySelectorAll('[data-site]'))zone.addEventListener('click',()=>select(zone.dataset.site));
+  for(const zone of figures.querySelectorAll('[data-site]')){
+    zone.toggleAttribute('data-worsened',worsened.has(zone.dataset.site));
+    zone.addEventListener('click',()=>select(zone.dataset.site));
+  }
+  for(const button of readings.querySelectorAll('[data-site]'))
+    button.toggleAttribute('data-worsened',worsened.has(button.dataset.site));
   const footer=document.createElement('div');footer.className='condition-footer';
   const title=document.createElement('b');title.textContent='Match limits';footer.append(title);
   const {restrictions}=weekConditionSnapshot(state);
@@ -17707,7 +17741,7 @@ function renderStatReceipts(state) {
   }
   return box;
 }
-function renderCareerRecap(state) {
+function renderCareerRecap(state, alertChanges) {
   const body=$('recapBody'), current=document.createElement('section');
   body.replaceChildren();
   const [goal,task,where]=state.completed ? ['Career complete','Review how far you got. This career’s goals aren’t a to-do list anymore.','Career record'] : recapGoal(state);
@@ -17726,7 +17760,7 @@ function renderCareerRecap(state) {
     body.append(card);
   }
   if (!state.circuit) body.append(renderStatReceipts(state));
-  $('injuriesBody').replaceChildren(renderConditionRecord(state));
+  $('injuriesBody').replaceChildren(renderConditionRecord(state,alertChanges));
   body.append(renderCareerGoals(state));
   const honors=Object.values(CAREER_HONORS).filter(a=>state.f[a.flag]);
   const wideBayNear=recapStage(state)>=6 && !!(state.f.heldBelt || state.f.tookBeltEarly || state.f.wonRobbyContender);
@@ -17770,6 +17804,7 @@ function openSavedRecap() {
   const state=loadSave(), dialog=$('careerNotebook');
   if(!state || dialog.open || !$('title').classList.contains('active'))return;
   titleNotebookState=state;
+  dialog.removeAttribute('data-injury-alert');
   $('notebookTitle').textContent='Career recap';$('notebookClose').textContent='Close recap';
   $('pauseLead').textContent=state.name+' · Saved career';
   $('pauseTools').hidden=true;$('notebookFileStatus').hidden=true;$('notebookViews').hidden=false;$('viewDetails').hidden=true;
@@ -17786,11 +17821,14 @@ function openNotebook(initialView, focus) {
       ($('choices').querySelector(CHALLENGE_PANEL) ? ' Leaving before the result restarts this choice without charging or scoring it.' : '')
     : SAVE_RESCUE;
   body.replaceChildren();
-  $('notebookTitle').textContent='Paused';$('notebookClose').textContent='Resume';
-  $('pauseTools').hidden=false;$('notebookFileStatus').hidden=false;$('notebookViews').hidden=!!s.circuit;
+  const injuryAlert=initialView==='injuries' && focus?.injuryAlert;
+  dialog.toggleAttribute('data-injury-alert',!!injuryAlert);
+  $('notebookTitle').textContent=injuryAlert?'Injury update':'Paused';
+  $('notebookClose').textContent=injuryAlert?'Close map':'Resume';
+  $('pauseTools').hidden=false;$('notebookFileStatus').hidden=false;$('notebookViews').hidden=!!s.circuit||!!injuryAlert;
   $('notebookFileStatus').textContent = '';
   $('viewDetails').hidden=false;
-  if(!s.circuit) {renderCareerRecap(s);renderCareerPeople(s,focus);renderCareerPromotions(s,focus);}
+  if(!s.circuit) {renderCareerRecap(s,injuryAlert);renderCareerPeople(s,focus);renderCareerPromotions(s,focus);}
   setNotebookView(s.circuit?'details':['promotions','people','injuries'].includes(initialView)?initialView:'recap');
   const addList = (label, lines) => {
     if (!lines.length) return;
@@ -17866,6 +17904,13 @@ function openNotebook(initialView, focus) {
   addList('Recent decisions', s.log.slice(-10).reverse().map(entry => [entry.loc || STAGES[entry.stage].name, entry.t]));
   dialog.showModal();
   dialog.scrollTop = 0;
+  if (injuryAlert) {
+    $('notebookClose').focus({preventScroll:true});
+    dialog.addEventListener('close',()=>{
+      if (!document.querySelector('dialog[open]') && focus.returnFocus?.isConnected)
+        focus.returnFocus.focus({preventScroll:true});
+    },{once:true});
+  }
   if (initialView==='goals') {
     const heading=$('careerGoalsHeading');
     heading?.focus({preventScroll:true});
