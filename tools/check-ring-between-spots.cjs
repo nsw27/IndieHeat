@@ -48,6 +48,9 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    assert.equal(await reaction.getAttribute('data-speaker'),'you');
    await stage('bump','sell');
    assert.equal(await reaction.getAttribute('data-speaker'),'other');
+   assert.equal(await reaction.getAttribute('data-closeup'),'');
+   assert.match(await reaction.locator('img').getAttribute('src'),/shane-ring-taunt-close\.webp$/);
+   assert.equal(await p.locator('.main > #boutScore').count(),1,'the real phase bar spans the spread');
    assert.equal(await reaction.locator('figcaption').textContent(),'Shane Danger');
    assert.equal(await reaction.locator('blockquote').textContent(),'Can’t hear ya!');
    await p.waitForFunction(()=>$('exchangePanel').querySelector('img').naturalWidth>0);
@@ -78,6 +81,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     assert.equal(await ring.evaluate(el=>el.clientWidth),resultWidth,'getting up does not resize the arena');
     assert.equal(await ring.getAttribute('data-result-pose'),null);
     await stage('near-you','give-two',4);
+    assert.equal(await p.locator('#ringFrame > #boutScore').count(),1,'count keeps its original phase bar');
     await p.locator('#boutArt[data-cover-state=escape]').waitFor();
     await p.waitForFunction(()=>ringRecoveryFrames.some(x=>x.kind==='kickout'));
     assert.equal(await p.locator('#choices button').first().isEnabled(),true,'get-up does not extend the input lock');

@@ -1859,7 +1859,7 @@
         <div class="scenecard" id="sceneCard"><div class="scene-view" id="sceneView" aria-hidden="true"></div><div class="loc-lockup"><button id="locMarkLink" class="loc-mark" type="button" aria-haspopup="dialog" hidden><img class="loc-logo" id="locLogo" alt="" hidden></button><div class="loc" id="loc">Training</div><div id="promotionIntro" class="promotion-intro" hidden><span id="promotionEyebrow"></span><strong id="promotionName"></strong><small id="promotionDetail"></small></div><div class="place" id="place"></div></div><div class="beat" id="beat"></div></div>
           <div id="ringBoard" class="ring-board" hidden>
             <div class="ring-frame" id="ringFrame">
-              <div class="bout-score">
+              <div class="bout-score" id="boutScore">
                 <span class="bout-exchange" id="boutExchange"></span>
                 <span class="bout-position" id="boutPosition" hidden></span>
                 <div class="bout-steps" id="boutSteps" aria-hidden="true"></div>
@@ -12966,7 +12966,7 @@ function showRingRecovery(state) {
   // A bent knee shortens the silhouette, not the wrestler's body. Scale
   // the foreground pose to the standing art's depth; keep the mat contact.
   const floor=143, center=seated || state.item.b.position==='corner' ? 155 : 169;
-  const height=seated ? (state.gear==='merc' ? 81 : 85) : 98;
+  const height=seated ? (state.gear==='merc' ? 81 : 85) : (comicExchangeDesktop.matches && !$('exchangePanel').hidden && state.reason==='bump' ? 112 : 98);
   const width=height*entry.aspect;
   art.style.setProperty('--recovery-anchor',center+'px '+floor+'px');
   const image=$('boutResultArt');
@@ -14105,12 +14105,21 @@ function drawVsStatus(it, animate) {
 
 // Illustrated inserts are presentation only. The underlying call, choices,
 // clock and booked winner still come from the match.
+const comicExchangeDesktop=matchMedia('(min-width:980px)');
+function syncExchangeScore() {
+  const frame=$('ringFrame'), score=$('boutScore'), panel=$('exchangePanel');
+  const spread=comicExchangeDesktop.matches && !panel.hidden && $('vn').classList.contains('in-bout');
+  const parent=spread?$('ringBoard').parentElement:frame;
+  if(score.parentElement!==parent)parent.prepend(score);
+}
+comicExchangeDesktop.addEventListener('change',syncExchangeScore);
 function drawExchangePanel(it, opponent, who, animate, moveBeat) {
   const panel=$('exchangePanel'), b=it.b, last=b.last;
   if (!last || last.result || b.tag || b.drill || b.format==='rumble' ||
       b.turnDisplayed || last.injuryAlert || $('boutArt').dataset.interruption ||
       ['near-you','near-opp'].includes(last.motion)) {
     panel.hidden=true;
+    syncExchangeScore();
     return;
   }
   const motion=last.motion;
@@ -14119,9 +14128,10 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat) {
   const landed=['strike','slam'].includes(motion);
   const shane=who==='shane' || opponent==='Shane Danger';
   const useOpponent=tookHit || last.move==='reel-let-go' || last.move==='concede-cut';
+  const closeTaunt=shane && useOpponent && last.move!=='reel-let-go';
   const player=activeRingBilling(it);
   const path=ref ? 'assets/referee/'+($('boutArt').dataset.refArt||'club')+'.webp'
-    : useOpponent ? shane ? NAMED_WRESTLER_REACTIONS.shaneCamera || opponentArtwork(opponent,who,'h') : opponentArtwork(opponent,who,'a')
+    : useOpponent ? closeTaunt ? 'assets/wrestlers/shane-ring-taunt-close.webp' : shane ? NAMED_WRESTLER_REACTIONS.shaneCamera : opponentArtwork(opponent,who,'a')
     : portraitPath('you',landed?'a':b.wind<=1?'hurt':'d',b.mask?'mask':'wrestler',false,player);
   const words=ref ? 'Break! Back it up.' : useOpponent
     ? shane ? last.move==='reel-let-go' ? 'Keep that camera on me.' : 'Can’t hear ya!'
@@ -14132,18 +14142,20 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat) {
   const picture=panel.querySelector('img');
   const fallback=(useOpponent?$('portSvgR'):$('portSvg')).querySelector('img')?.getAttribute('src');
   const src=path?artworkURL(path):fallback;
-  if (!src) {panel.hidden=true;return;}
+  if (!src) {panel.hidden=true;syncExchangeScore();return;}
   // Start from the matched cut-out each time; use the billed identity, not
   // a generic portrait if somebody else is legal.
-  picture.onerror=()=>{panel.hidden=true;};
+  picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
   if(picture.getAttribute('src')!==src)picture.src=src;
   panel.querySelector('blockquote').textContent=words;
   panel.querySelector('figcaption').textContent=ref ? 'Referee' : useOpponent ? opponent : player;
   panel.dataset.speaker=ref?'ref':useOpponent?'other':'you';
   panel.dataset.beat=motion || 'exchange';
+  panel.toggleAttribute('data-closeup',closeTaunt);
   panel.style.setProperty('--reaction-delay',animate?(moveBeat?.delay ?? (tookHit ? .26 : 0))+'s':'0s');
   panel.classList.remove('exchange-reveal');
   panel.hidden=false;
+  syncExchangeScore();
   if (animate) {void panel.offsetWidth;panel.classList.add('exchange-reveal');}
 }
 const ringerSeen = new WeakSet();
