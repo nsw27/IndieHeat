@@ -6192,7 +6192,7 @@ const VENUES = {
   johnny:    { name:'', who:'johnny', role:'Running his own show', foodChance:.35 },
 };
 const SHOW_CARDS = {
-  awf: { production:'curfew', lateArc:'cover', theme:'hall', arc:'tow',
+  awf: { production:'curfew', lateArc:'vouch', theme:'hall', arc:'tow',
     call:'The hall caretaker is waiting with his keys. You’ve got the short slot before they clear the floor.',
     pay:'The caretaker is stacking chairs around the door table. The promoter is counting the float beside him.' },
   pcyc: { production:'curfew', lateArc:'raise', theme:'club', arc:'tickets',
@@ -15094,7 +15094,10 @@ function renderBackstage(it) {
   setDesk(it.callback ? 'phone' : 'locker', incident.title);
   if (it.callback) $('deskHeading').dataset.arrival = 'callback';
   setLeft(it.callback ? 's' : 'd');
-  if (it.callback) hideRight();
+  // Put the wrestler the incident is about on the right, so a favour and its
+  // betrayal have a face, not just a booker and a phone.
+  if (incident.person) setRight('opp', it.callback ? 'a' : 'n', incident.person, incident.personRole);
+  else if (it.callback) hideRight();
   else {
     const p = promoterOf(it.v, it.vague);
     setRight(p.who, 'n', p.nm, p.role);
@@ -15929,8 +15932,20 @@ function retireSavedFuelLoans(state) {
     }
   }
 }
+// A backstage arc that was rewritten under a new name drops its old
+// follow-ups and replies rather than making the whole save unreadable.
+function pruneRetiredArcs(state) {
+  const b=state.backstage;
+  if (b && Array.isArray(b.pending)) b.pending=b.pending.filter(deal=>Object.hasOwn(BACKSTAGE_ARCS,deal?.arc));
+  if (b?.seen && typeof b.seen==='object') for (const arc of Object.keys(b.seen)) if (!Object.hasOwn(BACKSTAGE_ARCS,arc)) delete b.seen[arc];
+  if (state.bookingReplies && typeof state.bookingReplies==='object' && !Array.isArray(state.bookingReplies))
+    for (const [v,reply] of Object.entries(state.bookingReplies)) if (!Object.hasOwn(BOOKING_REPLIES,reply)) delete state.bookingReplies[v];
+  if (Array.isArray(state.mo?.notices)) state.mo.notices=state.mo.notices.filter(note=>!note?.reply || Object.hasOwn(BOOKING_REPLIES,note.reply));
+  if (Array.isArray(state.mo?.offers)) for (const o of state.mo.offers) if (o?.reply && !Object.hasOwn(BOOKING_REPLIES,o.reply)) delete o.reply;
+}
 function parseSave(raw) {
   const data = JSON.parse(raw);
+  if (data?.s) pruneRetiredArcs(data.s);
   if (!data || data.v !== SAVE_V || !validState(data.s)) throw new Error('bad save');
   const state = data.s;
   if (state.layout !== 1) {

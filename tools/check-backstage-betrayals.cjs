@@ -10,8 +10,13 @@ const {pathToFileURL}=require('node:url');
   const page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
-  const cases=[['awf','cover','Lucky Lachlan'],['pcyc','raise','Shane Danger'],['tntInter','finisher','Kid Venom']];
+  const cases=[['awf','vouch','Brayden “The Bull” Hart'],['pcyc','raise','The Accountant'],['tntInter','finisher','Kid Venom']];
   for(const [v,arc,who] of cases){
+   // The betrayer is named in the follow-up, and the opening favour is one the player can do honestly.
+   const arcText=await page.evaluate(arc=>BACKSTAGE_ARCS[arc],arc);
+   const short=who.startsWith('The ')?who:who.split(' ')[0];
+   assert.ok(arcText.callback.prompt.includes(short),'Follow-up names '+who);
+   assert.doesNotMatch(JSON.stringify(arcText.offer),/\b(lie|crook|cover for)\b/i,'The favour never asks the player to lie');
    assert.equal(await page.evaluate(([v,arc])=>SHOW_CARDS[v].lateArc===arc && venueHasArc(v,arc),[v,arc]),true);
    const callback=await page.evaluate(arc=>BACKSTAGE_ARCS[arc].callback.options.length,arc);
    for(let i=0;i<callback;i++){
@@ -34,16 +39,28 @@ const {pathToFileURL}=require('node:url');
     await page.locator('#choices .choice-btn').nth(i).click();
     const after=await page.evaluate(()=>({mon:s.mon,rp:s.rp,ca:s.ca,ow:s.ow,peers:s.peers,reply:s.bookingReplies,res:s.q[s.qi]?.t}));
     assert.equal(after.res,'res');
-    if(option.peer)assert.equal(after.peers[who],option.peer);
+    if(option.peer)assert.equal(after.peers[option.peerName||'Dazza Blaze'],option.peer);
     if(option.reply){
      assert.equal(after.reply[v],option.reply);
      const reply=await page.evaluate(r=>BOOKING_REPLIES[r],option.reply);
-     if(reply.opponent)assert.equal(reply.opponent,who);
+     if(reply.opponent){
+      assert.equal(reply.opponent,who);
+      assert.equal(option.peerName,who,'The rematch is against the person who did it');
+      assert.ok(await page.evaluate(o=>!!OPP_CALLERS[o],reply.opponent),'Rematch opponent has a ring style');
+     }
     }
     assert.ok(await page.evaluate(v=>Object.entries(s.bookingReplies).every(([vv,r])=>validBookingReply(vv,r)),v));
    }
   }
+  // A save from before the rewrite still loads; the retired arc just drops out.
+  const loads=await page.evaluate(()=>{
+   s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',stageSeen:5,scene:story.findIndex(x=>x.stage===5),monthN:3});
+   s.backstage.pending.push({arc:'cover',v:'awf',due:20});s.backstage.seen.cover=true;s.bookingReplies.awf='cover-hold';
+   const state=parseSave(JSON.stringify({v:SAVE_V,s})).s;
+   return {pending:state.backstage.pending.length,reply:state.bookingReplies.awf||null};
+  });
+  assert.deepEqual(loads,{pending:0,reply:null});
   assert.deepEqual(errors,[]);
-  console.log('cover, raise and finisher arcs: offers schedule a follow-up, every follow-up previews, records the person and books the promised rematch');
+  console.log('vouch, raise and finisher arcs: offers schedule a follow-up, every follow-up previews, records the person and books the promised rematch');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
