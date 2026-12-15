@@ -2810,6 +2810,13 @@ function expoOvertime(state) {
   return {shifts, earned:shifts*EXPO_OT_NET, body:Math.min(state.bod,shifts*EXPO_OT_BODY)};
 }
 function attendedExpo(state) { return !!(state.f.supa || state.f.expoOvertime); }
+const LATE_STORY_PLATES = Object.freeze({
+  footage:{loc:'The Line',place:'Daybreak · Putting a match on tape',bg:'daybreakCameraTerms'},
+  loadin:{loc:'The Line',place:'Charity card · Four hours to doors',bg:'daybreakMissingLights'},
+  budget:{loc:'Your Show Night',place:'Function room · Working out the costs',bg:'yourShowBudget'},
+  saturday:{loc:'One More Saturday',place:'Kitchen table · Thursday night',bg:'oneMoreSaturdayOffer'}
+});
+
 const story = [
   /* ---------------- 1. THE FLIER ---------------- */
   { stage:0, loc:'Wattleford', place:'The western suburbs · Thursday lunch break', bg:'lunchPoster', steps:[
@@ -3925,8 +3932,8 @@ const story = [
   { stage:6, loc:'The Line', place:'Daybreak Pro Wrestling’s first show', bg:'backstage', steps:[
     { who:'narr', beats:johnnyLaunch },
     { who:'narr', txt:"The hall’s pencilled in, but Robby wants something he can send while you wait on the confirmation. A webseries match. One camera, one finish, a link the boys can share. He calls it Wrestling Amongst Revolution and asks you to find someone who can actually film it." },
-    { who:'narr', txt:"The videographer works weddings. She can do a Sunday for $90 if the ring is already up, and she wants it in writing who owns the files when she leaves." },
-    { who:'you', choice:true, label:"The webseries", prompt:"Robby can fill two matches if people think the link will help them. The $90 is for the camera, not the wrestlers. Who controls the footage?", options:[
+    { who:'narr', ctx:LATE_STORY_PLATES.footage, txt:"The videographer works weddings. She can do a Sunday for $90 if the ring is already up, and she wants it in writing who owns the files when she leaves." },
+    { who:'you', choice:true, label:"The webseries", ctx:LATE_STORY_PLATES.footage, prompt:"Robby can fill two matches if people think the link will help them. The $90 is for the camera, not the wrestlers. Who controls the footage?", options:[
       { t:"Pay her yourself. Everyone keeps their own match.",
         preview:"You pay her. Everyone keeps their match.", if:s=>s.mon>=90, f:'warOwned', e:{mon:-90, ow:3, rp:2},
         res:"You pay the $90 before she sets the tripod. She hands you the card at the end. Robby gets a copy. So does everyone who worked. They start asking when the charity card is." },
@@ -3938,8 +3945,8 @@ const story = [
         res:"Two of them send ten each. The rest say they’ll share it if they look good. You film the finish on a phone. It’s watchable. It isn’t something a booker can drop on a poster." }
     ]},
     { who:'narr', txt:"The show you’re both trying to get up is a breast cancer charity card. The venue quotes $600 and keeps the bar. Robby has put down the deposit; he’ll cover the hall with the local sponsor. Marlowe says he’ll bring the ring and the lights. Without that, there’s nothing for either of you to run." },
-    { who:'narr', txt:"Load-in. The ring posts are in Marlowe’s van. The light bar isn’t. He says the rest is in his lockup, and it comes out if the footage arrangement still stands." },
-    { who:'you', choice:true, label:"The missing lights", prompt:"Doors are in four hours. The ring is half up. Marlowe has the rest of it, and he knows you know that.", options:[
+    { who:'narr', ctx:LATE_STORY_PLATES.loadin, txt:"Load-in. The ring posts are in Marlowe’s van. The light bar isn’t. He says the rest is in his lockup, and it comes out if the footage arrangement still stands." },
+    { who:'you', choice:true, label:"The missing lights", ctx:LATE_STORY_PLATES.loadin, prompt:"Doors are in four hours. The ring is half up. Marlowe has the rest of it, and he knows you know that.", options:[
       { t:"Hire lights and borrow posts. Take his van out of it.",
         preview:"You get the lights another way. His van stays out of it.", if:s=>s.mon>=80, f:'charitySalvaged', e:{mon:-80, ow:4, rp:2, bod:-2},
         res:"You pay $80 for a light bar and a spare set of posts. Marlowe takes his van. The show happens without his name on the door. The charity gets the door. The venue still takes the bar." },
@@ -4066,11 +4073,11 @@ const story = [
         : s.f.charityCalled
           ? "The charity card never opened. You’ve gone back to the same venue for a separate booking, under your own name. This time you’re there to put on a show and pay the wrestlers."
           : "It’s your first card. The venue gets paid first, then the ring crew and the wrestlers. You haven’t promised the ticket money to anybody else." },
-    { who:'narr', txt:"The hall keeps the bar. Part of the hire is covered through the venue deal, but the rest is on you. Write down what’s still needed for the card, the crew, and the wrestlers’ envelopes." },
+    { who:'narr', ctx:LATE_STORY_PLATES.budget, txt:"The hall keeps the bar. Part of the hire is covered through the venue deal, but the rest is on you. Write down what’s still needed for the card, the crew, and the wrestlers’ envelopes." },
     { who:'narr', txt:"Rival promotions find out Marlowe was ever involved. The posters you put up start getting ripped down." },
     { if:s=>!s.f.clean, who:'narr', txt:"One rival promoter is telling people the whole thing is a scam." },
     { who:'wife', mood:'d', txt:s=>cardSupportText(s) },
-    { who:'you', choice:true, label:"Show night", prompt:cardDecisionPrompt, options:[
+    { who:'you', choice:true, label:"Show night", ctx:LATE_STORY_PLATES.budget, prompt:cardDecisionPrompt, options:[
       { t:"Run it. Pay people. Give them their matches.",
         preview:"You run the show. You pay people. They get their matches.", if:s=>ownCardPlan(s).canRunFull,
         e:s=>({mon:-ownCardPlan(s).fullCost, ow:12, rp:6}), res:s=>cardNightResult(s, true) },
@@ -4124,7 +4131,7 @@ const story = [
     { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'narr', txt:"You used to count down to Saturday. Now you find yourself counting how many hours until you can take the tape off. The finish changes in the car park; the rumours follow you home. Your family saw the good nights too. But they’re also the ones who see you take the stairs one at a time on Sunday. You’re allowed to count that part." },
     { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'wife', mood:'n', txt:"Do you want the booking, or do you just want them to keep asking?",
       byFlag:{limitedDates:"If you work it, are you going to be all right for Monday?"} },
-    { if:s=>!s.f.limitedDates && !s.f.steppedAway && !s.f.forcedRetirement, who:'you', choice:true, label:"The Saturday booking", prompt:"The offer’s still on your phone when you come back to the kitchen. What do you say?", options:[
+    { if:s=>!s.f.limitedDates && !s.f.steppedAway && !s.f.forcedRetirement, who:'you', choice:true, label:"The Saturday booking", ctx:LATE_STORY_PLATES.saturday, prompt:"The offer’s still on your phone when you come back to the kitchen. What do you say?", options:[
       { t:"Take it. Ask for someone new to work with.",
         preview:"You take the date. You ask for a different opponent.", e:{rp:4, bod:-3},
         res:"He puts you across from a kid who still puts tape on his boots before his gear. You decide to give him the first two minutes. He spends the entire drive home wanting to know whether he did all right." },
@@ -5028,6 +5035,10 @@ function setBg(key){
   revealPlace();
 }
 const MOMENTS = {
+  daybreakCameraTerms:{src:'assets/story-moments/daybreak-camera-terms.webp',room:'backstage',decisionRoom:'backstage',alt:'A single video camera and a memory card sit beside an empty wrestling ring.',panel:'#1a2530',edge:'#d4a269',ink:'#fff0d1',pos:'center',impact:'One camera. Who keeps the footage?'},
+  daybreakMissingLights:{src:'assets/story-moments/daybreak-missing-lights.webp',room:'backstage',decisionRoom:'backstage',alt:'An empty light case sits beside the unfinished ring before the charity show.',panel:'#24212b',edge:'#cf915e',ink:'#ffedd3',pos:'center',impact:'Four hours to doors'},
+  yourShowBudget:{src:'assets/story-moments/your-show-budget.webp',room:'ownHall',decisionRoom:'ownHall',alt:'Blank pay envelopes, a ledger and keys sit on a hall table before the show is booked.',panel:'#261d26',edge:'#edb66f',ink:'#fff0d8',pos:'center',impact:'Pay the crew before doors'},
+  oneMoreSaturdayOffer:{src:'assets/story-moments/one-more-saturday-offer.webp',room:'home',decisionRoom:'home',alt:'A phone lights up next to wrist tape, car keys and a cold pack on the kitchen table.',panel:'#1c2332',edge:'#ba9b71',ink:'#fff1da',pos:'center',impact:'Another Saturday on offer'},
   crimsonCurtainCall: {src:'assets/story-moments/crimson-curtain-call.webp',room:'walHall',alt:'Crimson Star waits by the red curtain as the regulars take their seats at the WAL hall.',panel:'#31191b',edge:'#edaa62',ink:'#fff0cf',pos:'center',impact:'One more with Crimson'},
   crimsonQuietFinish: {src:'assets/story-moments/crimson-quiet-finish.webp',room:'walHall',alt:'Crimson Star rests a hand on Bushido’s shoulder as the crowd files out.',panel:'#222832',edge:'#aab3c4',ink:'#fff0cf',pos:'center',impact:'A word from Crimson'},
   crimsonHandRaise: {src:'assets/story-moments/crimson-hand-raise.webp',room:'walHall',alt:'Crimson Star holds up Bushido’s gloved hand. The people in the front row stand and applaud.',panel:'#311b19',edge:'#ffd16d',ink:'#fff0cf',pos:'center',impact:'The next one’s yours'},
@@ -6244,6 +6255,10 @@ function renderFlyerBeat(st, o) {
 }
 function choose(st, o){
   const sc = story[s.scene], ctx = (typeof st.ctx === 'function' ? st.ctx(s) : st.ctx) || sc;
+  // These illustrated decisions are snapshots of the problem before you act.
+  // A repaired ring or declined date shouldn't keep showing the old snapshot.
+  const decisionRoom=MOMENTS[ctx.bg]?.decisionRoom;
+  const resultCtx=o.resultCtx || (decisionRoom ? {...ctx,bg:decisionRoom} : undefined);
   if (st.label === 'After Robby' && careerOptions(s).forced) s.f.forcedRetirement = true;
   if (o.f) s.f[o.f] = true;
   s.log.push({ stage: sc.stage, loc: ctx.loc, t: o.t });
@@ -6274,7 +6289,7 @@ function choose(st, o){
     s.qctx = { loc:ctx.loc, place:ctx.place, bg:ctx.bg, choice };
     s.q = o.lines.map(({ctx:lineCtx, ...line}) => ({ t:'line', ...line,
       ...(lineCtx ? { ctx:{...lineCtx, choice} } : {}) }));
-    s.q.push(R({ speaker:'Result', head:o.resultHead || o.t, txt:resultText, e:effects, tuition:o.tuition, impact:o.impact, bumps:o.bumps, ctx:o.resultCtx }));
+    s.q.push(R({ speaker:'Result', head:o.resultHead || o.t, txt:resultText, e:effects, tuition:o.tuition, impact:o.impact, bumps:o.bumps, ctx:resultCtx }));
     s.qi = 0;
     return show();
   }
@@ -6283,7 +6298,7 @@ function choose(st, o){
   tallyMonth({kind:'story',speaker:'Result'}, real);
   updateBars(old);
   const beforeInjuries = {...s.injuries};
-  s.res = { head:'You chose: ' + o.t, txt:resultText + recordImpact(o.impact) + recordBumps(o.bumps), real, ...(o.resultCtx ? { ctx:o.resultCtx } : {}) };
+  s.res = { head:'You chose: ' + o.t, txt:resultText + recordImpact(o.impact) + recordBumps(o.bumps), real, ...(resultCtx ? { ctx:resultCtx } : {}) };
   s.res.injuryChanges=injuryChanges(beforeInjuries,s.injuries);
   rememberInjuryUpdate(s.res);
   if (s.res.ctx) { const c=offRingContext(s.res.ctx); setBg(c.bg); setLoc(c.loc, c.place || ''); }

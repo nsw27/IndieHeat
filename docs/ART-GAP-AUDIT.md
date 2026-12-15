@@ -32,3 +32,14 @@ Nate's hip toss uses `assets/comic-buttons/nate-hip-toss.webp` in Bushido's Stor
 ## Remaining
 
 Generic or deliberately anonymous contacts still use the fallback. A broader sweep of late career and Circuit mode would be needed to check every variant; the assets here are tied to the specific audited beats.
+
+## Late-career decision panels
+
+| Beat | Illustration | When it appears |
+| --- | --- | --- |
+| Daybreak webseries | `daybreak-camera-terms.webp` | The camera operator sets her terms and the player decides who keeps the footage. |
+| Charity card load-in | `daybreak-missing-lights.webp` | The half-built ring and missing light bar, before deciding how to respond. |
+| Your own show | `your-show-budget.webp` | Working out the costs and deciding whether to run the card; not during the alternative ending. |
+| One More Saturday | `one-more-saturday-offer.webp` | The last offer the player can act on, only if the date choice is still open. |
+
+The panels describe what's on the table, not which option the player picks. Outcomes switch back to the relevant room, including when resumed from a save. Text, choices and money stay live and the underlying decisions are unchanged.
