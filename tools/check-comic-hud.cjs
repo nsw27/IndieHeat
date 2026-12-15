@@ -21,8 +21,14 @@ const {pathToFileURL}=require('node:url');
   });
   assert.deepEqual(states,['clap','up','down','down','up','watch']);
   if(width===1366) {
+   const routeProof=await p.evaluate(()=>[
+     ComicHud.moveInk('extra-finish',{tag:{}}),ComicHud.moveInk('extra-finish',{}),
+     ComicHud.moveInk('npc-receive-slam',{opponentStyle:'nate'}),
+     ComicHud.moveInk('new-call-with-no-illustration',{})
+   ]);
+   assert.deepEqual(routeProof,['double-team','lift',null,null]);
    const loaded=await p.evaluate(async()=>{
-    const cards=['booked','safe-singles','slam','body-rebound','refuse-finish','rope-break','pair-hot','lock','guard','party-high-five','suplex','merc-powerbomb','expo-crossbody','take-two','audible','ask-ref','party-chop','breath'].map(ComicHud.moveArt);
+    const cards=['booked','safe-singles','slam','rush','refuse-finish','rope-break','pair-hot','lock','guard','party-high-five','suplex','merc-powerbomb','expo-crossbody','take-two','audible','ask-ref','party-chop','breath','fire-stiff','body-rebound','pair-double','sell','frame-open','bell','party-hat','flash'].map(ComicHud.moveArt);
     const week=['work','collect','gym','mobility','weights','physio','promo','media','tape','travel','booking','crew','backstage','merch'].map(action=>{
       const button=document.createElement('button');ComicHud.careerArt(button,action);return button.firstElementChild;
     });
@@ -31,7 +37,7 @@ const {pathToFileURL}=require('node:url');
       return {key:node.dataset.ink,ready:img.naturalWidth>=200};
     }));
    });
-   assert.equal(new Set(loaded.map(row=>row.key)).size,32);
+   assert.equal(new Set(loaded.map(row=>row.key)).size,40);
    assert.ok(loaded.every(row=>row.ready));
   }
 

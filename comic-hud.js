@@ -3,6 +3,15 @@
 const ComicHud = (() => {
   const base='assets/comic-buttons/';
   const keys={
+    'side-kick':/^body-rebound$/,
+    'double-team':/^pair-double$/,
+    'lock-up':/^lock$/,
+    'sell-bump':/^(sell|turn-sell|cut-sell|party-big-bump|feed-his-reel)$/,
+    'party-kid':/^(party-chop|party-kid-help)$/,
+    'camera-call':/^(frame|frame-open)$/,
+    'time-bell':/^bell$/,
+    'party-hat':/^party-hat$/,
+    crowd:/^(play|party-high-five|party-chant|known-chant|heel|showboat)$/,
     nearfall:/^(take-two|give-two|heel-close-two)$/,
     suplex:/^suplex$/,
     powerbomb:/^merc-powerbomb$/,
@@ -11,14 +20,14 @@ const ComicHud = (() => {
     cover:/^(safe-singles|pair-simple|heel-finish-simple|injury-adjust)/,
     regroup:/^(audible|turn-centre|back-to-hold|go-home|wrap)$/,
     'ref-reset':/^(signal-steward|ask-ref|tell-ref|let-ref-see|pair-stop-shortcut)$/,
-    forearm:/forearm|^(party-chop|catch-showboat|fire-stiff|stiff-out|turn-counter|quick-counter|strike)$/,
+    forearm:/forearm|^(catch-showboat|fire-stiff|stiff-out|turn-counter|quick-counter|strike)$/,
     breath:/^(breath|wait-crowd|heel-listen|cut-rest|concede-cut)$/,
     lift:/slam|powerbomb|suplex|extra-finish|big-bump/,
     strike:/kick|counter|rebound|strike|forearm|chop|crossbody|rush/,
     stop:/refuse|walkout|call-off|signal-steward|ask-ref|tell-ref/,
     rope:/rope|corner-escape/,
     tag:/tag|pair-(double|blind|five|hot)/,
-    reset:/lock|hold|reset|audible|chain|rehears|safe/,
+    reset:/^(flash|steady-comeback|trained|skill-chain|rehearsed-comeback)$|lock|hold|reset|audible|chain|rehears|safe/,
     rest:/breath|rest|wait/,
     guard:/guard|block|absorb|brace|sell/
   };
@@ -43,8 +52,16 @@ const ComicHud = (() => {
     }
     container.replaceChildren(tile);
   }
-  function moveArt(key) {
-    return artStrip(Object.keys(keys).find(id=>keys[id].test(key)) || 'crowd');
+  function moveInk(key,bout) {
+    if(bout?.tag && key==='extra-finish') return 'double-team';
+    // Nate throws a hip toss, not the generic scoop slam. Leave it plain
+    // until that specific throw has a clean illustration.
+    if(key==='npc-receive-slam' && bout?.opponentStyle==='nate') return null;
+    return Object.keys(keys).find(id=>keys[id].test(key)) || null;
+  }
+  function moveArt(key,bout) {
+    const ink=moveInk(key,bout);
+    return ink ? artStrip(ink) : document.createDocumentFragment();
   }
   function careerArt(button,key){
     const family=weekArt[key]||key;
@@ -122,5 +139,5 @@ const ComicHud = (() => {
       badge.classList.remove('comic-vs-pop');void badge.offsetWidth;badge.classList.add('comic-vs-pop');vsShown=it;
     }
   }
-  return {moveArt,careerArt,crowdRead,render};
+  return {moveArt,moveInk,careerArt,crowdRead,render};
 })();
