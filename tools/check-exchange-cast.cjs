@@ -5,9 +5,9 @@ const {resolve}=require('node:path');
 const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href;
 const scenarios=[
  ['Nate Vale','rookie',{faceCoach:true,trust:1},'mentor-full-call','nate','Which arm?','nate-lost-cue-close'],
- ['Tex Wilde','veteran',{phase:6,sixBeat:true},'vet-extend','tex','Your turn after this.','tex-pressure-pose'],
- ['Cal Mercer','bully',{botchedSpot:true,wind:2},'retry-spot','cal','Leave it.','cal-stumble-pose'],
- ['Rocco Steel','bully',{},'sell','rocco','On your feet.','rocco-pressure-pose']
+ ['Tex Wilde','veteran',{phase:6,sixBeat:true},'vet-extend','tex','Your turn after this.','tex-exchange-close'],
+ ['Cal Mercer','bully',{botchedSpot:true,wind:2},'retry-spot','cal','Leave it.','cal-exchange-close'],
+ ['Rocco Steel','bully',{},'sell','rocco','On your feet.','rocco-exchange-close']
 ];
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
@@ -38,7 +38,14 @@ const scenarios=[
     if(kind==='nate')assert.equal(await panel.evaluate(el=>getComputedStyle(el).getPropertyValue('--react-a').trim()),'#50a532');
     const call=await p.locator('#dbox').boundingBox(), insert=await panel.boundingBox();
     assert.ok(insert.height>42 && insert.y+insert.height<=call.y+1,JSON.stringify({opp,width,height,insert,call}));
-    if(process.env.CAPTURE_CAST && opp==='Nate Vale' && !reduced){await p.waitForTimeout(1000);await p.screenshot({path:process.env.CAPTURE_CAST});}
+    if(kind!=='nate') {
+     const portrait=await photo.boundingBox();
+     assert.ok(portrait.height>insert.height*1.4,'close-up extends below the panel edge');
+    }
+    if(process.env.CAPTURE_CAST && !reduced){
+     await p.waitForTimeout(1000);
+     await (kind==='rocco'?p:panel).screenshot({path:process.env.CAPTURE_CAST.replace('.png','-'+kind+'.png')});
+    }
    }
    assert.deepEqual(errors,[]);
    console.log(width+'×'+height, 'Nate, Tex, Cal and Rocco use their own results, lines and art; booked finish unchanged');
