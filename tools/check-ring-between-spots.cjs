@@ -46,6 +46,29 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    assert.equal(await p.locator('#paintedOpponent').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'ring-give-space');
    const reaction=p.locator('#exchangePanel');
    assert.equal(await reaction.getAttribute('data-speaker'),'you');
+   await p.evaluate(()=>{
+    const it=s.q[s.qi];
+    Object.assign(it.b,{phase:2,last:null,reelAgenda:true,reelPlan:'trade',reelDelivered:false,heat:3,trust:1,wind:5});
+    if(!wrestleBeat(it.b,'reel-take-back'))throw Error('Expected the comeback to be playable');
+    renderBout(it,true);finishTyping();
+   });
+   if(gear==='bushido') {
+     assert.equal(await reaction.getAttribute('data-reaction'),'fightback');
+     assert.equal(await reaction.locator('blockquote').textContent(),'My turn!');
+     await p.waitForFunction(()=>$('exchangePanel').querySelector('img').complete && $('exchangePanel').querySelector('img').naturalWidth>0);
+     if(process.env.CAPTURE_PLAYER && !reduced) {
+       await p.waitForTimeout(880);
+       await p.screenshot({path:process.env.CAPTURE_PLAYER});
+     }
+   }else assert.doesNotMatch(await reaction.locator('img').getAttribute('src'),/bushido-comeback-close/);
+   assert.equal(await reaction.locator('img').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'exchange-comic-pan');
+   assert.equal(await reaction.locator('blockquote').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'exchange-comic-throb');
+   await stage('lock','breath');
+   if(gear==='bushido') {
+     assert.equal(await reaction.getAttribute('data-reaction'),'breath');
+     assert.equal(await reaction.locator('blockquote').textContent(),'Breathe. Listen.');
+     assert.match(await reaction.locator('img').getAttribute('src'),/bushido-seated\.webp$/);
+   }
    await stage('bump','sell');
    assert.equal(await reaction.getAttribute('data-speaker'),'other');
    assert.equal(await reaction.getAttribute('data-closeup'),'');
@@ -55,6 +78,9 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    assert.equal(await reaction.locator('blockquote').textContent(),'Can’t hear ya!');
    await p.waitForFunction(()=>$('exchangePanel').querySelector('img').naturalWidth>0);
    const stats=await p.locator('.bout-meters').boundingBox(), panel=await reaction.boundingBox();
+   const call=await p.locator('#dbox').boundingBox();
+   assert.ok(panel.y+panel.height<=call.y+1,'art stays entirely above the call text');
+   assert.equal(await reaction.evaluate(el=>getComputedStyle(el,'::before').content),'none','no diagonal gutter across dialogue');
    assert.ok(stats && panel && stats.width>panel.width*1.9,'meters span both sides of the spread');
    await p.waitForFunction(()=>$('boutArt').clientWidth < $('ringBoard').parentElement.clientWidth*.73);
    const resultWidth=await ring.evaluate(el=>el.clientWidth);
@@ -94,6 +120,12 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     assert.equal(await ring.getAttribute('data-get-up'),'kickout','interactive kickout still gets the transitional pose');
     assert.equal(await p.locator('#choices button').first().isEnabled(),true);
     await p.evaluate(()=>s.q[s.qi].b.position='corner');
+   await stage('lock','breath');
+   if(gear==='bushido') {
+     assert.equal(await reaction.getAttribute('data-reaction'),'breath');
+     assert.equal(await reaction.locator('blockquote').textContent(),'Breathe. Listen.');
+     assert.match(await reaction.locator('img').getAttribute('src'),/bushido-seated\.webp$/);
+   }
     await stage('bump','sell');
     await p.waitForFunction(()=>ringRecoveryFrames.some(x=>x.href?.includes('-seated.webp')));
     await stage('rope-break','ropes',2);
