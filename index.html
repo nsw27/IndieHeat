@@ -8133,19 +8133,43 @@ function storyWeekBrief(offer, week, prep, currentWeek = s.mo?.wk ?? 0) {
     name.textContent=label; text.textContent=value; group.append(name,text); el.append(group);
     return group;
   };
-  field('date','Next booking',offer ? WEEKW[week]+' weekend · '+offer.name+(offer.standby?' · Standby':'') : 'No booking left this month');
+  const date=field('date','Next booking',offer ? WEEKW[week]+' weekend · '+offer.name+(offer.standby?' · Standby':'') : 'No booking left this month');
   if (offer) {
-    const {total,extra,short,left}=weekBudget(offer,s.mon);
-    const offCard=injuryHold(week)||bookerHold(offer.v);
+    if(offer.carny==='party') {
+      const art=document.createElement('img');
+      art.className='week-booking-art'; art.alt='';
+      art.src=artworkURL('assets/moments/party-ring-setup.webp');
+      date.querySelector('small').textContent=WEEKW[week]+' weekend'+(offer.v==='widebay'?' · Coastal League':' · Private booking');
+      date.querySelector('strong').textContent=offer.name.replace(/^Ternhaven · /,'')+(offer.standby?' · Standby':'');
+      date.classList.add('week-booking-party'); date.append(art);
+    }
+    const {total,extra,short,extraShort,left}=weekBudget(offer,s.mon);
+    const offCard=injuryHold(week)||bookerHold(offer.v)||injuryRestrictions(s).forced;
     const travel=field('prep','Trip budget',offCard ? 'Off the card · No travel charge' :
       total ? '$'+total+' needed · '+(short?'$'+short+' short':'$'+left+' left') : 'Nothing due upfront');
     travel.dataset.short=String(!offCard && !!short);
-    if (extra && !offCard) {
-      // Keep mandatory costs visible instead of hiding them in a mouse tooltip.
-      const split=document.createElement('span');
-      split.className='week-cost-split';
-      split.textContent='$'+extra+' show-day costs · $'+(total-extra)+' travel & other costs';
-      travel.append(split);
+    if(total && !offCard) {
+      const meter=document.createElement('div');
+      meter.className='week-trip-meter';
+      meter.setAttribute('aria-hidden','true');
+      meter.style.setProperty('--trip-funded',(Math.max(0,total-short)/total*100)+'%');
+      travel.append(meter);
+      const charges=document.createElement('div');
+      charges.className='week-trip-charges';
+      const charge=(kind,amount,label)=>{
+        const chip=document.createElement('span'), value=document.createElement('b');
+        chip.className='week-trip-charge'; chip.dataset.charge=kind;
+        value.textContent='$'+amount; chip.append(value,' '+label); charges.append(chip);
+      };
+      if(extra) charge('show',extra,'show-day costs');
+      if(total>extra) charge('travel',total-extra,offer.carny==='party' && offer.v==='widebay'?'fuel':'travel & other costs');
+      travel.append(charges);
+      if(short) {
+        const hint=document.createElement('span');
+        hint.className='week-trip-short';
+        hint.textContent=extraShort?'$'+extraShort+' needed even with a lift':'Travel money still short';
+        travel.append(hint);
+      }
     }
     const banked=[prep.drilled&&'Escape drill',prep.timing&&'+1 starting Trust',prep.rested&&'+1 starting Stamina',
       prep.promo&&'+1 opening Crowd',prep.scout&&'Tape scouting'].filter(Boolean);
@@ -8417,7 +8441,8 @@ function renderGap(it){
     setRight(ask.who, home ? 'h' : 'd', ask.name, home ? 'Wants you there' : 'Wants it for nothing');
     sp.textContent = ask.name; sp.className = 'speaker';
     setAccent(CAST[ask.who].rim);
-    setLoc(ask.name, home ? 'With the kids' : 'Unpaid');
+    // A weeknight favour isn’t the promoter of the next booking.
+    if (nextOffer?.carny!=='party') setLoc(ask.name, home ? 'With the kids' : 'Unpaid');
   }
   const weak = ask && !home ? (FAMILY_WEAK[ask.who] || '') : '';
   const prompt = ask && s.f.mustWork
@@ -8431,11 +8456,12 @@ function renderGap(it){
     next === it.w ? 'You’re booked this Saturday. Fuel first. A shift pays it and costs you a bit of the night.'
     : next >= 0 ? 'Prep carries into your ' + WEEKW[next].toLowerCase() + ' weekend booking.'
     : 'No match left this month. Cash, recovery, practice or a bigger following. Pick the one Saturday will thank you for.';
-  if (ask && prompt.length>205) {
+  if (ask && (prompt.length>205 || nextOffer?.carny==='party')) {
     stopTyping();
     const note=document.createElement('details'), top=document.createElement('summary'), full=document.createElement('p');
     note.className='week-request-note';
-    top.textContent=s.f.mustWork?'The bills come first':home?'They want you there':'Unpaid request · '+ask.name;
+    top.textContent=s.f.mustWork?'The bills come first':home?'They want you there':
+      (nextOffer?.carny==='party'?'Separate unpaid request · ':'Unpaid request · ')+ask.name;
     full.textContent=prompt;
     note.append(top,full);dl.replaceChildren(note);
     $('dbox').setAttribute('data-week-note','');

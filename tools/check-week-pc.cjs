@@ -17,6 +17,10 @@ const {chromium}=require('playwright');
    buildTimeline();updateBars(null);show();finishTyping();
   });
   await p.evaluate(()=>document.fonts.ready);
+  assert.match(await p.locator('.week-request-note summary').textContent(),/Separate unpaid request · Crimson Star/);
+  await p.locator('.week-booking-art').evaluate(img=>img.decode());
+  assert.match(await p.locator('.week-trip-charge[data-charge=show]').textContent(),/\$18 show-day costs/);
+  assert.match(await p.locator('.week-trip-charge[data-charge=travel]').textContent(),/\$8 travel/);
   for(const [width,height] of [[2048,1152],[1366,768],[1280,720],[1024,576],[390,844]]){
    await p.setViewportSize({width,height});
    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r)))));
@@ -82,6 +86,30 @@ const {chromium}=require('playwright');
   await p.waitForFunction(()=>s.q[s.qi].t==='res');
   assert.equal(await p.evaluate(()=>s.q[s.qi].e.mon),100);
   console.log('Trip extras, banked prep, spending warnings and paycheck verified');
+  await p.evaluate(()=>{
+   const w=2,offer=s.mo.offers[0];
+   Object.assign(offer,{v:'widebay',name:'Ternhaven · A kid’s birthday party',partyId:'balloons'});
+   s.q=[{t:'gap',w,ctx:weekCtx(w,'Your Week','home')}];s.qi=0;
+   s.scene=story.findIndex(sc=>sc.stage===6);s.stageSeen=6;s.mo.stage=6;buildTimeline();
+   s.mon=60;updateBars();show();finishTyping();
+  });
+  const trip=p.locator('.week-brief-prep');
+  assert.match(await p.locator('.week-booking-party').textContent(),/Coastal League.*birthday party/);
+  assert.match(await trip.textContent(),/\$80 needed.*\$20 short/);
+  assert.equal(await trip.locator('[data-charge=travel]').textContent(),'$80 fuel');
+  assert.equal(await trip.locator('[data-charge=show]').count(),0,'Never double charge the Wide Bay party');
+  assert.equal(await trip.locator('.week-trip-meter').evaluate(x=>x.style.getPropertyValue('--trip-funded')),'75%');
+  if(process.env.TRIP_SHOT){
+   await p.locator('.week-booking-art').evaluate(img=>img.decode());
+   await p.screenshot({path:process.env.TRIP_SHOT});
+  }
+  await p.evaluate(()=>{s.mon=145;updateBars();show();finishTyping();});
+  assert.match(await trip.textContent(),/\$80 needed.*\$65 left/);
+  assert.equal(await trip.locator('.week-trip-meter').evaluate(x=>x.style.getPropertyValue('--trip-funded')),'100%');
+  await p.evaluate(()=>{s.f.holdAfterFinish_widebay=s.monthN;show();finishTyping();});
+  assert.match(await trip.textContent(),/Off the card.*No travel charge/);
+  assert.equal(await trip.locator('.week-trip-meter').count(),0);
+  console.log('Wide Bay birthday attribution, fuel, funding bar and off-card state verified');
   assert.deepEqual(errors,[]);
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
