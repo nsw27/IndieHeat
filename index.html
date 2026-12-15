@@ -1775,6 +1775,7 @@
       <p>Three months on the local cards. You’ve got gear, a match on tape and $140 for the road. Work four shows across three venues, pay the bills and finish fit enough to keep taking dates.</p>
       <p class="circuit-offer" id="circuitSaveNote" hidden></p>
       <h3 id="circuitRosterTitle">Choose your wrestler</h3>
+      <p id="circuitRosterProgress" class="circuit-roster-progress"></p>
       <div id="circuitRoster" class="circuit-roster" aria-labelledby="circuitRosterTitle"></div>
       <div class="titlebtns">
         <button id="resumeCircuit" onclick="continueGame(CIRCUIT_SAVE_KEY)" hidden>Resume Circuit</button>
@@ -4615,39 +4616,87 @@ function presentRoom(){
 let startingCircuit = false, identityPrompt = null;
 const CIRCUIT_MONTHS = 3;
 const CIRCUIT_ROSTER=Object.freeze({
-  original:{name:'Create your own',type:'Name your wrestler',file:'',style:''},
-  nate:{name:'Nate Vale',type:'Technical rookie',file:'nate-ready.png',style:'nate'},
-  cal:{name:'Cal Mercer',type:'Stocky powerhouse',file:'cal-ready.png',style:'cal'},
+  original:{name:'Create your own',type:'Start with your own name',starter:true},
+  nate:{name:'Nate Vale',type:'Technical rookie',file:'nate-ready.png',style:'nate',starter:true},
+  cal:{name:'Cal Mercer',type:'Stocky powerhouse',file:'cal-ready.png',style:'cal',starter:true},
+  damian:{name:'Damian',type:'Flashy risk-taker',file:'mismatched-punk.png',style:'venom',starter:true},
   shane:{name:'Shane Danger',type:'Travelling showman',file:'shane-ring.png',style:'shane'},
   tex:{name:'Tex Wilde',type:'Ring veteran',file:'tex-ready.png',style:'tex'},
   rocco:{name:'Rocco Steel',type:'Heavy-handed brawler',file:'bcw-brace.png',style:'rocco'},
-  damian:{name:'Damian',type:'Flashy risk-taker',file:'mismatched-punk.png',style:'venom'}
+  lucky:{name:'Lucky Lachlan',type:'Local showman',file:'bcw-thumbs.png',style:'lucky'},
+  connor:{name:'Connor',type:'Quick and crafty',file:'connor-ring.png',style:'connor'},
+  bull:{name:'Brayden “The Bull” Hart',type:'Close-range pressure',file:'arrogant-red-white.png',style:'bull'},
+  duke:{name:'Al “The Duke” Mercer',type:'Heavyweight veteran',file:'bcw-scarred.png',style:'duke'},
+  accountant:{name:'The Accountant',type:'Methodical technician',file:'royal-purple.png',style:'accountant'},
+  clean:{name:'Mister Clean',type:'Grounded veteran',file:'k-crouch.png',style:'clean'},
+  robby:{name:'Robby',type:'Charismatic tag specialist',art:'assets/robby/robby-ring.webp',style:'robby',milestone:'tag'},
+  crimson:{name:'Crimson Star',type:'The veteran trainer',file:'crimson-star-ring.webp',milestone:'torch'}
 });
+const CIRCUIT_UNLOCK_KEY='indieheat.circuit.roster';
+function readCircuitUnlocks(storySave) {
+  let stored;
+  try {stored=JSON.parse(localStorage.getItem(CIRCUIT_UNLOCK_KEY));} catch {}
+  const earned=new Set(Array.isArray(stored)?stored.filter(key=>Object.hasOwn(CIRCUIT_ROSTER,key)):[]);
+  for(const [key,entry] of Object.entries(CIRCUIT_ROSTER)){
+    if(entry.starter) continue;
+    if(entry.milestone==='torch' ? storySave?.f?.torchPassed :
+      entry.milestone==='tag' ? storySave?.f?.foundingTagChampions || storySave?.log?.some(row=>row.t==='Worked a show with Robby') :
+      storySave?.log?.some(row=>row.t?.endsWith(' vs '+entry.name))) earned.add(key);
+  }
+  return earned;
+}
+function storeCircuitUnlocks(earned){
+  try {localStorage.setItem(CIRCUIT_UNLOCK_KEY,JSON.stringify([...earned]));} catch {}
+}
+function earnCircuitUnlock(key, state=s) {
+  if(state.circuit || !Object.hasOwn(CIRCUIT_ROSTER,key) || CIRCUIT_ROSTER[key].starter) return '';
+  const earned=readCircuitUnlocks(state);
+  if(earned.has(key)) return '';
+  earned.add(key);storeCircuitUnlocks(earned);
+  return 'Circuit unlock: '+CIRCUIT_ROSTER[key].name+'.';
+}
 let circuitPick='original';
 function circuitWrestler(state=s) {
   const key=state?.circuit?.wrestler;
   return key!=='original' && Object.hasOwn(CIRCUIT_ROSTER,key||'') ? CIRCUIT_ROSTER[key] : null;
 }
-function circuitWrestlerStand(entry=circuitWrestler()) {return entry?'assets/wrestlers/'+entry.file:'';}
-function circuitWrestlerDown(entry=circuitWrestler()) {
-  return entry?'assets/wrestlers/downed/'+entry.file.replace(/\.png$/,'.webp'):'';
+function circuitWrestlerStand(entry=circuitWrestler()) {
+  return entry?.art || (entry?.file?'assets/wrestlers/'+entry.file:'');
 }
-function drawCircuitRoster() {
-  const box=$('circuitRoster');
+function circuitWrestlerDown(entry=circuitWrestler()) {
+  const key=opponentDownKey(circuitWrestlerStand(entry));
+  return key?'assets/wrestlers/downed/'+key+'.webp':'';
+}
+function circuitMirror(name,state=s) {
+  const wrestler=circuitWrestler(state);
+  return !!wrestler && (name===wrestler.name || opponentArtwork(name)===circuitWrestlerStand(wrestler));
+}
+function drawCircuitRoster(current) {
+  const box=$('circuitRoster'), earned=readCircuitUnlocks(loadSave(SAVE_KEY));
+  if(current?.circuit?.wrestler)earned.add(current.circuit.wrestler); // keep a playable pick from older Circuit saves
+  storeCircuitUnlocks(earned);
+  const entries=Object.entries(CIRCUIT_ROSTER);
+  const available=entries.filter(([key,entry])=>entry.starter || earned.has(key));
+  const found=available.length-1, total=entries.length-1;
+  if(!available.some(([key])=>key===circuitPick))circuitPick='original';
+  $('circuitRosterProgress').textContent=found===total
+    ? 'Full roster unlocked · Any pick can use a new name.'
+    : found+' of '+total+' wrestlers available · Finish matches and special moments in Story to unlock more.';
   box.replaceChildren();
-  Object.entries(CIRCUIT_ROSTER).forEach(([key,entry])=>{
+  function select(key) {
+    circuitPick=key;
+    for(const choice of box.children)choice.setAttribute('aria-pressed',String(choice.dataset.circuitWrestler===key));
+    $('startCircuit').textContent=key==='original'?'Create wrestler':'Set name & start';
+  }
+  for(const [key,entry] of available){
     const button=document.createElement('button');button.type='button';button.dataset.circuitWrestler=key;
-    button.setAttribute('aria-pressed',String(circuitPick===key));
-    const img=document.createElement('img');img.alt='';img.src=artworkURL(circuitWrestlerStand(entry.file?entry:null)||castArt('you','n')||'assets/bushido/wrestler/Determined Bushido Tightens His Glove-6.png');
+    const img=document.createElement('img');img.alt='';img.src=artworkURL(circuitWrestlerStand(entry)||'assets/bushido/wrestler/Determined Bushido Tightens His Glove-6.png');
     const name=document.createElement('b');name.textContent=entry.name;
     const caption=document.createElement('small');caption.textContent=entry.type;
     button.append(img,name,caption);box.append(button);
-    button.onclick=()=>{
-      circuitPick=key;
-      for(const choice of box.children)choice.setAttribute('aria-pressed',String(choice===button));
-      $('startCircuit').textContent=key==='original'?'Create wrestler':'Play as '+entry.name;
-    };
-  });
+    button.onclick=()=>select(key);
+  }
+  select(circuitPick);
 }
 function startCircuitRun(name,ringName='',wrestler='original'){
   s=freshState();
@@ -4659,15 +4708,19 @@ function toName(kind = 'start'){
   stopTyping();
   identityPrompt = kind === 'start' ? null : kind;
   $('nameForm').reset(); $('nameError').hidden = true;
+  const namedPick=startingCircuit && kind==='start' && circuitPick!=='original' ? CIRCUIT_ROSTER[circuitPick] : null;
+  if(namedPick)$('nameIn').value=namedPick.name;
   $('nameTitle').textContent = kind === 'face' ? 'Your first billing' : kind === 'hood' ? 'Name the masked wrestler' : 'Your Name';
   $('nameIntro').textContent = kind === 'face'
     ? 'Crimson Star’s about to call you in for your first practice match. You’re the babyface, the one the crowd roots for. What name goes on the running order?'
     : kind === 'hood'
     ? 'You’ve agreed to take the second match. The announcer needs a name for the person under the hood. The crowd doesn’t need to know it’s you.'
-    : startingCircuit ? 'Enter your name. If you want the booking board to use a different ring name, enter that too.' : 'What should people call you away from the ring?';
+    : namedPick ? 'Keep the original name or change it for this run. This won’t change Story Mode.'
+    : startingCircuit ? 'Enter a name and, if you want, a separate ring name for the booking board.' : 'What should people call you away from the ring?';
   $('nameLabel').textContent = kind === 'face' ? 'Ring name' : kind === 'hood' ? 'Masked ring name' : 'Name';
   $('circuitRingName').hidden = kind !== 'start' || !startingCircuit;
   $('nameIn').required = kind !== 'face';
+  $('nameIn').maxLength = namedPick ? Math.max(22,namedPick.name.length) : 22;
   $('beginBtn').textContent = kind === 'face' ? 'Start practice match' : kind === 'hood' ? 'Set the masked name' : 'Continue';
   $('nameBack').textContent = kind === 'face' ? 'Use my own name' : kind === 'hood' ? 'Back to the offer' : 'Back';
   showScreen('name'); $('nameIn').focus();
@@ -4696,17 +4749,13 @@ function openCircuitMenu(){
     ? `${billedName(data)} · ${data.completed ? 'Run complete' : 'Month '+data.monthN+' of '+CIRCUIT_MONTHS}`
     : saveIssueMessage(CIRCUIT_SAVE_KEY);
   circuitPick=data?.circuit?.wrestler || 'original';
-  drawCircuitRoster();
+  drawCircuitRoster(data);
   showScreen('circuitMenu');
   $(data ? 'resumeCircuit' : 'startCircuit').focus();
 }
 function newCircuit(){
-  if (!confirmReplacement(CIRCUIT_SAVE_KEY, 'Replace your current Circuit run?')) return;
+  if (!$('circuitMenu').classList.contains('active')) return;
   startingCircuit = true;
-  if(circuitPick!=='original' && Object.hasOwn(CIRCUIT_ROSTER,circuitPick)) {
-    const entry=CIRCUIT_ROSTER[circuitPick];
-    return startCircuitRun(entry.name,entry.name,circuitPick);
-  }
   toName();
 }
 function start(){
@@ -4735,9 +4784,12 @@ function start(){
     $('nameIn').focus();
     return;
   }
+  if (startingCircuit) {
+    if (!confirmReplacement(CIRCUIT_SAVE_KEY, 'Replace your current Circuit run?', $('nameError'))) return;
+    return startCircuitRun(name,$('ringNameIn').value.trim(),circuitPick);
+  }
   s = freshState();
   s.name = name;
-  if (startingCircuit) return startCircuitRun(name,$('ringNameIn').value.trim());
   $('nm').textContent = s.name;
   resetPlayUI(); updateBars(null); buildTimeline(); show();
 }
@@ -6330,7 +6382,7 @@ function bookingOpponentPool(state, venue) {
   const names=[...OPPS];
   if(state.peers['Nate Vale']==='trusted')names.push('Nate Vale');
   if(state.peers['Cal Mercer'])names.push('Cal Mercer');
-  if(state.circuit)return names.filter(opp=>opp!==circuitWrestler(state)?.name);
+  if(state.circuit)return names.filter(opp=>!circuitMirror(opp,state));
   const visited=location=>story.some((scene,index)=>scene.loc===location&&index<state.scene);
   // Offer these as ordinary singles dates only after their story introduction.
   // No scripted winners, new championship stakes or promotion reveals.
@@ -11453,10 +11505,10 @@ function genShow(w){
   const opponents = bookingOpponentPool(s,o.v);
   const previous = lastSinglesOpponent(s);
   const proposed = o.rematch?.opp || reply?.opponent || (o.circuitCard ? 'Rocco Steel' : '');
-  const called = proposed===circuitWrestler()?.name ? '' : proposed;
+  const called = proposed && circuitMirror(proposed) ? '' : proposed;
   const sharedFootage = !o.vague && !o.carny && !o.publicShow && !o.rumble && !o.earnedFeature
     && backstageArcForShow(s,o.v,curStage()) === 'finisher';
-  const opp = tag ? 'Ternhaven Challengers' : called || (sharedFootage ? 'Damian' : chooseFreshOpponent(opponents, previous));
+  const opp = tag ? 'Ternhaven Challengers' : called || (sharedFootage && !circuitMirror('Damian') ? 'Damian' : chooseFreshOpponent(opponents, previous));
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const cup = !s.circuit && o.carny==='carnival' && o.name==='Showground Carnival Cup' && !s.f.carnivalCupWon;
@@ -12945,8 +12997,9 @@ const OPPONENT_DOWN_CONTACT = {
 };
 const opponentDownCache = new Map();
 let liveOpponentDown = null, ringDownEntry = null;
+function opponentDownKey(stance) { return OPPONENT_DOWN_BY_STANCE[stance?.replace(/^assets\//,'')]; }
 function preloadOpponentDown(stance) {
-  const key = OPPONENT_DOWN_BY_STANCE[stance?.replace(/^assets\//,'')];
+  const key = opponentDownKey(stance);
   if (!key) return null;
   if (!opponentDownCache.has(key)) {
     const url = artworkURL('assets/wrestlers/downed/'+key+'.webp');
@@ -13060,7 +13113,7 @@ function layoutNpcMove(art) {
   for (const [attr,val] of Object.entries({cx:start+width*.64,cy:floor-1,rx:width*.28,ry:3.8})) shadow.setAttribute(attr,val);
   $('boutActionFX').setAttribute('transform','translate('+(slam?194:start-7)+' '+(slam?141:NPC_RING_STYLES[key].contactY??72)+')'+(slam?'':' scale(-1 1)'));
   if (slam) {
-    const down=art.dataset.mask==='true'?PIN_POSES['merc-down']:PIN_POSES['bushido-down'];
+    const down=circuitWrestlerDown() || (art.dataset.mask==='true'?PIN_POSES['merc-down']:PIN_POSES['bushido-down']);
     // The player's own cut-out becomes a brief blur during the lift, so
     // nobody else's outfit or a featureless silhouette replaces them.
     const lift=$('npcLiftPlayerArt');
@@ -13339,7 +13392,7 @@ function preloadRingCoverArt() {
     image.src=url;
   }
 }
-function coverPlayer(it) { return circuitWrestler()?.style || (it.b.tag?.legal==='johnny'?'robby':it.b.mask?'merc':'bushido'); }
+function coverPlayer(it) { return circuitWrestler() ? circuitWrestler().style : (it.b.tag?.legal==='johnny'?'robby':it.b.mask?'merc':'bushido'); }
 function coverOpponent(it) {
   if(!it.b.tag && opponentFace(it.b,it.opp)==='johnny') return 'robby';
   const key=npcStyleForStance(pinnedOpponentStance(it));
@@ -15045,6 +15098,14 @@ function finishBout(it, result) {
       line:(award ? award.name+' · '+finishLine : savedReel && !won && !draw ? 'Lost as agreed' : finishLine)+(savedReel ? ' · Clip ready for your next free weeknight' : ''), ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
     e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
+  if (!s.circuit && !b.drill && !b.lastLocal && !b.mask && !result.method) {
+    const key=Object.keys(CIRCUIT_ROSTER).find(key=>!CIRCUIT_ROSTER[key].milestone && CIRCUIT_ROSTER[key].name===it.opp);
+    const unlocked=key ? earnCircuitUnlock(key) : '';
+    const tagged=b.tag && !b.johnnyAngle ? earnCircuitUnlock('robby') : '';
+    if (b.tag && !b.johnnyAngle && !s.log.some(row=>row.t==='Worked a show with Robby'))
+      s.log.push({stage:curStage(),loc:ctx.loc,t:'Worked a show with Robby'});
+    for(const notice of [unlocked,tagged])if(notice)recap.txt+='\n\n'+notice;
+  }
   if (b.comicPanels?.length) recap.comicPanels=b.comicPanels.slice();
   if (b.storySpot === 'recoveryHeel') {
     recap.txt += '\n\nYou head home with enough in your legs to get out of the car. The first show back is done. You don’t have to make the next one bigger.';
@@ -15067,8 +15128,9 @@ function finishBout(it, result) {
     const clean=won && !result.changedFinish && !result.fumbled && !result.method;
     s.f.torchFinished=true;
     if(clean) {
+      const unlock=earnCircuitUnlock('crimson');
       s.f.torchPassed=true;
-      recap.txt='The ref’s hand hits three. You start to get up and clear the ring, the way he taught you. Crimson catches your wrist and holds it up himself. The people who watched your first lock-up are on their feet.';
+      recap.txt='The ref’s hand hits three. You start to get up and clear the ring, the way he taught you. Crimson catches your wrist and holds it up himself. The people who watched your first lock-up are on their feet.'+(unlock?'\n\n'+unlock:'');
       recap.matchCard.line='Won as agreed · Crimson Star raises your hand';
       return [recap,L('tnt','You listened when the room got loud. You knew when it was time. The next one’s yours to call.','n',{ctx:{...ctx,place:'At the ropes · After the bell'}})];
     }

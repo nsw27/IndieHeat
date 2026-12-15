@@ -23,8 +23,12 @@ const { chromium } = require('playwright');
    assert.match(await page.locator('#circuitSaveNote').innerText(),/couldn’t be read/);
    let confirmations=0, replace=false; page.on('dialog',async d=>{confirmations++;if(replace)await d.accept();else await d.dismiss();});
    await page.locator('#startCircuit').click();
+   assert.equal(confirmations,0); // Opening name setup does not touch the existing save.
+   await page.locator('#nameIn').fill('Taylor');
+   await page.locator('#beginBtn').click();
    assert.equal(confirmations,1);
-   assert.equal(await page.locator('#circuitMenu').evaluate(el=>el.classList.contains('active')),true);
+   assert.equal(await page.locator('#name').evaluate(el=>el.classList.contains('active')),true);
+   await page.locator('#nameBack').click();
    await page.locator('#circuitMenu button.ghostbtn').first().click();
    await page.locator('#startBtn').click();
    assert.equal(confirmations,2);

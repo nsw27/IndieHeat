@@ -10,11 +10,28 @@ const {resolve}=require('node:path');
  let errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.goto(pathToFileURL(resolve(__dirname,'../index.html')).href+'?fast');
  await p.locator('#circuitBtn').click();
- assert.equal(await p.locator('#circuitRoster button').count(),7);
+ assert.equal(await p.locator('#circuitRoster button').count(),4);
+ assert.match(await p.locator('#circuitRosterProgress').textContent(),/3 of 14/);
+ assert.doesNotMatch(await p.locator('#circuitRoster').textContent(),/Crimson Star|Rocco Steel/);
+ const unlock=await p.evaluate(()=>{
+   s=freshState();s.name='Andrew';
+   const it=makeBout({opp:'Rocco Steel',caller:'bully',finish:'lose',venue:'bcw',w:0,ctx:{loc:'Redgum',place:'In the ring',bg:'show'}});
+   const recap=finishBout(it,{won:false,rep:2});
+   return [recap[0].txt,s.circuit??null,readCircuitUnlocks().has('rocco'),readCircuitUnlocks().has('crimson')];
+ });
+ assert.match(unlock[0],/Circuit unlock: Rocco Steel/);
+ assert.deepEqual(unlock.slice(1),[null,true,false]);
+ await p.reload();
+ await p.locator('#circuitBtn').click();
  await p.locator('#circuitRoster [data-circuit-wrestler=rocco]').click();
  assert.equal(await p.locator('#circuitRoster [data-circuit-wrestler=rocco]').getAttribute('aria-pressed'),'true');
  if(process.env.CIRCUIT_SHOT)await p.screenshot({path:resolve(process.env.CIRCUIT_SHOT,'Indie-Heat-Circuit-roster.png')});
- await p.getByRole('button',{name:'Play as Rocco Steel'}).click();
+ await p.getByRole('button',{name:'Set name & start'}).click();
+ assert.equal(await p.locator('#nameIn').inputValue(),'Rocco Steel');
+ await p.locator('#nameIn').fill('Sam Vale');
+ await p.locator('#ringNameIn').fill('The Freight Train');
+ await p.locator('#beginBtn').click();
+ assert.deepEqual(await p.evaluate(()=>[s.name,billedName(),s.circuit.wrestler]),['Sam Vale','The Freight Train','rocco']);
  assert.equal(await p.evaluate(()=>s.circuit.wrestler),'rocco');
  const slot=await p.evaluate(()=>{
    const saved=JSON.stringify({v:SAVE_V,s});const state=parseSave(saved).s;
@@ -28,7 +45,7 @@ const {resolve}=require('node:path');
  await p.reload();
  await p.locator('#circuitBtn').click();
  await p.locator('#resumeCircuit').click();
- assert.equal(await p.evaluate(()=>s.circuit.wrestler),'rocco');
+ assert.deepEqual(await p.evaluate(()=>[billedName(),s.circuit.wrestler]),['The Freight Train','rocco']);
  assert.match(await p.locator('#portSvg img').getAttribute('src'),/bcw-brace\.png/);
  await p.evaluate(()=>{
    const it=makeBout({opp:'Tex Wilde',caller:'veteran',finish:'win',venue:'bcw',w:0,ctx:{loc:'Redgum',place:'In the ring',bg:'show'}});
@@ -60,8 +77,27 @@ const {resolve}=require('node:path');
    delete s.f.torchPassed;const fallen=finishBout(it,{won:false,rep:-1,fumbled:true});
    return [clean[0].txt,clean[1].txt,fallen[0].txt,!!s.f.torchPassed,s.f.internationalChampion??false,preloadOpponentDown('assets/wrestlers/crimson-star-ring.webp')?.key];
  });
- assert.match(outcomes[0],/holds it up himself/);assert.match(outcomes[1],/next one’s yours to call/);
+ assert.match(outcomes[0],/holds it up himself/);assert.match(outcomes[0],/Circuit unlock: Crimson Star/);assert.match(outcomes[1],/next one’s yours to call/);
  assert.match(outcomes[2],/doesn’t make a show/);assert.deepEqual(outcomes.slice(3),[false,false,'crimson-star']);
+ await p.reload();
+ await p.locator('#circuitBtn').click();
+ assert.equal(await p.locator('[data-circuit-wrestler=crimson]').count(),1);
+ const migrated=await p.evaluate(()=>{
+   const old=freshState();old.log=[{t:'Loss by pinfall vs Connor',stage:3,loc:'Local hall'}];old.f.foundingTagChampions=true;
+   return [readCircuitUnlocks(old).has('connor'),readCircuitUnlocks(old).has('robby'), readCircuitUnlocks(old).has('duke')];
+ });
+ assert.deepEqual(migrated,[true,true,false]);
+ await p.evaluate(()=>{
+   const all=new Set(Object.keys(CIRCUIT_ROSTER));storeCircuitUnlocks(all);openCircuitMenu();
+ });
+ await p.setViewportSize({width:1024,height:576});
+ const fit=await p.locator('#startCircuit').boundingBox();
+ assert.ok(fit && fit.y+fit.height <= 576,'Start button is below the window');
+ await p.locator('[data-circuit-wrestler=bull]').click();
+ await p.locator('#startCircuit').click();
+ assert.equal(await p.locator('#nameIn').inputValue(),'Brayden “The Bull” Hart');
+ await p.locator('#nameBack').click();
+ assert.equal(await p.evaluate(()=>billedName(loadSave(CIRCUIT_SAVE_KEY))),'The Freight Train');
  assert.deepEqual(errs,[]);
  console.log('Circuit chooser, separate save/migration, selected art and no mirror match passed. Torch exhibition loads Crimson’s art, preserves the title route, and pays off only on a clean booked finish.');
  }finally{await c.close();}
