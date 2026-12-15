@@ -3404,7 +3404,7 @@ const story = [
   ]},
   { stage:4, loc:'Marlowe’s Show', intro:['av'], place:'Function room · Before doors', bg:'framehouse', steps:[
     { who:'narr', ctx:{loc:'Marlowe’s Show',place:'Framehouse Wrestling · Camera test before doors',bg:'framehouseCameraCorner'},
-      txt:"You got Marlowe’s number at pack-down, sent the Redgum match and followed up when he didn’t answer. He watched through the count, then gave you four minutes here. Before doors, the camera test makes his advice obvious: one corner is lit, the other is behind the pillar. Give him the comeback where he can see it." },
+      txt:"You put the Redgum match online and sent Marlowe the link yourself. The regulars weren’t going to invite someone who might take their minutes. Marlowe watched through the count, then gave you four minutes here. Before doors, the camera test makes his advice obvious: one corner is lit, the other is behind the pillar. Give him the comeback where he can see it." },
     { who:'av', mood:'h', txt:"Good look, good name. Stick with me and people will know who you are.",
       byFlag:{
         photoTan:"That shot with the tan is doing all right on the page. A couple of people at the door asked which match you’re in. I put you in the trailer too.",
@@ -3705,7 +3705,7 @@ const story = [
     { if:s=>s.f.workedAsh, who:'narr', bout:'ash' }
   ]},
   { stage:6, loc:'Ternhaven', intro:['widebay'], place:'Ternhaven · Four hours north', bg:'coastHall', steps:[
-    { who:'narr', careerEcho:'entrance', txt:"The promoter’s taped a fresh Coastal League poster over the tape marks from his last show. A couple of cards up here fell over. You and Robby called after the last one and offered to put flyers out and get the ring up, not just drive in for a match. You sent your interstate tape and checked back when he didn’t answer. He finally put both of you down for a tag match on the comeback card." },
+    { who:'narr', careerEcho:'entrance', txt:"The promoter’s taped a fresh Coastal League poster over the tape marks from his last show. A couple of cards up here fell over. You and Robby called after the last one and offered to put flyers out and get the ring up, not just drive in for a match. You put the interstate bout online with a promo for the trip and checked back when he didn’t answer. He finally put both of you down for a tag match on the comeback card." },
     { who:'narr', txt:"Their ring is a metre shorter than you’re used to. In the run-through two locals get turned around and stop in the middle. Nobody’s hurt. With people in the seats and the next match waiting, you won’t have the same time to sort it out." },
     { who:'narr', txt:"The promoter isn’t just running the card. He’s got boots under the table and his own name pencilled in to wrestle. He tells you he wants to win the singles belt. You ask how much ring time he’s had. He changes the subject. That’s when you ask for the ring before doors." },
     { who:'promo', nm:'Ternhaven Promoter', role:'Promoter · Wants to wrestle', mood:'h', txt:"Four hours up, four back. Fifty each. I need you for the ring and the posters. Use the ring when it’s up if you like. I’ve got the door to sort out. I’ll pick the rest up in the match." },
@@ -6476,7 +6476,7 @@ const ACT_ICON = {
   collect:'<svg viewBox="0 0 24 24"><path d="M4 8l8 5 8-5M4 8v8h16V8"/></svg>',
   errand:'<svg viewBox="0 0 24 24"><path d="M5 16h14M7 16l1-5h8l1 5M9 11V8h6v3"/></svg>'
 };
-const GAPNAME = { work:'Day job', weights:'Weights gym', mobility:'Mobility', physio:'Physio appointment', repay:'Paid back a loan', favour:'Repaid a favour', gym:'Wrestling training', light:'Footwork and timing', study:'Watched training', rest:'Rest', promo:'Promo', media:'Match highlights', 'reel-pitch':'Sent a booking reel', outreach:'Pitched for a booking', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
+const GAPNAME = { work:'Day job', weights:'Weights gym', mobility:'Mobility', physio:'Physio appointment', repay:'Paid back a loan', favour:'Repaid a favour', gym:'Wrestling training', light:'Footwork and timing', study:'Watched training', rest:'Rest', promo:'Promo', media:'Match highlights', 'reel-pitch':'Sent a booking reel', outreach:'Messaged other wrestlers', 'post-tape':'Posted your full match', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
 
 /* ---------- Beat builders ---------- */
 const L = (who, txt, mood, extra) => Object.assign({ t:'line', who, txt, mood }, extra || {});
@@ -6881,30 +6881,31 @@ function featureEligible(o) {
 }
 // Story contacts are earned. Dates can rotate once the contact is established.
 const OUTREACH_LEADS = {
-  backyard:{label:'Follow up with the fundraiser crew',
-    detail:'Ask a local regular to put your name forward. Uses a weeknight.',
-    sent:'You ask a regular you’ve worked with to put in a word. Then you send the fundraiser crew your availability and offer to help set the ring up. A reply will come with the next month’s bookings.',
-    offer:'The regular you asked vouched for you. The raffle organiser has an opening on the borrowed ring card.'},
-  stranger:{label:'Pitch a new booker',
-    detail:'Send your in-ring footage and the dates you can make. Uses a weeknight.',
-    sent:'You send the booker your footage, a ring-gear photo and the Saturdays you can actually make. You ask for a short opening slot instead of sending a wish list. Look for a reply on the next booking board.',
-    offer:'The booker watched the footage you sent. There’s a short opening slot on his next card.'}
+  backyard:{offer:'The raffle organiser saw your public match footage and has a short slot on the fundraiser card.'},
+  stranger:{offer:'The booker saw your match footage and the promo people were sharing. He’s offered you the opener.'}
 };
-function nextOutreachLead(state, stage) {
-  if (state.circuit || stage<4 || stage>7) return null;
-  const f=state.f, h=state.venueHistory || {};
-  const missing=v=>!state.known[v] && !h[v]?.count && !f['outreach_'+v];
-  const worked=f.publicMatchWorked || f.hallMatchOnTape || Object.values(h).some(x=>x.count>0);
-  const tape=f.hallMatchOnTape || f.redgumAgreedPlan || !!state.matchReel || f.matchHighlights==='clip';
-  if (worked && missing('backyard')) return 'backyard';
-  if (tape && missing('stranger')) return 'stranger';
-  return null;
+function canWorkNewRooms(state,stage) {return !state.circuit && stage>=4 && stage<=7;}
+function canAskWrestlers(state,stage) {
+  return canWorkNewRooms(state,stage) && !state.f.askedOutsideWrestlers &&
+    !state.known.backyard && !state.known.stranger && !state.f.bookingTape &&
+    !!(state.f.publicMatchWorked || state.f.hallMatchOnTape || Object.values(state.venueHistory || {}).some(h=>h.count>0));
+}
+function canPostArchive(state,stage) {
+  return canWorkNewRooms(state,stage) && !state.f.bookingTape && state.f.matchHighlights!=='clip' &&
+    !!(state.f.hallMatchOnTape || state.f.redgumAgreedPlan);
+}
+function earnedMediaContact(state,v,stage) {
+  if (!canWorkNewRooms(state,stage) || !Object.hasOwn(OUTREACH_LEADS,v) || state.known[v] ||
+      state.venueHistory?.[v]?.count || state.f['outreach_'+v]==='answered' || !state.f.bookingTape) return false;
+  return v==='backyard' || !!(state.f.bookingPromo && (state.known.backyard || state.venueHistory?.backyard?.count));
 }
 function genOffers(stage, introductions = []){
   const chosen = [], notices = [], pool = [];
   const trainee = s.circuit?.traineeHelped;
   const lead = CIRCUIT_TRAINEES[trainee];
   const bookingDemand = s.rp + Math.floor(s.ca / 2);
+  // Take a snapshot: an offer on this board is not prior exposure on this board.
+  const mediaContacts=Object.keys(OUTREACH_LEADS).filter(v=>earnedMediaContact(s,v,stage));
   const hasPublicTape = !!s.f.hallMatchOnTape;
   const earlyStory = !s.circuit && stage <= 3;
   for (const v of Object.keys(SHOW_CARDS)) {
@@ -6945,7 +6946,7 @@ function genOffers(stage, introductions = []){
       } else if (active && v === 'country' && s.f.circuitIn && !s.f.circuitDateShown) {
         chosen.push({v,circuitCard:true});
         s.f.circuitDateShown = true;
-      } else if (active && !s.circuit && Object.hasOwn(OUTREACH_LEADS,v) && s.f['outreach_'+v] === 'sent') {
+      } else if (active && mediaContacts.includes(v)) {
         s.f['outreach_'+v]='answered';
         s.known[v]=true;
         chosen.push({v,outreach:true});
@@ -7292,7 +7293,7 @@ function bookingCashSchedule(offers,cash) {
   return {reserve,firstShort};
 }
 function bookingValue(o) {
-  if (o.outreach) return o.v==='backyard'?'Your referral landed':'Your video pitch landed';
+  if (o.outreach) return o.v==='backyard'?'Your match footage got you in':'Your footage and promo got you in';
   if (o.standby) return 'Help the crew · No match promised';
   if (o.traineeLead) return 'Trainee referral · Late opening';
   if (o.earnedFeature) return 'Longer match · Bonus available';
@@ -7697,7 +7698,7 @@ function renderQRes(it){
       if (!isPartyScene(it)) it.plate = 'firstPay';
       it.txt += '\n\nYou slip it into the pocket that isn’t full of petrol receipts. It’s not profit. It’s just the first time the thing you’ve been paying to do has paid you back.';
     }
-    if (!s.circuit) it.txt += applyCareerNumbers(it);
+    if (!s.circuit) it.txt += applyCareerNumbers(it) + recordBookingMedia(it.kind);
     const beforeInjuries={...s.injuries};
     const beforeFitness={bod:old.bod,injuries:beforeInjuries};
     it.txt += recordImpact(it.impact) + recordInjuryRecovery(it.injuryRecovery) + recordBumps(it.bumps, it.bumpRecovery || 0, it.kind === 'match' ? 4 : 0);
@@ -8309,6 +8310,17 @@ function weekChoiceTabs(box,grid,buttons) {
     return el;
   };
   const routine = buttons.filter(b=>!extra.includes(b));
+  // Spread each group evenly, so a last row never has a lone card and two holes.
+  for (const group of [routine,extra]) {
+    const rows=Math.ceil(group.length/4);
+    if (!rows) continue;
+    const base=Math.floor(group.length/rows), larger=group.length%rows;
+    let at=0;
+    for(let r=0;r<rows;r++) {
+      const count=base+Number(r<larger);
+      for(let j=0;j<count;j++) group[at++].style.setProperty('--week-span',String(12/count));
+    }
+  }
   extra.forEach(b=>b.dataset.weekExtra='true');
   grid.replaceChildren(heading('Routine'), ...routine, ...(extra.length?[heading('Requests & Prep'), ...extra]:[]));
   box.dataset.weekLayout='tabs';
@@ -8349,9 +8361,12 @@ function weekChoiceTabs(box,grid,buttons) {
       }
     });
   };
+  // Observe the viewport, not the two panels changed by the fit itself.
+  // Observing the changing panels can bounce between tabs and rows every frame.
   weekFitObserver = new ResizeObserver(fit);
-  weekFitObserver.observe(box);
-  weekFitObserver.observe($('dbox'));
+  weekFitObserver.observe($('game'));
+  row.addEventListener('week-fit',fit);
+  document.fonts?.ready.then(fit);
   fit();
 }
 // The full set remains visible on large screens. Short layouts use the two groups.
@@ -8400,9 +8415,10 @@ function renderGap(it){
   if (routine && !s.f.mustWork && (s.sk < 30 || (canPlanTape(nextOffer) && !carried.scout)) &&
       (curStage()>=2 || s.f.hallMatchOnTape)) acts.push({k:'tape',t:'Watch match tape'});
   if (routine && !s.f.mustWork && availableShowMedia()) acts.push({k:'media',t:matchMediaAction(s.f.matchHighlights)[0]});
-  const lead=nextOutreachLead(s,curStage());
-  if (lead && !s.f.mustWork) acts.push({k:'outreach',t:OUTREACH_LEADS[lead].label,
-    d:OUTREACH_LEADS[lead].detail,hits:['Reply next booking month']});
+  if (!s.f.mustWork && canAskWrestlers(s,curStage())) acts.push({k:'outreach',t:'Message wrestlers on other cards',
+    d:'Ask if their booker needs another wrestler. Uses a weeknight.',hits:['No date promised']});
+  if (!s.f.mustWork && canPostArchive(s,curStage())) acts.push({k:'post-tape',t:'Post your full match',
+    d:'Put the saved bout on your public wrestling page. Uses a weeknight.',hits:['Public match footage']});
   if (routine && !s.f.mustWork && !nextOffer && !s.f.cornerNightStarted && curStage()>=3)
     acts.push({k:'corner',t:'Take a rookie’s corner',d:'Help Nate through a match. No travel charge or bumps.',hits:['Ringside choice']});
   if(routine && !s.f.mustWork && s.f.comebackLesson==='note')acts.push({k:'comeback',t:'Work on comeback timing',
@@ -8424,7 +8440,7 @@ function renderGap(it){
     b.querySelector('.ico').innerHTML = (a.k === 'media' ? ACT_ICON.promo : ACT_ICON[a.k==='physio'?'rest':a.k]) || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
     const mark = document.createElement('i'); mark.className = 'act-mark'; mark.setAttribute('aria-hidden','true');
     mark.innerHTML = b.querySelector('.ico').innerHTML; b.append(mark);
-    ComicHud.careerArt(b,a.k==='errand'&&!home?'crew':a.k==='outreach'?'collect':a.k);
+    ComicHud.careerArt(b,a.k==='errand'&&!home?'crew':a.k==='outreach'?'collect':a.k==='post-tape'?'tape':a.k);
     b.querySelector('b').textContent = a.t;
     const preview = routine ? storyWeekPreview(a.k,it.w,next,carried,nextOffer) : null;
     b.querySelector('span').textContent = gymShort ? 'You need $'+fee+' for this session.' : (preview?.d || details[a.k] || a.d);
@@ -8495,12 +8511,16 @@ function renderGap(it){
     full.textContent=prompt;
     note.append(top,full);dl.replaceChildren(note);
     $('dbox').setAttribute('data-week-note','');
-    note.addEventListener('toggle',()=>{if(!note.open)$('dbox').scrollTop=0;});
+    note.addEventListener('toggle',()=>{
+      if(!note.open)$('dbox').scrollTop=0;
+      box.querySelector('.week-choice-tabs')?.dispatchEvent(new Event('week-fit'));
+    });
   } else typeText(dl,prompt);
 }
 function doGap(it, k, creditor){
   if (busy || s.q?.[s.qi] !== it || k === 'physio' && (s.circuit || s.f.mustWork || s.mon<PHYSIO_FEE || !Object.keys(injuryRecoveryPlan(s,'physio')).length)) return;
-  if (k==='outreach' && (s.f.mustWork || !nextOutreachLead(s,curStage()))) return;
+  if (k==='outreach' && (s.f.mustWork || !canAskWrestlers(s,curStage()))) return;
+  if (k==='post-tape' && (s.f.mustWork || !canPostArchive(s,curStage()))) return;
   stopTyping();
   if (k === 'collect') {
     s.q[s.qi] = { t:'collect', v:creditor, w:it.w, ctx:weekCtx(it.w, 'An unpaid envelope', 'home') };
@@ -8524,7 +8544,7 @@ function doGap(it, k, creditor){
   s.mo.cal[it.w].gap = k;
   if (k === 'work') s.f.mustWork = false;
   const beats = genGap(k, it.w);
-  if (ask && !broke && ['work','gym','weights','mobility','light','rest','physio','promo','media','tape','corner','comeback','lawn','outreach'].includes(k)) snubAsk(ask, beats);
+  if (ask && !broke && ['work','gym','weights','mobility','light','rest','physio','promo','media','tape','corner','comeback','lawn','outreach','post-tape'].includes(k)) snubAsk(ask, beats);
   s.q.splice(s.qi, 1, ...beats);
   busy = false; renderQ();
 }
@@ -8644,11 +8664,12 @@ function regularWorkBeat(w, followup = false) {
 }
 function genGap(k, w){
   if(k==='outreach') {
-    const v=nextOutreachLead(s,curStage());
-    s.f['outreach_'+v]='sent';
-    return [R({speaker:'Booking pitch',head:'You made the ask',txt:OUTREACH_LEADS[v].sent,w,
-      ctx:weekCtx(w,'Booking pitch','home'),mood:'n'})];
+    s.f.askedOutsideWrestlers=true;
+    return [R({speaker:'Your messages',head:'Seen. No reply.',
+      txt:'One wrestler reads it without answering. Another tells you the card is full. Later you see him asking the booker for a longer match. Even if there’s room, neither of them wants to share it. Nobody forwards your name. Put the match where the booker can see it without going through them.',w,ctx:weekCtx(w,'Your messages','home'),mood:'n'})];
   }
+  if(k==='post-tape') return [R({kind:'media-match-tape',speaker:'Your wrestling page',head:'The full match is up',
+    txt:'You post the full bout, not just the bit where you looked good. The ring audio stays in. The booker can see how you give the other wrestler room and get to the finish.',e:{ca:2},w,ctx:weekCtx(w,'Your wrestling page','home'),mood:'n'})];
   if (k==='physio') {
     const recovery=injuryRecoveryPlan(s,k), site=Object.keys(recovery)[0];
     return [R({kind:'physio',speaker:'Recovery',head:'An evening off the mat',
@@ -9243,6 +9264,7 @@ function renderMatchReel(it) {
       const numbers=previewCareerNumbers(p.kind,Math.min(100,s.ca+(p.e.ca||0)));
       preview.textContent=target==='fans' ? '+'+Math.min(100-s.ca,p.e.ca)+' Crowd Appeal · +'+numbers.gained+' followers · '+numbers.views+' views'
         : '+'+p.e.rp+' Rep · No public post'+(earnsReelGoodwill(route,source,selected,s) ? ' · +1 '+route.show+' goodwill' : '');
+      if (target==='fans' && !s.f.bookingTape && BOOKING_TAPE_POSTS.has(p.kind)) preview.textContent+=' · Shows bookers how you work';
       if (it.e?.rp) preview.textContent += ' · '+it.e.rp+' Rep for turning down the request';
     } else preview.textContent=selected.length?'Pick one more shot for the ending.':'Pick two shots in the order you want them seen.';
     exportBtn.disabled=!ready;
@@ -11022,6 +11044,7 @@ function runPromoTakes(box, it, k, onDone) {
     rewards.className='promo-rewards';
     rewards.textContent = (ca?'+'+ca+' Crowd Appeal':'No Crowd Appeal gained') +
       (rp ? ' · +1 Rep' : '') + (crowd?' · +1 Opening Crowd if booked':'') +
+      (!s.circuit && result.clean>=Math.ceil(result.total/2) && !s.f.bookingPromo?' · Bookers can see this promo':'') +
       (promoPractice(s)<PROMO_PRACTICE_LIMIT ? ' · Practice: wider timing next time' : '');
     card.append(g, sub,rewards);
     step.append(card);
@@ -11161,6 +11184,7 @@ function renderPromoCut(it) {
         : ' It comes out stiff, and you can hear it. You post it anyway.';
       if (k==='kids') last.txt=last.txt.replace('That’s the one that gets shared.','You post that one.');
       last.e={ca:res.ca,rp:res.rp};
+      if (res.clean>=Math.ceil(res.total/2)) last.kind='booking-promo';
       const practice = promoPractice(s);
       if (practice < PROMO_PRACTICE_LIMIT) {
         s.f.promoPractice=practice+1;
@@ -16956,6 +16980,7 @@ const CAREER_NUMBER_LIMIT = 999999999;
 const CAREER_NUMBER_LABELS = ['followers','bestVideo','shirts'];
 const CAREER_MEDIA = Object.freeze({
   promo:[9,65], 'media-video':[24,260], 'media-photo':[14,0], 'celebrity-video':[19,380],
+  'media-match-tape':[12,110],
   'media-reel-rough':[19,185], 'media-reel-cut':[36,230], 'media-reel-roar':[24,410], 'media-reel-chant':[42,320]
 });
 function previewCareerNumbers(kind, appeal) {
@@ -16978,6 +17003,19 @@ function applyCareerNumbers(it) {
   totals.bestVideo = Math.max(totals.bestVideo,views);
   return '\n\nWrestling page: +' + gained + ' followers (' + totals.followers + ' total)' +
     (views ? ' · ' + views + ' views on this video.' : '.');
+}
+const BOOKING_TAPE_POSTS=new Set(['media-match-tape','media-video','media-reel-cut','media-reel-roar']);
+function recordBookingMedia(kind) {
+  if (s.circuit) return '';
+  if (BOOKING_TAPE_POSTS.has(kind) && !s.f.bookingTape) {
+    s.f.bookingTape=true;
+    return '\n\nBooking profile: match footage is public.'+(s.f.bookingPromo?' Your promo is already up.':' A promo that lands will help the next booker recognise you.');
+  }
+  if (kind==='booking-promo' && !s.f.bookingPromo) {
+    s.f.bookingPromo=true;
+    return '\n\nBooking profile: your promo landed.'+(s.f.bookingTape?' Your public match footage is already up.':' Post a match so bookers can see your work in the ring.');
+  }
+  return '';
 }
 function careerGoals(state) {
   if (state.circuit) return [];
@@ -17011,11 +17049,12 @@ function careerGoals(state) {
   }
   if (stage>=3 && (onRoad || f.hallMatchOnTape || stage>=4))
     goals.push(target('road','Work your first interstate booking','Look for an interstate date you can afford. Work a match there; travelling or helping the crew alone doesn’t count.',Number(onRoad)));
-  const lead=nextOutreachLead(state,stage);
-  if (lead || ['backyard','stranger'].some(v=>f['outreach_'+v])) {
-    goals.push(target('outreach','Earn an offer from a new booker',lead?
-      'Your Week → Requests & Prep. '+OUTREACH_LEADS[lead].detail:
-      'A reply comes with the next month’s booking board.',Number(['backyard','stranger'].some(v=>f['outreach_'+v]==='answered'))));
+  if (canWorkNewRooms(state,stage)) {
+    const answered=!!(state.known.stranger || h.stranger?.count);
+    goals.push(target('outreach','Get noticed by a new booker',
+      !f.bookingTape?'Post your full match or a strong public reel in Requests & Prep. A private pitch doesn’t count.':
+        !f.bookingPromo?'Your footage is up. Film a promo and land at least half the takes on the beat.':
+        'Your footage and promo are up. Look for an offer on a future booking board.',Number(answered)));
   }
   if (stage>=4 && (h.av?.count || state.known?.av))
     goals.push(target('framehouse','Work a Framehouse Wrestling show','Bring your match footage and take a Framehouse date when offered.',h.av?.count||0));
@@ -17048,7 +17087,7 @@ function weekCareerGoal(state) {
     ...(offers.some(o=>['tntInter','interstate'].includes(o.v)) ? ['road'] : []),
     ...(offers.some(o=>o.v==='av') ? ['framehouse'] : []),
     ...(offers.some(o=>o.v==='pcyc') ? ['repeat'] : []),
-    ...(nextOutreachLead(state,recapStage(state)) ? ['outreach'] : []),
+    ...(canPostArchive(state,recapStage(state)) || state.f.bookingTape ? ['outreach'] : []),
     ...(state.f.matchHighlights==='clip' ? ['views','followers'] : []),
     ...(state.f.merchPrinted && offers.some(o=>o.v==='bcw') ? ['merch'] : []),
     'followers','first-pay','views'];

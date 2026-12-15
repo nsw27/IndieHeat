@@ -99,6 +99,18 @@ const {chromium}=require('playwright');
   assert.equal(await trip.locator('[data-charge=travel]').textContent(),'$80 fuel');
   assert.equal(await trip.locator('[data-charge=show]').count(),0,'Never double charge the Wide Bay party');
   assert.equal(await trip.locator('.week-trip-meter').evaluate(x=>x.style.getPropertyValue('--trip-funded')),'75%');
+  const routine=p.locator('#acts .act:not([data-week-extra]):visible');
+  const rows=await routine.evaluateAll(cards=>{
+   const grid=cards[0].parentElement.getBoundingClientRect(), ys=new Map();
+   for(const card of cards) {
+    const r=card.getBoundingClientRect(), y=Math.round(r.top);
+    const row=ys.get(y)||{count:0,right:0};
+    row.count++;row.right=Math.max(row.right,r.right);ys.set(y,row);
+   }
+   return [...ys.values()].map(({count,right})=>[count,Math.round(grid.right-right)]);
+  });
+  assert.deepEqual(rows.map(([count])=>count),[4,3],'Seven routine cards fill both rows, including the last one');
+  assert.ok(rows.every(([,gap])=>gap>=0 && gap<=5),'Each row reaches the inner edge of the card grid');
   if(process.env.TRIP_SHOT){
    await p.locator('.week-booking-art').evaluate(img=>img.decode());
    await p.screenshot({path:process.env.TRIP_SHOT});
