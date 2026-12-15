@@ -6187,7 +6187,7 @@ const VENUES = {
   tntInter:  { name:'Crimson Star’s interstate convention date', vague:'An interstate convention date', flav:'Two hours each way. The convention car park is $50, and Crimson sometimes has $50 for the wrestlers.', bg:'show', who:'tnt', fuel:0, ring:'cold', stages:[3,6], minDemand:12, parking:50 },
   bcw:       { name:'A Redgum show in the shed', vague:'A shed show out west', flav:'Corrugated iron, a barbecue out the side, and a crowd that likes it loud.', bg:'shed', who:'pwife', fuel:12, ring:'tight', stages:[4,7], foodChance:.32 },
   av:        { name:'A Framehouse Wrestling card', vague:'A function-room show that films everything', flav:'Carpet, round tables, a bar at the back, and a camera on every corner.', bg:'show', who:'av', fuel:14, showCosts:36, ring:'tight', stages:[4,7], minDemand:18, foodChance:.10 },
-  country:   { name:'The country show out west', vague:'A country hall, a long drive away', flav:'Hours of highway, a hall that smells like floor polish, and a crowd from three towns.', bg:'shed', who:'promo', nm:'The Country Promoter', role:'Runs the hall show', fuel:35, ring:'soft', stages:[4,7], foodChance:.23 },
+  country:   { name:'The country show out west', vague:'A country hall, a long drive away', flav:'Three to four hours each way. Budget a full tank. Nobody has put in for fuel up front.', bg:'shed', who:'promo', nm:'The Country Promoter', role:'Runs the hall show', fuel:COUNTRY_PURSE.fuel, ring:'soft', stages:[4,7], foodChance:.23 },
   widebay:   { name:'Coastal League Wrestling in Ternhaven', vague:'A coastal show up north', flav:'Four hours each way, plus ring crew. More than twelve hours for a $50 promise.', bg:'bay', who:'promo', nm:'CLW Promoter', role:'Runs the coast shows', fuel:80, ring:'standard', stages:[6,7], minDemand:20, foodChance:0 },
   interstate:{ name:'', who:'promo', nm:'The Interstate Promoter', role:'Runs the card', foodChance:.15 },
   johnny:    { name:'', who:'johnny', role:'Running his own show', foodChance:.35 },
@@ -11299,7 +11299,7 @@ function genShow(w){
   if (rookie && !s.circuit && !tag && (curStage() >= 4 || s.rp >= MATCH_STAT_THRESHOLDS.rep)) bout.b.faceCoach = true;
   bout.b.rehearsed = !!reply?.coached;
   bout.b.trust = rookie ? (reply.coached ? 3 : 1)
-    : history === 'burned' ? 0 : history === 'bumped' || history === 'overruled' ? 1 : history === 'trusted' ? 3 : 2;
+    : startingPeerTrust(history);
   if (o.traineeLead && history !== 'burned') bout.b.trust = Math.max(3, bout.b.trust);
   if (o.rematch) {
     bout.rematchPlan = o.rematch.plan;
@@ -11341,14 +11341,6 @@ function genShow(w){
   }
   const call = { t:'call', w, ctx, bout, history, fare:dueFare(o) };
   const before = [];
-  if (reply?.setupBody) {
-    const lost = Math.min(bout.b.wind, reply.setupStamina);
-    bout.b.wind -= lost;
-    before.push(R({speaker:'Ring crew',head:'The early shift',
-      txt:'You get the boards and ropes up before doors. The booker checks that your agreed $'+reply.purse+' is on the pay sheet. '+
-        (lost ? 'You’re starting the match with '+lost+' less Stamina.' : 'You’re already out of Stamina.'),
-      e:{bod:-reply.setupBody},w,ctx}));
-  }
   if (!s.circuit && o.v==='bcw' && s.f.redgumBellChoice==='tell' && !s.f.redgumBellFollowed) {
     s.f.redgumBellFollowed=true;
     bout.b.trust=Math.min(4,bout.b.trust+1);
@@ -11517,12 +11509,64 @@ function showCallChoiceRead(it, approach) {
     'delay-belt':s.f.beltDue || s.f.wontDrop ? 'They won’t grant another delay · Costs Rep' : 'Keep it tonight · Promise to drop it on the next shared card'
   })[approach] || '';
 }
+function startingPeerTrust(history) {
+  return history==='burned' ? 0 : ['bumped','overruled','ride-refused'].includes(history) ? 1 : history==='trusted' ? 3 : 2;
+}
+function countryFuelPaid(roll) {
+  return roll >= 90 ? 20 : roll >= 65 ? 10 : 0;
+}
+function countryArrivalCosts(it) {
+  const {bout, fare} = it, terms = BOOKING_REPLIES[bout.reply];
+  return {money:fare, body:terms?.setupBody || 0,
+    wind:(terms?.setupStamina || 0) + (bout.b.rideFuelRoll == null ? 0 : 1)};
+}
+function recordCountryRide(state,it,accept,random=Math.random) {
+  state.f.countryRideMonth=state.monthN;
+  if (accept) {
+    it.bout.b.rideFuelRoll=Math.floor(random()*100);
+  } else {
+    if (state.peers['Shane Danger'] !== 'burned') state.peers['Shane Danger']='ride-refused';
+    if (it.bout.opp==='Shane Danger') {
+      it.history=state.peers['Shane Danger'];
+      it.bout.b.trust=Math.min(it.bout.b.trust,startingPeerTrust(it.history));
+    }
+  }
+}
+function renderCountryRide(it) {
+  setDesk('phone','A lift out west');
+  setLeft('d'); setRight('opp','n','Shane Danger','Needs a lift');
+  $('speaker').className='speaker'; $('speaker').textContent='Before you leave';
+  $('beat').textContent='Three to four hours each way';
+  const box=$('choices'), dl=$('dialogue');
+  dl.className='dialogue'; box.replaceChildren();
+  typeText(dl,'Shane needs a pickup on the way out. It means leaving earlier and waiting for him after pack-down. “I’ll give you twenty for petrol on the way back.” You still need $'+it.fare+' to fill the tank yourself.');
+  for (const [accept,label,read] of [
+    [true,'Give Shane a lift','−1 starting Stamina · He promises $20 after the trip, but might not pay'],
+    [false,'Tell Shane you’re driving alone','Keep your Stamina · Shane remembers; lower Trust when you work together']
+  ]) {
+    const btn=document.createElement('button');
+    btn.type='button'; btn.className='choice-btn'; btn.textContent=label; btn.dataset.countryRide=accept?'yes':'no';
+    appendChoicePreview(btn,read);
+    btn.onclick=()=>{
+      if (!btn.isConnected || s.q?.[s.qi]!==it) return;
+      stopTyping(); recordCountryRide(s,it,accept);
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
+      renderQ();
+    };
+    box.append(btn);
+  }
+  box.querySelector('button')?.focus({preventScroll:true});
+}
 function renderShowCall(it){
   const { bout } = it, { opp, b } = bout;
-  meetStoryPerson(null,opp);
   const canDrive = it.fare === 0 || s.mon >= it.fare;
+  const country=bout.venue==='country';
+  if (country && canDrive && !s.circuit && !b.carny && !bout.vague && s.f.countryRideMonth!==s.monthN) {
+    return renderCountryRide(it);
+  }
+  meetStoryPerson(null,opp);
   setLeft('d');
-  setRight(opponentFace(b, opp), ['burned','bumped','overruled'].includes(it.history) ? 'a' : it.history === 'trusted' ? 'h' : 'n', opp, 'Tonight’s opponent');
+  setRight(opponentFace(b, opp), ['burned','bumped','overruled','ride-refused'].includes(it.history) ? 'a' : it.history === 'trusted' ? 'h' : 'n', opp, 'Tonight’s opponent');
   $('speaker').className = 'speaker';
   setDesk('card');
   $('speaker').textContent = canDrive ? 'Before the bell' : 'Getting to the show';
@@ -11533,6 +11577,7 @@ function renderShowCall(it){
     it.history === 'burned' ? ' He remembers you changing the finish last time.' :
     it.history === 'bumped' ? ' He asks if anybody else’s name was in your slot before you got here.' :
     it.history === 'overruled' ? ' Cal asks if he’s allowed to call his own spots this time.' :
+    it.history === 'ride-refused' ? ' Shane is still short with you about the lift. He’s not keen to add anything to the call.' :
     it.history === 'trusted' ? ' He nods. “Last one was good. Let’s do it again.”' : '';
   const house = b.production && SHOW_CARDS[it.bout.venue];
   const houseCall = b.interruptions === 'public'
@@ -11552,7 +11597,7 @@ function renderShowCall(it){
   }[OPP_CALLERS[opp]] || '';
   const treatLine = treat && !rumble && !politics ? ' ' + treat : '';
   let message = !canDrive
-    ? 'You’re booked across from ' + opp + ', but you’re short of the $' + it.fare + ' for ' + fareDescription(bout.venue) + '. The ring crew offers you a seat if you help unload. No money changes hands.'
+    ? 'You’re booked across from ' + opp + ', but you’re short of the $' + it.fare + ' for ' + fareDescription(bout.venue) + (country ? '. Nobody has put in for the tank and there’s no spare seat.' : '. The ring crew offers you a seat if you help unload. No money changes hands.')
     : rumble
     ? 'It’s a rumble. They put your name down so the ring didn’t look empty. In the locker room everyone is calling their own spot. Yours was meant to be a shine. Nobody is listening.'
     : politics === 'finish'
@@ -11587,7 +11632,7 @@ function renderShowCall(it){
   } else if (b.carny && CARNY[b.carny] && canDrive) message = CARNY[b.carny].call + ' ' + message;
   if (canDrive && !rumble && !politics && !s.mo.cal.some(c => c.home) && (s.monthN + it.w) % 3 === 0) message += ' ' + familyJab(it.w);
   const options = !canDrive ? [
-    ['lift', 'Ride with the ring crew and help unload'],
+    ...(!country ? [['lift', 'Ride with the ring crew and help unload']] : []),
     ['pull', 'Call the promoter and pull out']
   ] : rumble ? [
     ['claim', 'Tell them you were promised a shine'],
@@ -11649,7 +11694,7 @@ function renderShowCall(it){
     details.append(' ',badge);
     const pace = document.createElement('strong');
     pace.className = 'starting-pace';
-    pace.textContent = 'Stamina '+b.wind+'/6 · Crowd '+b.heat+'/6';
+    pace.textContent = 'Stamina '+Math.max(0,b.wind-(country ? countryArrivalCosts(it).wind : 0))+'/6 · Crowd '+b.heat+'/6';
     pace.title = 'Current starting values before this choice.';
     details.append(' ',pace);
   }
@@ -11675,6 +11720,8 @@ function renderShowCall(it){
 
 function takeShowCall(it, approach){
   const { bout, ctx, w } = it;
+  const country = bout.venue === 'country';
+  if (country && approach !== 'pull' && (approach==='lift' || s.mon<it.fare)) return;
   const payoff = { speaker:'Before the bell', ringBilling:true, w, ctx:partyScreenContext(it) || ctx };
   if (approach === 'pull') {
     s.mo.cal[w].missed = true;
@@ -11686,15 +11733,20 @@ function takeShowCall(it, approach){
   } else {
     s.mo.played++;
     const lift = approach === 'lift';
+    const arrival = country ? countryArrivalCosts(it) : {money:it.fare,body:0,wind:0};
+    const trip = {mon:-arrival.money,...(arrival.body ? {bod:-arrival.body} : {})};
+    const crewLine = arrival.body ? ' You get the ring up before doors. The booker checks the agreed pay is on the sheet.' : '';
+    const passengerLine = country && bout.b.rideFuelRoll!=null ? ' You made the extra stop for Shane. He hasn’t put in for fuel yet.' : '';
+    if (country) bout.b.wind=Math.max(0,bout.b.wind-arrival.wind);
     if (bout.b.format === 'rumble' && !lift) {
       if (approach === 'hog') markWay('political');
       if (approach === 'feed' || approach === 'claim') markWay('hand');
       let rumbleTxt = rumblePlan(bout.b, approach);
       if (approach === 'hog' && !hasPull()) rumbleTxt += ' You don’t have the pull to make them write your spot down. They let you say it.';
-      s.q.splice(s.qi, 1, R({ ...payoff, head:'Nobody wrote it down', txt:rumbleTxt, e:{ mon:-it.fare }, look:'wrestler', mood:'a' }), bout);
+      s.q.splice(s.qi, 1, R({ ...payoff, head:'Nobody wrote it down', txt:rumbleTxt+crewLine+passengerLine, e:trip, look:'wrestler', mood:'a' }), bout);
     } else if (!lift && bout.b.politics && approach !== 'talk' && approach !== 'check' && approach !== 'fire') {
       const dealt = settlePolitics(bout, approach);
-      s.q.splice(s.qi, 1, R({ ...payoff, speaker:'The Promoter', head:dealt.head, txt:dealt.txt, e:Object.assign({ mon:-it.fare }, dealt.e), look:'wrestler', mood:'a' }), bout);
+      s.q.splice(s.qi, 1, R({ ...payoff, speaker:'The Promoter', head:dealt.head, txt:dealt.txt+crewLine+passengerLine, e:{...trip,...dealt.e,...(arrival.body ? {bod:(dealt.e?.bod || 0)-arrival.body} : {})}, look:'wrestler', mood:'a' }), bout);
     } else {
     let setup;
     if(bout.b.reelAgenda && ['reel-all','reel-trade','reel-no'].includes(approach)){
@@ -11739,7 +11791,7 @@ function takeShowCall(it, approach){
       : setup + (!s.circuit ? showTripPaidLine(it,lift) :
         bout.venue === 'av' ? ' Fuel, parking, food and gear for the show cost you fifty.' : '');
     s.q.splice(s.qi, 1, R({ ...payoff, head:lift ? 'A seat in the van' : 'Ready for the bell',
-      txt, e:lift ? { bod:-2 } : { mon:-it.fare, ...(practiced ? {sk:1} : {}) }, look:'wrestler',
+      txt:txt+crewLine+passengerLine, e:lift ? { bod:-2 } : { ...trip, ...(practiced ? {sk:1} : {}) }, look:'wrestler',
       mood:lift ? 'tired' : 'd' }), bout);
     }
   }
@@ -14606,6 +14658,14 @@ function finishBout(it, result) {
   }
   if (b.botchedSpot && s.f.lacedBoots) beats.unshift(L('heavy', 'Saw the match. Here, I saved you a chair. Least I could do.', 'n',
     { nm:'Mick “The Rig” Doyle', ctx:backstage }));
+  if (it.venue==='country' && !b.mask && b.rideFuelRoll!=null) {
+    const paid = countryFuelPaid(b.rideFuelRoll);
+    beats.push(R({speaker:'Fuel money',head:paid===20?'Shane keeps his word':paid?'Ten towards the tank':'No money for fuel',
+      txt:paid===20?'Shane transfers the twenty when you pull up at his place.':
+        paid?'Shane gives you ten when you drop him off. “I’ll get you the rest next time.”':
+        'You drop Shane off. He says he’ll sort the fuel money next time. Nothing comes through.',
+      e:paid ? {mon:paid} : {}, ctx:{...ctx,place:'On the way home',bg:'road'}}));
+  }
   const house = b.production && SHOW_CARDS[it.venue];
   const stage = curStage();
   const arc = house && backstageArcForShow(s, it.venue, stage);
@@ -15658,6 +15718,7 @@ function validBout(it) {
     && (b.ring == null || Object.hasOwn(BOUT_RINGS, b.ring))
     && (b.position == null || Object.hasOwn(RING_POSITIONS, b.position))
     && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
+    && (b.rideFuelRoll == null || it.venue==='country' && Number.isInteger(b.rideFuelRoll) && b.rideFuelRoll>=0 && b.rideFuelRoll<=99)
     && (b.skill == null || Number.isInteger(b.skill) && b.skill >= 0 && b.skill <= 30)
     && (b.regional == null || typeof b.regional === 'object' && !Array.isArray(b.regional)
       && Object.entries(b.regional).every(([site,value])=>Object.hasOwn(INJURIES,site)&&Number.isInteger(value)&&value>=0&&value<=12))
@@ -15802,7 +15863,7 @@ function validState(x){
   if (x.f.promoPractice != null && (!Number.isInteger(x.f.promoPractice) || x.f.promoPractice<0 || x.f.promoPractice>PROMO_PRACTICE_LIMIT)) return false;
   if (!x.log.every(l => l && Number.isInteger(l.stage) && STAGES[l.stage] && typeof l.t === 'string')) return false;
   if (x.peers != null && (Array.isArray(x.peers) || typeof x.peers !== 'object'
-    || !Object.entries(x.peers).every(([opp, note]) => Object.hasOwn(OPP_CALLERS, opp) && ['trusted','burned','bumped','overruled'].includes(note)))) return false;
+    || !Object.entries(x.peers).every(([opp, note]) => Object.hasOwn(OPP_CALLERS, opp) && ['trusted','burned','bumped','overruled','ride-refused'].includes(note)))) return false;
   if (x.tagTeam !== undefined && (!x.tagTeam || !Number.isInteger(x.tagTeam.sync)
     || x.tagTeam.sync < 0 || x.tagTeam.sync > 4 || !['none','signal','steady'].includes(x.tagTeam.plan)
     || typeof x.tagTeam.active !== 'boolean')) return false;
@@ -16044,6 +16105,10 @@ function parseSave(raw) {
   const data = JSON.parse(raw);
   if (!data || data.v !== SAVE_V) throw new Error('bad save');
   migrateDamianBilling(data.s);
+  // A queued pre-bell call hasn't paid its fare. Don't re-charge completed trips.
+  if (Array.isArray(data.s?.q)) for (const item of data.s.q) {
+    if (item?.t==='call' && item.bout?.venue==='country' && [35,55].includes(item.fare)) item.fare+=COUNTRY_PURSE.fuel-35;
+  }
   if (!validState(data.s)) throw new Error('bad save');
   const state = data.s;
   if (state.layout !== 1) {
@@ -16432,6 +16497,7 @@ function personConnection(id,state) {
   if(id==='cobra'&&f.trainedWithCobra) return 'You trained at his open mat.';
   if(id==='nate'&&f.cornerNightChoice==='cue') return 'You gave him the cue he asked for from ringside. The trainer noticed.';
   if(id==='rocco'&&f.favour_collect) return 'He brought up the tape he gave you when he wanted a better spot on the coast card.';
+  if(id==='shane'&&state.peers?.[name]==='ride-refused') return 'He remembers that you wouldn’t drive him. He’s less willing to follow your calls in the ring.';
   if(id==='shane'&&f.favour_share) return f.favour_share==='guarantee'?'He agreed to share your flyer once you guaranteed his spot and extra pay.':'He stopped offering to share your flyer once you told him it didn’t buy him a spot.';
   if(id==='av'&&f.warOwned) return 'You paid for your own camera and gave wrestlers their matches.';
   return {trusted:'Would work with you again.',burned:'Remembers you changing the finish.',bumped:'Remembers losing a slot.',overruled:'Remembers you taking over the match.'}[state.peers?.[name]] || '';

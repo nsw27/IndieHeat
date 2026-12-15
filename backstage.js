@@ -1,6 +1,6 @@
 /* A deal paid for this week can turn into a different choice next week.
    Each incident has one offer and, if accepted, one follow-up. */
-const COUNTRY_PURSE = Object.freeze({ match:30, crew:50, setupBody:3, setupStamina:1 });
+const COUNTRY_PURSE = Object.freeze({ match:30, crew:50, fuel:70, setupBody:3, setupStamina:1 });
 const BACKSTAGE_ARCS = {
   tow: {
     offer: {
@@ -136,7 +136,7 @@ const BACKSTAGE_ARCS = {
   raise: {
     offer: {
       title:'Four wrestlers, one pay ask',
-      prompt:'Shane Danger says four of you are being offered thirty to wrestle. Petrol’s thirty-five before you even get in the ring. He wants you all to ask for fifty without having to do the early setup.',
+      prompt:'Shane Danger says four of you are being offered thirty to wrestle. It’s three to four hours each way. That’s a whole tank before you even get in the ring. He wants you all to ask for fifty without having to do the early setup.',
       options:[
         { label:'Agree to hold out together', preview:'Ask for better pay as a group · No deal yet', text:'You tell him to put your name on the message, with the other three. Nobody’s been paid or promised a date.', e:{}, follow:true },
         { label:'Keep your booking separate from the pay ask', preview:'Keep the offered date in play · Negotiate your own rate', text:'You tell him you won’t bargain for someone else’s money. Shane leaves your name off the message.', e:{} }
@@ -148,7 +148,7 @@ const BACKSTAGE_ARCS = {
       options:[
         { label:'Take the ring crew shift and wrestle', preview:`$${COUNTRY_PURSE.crew} guaranteed after the match · Early setup: −${COUNTRY_PURSE.setupBody} Body, −${COUNTRY_PURSE.setupStamina} starting Stamina`, text:'You give up the afternoon and tell her you can help get the ring up. She puts the fifty in writing. You still have to pay for fuel before you get any of it back.', e:{}, reply:'raise-crew' },
         { label:'Turn down the thirty and tell the other two', preview:'Back the pay ask · Give up the next paid date at this hall', text:'You let the other two know what was offered, without telling them what to do. The booker fills your date from the reserve list.', e:{rp:2}, rel:-1, reply:'raise-hold' },
-        { label:'Take the match-only rate and work Shane', preview:`$${COUNTRY_PURSE.match} guaranteed after the match · No setup · Shane starts with less Trust`, text:'You can make bell time, just not setup. She offers you thirty to work Shane. By the time you’ve bought petrol you’ll be five down. You’ll still get a match in front of people.', e:{}, peerName:'Shane Danger', peer:'burned', reply:'raise-rematch' }
+        { label:'Take the match-only rate and work Shane', preview:`$${COUNTRY_PURSE.match} guaranteed after the match · No setup · Shane starts with less Trust`, text:'You can make bell time, just not setup. She offers you thirty to work Shane. The drive will cost more than you’re getting paid. You’ll still get a match in front of people.', e:{}, peerName:'Shane Danger', peer:'burned', reply:'raise-rematch' }
       ]
     }
   },

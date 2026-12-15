@@ -17,6 +17,25 @@ const {pathToFileURL}=require('node:url');
    return [career.name,career.lastSinglesOpponent,career.peers.Damian,career.q[0].opp,
      career.clipCards.tntInter.opp,career.matchReel.opponent,opponentArtwork('Damian')];
   }),['Kid Venom','Damian','bumped','Damian','Damian','Damian','assets/wrestlers/mismatched-punk.png']);
+  const ride=await page.evaluate(()=>{
+   const a=freshState(), b=freshState(), c=freshState();
+   const call=()=>({fare:offerFare({v:'country'}),bout:{opp:'Shane Danger',venue:'country',reply:'raise-crew',b:{trust:3,wind:4}}});
+   const refused=call(), accepted=call(), burned=call();
+   c.peers['Shane Danger']='burned';
+   recordCountryRide(a,refused,false);
+   recordCountryRide(b,accepted,true,()=>.7);
+   recordCountryRide(c,burned,false);
+   return {fare:accepted.fare,ride:countryArrivalCosts(accepted),alone:countryArrivalCosts(refused),
+     trust:refused.bout.b.trust,burned:burned.bout.b.trust,
+     payout:[0,64,65,89,90,99].map(countryFuelPaid),
+     note:personConnection('shane',a),finish:refused.bout.b.finish};
+  });
+  assert.equal(ride.fare,70);
+  assert.deepEqual(ride.ride,{money:70,body:3,wind:2});
+  assert.deepEqual(ride.alone,{money:70,body:3,wind:1});
+  assert.equal(ride.trust,1);assert.equal(ride.burned,0);
+  assert.deepEqual(ride.payout,[0,0,10,10,20,20]);
+  assert.match(ride.note,/wouldn’t drive him/);
   const cases=[['bcw','cover','Lucky Lachlan'],['country','raise','Shane Danger'],['tntInter','finisher','Damian']];
   for(const [v,arc,who] of cases){
    const live=await page.evaluate(([v,arc,who])=>{
@@ -72,13 +91,13 @@ const {pathToFileURL}=require('node:url');
       s.mo.offers=set.offers;s.mo.wk=match.w;s.mo.cal[match.w].show=match.id;
       const beats=genShow(match.w);
       const show=beats.find(i=>i.t==='call')?.bout;
-      const setup=beats.find(i=>i.head==='The early shift');
+      const setup=countryArrivalCosts(beats.find(i=>i.t==='call'));
       if(!show) return {missing:true,match};
       const wrapped=finishBout(show,{won:show.b.finish==='win',rep:1});
       const payout=wrapped.find(i=>i.t==='pay'), skill=wrapped.find(i=>i.kind==='match')?.e.sk;
       const env=promoterPay(v,false,'quiet',payout).find(i=>i.speaker==='Pay');
       return {opp:show.opp,trust:show.b.trust,book:payout?.reply,paid:data.purse?env.e.mon:null, skill, net:data.purse?env.e.mon-offerFare(match):null,
-       setup:setup?.e.bod, setupCopy:setup?.txt, board:offerPayNote(v,false,r)};
+       setup:setup.body, setupWind:setup.wind, board:offerPayNote(v,false,r)};
      },[v,option.reply]);
      if(reply.notice) assert.equal(path.notice,true);
      else {
@@ -86,8 +105,8 @@ const {pathToFileURL}=require('node:url');
       assert.equal(path.skill,1,'A completed show earns Skill, including a booked loss');
       if(reply.opponent){assert.equal(path.opp,who);assert.ok(path.trust<=1,JSON.stringify(path));}
       if(reply.purse){assert.equal(path.paid,reply.purse);assert.match(path.board,new RegExp(reply.purse+' guaranteed'));}
-      if(option.reply==='raise-crew'){assert.equal(path.net,15);assert.equal(path.setup,-3);assert.match(path.setupCopy,/1 less Stamina/);}
-      if(option.reply==='raise-rematch'){assert.equal(path.net,-5);assert.equal(path.setup,undefined);}
+      if(option.reply==='raise-crew'){assert.equal(path.net,-20);assert.equal(path.setup,3);assert.equal(path.setupWind,1);}
+      if(option.reply==='raise-rematch'){assert.equal(path.net,-40);assert.equal(path.setup,0);}
      }
     }
     assert.ok(await page.evaluate(v=>Object.entries(s.bookingReplies).every(([vv,r])=>validBookingReply(vv,r)),v));
