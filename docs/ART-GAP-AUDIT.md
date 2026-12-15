@@ -72,3 +72,9 @@ The first hall’s undercard decision now returns after the tag match at the ori
 ### Ternhaven booking pitch
 
 The first Ternhaven step replaces the original recap with a kitchen-table choice. Both pitches use the interstate tag footage, include a follow-up after silence, and offer flyer/ring work. Public promo builds Crowd Appeal (+2); a full private tape builds Reputation (+2) without drawing fans. Both lead to the same tag slot, preserve the $80 trip and $50-per-wrestler crew-work offer, and put the booker’s reply in the in-game inbox. The first visit and the existing tag-card payment are not duplicated. Later saves keep their existing story indexes and do not re-play the pitch.
+
+### Bushido and Robby’s first tag
+
+At the convention Robby watches Bushido’s singles match from the rail. No tag or partnership is awarded there. A player who skips the convention can still meet him at the one-off card. That card is a new, non-recurring Story venue before the Redgum camera test; it does not move any numbered story step or enter booking rotation. An older save past the camera test does not replay the origin.
+
+Wade Kells promises fifty each, books himself opposite Mick “The Rig” Doyle in an hour-long hardcore main, and vanishes with the ring still up. Bushido laces Mick’s boots backstage. The first tag is playable with the existing tag rules, a refused run-through, crowd-led calls and no rehearsed double-team. The planned loss is still the planned loss. Match development stats remain, but there is no generic envelope from the organiser. Bushido and Robby return the borrowed ring to Marlowe, who watches their match back and asks for a singles tape. His later Framehouse booking references that handoff; the fresh route no longer repeats Mick’s boot-lacing scene. Injury stoppages retain the medical recap and send Robby and the crew to do the lifting.

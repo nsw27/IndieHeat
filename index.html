@@ -2817,6 +2817,13 @@ const LATE_STORY_PLATES = Object.freeze({
   saturday:{loc:'One More Saturday',place:'Kitchen table · Thursday night',bg:'oneMoreSaturdayOffer'}
 });
 
+const TAG_INTRO_CTX={loc:'Art & Comic Expo',place:'Larkhaven · By the rail after the match',bg:'robbyExpoWatch'};
+const ONE_OFF_CTX=Object.freeze({
+  call:{loc:'One Night Only',place:'Before doors · A wrestler’s one-off card',bg:'oneOffBoots'},
+  bell:{loc:'One Night Only',place:'In the ring · Your first tag',bg:'hall'},
+  empty:{loc:'One Night Only',place:'One hour later · The pay table',bg:'oneOffPayTable'},
+  return:{loc:'The borrowed ring',place:'Service lane · Returning the trailer',bg:'oneOffRingReturn'}
+});
 const COAST_PITCH={loc:'Send the Tape',place:'Kitchen table · After the interstate show',bg:'coastalPitch'};
 const COAST_REPLY={loc:'Coastal League Wrestling',place:'At home · Reply from Ternhaven',bg:'home'};
 const coastPitchDone=state=>!!(state.f.coastPitchPublic || state.f.coastPitchPrivate);
@@ -3326,9 +3333,12 @@ const story = [
     { if:s=>s.f.trainedWithCobra, who:'cobra', mood:'d', ctx:SWITCHYARD_SESSION, txt:"Show me the stop signal before we go again. If either of us gives it, the drill stops." },
     { if:s=>s.f.trainedWithCobra, who:'narr', ctx:SWITCHYARD_SESSION, txt:"One chop lands much harder than the others. The crack carries to the roller door. You call time and El Dragon sends the next pair in." },
     { if:s=>s.f.trainedWithCobra, who:'you', mood:'hurt', handprint:true, ctx:SWITCHYARD_SESSION, txt:"Five purple marks already. That’s enough ring time for tonight." },
-    { who:'narr', sceneBeat:'redgumProof',
+    { who:'narr', sceneBeat:'redgumProof', firstTagOrigin:true,
       ctx:{loc:'Redgum',place:'Shed · After practice, before the camera',bg:'redgumShed'},
-      txt:"Tara clears a strip of wall beside the ring. Marlowe wants a picture for the teaser he’ll cut before your first filmed match. It’s the first thing people will see on their phone.\n\nIn the mirror that morning, your shoulders looked too small. Under the light it’s your stomach you can’t stop checking. You try to square up like this is a lock-up. You’ve spent months getting stronger, but in your head the thing you need to fix just moves somewhere else." },
+      txt:s=>(s.f.oneOffReturnedRing
+        ? "Tara clears a strip of wall beside the ring. Marlowe has seen the tag footage. Now he wants a solo picture and a Redgum match to see what you can do on his card."
+        : "Tara clears a strip of wall beside the ring. Marlowe wants a picture for the teaser he’ll cut before your first filmed match. It’s the first thing people will see on their phone.")
+        +"\n\nIn the mirror that morning, your shoulders looked too small. Under the light it’s your stomach you can’t stop checking. You try to square up like this is a lock-up. You’ve spent months getting stronger, but in your head the thing you need to fix just moves somewhere else." },
     { who:'leroy', mood:'h', ctx:{loc:'Redgum',place:'Shed · After practice, before the camera',bg:'redgumShed'}, txt:"Look at him sucking it in. Go on, brother, you can breathe between photos." },
     { who:'narr', ctx:{loc:'Redgum',place:'Shed · After practice, before the camera',bg:'redgumShed'}, txt:"One of the older wrestlers tells you not to stand next to him for the group shot. He says it as a joke. Then he tells you how much he charges to get rookies ‘looking right for the card’. You had almost been about to ask him what you were doing wrong. You ask the photographer for a minute instead." },
     { who:'you', choice:true, label:"The photo", sceneBeat:'redgumProof',
@@ -3431,7 +3441,10 @@ const story = [
   ]},
   { stage:4, loc:'Marlowe’s Show', intro:['av'], place:'Function room · Before doors', bg:'framehouse', steps:[
     { who:'narr', ctx:{loc:'Marlowe’s Show',place:'Framehouse Wrestling · Camera test before doors',bg:'framehouseCameraCorner'},
-      txt:"You put the Redgum match online and sent Marlowe the link yourself. The regulars weren’t going to invite someone who might take their minutes. Marlowe watched through the count, then gave you four minutes here. Before doors, the camera test makes his advice obvious: one corner is lit, the other is behind the pillar. Give him the comeback where he can see it." },
+      txt:s=>(s.f.oneOffReturnedRing
+        ? "Marlowe remembered the borrowed ring and the tag tape. You sent the Redgum singles link yourself. He watched through the count and found you four minutes on a Framehouse card."
+        : "You put the Redgum match online and sent Marlowe the link yourself. The regulars weren’t going to invite someone who might take their minutes. Marlowe watched through the count, then gave you four minutes here.")
+        +" Before doors, the camera test makes his advice obvious: one corner is lit, the other is behind the pillar. Give him the comeback where he can see it." },
     { who:'av', mood:'h', txt:"Good look, good name. Stick with me and people will know who you are.",
       byFlag:{
         photoTan:"That shot with the tan is doing all right on the page. A couple of people at the door asked which match you’re in. I put you in the trailer too.",
@@ -3458,18 +3471,23 @@ const story = [
         res:"You eat it. Every shot. You finish the match with a ringing ear and a chest like a raw steak. He tells people you’re tough. It doesn’t feel like a compliment." }
     ]},
     { who:'narr', post:{ venue:'av', win:false, opp:'Redgum Regular', quiet:true } },
-    { who:'narr', txt:"Marlowe books you back the following fortnight. You’re halfway through taping your wrists when the bloke in the match before yours calls you over." },
-    { who:'heavy', nm:'Mick “The Rig” Doyle', mood:'s', txt:"Bit embarrassing, brother. I can get the boot on, but I can’t bend far enough to get at the laces. You got a minute?" },
-    { who:'you', choice:true, label:"Lace up", prompt:"The Rig can’t reach his boots over his belly. You’re on after him. Cal is waiting to go over his big spot with you.", options:[
-      { t:"Tie his boots and catch Cal at the curtain.",
+    { who:'narr', txt:s=>s.f.oneOffReturnedRing ? "Marlowe books you back the following fortnight. Cal’s early this time. He’s waiting by the curtain to show you where he wants you for his big spot." : "Marlowe books you back the following fortnight. You’re halfway through taping your wrists when the bloke in the match before yours calls you over." },
+    { if:s=>!s.f.oneOffReturnedRing, who:'heavy', nm:'Mick “The Rig” Doyle', mood:'s', txt:"Bit embarrassing, brother. I can get the boot on, but I can’t bend far enough to get at the laces. You got a minute?" },
+    { who:'you', choice:true, label:"Lace up", promptTitle:s=>s.f.oneOffReturnedRing ? 'Cal’s run-through' : 'Lace up',
+      prompt:s=>s.f.oneOffReturnedRing ? "Cal’s waiting by the curtain. Run the timing together or save your breath for the match?" : "The Rig can’t reach his boots over his belly. You’re on after him. Cal is waiting to go over his big spot with you.", options:[
+      { if:s=>s.f.oneOffReturnedRing, t:"Walk the timing with Cal.",f:'rehearsedCal',e:{},preview:'Unlock a rehearsed comeback.',
+        res:"You walk it once at half pace. Cal points to the bit of canvas he needs clear before you both go back to your bags." },
+      { if:s=>s.f.oneOffReturnedRing, t:"Keep the plan short and save your breath.",e:{},preview:'Agree the finish but leave the big spot for the ring.',
+        res:"Cal calls the finish and marks the corner with a look. You hear the rest on the fly." },
+      { if:s=>!s.f.oneOffReturnedRing, t:"Tie his boots and catch Cal at the curtain.",
         preview:"You help Mick. You catch Cal at the curtain. His big spot gets called in the ring.", f:'lacedBoots', e:{rp:1},
         lines:[{ who:'heavy', nm:'Mick “The Rig” Doyle', mood:'n', txt:"Double knot, if you can. Last time it came undone on the stairs and the kid on lighting had to get the ref." }],
         res:"Mick thanks you quietly and makes it to the curtain. Cal has time to tell you the finish, but his big spot will have to be called in the ring." },
-      { t:"Get the guy in his corner and use the time with Cal.", f:'rehearsedCal', e:{},
+      { if:s=>!s.f.oneOffReturnedRing, t:"Get the guy in his corner and use the time with Cal.", f:'rehearsedCal', e:{},
         preview:'Walk the timing with Cal. Unlocks a rehearsed comeback in your match.',
         lines:[{ who:'you', mood:'n', txt:"I’ll get the bloke who walked in with you. Cal, show me where you want me when you hit the ropes." }],
         res:"The guy with Mick sorts the boots. You and Cal walk the timing once before doors." },
-      { t:"Tell him you need the time for your own match.",
+      { if:s=>!s.f.oneOffReturnedRing, t:"Tell him you need the time for your own match.",
         preview:"You keep the time for your match. Mick finds someone else.", e:{},
         lines:[{ who:'heavy', nm:'Mick “The Rig” Doyle', mood:'s', txt:"No worries. I’ll wait till someone comes through." }],
         res:"You get to tape your wrists in peace. Mick has to ask again when the referee comes looking for him." }
@@ -5074,6 +5092,10 @@ function setBg(key){
 const MOMENTS = {
   interstateUndercard:{src:'assets/story-moments/declan-undercard.webp',room:'backstage',decisionRoom:'backstage',alt:'Cleric Declan holds forth in his red and black vestment while two disinterested cronies neglect their warm-up.',panel:'#261838',edge:'#dda361',ink:'#fff1d9',pos:'center top',bill:'Cleric Declan',impact:'One hour to doors'},
   interstateSoundcheck:{src:'assets/story-moments/declan-soundcheck.webp',room:'interstateHall',decisionRoom:'interstateHall',alt:'Cleric Declan jabs a finger at his entrance track on the playback deck beside the empty hall.',panel:'#301925',edge:'#ec7859',ink:'#fff1da',pos:'center top',bill:'Cleric Declan',impact:'12-minute entrance. 10-minute match.'},
+  robbyExpoWatch:{src:'assets/story-moments/robby-expo-watch.webp',room:'convention',alt:'Robby watches the wrestling from outside the ring at the convention.',panel:'#231f35',edge:'#eba767',ink:'#ffefd2',pos:'center',impact:'Not on the same match. Not yet.'},
+  oneOffBoots:{src:'assets/story-moments/one-off-mick-boots.webp',room:'backstage',alt:'An older wrestler sits backstage with his boot laces loose before the main event.',panel:'#291e22',edge:'#dc9b58',ink:'#fff0d6',pos:'center',impact:'First tag. Last-minute card.'},
+  oneOffPayTable:{src:'assets/story-moments/one-off-empty-pay-table.webp',room:'backstage',alt:'An empty cash tin and a deserted hall after the one-off card.',panel:'#231c26',edge:'#ce8f50',ink:'#f8e8cc',pos:'center',impact:'No promoter. No envelope.'},
+  oneOffRingReturn:{src:'assets/story-moments/one-off-ring-return.webp',room:'backstage',alt:'Marlowe reviews the tag footage beside the returned ring trailer.',panel:'#1a2635',edge:'#d3a171',ink:'#ffedd3',pos:'center',impact:'A ring returned. A match worth watching.'},
   coastalPitch:{src:'assets/story-moments/ternhaven-tape-pitch.webp',room:'home',decisionRoom:'home',alt:'A laptop showing a paused tag match sits beside wrist tape and rough notes on the kitchen table.',panel:'#17293d',edge:'#dda35e',ink:'#fff1db',pos:'center',impact:'A good tape gets watched. Showing up gets you booked.'},
   interstateLoadoutShared:{src:'assets/story-moments/interstate-packdown-shared.webp',room:'backstage',alt:'The wrestler in jeans takes the other end of a ring board after the show.',panel:'#27212c',edge:'#d4a269',ink:'#fff0d9',pos:'center',impact:'Last stack. Two sets of hands.'},
   interstateLoadoutLeft:{src:'assets/story-moments/interstate-packdown-left.webp',room:'backstage',alt:'The partly stripped ring and a pile of boards are still waiting at pack-down.',panel:'#1c2634',edge:'#d19758',ink:'#ffedd8',pos:'center',impact:'The ring still has to come down.'},
@@ -5852,6 +5874,12 @@ function show(){
       }
     }
   }
+  if (st.firstTagOrigin && !s.f.oneOffTagQueued && !s.tagTeam.active && !s.f.ringMedicalSite && !injuryRestrictions(s).forced) {
+    s.f.oneOffTagQueued=true;
+    s.q=firstTagOrigin();
+    s.qi=0;
+    return renderQ();
+  }
   if (s.f.redgumPressPitch && st.redgumPressCounter && !s.f.redgumPressCounterSeen) {
     s.f.redgumPressCounterSeen = true;
     const ctx = {loc:'The Kitchen',place:'Redgum · Before doors',bg:'kitchen'};
@@ -6540,6 +6568,7 @@ const VENUES = {
   stranger:  { name:'A promoter you haven’t met', vague:'A promoter you haven’t met', flav:'The booker wants a short match before the main card. The poster is already being laid out.', bg:'backstage', who:'promo', nm:'The New Promoter', role:'First time working for him', fuel:16, ring:'tight', stages:[2,7], w:.7, foodChance:.10 },
   tntInter:  { name:'Crimson Star’s interstate convention date', vague:'An interstate convention date', flav:'Two hours each way. The convention car park is $50, and Crimson sometimes has $50 for the wrestlers.', bg:'show', who:'tnt', fuel:0, ring:'cold', stages:[3,6], minDemand:12, parking:50 },
   bcw:       { name:'A Redgum show in the shed', vague:'A shed show out west', flav:'Corrugated iron, a barbecue out the side, and a crowd that likes it loud.', bg:'shed', who:'pwife', fuel:12, ring:'tight', stages:[4,7], foodChance:.32 },
+  oneoff:    { name:'One Night Only',who:'promo',nm:'Wade Kells',role:'One-off organiser',fuel:0,ring:'standard' },
   av:        { name:'A Framehouse Wrestling card', vague:'A function-room show that films everything', flav:'Carpet, round tables, a bar at the back, and a camera on every corner.', bg:'show', who:'av', fuel:14, showCosts:36, ring:'tight', stages:[4,7], minDemand:18, foodChance:.10 },
   country:   { name:'The country show out west', vague:'A country hall, a long drive away', flav:'Three to four hours each way. Budget a full tank. Nobody has put in for fuel up front.', bg:'shed', who:'promo', nm:'The Country Promoter', role:'Runs the hall show', fuel:COUNTRY_PURSE.fuel, ring:'soft', stages:[4,7], foodChance:.23 },
   widebay:   { name:'Coastal League Wrestling in Ternhaven', vague:'A coastal show up north', flav:'Four hours each way, plus ring crew. More than twelve hours for a $50 promise.', bg:'bay', who:'promo', nm:'CLW Promoter', role:'Runs the coast shows', fuel:80, ring:'standard', stages:[6,7], minDemand:20, foodChance:0 },
@@ -15592,7 +15621,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       : 'For the featured bonus: '+featured.gaps.join(' · ')+'.';
     job.append(target);
   }
-  const showCallInFull = !!last || (b.storySpot==='ash' && b.phase===1) || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6;
+  const showCallInFull = !!last || !!b.firstTag || (b.storySpot==='ash' && b.phase===1) || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6;
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
   $('boutDetails').hidden = showCallInFull;
@@ -16217,13 +16246,49 @@ function houseFeedback(it, result) {
   return { text:b.carny === 'party' ? (kept ? 'The parent gives you a thumbs-up. You made it to cake time.' : 'The parent checks the time. The candles are still waiting on the table.') : kept ? positive : negative, rep:kept ? 1 : 0 };
 }
 
+function firstTagOrigin() {
+  const match=makeBout({opp:'The One-Night Pair',caller:'bully',finish:'loss',venue:'oneoff',ctx:ONE_OFF_CTX.bell});
+  startTag(match.b,2,'none',null);
+  Object.assign(match.b,{firstTag:true,trust:1,ring:'standard'});
+  return [
+    L('narr',s.f.robbyExpoIntro
+      ? 'Wade Kells, a wrestler hiring a hall for one show, offers fifty each. He pairs you with Robby. You remember the bloke in rainbow tights watching from the rail at Larkhaven. Now he’s in your corner.'
+      : 'Wade Kells, a wrestler hiring a hall for one show, offers fifty each. He pairs you with a bloke you haven’t worked with: Robby. Rainbow tights, a grin that looks like an insult, and the front row watching before he’s even through the curtain.',
+      'n',{ctx:ONE_OFF_CTX.call}),
+    L('heavy','Could you do the laces for me, mate? I can get the boots on. I just can’t get down to the knot.','s',{ctx:ONE_OFF_CTX.call,nm:'Mick “The Rig” Doyle',role:'In the main event'}),
+    L('narr','You lace Mick’s boots. On the order sheet, Wade has booked himself against Mick in a one-hour hardcore main event. Your tag gets eight minutes. Both opponents turn down a run-through. They give you the finish they want and go back to their phones.','n',{ctx:ONE_OFF_CTX.call}),
+    L('johnny','They can keep the finish. You make the kids want you back in and I’ll make the adults laugh while they’re waiting. Just make sure the ref can see our hands.','h',{ctx:ONE_OFF_CTX.call}),
+    match
+  ];
+}
+function firstTagAftermath(it,result) {
+  const clean=!result.method && !result.changedFinish && !result.fumbled;
+  const picked=it.b.heat>=3;
+  return [
+    L('narr',(result.method==='medical' ? 'You stay with the ref after the stoppage. Robby keeps an eye on the hall while you’re assessed.' :
+      picked ? 'You play it straight from the apron. Robby mouths off and gets the kids laughing anyway. They’re reaching for both of you by the end, even with the other team taking up most of the match.'
+      : 'You keep trying to get the room back. The bit that works is the look Robby gives the front row while you’re asking the ref to do his job.')+
+      ' Wade and Mick take the full hour in the main. When the lights come up, Wade is gone. There’s nothing in the tin, and the borrowed ring is still up.',
+      'n',{ctx:ONE_OFF_CTX.empty}),
+    L('narr',result.method==='medical'
+      ? 'Robby and the hall crew get the boards down. You leave the lifting to them and make sure the trailer goes back to the bloke who lent it out.'
+      : 'You and Robby help the hall crew get the ropes off and load up the boards. The kit belongs to Marlowe. He lent Wade the ring and helped him get the show up. He never agreed to cover Wade’s purse.',
+      'n',{ctx:ONE_OFF_CTX.return}),
+    L('av',clean ? 'I watched the bit where they wouldn’t give you a tag. You found something the front row could follow and kept the finish. Send me a singles tape as well. I can get you four minutes on a Framehouse card.'
+      : 'I watched your corner. Even when the match came apart, I could see what you two were trying to do with the room. Send me a singles tape when you’re ready. Let’s see what four minutes looks like at Framehouse.',
+      'n',{ctx:ONE_OFF_CTX.return,nm:'Marlowe',role:'Owns the ring · Runs Framehouse'}),
+    R({speaker:'The one-off show',head:'No envelope. A follow-up.',txt:'Wade doesn’t run another card. You and Robby don’t get the promised fifty. Marlowe takes the trailer back, and this time the man asking for your footage gives you a show name you can follow up on.',e:{},ctx:ONE_OFF_CTX.return})
+  ];
+}
 function expoEntrance(match) {
+  s.f.robbyExpoIntro=true;
   const ctx = {...match.ctx, place:'Larkhaven · Waiting among the stalls', bg:'expoWaiting'};
   const finish = match.b.finish==='win' ? 'He gives you the opening, you hook the leg, then the ref counts three.'
     : 'He catches you on the turn, you stay down for three, then you get up and give him the ring.';
   return [
     L('narr','There’s no entrance tunnel. Crimson points to a gap between two stalls and tells you to wait there for your music. People are brushing past in costume. Somebody at a nearby table is calling prices over the PA. You can see the ring the whole time, and everyone around you can see you waiting.', 'n', {ctx}),
     L('narr','First hold. Where to stand so the aisle can see. '+finish+' You go over it again, right down to which hand you reach with. Then someone bumps your shoulder and you lose your place. The longer the music takes, the more certain you are that you’ll hear it and forget every move.', 'n', {ctx}),
+    L('johnny','Robby. I’m on a different match. I’m staying here to see what you do with the people walking past.','h',{ctx:{...TAG_INTRO_CTX,place:'Larkhaven · A quick introduction before your match'}}),
     L('narr','Your music finally cuts through the hall. A kid who was looking at a stall turns towards you. Then there are hands reaching into the aisle and people standing up to see who’s coming through. You walk past more people on the way to this ring than you’d see at a whole show back home.', 'n', {ctx:{...ctx,place:'Larkhaven · Your music hits',bg:'expoCrowd'}}),
     match
   ];
@@ -16355,6 +16420,10 @@ function finishMedicalBout(it,result) {
     e:{bod:-wear},impact,bumps:b.takenBumps||0,ctx:backstage,
     matchCard:{opp:it.opp,tag:false,masked:false,tone:'',line:'Referee stopped the match · No winner'}});
   if (b.comicPanels?.length) recap.comicPanels=b.comicPanels.slice();
+  if (b.firstTag) {
+    s.f.oneOffReturnedRing=true;
+    return [recap,...firstTagAftermath(it,result)];
+  }
   return [recap,...postBeats(it.venue,false,it.opp,{ask:true,method:'medical',held:it.held,reply:it.reply,travelAdvance:it.travelAdvance},it.vague,backstage)
     .map(beat=>({...beat,w,look:'wrestler'}))];
 }
@@ -16574,6 +16643,10 @@ function finishBout(it, result) {
     for(const notice of [unlocked,tagged])if(notice)recap.txt+='\n\n'+notice;
   }
   if (b.comicPanels?.length) recap.comicPanels=b.comicPanels.slice();
+  if (b.firstTag) {
+    s.f.oneOffReturnedRing=true;
+    return [recap,...firstTagAftermath(it,result)];
+  }
   if (b.storySpot === 'recoveryHeel') {
     recap.txt += '\n\nYou head home with enough in your legs to get out of the car. The first show back is done. You don’t have to make the next one bigger.';
     return [recap];
@@ -16618,6 +16691,7 @@ function finishBout(it, result) {
       : 'Crimson finds you behind a stall. “The people who stayed chose to stay. Remember what they could see from the aisle.” He points towards the crew table where he’s sorting the envelopes.',
       'n',{ctx:backstage}));
   }
+  if (expo && s.f.robbyExpoIntro) beats.unshift(L('johnny','I watched from the rail. They stopped to see if you’d get back up. Half of them didn’t even know what a three-count was when you went out.','h',{ctx:TAG_INTRO_CTX}));
   if (it.venue === 'bcw' && b.headbands && !b.mask && !b.tag && !result.method) {
     const afterRing = beats.findIndex(beat => beat.ctx?.place !== 'Ringside · After the bell');
     beats.splice(afterRing < 0 ? beats.length : afterRing, 0,
@@ -17831,6 +17905,7 @@ function validBout(it) {
     && (b.mediaBrief == null || b.mediaBrief === true && !b.drill && !b.mask && b.format !== 'rumble')
     && (b.liveMicAnswer == null || b.sixBeat && !b.drill && !b.tag && ['snap','fans','work'].includes(b.liveMicAnswer)
       && Object.values(LIVE_MICS).some(mic=>mic.name===it.opp))
+    && (b.firstTag == null || b.firstTag===true && it.venue==='oneoff' && !!b.tag && b.format==='tag' && !b.drill && !b.mask)
     && (b.entranceRibDance == null || b.entranceRibDance === true && !!b.tag && it.venue === 'widebay' && !!b.johnnyAngle)
     && (b.last?.tagCount == null || b.last.move==='pair-double' && b.sixBeat && !!b.tag && b.phase===2
       && Number.isInteger(b.last.tagCount) && b.last.tagCount>=1 && b.last.tagCount<=5 && !b.last.result)

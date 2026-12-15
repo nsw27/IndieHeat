@@ -2126,7 +2126,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
 function tagCue(b) {
   if (b.phase === 0 && b.entranceRibDance) return 'They’re still clapping the beat as you take the first lock-up. Robby grins from the apron. The visitors are already sick of hearing it.';
   const t = b.tag, you = t.legal === 'you';
-  if (b.phase === 0) return 'The ref asks who’s starting. Robby’s got one boot through the ropes and is waiting for your call.';
+  if (b.phase === 0) return b.firstTag
+    ? 'They wouldn’t rehearse. You have a finish and eight minutes. Robby’s already needling the front row. Who takes the first hold?'
+    : 'The ref asks who’s starting. Robby’s got one boot through the ropes and is waiting for your call.';
   if (b.phase === 1) return (you ? 'They’ve cut you off.' : 'They’ve cut Robby off.') +
     (t.lane ? ' The ref is facing your corner. A tag now would count.' : ' Their spare man has the ref arguing on the far side. A hand slap won’t count if the ref can’t see it.');
   if (b.phase === 2) return (t.lane ? 'The ref is watching your corner. '
@@ -2156,11 +2158,11 @@ function tagOptions(b) {
   if (b.phase === 1) return [
     ['pair-reach', you ? 'Reach for Robby now' : 'Offer Robby the tag now'],
     ['pair-ref', 'Get the ref watching your corner'],
-    ['pair-wait', 'Let the legal wrestler sell a little longer']
+    ['pair-wait', b.firstTag ? 'Work the front row and let the tag build' : 'Let the legal wrestler sell a little longer']
   ];
   if (b.phase === 2) return [
     ['pair-hot', you ? 'Make the hot tag to Robby' : 'Take the hot tag from Robby'],
-    ['pair-double', 'Call the double-team before the ref counts'],
+    ...(!b.firstTag ? [['pair-double', 'Call the double-team before the ref counts']] : []),
     ['pair-stop-shortcut', 'Wave Robby off and show the ref a clean tag'],
     ['pair-use-shortcut', 'Go along with Robby’s shortcut'],
     ['pair-stay', 'Keep the legal wrestler in']
@@ -2170,7 +2172,7 @@ function tagOptions(b) {
     ...(tagFinishRecovery(b)==='pair-fresh-finish' ? [['pair-fresh-finish','Tag the fresh wrestler in for the finish']] : []),
     ...(tagFinishRecovery(b)==='pair-recall-finish' ? [['pair-recall-finish','Get back to a hold and call the finish again']] : []),
     ...(b.sixBeat && b.tag.sync>0 && !bookedFinishReady(b) ? [['pair-simple','Call for a simple cover instead']] : []),
-    ['extra-finish', 'Add a double-team before the booked pin'],
+    ...(!b.firstTag ? [['extra-finish', 'Add a double-team before the booked pin']] : []),
     ['refuse-finish', b.mask ? 'Walk out and take a team count-out' : 'Tell the ref your team can’t continue'],
     ...(!you && b.heat >= 4 && surprisePinChance(b) ? [['pair-blind', 'Blind-tag yourself into the finish']] : [])
   ];
@@ -2189,7 +2191,7 @@ function tagChoiceRead(b, move) {
     case 'pair-rush': return 'More Crowd · Costs your stamina and adds wear';
     case 'pair-reach': return t.lane ? 'Ref has a clear view · Tag will count' : 'Ref is looking away · This tag won’t count';
     case 'pair-ref': return 'Put the ref on your corner · Builds Teamwork';
-    case 'pair-wait': return 'Builds Crowd · Costs '+(own?'your':'Robby’s')+' stamina';
+    case 'pair-wait': return (b.firstTag ? 'Make them want the tag' : 'Builds Crowd')+' · Costs '+(own?'your':'Robby’s')+' stamina';
     case 'pair-hot': return t.lane ? 'Visible tag · Bigger crowd reaction' : 'Draw the ref around first · Costs 1 stamina';
     case 'pair-double': return tagFiveCountReady(b) ? 'Clear the ring before five' : t.sync>=3&&stamina>=2 ? 'Ready · Costs the legal wrestler 2 stamina' : t.sync<3 ? 'Risky · Needs at least 3 Teamwork' : 'Risky · Legal wrestler needs 2 stamina';
     case 'pair-use-shortcut': return t.lane ? 'Ref will see the shortcut' : 'Ref isn’t looking · Risks Teamwork';
@@ -2278,7 +2280,11 @@ function workTag(b, move, delivery = null) {
       break;
     case 'pair-wait':
       spend(2); b.heat += 2; t.lane = true;
-      text = 'You let the isolation breathe. By the time the corner opens up, the whole room wants the tag. The one in the ring has paid for it.';
+      text = b.firstTag
+        ? (you
+          ? 'The visitors won’t give you the tag you called. You reach and sell it straight. Robby argues with a kid over whether you can make it. The kid starts clapping for you. The room wants the tag and the ref can see both hands.'
+          : 'They won’t let Robby across. He asks a kid at the rail if he’s just going to let them get away with it. You clap once from the apron. The kid starts clapping with you. Now the room wants the tag and the ref can see both hands.')
+        : 'You let the isolation breathe. By the time the corner opens up, the whole room wants the tag. The one in the ring has paid for it.';
       break;
     case 'pair-hot': {
       const approach = delivery?.kind === 'hot-tag' &&
