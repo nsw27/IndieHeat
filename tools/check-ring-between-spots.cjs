@@ -45,7 +45,12 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    assert.equal(await ring.getAttribute('data-ring-life'),'reset');
    assert.equal(await p.locator('#paintedOpponent').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'ring-give-space');
    await stage('bump','sell');
-   await p.waitForFunction(()=>$('boutArt').clientWidth > $('ringBoard').parentElement.clientWidth*.94);
+   await p.waitForFunction(()=>$('boutArt').clientWidth < $('ringBoard').parentElement.clientWidth*.73);
+   const resultWidth=await ring.evaluate(el=>el.clientWidth);
+   const controls=await p.locator('#choices').boundingBox();
+   const arena=await ring.boundingBox();
+   assert.ok(controls.x>=arena.x+arena.width-1,'controls stay alongside the ring');
+   assert.equal(await p.locator('#ringFrame').getAttribute('data-reaction-shot'),null);
    const nextBox=await p.locator('#choices button').first().boundingBox();
    assert.ok(nextBox && nextBox.y+nextBox.height<=height+1,'next exchange is visible without scrolling');
    if(reduced) {
@@ -62,6 +67,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     if(process.env.CAPTURE_RING && gear==='bushido' &&
        await ring.getAttribute('data-get-up')==='bump')await p.screenshot({path:process.env.CAPTURE_RING});
     await p.waitForFunction(()=>!$('boutArt').dataset.resultPose);
+    assert.equal(await ring.evaluate(el=>el.clientWidth),resultWidth,'getting up does not resize the arena');
     assert.equal(await ring.getAttribute('data-result-pose'),null);
     await stage('near-you','give-two',4);
     await p.locator('#boutArt[data-cover-state=escape]').waitFor();
