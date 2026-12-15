@@ -11924,26 +11924,53 @@ function renderShowCall(it){
     !s.circuit && !rumble && !bout.vague ? {preview:true, masked:!!b.mask} : null);
   if (canDrive) {
     const details = card.querySelector('.match-card-line');
-    // Card copy can describe the venue request or the returning opponent,
-    // but neither tells a first-time player who is meant to get the pin.
-    if (showAgreedEnding) {
-      const finish = document.createElement('strong');
-      finish.className = 'starting-finish';
-      finish.textContent = bookedResultLine(b);
-      details.append(' ',finish);
-    }
+    const call = briefLabel(b);
+    const booked = showAgreedEnding ? bookedResultLine(b) : '';
+    const extra = details.textContent && details.textContent !== call ? details.textContent : '';
+    details.replaceChildren();
+    const note = document.createElement('section');
+    note.className = 'running-order';
+    note.setAttribute('aria-label','Running order');
+    const image = document.createElement('img');
+    image.alt = '';
+    image.src = artworkURL('assets/comic-buttons/running-order.webp');
+    image.onerror = () => image.hidden = true;
+    const rows = document.createElement('div');
+    rows.className = 'running-order-rows';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Running order';
+    rows.append(heading);
+    const add = (label, text, kind = '') => {
+      const row = document.createElement('p');
+      const caption = document.createElement('b'), value = document.createElement('span');
+      value.textContent = text;
+      caption.textContent = label;
+      row.dataset.read = kind;
+      row.append(caption,value);
+      rows.append(row);
+      return row;
+    };
+    if (booked) add('Booked finish',booked.replace('Agreed ending: ',''),'finish').classList.add('starting-finish');
+    else if (politics) add('Finish','Under discussion','disputed');
+    if (call) add('Booker’s call',call,'request');
+    if (canDrive && b.reelAgenda && !politics && !rumble) add('His ask','Get his moves on camera','pressure');
+    if (extra) add(rematch ? 'Rematch' : 'Format',extra);
     const featured = featuredBonusStatus(b);
     if (featured) message += ' Featured bonus ('+featured.reward+'): '+featured.target;
+    const stats = document.createElement('div');
+    stats.className = 'running-order-stats';
     const badge = document.createElement('strong');
     badge.className = 'starting-trust';
     badge.textContent = 'Current Trust ' + b.trust + '/4';
     badge.title = 'How willing the wrestler you’re working with is to follow your calls in this match. Your prep can change this before the bell.';
-    details.append(' ',badge);
     const pace = document.createElement('strong');
     pace.className = 'starting-pace';
     pace.textContent = 'Stamina '+Math.max(0,b.wind-(country ? countryArrivalCosts(it).wind : 0))+'/6 · Crowd '+b.heat+'/6';
     pace.title = 'Current starting values before this choice.';
-    details.append(' ',pace);
+    stats.append(badge,pace);
+    rows.append(stats);
+    note.append(image,rows);
+    details.append(note);
   }
   box.append(card);
   for (const [approach, label] of options) {
@@ -11951,6 +11978,7 @@ function renderShowCall(it){
     btn.type = 'button';
     btn.className = 'choice-btn';
     btn.textContent = label;
+    btn.dataset.showApproach = approach;
     appendChoicePreview(btn, showCallChoiceRead(it, approach));
     btn.onclick = () => {
       if (!btn.isConnected || s.q?.[s.qi] !== it) return;
