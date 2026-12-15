@@ -5,61 +5,96 @@ const {pathToFileURL}=require('node:url');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
  try{
-  for(const [width,height,opponent,key,expected] of [
-    [1366,768,'Shane Danger','snap',[3,2]],
-    [1024,576,'Rocco Steel','fans',[2,3]],
-    [390,844,'Tex Wilde','work',[1,4]]
+
+  for(const [width,height,opponent,masked,route,expected] of [
+    [1366,768,'Shane Danger',false,['snap','fans','work'],[4,3]],
+    [1024,576,'Shane Danger',false,['work','snap','snap'],[3,2]],
+    [390,844,'Tex Wilde',false,['fans','work','fans'],[3,4]],
+    [360,640,'Rocco Steel',true,['fans','snap','fans'],[4,2]]
   ]){
-   const p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+   const p=await browser.newPage({viewport:{width,height},reducedMotion:width===1366?'no-preference':'reduce'});
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
-   const gates=await p.evaluate(opponent=>{
+   const gates=await p.evaluate(({opponent,masked})=>{
     s=freshState();
-    Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,stageSeen:4,
-      scene:story.findIndex(row=>row.stage===4),mon:240,bod:80,sk:10,rp:45,ca:20,monthN:2,mode:'month'});
+    Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,stageSeen:5,
+      scene:story.findIndex(row=>row.stage===5),mon:240,bod:80,sk:10,rp:45,ca:20,monthN:2,mode:'month'});
     s.known.av=true;
     const offer={...offerLabel('av'),id:'show',v:'av',w:0,earnedFeature:true};
-    s.mo={n:2,stage:4,wk:0,played:0,offers:[offer],picked:[offer.id],cal:[{show:offer.id},{},{},{}]};
+    s.mo={n:2,stage:5,wk:0,played:0,offers:[offer],picked:[offer.id],cal:[{show:offer.id},{},{},{}]};
     const ctx={loc:'Framehouse',place:'Before the show',bg:'show'};
     const bout=makeBout({opp:opponent,caller:OPP_CALLERS[opponent],finish:'loss',venue:'av',ctx,w:0});
     Object.assign(bout.b,{format:'feature',heat:1,trust:3});
     const base=entranceMicKey(bout);
     const gate=['sprint','rumble','timed'].map(format=>entranceMicKey({...bout,b:{...bout.b,format}}));
     gate.push(entranceMicKey({...bout,b:{...bout.b,carny:'party'}}));
-    s.q=[{t:'call',w:0,ctx,bout,fare:dueFare(offer)}];s.qi=0;showScreen('play');buildTimeline();updateBars();show();finishTyping();
-    takeShowCall(s.q[0],'check');finishTyping();
-    // The UI shows the usual paid call before the entrance.
-    return {base,gate,pre:s.q[0].t,original:s.q[2].b.finish};
-   },opponent);
-   assert.ok(gates.base);assert.deepEqual(gates.gate,['','','','']);assert.equal(gates.pre,'res');
+    gate.push(entranceMicKey({...bout,b:{...bout.b,mask:true}}));
+    if(masked){
+      s.f.heelRegular=true;
+      // Use the same presentation and save shape as the recurring masked booking.
+      s.mercName='Merc';
+      Object.assign(bout.b,{mask:true,heelCharacter:true,heelLed:true,heelSupport:0});
+      s.q=[...entranceMicQueue(bout),bout];s.qi=0;
+      showScreen('play');buildTimeline();updateBars();renderQ();
+    }else{
+      s.q=[{t:'call',w:0,ctx,bout,fare:dueFare(offer)}];s.qi=0;
+      showScreen('play');buildTimeline();updateBars();show();finishTyping();
+      takeShowCall(s.q[0],'check');finishTyping();
+    }
+    return {base,gate,pre:s.q[0].t,original:bout.b.finish};
+   },{opponent,masked});
+   assert.ok(gates.base);assert.deepEqual(gates.gate,['','','','','']);assert.equal(gates.pre,masked?'entrance-mic':'res');
    const next=async()=>{await p.locator('#choices [data-primary=cont]').click();await p.evaluate(()=>finishTyping());};
-   await next();
+   if(!masked)await next();
    const panel=p.locator('.entrance-mic-card');
    assert.equal(await panel.getAttribute('data-live-mic'),'walkout');
+   assert.equal(await panel.getAttribute('data-heel'),String(masked));
    await panel.getByRole('button',{name:'Step through the ropes'}).click();
-   assert.equal(await panel.getAttribute('data-live-mic'),'answer');
-   assert.equal(await panel.locator('figcaption').textContent(),opponent);
-   assert.equal(await panel.locator('[data-entrance-answer]').count(),3);
-   const invalid=await p.evaluate(()=>!validState(parseSave(localStorage.getItem(SAVE_KEY)).s));
-   assert.equal(invalid,false);
-   if(width===1024) {
-    await p.reload();
-    await p.evaluate(()=>{s=parseSave(localStorage.getItem(SAVE_KEY)).s;showScreen('play');buildTimeline();updateBars();renderQ();});
+   const fought=[];
+   for(const [round,key] of route.entries()){
     assert.equal(await panel.getAttribute('data-live-mic'),'answer');
+    assert.equal(await panel.locator('.mic-portrait[data-side=rival] figcaption').textContent(),opponent);
+    assert.equal(await panel.locator('[data-entrance-answer]').count(),3);
+    assert.equal(await panel.locator('.mic-round').textContent(),'Exchange '+(round+1)+' / 3');
+    if(round===1 && width===1366)assert.match(await panel.locator('blockquote').textContent(),/camera guy/);
+    if(round===1 && width===1024)assert.match(await panel.locator('blockquote').textContent(),/negotiating/);
+    const allButtons=await panel.locator('[data-entrance-answer]').evaluateAll(bs=>bs.every(b=>b.getBoundingClientRect().right<=innerWidth+1 && b.getBoundingClientRect().bottom<=innerHeight+1));
+    assert.equal(allButtons,true,'all replies visible '+width+'x'+height);
+    if(process.env.CAPTURE_MIC && round===0 && width===1366){
+      await panel.locator('img').evaluateAll(els=>Promise.all(els.map(i=>i.decode())));
+      await p.waitForTimeout(650);
+      await p.screenshot({path:process.env.CAPTURE_MIC});
+    }
+    const choice=panel.locator('[data-entrance-answer="'+key+'"]');
+    const line=await choice.locator('small').textContent();
+    if(width===1024) await p.keyboard.press(String(['snap','fans','work'].indexOf(key)+1));
+    else await choice.click();
+    assert.equal(await panel.getAttribute('data-live-mic'),'reply');
+    assert.equal(await panel.locator('blockquote').textContent(),line);
+    assert.equal(await panel.locator('blockquote').getAttribute('data-speaker'),'player');
+    await panel.locator('.mic-after').waitFor({state:'visible'});
+    fought.push(await p.evaluate(()=>s.q[s.qi].replies.at(-1)));
+    if(process.env.CAPTURE_MIC && round===0 && width===1366){
+      await panel.locator('img').evaluateAll(els=>Promise.all(els.map(i=>i.decode())));
+      await p.waitForTimeout(750);
+      await p.screenshot({path:process.env.CAPTURE_MIC.replace('.png','-reply.png')});
+    }
+    if(width===1024 || masked){
+      const before=await p.evaluate(()=>{const b=s.q[s.qi+1].b; return [b.heat,b.trust];});
+      assert.equal(await p.evaluate(()=>validState(parseSave(localStorage.getItem(SAVE_KEY)).s)),true);
+      await p.reload();
+      await p.evaluate(()=>{s=parseSave(localStorage.getItem(SAVE_KEY)).s;showScreen('play');buildTimeline();updateBars();renderQ();});
+      assert.equal(await panel.locator('blockquote').textContent(),line);
+      assert.deepEqual(await p.evaluate(()=>{const b=s.q[s.qi+1].b; return [b.heat,b.trust];}),before);
+    }
+    await next();
    }
-   const controls=await panel.locator('[data-entrance-answer]').evaluateAll(bs=>bs.every(b=>b.getBoundingClientRect().bottom<=innerHeight+1));
-   assert.equal(controls,true,'all replies visible');
-   if(process.env.CAPTURE_MIC && width===1366){
-    await panel.locator('img').evaluate(i=>i.decode());
-    await p.screenshot({path:process.env.CAPTURE_MIC});
-   }
-   await panel.locator('[data-entrance-answer="'+key+'"]').click();await p.evaluate(()=>finishTyping());
-   assert.match(await p.locator('#dialogue').textContent(),/booked finish still stands/i);
-   const state=await p.evaluate(()=>{const bout=s.q[s.qi+1];return [bout.b.heat,bout.b.trust,bout.b.finish,bout.b.wind,entranceMicKey(bout),validState(s)];});
+   assert.deepEqual(fought,route);
+   assert.equal(await panel.isVisible(),false);assert.ok(await p.locator('#boutArt').isVisible());
+   const state=await p.evaluate(()=>{const it=s.q[s.qi];const b=it.b;return [b.heat,b.trust,b.finish,b.wind,entranceMicKey(it),validState(s)];});
    assert.deepEqual(state,[...expected,gates.original,6,'',true]);
-   await next();assert.equal(await panel.isVisible(),false);assert.ok(await p.locator('#boutArt').isVisible());
    assert.deepEqual(errors,[]);
-   console.log(width+'×'+height+': entrance, reply, one set of effects, booked finish retained');
+   console.log(width+'×'+height+': three taunts, three replies, one set of effects per line, booked finish retained');
    await p.close();
   }
   const check=await browser.newPage();
