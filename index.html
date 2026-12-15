@@ -4943,6 +4943,8 @@ function showPromotionIntro(name) {
   $('promotionDetail').textContent=intro[2];
 }
 function setLoc(name, place){
+  $('sceneCard').querySelector('.party-trail')?.remove();
+  delete $('vn').dataset.partyPhase;
   $('locLogo').hidden = true;
   $('locMarkLink').hidden = true;
   const activity = !s?.circuit && (
@@ -4972,6 +4974,9 @@ function revealPlace(name) {
   if (!$('play').classList.contains('active') || $('vn').classList.contains('in-bout')) return;
   const play = $('play'), stamp = $('arriveStamp');
   const label = (name || $('loc').textContent || '').trim();
+  // The location changes once. A new panel within the booking shouldn't
+  // black out the controls and replay the same full-screen title.
+  if (!name && /kid[’']s birthday party/i.test(label)) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     clearTimeout(revealPlace.timer);
     stamp.hidden = true; play.style.opacity = ''; delete document.body.dataset.arrive;
@@ -4989,6 +4994,7 @@ function revealPlace(name) {
   }, 1100);
 }
 function setBg(key){
+  if(key==='road')key='roadPainted';
   if (MOMENTS[key]) { paintMoment(key); return; }
   if (PAINTED[key]) { paintVenue(key); return; }
   if (!Object.hasOwn(SCENES, key) || key === curBg) return;
@@ -5040,6 +5046,8 @@ const MOMENTS = {
   firstShirtTable: {src:'assets/story-moments/first-shirt-table.webp',room:'shed',alt:'The first small pile of wrestling shirts sits next to a pay envelope and a battered gear bag.',panel:'#2b222a',edge:'#d79663',ink:'#fce6ca',pos:'center'},
   ternhavenBelts: {src:'assets/story-moments/ternhaven-tag-belts.webp',room:'coastHall',alt:'Two tag-team belts with blank nameplates lie on a scuffed gear trunk beside the curtain.',panel:'#211d22',edge:'#dca968',ink:'#ffe9c5',pos:'center'},
   redgumExterior: { src:'assets/moments/redgum-shed-exterior.webp', room:'street', alt:'Redgum’s rusty training shed, with the roller door open and long grass outside.', panel:'#282020', edge:'#cd935f', ink:'#f7e0c4', pos:'center' },
+  partyLocalRoad: { src:'assets/moments/party-local-drive.webp', room:'road', alt:'A car tows the ring trailer through local suburban streets on Saturday morning.', panel:'#182636', edge:'#e5aa78', ink:'#f6e4cb', pos:'center' },
+  partyCrew: { src:'assets/moments/party-crew-choice.webp', room:'yard', alt:'The ring is still in pieces. Bushido waits at the heavy end while a crew member takes a call.', panel:'#292326', edge:'#e5aa78', ink:'#f6e4cb', pos:'center' },
   partySetup: { src:'assets/moments/party-ring-setup.webp', room:'yard', alt:'Wrestlers unload boards and set up a ring on a front lawn strung with balloons and bunting.', panel:'#292326', edge:'#e5aa78', ink:'#f6e4cb', pos:'center' },
   firstPay: { src:'assets/moments/first-pay.webp', room:'street', alt:'After the show, Bushido takes his first pay envelope outside the hall.', panel:'#21191a', edge:'#e2a477', ink:'#fce7d1', pos:'center' },
   connorCoaches: { src:'assets/moments/connor-coaches.webp', room:'shed', alt:'Connor leans on the ropes at Redgum and talks a trainee through a hold.', panel:'#241d24', edge:'#bb9bd7', ink:'#f3e6f9', pos:'center' },
@@ -5185,6 +5193,7 @@ const VENUE_ART = {
   interstate:{scene:'interstateHall'}, johnny:{scene:'ownHall'}
 };
 const PAINTED = {
+  roadPainted:{room:'assets/locations/off-ring/regional-road-dawn.webp',panel:'#141b30',edge:'#cb9b71',ink:'#fff0d6'},
   home:{room:'assets/locations/off-ring/home-after-hours.webp',panel:'#221d25',edge:'#cda267',ink:'#fff0d6'},
   ovalShow:{room:arenaImage('oval'),panel:'#30251a',edge:'#eeb56e',ink:'#fff1d1'},
   carnivalShow:{room:arenaImage('carnival'),panel:'#302122',edge:'#eda46b',ink:'#fff1d1'},
@@ -5232,7 +5241,7 @@ const LIGHT = {
   redgumShed:'bulb', framehouse:'camera', countryHall:'window', coastHall:'dusk',
   hall:'fluoro', show:'spots', shed:'bulb', switchyard:'bulb', yard:'string', bay:'dusk',
   trainingHall:'string', dayJob:'fluoro', trainingYard:'string', home:'window', street:'harsh', lunchStreet:'window',
-  backstage:'bulb', kitchen:'harsh', road:'window', venue:'spots'
+  backstage:'bulb', kitchen:'harsh', road:'window', roadPainted:'window', venue:'spots'
 };
 const BACK_ROOM_BY_VENUE={bcw:'redgumLocker',widebay:'coastLocker',av:'framehouseCrew',tntInter:'expoCrew'};
 const BACK_ROOM_BY_SCENE={redgumShed:'redgumLocker',shed:'redgumLocker',coastHall:'coastLocker',bay:'coastLocker',framehouse:'framehouseCrew',venue:'framehouseCrew',convention:'expoCrew'};
@@ -5251,6 +5260,7 @@ function venueBackRoom(ctx,venue) {
   return 'backstage';
 }
 function offRingContext(ctx, venue) {
+  if (ctx?.bg==='road') return {...ctx,bg:'roadPainted'};
   if (ctx?.bg==='backstage') return {...ctx,bg:venueBackRoom(ctx,venue)};
   if (ctx?.bg==='street' && /^Outside the chemist$/i.test(ctx.loc||'')) return {...ctx,bg:'chemistStrip'};
   if (ctx?.bg==='street' && /^The car park$/i.test(ctx.loc||'') && /Wattleford/i.test(ctx.place||'')) return {...ctx,bg:'wattlefordPark'};
@@ -5396,6 +5406,7 @@ function portraitPath(who, mood, look, handprint, billed) {
     const art = set[face] || set[mood] || set.n;
     return look==='wrestler' ? art : 'assets/bushido/' + look + '/' + art;
   }
+  if (who === 'promo' && /^(The Party Booker|Kestrel Booker|Pat · Kestrel contact)$/i.test(billed || '')) return 'assets/story-cast/party-booker.webp';
   if (who === 'promo' && isCoastPromoter(billed)) return castArt('coastPromo', mood);
   if (who !== 'trainee' && ['opp','vet','heavy'].includes(who) && s.q?.[s.qi]?.t !== 'bout' && curBg !== 'connorCoaches') {
     const storyLine=s.q?.[s.qi] || {t:'line',ctx:{loc:story[s.scene]?.loc},mood};
@@ -5412,7 +5423,7 @@ function sceneLook() {
   if (it && it.t === 'bout') return it.b.drill ? 'training' : 'wrestler';
   if (['framehouseCameraCorner','garageSoloPromo','carnivalCupMoment'].includes(curBg)) return 'wrestler';
   if (curBg==='firstMatchPlan') return 'training';
-  if (curBg === 'walFirstLesson' || curBg === 'partySetup' || it?.t==='tnt-intro' || it?.kind==='wal-intro' ||
+  if (curBg === 'walFirstLesson' || ['partySetup','partyCrew'].includes(curBg) || it?.t==='tnt-intro' || it?.kind==='wal-intro' ||
       curBg==='trainingYard' && story[s.scene]?.steps[0]?.paidIntro && s.step<=5) return 'casual';
   if (usesRingBilling(it)) return 'wrestler';
   if (it && it.look) return it.look;
@@ -6859,11 +6870,11 @@ const CARNY = {
   },
   party: {
     name:'A kid’s birthday party',
-    flav:'A parent booked wrestlers. Three hours out, a ring on a lawn, twenty children and a cake. You still set it up and pack it down.',
+    flav:'A parent booked wrestlers. A short drive, a ring on a lawn, twenty children and a cake. You still set it up and pack it down.',
     call:'Keep it gentle. The birthday kid is in the front, and he already picked who the baddie is.',
     head:'The birthday ring',
     day:'You know you have the right address when you see the balloons. The parent asks you to leave the driveway clear and keep it gentle. You carry the boards onto the lawn. By the time the steps are on, kids in party hats are claiming the best spots.',
-    fuel:18,
+    setupCosts:18,
     crowd:'The birthday kid boos at the right time. His aunt asks if this is your real job.',
     after:'The parent puts twenty dollars in your hand and says the kids thought you were real. There’s cake on your gear bag. The ring still has to come down before you can leave.'
   }
@@ -6877,7 +6888,7 @@ function isPartyScene(beat) {
     /kid[’']s birthday party/i.test(beat.ctx?.loc || ''));
 }
 function partyScreenContext(beat) {
-  if (!isPartyScene(beat) || ['home','road'].includes(beat.ctx?.bg)) return beat.ctx;
+  if (!isPartyScene(beat) || ['home','road','roadPainted','partyLocalRoad','partyCrew','unpaidPetrol'].includes(beat.ctx?.bg)) return beat.ctx;
   if (['partySetup','partySide'].includes(beat.ctx?.bg)) return beat.ctx;
   const place = beat.t === 'call' || beat.speaker === 'Before the bell' ? 'Front lawn · Before the bell'
     : beat.t === 'pay' || beat.kind === 'env' ? 'By the driveway · Pack-down'
@@ -6922,6 +6933,26 @@ function pickParty() {
   s.f.partyUsed = [...used.filter(id => id !== v.id), v.id].slice(-3);
   s.f.lastPartyMonth = s.monthN;
   return v;
+}
+function partyQuote(o) {
+  const coast=o.v==='widebay';
+  const fuel=dueFare(o), setup=bookingExtra(o);
+  return {coast, fuel, setup, total:fuel+setup, drive:coast?'4 hr each way':'Local drive',
+    sender:coast?'Ternhaven Promoter':'Pat · Kestrel contact'};
+}
+function partyCostsText(o) {
+  const q=partyQuote(o);
+  return '$'+q.total+' total · $'+q.fuel+' return fuel'+(q.setup?' + $'+q.setup+' show supplies':'');
+}
+function partyInvite(o) {
+  const q=partyQuote(o);
+  return addCareerMail('party:'+s.monthN+':'+o.id,o.w,{
+    channel:'dm',sender:q.sender,who:'promo',subject:'A match on the lawn',
+    badge:'Private booking',context:q.drive+' · '+partyCostsText(o)+' · $'+PARTY_PAY+' after the show',
+    body:(q.coast?'You’ve worked my Ternhaven card. A local family’s asked if I can put a match on their lawn.':
+      'I saw you at Kestrel. I passed your name to a parent who wants a proper match, not another bloke in a superhero suit.')+
+      ' One gentle match. You’re the hero. We’ll need you for the ring both ways. Get the kids cheering and I might get you another match or two. No promises.'
+  });
 }
 const CARNY_HOUSE = { sun:'fair', carnival:'fair', street:'nightfair', party:'party' };
 function returnPurse(v) { return v === 'widebay' ? 50 : v === 'av' ? 40 : 0; }
@@ -7080,8 +7111,17 @@ function genOffers(stage, introductions = []){
       circuitCard ? 'The regulars reserved a date across from Rocco Steel. Same match they put on in the last hall.' : VENUES[v].flav,
     reply, held, circuitCard, clipCard, rematch, standby, traineeLead, outreach
   }));
+  if (!s.circuit && stage>=3 && stage<=4 && hasPublicTape && s.known.pcyc &&
+      !s.f.localPartyOffered && !bookerHold('pcyc')) {
+    const week=weeks.find(w=>!offers.some(o=>o.w===w));
+    if(week!=null){
+      offers.push({id:'o'+offers.length,v:'pcyc',w:week,name:CARNY.party.name,carny:'party',partyId:'balloons',
+        vague:false,flav:'Pat saw your Kestrel match and put your name forward for a private party. The family wants a short match before cake.'});
+      s.f.localPartyOffered=true;
+    }
+  }
   const openSpecial = o => !o.reply && !o.held && !o.clipCard && !o.standby && !o.outreach &&
-    !o.traineeLead && !o.circuitCard && !o.publicShow;
+    !o.traineeLead && !o.circuitCard && !o.publicShow && !o.carny;
   // Late novelty calls are spaced out on the story calendar. The short
   // standalone Circuit mode keeps its own pacing.
   if (s.circuit || stage >= 5 && s.monthN - (s.f.lastNoveltyMonth || 0) >= 2) {
@@ -7119,7 +7159,7 @@ function genOffers(stage, introductions = []){
     if (novelty && !s.circuit) s.f.lastNoveltyMonth = s.monthN;
   }
   if ((s.f.political || s.f.wontDrop) && offers.length > 2) {
-    const cut = offers.findLastIndex(o => !o.reply && !o.held && !o.standby && !o.traineeLead && !o.circuitCard && !o.clipCard && !o.outreach);
+    const cut = offers.findLastIndex(o => !o.reply && !o.held && !o.standby && !o.traineeLead && !o.circuitCard && !o.clipCard && !o.outreach && !o.carny);
     if (cut > 0) offers.splice(cut, 1);
   }
   // Upgrade one ordinary slot. Story events and earned return bookings stay intact.
@@ -7217,7 +7257,7 @@ function renderBoard(){
     b.querySelector('.on').textContent = o.name;
     b.querySelector('.of').textContent = isJohnnyTagBooking(o) ? 'Tag booking with Robby. The other team is on the running order.' : reply?.offer || o.flav;
     b.onclick = () => toggleOffer(o.id);
-    const mark = VENUE_ART[o.v];
+    const mark = o.carny==='party' && o.v!=='widebay' ? null : VENUE_ART[o.v];
     const room = venueRoom(o.v,{carny:o.carny,interruptions:o.publicShow?'public':''},o.vague);
     const venueArt = PAINTED[room]?.room;
     if (venueArt) {   // the offer shows the room you'd be working in (ui.css, Booking posters)
@@ -7300,7 +7340,16 @@ function renderBoard(){
     guide.type='button';guide.className='board-guide';guide.textContent='Promotions guide';
     guide.setAttribute('aria-haspopup','dialog');guide.onclick=()=>openNotebook('promotions');controls.append(guide);
   }
-  list.append(msg,grid);
+  list.append(msg);
+  for(const offer of mo.offers.filter(o=>!s.circuit && !o.passed && o.carny==='party')){
+    const lane=document.createElement('aside'), label=document.createElement('span');
+    lane.className='party-board-message';
+    label.textContent=partyQuote(offer).coast?'Ternhaven promoter · Returning contact':'Pat · Saw your match at Kestrel';
+    const message=messagesButton(partyInvite(offer));
+    message.textContent='Read party offer';
+    lane.append(label,message);list.append(lane);
+  }
+  list.append(grid);
   if (filterEmpty) list.append(filterEmpty);
   if (!mo.offers.length) {
     const empty = document.createElement('p');
@@ -7377,15 +7426,16 @@ function renderBoard(){
   save();
 }
 function bookingExtra(o) {
-  // The coast booking already quotes the petrol for this trip.
-  return o.carny === 'party' && o.v === 'widebay' ? 0 : CARNY[o.carny]?.fuel || 0;
+  // This is not more petrol. The local party splits return fuel and supplies.
+  if(o.carny==='party')return o.v==='widebay' ? 0 : CARNY.party.setupCosts;
+  return CARNY[o.carny]?.fuel || 0;
 }
 function bookingPlan(o) {
   const others = s.mo.offers.filter(x => s.mo.picked.includes(x.id) && x.id !== o.id && x.w !== o.w);
-  const cashHeld = others.reduce((sum,x) => sum + dueFare(x),0);
+  const cashHeld = others.reduce((sum,x) => sum + (x.carny==='party'?weekTripCost(x):dueFare(x)),0);
   const replacing = s.mo.offers.find(x => x.w === o.w && x.id !== o.id && s.mo.picked.includes(x.id));
   const otherTotal = others.reduce((sum,x) => sum + weekTripCost(x),0);
-  return {replacing, cashHeld, short:Math.max(0,cashHeld + dueFare(o) - s.mon),
+  return {replacing, cashHeld, short:Math.max(0,cashHeld + (o.carny==='party'?weekTripCost(o):dueFare(o)) - s.mon),
     tripShort:Math.max(0,otherTotal + weekTripCost(o) - s.mon)};
 }
 function bookingCashSchedule(offers,cash) {
@@ -7422,7 +7472,7 @@ function drawBookingDeal(button,o) {
   const terms = BOOKING_REPLIES[o.reply];
   // Project the return on this one date; never treat a purse as upfront cash.
   const net = terms?.purse ? terms.purse - offerFare(o) - extra : null;
-  const items = [['standby',terms?.purse && terms.arc==='raise' ? '+1 Skill for working the match' : plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' show-day costs']] : []),
+  const items = o.carny==='party' ? [['standby',partyQuote(o).drive],['cost',partyCostsText(o)],['pay',cash]] : [['standby',terms?.purse && terms.arc==='raise' ? '+1 Skill for working the match' : plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' show-day costs']] : []),
     ...(net !== null ? [['pay',(net < 0 ? '−$' : '+$')+Math.abs(net)+' after trip costs']] : []),
     ...(terms?.setupBody ? [['cost','Setup: −'+terms.setupBody+' Body · −'+terms.setupStamina+' starting Stamina']] : [])];
   row.replaceChildren(...items.map(([kind,copy])=>{
@@ -7454,7 +7504,7 @@ function updateBoardUI(){
     const balance = payBalance(o.v);
     b.querySelector('.fare').dataset.impact = fare ? 'cost' : 'info';
     if (!s.circuit) {
-      b.querySelector('.fare').textContent = fare ? '$'+fare+' before the bell' : 'No fare before the bell';
+      b.querySelector('.fare').textContent = o.carny==='party' ? '$'+weekTripCost(o)+' total' : fare ? '$'+fare+' before the bell' : 'No fare before the bell';
       drawBookingDeal(b,o);
       b.querySelector('.st').textContent = o.passed ? 'Date gone · someone else is booked.' :
         injuryHold(o.w) ? 'Off this weekend for recovery.' :
@@ -7469,7 +7519,7 @@ function updateBoardUI(){
         o.standby ? (sel ? 'On your card · ' : '') + 'Standby · you give up the Saturday shift' :
         o.traineeLead ? (sel ? 'On your card · ' : '') + 'Late opening · no pay promised' :
         status + ' · ' + offerPayNote(o.v, o.held, o.reply) + (balance ? ' · $' + balance + ' still owed' : '');
-      b.querySelector('.fare').textContent = fare ? '$'+fare : 'Free';
+      b.querySelector('.fare').textContent = o.carny==='party' ? '$'+weekTripCost(o)+' total' : fare ? '$'+fare : 'Free';
     }
   });
   $('boardCash').textContent = fmt('mon', cash);
@@ -7637,11 +7687,20 @@ function renderQ(){
   showBoutLayout(it.t === 'bout');
   ComicHud.screenIssue(it.t==='res'?it.kind||'res':it.t);
   maybeLesson();
-  $('choices').classList.remove('course-pay'); document.querySelector('.course-board')?.remove();
+  $('choices').classList.remove('course-pay','party-crew-cards'); document.querySelector('.course-board')?.remove();
   $('dbox').removeAttribute('data-week-note');
   const phone = it.t === 'collect' || (it.t === 'res' && it.speaker === 'Your phone');
   const work = it.t === 'ot' || (it.t === 'res' && ['wage', 'ot'].includes(it.kind));
   setDesk(phone ? 'phone' : work ? 'work' : it.t === 'gap' ? 'week' : it.t === 'ringside-promo' ? 'mic' : undefined);
+  const queuedOffer=s.mo?.offers.find(o=>o.id===s.mo?.cal[it.w]?.show && o.carny==='party');
+  if(!s.circuit && queuedOffer && it.kind==='party-drive' && it.ctx?.bg==='road') {
+    // Repair the old confusing caption in an in-progress save. Keep its exact debit intact.
+    const quote=partyQuote(queuedOffer);
+    const paid=Math.abs(it.e?.mon || 0);
+    it.ctx={...it.ctx,place:'Saturday · '+quote.drive,bg:quote.coast?'roadPainted':'partyLocalRoad'};
+    it.head=quote.coast?'The run up to Ternhaven':'A short run with the ring trailer';
+    it.txt=(quote.coast?'Four hours each way. ':'It’s a local drive. ')+(paid?'$'+paid+' goes towards return fuel. ':'')+'The booker asks you to get there first to unload.';
+  }
   const context = offRingContext(partyScreenContext(it),it.venue || it.v || it.bout?.venue);
   if (context) s.qctx = context;
   syncCareerBilling(it);
@@ -7702,6 +7761,7 @@ function renderQ(){
   else if (it.t === 'tag-plan') renderTagPlan(it);
   else if (it.t === 'course') renderCourse(it);
   else if (it.t === 'tnt-intro') renderTntIntro(it);
+  paintPartyTrail(it);
   save();
 }
 function nextQ(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.qi++; show(); }
@@ -8146,6 +8206,11 @@ function openCareerInbox(selected,onClose) {
     const subject=labelled('h3','',mail.subject);subject.id='inboxSubject';
     const byline=labelled('div','inbox-byline','');
     const avatar=labelled('span','inbox-avatar',mail.sender.replace(/^Your |^The /,'').split(/\s+/).slice(0,2).map(w=>w[0]).join(''));
+    if(mail.id.startsWith('party:')){
+      const portrait=document.createElement('img');
+      portrait.alt='';portrait.src=artworkURL(portraitPath(mail.who,'n',null,false,mail.sender));
+      avatar.replaceChildren(portrait);avatar.classList.add('party-inbox-portrait');
+    }
     avatar.setAttribute('aria-hidden','true');byline.append(avatar);
     byline.append(labelled('b','','From: '+mail.sender));
     if(mail.badge)byline.append(labelled('span','inbox-badge',mail.badge));
@@ -8155,7 +8220,7 @@ function openCareerInbox(selected,onClose) {
       aside.append(labelled('summary','','What they’ve said before'),labelled('p','',mail.aside));reader.append(aside);
     }
     const activeWeek=s.q?.[s.qi];
-    if(mail.context&&activeWeek?.t==='gap'&&mail.id.startsWith('week:'+s.monthN+':'+activeWeek.w+':'))
+    if(mail.context&&(mail.id.startsWith('party:') || activeWeek?.t==='gap'&&mail.id.startsWith('week:'+s.monthN+':'+activeWeek.w+':')))
       reader.append(labelled('p','inbox-context',mail.context));
     reader.scrollTop=0;
   }
@@ -8362,6 +8427,8 @@ function weekBookingPrompt(offer, week, today, prep, state=s) {
   if (injuryRestrictions(state).forced) return 'Getting fit enough to wrestle comes first. Compare Rest and Physio to see what each can clear.';
   const budget=weekBudget(offer,state.mon);
   const when=week===today ? 'This Saturday: ' : WEEKW[week]+' weekend: ';
+  if (offer.carny==='party' && budget.short)
+    return when+'You’re $'+budget.short+' short of the $'+budget.total+' trip. Earn the difference before Saturday; no lift was offered.';
   if (budget.extraShort) return when+'Earn $'+budget.extraShort+' for show-day costs first. A lift won’t cover those.';
   if (budget.short) return when+'You’re $'+budget.short+' short of covering the trip yourself. A shift helps; otherwise ask about a crew ride on show day.';
   if (state.bod<45 || bumpFatigue(state)) return when+'The trip is covered. Rest can help you start with more Stamina.';
@@ -8384,7 +8451,7 @@ function storyWeekBrief(offer, week, prep, currentWeek = s.mo?.wk ?? 0) {
       const art=document.createElement('img');
       art.className='week-booking-art'; art.alt='';
       art.src=artworkURL('assets/comic-planner/birthday.webp');
-      date.querySelector('small').textContent=WEEKW[week]+' weekend'+(offer.v==='widebay'?' · Coastal League':' · Private booking');
+      date.querySelector('small').textContent=WEEKW[week]+' weekend'+(offer.v==='widebay'?' · Coastal League':' · Pat’s private booking');
       date.querySelector('strong').textContent=offer.name.replace(/^Ternhaven · /,'')+(offer.standby?' · Standby':'');
       date.classList.add('week-booking-party'); date.append(art);
     }
@@ -8412,13 +8479,13 @@ function storyWeekBrief(offer, week, prep, currentWeek = s.mo?.wk ?? 0) {
         chip.className='week-trip-charge'; chip.dataset.charge=kind;
         value.textContent='$'+amount; chip.append(value,' '+label); charges.append(chip);
       };
-      if(extra) charge('show',extra,'show-day costs');
-      if(total>extra) charge('travel',total-extra,offer.carny==='party' && offer.v==='widebay'?'fuel':'travel & other costs');
+      if(total>extra) charge('travel',total-extra,offer.carny==='party'?'return fuel':'travel & other costs');
+      if(extra) charge('show',extra,offer.carny==='party'?'show supplies':'show-day costs');
       travel.append(charges);
       if(short) {
         const hint=document.createElement('span');
         hint.className='week-trip-short';
-        hint.textContent=extraShort?'$'+extraShort+' needed even with a lift':'Travel money still short';
+        hint.textContent=offer.carny==='party'?'No lift offered':extraShort?'$'+extraShort+' needed even with a lift':'Travel money still short';
         travel.append(hint);
       }
     }
@@ -11976,7 +12043,7 @@ function genShow(w){
   const reply = BOOKING_REPLIES[o.reply];
   const tag = !party && isJohnnyTagBooking(o);
   const recall=shaneReelReturn(s,o,tag);
-  const format = tag ? 'tag' : recall ? (o.earnedFeature?'feature':null) : chooseMatchFormat(house, party ? {...o, rumble:false} : o);
+  const format = tag ? 'tag' : recall ? (o.earnedFeature?'feature':null) : party ? 'sprint' : chooseMatchFormat(house,o);
   const opponents = bookingOpponentPool(s,o.v);
   const previous = lastSinglesOpponent(s);
   const proposed = o.rematch?.opp || reply?.opponent || (o.circuitCard ? 'Rocco Steel' : '');
@@ -12055,23 +12122,27 @@ function genShow(w){
   }
   if (party && !s.circuit) {
     const variant=PARTY_VARIANTS.find(v=>v.id===o.partyId);
-    const drive=o.v==='widebay'?'Four hours':'About three hours';
-    const fare=call.fare, extra=bookingExtra(o);
+    const quote=partyQuote(o);
+    const fare=quote.fuel, extra=quote.setup;
     const hello={
       uncle:'The uncle meets you at the gate and starts telling you how he used to work. The parent cuts in: “Please keep it gentle.”',
       dog:'The parent tries to hold the dog and point at the lawn at the same time. The driveway has to stay clear.',
       twins:'Two names on the banner, two cakes, and two completely different ideas about who should win. The parent asks you to keep it gentle.'
     }[variant?.id] || 'You spot the balloons on the letterbox first. The parent asks you to keep the driveway clear and the match gentle.';
-    const home={...ctx,place:'Friday evening · The booker calls',bg:'home'};
-    const road={...ctx,place:'Saturday · '+drive.toLowerCase()+' each way',bg:'road'};
+    const home={...ctx,place:'Friday evening · '+quote.sender+' confirms the date',bg:'home'};
+    const road={...ctx,place:'Saturday · '+quote.drive,bg:quote.coast?'roadPainted':'partyLocalRoad'};
     const setup={...ctx,place:'At the house · Setting up on the front lawn',bg:'partySetup'};
-    before.push(L('promo','It’s a birthday, not a hall show. One match, twenty kids, and the birthday kid needs a hero. You’ll help with the ring both ways. Get the kids shouting and their parents might come to a show. I might get you another match or two out of it. No promises. Be down before they cut the cake.','n',{nm:'The party booker',role:'Booking the lawn show',ctx:home,w}));
-    before.push(R({kind:'party-drive',speaker:'On the road',head:'The first part of the job',
-      txt:drive+' each way. '+(fare?'You put $'+fare+' into the trip before you see a ring. ':'You’re not paying for the lift. ')+
-        'A message comes through asking if you’ll be first there to unload. The road home is still on your side of the day.',
+    partyInvite(o);
+    before.push(L('promo',(quote.coast?'Good to have you back up here. ':'I put your name forward after Kestrel. ')+
+      'One match, twenty kids. They need a hero more than they need a main event. Get them shouting and I might get you another match or two. No promises. Help with the ring both ways and finish before cake.',
+      'n',{nm:quote.sender,role:'Booking the lawn show',ctx:home,w}));
+    before.push(R({kind:'party-drive',speaker:'On the road',head:quote.coast?'The run up to Ternhaven':'A short run with the ring trailer',
+      txt:(quote.coast?'Four hours each way. ':'It’s a local drive, not a trip up the coast. ')+
+        (fare?'You put $'+fare+' aside for return fuel. ':'')+'The booker asks you to get there first to unload.',
       e:{mon:-fare},mood:'n',w,ctx:road}));
-    before.push(R({speaker:'The day of the show',head:variant?.head || 'The birthday ring',
-      txt:hello+' You get the posts and boards off the trailer. One wrestler goes for a smoke before the first post is up. Another says he has to take a call and disappears up the driveway.',
+    before.push(R({kind:'party-arrival',speaker:'The day of the show',head:variant?.head || 'The birthday ring',
+      txt:hello+(extra?' You spend $'+extra+' on tape and mat cleaner. ':' ')+
+        'As you unload, one wrestler goes for a smoke. Another takes a call and disappears up the driveway.',
       e:{bod:-2,mon:-extra},mood:'tired',w,ctx:setup}));
     before.push({t:'party-crew',w,ctx:setup});
     call.partyFarePaid=fare;
@@ -12105,20 +12176,46 @@ function genShow(w){
     {nm:o.traineeLead, role:'Passed you the opening', ctx:{...ctx, bg:'home'}, w}), call];
 }
 
+function paintPartyTrail(it) {
+  const scene=$('sceneCard'), old=scene.querySelector('.party-trail');
+  old?.remove();
+  const offer=s.mo && s.mo.offers.find(o=>o.id===s.mo.cal[it.w]?.show && o.carny==='party');
+  const phase=it.kind==='party-drive'?'Drive':it.t==='party-crew'||it.ctx?.bg==='partySetup'?'Setup':
+    it.t==='call'?'Match':it.kind==='env'||it.t==='pay'?'Pack-down':
+    it.t==='line' && it.ctx?.bg==='home'?'Offer':
+    it.kind==='party-crew-result'?'Setup':null;
+  const active=!!(offer && !s.circuit && phase && isPartyScene(it));
+  $('vn').dataset.partyPhase=active?phase:'';
+  if(!active)return;
+  const info=document.createElement('div'), steps=document.createElement('ol'), total=document.createElement('b');
+  info.className='party-trail';steps.setAttribute('aria-label','Birthday booking progress');
+  for(const label of ['Offer','Drive','Setup','Match','Pack-down']){
+    const item=document.createElement('li');item.textContent=label;
+    if(label===phase)item.setAttribute('aria-current','step');
+    steps.append(item);
+  }
+  total.textContent=partyCostsText(offer);
+  info.append(steps,total);scene.append(info);
+}
 function renderPartyCrew(it) {
   const call=s.q?.slice(s.qi+1).find(row=>row.t==='call' && row.w===it.w), box=$('choices');
+  setBg('partyCrew');
   hideRight();setLeft('tired');
   $('speaker').textContent='Ring crew';$('speaker').className='speaker narr';
-  $('dialogue').textContent='The canvas is still rolled up. One of the people on the phone mouths “two minutes.” You can get the ring up faster if you take their end, or stop and get everyone back on the job.';
+  $('dialogue').textContent='The canvas is still rolled up. The bloke on the phone mouths “two minutes.” The kids are coming out. Take his end or tell the booker he needs his crew back.';
+  box.classList.add('party-crew-cards');
   const options=[
-    {key:'cover',name:'Take the heavy end',copy:'3 hours · −1 Body · +1 Opening Crowd'},
-    {key:'share',name:'Get everyone back on the job',copy:'4 hours · No extra wear · +1 Starting Trust'}
+    {key:'cover',name:'Take the heavy end',hours:'3 hours',copy:'−1 Body · +1 Opening Crowd',art:'crew'},
+    {key:'share',name:'Call out the missing crew',hours:'4 hours',copy:'No extra wear · −1 Rep',art:'crew'}
   ];
-  box.replaceChildren(...options.map(({key,name,copy})=>{
+  box.replaceChildren(...options.map(({key,name,hours,copy,art})=>{
     const button=document.createElement('button');button.type='button';button.className='choice-btn';button.dataset.partyCrew=key;
     const label=document.createElement('strong');label.textContent=name;
-    const sub=document.createElement('small');sub.textContent=copy;
+    const sub=document.createElement('span');sub.className='party-crew-hours';sub.textContent=hours;
     button.append(label,sub);
+    appendChoicePreview(button,copy);
+    ComicHud.careerArt(button,art);
+    if(key==='cover')button.querySelector('.comic-career-art img').src=artworkURL(MOMENTS.partyCrew.src);
     button.onclick=()=>{
       if(s.q?.[s.qi]!==it || call?.t!=='call' || call.bout.b.carny!=='party')return;
       const b=call.bout.b, cover=key==='cover';
@@ -12129,12 +12226,11 @@ function renderPartyCrew(it) {
       b.wind=boutLimit(b.wind+Math.min(0,storyBaseStamina(condition+(b.conditioningSlip?CONDITIONING_DROP:0))-oldBase),6);
       b.careerAccess=matchStatAccess({crowd:s.ca,rep:s.rp,body:condition,restricted:injuryRestrictions(s).shortMatch});
       if(cover)b.heat=boutLimit(b.heat+1,6);
-      else b.trust=boutLimit(b.trust+1,4);
       const hours=cover?3:4;
-      s.q.splice(s.qi,1,R({speaker:'Ring crew',head:hours+' hours later',w:it.w,
+      s.q.splice(s.qi,1,R({kind:'party-crew-result',speaker:'Ring crew',head:hours+' hours later',w:it.w,
         txt:cover?'You and the one person who stayed finish the boards. Your back knows whose end you took. There’s time to let the kids try your name before the bell. They’re already calling it when you duck behind the fence.'
-          :'You walk the trailer list around and give each person one job. They complain, but the ropes go up without you hauling their share. Your opponent helped pull the canvas flat. You’ve got time to agree the finish, not to warm up the crowd.',
-        ctx:{...it.ctx,bg:'partySide',place:'Front lawn · The ring is up'},e:cover?{bod:-1}:{},mood:cover?'tired':'n'}));
+          :'You tell the booker who’s gone missing. They come back and you don’t have to take their end. One of them mutters that you made him look bad. You hear him tell the rest of the crew you’re hard work.',
+        ctx:{...it.ctx,bg:'partySide',place:'Front lawn · The ring is up'},e:cover?{bod:-1}:{rp:-1},mood:cover?'tired':'n'}));
       renderQ();
     };
     return button;
@@ -17634,7 +17730,7 @@ function validBout(it) {
        b.awardCard==='tag' && it.venue==='widebay' && !!b.tag))
     && (b.contenderBilled == null || b.contenderBilled===true && b.storySpot==='johnny')
     && (b.storySpot == null || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
-    && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production)
+    && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production || b.carny==='party' && b.production==='curfew')
     && (b.format == null || (!b.drill && Object.hasOwn(BOUT_FORMATS, b.format)))
     && (b.format === 'tag' ? validTag(b.tag) : b.tag == null)
     && (b.prep == null || ['drilled','rested','promo'].every(k => typeof b.prep[k] === 'boolean')

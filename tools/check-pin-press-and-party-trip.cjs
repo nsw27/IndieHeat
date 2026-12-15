@@ -28,23 +28,50 @@ const base=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html'
   await p.waitForSelector('.timing-beat[data-hit-window]');
   await p.keyboard.down('Space');await p.waitForFunction(()=>window.result?.hit===true);await p.keyboard.up('Space');
   console.log('Mouse down and Space score before release; first release does not double-score');
-  for(const [w,h,crew] of [[1366,768,'cover'],[1024,576,'share'],[390,844,'cover']]) {
+  if(process.env.PARTY_CAPTURE)await p.emulateMedia({reducedMotion:'reduce'});
+  await p.evaluate(()=>{
+    s=freshState();s.name='Andrew';s.monthN=1;
+    s.scene=story.findIndex(y=>y.stage===3);s.stageSeen=3;s.known.pcyc=true;
+    if(genOffers(3).offers.some(o=>o.carny==='party'))throw Error('Party appeared before Kestrel footage');
+    s.f.hallMatchOnTape=true;openMonth();showScreen('play');show();finishTyping();
+  });
+  await p.getByRole('button',{name:'Read party offer'}).click();
+  assert.match(await p.locator('dialog[open]').innerText(),/I saw you at Kestrel/);
+  assert.match(await p.locator('dialog[open]').innerText(),/\$26 total.*\$8 return fuel.*\$18 show supplies/);
+  await p.keyboard.press('Escape');
+  assert.equal(await p.evaluate(()=>s.mo.offers.filter(o=>o.carny==='party').length),1);
+  assert.match(await p.evaluate(()=>weekBookingPrompt(s.mo.offers.find(o=>o.carny==='party'),0,0,{}, {...s,mon:20})),/\$6 short.*\$26 trip.*no lift/);
+  assert.equal(await p.evaluate(()=>genOffers(3).offers.some(o=>o.carny==='party')),false);
+  for(const [w,h,crew,venue] of [[2048,1152,'cover','pcyc'],[1366,768,'cover','pcyc'],[1024,576,'share','pcyc'],[390,844,'cover','pcyc'],[1280,720,'share','widebay']]) {
    await p.setViewportSize({width:w,height:h});
-   const quote=await p.evaluate(()=>{
-    s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,mon:222,bod:45,sk:5,monthN:2,
+   const quote=await p.evaluate(venue=>{
+    s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,mon:222,rp:20,bod:45,sk:5,monthN:2,
       stageSeen:3,scene:story.findIndex(y=>y.stage===3),mode:'month'});
     s.f.paidTntIntro=true;
-    const offer={id:'party',v:'pcyc',name:CARNY.party.name,carny:'party',w:0,reply:null};
+    const offer={id:'party',v:venue,name:CARNY.party.name,carny:'party',w:0,reply:null};
     s.mo={n:2,stage:3,wk:0,offers:[offer],picked:[offer.id],cal:[{show:offer.id},{},{},{}],played:0};
     s.q=[{t:'show',w:0}];s.qi=0;buildTimeline();updateBars();showScreen('play');show();finishTyping();
     return {fare:dueFare(offer),extras:bookingExtra(offer)};
-   });
+   },venue);
    assert.match(await p.locator('#dialogue').textContent(),/another match or two.*No promises/);
-   const next=async()=>{await p.locator('#choices [data-primary=cont]').click();await p.evaluate(()=>finishTyping());};
-   await next();assert.match(await p.locator('#dialogue').textContent(),/hours each way/);
-   await next();assert.match(await p.locator('#dialogue').textContent(),/smoke.*take a call/);
+   const next=async()=>{
+    const button=p.locator('#choices [data-primary=cont]');
+    if(w>=900){
+      const fits=await button.evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0 && b.bottom<=innerHeight+1 && document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===el;});
+      assert.ok(fits, w+'×'+h+': Continue is clipped in '+await p.locator('#vn').getAttribute('data-party-phase'));
+    }
+    await button.click();await p.evaluate(()=>finishTyping());
+   };
+   await next();assert.match(await p.locator('#dialogue').textContent(),venue==='pcyc'?/local drive.*\$8.*return fuel/:/Four hours each way.*\$80/);
+   await next();
+   if(w===1366 && process.env.PARTY_CAPTURE){await p.waitForTimeout(1250);await p.screenshot({path:'/tmp/ih-bday-arrival.png'});}
+   assert.match(await p.locator('#dialogue').textContent(),/smoke.*takes a call/);
    assert.equal(await p.evaluate(()=>s.mon),222-quote.fare-quote.extras);
+   assert.match(await p.locator('.party-trail').innerText(),new RegExp('\\$'+(quote.fare+quote.extras)+' total'));
    await next();assert.ok(await p.evaluate(()=>validState(parseSave(localStorage.getItem(SAVE_KEY)).s)));
+   assert.equal(await p.locator('#momentPanel img').getAttribute('src').then(x=>x.includes('party-crew-choice')),true);
+   if(w===1366 && process.env.PARTY_CAPTURE){await p.waitForTimeout(700);await p.screenshot({path:'/tmp/ih-bday-crew.png'});}
+   const beforeRep=await p.evaluate(()=>s.rp);
    await p.locator('[data-party-crew="'+crew+'"]').click();await p.evaluate(()=>finishTyping());
    if(errors.length)throw Error(errors.join(' | '));
    assert.equal(await p.evaluate(()=>s.q[s.qi].head),crew==='cover'?'3 hours later':'4 hours later');
@@ -52,6 +79,7 @@ const base=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html'
     const call=s.q.slice(s.qi+1).find(row=>row.t==='call');
     return {fare:call.fare,winner:call.bout.b.finish,heat:call.bout.b.heat,body:s.bod,cash:s.mon};
    });
+   assert.equal(await p.evaluate(()=>s.rp),crew==='cover'?beforeRep:Math.max(0,beforeRep-1));
    assert.equal(result.winner,'win');assert.equal(result.fare,0);
    assert.equal(result.body,crew==='cover'?42:43);
    assert.equal(result.heat,crew==='cover'?2:1);

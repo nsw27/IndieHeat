@@ -7,7 +7,7 @@ const read=(from,to)=>html.slice(html.indexOf('function '+from+'('),html.indexOf
 const state={mon:20,bod:60,injuries:{},f:{},monthN:2};
 const box = {s:state,INJURY_THRESHOLD:5,WEEKW:['First','Second','Third','Fourth'],
   injuryRestrictions:s=>({forced:!!s.forced}),VENUES:{hall:{fuel:12},expo:{fuel:0,parking:50},widebay:{fuel:80}},
-  CARNY:{party:{fuel:18}},dueFare:o=>box.offerFare(o)};
+  CARNY:{party:{setupCosts:18}},dueFare:o=>box.offerFare(o)};
 require('node:vm').runInNewContext(
   read('offerFare','framehouseExpenses')+read('bookerHold','finishWarning')+
   read('bookingExtra','bookingPlan')+read('bumpFatigue','recordBumps')+
@@ -24,8 +24,9 @@ test('trip totals include the same show-day charges and premiums as the booking'
   assert.equal(box.weekBudget(party,30).left,0);
 });
 test('guidance distinguishes an out-of-pocket fee from the crew-ride fallback',()=>{
-  assert.match(prompt(party,10),/Earn \$8.*A lift won’t cover/);
-  assert.match(prompt(party,20),/\$10 short.*crew ride/);
+  assert.match(prompt(party,10),/\$20 short.*\$30 trip.*no lift was offered/);
+  assert.match(prompt(party,20),/\$10 short.*no lift was offered/);
+  assert.match(prompt(away,20),/\$60 short.*crew ride/);
   assert.match(prompt(party,30),/trip is covered.*timing for Trust/);
   assert.match(prompt(null,20),/No match left/);
   assert.match(prompt(away,90,{bod:38}),/Rest.*Stamina/);
