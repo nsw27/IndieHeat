@@ -18,7 +18,7 @@ const {chromium}=require('playwright');
     s.mo={n:4,wk:3,stage:5,offers:[],picked:[],played:1,cal:[{gap:'work'},{},{},{}]};
     const ctx={loc:'Your Week',place:'Week',bg:'home'};
     s.q=[R({kind:'wage',speaker:'Day Job',head:'What the week paid',txt:'Paid.',amt:100,e:{mon:100},ctx}),
-     R({kind:'env',speaker:'Pay',head:'An envelope',txt:'Envelope.',e:{mon:60,bod:-6,rp:2},ctx}),
+     R({kind:'env',speaker:'Pay',head:'An envelope',txt:'Envelope.',e:{mon:60,bod:-6,rp:2,sk:1},ctx}),
      R({kind:'physio',speaker:'Physio',head:'Physio',txt:'Treated.',e:{mon:-40},ctx}),
      {t:'monthEnd'}];
     s.qi=0;const mon=s.mon;show();
@@ -41,6 +41,7 @@ const {chromium}=require('playwright');
    const net=state.mon-start.mon;
    assert.match(text,new RegExp((net>=0?'\\+\\$':'−\\$')+Math.abs(net)),'Net matches the wallet change');
    assert.match(text,/Body −6/);assert.match(text,/Rep \+2/);
+   assert.match(text,/Skill \+1/);
    assert.match(text,/Back 6\/12 · injury/);assert.match(text,/Knee 2\/12/);
    assert.match(text,/No lifts/);assert.match(text,/rest week settles 2/i);
    assert.match(text,new RegExp('Next month’s bills: \\$'+state.bills));

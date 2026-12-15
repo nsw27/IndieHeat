@@ -7135,7 +7135,7 @@ function drawBookingDeal(button,o) {
   const terms = BOOKING_REPLIES[o.reply];
   // Project the return on this one date; never treat a purse as upfront cash.
   const net = terms?.purse ? terms.purse - offerFare(o) - extra : null;
-  const items = [['standby',plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' show-day costs']] : []),
+  const items = [['standby',terms?.purse && terms.arc==='raise' ? '+1 Skill for working the match' : plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' show-day costs']] : []),
     ...(net !== null ? [['pay',(net < 0 ? '−$' : '+$')+Math.abs(net)+' after trip costs']] : []),
     ...(terms?.setupBody ? [['cost','Setup: −'+terms.setupBody+' Body · −'+terms.setupStamina+' starting Stamina']] : [])];
   row.replaceChildren(...items.map(([kind,copy])=>{
@@ -7435,7 +7435,7 @@ function tallyMonth(it, real) {
     const side = money > 0 ? t.in : t.out, key = ledgerBucket(it, money);
     side[key] = (side[key] || 0) + Math.abs(money);
   }
-  for (const k of ['bod','rp','ca']) t[k] += real[k] || 0;
+  for (const k of ['bod','rp','ca','sk']) t[k] = (t[k] || 0) + (real[k] || 0);
 }
 function monthLedger() {
   const t = s.mo?.tally || {in:{},out:{},bod:0,rp:0,ca:0}, num = n => Number.isFinite(n) ? n : 0;
@@ -7469,7 +7469,7 @@ function monthLedger() {
   const stats = document.createElement('div'); stats.className = 'ledger-stats';
   const chip = (label, n) => { const c=document.createElement('span'); c.dataset.trend = n>0?'up':n<0?'down':'flat'; c.textContent = label+' '+(n>0?'+':n<0?'−':'±')+Math.abs(num(n)); return c; };
   const wallet = document.createElement('span'); wallet.dataset.trend='flat'; wallet.textContent = 'Wallet '+fmt('mon',s.mon);
-  stats.append(wallet, chip('Body',t.bod), chip('Rep',t.rp), chip('Crowd',t.ca));
+  stats.append(wallet, chip('Body',t.bod), chip('Rep',t.rp), chip('Crowd Appeal',t.ca), chip('Skill',num(t.sk)));
   card.append(head, cols, stats);
   // What's sore, and what it blocks next month.
   const sore = Object.entries(s.injuries||{}).filter(([site,n])=>INJURIES[site] && n>0).sort((a,b)=>b[1]-a[1]);
@@ -10562,6 +10562,14 @@ const PROMO_REACT = {
   beat:  { word:['CHEESY!','CRINGE!'], note:'Great timing, wrong line. It sounds like a cartoon.' },
   none:  { word:['CRICKETS','…'], note:'Wrong words, off the beat. You’ll do it again.' }
 };
+const PROMO_PRACTICE_LIMIT = 6;
+function promoPractice(state) {
+  const n = state.f?.promoPractice;
+  return Number.isInteger(n) ? Math.max(0,Math.min(PROMO_PRACTICE_LIMIT,n)) : 0;
+}
+function promoTimingWidth(take,state) {
+  return [.20,.16,.13][take] + .02*promoPractice(state);
+}
 function promoPayoff(plan, results, state) {
   const total=results.length, fits=results.filter(r=>r.fit).length;
   const hits=results.filter(r=>r.hit===1).length, timed=results.filter(r=>r.hit!==null).length;
@@ -10641,7 +10649,7 @@ function runPromoTakes(box, it, k, onDone) {
         if (view) { const sub = view.querySelector('.promo-vf-sub'); sub.textContent = '“' + line + '”'; sub.dataset.state = 'say'; view.setState('say'); }
         const lineBox = document.createElement('div'); lineBox.className = 'promo-timing';
         step.replaceChildren(lineBox);
-        const speed = [1.6, 1.42, 1.26][i], width = [.2, .16, .13][i];
+        const speed = [1.6, 1.42, 1.26][i], width = promoTimingWidth(i,s);
         runTimingBeat(lineBox, 'Start, then press SAY IT as the needle crosses gold. The bar works too.', hit => {
           const r = { fit, hit: hit === null ? null : hit ? 1 : 0 };
           results.push(r);
@@ -10693,7 +10701,8 @@ function runPromoTakes(box, it, k, onDone) {
     const rewards = document.createElement('span');
     rewards.className='promo-rewards';
     rewards.textContent = (ca?'+'+ca+' Crowd Appeal':'No Crowd Appeal gained') +
-      (rp ? ' · +1 Rep' : '') + (crowd?' · +1 Opening Crowd if booked':'');
+      (rp ? ' · +1 Rep' : '') + (crowd?' · +1 Opening Crowd if booked':'') +
+      (promoPractice(s)<PROMO_PRACTICE_LIMIT ? ' · Practice: wider timing next time' : '');
     card.append(g, sub,rewards);
     step.append(card);
     const go = document.createElement('button'); go.type = 'button'; go.className = 'choice-btn'; go.textContent = 'Post the video';
@@ -10832,13 +10841,19 @@ function renderPromoCut(it) {
         : ' It comes out stiff, and you can hear it. You post it anyway.';
       if (k==='kids') last.txt=last.txt.replace('That’s the one that gets shared.','You post that one.');
       last.e={ca:res.ca,rp:res.rp};
+      const practice = promoPractice(s);
+      if (practice < PROMO_PRACTICE_LIMIT) {
+        s.f.promoPractice=practice+1;
+        last.txt += ' The next recording gives you a little more room to hit the beat.';
+      }
       if (s.mo?.cal[it.w]) s.mo.cal[it.w].promoLanded=res.crowd;
       s.q.splice(s.qi, 1, ...lines); busy = false; renderQ();
       });
     };
     box.append(btn);
   }
-  typeText(dl, 'You’ve got the phone propped on a box. The kids are in the next room. Pick an approach. Good lines earn a little reach. Time the delivery to give the video a better chance.');
+  const practice=promoPractice(s);
+  typeText(dl, 'Pick a line and hit the beat. Good promos build Crowd Appeal. Making videos gives you a wider timing window next time. Practice: '+practice+'/'+PROMO_PRACTICE_LIMIT+'.');
 }
 function renderGymCall(it) {
   hideRight(); setLeft('d'); setAccent(CAST.you.rim);
@@ -14344,6 +14359,11 @@ function matchFinishInjuryImpact(b,result,wear) {
   }
   return impact;
 }
+function workedMatchSkill(b, result) {
+  // Taking the agreed fall teaches as much as winning. No credit for walking
+  // out, a referee stoppage, or a separate drill with its own training system.
+  return !b.drill && !result.method ? 1 : 0;
+}
 function finishBout(it, result) {
   const { b, ctx, w } = it, { won, draw } = result;
   if (!b.drill && !b.tag && !b.mask) s.lastSinglesOpponent = it.opp;
@@ -14532,12 +14552,13 @@ function finishBout(it, result) {
   const beatsBest = stars != null && !b.lastLocal && (!s.bestMatch || stars > s.bestMatch.stars);
   const careerBest = beatsBest && !!s.bestMatch;   // the first match sets the mark; later ones have to beat it
   if (beatsBest) s.bestMatch = { stars, opp:(b.mask ? maskLabel() : it.opp).slice(0, 80), loc:String(ctx.loc || '').slice(0, 120) };
+  const skill = workedMatchSkill(b,result);
   const recap = R({ kind:'match', impact, bumps:b.takenBumps || 0, speaker:b.drill ? 'Training' : 'After the bell',
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
     ...(expo ? {expoRingside:true} : b.carny === 'party' ? {partyRingside:true} : {}),
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
       line:(award ? award.name+' · '+finishLine : savedReel && !won && !draw ? 'Lost as agreed' : finishLine)+(savedReel ? ' · Clip ready for your next free weeknight' : ''), ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
-    e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0 } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
+    e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   if (b.storySpot === 'recoveryHeel') {
     recap.txt += '\n\nYou head home with enough in your legs to get out of the car. The first show back is done. You don’t have to make the next one bigger.';
@@ -15778,6 +15799,7 @@ function validState(x){
   if (!Number.isInteger(x.step) || x.step < 0 || x.step > story[x.scene].steps.length) return false;
   if (!Number.isInteger(x.stageSeen) || x.stageSeen < -1 || x.stageSeen >= STAGES.length) return false;
   if (!x.f || typeof x.f !== 'object' || !Array.isArray(x.log)) return false;
+  if (x.f.promoPractice != null && (!Number.isInteger(x.f.promoPractice) || x.f.promoPractice<0 || x.f.promoPractice>PROMO_PRACTICE_LIMIT)) return false;
   if (!x.log.every(l => l && Number.isInteger(l.stage) && STAGES[l.stage] && typeof l.t === 'string')) return false;
   if (x.peers != null && (Array.isArray(x.peers) || typeof x.peers !== 'object'
     || !Object.entries(x.peers).every(([opp, note]) => Object.hasOwn(OPP_CALLERS, opp) && ['trusted','burned','bumped','overruled'].includes(note)))) return false;
