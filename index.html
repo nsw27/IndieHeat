@@ -12505,6 +12505,8 @@ function showBoutLayout(visible) {
   $('boutPayoff').hidden = true;
   if (!visible) {
     stopPinVictory();
+    clearRingRecovery();
+    delete $('boutArt').dataset.ringLife;
     delete document.body.dataset.momentum;
     delete document.body.dataset.stage;
     for (const id of ['crowdBar','crowdStreak','tagStatus','prepStatus','boutBrief','practiceCoach','matchJob']) $(id).hidden = true;
@@ -12925,6 +12927,73 @@ function renderResultPose(key) {
   for(const [attr,value] of Object.entries({cx:x+width*.27,cy:floor-10,rx:width*.14,ry:2.7})) contact.setAttribute(attr,value);
   art.dataset.resultPose=key;
 }
+// The mat and knee poses deliberately share one layer: a standing cut-out
+// never shows through the get-up. These jobs are visual only.
+let ringRecovery = null;
+function clearRingRecovery() {
+  const art=$('boutArt');
+  if(ringRecovery) for(const job of ringRecovery.jobs) cancelChallengeJob(job);
+  ringRecovery=null;
+  delete art.dataset.bumpDown;
+  delete art.dataset.npcLanding;
+  delete art.dataset.getUp;
+}
+function ringRecoveryActive(state) {
+  return !!state && ringRecovery===state && s.q?.[s.qi]===state.item &&
+    state.item.b.last===state.last && $('vn').classList.contains('in-bout') && $('play').classList.contains('active');
+}
+function showRingRecovery(state) {
+  const art=$('boutArt');
+  delete art.dataset.getUp;
+  if(state.stage==='mat') {
+    if(state.incoming)art.dataset.npcLanding=state.incoming;
+    art.dataset.bumpDown='true';
+    renderResultPose(state.gear==='merc'?'merc-loss':'result-loss');
+    return;
+  }
+  if(state.stage!=='knee')return;
+  delete art.dataset.bumpDown;
+  delete art.dataset.npcLanding;
+  const entry=matchPoseReady[state.gear+'-kneel'];
+  if (!entry?.aspect) return;
+  const floor=143, center=169, height=76, width=height*entry.aspect;
+  const image=$('boutResultArt');
+  image.setAttribute('href',entry.url);
+  for(const [k,v] of Object.entries({x:center-width/2,y:floor-height,width,height}))image.setAttribute(k,v);
+  const shadow=$('boutResultShadow');
+  for(const [k,v] of Object.entries({cx:center+1,cy:floor-2,rx:width*.35,ry:3.2,opacity:.50}))shadow.setAttribute(k,v);
+  $('boutGroundContact').setAttribute('visibility','hidden');
+  art.dataset.resultPose=state.gear+'-kneel';
+  art.dataset.getUp=state.reason;
+}
+function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
+  const b=it.b, art=$('boutArt');
+  if(b.drill || b.last?.result || b.tag?.legal==='johnny' || FAST ||
+     matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  const gear=b.mask?'merc':'bushido';
+  const kneeReady=!circuitWrestler() && (b.mask || b.bushidoGear!==false) && !!matchPoseReady[gear+'-kneel']?.aspect;
+  if(reason==='kickout' && !kneeReady)return false;
+  clearRingRecovery();
+  const state=ringRecovery={item:it,last:b.last,gear,incoming,reason,stage:'pending',jobs:[]};
+  const move=stage=>{
+    if(!ringRecoveryActive(state))return;
+    state.stage=stage;
+    showRingRecovery(state);
+    updateBoutCamera();
+  };
+  const delay=(stage,ms)=>state.jobs.push(delayChallenge(art,()=>move(stage),ms));
+  if(reason==='bump') {
+    delay('mat',contact);
+    if(kneeReady)delay('knee',Math.max(1140,contact+625));
+  } else if(kneeReady)move('knee');
+  state.jobs.push(delayChallenge(art,()=>{
+    if(!ringRecoveryActive(state))return;
+    clearRingRecovery();
+    renderResultPose('');
+    updateBoutCamera();
+  },reason==='bump'?1510:430));
+  return true;
+}
 function renderRingReferee(b, venue) {
   const art=$('boutArt'), key=b.drill ? 'training' : ['pcyc','awf','widebay'].includes(venue) ? 'hall' : 'club';
   const [x,y,width,height]=b.drill ? [224,65,38,73] : [224,37,44,61];
@@ -13004,6 +13073,7 @@ function updateBoutCamera() {
       const height = full ? 100 : 123;
       const center = art.dataset.legal ? 340 : art.dataset.position === 'corner' ? 293 : art.dataset.position === 'ropes' ? 304 : 323;
       const aspect = Number(glow.dataset.naturalAspect) || .67;
+      art.style.setProperty('--ring-life-opp-x',center+'px');
       const width = height * aspect;
       // The crop is set below the shot’s visible bottom. The full figure meets the canvas.
       const bottom = full ? frame : 160;
@@ -13233,7 +13303,7 @@ function ringMoveBeat(impact,b) {
   return base;
 }
 const matchPoseReady={};
-const COMBAT_POSE_GEARS={bushido:['ready','slam','clothesline','dropkick','sidekick'],merc:['ready','slam','clothesline','dropkick','bigboot']};
+const COMBAT_POSE_GEARS={bushido:['ready','kneel','slam','clothesline','dropkick','sidekick'],merc:['ready','kneel','slam','clothesline','dropkick','bigboot']};
 function combatPoseKey(gear,move){ return gear+'-'+move; }
 function preloadMatchPoses() {
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
@@ -13863,6 +13933,10 @@ function runNearFallReplay(it, under) {
         count.hidden=true;
         delete count.dataset.beat;
         if(next) next.disabled=false;
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          $('boutArt').dataset.ringLife='separate';
+          if(under)startRingRecovery(it,{reason:'kickout'});
+        }
         updateBoutCamera();
       },420);
     },n===1?ms:150);
@@ -14316,33 +14390,25 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     last?.move === 'wait-crowd' || !last && b.phase === 2 && b.comebackWaited);
   const livePose = downOnMat ? (b.mask ? 'merc-loss' : b.drill ? 'training-loss' : 'result-loss') : '';
   renderResultPose(pinVictory ? (showVictoryCount ? '' : pose) : animate ? livePose : pose || livePose);
-  // A bump you take mid-match: show the fall on the mat after contact, then
-  // get back up, instead of staying upright under a CRASH burst.
-  const bumpHeld = !animate && renderBout.bumpItem === it && performance.now() < renderBout.bumpUntil;
-  if (bumpHeld) { if (art.dataset.bumpDown) renderResultPose(b.mask ? 'merc-loss' : 'result-loss'); }
-  else {
-    clearTimeout(renderBout.bumpDown); clearTimeout(renderBout.bumpUp);
-    renderBout.bumpItem = null; delete art.dataset.npcLanding;
-  }
-  const takesBump = animate && !result && !livePose && !pose && playerCanBeDown && last?.motion === 'bump' && !b.drill
-    && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (takesBump) {
-    const fall = b.mask ? 'merc-loss' : 'result-loss';
-    renderBout.bumpItem = it; renderBout.bumpUntil = performance.now() + 1500;
-    const still = () => s.q?.[s.qi] === it && $('vn').classList.contains('in-bout');
+  // Finish impacts before showing the wrestler climb back to one knee.
+  // A different move (including a quick Continue) cancels the old pose.
+  const held=!animate && ringRecoveryActive(ringRecovery);
+  if(held)showRingRecovery(ringRecovery);
+  else clearRingRecovery();
+  if(!held && animate && !result && !livePose && !pose && playerCanBeDown && last?.motion==='bump' && !b.drill) {
     const contact=incoming ? Math.round(moveBeat.delay*1000)+(incoming==='slam'?5:55) : 260;
-    renderBout.bumpDown = setTimeout(() => { if (still()) {
-      if(incoming) art.dataset.npcLanding=incoming;
-      renderResultPose(fall); art.dataset.bumpDown = 'true'; updateBoutCamera();
-    } }, contact);
-    renderBout.bumpUp = setTimeout(() => { if (still()) {
-      renderResultPose(''); delete art.dataset.bumpDown; delete art.dataset.npcLanding; updateBoutCamera();
-    } }, 1500);
-  } else if (!bumpHeld) {
-    delete art.dataset.bumpDown;
-    if (animate && incoming && playerCanBeDown && matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      if (incoming==='slam') art.dataset.npcLanding='slam';
-      renderResultPose(b.mask?'merc-loss':'result-loss');
+    startRingRecovery(it,{contact,incoming});
+  }
+  if(!held && animate && incoming && playerCanBeDown && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (incoming==='slam') art.dataset.npcLanding='slam';
+    renderResultPose(b.mask?'merc-loss':'result-loss');
+  }
+  if(!held) {
+    delete art.dataset.ringLife;
+    if(!turn && !b.drill && !result && !livePose && !art.dataset.interruption) {
+      if(animate && last?.motion==='reset') art.dataset.ringLife='reset';
+      else if(!last && b.phase===0) art.dataset.ringLife='circle';
+      else if(!animate && b.wind<=1 && !ringCoverScene && !b.tag) art.dataset.ringLife='breathe';
     }
   }
   renderRingReferee(b,it.venue);
