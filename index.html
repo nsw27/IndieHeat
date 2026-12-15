@@ -13233,7 +13233,7 @@ function matchPayoff(it) {
   if (b.drill && ['near-you','near-opp'].includes(motion)) return [['The trainees', heatUp
     ? 'A couple of them count along. From the apron it looked like three.'
     : 'They wait for the count, then look at your partner to see what he called.']];
-  if (motion === 'near-you' || motion === 'near-opp') return [['The crowd', heatUp
+  if (motion === 'near-you' || motion === 'near-opp') return [['The crowd', heatUp || b.heat>=4
     ? 'A kid counts three anyway. The woman beside him is already arguing that the shoulder was up.'
     : 'A couple of people count along. The back row doesn’t get out of its seats.']];
   const party = PARTY_REACTIONS[move];
@@ -13954,6 +13954,9 @@ function runNearFallReplay(it, under) {
           $('boutArt').dataset.ringLife='separate';
           if(under)startRingRecovery(it,{reason:'kickout'});
         }
+        // The wide count tableau ends first. Only then can the official's
+        // close-up cut in; the input unlock and the booked outcome are unchanged.
+        drawExchangePanel(it,it.opp,opponentFace(it.b,it.opp),true,null,true);
         updateBoutCamera();
       },420);
     },n===1?ms:150);
@@ -14129,17 +14132,18 @@ function namedExchangePanel(opponent,b) {
     return {kind:'rocco', path:'assets/wrestlers/rocco-exchange-close.webp', words:'On your feet.'};
   return null;
 }
-function drawExchangePanel(it, opponent, who, animate, moveBeat) {
+function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=false) {
   const panel=$('exchangePanel'), b=it.b, last=b.last;
   if (!last || last.result || b.tag || b.drill || b.format==='rumble' ||
       b.turnDisplayed || last.injuryAlert || $('boutArt').dataset.interruption ||
-      ['near-you','near-opp'].includes(last.motion)) {
+      (['near-you','near-opp'].includes(last.motion) && (!nearResolved || last.result))) {
     panel.hidden=true;
     syncExchangeScore();
     return;
   }
   const motion=last.motion;
-  const ref=motion==='rope-break';
+  const onlyTwo=nearResolved && ['near-you','near-opp'].includes(motion);
+  const ref=motion==='rope-break' || onlyTwo;
   const tookHit=motion==='bump';
   const landed=['strike','slam'].includes(motion);
   const shane=who==='shane' || opponent==='Shane Danger';
@@ -14158,14 +14162,14 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat) {
   const breathing=homeGear && !useOpponent && !ref && !comeback &&
     (last.move==='breath' || last.move==='wait-crowd' || b.wind<=1);
   const refArt=$('boutArt').dataset.refArt==='hall'?'hall':'club';
-  const path=ref ? 'assets/referee/'+refArt+'-break-close.webp'
+  const path=ref ? 'assets/referee/'+refArt+(onlyTwo?'-two-close.webp':'-break-close.webp')
     : named ? named.path
     : useOpponent ? closeTaunt ? 'assets/wrestlers/shane-ring-taunt-close.webp' : shane ? NAMED_WRESTLER_REACTIONS.shaneCamera : opponentArtwork(opponent,who,'a')
     : crowdRally ? 'assets/wrestlers/bushido-crowd-rally.webp'
     : comeback ? 'assets/wrestlers/bushido-comeback-close.webp'
     : breathing ? 'assets/action-poses/bushido-seated.webp'
     : portraitPath('you',landed?'a':b.wind<=1?'hurt':'d',b.mask?'mask':'wrestler',false,player);
-  const words=ref ? (last.move==='booked' ? 'Foot on the rope!' : 'Rope! Break it up!') : named ? named.words : useOpponent
+  const words=ref ? (onlyTwo ? 'Only two!' : last.move==='booked' ? 'Foot on the rope!' : 'Rope! Break it up!') : named ? named.words : useOpponent
     ? shane ? last.move==='reel-let-go' ? 'Keep that camera on me.' : 'Can’t hear ya!'
       : b.opponentStyle==='bull' ? 'You’re not going anywhere.' : 'Up you get.'
     : crowdRally ? (rally ? 'I hear you!' : 'Let me hear you!')
@@ -14184,7 +14188,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat) {
   panel.dataset.speaker=ref?'ref':useOpponent?'other':'you';
   panel.dataset.beat=motion || 'exchange';
   panel.toggleAttribute('data-closeup',closeTaunt || comeback);
-  panel.dataset.reaction=ref?'ref':named?named.kind:closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
+  panel.dataset.reaction=onlyTwo?'two':ref?'ref':named?named.kind:closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
   panel.style.setProperty('--reaction-delay',animate?(moveBeat?.delay ?? (tookHit ? .26 : 0))+'s':'0s');
   panel.classList.remove('exchange-reveal');
   panel.hidden=false;
@@ -14663,7 +14667,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     ? 'The announcer says the winner of your singles match goes to the front of the queue for a title shot. You put out a hand. Robby drops you from behind while the crowd is still working out whether you’re teammates.'
     : last ? last.text : boutCue(b);
   showMatchPayoff(it);
-  drawExchangePanel(it,opponent,who,animate,moveBeat);
+  drawExchangePanel(it,opponent,who,animate,moveBeat,kickout && (countShown || !animate || FAST));
   const disruption = {
     dog:'Dog in the ring', spectator:'Spectator down', gate:'Spectator on the apron'
   }[art.dataset.interruption];

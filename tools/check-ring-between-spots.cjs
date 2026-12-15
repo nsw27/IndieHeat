@@ -38,7 +38,11 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    assert.equal(await ring.getAttribute('data-ring-life'),'circle');
    assert.equal(await p.locator('#boutBushido').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'ring-feel-out');
    const stage=async(motion,move,phase=1,countShown=false)=>p.evaluate(({motion,move,phase,countShown})=>{
-    const it=s.q[s.qi];Object.assign(it.b,{phase,last:{motion,move,text:'Stay with the call.',heatBefore:it.b.heat,trustBefore:it.b.trust,windBefore:it.b.wind}});
+    const it=s.q[s.qi];
+    if(move==='give-two') {
+     Object.assign(it.b,{phase,last:null,wind:4,trust:2,heat:3});
+     if(!wrestleBeat(it.b,move) || it.b.last.motion!==motion)throw Error('Expected a real under-cover near fall');
+    } else Object.assign(it.b,{phase,last:{motion,move,text:'Stay with the call.',heatBefore:it.b.heat,trustBefore:it.b.trust,windBefore:it.b.wind}});
     renderBout(it,true,{countShown});finishTyping();
    },{motion,move,phase,countShown});
    await stage('reset','audible');
@@ -101,7 +105,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    await p.waitForFunction(()=>$('boutArt').clientWidth < $('ringBoard').parentElement.clientWidth*.73);
    const resultWidth=await ring.evaluate(el=>el.clientWidth);
    const controls=await p.locator('#choices').boundingBox();
-   const arena=await ring.boundingBox();
+   const arena=await p.locator('#ringFrame').boundingBox();
    assert.ok(controls.x>=arena.x+arena.width-1,'controls stay alongside the ring');
    assert.equal(await p.locator('#ringFrame').getAttribute('data-reaction-shot'),null);
    const nextBox=await p.locator('#choices button').first().boundingBox();
@@ -124,8 +128,18 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     assert.equal(await ring.getAttribute('data-result-pose'),null);
     await stage('near-you','give-two',4);
     assert.equal(await p.locator('#ringFrame > #boutScore').count(),1,'count keeps its original phase bar');
+    assert.equal(await reaction.isVisible(),false,'the official cannot signal two before the count');
     await p.locator('#boutArt[data-cover-state=escape]').waitFor();
     await p.waitForFunction(()=>ringRecoveryFrames.some(x=>x.kind==='kickout'));
+    assert.equal(await reaction.getAttribute('data-reaction'),'two');
+    assert.equal(await reaction.locator('blockquote').textContent(),'Only two!');
+    assert.match(await reaction.locator('img').getAttribute('src'),/hall-two-close\.webp$/);
+    assert.equal(await p.locator('#pinCount').isVisible(),false);
+    if(process.env.CAPTURE_TWO && gear==='bushido'){
+     await p.waitForFunction(()=>$('exchangePanel').querySelector('img').naturalWidth>0);
+     await p.waitForTimeout(1000);
+     await p.screenshot({path:process.env.CAPTURE_TWO});
+    }
     assert.equal(await p.locator('#choices button').first().isEnabled(),true,'get-up does not extend the input lock');
     await stage('reset','audible');
     assert.equal(await ring.getAttribute('data-get-up'),null);
@@ -133,6 +147,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     assert.equal(await ring.getAttribute('data-result-pose'),null,'stale recovery never overwrites a later beat');
     await stage('near-you','give-two',4,true);
     assert.equal(await ring.getAttribute('data-cover-scene'),null,'interactive count is not repeated');
+    assert.equal(await reaction.getAttribute('data-reaction'),'two');
     assert.equal(await ring.getAttribute('data-get-up'),'kickout','interactive kickout still gets the transitional pose');
     assert.equal(await p.locator('#choices button').first().isEnabled(),true);
     await p.evaluate(()=>s.q[s.qi].b.position='corner');
