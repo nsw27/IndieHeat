@@ -4,7 +4,7 @@ const {pathToFileURL}=require('node:url');
 const {resolve}=require('node:path');
 const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href;
 const scenarios=[
- ['Nate Vale','rookie',{faceCoach:true,trust:1},'mentor-full-call','nate','Which arm?','nate-reset-pose'],
+ ['Nate Vale','rookie',{faceCoach:true,trust:1},'mentor-full-call','nate','Which arm?','nate-lost-cue-close'],
  ['Tex Wilde','veteran',{phase:6,sixBeat:true},'vet-extend','tex','Your turn after this.','tex-pressure-pose'],
  ['Cal Mercer','bully',{botchedSpot:true,wind:2},'retry-spot','cal','Leave it.','cal-stumble-pose'],
  ['Rocco Steel','bully',{},'sell','rocco','On your feet.','rocco-pressure-pose']
@@ -34,7 +34,8 @@ const scenarios=[
     assert.equal(await panel.locator('figcaption').textContent(),opp);
     assert.match(await photo.getAttribute('src'),new RegExp(art+'\\.webp$'));
     await p.waitForFunction(()=>$('exchangePanel').querySelector('img').complete && $('exchangePanel').querySelector('img').naturalWidth>0);
-    assert.equal(await photo.evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'exchange-comic-pan');
+    assert.equal(await photo.evaluate(el=>getComputedStyle(el).animationName),reduced?'none':kind==='nate'?'exchange-rookie-tremble':'exchange-comic-pan');
+    if(kind==='nate')assert.equal(await panel.evaluate(el=>getComputedStyle(el).getPropertyValue('--react-a').trim()),'#50a532');
     const call=await p.locator('#dbox').boundingBox(), insert=await panel.boundingBox();
     assert.ok(insert.height>42 && insert.y+insert.height<=call.y+1,JSON.stringify({opp,width,height,insert,call}));
     if(process.env.CAPTURE_CAST && opp==='Nate Vale' && !reduced){await p.waitForTimeout(1000);await p.screenshot({path:process.env.CAPTURE_CAST});}
