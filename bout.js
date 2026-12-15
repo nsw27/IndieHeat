@@ -789,7 +789,8 @@ const NPC_RING_STYLES = Object.freeze({
   duke:{file:'bcw-scarred.png',strike:'heavy forearm',word:'THUD!',slam:'heavy body slam',contactY:49,cover:'heavy'},
   accountant:{file:'royal-purple.png',strike:'palm strike',word:'SMACK!',slam:'turning hip throw',contactY:62},
   clean:{file:'k-crouch.png',strike:'low chop',word:'CHOP!',slam:'scoop slam',contactY:93},
-  declan:{file:'declan-ready.webp',strike:'open-hand chop',word:'CHOP!',slam:'big slam',contactY:73}
+  declan:{file:'declan-ready.webp',strike:'open-hand chop',word:'CHOP!',slam:'big slam',contactY:73},
+  gabe:{file:'gabe-ready.webp',strike:'short forearm',word:'WHAP!',slam:'body slam',contactY:67}
 });
 function npcStyleForStance(path) {
   return Object.keys(NPC_RING_STYLES).find(k=>'assets/wrestlers/'+NPC_RING_STYLES[k].file===path) || '';

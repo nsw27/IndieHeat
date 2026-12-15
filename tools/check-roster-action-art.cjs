@@ -9,7 +9,7 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),{exists
   await page.goto(process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href,{timeout:50000});
   const names={lucky:'Lucky Lachlan',rocco:'Rocco Steel',tex:'Tex Wilde',shane:'Shane Danger',cal:'Cal Mercer',venom:'Damian',
    nate:'Nate Vale',connor:'Connor',bull:'Brayden “The Bull” Hart',duke:'Al “The Duke” Mercer',
-   accountant:'The Accountant',clean:'Mister Clean'};
+   accountant:'The Accountant',clean:'Mister Clean',declan:'Cleric Declan',gabe:'Gabe Ward'};
   const manifest=await page.evaluate(()=>Object.keys(NPC_RING_STYLES).flatMap(k=>['cover','strike','slam'].map(p=>'assets/wrestlers/action/'+k+'-'+p+'.webp')));
   assert.equal(manifest.length,Object.keys(names).length*3);
   assert.ok(manifest.every(path=>existsSync(resolve(__dirname,'..',path))));
@@ -99,8 +99,8 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),{exists
   await page.waitForFunction(k=>$('boutArt').dataset.coverGear===k&&!$('pinCount').hidden,tag.legal);
   assert.equal(await page.locator('#coverPressArt').evaluate((el,k)=>el.getAttribute('href')===NPC_POSE_CACHE[k].cover.url,tag.legal),true);
   await seed('Gabe Ward',3);
-  await assets('bull');
-  assert.equal(await page.evaluate(()=>coverOpponent(s.q[s.qi])),'bull','shared standing art uses a matching cover');
+  await assets('gabe');
+  assert.equal(await page.evaluate(()=>coverOpponent(s.q[s.qi])),'gabe','Gabe no longer borrows Brayden’s cover');
   await seed('The Big Guy',3);
   assert.equal(await page.evaluate(()=>coverOpponent(s.q[s.qi])),'visitor','unillustrated opponents keep the shared cover');
   await seed('Lucky Lachlan',1,{format:'sprint',sixBeat:false});
