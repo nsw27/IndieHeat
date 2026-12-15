@@ -16,7 +16,7 @@ const {chromium}=require('playwright');
    for(const info of cases){
     await p.evaluate(({venue,carny})=>{
      s=freshState();Object.assign(s,{name:'Ari',ringName:'Bushido',stageSeen:5,scene:story.findIndex(x=>x.stage===5)});
-     const it=makeBout({opp:'Kid Venom',caller:'showboat',finish:'loss',venue,ctx:{loc:'Venue audit',place:'Ringside',bg:'hall'}});
+     const it=makeBout({opp:'Damian',caller:'showboat',finish:'loss',venue,ctx:{loc:'Venue audit',place:'Ringside',bg:'hall'}});
      if(carny)it.b.carny=carny;
      it.b.heat=5;s.q=[it];s.qi=0;show();finishTyping();
     },info);

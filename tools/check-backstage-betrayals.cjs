@@ -10,7 +10,14 @@ const {pathToFileURL}=require('node:url');
   const page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
-  const cases=[['bcw','cover','Lucky Lachlan'],['country','raise','Shane Danger'],['tntInter','finisher','Kid Venom']];
+  assert.deepEqual(await page.evaluate(()=>{
+   const career={name:'Kid Venom',lastSinglesOpponent:'Kid Venom',peers:{'Kid Venom':'bumped'},
+     q:[{opp:'Kid Venom'}],clipCards:{tntInter:{opp:'Kid Venom'}},matchReel:{opponent:'Kid Venom'}};
+   migrateDamianBilling(career);
+   return [career.name,career.lastSinglesOpponent,career.peers.Damian,career.q[0].opp,
+     career.clipCards.tntInter.opp,career.matchReel.opponent,opponentArtwork('Damian')];
+  }),['Kid Venom','Damian','bumped','Damian','Damian','Damian','assets/wrestlers/mismatched-punk.png']);
+  const cases=[['bcw','cover','Lucky Lachlan'],['country','raise','Shane Danger'],['tntInter','finisher','Damian']];
   for(const [v,arc,who] of cases){
    const live=await page.evaluate(([v,arc,who])=>{
     s=freshState(); Object.assign(s,{name:'Andrew',stageSeen:5,scene:story.findIndex(x=>x.stage===5),monthN:4,mode:'month',mon:350,bod:90});
@@ -63,17 +70,22 @@ const {pathToFileURL}=require('node:url');
       const data=BOOKING_REPLIES[r];
       if(!match) return {notice:!!notice};
       s.mo.offers=set.offers;s.mo.wk=match.w;s.mo.cal[match.w].show=match.id;
-      const show=genShow(match.w).find(i=>i.t==='call')?.bout;
+      const beats=genShow(match.w);
+      const show=beats.find(i=>i.t==='call')?.bout;
+      const setup=beats.find(i=>i.head==='The early shift');
       if(!show) return {missing:true,match};
       const payout=finishBout(show,{won:show.b.finish==='win',rep:1}).find(i=>i.t==='pay');
       const env=promoterPay(v,false,'quiet',payout).find(i=>i.speaker==='Pay');
-      return {opp:show.opp,trust:show.b.trust,book:payout?.reply,paid:data.purse?env.e.mon:null, board:offerPayNote(v,false,r)};
+      return {opp:show.opp,trust:show.b.trust,book:payout?.reply,paid:data.purse?env.e.mon:null, net:data.purse?env.e.mon-offerFare(match):null,
+       setup:setup?.e.bod, setupCopy:setup?.txt, board:offerPayNote(v,false,r)};
      },[v,option.reply]);
      if(reply.notice) assert.equal(path.notice,true);
      else {
       assert.equal(path.book,option.reply,JSON.stringify(path));
       if(reply.opponent){assert.equal(path.opp,who);assert.ok(path.trust<=1,JSON.stringify(path));}
       if(reply.purse){assert.equal(path.paid,reply.purse);assert.match(path.board,new RegExp(reply.purse+' guaranteed'));}
+      if(option.reply==='raise-crew'){assert.equal(path.net,50);assert.equal(path.setup,-3);assert.match(path.setupCopy,/1 less Stamina/);}
+      if(option.reply==='raise-rematch'){assert.equal(path.net,5);assert.equal(path.setup,undefined);}
      }
     }
     assert.ok(await page.evaluate(v=>Object.entries(s.bookingReplies).every(([vv,r])=>validBookingReply(vv,r)),v));

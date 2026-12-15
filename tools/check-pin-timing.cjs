@@ -18,7 +18,7 @@ const {chromium}=require('playwright');
     s.injuries={back:6,elbow:2};s.f.sheetLesson=true;
     const w=2,offer={id:'birthday',v:'pcyc',name:'A kid’s birthday party',w,carny:'party'};
     s.mo={n:2,wk:w,stage:3,offers:[offer],picked:[offer.id],played:0,cal:[{},{},{show:offer.id},{}]};
-    const item=makeBout({opp:'Kid Venom',caller:'showboat',finish:'loss',venue:'pcyc',w,
+    const item=makeBout({opp:'Damian',caller:'showboat',finish:'loss',venue:'pcyc',w,
       ctx:{loc:'A kid’s birthday party',place:'On the lawn',bg:'partyLawn'}});
     Object.assign(item.b,{phase:3,format:'sprint',production:'curfew',carny:'party',position:'centre',flare:'back',wind:2,trust:3,heat:4});
     s.q=[item];s.qi=0;showScreen('play');buildTimeline();updateBars();show();finishTyping();

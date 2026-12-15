@@ -1,5 +1,6 @@
 /* A deal paid for this week can turn into a different choice next week.
    Each incident has one offer and, if accepted, one follow-up. */
+const COUNTRY_PURSE = Object.freeze({ match:40, crew:85, setupBody:3, setupStamina:1 });
 const BACKSTAGE_ARCS = {
   tow: {
     offer: {
@@ -135,7 +136,7 @@ const BACKSTAGE_ARCS = {
   raise: {
     offer: {
       title:'Four wrestlers, one pay ask',
-      prompt:'Shane Danger says four of you are on forty each, and fuel keeps eating it. He wants you all to ask for sixty before accepting another date, so the booker can’t go down the list and fill it at forty.',
+      prompt:'Shane Danger says four of you are on forty each. The trip takes thirty-five out of that. He wants you all to ask for eighty before accepting another date, so the booker can’t just go down the list and fill it at forty.',
       options:[
         { label:'Agree to hold out together', preview:'Ask for better pay as a group · No deal yet', text:'You tell him to put your name on the message, with the other three. Nobody’s been paid or promised a date.', e:{}, follow:true },
         { label:'Keep your booking separate from the pay ask', preview:'Keep the offered date in play · Negotiate your own rate', text:'You tell him you won’t bargain for someone else’s money. Shane leaves your name off the message.', e:{} }
@@ -143,18 +144,18 @@ const BACKSTAGE_ARCS = {
     },
     callback: {
       title:'Shane took a separate deal',
-      prompt:'The booker asks if forty will still get you there. She’s already offered Shane sixty to run his usual match and help set up. He took it and said he wasn’t speaking for the others anymore. There’s no missing money, just three people left bargaining on their own.',
+      prompt:'The booker asks if forty will still get you there. Shane got ninety for his match and towing the trailer. He took the offer and told her he wasn’t speaking for the others anymore. She still needs someone to come early and put the ring up.',
       options:[
-        { label:'Ask for fifty before taking another date', preview:'Get a written $50 show guarantee instead of $40', text:'She won’t match Shane’s deal. She can put fifty against your name for the next show. You ask her to put it in the booking message.', e:{}, rel:-1, reply:'raise-fifty' },
+        { label:'Take the ring crew shift and wrestle', preview:`$${COUNTRY_PURSE.crew} guaranteed after the match · Early setup: −${COUNTRY_PURSE.setupBody} Body, −${COUNTRY_PURSE.setupStamina} starting Stamina`, text:'You tell her you’ll help get the ring up if she puts eighty-five in writing. She sends the message before you take the date.', e:{}, reply:'raise-crew' },
         { label:'Turn down the forty and tell the other two', preview:'Back the pay ask · Give up the next paid date at this hall', text:'You let the other two know what was offered, without telling them what to do. The booker fills your date from the reserve list.', e:{rp:2}, rel:-1, reply:'raise-hold' },
-        { label:'Take the forty if Shane works the match with you', preview:'Keep a paid date · Shane starts with less Trust', text:'The booker needs somebody across from Shane and agrees to keep the show rate at forty. You and Shane can talk pay after the bell; the finish is still the booker’s call.', e:{}, peerName:'Shane Danger', peer:'burned', reply:'raise-rematch' }
+        { label:'Take the forty if Shane works the match with you', preview:`$${COUNTRY_PURSE.match} guaranteed after the match · No setup · Shane starts with less Trust`, text:'The booker needs somebody across from Shane and agrees to keep the show rate at forty. You and Shane can talk pay after the bell; the finish is still the booker’s call.', e:{}, peerName:'Shane Danger', peer:'burned', reply:'raise-rematch' }
       ]
     }
   },
   finisher: {
     offer: {
-      title:'Venom wants the match footage',
-      prompt:'Kid Venom needs a reel for an interstate booker. He asks for a clip from the match you just worked together. It’s the only angle he has with a crowd in the shot. You tell him he can use it privately, if the two of you get credited.',
+      title:'Damian wants the match footage',
+      prompt:'Damian needs a reel for an interstate booker. He asks for a clip from the match you just worked together. It’s the only angle he has with a crowd in the shot. You tell him he can use it privately, if the two of you get credited.',
       options:[
         { label:'Send him the clip for his private reel', preview:'Help his pitch · No permission to post it publicly', text:'You send the clip with the show name and both names in the message. He says he’ll use that credit.', e:{}, follow:true },
         { label:'Offer him a link to the credited match instead', preview:'Help without handing over the raw clip', text:'You send the event video and point him to the near fall. Anyone who opens it can see who worked the match.', e:{} }
@@ -162,11 +163,11 @@ const BACKSTAGE_ARCS = {
     },
     callback: {
       title:'The clip went public without your name',
-      prompt:'Venom has put your exchange up as his own highlight. He cropped the event slate and tagged the show, not you. The expo page shared it. People are asking for him back, and most of them don’t know who he worked.',
+      prompt:'Damian has put your exchange up as his own highlight. He cropped the event slate and tagged the show, not you. The expo page shared it. People are asking for him back, and most of them don’t know who he worked.',
       options:[
-        { label:'Ask the expo page to correct the credit', preview:'Get your name on the clip · No rematch requested', text:'You send the original event link. The page adds both names to the caption. You get credit without sending anybody after Venom.', e:{ca:2}, rel:1 },
-        { label:'Pitch a rematch with both names on the poster', preview:'Use the attention to get a featured date · Venom starts with less Trust', text:'The booker sees people asking for more and offers you a featured rematch. You ask for both names on the poster before you say yes.', e:{}, peerName:'Kid Venom', peer:'bumped', reply:'finisher-rematch' },
-        { label:'Post your own full-angle clip', preview:'Reach more people · Strain things with Venom and the expo', text:'You post the full exchange under both names. The crowd gets to see both sides of the exchange. Venom takes his tag off the post.', e:{ca:3}, rel:-2, peerName:'Kid Venom', peer:'burned' }
+        { label:'Ask the expo page to correct the credit', preview:'Get your name on the clip · No rematch requested', text:'You send the original event link. The page adds both names to the caption. You get credit without sending anybody after Damian.', e:{ca:2}, rel:1 },
+        { label:'Pitch a rematch with both names on the poster', preview:'Use the attention to get a featured date · Damian starts with less Trust', text:'The booker sees people asking for more and offers you a featured rematch. You ask for both names on the poster before you say yes.', e:{}, peerName:'Damian', peer:'bumped', reply:'finisher-rematch' },
+        { label:'Post your own full-angle clip', preview:'Reach more people · Strain things with Damian and the expo', text:'You post the full exchange under both names. The crowd gets to see both sides of the exchange. Damian takes his tag off the post.', e:{ca:3}, rel:-2, peerName:'Damian', peer:'burned' }
       ]
     }
   }
@@ -189,7 +190,8 @@ const BOOKING_REPLIES = {
   'cover-hold': { arc:'cover', notice:'You gave the opener back to Lucky Lachlan and sat this date out.' },
   'cover-rematch': { arc:'cover', offer:'The booker has you and Lucky Lachlan opening together.', opponent:'Lucky Lachlan' },
   'raise-fifty': { arc:'raise', offer:'$50 show guarantee in writing, paid after you work the card.', purse:50 },
+  'raise-crew': { arc:'raise', offer:'$85 guaranteed after your match. Arrive early to set up the ring.', purse:COUNTRY_PURSE.crew, setupBody:COUNTRY_PURSE.setupBody, setupStamina:COUNTRY_PURSE.setupStamina },
   'raise-hold': { arc:'raise', notice:'You turned down forty. The booker has filled this date.' },
-  'raise-rematch': { arc:'raise', offer:'The booker has put you across from Shane Danger. $40 guaranteed after the show.', purse:40, opponent:'Shane Danger' },
-  'finisher-rematch': { arc:'finisher', offer:'The booker has you against Kid Venom again. Both names are on the card.', opponent:'Kid Venom', format:'feature' }
+  'raise-rematch': { arc:'raise', offer:'The booker has put you across from Shane Danger. $40 guaranteed after the show.', purse:COUNTRY_PURSE.match, opponent:'Shane Danger' },
+  'finisher-rematch': { arc:'finisher', offer:'The booker has you against Damian again. Both names are on the card.', opponent:'Damian', format:'feature' }
 };

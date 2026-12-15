@@ -5108,6 +5108,7 @@ const CARD_WRESTLERS = [
   { id:'brace', name:'The Brace', file:'bcw-brace.png', pool:'bcw' }
 ];
 const NAMED_FACE = {
+  'Damian':'punk',
   'Al \u201cThe Duke\u201d Mercer':'scarred',
   'Nico Voss':'redwhite',
   'Brother Cade':'royal',
@@ -6222,7 +6223,7 @@ const SHOW_CARDS = {
 };
 const PNAME = { tnt:'Crimson Star', pwife:'Tara', av:'Marlowe', johnny:'Robby' };
 const OPP_CALLERS = {
-  'Kid Venom':'showboat', 'Rocco Steel':'bully', 'The Big Fella':'bully', 'Mister Clean':'veteran',
+  'Damian':'showboat', 'Rocco Steel':'bully', 'The Big Fella':'bully', 'Mister Clean':'veteran',
   'Brayden “The Bull” Hart':'bully', 'Lucky Lachlan':'showboat', 'The Accountant':'veteran',
   'Shane Danger':'showboat', 'Tex Wilde':'veteran', 'Dazza Blaze':'showboat', 'Nate Vale':'veteran',
   'Cal Mercer':'showboat', 'Al “The Duke” Mercer':'veteran', 'Connor':'showboat'
@@ -7131,12 +7132,17 @@ function drawBookingDeal(button,o) {
   const plan = bookingValue(o);
   const extra = bookingExtra(o);
   const cash = o.standby || o.traineeLead ? 'No pay promised' : o.carny === 'party' ? '$20 from the party' : offerPayNote(o.v,o.held,o.reply);
-  const items = [['standby',plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' show-day costs']] : [])];
+  const terms = BOOKING_REPLIES[o.reply];
+  // Project the return on this one date; never treat a purse as upfront cash.
+  const net = terms?.purse ? terms.purse - offerFare(o) - extra : null;
+  const items = [['standby',plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' show-day costs']] : []),
+    ...(net !== null ? [['pay',(net < 0 ? '−$' : '+$')+Math.abs(net)+' after trip costs']] : []),
+    ...(terms?.setupBody ? [['cost','Setup: −'+terms.setupBody+' Body · −'+terms.setupStamina+' starting Stamina']] : [])];
   row.replaceChildren(...items.map(([kind,copy])=>{
     const tag = document.createElement('span');
     tag.dataset.kind = kind;
-    if (kind === 'cost' || (kind === 'pay' && !copy.startsWith('$'))) tag.dataset.impact = kind === 'cost' ? 'cost' : 'info';
-    else if (kind === 'pay') tag.dataset.impact = /if available/.test(copy) ? 'info' : 'gain';
+    if (kind === 'cost' || (kind === 'pay' && !/^[+$−]/.test(copy))) tag.dataset.impact = kind === 'cost' ? 'cost' : 'info';
+    else if (kind === 'pay') tag.dataset.impact = copy.startsWith('−') ? 'cost' : /if available/.test(copy) ? 'info' : 'gain';
     tag.textContent = copy;
     return tag;
   }));
@@ -11251,7 +11257,7 @@ function genShow(w){
   const called = o.rematch?.opp || reply?.opponent || (o.circuitCard ? 'Rocco Steel' : '');
   const sharedFootage = !o.vague && !o.carny && !o.publicShow && !o.rumble && !o.earnedFeature
     && backstageArcForShow(s,o.v,curStage()) === 'finisher';
-  const opp = tag ? 'Ternhaven Challengers' : called || (sharedFootage ? 'Kid Venom' : chooseFreshOpponent(opponents, previous));
+  const opp = tag ? 'Ternhaven Challengers' : called || (sharedFootage ? 'Damian' : chooseFreshOpponent(opponents, previous));
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const cup = !s.circuit && o.carny==='carnival' && o.name==='Showground Carnival Cup' && !s.f.carnivalCupWon;
@@ -11320,6 +11326,14 @@ function genShow(w){
   }
   const call = { t:'call', w, ctx, bout, history, fare:dueFare(o) };
   const before = [];
+  if (reply?.setupBody) {
+    const lost = Math.min(bout.b.wind, reply.setupStamina);
+    bout.b.wind -= lost;
+    before.push(R({speaker:'Ring crew',head:'The early shift',
+      txt:'You get the boards and ropes up before doors. The booker checks that your agreed $'+reply.purse+' is on the pay sheet. '+
+        (lost ? 'You’re starting the match with '+lost+' less Stamina.' : 'You’re already out of Stamina.'),
+      e:{bod:-reply.setupBody},w,ctx}));
+  }
   if (!s.circuit && o.v==='bcw' && s.f.redgumBellChoice==='tell' && !s.f.redgumBellFollowed) {
     s.f.redgumBellFollowed=true;
     bout.b.trust=Math.min(4,bout.b.trust+1);
@@ -14574,7 +14588,7 @@ function finishBout(it, result) {
   const house = b.production && SHOW_CARDS[it.venue];
   const stage = curStage();
   const arc = house && backstageArcForShow(s, it.venue, stage);
-  if (w != null && s.mo && arc && (arc !== 'finisher' || it.opp === 'Kid Venom' && !b.tag && !b.mask && !result.method)) beats.push({ t:'backstage', arc, v:it.venue, vague:it.vague, ctx:backstage });
+  if (w != null && s.mo && arc && (arc !== 'finisher' || it.opp === 'Damian' && !b.tag && !b.mask && !result.method)) beats.push({ t:'backstage', arc, v:it.venue, vague:it.vague, ctx:backstage });
   if (w != null && s.mo && feedback?.rep && !s.mo.returnInvited && stage < 7) {
     s.mo.returnInvited = true;
     beats.push({t:'return-date', v:it.venue, vague:it.vague, ctx:backstage});
@@ -15135,7 +15149,7 @@ function renderBackstage(it) {
   if (it.callback) hideRight();
   else {
     const p = promoterOf(it.v, it.vague);
-    const wrestler = {cover:['opp','Lucky Lachlan'],raise:['opp','Shane Danger'],finisher:['opp','Kid Venom']}[it.arc];
+    const wrestler = {cover:['opp','Lucky Lachlan'],raise:['opp','Shane Danger'],finisher:['opp','Damian']}[it.arc];
     if (wrestler) setRight(wrestler[0], 'n', wrestler[1], 'Wrestler');
     else setRight(p.who, 'n', p.nm, p.role);
   }
@@ -15915,6 +15929,7 @@ const RETIRED_LABELS = {
   'Redgum Wrestling Circuit':'Redgum Circuit Wrestling', 'Switchyard Wrestling':'Dragon Den Wrestling', Switchyard:'Dragon Den', Cobra:'El Dragon',
   'Panel & Pixel Expo':'Art & Comic Expo', 'Ternhaven Ring League up the coast':'Coastal League Wrestling in Ternhaven',
   'Ternhaven Ring League':'Coastal League Wrestling', 'The Coast Promoter':'CLW Promoter', 'Reverend Ash':'Cleric Declan',
+  'Kid Venom':'Damian', Venom:'Damian',
   'Johnny’s first show':'Daybreak Pro Wrestling’s first show', Johnny:'Robby', Charlie:'Leroy', 'Promoter’s Wife':'Tara'
 };
 const RETIRED_LABEL_PATTERN = new RegExp('\\b(?:' + Object.keys(RETIRED_LABELS).join('|') + ')\\b', 'g');
@@ -15982,9 +15997,32 @@ function retireSavedFuelLoans(state) {
     }
   }
 }
+function migrateDamianBilling(state) {
+  if (!state || typeof state !== 'object') return;
+  const old = 'Kid Venom', billing = 'Damian';
+  if (state.lastSinglesOpponent === old) state.lastSinglesOpponent = billing;
+  const peers = state.peers;
+  if (peers && typeof peers === 'object' && Object.hasOwn(peers, old)) {
+    if (!Object.hasOwn(peers, billing)) peers[billing] = peers[old];
+    delete peers[old];
+  }
+  // Booking, reel and recap records use opponent names as IDs. Do this before
+  // validation so an in-flight match or rematch still opens after the rename.
+  const pending = [state.mo,state.q,state.qctx,state.clipCards,state.matchReel,state.res];
+  while (pending.length) {
+    const entry = pending.pop();
+    if (!entry || typeof entry !== 'object') continue;
+    for (const [key,value] of Object.entries(entry)) {
+      if ((key === 'opp' || key === 'opponent') && value === old) entry[key] = billing;
+      else if (value && typeof value === 'object') pending.push(value);
+    }
+  }
+}
 function parseSave(raw) {
   const data = JSON.parse(raw);
-  if (!data || data.v !== SAVE_V || !validState(data.s)) throw new Error('bad save');
+  if (!data || data.v !== SAVE_V) throw new Error('bad save');
+  migrateDamianBilling(data.s);
+  if (!validState(data.s)) throw new Error('bad save');
   const state = data.s;
   if (state.layout !== 1) {
     const line = story.findIndex(sc => sc.loc === 'The Line');
@@ -16002,7 +16040,7 @@ function parseSave(raw) {
     const firstMatchStep = story[firstMatchScene].steps.findIndex(step => step.bout === 'tutorial');
     state.babyfaceNamed = !!state.ringName || state.scene > firstMatchScene || (state.scene === firstMatchScene && state.step > firstMatchStep);
   }
-  for (const key of ['mo','q','qctx','log','res']) relabelSavedText(state[key]);
+  for (const key of ['mo','q','qctx','log','res','matchReel','clipCards']) relabelSavedText(state[key]);
   refreshSavedWorkCopy(state);
   retireSavedFuelLoans(state);
   for (const item of [...(state.q || []), state.res]) {

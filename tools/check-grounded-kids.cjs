@@ -11,7 +11,7 @@ const {chromium}=require('playwright');
   await p.evaluate(()=>{
     s=freshState();s.name='Ari';s.ringName='Bushido';s.babyfaceNamed=true;s.bod=56;s.stageSeen=3;
     s.scene=story.findIndex(sc=>sc.stage===3);
-    const item=makeBout({opp:'Kid Venom',caller:'showboat',finish:'loss',venue:'pcyc',w:2,
+    const item=makeBout({opp:'Damian',caller:'showboat',finish:'loss',venue:'pcyc',w:2,
       ctx:{loc:'A kid’s birthday party',place:'On the lawn',bg:'partyLawn'}});
     Object.assign(item.b,{format:'sprint',carny:'party',position:'centre',wind:3,trust:3,heat:4});
     s.q=[item];s.qi=0;showScreen('play');buildTimeline();updateBars();show();finishTyping();

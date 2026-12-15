@@ -9,7 +9,7 @@ test('the four named wrestlers only use reaction art on their own active beat',(
   const camera={phase:2,reelAgenda:true,reelPlan:'trade',trust:0,wind:1,heat:1};
   assert.match(match('Shane Danger',camera),/shane-camera-pose/);
   assert.equal(match('Shane Danger',{...camera,trust:3,wind:3,heat:3}),'');
-  assert.equal(match('Kid Venom',camera),'');
+  assert.equal(match('Damian',camera),'');
   assert.match(match('Tex Wilde',{phase:1,storySpot:'veteran'}),/tex-pressure-pose/);
   assert.match(match('Nate Vale',{phase:1,rookieReset:'lost'}),/nate-reset-pose/);
   assert.equal(match('Nate Vale',{phase:1,rookieReset:'recovered'}),'');

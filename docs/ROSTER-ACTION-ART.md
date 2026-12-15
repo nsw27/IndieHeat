@@ -9,7 +9,7 @@ Twelve standing identities now have an illustrated cover, strike and slam releas
 | Tex Wilde | Short forearm | Body slam |
 | Shane Danger | Spinning back elbow | Turning slam |
 | Cal Mercer | Shoulder block | Scoop slam |
-| Kid Venom | Knee lift | Quick scoop slam |
+| Damian | Knee lift | Quick scoop slam |
 | Nate Vale | Uppercut | Hip toss |
 | Connor | Discus clothesline | Sidewalk slam |
 | Brayden “The Bull” Hart | Short kick | Snap slam |

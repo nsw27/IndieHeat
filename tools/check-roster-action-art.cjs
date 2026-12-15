@@ -7,7 +7,7 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),{exists
   page.setDefaultTimeout(9000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href,{timeout:50000});
-  const names={lucky:'Lucky Lachlan',rocco:'Rocco Steel',tex:'Tex Wilde',shane:'Shane Danger',cal:'Cal Mercer',venom:'Kid Venom',
+  const names={lucky:'Lucky Lachlan',rocco:'Rocco Steel',tex:'Tex Wilde',shane:'Shane Danger',cal:'Cal Mercer',venom:'Damian',
    nate:'Nate Vale',connor:'Connor',bull:'Brayden “The Bull” Hart',duke:'Al “The Duke” Mercer',
    accountant:'The Accountant',clean:'Mister Clean'};
   const manifest=await page.evaluate(()=>Object.keys(NPC_RING_STYLES).flatMap(k=>['cover','strike','slam'].map(p=>'assets/wrestlers/action/'+k+'-'+p+'.webp')));
