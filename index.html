@@ -6324,7 +6324,7 @@ const ACT_ICON = {
   collect:'<svg viewBox="0 0 24 24"><path d="M4 8l8 5 8-5M4 8v8h16V8"/></svg>',
   errand:'<svg viewBox="0 0 24 24"><path d="M5 16h14M7 16l1-5h8l1 5M9 11V8h6v3"/></svg>'
 };
-const GAPNAME = { work:'Day job', weights:'Weights gym', mobility:'Mobility', physio:'Physio appointment', repay:'Paid back a loan', favour:'Repaid a favour', gym:'Full training', light:'Timing only', rest:'Rest', promo:'Promo', media:'Match highlights', 'reel-pitch':'Sent a booking reel', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
+const GAPNAME = { work:'Day job', weights:'Weights gym', mobility:'Mobility', physio:'Physio appointment', repay:'Paid back a loan', favour:'Repaid a favour', gym:'Wrestling training', light:'Footwork and timing', study:'Watched training', rest:'Rest', promo:'Promo', media:'Match highlights', 'reel-pitch':'Sent a booking reel', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
 
 /* ---------- Beat builders ---------- */
 const L = (who, txt, mood, extra) => Object.assign({ t:'line', who, txt, mood }, extra || {});
@@ -7306,7 +7306,7 @@ function lockMonth(){
   save(); show();
 }
 function closeMonth(){
-  if (!s.circuit && s.mo) s.recentWeeks = s.mo.cal.slice(-3).map(c => c.ringLight ? 'light' : c.gap || null);
+  if (!s.circuit && s.mo) s.recentWeeks = s.mo.cal.slice(-3).map(routineWeekKey);
   s.mode = null; s.mo = null; renderCal();
 }
 function weekCtx(w, loc, bg){ return { loc, place:WEEKW[w] + ' week', bg }; }
@@ -7777,28 +7777,52 @@ function familyJab(w) {
 
 /* Gaps between shows: one tap */
 // Use the same recent weeks for previews and the booked match. No per-render stat changes.
+const ACTIVE_CONDITIONING = new Set(['weights','gym','mobility','light']);
+const CONDITIONING_DROP = 5;
+function routineWeekKey(c) {
+  return c.ringWatch ? 'study' : c.ringLight ? 'light' : c.gap || null;
+}
 function weekRoutine(prior, cal, week, includeToday = false) {
-  const recent = [...(prior || []), ...cal.slice(0, week + Number(includeToday)).map(c => c.ringLight ? 'light' : c.gap)].slice(-3);
+  const recent = [...(prior || []), ...cal.slice(0, week + Number(includeToday)).map(routineWeekKey)].slice(-3);
+  const lastActive=recent.findLastIndex(k=>ACTIVE_CONDITIONING.has(k));
+  const inactive=recent.length-1-lastActive;
   return {
     shifts: recent.filter(k => k === 'work' || k === 'ot').length,
     weights: recent.filter(k => k === 'weights').length,
     recovery: recent.lastIndexOf('rest') > Math.max(recent.lastIndexOf('work'),recent.lastIndexOf('ot'),recent.lastIndexOf('weights')),
     weeks: recent.length,
-    ring: recent.some(k => k === 'gym' || k === 'light'),
-    conditioned: recent.length === 3 && !recent.some(k => k === 'weights' || k === 'gym' || k === 'mobility')
+    ring: recent.some(k => k === 'gym' || k === 'light' || k === 'study'),
+    inactive, conditioned:inactive>=3
   };
 }
 function routineLoad(prior, cal, week) {
   const r = weekRoutine(prior, cal, week, true);
   return {
     spent: !r.recovery && r.shifts >= 2 ? 'shifts' : !r.recovery && r.weights >= 2 ? 'weights' : r.conditioned ? 'conditioning' : '',
-    rusty: r.weeks === 3 && !r.ring
+    rusty: r.weeks === 3 && !r.ring, conditioningSlip:r.conditioned
   };
+}
+function applyMatchRoutine(b,load) {
+  const ordinary = !b.tag && !b.rookie && !b.politics && b.format!=='rumble';
+  if (load.conditioningSlip) {
+    b.conditioningSlip=true;
+    const a=b.careerAccess;
+    if (a && Number.isInteger(a.condition)) {
+      a.condition=Math.max(0,a.condition-CONDITIONING_DROP);
+      a.body=a.body && a.condition>=MATCH_STAT_THRESHOLDS.body;
+    }
+  }
+  const fatigue=ordinary ? load.spent : load.conditioningSlip ? 'conditioning' : '';
+  if (fatigue && !b.bumpFatigue && b.wind>1) {
+    b.wind--;
+    b.weekFatigue=fatigue;
+  }
+  if (ordinary && load.rusty && b.trust>0) { b.trust--; b.weekRust=true; }
 }
 const ROUTINE_LINES = {
   shifts: 'The shifts are still in your legs. You start with one less Stamina.',
   weights: 'Your legs are still heavy from stacking weight sessions. You start with one less Stamina.',
-  conditioning: 'It’s been three weeks without conditioning or full drills. You start with one less Stamina.',
+  conditioning: 'Your conditioning has slipped. You start with one less Stamina.',
   rusty: 'You haven’t run the calls lately. You start with one less Trust. Walk through the match together to build it back.'
 };
 const STORY_REST_GAIN = [5, 7];
@@ -7855,9 +7879,9 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
   const d = {
     work:load?.spent === 'shifts' ? 'Stacked shifts: −1 starting Stamina.' : 'Set aside cash for wrestling.',
     gym:'Drill with a coach, practise solo, or watch.',
-    weights:'Get stronger without taking falls.',
-    mobility:'Keep up conditioning at home.',
-    light:'Practise the calls without taking falls.',
+    weights:'Build Body and maintain conditioning. No falls.',
+    mobility:'Free light movement. Maintains conditioning, not wrestling timing.',
+    light:'Work your footwork and calls. Maintains conditioning and timing.',
     rest:carried.rested ? 'Recover again. Stamina bonus already banked.' : 'Shake off shift and gym fatigue.',
     promo:carried.promo ? 'Grow your following. Opening bonus already banked.' : 'Build a following for your next show.',
     media:s.f.matchHighlights === 'clip' ? 'Post for fans or pitch a booker.' : 'Post your best ringside photo.'
@@ -7880,7 +7904,7 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
     return {d,recovery,fitness:recoveryForecast(s,k,STORY_REST_GAIN),hits:[...(max ? [min === max ? body(min) : '+'+min+'–'+max+' Body'] : []),
       ...(next >= 0 && !carried.rested ? ['+1 Starting Stamina'] : []), ...(!max && (next < 0 || carried.rested) ? ['Recovery week'] : []), ...(bumpFatigue() ? ['Ease bump strain'] : [])]};
   }
-  if (k === 'gym') return {d,hits:['−$'+RING_SESSION_FEE+' Cash','+1–4 Skill','Wear depends on the drill']};
+  if (k === 'gym') return {d,hits:['−$'+RING_SESSION_FEE+' Cash','+1–4 Skill','Active drills maintain conditioning']};
   if (k === 'light') return {d,hits:[...choiceStatLabels(a.e),next >= 0 && !carried.timing ? '+1 Starting Trust' : 'Keep ring timing']};
   if (k === 'tape') {
     const scout = canPlanTape(nextOffer) && !carried.scout;
@@ -7932,7 +7956,7 @@ function weekBookingPrompt(offer, week, today, prep, state=s) {
   if (!prep.timing && !prep.promo) return when+'The trip is covered. Rehearse timing for Trust or land a promo to bring in the crowd.';
   return when+'The trip is covered. Use the prep you’ve banked, or spend this week recovering or earning cash.';
 }
-function storyWeekBrief(offer, week, prep) {
+function storyWeekBrief(offer, week, prep, currentWeek = s.mo?.wk ?? 0) {
   const el = document.createElement('aside');
   el.className = 'week-brief';
   el.setAttribute('aria-label','Your next booking and match preparation');
@@ -7961,6 +7985,13 @@ function storyWeekBrief(offer, week, prep) {
     field('banked','Match prep',banked.join(' · ') || 'None yet');
   }
   const condition=field('body','Ring condition','Body '+s.bod+'/100 · '+storyBaseStamina(s.bod)+'/6 base Stamina');
+  const routine=weekRoutine(s.recentWeeks,s.mo?.cal || [],Math.max(0,currentWeek));
+  const conditioning=document.createElement('span');
+  conditioning.className='week-cost-split';
+  conditioning.textContent=routine.conditioned ? 'Conditioning slipped · −5 match-ready Body · Fast attacks limited'
+    : routine.inactive===2 ? 'Due for exercise · Move this week to keep your match pace'
+    : 'Conditioning on track';
+  condition.append(conditioning);
   if (offer && bumpFatigue()) {
     const fatigue=document.createElement('span');
     fatigue.className='week-cost-split';
@@ -8139,10 +8170,11 @@ function renderGap(it){
   const routine = s.circuit ? null : weekRoutine(s.recentWeeks,s.mo.cal,it.w);
   if (routine && !s.f.mustWork) {
     const gym = storyRoutineChoice('gym',it.w), weights = storyRoutineChoice('weights',it.w);
-    const condition = (!weights.limited && s.bod < 100 && s.mon >= WEIGHTS_FEE)
-      ? {k:'weights',t:'Lift at the gym'} : {k:'mobility',t:'Do mobility at home'};
+    const strength = !weights.limited && s.bod < 100;
     acts.splice(1,2,
-      ...(!gym.injured ? [{...ACTS[1],t:'Train with the promotion'}] : []), condition,
+      ...(!gym.injured ? [{...ACTS[1],t:'Wrestling training'}] : []),
+      ...(strength ? [{k:'weights',t:'Lift at the gym'}] : []),
+      {k:'mobility',t:'Move at home'},
       ...(!carried.timing || !routine.ring ? [{...ACTS[2],t:'Rehearse timing'}] : []));
     if (Object.keys(injuryRecoveryPlan(s,'physio')).length) acts.splice(acts.findIndex(a=>a.k==='rest')+1,0,{k:'physio',t:'Book a physio appointment'});
     if (carried.promo && s.ca >= 100) acts.splice(acts.findIndex(a => a.k === 'promo'),1);
@@ -8209,7 +8241,7 @@ function renderGap(it){
   }
   box.append(lab);
   if (!s.circuit) {
-    box.append(storyWeekBrief(nextOffer,next,carried),renderWeekCondition(s,!!nextOffer&&injuryHold(next)));
+    box.append(storyWeekBrief(nextOffer,next,carried,it.w),renderWeekCondition(s,!!nextOffer&&injuryHold(next)));
   }
   if (!s.circuit) weekChoiceTabs(box,grid,[...grid.children]);
   box.append(grid);
@@ -8435,7 +8467,7 @@ function genGap(k, w){
     const hurt = lingeringInjuries(s).length > 0 || s.bod < 48;
     const site = lingeringInjuries(s)[0] || ((s.injuries.elbow || 0) < INJURY_THRESHOLD ? 'elbow' : 'back');
     if (!s.circuit) {
-      if (hurt) s.mo.cal[w].ringLight = true;
+      if (hurt) { s.mo.cal[w].ringLight = true; s.mo.cal[w].ringWatch = true; }
       const ctx = weekCtx(w,'Wrestling Training','trainingHall');
       const session = storyRoutineChoice(k,w);
       if (hurt) return [R({kind:'gym',speaker:'Wrestling Training',head:'Sit out the falls',
@@ -8676,8 +8708,8 @@ function matchPrepFor(cal, week) {
   let first = week;
   // A show you actually worked closes the window. Missed bookings leave the prep available.
   while (first > 0 && (!cal[first - 1].show || cal[first - 1].missed || cal[first - 1].crewOnly)) first--;
-  const activities = new Set(cal.slice(first, week + 1).map(cell => cell.ringLight && cell.gap === 'gym' ? 'light' : cell.gap));
-  return { drilled:activities.has('gym'), timing:activities.has('light'), rested:activities.has('rest'), promo:activities.has('media') || cal.slice(first,week+1).some(cell=>cell.gap==='promo' && cell.promoLanded!==false), ...(activities.has('tape')?{scout:true}:{}) };
+  const activities = new Set(cal.slice(first, week + 1).map(routineWeekKey));
+  return { drilled:activities.has('gym'), timing:activities.has('light') || activities.has('study'), rested:activities.has('rest'), promo:activities.has('media') || cal.slice(first,week+1).some(cell=>cell.gap==='promo' && cell.promoLanded!==false), ...(activities.has('tape')?{scout:true}:{}) };
 }
 
 function hasPull() { return s.ow >= 4; }
@@ -10885,7 +10917,7 @@ function renderGymCall(it) {
         if (s.q?.[s.qi] !== it) return;
         const effects={...e}, site=it.site || 'elbow';
         if (hit && effects.bod<0) effects.bod++;
-        if (k==='watch') s.mo.cal[it.w].ringLight=true;
+        if (k==='watch') { s.mo.cal[it.w].ringLight=true; s.mo.cal[it.w].ringWatch=true; }
         s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
         const result=hit ? ' You time the landing and take less wear.' :
           hit===false ? ' You come down out of time and feel the full session.' : '';
@@ -11328,17 +11360,7 @@ function genShow(w){
     bout.b.scouted=true;
     bout.b.tapeScout=true;
   }
-  if (!s.circuit && !tag && !rookie && !bout.b.politics && format !== 'rumble') {
-    const {spent,rusty} = routineLoad(s.recentWeeks,mo.cal,w);
-    if (spent && !bout.b.bumpFatigue && bout.b.wind > 1) {
-      bout.b.wind--;
-      bout.b.weekFatigue = spent;
-    }
-    if (rusty && bout.b.trust > 0) {
-      bout.b.trust--;
-      bout.b.weekRust = true;
-    }
-  }
+  if (!s.circuit) applyMatchRoutine(bout.b,routineLoad(s.recentWeeks,mo.cal,w));
   const call = { t:'call', w, ctx, bout, history, fare:dueFare(o) };
   const before = [];
   if (!s.circuit && o.v==='bcw' && s.f.redgumBellChoice==='tell' && !s.f.redgumBellFollowed) {
@@ -11623,6 +11645,7 @@ function renderShowCall(it){
   if (canDrive && b.bumpFatigue) message += ' The falls are still with you. You start with one less Stamina.';
   if (canDrive && b.weekFatigue) message += ' ' + ROUTINE_LINES[b.weekFatigue];
   if (canDrive && b.weekRust) message += ' ' + ROUTINE_LINES.rusty;
+  if (canDrive && b.conditioningSlip && b.carny!=='party') message += ' Conditioning slipped: lower match-ready Body, fewer fast attacks, and more wear tonight.';
   if (b.carny === 'party' && canDrive) {
     const partyV = PARTY_VARIANTS.find(v => v.id === b.partyId) || PARTY_VARIANTS[0];
     message = partyV.call + ' Win the kids over, stick to the agreed ending and be out of the ring by cake time.';
@@ -13610,6 +13633,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   if (b.tutorial && b.phase === 1 && s.f.reviewedTrainingTape) prepLabels.push('From your tape: Listen for “Cutoff.” It means your partner is about to take control again.');
   if (b.bumpFatigue) prepLabels.push('Carrying bumps · −1 Starting Stamina');
   if (b.weekFatigue) prepLabels.push({shifts:'Tired from shifts',weights:'Heavy gym legs',conditioning:'Conditioning slipped'}[b.weekFatigue]);
+  if (b.conditioningSlip && b.weekFatigue!=='conditioning') prepLabels.push('Conditioning slipped');
   if (b.phase>1 && b.prep?.drilled) prepLabels.push('Training drill ready');
   if (b.flare) prepLabels.push(INJURIES[b.flare].name + ' flaring up');
 
@@ -14411,6 +14435,10 @@ function matchFinishInjuryImpact(b,result,wear) {
   }
   return impact;
 }
+function conditioningMatchCost(b,result,earnedAppeal) {
+  const slipped=!!b.conditioningSlip && !b.drill && !result.method;
+  return {wear:slipped?1:0, appeal:slipped && !b.mask && earnedAppeal>0 ? 1 : 0};
+}
 function workedMatchSkill(b, result) {
   // Taking the agreed fall teaches as much as winning. No credit for walking
   // out, a referee stoppage, or a separate drill with its own training system.
@@ -14430,8 +14458,10 @@ function finishBout(it, result) {
   const expo = b.storySpot === 'expo';
   const expoWonOver = expo && !result.changedFinish && !result.method && !result.fumbled && b.heat >= 4;
   const behind = crowdBehind(b, result);
-  const appeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'||b.reelOutcome==='ceded'?1:0)) + Number(expoWonOver) + (featureDelivered ? 2 : 0) + (behind === 'roar' || behind === 'warm' ? 1 : 0);
-  const wear = (b.drill || b.storySpot === 'recoveryHeel' ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0);
+  const earnedAppeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'||b.reelOutcome==='ceded'?1:0)) + Number(expoWonOver) + (featureDelivered ? 2 : 0) + (behind === 'roar' || behind === 'warm' ? 1 : 0);
+  const conditioning=conditioningMatchCost(b,result,earnedAppeal);
+  const appeal = earnedAppeal - conditioning.appeal;
+  const wear = (b.drill || b.storySpot === 'recoveryHeel' ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0) + conditioning.wear;
   if (s.circuit && !b.drill && !b.mask) {
     s.circuit.shows++;
     if (!s.circuit.venues.includes(it.venue)) s.circuit.venues.push(it.venue);
@@ -14588,6 +14618,8 @@ function finishBout(it, result) {
     : b.reelOutcome==='reclaimed'
     ? '\n\nHis clip ends when he turns to pose. A fan on the other side caught your comeback instead. Their footage is a bit shaky, but you can hear your name.'
     : '\n\nHe sends the clip around. You can see the bit where he let you back in, right at the end. It’s mostly his reel, but at least the room saw both of you in the match.';
+  if (conditioning.wear) text += '\n\nWithout recent exercise the match takes more out of you.' +
+    (conditioning.appeal ? ' The slower pace also takes a point off the Crowd Appeal you earned tonight.' : '');
   text += finishWarning(it,result);
   const impact=matchFinishInjuryImpact(b,result,wear);
   if (b.strain) text += '\n\nThe strain from those exchanges carries into the next week.';
@@ -15765,6 +15797,7 @@ function validBout(it) {
       && (b.heelCued == null || typeof b.heelCued === 'boolean'))
     && (b.weekFatigue == null || Object.hasOwn(ROUTINE_LINES,b.weekFatigue) && b.weekFatigue !== 'rusty')
     && (b.weekRust == null || typeof b.weekRust === 'boolean')
+    && (b.conditioningSlip == null || b.conditioningSlip===true && b.sixBeat && !b.drill)
     && (b.headbands == null || typeof b.headbands === 'boolean')
     && (b.scouted == null || typeof b.scouted === 'boolean')
     && (b.tapeScout == null || b.tapeScout === true && b.scouted === true && b.sixBeat === true && !b.tag)
@@ -15904,7 +15937,7 @@ function validState(x){
       && typeof note.name === 'string' && (note.finishHold === true ? !x.circuit && Object.hasOwn(SHOW_CARDS,note.v) : note.returned === false ? Object.hasOwn(SHOW_CARDS, note.v)
         : validBookingReply(note.v, note.reply) && (note.closed === true || !!BOOKING_REPLIES[note.reply].notice))))) return false;
     if (!m.picked.every(id => m.offers.some(o => o.id === id))) return false;
-    if (!m.cal.every(c => c && (c.promoLanded==null || c.gap==='promo' && typeof c.promoLanded==='boolean') && (c.ringLight == null || c.ringLight === true && c.gap === 'gym') && (c.show == null || m.offers.some(o => o.id === c.show))
+    if (!m.cal.every(c => c && (c.promoLanded==null || c.gap==='promo' && typeof c.promoLanded==='boolean') && (c.ringLight == null || c.ringLight === true && c.gap === 'gym') && (c.ringWatch == null || c.ringWatch===true && c.ringLight===true && c.gap==='gym') && (c.show == null || m.offers.some(o => o.id === c.show))
       && (c.crewOnly == null && c.keptShift == null || x.circuit && m.offers.some(o => o.id === c.show && o.standby)
         && (c.crewOnly === true && c.keptShift == null || c.keptShift === true && c.missed === true && c.crewOnly == null)))) return false;
     if (x.mode === 'month' && !x.q) return false;

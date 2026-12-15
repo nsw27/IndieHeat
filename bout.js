@@ -802,6 +802,8 @@ function matchMoveRequirements(b, key) {
   const trust = n => { if (b.trust < n) missing.push('Trust '+b.trust+'/'+n); };
   const wind = n => { if (b.wind < n) missing.push('Stamina '+b.wind+'/'+n); };
   const skill = n => { if (!(b.skill >= n)) missing.push('Skill '+(b.skill || 0)+'/'+n); };
+  if (b.conditioningSlip && ['rush','body-rebound','heel-call-big'].includes(key))
+    missing.push('Conditioning slipped · do mobility, footwork or an active gym session');
   if (key === 'known-chant' && !a?.crowd) missing.push(MATCH_STAT_THRESHOLDS.crowd+' Crowd Appeal');
   if (key === 'rep-cue' || key === 'rep-opening') {
     if (!a?.rep) missing.push(MATCH_STAT_THRESHOLDS.rep+' Rep');
