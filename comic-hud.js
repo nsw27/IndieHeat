@@ -61,15 +61,37 @@ const ComicHud = (() => {
     for(const [row,art] of Object.entries({sk:'skill',mon:'money',bod:'body',rp:'rep',ca:'crowd',ow:'pull'}))
       document.getElementById('row-'+row).prepend(badge(art));
     for(const [key,icon] of Object.entries({boutHeat:'crowd',boutWind:'stamina',boutTrust:'trust'})){
-      document.getElementById(key)?.closest('.bout-meter')?.firstElementChild.prepend(badge(icon));
+      const heading=document.getElementById(key)?.closest('.bout-meter')?.firstElementChild;
+      if(!heading)continue;
+      const name=heading.firstElementChild, mark=document.createElement('span');
+      mark.className='ink-meter-label';
+      name.before(mark);mark.append(badge(icon),name);
     }
-    document.getElementById('play').style.setProperty('--ink-plate',
-      'url("'+artworkURL('assets/comic-planner/ink.webp')+'")');
+    const ink='url("'+artworkURL('assets/comic-planner/ink.webp')+'")';
+    document.body.style.setProperty('--issue-ink',ink);
+    document.getElementById('play').style.setProperty('--ink-plate',ink);
   }
   const issueArt={
     work:'work',gym:'drill',weights:'weights',mobility:'mobility',light:'timing',
     timing:'timing',rest:'rest',promo:'promo'
   };
+  const issueFamilies={
+    story:['line','choice','res','backstage','tag-plan','clip-rematch','entrance-rib','corner-night',
+      'redgum-poster-reply','redgum-bell','favour-choice','duty','circuit-standby','circuit-crew'],
+    bookings:['board','gap','call','door','return-date'],
+    work:['ot','wage','collect'],
+    training:['tnt-intro','course','gym-call','comeback-practice','tape-study'],
+    media:['promo-cut','self-promo','ringside-promo','reel-cut'],
+    medical:['injury-review','recovery-story'],
+    arena:['bout'],
+    payoff:['pay','env','bills','match'],
+    counter:['merch-table','canteen-shift']
+  };
+  function screenIssue(kind) {
+    const name=Object.keys(issueFamilies).find(family=>issueFamilies[family].includes(kind))||'story';
+    document.getElementById('vn').dataset.issueFamily=name;
+    document.getElementById('vn').dataset.issueScreen=kind||'story';
+  }
   function artStrip(key, cls='comic-move-art'){
     const ink=document.createElement('span');ink.className=cls;ink.dataset.ink=key;
     ink.setAttribute('aria-hidden','true');
@@ -179,5 +201,5 @@ const ComicHud = (() => {
       badge.classList.remove('comic-vs-pop');void badge.offsetWidth;badge.classList.add('comic-vs-pop');vsShown=it;
     }
   }
-  return {moveArt,moveInk,careerArt,crowdRead,render,badge,mountStatusArt};
+  return {moveArt,moveInk,careerArt,crowdRead,render,badge,mountStatusArt,screenIssue};
 })();

@@ -1,0 +1,182 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {resolve}=require('node:path');
+const {pathToFileURL}=require('node:url');
+const {chromium}=require('playwright');
+
+const fixtures={
+ 'title':['title','#startBtn'],
+ 'circuit-roster':['circuit','#circuitRoster button'],
+ 'career-name':['name','#nameIn'],
+ 'chapter-card':['chapter','#chBtn'],
+ 'story-dialogue':['line','#choices button'],
+ 'story-choice':['choice','#choices button'],
+ 'training-intro':['tnt-intro','#choices button'],
+ 'coaching-prices':['course','.course-board'],
+ 'booking-board':['board','#lockBtn'],
+ 'week-planner':['gap','#acts .act'],
+ 'inbox':['inbox','#inboxReader'],
+ 'overtime':['ot','#otActs button'],
+ 'day-job-receipt':['wage','.wage'],
+ 'month-ledger':['monthEnd','.month-ledger'],
+ 'running-order':['call','.running-order'],
+ 'singles-match':['bout','#ringFrame'],
+ 'tag-match':['tag','#ringFrame'],
+ 'match-recap':['recap','.match-recap'],
+ 'pay-envelope':['pay','.show-envelope'],
+ 'back-pay-collection':['collect','#choices button'],
+ 'return-date':['return-date','#choices button'],
+ 'team-planning':['tag-plan','#choices button'],
+ 'ring-training':['gym-call','#choices button'],
+ 'recovery-choice':['recovery-story','#choices button'],
+ 'injury-hold':['injury-review','#choices button'],
+ 'promo-studio':['promo','.promo-line'],
+ 'match-tape':['tape-study','.tape-game'],
+ 'reel-editor':['reel-cut','.reel-game'],
+ 'merch-counter':['merch-table','.merch-game'],
+ 'canteen-counter':['canteen','.canteen-game'],
+ 'pause-recap':['pause','#recapBody'],
+ 'injury-map':['injuries','#injuriesBody'],
+ 'career-goals':['goals','#recapBody'],
+ 'people-notebook':['people','#peopleBody'],
+ 'promotions-notebook':['promotions','#promotionsBody'],
+ 'save-files':['save','#saveFiles[open]'],
+ 'about':['about','#aboutGame[open]'],
+ 'career-ending':['ending','#againBtn'],
+ 'road-trip':['drive','.drive-arcade canvas'],
+ 'lift':['lift','.lift-game .lift-press'],
+ 'chain':['chain','.chain-game .chain-ready'],
+ 'pin-timing':['timing','.timing-beat .timing-hit'],
+ 'rope-break':['rope','.rope-beat .rope-go'],
+ 'ref-count':['nearfall','.nearfall-beat .nearfall-hit'],
+ 'read-the-tell':['tuck','.tuck-beat .tuck-hit'],
+ 'hot-tag':['hot-tag','.hot-tag-beat button'],
+ 'tag-five-count':['five-count','.five-count-beat button'],
+ 'crossbody':['crossbody','.crossbody-beat button'],
+ 'comeback-clap':['clap','.clap-beat .clap-go'],
+ 'pack-down':['pack','.pack-beat button'],
+};
+async function seed(page,kind){
+ await page.evaluate(kind=>{
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  s=freshState();
+  const scene=story.findIndex(sc=>sc.stage===5);
+  Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,scene,stageSeen:5,
+    mode:'month',monthN:4,mon:185,bod:74,sk:9,rp:34,ca:14});
+  s.f.sheetLesson=true;s.f.publicMatchWorked=true;s.f.paidInRing=true;s.known={tnt:true,awf:true,bcw:true};
+  s.owed={widebay:10};
+  const ctx={loc:'Redgum',place:'Before the bell',bg:'show'};
+  const home={loc:'Your Week',place:'First week',bg:'home'};
+  const offers=[{id:'first',v:'pcyc',name:'Showground Carnival Cup',carny:'carnival',w:0},{id:'second',v:'bcw',name:'Redgum Hall',w:1},
+   {id:'third',v:'widebay',name:'Ternhaven weekend card',w:2}];
+  s.mo={n:4,wk:0,stage:5,offers,picked:['first'],played:1,cal:[{show:'first'},{},{},{}]};
+  busy=false;stopTyping();showScreen('play');buildTimeline();updateBars();
+  const queue=(...items)=>{s.q=items;s.qi=0;renderQ();finishTyping();};
+  const bout=(tag=false)=>{
+   const it=makeBout({opp:'Lucky Lachlan',caller:'showboat',finish:'loss',venue:'bcw',w:0,ctx});
+   Object.assign(it.b,{format:'feature',position:'centre',wind:4,heat:3,trust:3});
+   if(tag){startTag(it.b,3,'steady');it.b.phase=2;it.b.tag.wind=4;}
+   return it;
+  };
+  switch(kind){
+   case 'title':showScreen('title');return;
+   case 'circuit':openCircuitMenu();return;
+   case 'name':toName('real');return;
+   case 'chapter':s.stageSeen=-1;s.scene=0;s.step=0;s.q=null;show();return;
+   case 'line':queue(L('tnt','Get your gear out of the rain. We can talk after the session.','n',{ctx}));return;
+   case 'choice':s.q=null;s.scene=story.findIndex(sc=>sc.steps.some(st=>st.choice&&Array.isArray(st.options)&&st.options.length>=3));
+    s.step=story[s.scene].steps.findIndex(st=>st.choice&&Array.isArray(st.options)&&st.options.length>=3);
+    s.stageSeen=story[s.scene].stage;show();finishTyping();return;
+   case 'board':s.mode='board';show();return;
+   case 'inbox':queue({t:'gap',w:0,ctx:home});document.querySelector('.week-inbox-open').click();return;
+   case 'ot':queue({t:'ot',w:0,ctx:{loc:'Day Job',place:'First week',bg:'dayJob'}});return;
+   case 'tnt-intro': case 'course':queue({t:kind,w:0,block:1,ctx:{loc:'Wrestling Training',place:'At the side gate',bg:'trainingYard'}});return;
+   case 'wage': queue(R({kind:'wage',speaker:'Day Job',head:'What the week paid',txt:'Your pay clears. Set aside the fare for Saturday.',amt:100,e:{mon:100},w:0,ctx:{loc:'Day Job',place:'Payday',bg:'dayJob'}}));return;
+   case 'call':queue({t:'call',w:0,ctx,bout:bout(),fare:0});return;
+   case 'bout':queue(bout());return;
+   case 'tag':queue(bout(true));return;
+   case 'recap':queue(R({kind:'match',speaker:'After the bell',head:'Loss by pinfall',look:'wrestler',txt:'You kept the booked finish. The front row was still standing when the bell went.',ctx,e:{bod:-2,rp:3,ca:2},matchCard:{opp:'Shane Danger',tone:'',line:'Lost as agreed',tag:false,stars:4,score:64}}));return;
+   case 'promo':queue(...genGap('promo',0));return;
+   case 'tape-study':queue(...genGap('tape',0));return;
+   case 'reel-cut':
+    s.known.av=true;s.f.matchHighlights='clip';s.matchReel={arena:'camera',venue:'av',opponent:'Shane Danger',shot:'frame',heat:4,trust:3,outcome:'loss'};
+    queue({t:'reel-cut',w:0,ctx:{loc:'Match Reel',place:'Edit the footage',bg:'home'}});return;
+   case 'merch-table':queue(merchVisit('bcw',0,null,true));return;
+   case 'canteen':s.scene=story.findIndex(sc=>sc.loc==='The Kitchen');
+    s.step=story[s.scene].steps.findIndex(st=>st.label==='Kitchen');s.q=null;show();finishTyping();return;
+   case 'pause':case 'injuries':case 'goals':case 'people':case 'promotions':
+    s.injuries={elbow:2,back:6,knee:3};queue({t:'gap',w:0,ctx:home});
+    openNotebook(kind==='pause'?'recap':kind);return;
+   case 'about':showScreen('title');$('aboutBtn').click();return;
+   case 'save':showScreen('title');$('saveFilesBtn').click();return;
+   case 'ending':ending();return;
+   case 'drive':{
+    const it=R({kind:'travel',drive:'ternhaven',head:'The long drive',txt:'Four hours up the road.',ctx:home,w:0,e:{mon:-80}});
+    queue(it);runDriveArcade(it);return;
+   }
+   case 'pack':queue({t:'pay',v:'widebay',w:0,ctx});runPackDown($('choices'),()=>{}, {protectBody:true});return;
+   case 'lift':case 'chain':case 'timing':case 'rope':case 'nearfall':case 'tuck':case 'hot-tag':case 'five-count':case 'crossbody':case 'clap': {
+    const it=bout(kind==='hot-tag'||kind==='five-count'),done=()=>{};queue(it);
+    const box=$('choices');box.replaceChildren();
+    const render={
+     lift:()=>runLiftChallenge(box,{taps:10,ms:4500,deadweight:true},done,done),
+     chain:()=>runChainChallenge(box,['turn','hold','wrist'],done,done),
+     timing:()=>runTimingBeat(box,'Take the pin. Hit the gold.',done,{button:'Hit timing',required:true,pin:true}),
+     rope:()=>runRopeBreak(box,done),
+     nearfall:()=>runNearFall(box,done,{underCover:true,it}),
+     tuck:()=>runTuckRead(box,it,done),
+     'hot-tag':()=>runHotTag(box,it,done,done),
+     'five-count':()=>runTagFiveCount(box,it,done,done),
+     crossbody:()=>runCrossbodyCue(box,it,done,done),
+     clap:()=>runComebackClap(box,done)
+    };render[kind]();return;
+   }
+   default:queue({t:kind,w:0,v:'widebay',part:'away',ctx:kind==='gap'?home:ctx});
+  }
+ },kind);
+ if(kind==='promo')await page.getByRole('button',{name:'Do it straight. No jokes.'}).click();
+ if(kind==='canteen')await page.getByRole('button',{name:/Work the counter. Don’t make it weird/}).click();
+}
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
+ const reports=[];
+ try{
+  const p=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const url=(process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast';
+  const sizes=process.env.ISSUE_SIZE?[process.env.ISSUE_SIZE.split('x').map(Number)]:process.env.ISSUE_QUICK?[[1366,768]]:[[1366,768],[1024,576],[390,844]];
+  for(const [width,height] of sizes){
+   await p.setViewportSize({width,height});
+   const report={width,height,pass:[],fail:[]};reports.push(report);
+   for(const [name,[kind,anchor]] of Object.entries(fixtures)){
+    if(process.env.ISSUE_ONLY && !new RegExp(process.env.ISSUE_ONLY).test(name))continue;
+    try{
+     errors.length=0;await p.goto(url);await seed(p,kind);
+     const locator=p.locator(anchor).filter({visible:true}).first();
+     await locator.waitFor({timeout:8000});
+     await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+     assert.deepEqual(errors,[]);
+     const state=await p.evaluate(()=>({
+      screen:document.querySelector('.screen.active')?.id,
+      family:$('vn').dataset.issueFamily||'',
+      modal:document.querySelector('dialog[open]')?.id||'',
+      pageOverflow:document.scrollingElement.scrollWidth>innerWidth+1
+     }));
+     assert.equal(state.pageOverflow,false,'Whole-page horizontal overflow');
+     if(!process.env.ISSUE_BASELINE){
+      const theme=await p.evaluate(()=>{const ink=getComputedStyle(document.body).getPropertyValue('--issue-ink');return ink.includes('ink.webp')||ink.includes('data:image/webp');});
+      assert.ok(theme,'Shared print plate missing');
+     }
+     if(process.env.ISSUE_SHOTS&&width===1366){
+      fs.mkdirSync(process.env.ISSUE_SHOTS,{recursive:true});
+      await p.screenshot({path:resolve(process.env.ISSUE_SHOTS,name+'.jpg'),type:'jpeg',quality:78});
+     }
+     report.pass.push({name,...state});
+    }catch(e){report.fail.push({name,error:String(e.message).split('\n')[0]});console.log(width,name,'FAIL',e.message.split('\n')[0]);}
+   }
+   console.log(width+'×'+height+': '+report.pass.length+'/'+(report.pass.length+report.fail.length)+' screens rendered');
+  }
+ }finally{await browser.close();}
+ if(process.env.ISSUE_REPORT)fs.writeFileSync(process.env.ISSUE_REPORT,JSON.stringify(reports,null,2)+'\n');
+ if(reports.some(r=>r.fail.length))process.exitCode=1;
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -5643,6 +5643,7 @@ function makeTrainingDebut(){
 }
 
 function show(){
+  ComicHud.screenIssue('story');
   syncCareerBilling();
   busy = false;
   showBoutLayout(false);
@@ -5971,6 +5972,7 @@ function showStoryBeat(key, line){
   return nextLabel;
 }
 function renderLine(st, onCont){
+  ComicHud.screenIssue('line');
   const who = st.who, narr = who === 'narr', you = who === 'you';
   meetStoryPerson(st.who, st.nm);
   if (narr || you) { setLeft(you ? (st.mood || 'n') : typeof st.lm === 'function' ? st.lm(s) : null, you && st.handprint); hideRight(); }
@@ -6066,6 +6068,7 @@ const STORY_CHOICE_STAKES = {
   'After Robby': ['Choose your own crew and wages, but you’ll carry the hall costs.', 'Keep a steady wage. Take nearby dates your body and family can fit.', 'Keep your Saturdays. Stop taking matches this career.', 'Take yourself out of the ring. Your career record stays.']
 };
 function renderChoice(st){
+  ComicHud.screenIssue('choice');
   showStoryBeat(st.sceneBeat,false);
   hideRight(); setLeft('d');
   const sp = $('speaker'), dl = $('dialogue');
@@ -6224,6 +6227,7 @@ function renderStoryResult(){
 }
 /* One result layout for story choices, pay, gap activities and the day job */
 function showResultView(o){
+  ComicHud.screenIssue(o.issue || 'res');
   hideRight(); setLeft(o.mood || 'n');
   const sp = $('speaker'); sp.textContent = o.speaker || 'Result'; sp.className = 'speaker'; setAccent(o.accent || '#ffcc44');
   const dl = $('dialogue'); dl.className = 'dialogue res';
@@ -7070,6 +7074,7 @@ function addStandbyToSavedBoard(mo) {
 }
 
 function renderBoard(){
+  ComicHud.screenIssue('board');
   const mo = s.mo;
   // Board has no dialogue track. Clear the prior scene rather than letting its
   // result box or click indicators linger when a save opens straight to bookings.
@@ -7102,6 +7107,9 @@ function renderBoard(){
     purse.className = 'booking-plan';
     purse.setAttribute('aria-label','Your month at a glance');
     purse.innerHTML = '<div class="booking-totals" role="status"><span>Cash today<b id="boardCash"></b></span><span>Selected trip costs<b id="boardReserve"></b></span><span>Left after costs<b id="boardLeft"></b></span></div><div class="booking-weekends" id="boardWeekends"></div><p class="booking-notice" id="boardPlanNote"></p>';
+  }
+  if(!s.circuit) {
+    [...purse.querySelectorAll('.booking-totals > span')].forEach((stat,i)=>stat.prepend(ComicHud.badge(['money','fuel','money'][i])));
   }
   const list = document.createElement('section');
   list.className = 'booking-scroll';
@@ -7548,6 +7556,7 @@ function renderQ(){
   if (it.t === 'show') { s.q.splice(s.qi, 1, ...genShow(it.w)); it = s.q[s.qi]; }
   if (it.t === 'monthEnd') { s.q.splice(s.qi, 1, ...genMonthEnd()); it = s.q[s.qi]; }
   showBoutLayout(it.t === 'bout');
+  ComicHud.screenIssue(it.t==='res'?it.kind||'res':it.t);
   maybeLesson();
   $('choices').classList.remove('course-pay'); document.querySelector('.course-board')?.remove();
   $('dbox').removeAttribute('data-week-note');
@@ -7649,6 +7658,7 @@ function monthLedger() {
   const head = document.createElement('header');
   const title = document.createElement('b'); title.textContent = 'Month '+NUMW[(s.mo.n-1)%12]+' in numbers';
   const net$ = document.createElement('strong'); net$.textContent = (net >= 0 ? '+$' : '−$') + Math.abs(net);
+  title.prepend(ComicHud.badge('week'));
   head.append(title, net$);
   const cols = document.createElement('div'); cols.className = 'ledger-cols';
   for (const [label, side, sign] of [['In', t.in, '+'], ['Out', t.out, '−']]) {
@@ -7775,7 +7785,7 @@ function renderQRes(it){
     const {opp, tone, line, tag, masked, stars, best, streak, behind} = it.matchCard;
     extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind});
   }
-  showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, injuryChanges:it.injuryChanges, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, matchPay:!!it.paySlip, accent:it.accent, onCont:nextQ });
+  showResultView({ issue:it.kind, speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, injuryChanges:it.injuryChanges, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, matchPay:!!it.paySlip, accent:it.accent, onCont:nextQ });
   if (it.kind==='outreach-messages') $('choices').prepend(messagesButton(inboxItems().find(m=>m.id==='outreach:full')));
   if (it.comicPanels?.length) {
     const button=document.createElement('button');
@@ -9668,6 +9678,7 @@ function renderCanteenShift(it) {
   $('speaker').textContent='Redgum canteen'; $('dialogue').textContent='';
   const box=$('choices'), panel=document.createElement('section');
   panel.className='canteen-game'; panel.setAttribute('aria-label','Redgum canteen order counter');
+  panel.style.setProperty('--canteen-panel','url("'+artworkURL('assets/moments/redgum-canteen.webp')+'")');
   panel.innerHTML='<header class="canteen-head"><strong>Intermission rush</strong><span></span></header>'
     + '<p class="canteen-progress"></p><div class="canteen-queue" aria-label="Orders"></div>'
     + '<div class="canteen-pass" aria-label="Food stations"></div><p class="canteen-tray"></p>'
@@ -15889,7 +15900,7 @@ function showEnvelope(title, state, rows) {
     card.append(image);
   }
   const note=document.createElement('div');note.className='show-envelope-note';
-  const header=document.createElement('h3');header.textContent=title;
+  const header=document.createElement('h3');header.append(ComicHud.badge('money'),title);
   const values=document.createElement('dl');
   for (const [kind,label,text] of rows) {
     const row=document.createElement('div');row.dataset.payLine=kind;
