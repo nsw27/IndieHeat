@@ -2819,8 +2819,11 @@ const LATE_STORY_PLATES = Object.freeze({
 
 const TAG_INTRO_CTX={loc:'Art & Comic Expo',place:'Larkhaven · By the rail after the match',bg:'robbyExpoWatch'};
 const ONE_OFF_CTX=Object.freeze({
+  booking:{loc:'One Night Only',place:'Before doors · Wade’s running order',bg:'backstage'},
   call:{loc:'One Night Only',place:'Before doors · A wrestler’s one-off card',bg:'oneOffBoots'},
   bell:{loc:'One Night Only',place:'In the ring · Your first tag',bg:'hall'},
+  mainEarly:{loc:'The Hour-Long Main',place:'One Night Only · Twenty minutes in',bg:'oneOffClownMain'},
+  mainLate:{loc:'The Hour-Long Main',place:'One Night Only · Still going',bg:'oneOffClownLate'},
   main:{loc:'The Hour-Long Main',place:'One Night Only · Rows start to empty',bg:'oneOffCrowdLeaves'},
   empty:{loc:'One Night Only',place:'One hour later · The pay table',bg:'oneOffPayTable'},
   return:{loc:'The borrowed ring',place:'Service lane · Returning the trailer',bg:'oneOffRingReturn'}
@@ -5100,6 +5103,8 @@ const MOMENTS = {
   gabeSideDoor:{src:'assets/story-moments/gabe-side-door.webp',room:'street',decisionRoom:'street',alt:'Gabe Ward waits in a navy jacket beside the youth hall side door before the match.',panel:'#182b3e',edge:'#e4b775',ink:'#fff0d3',pos:'center',impact:'You know the finish. Do you know the call?'},
   robbyExpoWatch:{src:'assets/story-moments/robby-expo-watch.webp',room:'convention',alt:'Robby watches the wrestling from outside the ring at the convention.',panel:'#231f35',edge:'#eba767',ink:'#ffefd2',pos:'center',impact:'Not on the same match. Not yet.'},
   oneOffBoots:{src:'assets/story-moments/one-off-mick-boots.webp',room:'backstage',alt:'An older wrestler sits backstage with his boot laces loose before the main event.',panel:'#291e22',edge:'#dc9b58',ink:'#fff0d6',pos:'center',impact:'First tag. Last-minute card.'},
+  oneOffClownMain:{src:'assets/story-moments/one-off-clown-main.webp',room:'hall',alt:'A bloodied Wade Kells looms over Mick Doyle during their hardcore main event.',panel:'#31171e',edge:'#e99051',ink:'#fff0d3',pos:'center',impact:'Twenty minutes in. Nobody calls it.'},
+  oneOffClownLate:{src:'assets/story-moments/one-off-clown-late.webp',room:'hall',alt:'Wade and Mick continue the bloody match on a stained canvas after the front row has emptied.',panel:'#271525',edge:'#e77c55',ink:'#ffe9d1',pos:'center',impact:'Still working through the list.'},
   oneOffCrowdLeaves:{src:'assets/story-moments/one-off-crowd-leaves.webp',room:'hall',alt:'Families leave through the side door while the main event goes on in front of rows of empty chairs.',panel:'#28202a',edge:'#de9c59',ink:'#ffeeda',pos:'center',impact:'They kept going. The crowd didn’t.'},
   oneOffPayTable:{src:'assets/story-moments/one-off-empty-pay-table.webp',room:'backstage',alt:'An empty cash tin and a deserted hall after the one-off card.',panel:'#231c26',edge:'#ce8f50',ink:'#f8e8cc',pos:'center',impact:'No promoter. No envelope.'},
   oneOffRingReturn:{src:'assets/story-moments/one-off-ring-return.webp',room:'backstage',alt:'Marlowe reviews the tag footage beside the returned ring trailer.',panel:'#1a2635',edge:'#d3a171',ink:'#ffedd3',pos:'center',impact:'A ring returned. A match worth watching.'},
@@ -5494,12 +5499,12 @@ const MERC_ART = { n:'bust.png', d:'stand.png', h:'taunt.png', a:'reach.png', s:
 const MERC_RING = { stance:'ready', reach:'reach', guard:'guard' };
 const NAMED_BOOKER_ART = Object.freeze({
   kestrel:'party-booker.webp', countryBooker:'country-promoter.webp',
-  dennis:'dennis-karp.webp', raffleOrganiser:'raffle-organiser.webp'
+  dennis:'dennis-karp.webp', raffleOrganiser:'raffle-organiser.webp', wade:'wade-clown.webp'
 });
 function namedBookerId(name) {
   const key=(name || '').trim().toLowerCase().replace(/^the /,'');
   return ({'kestrel booker':'kestrel','pat · kestrel contact':'kestrel','party booker':'kestrel',
-    'country promoter':'countryBooker','dennis karp':'dennis','organiser':'raffleOrganiser'})[key] || '';
+    'country promoter':'countryBooker','dennis karp':'dennis','organiser':'raffleOrganiser','wade kells':'wade'})[key] || '';
 }
 function namedBookerArt(name) {
   const file=NAMED_BOOKER_ART[namedBookerId(name)];
@@ -5521,6 +5526,7 @@ function portraitPath(who, mood, look, handprint, billed) {
     const art = set[face] || set[mood] || set.n;
     return look==='wrestler' ? art : 'assets/bushido/' + look + '/' + art;
   }
+  if (who === 'promo' && namedBookerId(billed)==='wade') return mood==='hurt' || mood==='a' ? 'assets/story-cast/wade-clown-bloodied.webp' : namedBookerArt(billed);
   if (who === 'promo' && namedBookerArt(billed)) return namedBookerArt(billed);
   if (who === 'promo' && isCoastPromoter(billed)) return castArt('coastPromo', mood);
   if (who !== 'trainee' && ['opp','vet','heavy'].includes(who) && s.q?.[s.qi]?.t !== 'bout' && curBg !== 'connorCoaches') {
@@ -6181,6 +6187,12 @@ function renderLine(st, onCont){
   const sp = $('speaker'), dl = $('dialogue');
   sp.textContent = narr ? 'Narration' : you ? (st.nm || (usesRingBilling(st) ? activeRingBilling(st) : s.name)) : (st.nm || CAST[who].name);
   sp.className = 'speaker' + (narr ? ' narr' : '');
+  if (st.nm==='Wade Kells' && curBg==='oneOffClownMain') {
+    const inset=document.createElement('img');
+    inset.className='wade-dialogue-inset';inset.alt='';
+    inset.src=artworkURL(portraitPath('promo',st.mood,null,false,st.nm));
+    sp.prepend(inset);
+  }
   setAccent(narr || you ? CAST.you.rim : CAST[who].rim);
   $('dbox').dataset.side = narr ? 'narr' : you ? 'you' : 'them';
   dl.className = 'dialogue' + (narr ? ' narr' : '');
@@ -16271,9 +16283,10 @@ function firstTagOrigin() {
   Object.assign(match.b,{firstTag:true,trust:1,ring:'standard'});
   return [
     L('narr',s.f.robbyExpoIntro
-      ? 'Wade Kells, a wrestler hiring a hall for one show, offers fifty each. He pairs you with Robby. You remember the bloke in rainbow tights watching from the rail at Larkhaven. Now he’s in your corner.'
-      : 'Wade Kells, a wrestler hiring a hall for one show, offers fifty each. He pairs you with a bloke you haven’t worked with: Robby. Rainbow tights, a grin that looks like an insult, and the front row watching before he’s even through the curtain.',
-      'n',{ctx:ONE_OFF_CTX.call}),
+      ? 'A wrestler named Wade Kells has hired the hall for one night. He pairs you with Robby. You remember the bloke in rainbow tights watching from the rail at Larkhaven. Now he’s in your corner.'
+      : 'A wrestler named Wade Kells has hired the hall for one night. He pairs you with a bloke you haven’t worked with: Robby. Rainbow tights, a grin that looks like an insult, and the front row watching before he’s even through the curtain.',
+      'n',{ctx:ONE_OFF_CTX.booking}),
+    L('promo','Fifty each. Eight minutes for your tag. Mick and I need the full hour, so don’t go taking any of ours.','h',{ctx:ONE_OFF_CTX.booking,nm:'Wade Kells',role:'The clown · Booked himself on top'}),
     L('heavy','Could you do the laces for me, mate? I can get the boots on. I just can’t get down to the knot.','s',{ctx:ONE_OFF_CTX.call,nm:'Mick “The Rig” Doyle',role:'In the main event'}),
     L('narr','You finish the second boot. Mick gives his heel a knock on the concrete to check it, says thanks, and heads out. Robby catches you winding up the spare lace.','n',{ctx:ONE_OFF_CTX.call}),
     L('johnny','You tied his boots? You shouldn’t have. First show with these blokes and now they reckon you’ll do whatever they ask. Makes you look like a pushover.','a',{ctx:ONE_OFF_CTX.call}),
@@ -16290,8 +16303,11 @@ function firstTagAftermath(it,result) {
     L('narr',(result.method==='medical' ? 'You stay with the ref after the stoppage. Robby keeps an eye on the hall while you’re assessed.' :
       picked ? 'You play it straight from the apron. Robby mouths off and gets the kids laughing anyway. They’re reaching for both of you by the end, even with the other team taking up most of the match.'
       : 'You keep trying to get the room back. The bit that works is the look Robby gives the front row while you’re asking the ref to do his job.'),
-      'n',{ctx:ONE_OFF_CTX.main}),
-    L('narr','The main event is an hour of crashes and blood on the canvas. A kid in the front row starts crying. Their dad takes them out. After the next crash two more families get up, then a whole row starts folding its chairs. Wade and Mick look past them. They’ve still got spots to get through. They work the full hour.','n',{ctx:ONE_OFF_CTX.main}),
+      'n',{ctx:ONE_OFF_CTX.mainEarly}),
+    L('narr','Twenty minutes into the main, the clown paint on Wade’s face has gone pink. Mick leaves bloody handprints on the canvas when he gets his feet under him. There’s a kid crying in the front row. Dad puts a hand over the kid’s eyes and takes them outside.','n',{ctx:ONE_OFF_CTX.mainEarly}),
+    L('promo','We’ve still got the rest to do. Don’t ring it yet.','hurt',{ctx:ONE_OFF_CTX.mainEarly,nm:'Wade Kells',role:'Still calling spots'}),
+    L('narr','The canvas has darkened where they keep coming down. A crash sends another family towards the door. Wade stops long enough to point Mick back to the middle, not long enough to look at the seats.','n',{ctx:ONE_OFF_CTX.mainLate}),
+    L('narr','By then a whole row is folding its chairs. Wade and Mick keep going through every spot they wanted. The room is almost empty before they finally go home. They work the full hour.','n',{ctx:ONE_OFF_CTX.main}),
     L('johnny','We had eight minutes and kept checking the front row. Those two had an hour and never noticed it emptying.','s',{ctx:ONE_OFF_CTX.main}),
     L('narr','When the lights come up, Wade is gone. There’s nothing in the tin, and the borrowed ring is still up.','n',{ctx:ONE_OFF_CTX.empty}),
     L('narr',result.method==='medical'
@@ -18678,6 +18694,7 @@ const STORY_PEOPLE = {
   johnny:{name:'Robby',cast:'johnny',role:'Wrestler',bio:'He’s willing to spend half a day in a car for ten minutes in the ring. He’s usually got a joke about it by the time you turn off the highway.'},
   kestrel:{name:'Kestrel Booker',role:'Books the youth hall',bio:'He wants a full match on tape and a photo in the gear you’ll wear. His early slot is a trial, not an automatic place on the roster.'},
   countryBooker:{name:'The Country Promoter',role:'Runs the hall show',bio:'Owns the ring and books the local card. He knows every squeak in those boards, although he won’t thank you for pointing one out.'},
+  wade:{name:'Wade Kells',role:'Wrestler · One-off organiser',bio:'A Māori heavyweight working a carnival clown gimmick. He hired a hall for one night and put himself in its main event.'},
   dennis:{name:'Dennis Karp',role:'Runs the whole building',bio:'Promoter, ring announcer, referee and merch seller. Sometimes all during the same match.'},
   raffleOrganiser:{name:'The Organiser',role:'Runs the backyard raffle',bio:'The ring is borrowed, the barbecue is on and the raffle is the point of the day. She can give you a short match.'},
   terno:{name:'Ternhaven Promoter',cast:'coastPromo',role:'Runs the coast shows',bio:'He’s putting on shows a long way from the city. Getting the boards in and putting up the posters are part of the deal.'},

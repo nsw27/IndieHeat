@@ -8,7 +8,7 @@ This is a source/artwork audit, not a full-campaign playthrough or native Window
 
 | Scope | Verified inventory |
 | --- | --- |
-| Story | 8 chapters / 39 source scene blocks; 66 registered special-moment illustrations in addition to venue backgrounds, portraits and the ring renderer. |
+| Story | 8 chapters / 39 source scene blocks; 68 registered special-moment illustrations in addition to venue backgrounds, portraits and the ring renderer. |
 | Match art | 14 wrestler-specific strike/slam/cover families, plus 29 distinct downed-pose keys. A family uses the standing-art identity instead of trusting the match label. |
 | Circuit | 14 prebuilt playable wrestlers, excluding the custom starter option. Bushido and Merc use their own player art pipelines; the numbers above are not a per-wrestler list of every special player pose. |
 | Visual verification | Gabe’s story decision and ring presentation, including his counted cover; both short desktop sizes. Asset audit checks the registered files are present. |
