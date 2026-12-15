@@ -3711,13 +3711,13 @@ const story = [
     { who:'opp', nm:'Cleric Declan', role:'The undercard', mood:'a', ctx:INTERSTATE_PLATES.undercard, txt:"You don’t open with a finish. Start with a hold. Let them see you’re in trouble before you get out. No, I’m not spending an hour drilling it. The boys know enough." },
     { who:'johnny', mood:'n', ctx:INTERSTATE_PLATES.undercard, txt:"Declan can work when he wants to. His boys won’t even stay down for each other. Six hours in the car and they can’t spare ten minutes for a run-through." },
     { who:'you', choice:true, label:"The undercard", ctx:INTERSTATE_PLATES.undercard, prompt:"Declan’s crew are on before you. Spend your warm-up getting them ready, or leave them to it?", options:[
-      { t:"Take them aside and walk them through safe basics.", preview:'Give the undercard a safer plan; spend your own warm-up time.', e:{bod:-2, rp:4},
-        res:"They listen. In the match one of them still tries to force a bigger spot, and his opponent shuts it down. Nobody gets hurt. After, he thanks you. You both know it won’t stick once the next promoter just needs a body." },
-      { t:"Not your card. Look after your own match.", preview:'Save your energy. The undercard works without your help.', e:{rp:-1},
+      { t:"Take them aside and walk them through safe basics.", preview:'Give the undercard a safer plan; spend your own warm-up time.', e:{bod:-2, rp:4}, f:'showedInterstateCrew',
+        res:"They listen. In the match one of them still tries to force a bigger spot, and his opponent shuts it down. Nobody gets hurt. After, the bloke in jeans gives you a quiet nod. His mate is still explaining what he would’ve hit." },
+      { t:"Not your card. Look after your own match.", preview:'Save your energy for the match. The undercard works without you.', e:{rp:-1}, f:'leftInterstateCrew',
         res:"One of them tries a spot he saw online. No base, no practice. He lands on his neck and gets up slowly. The card looks worse because of it. So does everyone on it." }
     ]},
     { who:'narr', post:{ venue:'interstate', win:'rand', tag:true } },
-    { who:'narr', txt:"1am. Robby’s driving this stretch. You’re both cooked. Next weekend there’s another one, eight hours the other way." },
+    { who:'narr', interstateLoadout:true, txt:"1am. Robby’s driving this stretch. You’re both cooked. Next weekend there’s another one, eight hours the other way." },
     { who:'opp', nm:'Cleric Declan', ctx:INTERSTATE_PLATES.soundcheck, mood:'a', txt:"I’m the heel, but tell them to pull their heads in if they start booing my entrance. I’ve paid for the whole track." },
     { who:'narr', ctx:INTERSTATE_PLATES.soundcheck, txt:"While they’re setting up at the next hall, you hear the same bell in his entrance track three times. The sound kid shows you the timer. Twelve minutes before the music is even over. You’ve been given ten for the whole match." },
     { who:'you', choice:true, label:"Twelve minutes", ctx:INTERSTATE_PLATES.soundcheck, prompt:"Declan can work a hold, but he wants four finishers. You’ve done the drive. Do you take the match or give up your spot?", options:[
@@ -5044,6 +5044,8 @@ function setBg(key){
 const MOMENTS = {
   interstateUndercard:{src:'assets/story-moments/declan-undercard.webp',room:'backstage',decisionRoom:'backstage',alt:'Cleric Declan holds forth in his red and black vestment while two disinterested cronies neglect their warm-up.',panel:'#261838',edge:'#dda361',ink:'#fff1d9',pos:'center top',bill:'Cleric Declan',impact:'One hour to doors'},
   interstateSoundcheck:{src:'assets/story-moments/declan-soundcheck.webp',room:'interstateHall',decisionRoom:'interstateHall',alt:'Cleric Declan jabs a finger at his entrance track on the playback deck beside the empty hall.',panel:'#301925',edge:'#ec7859',ink:'#fff1da',pos:'center top',bill:'Cleric Declan',impact:'12-minute entrance. 10-minute match.'},
+  interstateLoadoutShared:{src:'assets/story-moments/interstate-packdown-shared.webp',room:'backstage',alt:'The wrestler in jeans takes the other end of a ring board after the show.',panel:'#27212c',edge:'#d4a269',ink:'#fff0d9',pos:'center',impact:'Last stack. Two sets of hands.'},
+  interstateLoadoutLeft:{src:'assets/story-moments/interstate-packdown-left.webp',room:'backstage',alt:'The partly stripped ring and a pile of boards are still waiting at pack-down.',panel:'#1c2634',edge:'#d19758',ink:'#ffedd8',pos:'center',impact:'The ring still has to come down.'},
   declanEntrance:{src:'assets/story-moments/declan-entrance.webp',room:'interstateHall',alt:'Cleric Declan gives a mock blessing in the aisle as the crowd loses interest in his entrance.',panel:'#301925',edge:'#ed7859',ink:'#fff1da',pos:'center',bill:'Cleric Declan',impact:'Twelve minutes later…'},
   daybreakCameraTerms:{src:'assets/story-moments/daybreak-camera-terms.webp',room:'backstage',decisionRoom:'backstage',alt:'A single video camera and a memory card sit beside an empty wrestling ring.',panel:'#1a2530',edge:'#d4a269',ink:'#fff0d1',pos:'center',impact:'One camera. Who keeps the footage?'},
   daybreakMissingLights:{src:'assets/story-moments/daybreak-missing-lights.webp',room:'backstage',decisionRoom:'backstage',alt:'An empty light case sits beside the unfinished ring before the charity show.',panel:'#24212b',edge:'#cf915e',ink:'#ffedd3',pos:'center',impact:'Four hours to doors'},
@@ -6029,6 +6031,12 @@ function show(){
     return renderQ();
   }
   if (st.post) { s.step++; s.q = genPost(st.post, sc); s.qi = 0; s.qctx = { loc:sc.loc, place:sc.place || '', bg:sc.bg }; return show(); }
+  if (st.interstateLoadout && interstateLoadoutAvailable(s)) {
+    s.step++;
+    s.q = interstateLoadout(st, s);
+    s.qi = 0;
+    return show();
+  }
   if (st.month) { s.step++; openMonth(); return show(); }
   if (!$('play').classList.contains('active')) showScreen('play');
   if (s.step === 0) leftMood = 'n';
@@ -6387,6 +6395,11 @@ function showResultView(o){
   const cashShown=o.payday || o.matchPay;
   chips.toggleAttribute('data-stat-reveal',!!o.fresh);
   chips.innerHTML = !cashShown && noCash.includes(o.chips) ? o.chips : chipsHTML(cashShown ? {...o.real,mon:0} : o.real);
+  if (o.issue==='interstate-packdown' && !o.real?.bod) {
+    const chip=document.createElement('span');chip.className='chip flat';
+    chip.textContent='No extra Body wear';
+    chips.replaceChildren(chip);
+  }
   if (!cashShown || STAT_KEYS.some(key => key !== 'mon' && o.real?.[key])) (poster ? box : summary).append(chips);
   const autoInjury = !s.circuit && o.fresh && shouldShowInjuryAlert(o.injuryChanges);
   let injuryLink;
@@ -6712,6 +6725,26 @@ function showPay(v, { approach, held, early, unpaid, reply }) {
   }
   if (v === 'tntInter' && !unpaid && Math.random() < .3) return { cash:50, promised:0 };
   return { cash:0, promised:0 };
+}
+// This occupies the original drive step so existing chapter indexes don't move.
+function interstateLoadoutAvailable(state) {
+  return !!(state.f.showedInterstateCrew || state.f.leftInterstateCrew) &&
+    !state.f.ringMedicalSite && !state.f.injuryExit && state.bod>12;
+}
+function interstateLoadout(step, state) {
+  const helped=!!state.f.showedInterstateCrew;
+  const ctx={loc:'Interstate show',place:'After the bell · Pack-down',bg:helped?'interstateLoadoutShared':'interstateLoadoutLeft'};
+  return [
+    R({kind:'interstate-packdown',speaker:'Pack-down',head:helped?'Someone takes the other end':'The boards are still here',
+      txt:helped
+        ? 'Declan and his mate are already at the car. The bloke in jeans puts his phone away and gets a hand under your board. “That hold worked, by the way.” He stays for the last stack.'
+        : 'By the time the first board comes up, all three are out the door. Robby is folding chairs across the hall. You wrestle the boards onto the trolley yourself. Your legs will feel it on the drive home.',
+      e:helped?{}:{bod:-2},ctx,mood:helped?'n':'tired'}),
+    L('narr',helped
+      ? 'Just before one. Robby’s at the wheel. You got the boards onto the trailer in time to beat the hall’s lock-up. Next weekend there’s another one, eight hours the other way.'
+      : 'Well after one. Robby’s driving. You turn sideways to find a way to sit that doesn’t make your legs ache. Next weekend there’s another one, eight hours the other way.',
+      'n',{ctx:{loc:'Robby',place:'Interstate · On the road',bg:'deadlineDrive'}})
+  ];
 }
 function genPost(cfg, scene){
   const won = cfg.win === true ? true : cfg.win === false ? false : cfg.win === 'rand' ? Math.random() < winChance() : !!s.f[cfg.win];
