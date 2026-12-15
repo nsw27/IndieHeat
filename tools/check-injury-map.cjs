@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
  try{
   for(const [width,height] of [[1366,768],[1024,576],[390,844],[360,640]]){
-   const p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+   const p=await browser.newPage({viewport:{width,height},reducedMotion:width===1366?'no-preference':'reduce'});
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.goto((process.env.GAME_URL||'file://'+require('node:path').resolve('index.html'))+'?fast');
    await p.evaluate(()=>{
@@ -36,10 +36,12 @@ const {chromium}=require('playwright');
    const back=map.getByRole('button',{name:/Back · 6\/12 · Lingering/});
    assert.equal(await back.locator('[data-filled]').count(),6);
    assert.match(await back.innerText(),/Flared 4 → 6/);
-   await back.focus();await p.keyboard.press('Space');
    assert.equal(await back.getAttribute('aria-pressed'),'true');
    assert.equal(await map.locator('svg [data-site="back"][data-selected]').count(),1);
-   await p.keyboard.press('Space');assert.equal(await back.getAttribute('aria-pressed'),'false');
+   assert.match(await map.locator('.condition-incident').innerText(),/Match vs Shane Danger · Loss by pinfall/);
+   const glow=map.locator('svg [data-site=back] path');
+   assert.equal(await glow.evaluate(el=>getComputedStyle(el).animationName),width===1366?'condition-flare':'none');
+   await back.focus();await p.keyboard.press('Space');assert.equal(await back.getAttribute('aria-pressed'),'false');
    assert.ok(await map.locator('.condition-figures').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    if(width===1366&&process.env.INJURY_SHOT){
     await p.screenshot({path:'/tmp/ih-injury-body-map.png'});
@@ -64,9 +66,11 @@ const {chromium}=require('playwright');
    assert.equal(await map.getByRole('button',{name:/Elbow · 0\/12 · Clear/}).locator('[data-filled]').count(),0);
    await resume.click();
    await cont.click();assert.equal(await alert.count(),0);
-   await p.locator('#notebookBtn').click();
-   await p.getByRole('button',{name:'Injury map',exact:true}).click();
+   if(await p.locator('#bodyMapBtn').isVisible()) await p.locator('#bodyMapBtn').click();
+   else await p.keyboard.press('i');
    assert.match(await map.innerText(),/Back · 4\/12 · Sore/);
+   assert.match(await map.locator('.condition-incident').innerText(),/Latest recovery.*Rested up/is);
+   assert.equal(await p.evaluate(()=>parseSave(readCareer(SAVE_KEY)).s.lastInjuryUpdate.reason),'recovery');
    await resume.click();
    await p.evaluate(()=>{s.injuries={head:5,neck:3,shoulder:1,elbow:0,back:4,tailbone:2,knee:6,hamstring:2,groin:1};openNotebook('injuries');});
    assert.equal(await map.getByRole('button').count(),10);
@@ -87,6 +91,7 @@ const {chromium}=require('playwright');
    assert.match(await automatic.getByRole('list',{name:'What got worse'}).innerText(),/Back 5 → 6/);
    assert.equal(await map.locator('button[data-site=back][data-worsened]').count(),1);
    assert.match(await map.innerText(),/No big lifts/);
+   assert.match(await map.locator('.condition-incident').innerText(),/Day job.*shift aggravated/is);
    const affordance=await autoClose.boundingBox();
    assert.ok(affordance && affordance.y>=0 && affordance.y+affordance.height<=height+1,'Close map in viewport');
    if(width===1366&&process.env.INJURY_SHOT)await p.screenshot({path:'/tmp/ih-injury-work-popup.png'});

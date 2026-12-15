@@ -48,6 +48,31 @@ const {resolve}=require('node:path');
   await p.evaluate(()=>{s.mon=80;updateBars();show();finishTyping();});
   assert.equal(await p.locator('.week-trip-percent').textContent(),'100%');
   assert.equal(await p.locator('#monL').textContent(),'$80');
+  await p.setViewportSize({width:1366,height:768});
+  await p.evaluate(()=>{s.injuries={back:6,elbow:2};show();finishTyping();});
+  const indexed=p.locator('#acts .act:enabled:visible');
+  const names=await indexed.evaluateAll(bs=>bs.map(b=>b.dataset.k));
+  assert.ok(names.includes('rest') && names.includes('physio'));
+  const checkHighlights=async keys=>{for(const key of keys){
+    const card=p.locator('#acts .act[data-k="'+key+'"]');
+    await card.hover();
+    const colors=()=>card.evaluate(b=>[getComputedStyle(b).backgroundColor,getComputedStyle(b.querySelector('.week-action-detail')).color]);
+    assert.deepEqual(await colors(),['rgb(255, 244, 207)','rgb(38, 25, 22)'],key+' hover ink');
+    assert.equal(await card.locator('[title]').count(),0);
+    assert.equal(await card.getAttribute('title'),null);
+    if(key==='rest' && process.env.WEEK_HOVER_SHOT)await p.screenshot({path:process.env.WEEK_HOVER_SHOT});
+    await p.mouse.move(0,0);
+    // Focus brought in by keyboard receives the same ink and paper.
+    await p.keyboard.press('Tab');await card.focus();
+    assert.deepEqual(await colors(),['rgb(255, 244, 207)','rgb(38, 25, 22)'],key+' focus ink');
+  }};
+  await checkHighlights(names);
+  const extras=p.locator('.week-choice-tabs button').filter({hasText:'Requests'});
+  if(await extras.count()){
+    await extras.click();
+    await checkHighlights(await indexed.evaluateAll(bs=>bs.map(b=>b.dataset.k)));
+  }
+
   assert.deepEqual(errors,[]);
   console.log('Seven unique routine illustrations, event art, and exact live funding percentages verified.');
  }finally{await b.close();}
