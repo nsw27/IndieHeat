@@ -12951,19 +12951,26 @@ function showRingRecovery(state) {
     renderResultPose(state.gear==='merc'?'merc-loss':'result-loss');
     return;
   }
-  if(state.stage!=='knee')return;
+  if(!['knee','seated'].includes(state.stage))return;
   delete art.dataset.bumpDown;
   delete art.dataset.npcLanding;
-  const entry=matchPoseReady[state.gear+'-kneel'];
+  const seated=state.stage==='seated';
+  const key=state.gear+(seated?'-seated':'-kneel');
+  const entry=matchPoseReady[key];
   if (!entry?.aspect) return;
-  const floor=143, center=169, height=76, width=height*entry.aspect;
+  // A bent knee shortens the silhouette, not the wrestler's body. Scale
+  // the foreground pose to the standing art's depth; keep the mat contact.
+  const floor=143, center=seated || state.item.b.position==='corner' ? 155 : 169;
+  const height=seated ? (state.gear==='merc' ? 81 : 85) : 98;
+  const width=height*entry.aspect;
+  art.style.setProperty('--recovery-anchor',center+'px '+floor+'px');
   const image=$('boutResultArt');
   image.setAttribute('href',entry.url);
   for(const [k,v] of Object.entries({x:center-width/2,y:floor-height,width,height}))image.setAttribute(k,v);
   const shadow=$('boutResultShadow');
   for(const [k,v] of Object.entries({cx:center+1,cy:floor-2,rx:width*.35,ry:3.2,opacity:.50}))shadow.setAttribute(k,v);
   $('boutGroundContact').setAttribute('visibility','hidden');
-  art.dataset.resultPose=state.gear+'-kneel';
+  art.dataset.resultPose=key;
   art.dataset.getUp=state.reason;
 }
 function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
@@ -12974,6 +12981,8 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
   const kneeReady=!circuitWrestler() && (b.mask || b.bushidoGear!==false) && !!matchPoseReady[gear+'-kneel']?.aspect;
   if(reason==='kickout' && !kneeReady)return false;
   clearRingRecovery();
+  const seatedReady=kneeReady && !!matchPoseReady[gear+'-seated']?.aspect;
+  if(reason==='rope' && !seatedReady)return false;
   const state=ringRecovery={item:it,last:b.last,gear,incoming,reason,stage:'pending',jobs:[]};
   const move=stage=>{
     if(!ringRecoveryActive(state))return;
@@ -12984,14 +12993,15 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
   const delay=(stage,ms)=>state.jobs.push(delayChallenge(art,()=>move(stage),ms));
   if(reason==='bump') {
     delay('mat',contact);
-    if(kneeReady)delay('knee',Math.max(1140,contact+625));
-  } else if(kneeReady)move('knee');
+    if(kneeReady)delay(b.position==='corner' && seatedReady?'seated':'knee',Math.max(1140,contact+625));
+  } else if(reason==='rope')move('seated');
+  else if(kneeReady)move('knee');
   state.jobs.push(delayChallenge(art,()=>{
     if(!ringRecoveryActive(state))return;
     clearRingRecovery();
     renderResultPose('');
     updateBoutCamera();
-  },reason==='bump'?1510:430));
+  },reason==='bump'?1510:reason==='rope'?1250:430));
   return true;
 }
 function renderRingReferee(b, venue) {
@@ -13007,7 +13017,10 @@ function updateBoutCamera() {
   const motion = art.dataset.motion || '';
   const roster=circuitWrestler();
   const bushidoGear = art.dataset.bushidoGear === 'true';
-  const wide = keepWideView || !!ringCoverScene || art.dataset.resultPose || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
+  const reaction = matchMedia('(min-width:980px)').matches && $('ringFrame').hasAttribute('data-reaction-shot')
+    && !$('choices').querySelector('.ring-skill-game');
+  art.toggleAttribute('data-reaction-camera',reaction);
+  const wide = reaction || keepWideView || !!ringCoverScene || art.dataset.resultPose || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
     || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   const training = art.dataset.drill === 'true';
   if (training) {
@@ -13019,7 +13032,7 @@ function updateBoutCamera() {
     delete art.dataset.plate;
     art.dataset.shot = wide ? 'wide' : 'depth';
     art.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    const base = wide ? 142 : 139;
+    const base = reaction ? 131 : wide ? 142 : 139;
     const pixelW = art.clientWidth, pixelH = art.clientHeight;
     const ratio = pixelW > 0 && pixelH > 0 ? pixelW / pixelH : 2.3;
     const comic = matchMedia('(min-width:980px)').matches &&
@@ -13027,15 +13040,15 @@ function updateBoutCamera() {
       $('choices').querySelector('.match-call-heading[data-count="3"]:not([data-locks-open])');
     if (!$('ringFrame').classList.contains('rope-wobble')) {
       const rope=$('arenaDepthFrontRopes');
-      if (rope) rope.setAttribute('d', comic
-        ? 'M-150 62H650M-150 100H650M-150 139H650'
+      if (rope) rope.setAttribute('d', comic || reaction
+        ? 'M-250 62H750M-250 100H750M-250 139H750'
         : 'M26 62Q250 67 474 62M26 100Q250 105 474 100M26 139Q250 144 474 139');
     }
-    const width = comic ? ratio * base : Math.max(wide ? 285 : 265, Math.min(wide ? 476 : 390, ratio * base));
+    const width = comic || reaction ? ratio * base : Math.max(wide ? 285 : 265, Math.min(wide ? 476 : 390, ratio * base));
     // A tall window shows the raked seats above the ring instead of empty dark.
     const height = Math.min(base + 100, Math.max(base, width / ratio));
     art.toggleAttribute('data-tall', height > base + 6);
-    const x = 250 - width / 2, y = 155 - height;
+    const x = 250 - width / 2, y = (reaction ? 149 : 155) - height;
     art.setAttribute('viewBox', [x,y,width,height].join(' '));
     // Keep the illustrated apron partner inside the wide/tag camera edge.
     const apronX=Math.min(140,Math.max(62,x+25));
@@ -13303,7 +13316,7 @@ function ringMoveBeat(impact,b) {
   return base;
 }
 const matchPoseReady={};
-const COMBAT_POSE_GEARS={bushido:['ready','kneel','slam','clothesline','dropkick','sidekick'],merc:['ready','kneel','slam','clothesline','dropkick','bigboot']};
+const COMBAT_POSE_GEARS={bushido:['ready','kneel','seated','slam','clothesline','dropkick','sidekick'],merc:['ready','kneel','seated','slam','clothesline','dropkick','bigboot']};
 function combatPoseKey(gear,move){ return gear+'-'+move; }
 function preloadMatchPoses() {
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
@@ -14399,6 +14412,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     const contact=incoming ? Math.round(moveBeat.delay*1000)+(incoming==='slam'?5:55) : 260;
     startRingRecovery(it,{contact,incoming});
   }
+  if(!held && animate && !result && playerCanBeDown && last?.motion==='rope-break' &&
+     ['ropes','heel-crawl-rope'].includes(last.move))startRingRecovery(it,{reason:'rope'});
   if(!held && animate && incoming && playerCanBeDown && matchMedia('(prefers-reduced-motion: reduce)').matches) {
     if (incoming==='slam') art.dataset.npcLanding='slam';
     renderResultPose(b.mask?'merc-loss':'result-loss');
@@ -14419,6 +14434,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   }
   renderRingReferee(b,it.venue);
   renderOpponentDown(it,turn ? null : baseOpponentStance,pinVictory,['powerbomb','crossbody'].includes(impact)?'slam':impact,animate);
+  ringFrame.toggleAttribute('data-reaction-shot',!!last && !turn && !b.drill && !b.tag && !result && !kickout && !last.injuryAlert);
   updateBoutCamera();
   if (animate && !countedFinish && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
     if (s.q?.[s.qi] === it && $('vn').classList.contains('in-bout')) {

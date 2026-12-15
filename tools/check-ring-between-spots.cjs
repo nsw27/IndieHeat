@@ -29,11 +29,12 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
       const svg=$('boutResultArt');
       window.ringRecoveryFrames.push({kind,href:svg.getAttribute('href'),
         hidden:getComputedStyle($('boutBushido')).display==='none',
+        height:+svg.getAttribute('height'),
         floor:+svg.getAttribute('y') + +svg.getAttribute('height')});
     }).observe(art,{attributes:true,attributeFilter:['data-get-up']});
    });
 
-   await p.waitForFunction(gear=>['ready','kneel'].every(key=>matchPoseReady[gear+'-'+key]?.aspect>0),gear);
+   await p.waitForFunction(gear=>['ready','kneel','seated'].every(key=>matchPoseReady[gear+'-'+key]?.aspect>0),gear);
    assert.equal(await ring.getAttribute('data-ring-life'),'circle');
    assert.equal(await p.locator('#boutBushido').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'ring-feel-out');
    const stage=async(motion,move,phase=1,countShown=false)=>p.evaluate(({motion,move,phase,countShown})=>{
@@ -44,6 +45,9 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    assert.equal(await ring.getAttribute('data-ring-life'),'reset');
    assert.equal(await p.locator('#paintedOpponent').evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'ring-give-space');
    await stage('bump','sell');
+   await p.waitForFunction(()=>$('boutArt').clientWidth > $('ringBoard').parentElement.clientWidth*.94);
+   const nextBox=await p.locator('#choices button').first().boundingBox();
+   assert.ok(nextBox && nextBox.y+nextBox.height<=height+1,'next exchange is visible without scrolling');
    if(reduced) {
     assert.equal(await ring.getAttribute('data-get-up'),null);
     assert.equal(await p.evaluate(()=>ringRecovery),null);
@@ -54,6 +58,9 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     assert.match(frame.href,new RegExp(gear+'-kneel\\.webp$'));
     assert.equal(frame.hidden,true);
     assert.equal(frame.floor,143);
+    assert.ok(frame.height>=95,'foreground kneeling player retains his larger build');
+    if(process.env.CAPTURE_RING && gear==='bushido' &&
+       await ring.getAttribute('data-get-up')==='bump')await p.screenshot({path:process.env.CAPTURE_RING});
     await p.waitForFunction(()=>!$('boutArt').dataset.resultPose);
     assert.equal(await ring.getAttribute('data-result-pose'),null);
     await stage('near-you','give-two',4);
@@ -68,7 +75,15 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     assert.equal(await ring.getAttribute('data-cover-scene'),null,'interactive count is not repeated');
     assert.equal(await ring.getAttribute('data-get-up'),'kickout','interactive kickout still gets the transitional pose');
     assert.equal(await p.locator('#choices button').first().isEnabled(),true);
-
+    await p.evaluate(()=>s.q[s.qi].b.position='corner');
+    await stage('bump','sell');
+    await p.waitForFunction(()=>ringRecoveryFrames.some(x=>x.href?.includes('-seated.webp')));
+    await stage('rope-break','ropes',2);
+    assert.equal(await ring.getAttribute('data-result-pose'),gear+'-seated');
+    assert.equal(await ring.getAttribute('data-get-up'),'rope');
+    assert.equal(await p.locator('#choices button').first().isEnabled(),true);
+    await stage('rope-break','booked',3);
+    assert.equal(await ring.getAttribute('data-result-pose'),null,'an opponent’s rope break does not seat the player');
    }
    assert.deepEqual(errors,[]);
    console.log(gear,width+'×'+height,reduced?'reduced motion':'grounded mat to knee, then stand; near fall and fast input verified');
