@@ -6672,14 +6672,14 @@ const PARTY_VARIANTS = [
     after:'The parent puts twenty dollars in your hand and says the kids thought you were real. There’s cake on your gear bag. The ring still has to come down before you can leave.' },
   { id:'uncle', name:'A kid’s birthday party',
     flav:'The uncle used to wrestle. He has opinions. The kids just want to see somebody get thrown.',
-    call:'The uncle wants a proper match. The parent wants it gentle. The birthday kid wants you to lose.',
+    call:'The uncle wants a proper match. The parent wants it gentle. The birthday kid wants to see you beat the baddie.',
     head:'The uncle’s party',
     day:'The uncle meets you at the gate and tells you how they used to do it. The parent is behind him with the cake, asking you to keep it soft. You set the ring up between the sprinkler and the clothesline.',
     crowd:'The uncle calls the spots from the plastic chairs. The birthday kid copies him.',
     after:'The uncle shakes your hand like you just worked a show. The parent asks if you’ll do the nephew’s party next year.' },
   { id:'dog', name:'A kid’s birthday party',
     flav:'A small yard, a big dog, and a parent who booked two wrestlers because the kids asked.',
-    call:'Keep it gentle. The dog is loose. The birthday kid picked you as the baddie.',
+    call:'Keep it gentle. The dog is loose. The birthday kid picked you as their hero.',
     head:'The dog’s yard',
     day:'The yard is smaller than the flier made it look. The dog is on a lead that doesn’t hold. You set the ring up with one post in the garden bed so the dog has somewhere to stand that isn’t under the ropes.',
     crowd:'The dog barks every time somebody hits the mat. The birthday kid thinks that’s the cue to boo.',
@@ -6688,7 +6688,7 @@ const PARTY_VARIANTS = [
     flav:'Twins. Two cakes. They couldn’t agree on who the baddie is, so the parent said both of you.',
     call:'Keep it gentle. There are two birthday kids and they want different finishes.',
     head:'The twins’ party',
-    day:'Two names on the banner. The parent shrugs and says they couldn’t agree, so just make it look real and don’t pick a winner until the end. You carry the boards past a pile of presents.',
+    day:'Two names on the banner. The parent shrugs and says they couldn’t agree, so give both kids something to cheer for before the agreed finish. You carry the boards past a pile of presents.',
     crowd:'One twin cheers. The other boos. Their friends pick sides.',
     after:'The twins are still arguing about who won. There’s frosting on the bottom rope.' }
 ];
@@ -11380,7 +11380,7 @@ function genShow(w){
   if (o.standby) return [{t:'circuit-standby', w, ctx:{...ctx, bg:'home'}}];
   const reply = BOOKING_REPLIES[o.reply];
   const tag = !party && isJohnnyTagBooking(o);
-  const format = tag ? 'tag' : chooseMatchFormat(house, o);
+  const format = tag ? 'tag' : chooseMatchFormat(house, party ? {...o, rumble:false} : o);
   const opponents = bookingOpponentPool(s,o.v);
   const previous = lastSinglesOpponent(s);
   const called = o.rematch?.opp || reply?.opponent || (o.circuitCard ? 'Rocco Steel' : '');
@@ -11390,7 +11390,7 @@ function genShow(w){
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const cup = !s.circuit && o.carny==='carnival' && o.name==='Showground Carnival Cup' && !s.f.carnivalCupWon;
-  const bookedWin = cup || !o.traineeLead && !rookie && o.rematch?.plan !== 'grudge' && house.production !== 'local' && format !== 'timed' && Math.random() < winChance();
+  const bookedWin = party || cup || !o.traineeLead && !rookie && o.rematch?.plan !== 'grudge' && house.production !== 'local' && format !== 'timed' && Math.random() < winChance();
   const bg = room || ctx.bg;
   const bout = makeBout({
     opp, caller:tag ? 'veteran' : OPP_CALLERS[opp], finish:format === 'timed' ? 'draw' : bookedWin ? 'win' : 'loss',
@@ -11424,7 +11424,7 @@ function genShow(w){
     } else bout.b.trust = Math.max(2, bout.b.trust);
   }
   if (tag) startTag(bout.b, s.tagTeam.sync, s.tagTeam.plan, s.tagTeam.shortcut);
-  bout.b.politics = !cup && (s.circuit || o.v!=='widebay') ? lockerPolitics(o, w, format, bout.b.finish) : null;
+  bout.b.politics = !party && !cup && (s.circuit || o.v!=='widebay') ? lockerPolitics(o, w, format, bout.b.finish) : null;
   if (bout.b.politics) bout.b.finish = 'loss';
   if (!cup && !tag && !rookie && !o.rematch && format !== 'rumble' && o.carny !== 'party' && !bout.b.politics && s.monthN >= 2 && (s.monthN + w) % 2 === 1) bout.b.liberty = true;
   // Most of them protect their own time. A trusted partner is the exception.
@@ -12240,7 +12240,7 @@ function ringsideCall(b) {
     if (b.phase === 2) return b.tag.lane ? 'Robby wants to bend the rules. The ref can see your corner.' : 'Robby sees a shortcut while the ref is looking away.';
     return (b.tag.legal === 'you' ? 'You’re' : 'Robby’s') + ' legal for the finish.';
   }
-  if (partyBooking(b)) return b.phase === 0 ? 'Twenty kids on the lawn. Give them someone to scream for.'
+  if (partyBooking(b)) return b.phase === 0 ? 'Twenty kids on the lawn. Get them behind you before the baddie takes over.'
     : b.partyOpenedWithKid ? 'The kids are chanting. Keep it going or change the pace?'
     : partyKidReady(b) ? 'The birthday kid is ready. How big do you go?'
       : 'The birthday kid isn’t sure yet. Keep it gentle or go big for the uncle?';
@@ -14899,7 +14899,11 @@ function finishBout(it, result) {
   }
   if (b.carny && CARNY[b.carny]) {
     const party = b.carny === 'party' && PARTY_VARIANTS.find(v => v.id === b.partyId);
-    text += ' ' + (party?.crowd || CARNY[b.carny].crowd);
+    if (b.carny==='party' && won && b.finish==='win' && !result.changedFinish && !result.fumbled && !result.method) {
+      text += b.heat >= 4
+        ? '\n\nThe birthday kid slaps the mat for three before the ref does. The whole front row jumps up. By the time you reach the steps, they’ve made a tunnel of high fives.'
+        : '\n\nAt three, the birthday kid jumps out of their chair. They’re still cheering when you stop at the steps for a high five.';
+    } else text += ' ' + (party?.crowd || CARNY[b.carny].crowd);
   }
   if(b.reelDelivered==='all') text += '\n\nHe watches the replay before he asks if you’re all right. His clip starts at his first move and cuts before the finish. The room cheered, but less of that reaction carries over to you.';
   if(b.reelDelivered==='trade') text += b.reelOutcome==='ceded'
