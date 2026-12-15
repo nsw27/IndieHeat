@@ -5519,10 +5519,11 @@ function updateBars(old){
     else { ghost.className = 'ghost'; ghost.style.transition = 'none'; ghost.style.width = w + '%'; void ghost.offsetWidth; ghost.style.transition = ''; fill.style.width = w + '%'; }
     countUp(lab, k, old[k], v);
     row.querySelector('.delta')?.remove();
-    const fl = document.createElement('div'); fl.className = 'delta ' + (d > 0 ? 'up' : 'down'); fl.textContent = (d > 0 ? '+' : '−') + (k === 'mon' ? '$' : '') + Math.abs(d);
+    const fl = document.createElement('div'); fl.className = 'delta ' + (d > 0 ? 'up' : 'down'); fl.textContent = signedStat(k,d);
+    fl.setAttribute('aria-hidden','true');
     row.dataset.trend = d > 0 ? 'up' : 'down';
     row.appendChild(fl);
-    setTimeout(() => { if (fl.isConnected) { fl.remove(); delete row.dataset.trend; } }, 1900);
+    setTimeout(() => { if (fl.isConnected) { fl.remove(); delete row.dataset.trend; row.classList.remove('hit'); } }, 1900);
     row.classList.remove('hit'); void row.offsetWidth; row.classList.add('hit');
   });
   if (old) {
@@ -5531,10 +5532,11 @@ function updateBars(old){
   }
 }
 function countUp(el, k, from, to){
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent=fmt(k,to); return; }
   const started = performance.now();
   function step(now) {
-    const p = Math.min(1, (now - started) / 700);
-    el.textContent = fmt(k, Math.round(from + (to - from) * p));
+    const p = Math.min(1, (now - started) / 620);
+    el.textContent = fmt(k, Math.round(from + (to - from) * (1-(1-p)**2)));
     if (p < 1) barRolls.set(el, requestAnimationFrame(step));
     else barRolls.delete(el);
   }
@@ -5550,14 +5552,17 @@ const RECAP_STAT_ICONS = {
   sk:'<path d="M3 18h5v-5h5V8h5V3h3m-3 0h3v3"/>',
   ow:'<path d="M12 20V5m0 1c-3-3-7-3-9-2v13c3-1 6-1 9 2m0-13c3-3 7-3 9-2v13c-3-1-6-1-9 2"/>'
 };
-function chipsHTML(e, illustrated = false){
+function signedStat(key,value) {
+  return (value<0?'−':'+')+(key==='mon'?'$':'')+Math.abs(value);
+}
+function chipsHTML(e){
   const out = [];
-  STAT_KEYS.forEach(k => { const v = (e || {})[k]; if (!v) return;
-    const amt = k === 'mon' ? `${v < 0 ? '−' : '+'}$${Math.abs(v)}` : `${v < 0 ? '−' : '+'}${Math.abs(v)}`;
-    const icon = illustrated && RECAP_STAT_ICONS[k]
-      ? `<svg class="recap-stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${RECAP_STAT_ICONS[k]}</svg>` : '';
-    const label = STAT_NAME[k] + " " + amt;
-    out.push(`<span class="chip ${v > 0 ? 'up' : 'down'}">${icon ? icon + "<span>" + label + "</span>" : label}</span>`); });
+  STAT_KEYS.forEach(k => {
+    const v=e?.[k]; if (!v) return;
+    const icon=`<svg class="recap-stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${RECAP_STAT_ICONS[k]}</svg>`;
+    const className=v>0?'up':'down';
+    out.push(`<span class="chip ${className}" data-reward-stat="${k}" data-stat-direction="${className}" style="--stat-delay:${out.length*55}ms">${icon}<span>${STAT_NAME[k]} <strong class="reward-amount">${signedStat(k,v)}</strong></span></span>`);
+  });
   return out.length ? out.join('') : '<span class="chip flat">Nothing much changed</span>';
 }
 
@@ -6248,7 +6253,11 @@ function showResultView(o){
   if (o.fresh) summary.dataset.arrival = o.extra?.dataset.tone === 'win' ? 'reward' :
     o.extra?.dataset.tone === 'changed' || o.real?.bod <= -5 || o.real?.rp < 0 ? 'setback' :
     o.real?.mon > 0 || o.real?.ca > 0 || o.real?.rp > 0 ? 'reward' : 'result';
-  if (o.extra) summary.appendChild(o.extra);
+  if (o.extra) {
+    if (o.fresh && o.real?.mon && (o.payday || o.matchPay))
+      o.extra.dataset.statPayout=o.real.mon>0?'up':'down';
+    summary.appendChild(o.extra);
+  }
   const poster = !!o.extra?.classList.contains('match-recap');
   if (poster) {
     dl.tabIndex = 0;
@@ -6258,7 +6267,8 @@ function showResultView(o){
   const chips = document.createElement('div'); chips.className = poster ? 'chips recap-rewards' : 'chips';
   const noCash = ['<span class="chip flat">No cash</span>', '<span class="chip flat">No cash · a feed</span>'];
   const cashShown=o.payday || o.matchPay;
-  chips.innerHTML = !cashShown && noCash.includes(o.chips) ? o.chips : chipsHTML(cashShown ? {...o.real,mon:0} : o.real, poster);
+  chips.toggleAttribute('data-stat-reveal',!!o.fresh);
+  chips.innerHTML = !cashShown && noCash.includes(o.chips) ? o.chips : chipsHTML(cashShown ? {...o.real,mon:0} : o.real);
   if (!cashShown || STAT_KEYS.some(key => key !== 'mon' && o.real?.[key])) (poster ? box : summary).append(chips);
   const autoInjury = !s.circuit && o.fresh && shouldShowInjuryAlert(o.injuryChanges);
   let injuryLink;
@@ -7912,7 +7922,7 @@ function runDriveArcade(it) {
 
 function rollWage(el, amt, animate){
   const n = el.querySelector('#wageN');
-  if (!animate || FAST) { n.textContent = '$' + amt; if (animate) el.classList.add('pop'); return; }
+  if (!animate || FAST || matchMedia('(prefers-reduced-motion: reduce)').matches) { n.textContent = '$' + amt; if (animate) el.classList.add('pop'); return; }
   const t0 = performance.now(), dur = 950;
   const step = t => { if (!n.isConnected) return; const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
     n.textContent = '$' + Math.round(amt * e);
@@ -13619,7 +13629,7 @@ function drawCrowdStreak(b, last, animate, contact = 0) {
     setTimeout(() => banner.remove(), 2500);
   }
 }
-function drawMatchMeter(id, value, max, label, guide) {
+function drawMatchMeter(id, value, max, label, guide, change = 0) {
   const meter = $(id), row = meter.closest('label');
   meter.value = value;
   meter.setAttribute('aria-valuetext', value+' of '+max+', '+label);
@@ -13633,7 +13643,23 @@ function drawMatchMeter(id, value, max, label, guide) {
   }
   blocks.hidden = !guide;
   for (const [i, segment] of [...blocks.children].entries()) segment.classList.toggle('filled',i<value);
-  $(id === 'boutHeat' ? 'boutCrowdLabel' : id+'Label').textContent = (guide || id === 'boutTrust') ? value+'/'+max+' · '+label : label;
+  const text = $(id === 'boutHeat' ? 'boutCrowdLabel' : id+'Label');
+  text.textContent = (guide || id === 'boutTrust') ? value+'/'+max+' · '+label : label;
+  row.querySelector('.match-stat-delta')?.remove();
+  delete row.dataset.statDirection;
+  if (change) {
+    const delta=document.createElement('span');
+    delta.className='match-stat-delta';
+    delta.setAttribute('aria-hidden','true');
+    delta.textContent=signedStat(id,change);
+    void row.offsetWidth;
+    row.dataset.statDirection=change>0?'up':'down';
+    row.append(delta);
+    setTimeout(()=>{
+      if(!delta.isConnected)return;
+      delta.remove();delete row.dataset.statDirection;
+    },1300);
+  }
 }
 function practiceChoiceNote(b, key) {
   const authored = boutExchange(b)?.moves[key];
@@ -14377,9 +14403,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   meters.style.setProperty('--meter-count',support ? '4' : '3');
   $('supportMeter').hidden = !support;
   $('boutCrowdTitle').textContent = support ? (b.heelCued ? 'Crowd heat' : 'Heat on you') : 'Crowd';
+  const statDelta = (value,old) => animate && Number.isFinite(old) ? value-old : 0;
   drawMatchMeter('boutHeat',b.heat,6,b.drill ? 'Watching the drill' : support && !b.heelCued
     ? ['Quiet','Watching','Stirring','Boos','Loud boos','On their feet','Roaring'][b.heat]
-    : ['Quiet','Watching','Stirring','Clapping','Loud','On their feet','Roaring'][b.heat],guide);
+    : ['Quiet','Watching','Stirring','Clapping','Loud','On their feet','Roaring'][b.heat],guide,statDelta(b.heat,last?.heatBefore));
   const crowdState = comebackCrowd(b);
   const why = $('meterWhy');
   if (why) why.textContent = crowdState === 'quiet'
@@ -14387,10 +14414,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     : crowdState === 'building'
     ? 'Building. The clap can spread. This is the window.'
     : 'They’re up. A rest now costs heat. Spend it on the comeback.';
-  drawMatchMeter('boutWind',b.wind,6,b.wind >= 4 ? 'Ready' : b.wind >= 2 ? 'Fading' : b.wind === 1 ? 'Gassed' : 'Spent',guide);
-  drawMatchMeter('boutTrust',b.trust,4,['Gone','Low','Fair','Good','Strong'][b.trust],guide);
+  drawMatchMeter('boutWind',b.wind,6,b.wind >= 4 ? 'Ready' : b.wind >= 2 ? 'Fading' : b.wind === 1 ? 'Gassed' : 'Spent',guide,statDelta(b.wind,last?.windBefore));
+  drawMatchMeter('boutTrust',b.trust,4,['Gone','Low','Fair','Good','Strong'][b.trust],guide,statDelta(b.trust,last?.trustBefore));
   if (support) drawMatchMeter('boutSupport',b.heelSupport,4,
-    {quiet:'Quiet',building:'Clapping',ready:'Ready for comeback'}[heelCrowdRead(b)],guide);
+    {quiet:'Quiet',building:'Clapping',ready:'Ready for comeback'}[heelCrowdRead(b)],guide,statDelta(b.heelSupport,last?.supportBefore));
   ComicHud.render(it,s.bod,()=>openNotebook('injuries'),showFinishCount);
   const counting = last?.motion === 'rope-break';
   const chant = counting ? 'Count it' : crowdLine(b);
