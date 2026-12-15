@@ -14113,6 +14113,20 @@ function syncExchangeScore() {
   if(score.parentElement!==parent)parent.prepend(score);
 }
 comicExchangeDesktop.addEventListener('change',syncExchangeScore);
+// These are different reads of the bout, not personality variants of
+// one generic taunt. Only show a line once its matching exchange resolves.
+function namedExchangePanel(opponent,b) {
+  const last=b.last, art=NAMED_WRESTLER_REACTIONS;
+  if(opponent==='Nate Vale' && last.move==='mentor-full-call' && b.rookieReset==='lost')
+    return {kind:'nate', path:art.nateReset, words:'Which arm?'};
+  if(opponent==='Tex Wilde' && last.move==='vet-extend' && last.motion==='bump')
+    return {kind:'tex', path:art.texPressure, words:'Your turn after this.'};
+  if(opponent==='Cal Mercer' && last.move==='retry-spot' && !b.fullSpotSaved)
+    return {kind:'cal', path:art.calStumble, words:'Leave it.'};
+  if(opponent==='Rocco Steel' && b.caller==='bully' && last.motion==='bump')
+    return {kind:'rocco', path:art.roccoPressure, words:'On your feet.'};
+  return null;
+}
 function drawExchangePanel(it, opponent, who, animate, moveBeat) {
   const panel=$('exchangePanel'), b=it.b, last=b.last;
   if (!last || last.result || b.tag || b.drill || b.format==='rumble' ||
@@ -14127,7 +14141,8 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat) {
   const tookHit=motion==='bump';
   const landed=['strike','slam'].includes(motion);
   const shane=who==='shane' || opponent==='Shane Danger';
-  const useOpponent=tookHit || last.move==='reel-let-go' || last.move==='concede-cut';
+  const named=!ref && namedExchangePanel(opponent,b);
+  const useOpponent=!!named || tookHit || last.move==='reel-let-go' || last.move==='concede-cut';
   const closeTaunt=shane && useOpponent && last.move!=='reel-let-go';
   const player=activeRingBilling(it);
   const homeGear=!b.mask && b.bushidoGear!==false && !circuitWrestler();
@@ -14141,12 +14156,13 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat) {
   const breathing=homeGear && !useOpponent && !ref && !comeback &&
     (last.move==='breath' || last.move==='wait-crowd' || b.wind<=1);
   const path=ref ? 'assets/referee/'+($('boutArt').dataset.refArt||'club')+'.webp'
+    : named ? named.path
     : useOpponent ? closeTaunt ? 'assets/wrestlers/shane-ring-taunt-close.webp' : shane ? NAMED_WRESTLER_REACTIONS.shaneCamera : opponentArtwork(opponent,who,'a')
     : crowdRally ? 'assets/wrestlers/bushido-crowd-rally.webp'
     : comeback ? 'assets/wrestlers/bushido-comeback-close.webp'
     : breathing ? 'assets/action-poses/bushido-seated.webp'
     : portraitPath('you',landed?'a':b.wind<=1?'hurt':'d',b.mask?'mask':'wrestler',false,player);
-  const words=ref ? 'Break! Back it up.' : useOpponent
+  const words=ref ? 'Break! Back it up.' : named ? named.words : useOpponent
     ? shane ? last.move==='reel-let-go' ? 'Keep that camera on me.' : 'Can’t hear ya!'
       : b.opponentStyle==='bull' ? 'You’re not going anywhere.' : 'Up you get.'
     : crowdRally ? (rally ? 'I hear you!' : 'Let me hear you!')
@@ -14165,7 +14181,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat) {
   panel.dataset.speaker=ref?'ref':useOpponent?'other':'you';
   panel.dataset.beat=motion || 'exchange';
   panel.toggleAttribute('data-closeup',closeTaunt || comeback);
-  panel.dataset.reaction=ref?'ref':closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
+  panel.dataset.reaction=ref?'ref':named?named.kind:closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
   panel.style.setProperty('--reaction-delay',animate?(moveBeat?.delay ?? (tookHit ? .26 : 0))+'s':'0s');
   panel.classList.remove('exchange-reveal');
   panel.hidden=false;
