@@ -38,7 +38,15 @@ const {chromium}=require('playwright');
    const cta=await p.locator('#lockBtn').boundingBox();
    assert.ok(cta&&cta.y>=0&&cta.y+cta.height<=height+1);
    assert.equal(await p.evaluate(()=>document.scrollingElement.scrollWidth<=innerWidth+1),true);
-   if(width===1366 && process.env.HOME_ART_SHOT)await p.screenshot({path:process.env.HOME_ART_SHOT});
+   if(width===1366){
+    const card=await p.locator('#offers .offer').first().evaluate(el=>({
+     title:parseFloat(getComputedStyle(el.querySelector('.on')).fontSize),
+     buttonTop:el.querySelector('.offer-cta').getBoundingClientRect().top,
+     termsBottom:el.querySelector('.st').getBoundingClientRect().bottom
+    }));
+    assert.ok(card.title>=22 && card.buttonTop>=card.termsBottom,'Large type and a separate action row');
+    if(process.env.HOME_ART_SHOT)await p.screenshot({path:process.env.HOME_ART_SHOT});
+   }
   }
   await p.locator('#offers [data-id=second]').click();
   assert.deepEqual((await picked()).slice(0,2),[['first','second'],185]);

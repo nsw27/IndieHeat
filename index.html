@@ -7098,7 +7098,11 @@ function renderBoard(){
     purse.innerHTML = '<div class="booking-totals" role="status"><span>Cash today<b id="boardCash"></b></span><span>Selected trip costs<b id="boardReserve"></b></span><span>Left after costs<b id="boardLeft"></b></span></div><div class="booking-weekends" id="boardWeekends"></div><p class="booking-notice" id="boardPlanNote"></p>';
   }
   if(!s.circuit) {
-    [...purse.querySelectorAll('.booking-totals > span')].forEach((stat,i)=>stat.prepend(ComicHud.badge(['money','fuel','money'][i])));
+    [...purse.querySelectorAll('.booking-totals > span')].forEach((stat,i)=>{
+      const label=document.createElement('span');label.className='booking-total-label';
+      label.append(ComicHud.badge(['money','fuel','money'][i]),stat.firstChild);
+      stat.prepend(label);
+    });
   }
   const list = document.createElement('section');
   list.className = 'booking-scroll';
@@ -9293,12 +9297,16 @@ function renderMatchReel(it) {
   const panel=document.createElement('section');
   panel.className='reel-game'; panel.setAttribute('aria-label','Match reel editor');
   panel.innerHTML='<header class="reel-head"><strong>Cut the match reel</strong><span></span></header>'
+    + '<section class="reel-monitor" aria-label="Storyboard preview"><header><b>Storyboard preview</b><span></span></header><div class="reel-monitor-frames"></div></section>'
     + '<div class="reel-target"></div><p class="reel-brief"></p><div class="reel-bank"></div>'
     + '<div class="reel-timeline" aria-label="Edit timeline"></div>'
     + '<p class="reel-preview" role="status"></p><footer class="reel-actions"></footer>';
   panel.querySelector('.reel-head span').textContent=s.matchReel ? 'VS '+source.opponent : source.opponent;
   const art=artworkURL(arenaImage(source.arena));
   panel.style.setProperty('--film-venue','url("'+art+'")');
+  const crowdArt=artworkURL('assets/arenas/'+ARENA_ART[source.arena]+'-crowd.webp');
+  panel.style.setProperty('--film-crowd','url("'+crowdArt+'")');
+  const monitor=panel.querySelector('.reel-monitor'), frames=monitor.querySelector('.reel-monitor-frames');
   const targets=panel.querySelector('.reel-target'), briefing=panel.querySelector('.reel-brief');
   const bank=panel.querySelector('.reel-bank'), timeline=panel.querySelector('.reel-timeline');
   const preview=panel.querySelector('.reel-preview'), actions=panel.querySelector('.reel-actions');
@@ -9306,7 +9314,7 @@ function renderMatchReel(it) {
   const route=reelReturnPitch(source,s);
   const shots={
     action:{title:REEL_SHOT_TITLES[source.shot],description:'Shows your timing.',img:'assets/bushido/match/reach.png',len:'08s'},
-    crowd:{title:hot?'Crowd on its feet':'A quiet crowd',description:hot?'Opening hook or a chant to end on.':'Not much of a hook.',len:'04s'},
+    crowd:{title:hot?'The crowd reacts':'A quiet crowd',description:hot?'Opening hook or a chant to end on.':'Not much of a hook.',len:'04s'},
     finish:{title:source.outcome==='draw'?'The bell':source.outcome==='win'?'Your winning cover':source.outcome==='loss'?'You take the fall':'The finish',
       description:'Shows how the match ends.',img:source.outcome==='loss'?'assets/bushido/match/result-loss.webp':
         source.outcome==='win'?'assets/bushido/match/result-win.webp':'assets/referee/hall.webp',len:'06s'}
@@ -9316,7 +9324,29 @@ function renderMatchReel(it) {
     if (label) el.textContent=label;
     el.onclick=handler; return el;
   };
+  function frame(key) {
+    const still=document.createElement('span');still.className='reel-still';still.dataset.frame=key;
+    const shot=shots[key];
+    if(shot?.img){
+      const img=document.createElement('img');img.alt='';img.src=artworkURL(shot.img);still.append(img);
+    }
+    return still;
+  }
   let selected=[],target='fans',done=false;
+  function drawMonitor(){
+    monitor.querySelector('header span').textContent=selected.length+' / 2 shots selected';
+    frames.replaceChildren();
+    for(let i=0;i<2;i++){
+      const key=selected[i]||(!i?'action':selected[0]==='crowd'?'finish':'crowd');
+      const card=document.createElement('figure');
+      card.className='reel-monitor-shot';
+      card.dataset.slot=String(i+1);card.dataset.shot=selected[i]||'';
+      const title=document.createElement('figcaption'), label=document.createElement('b');
+      label.textContent=i?(selected[1]?'02 · Ending':'Available shot'):selected[0]?'01 · Opening':'Source footage';
+      title.append(label,shots[key].title);
+      card.append(frame(key),title);frames.append(card);
+    }
+  }
   const finish=(quick=false)=>{
     if (done || !panel.isConnected || s.q?.[s.qi]!==it || !quick && selected.length!==2) return;
     done=true;
@@ -9342,6 +9372,7 @@ function renderMatchReel(it) {
     for (const el of targets.children) el.setAttribute('aria-pressed',String(el.dataset.target===target));
     briefing.textContent=target==='fans' ? (hot?'Crowd → finish for views. Exchange → finish for Crowd Appeal. Exchange → crowd for followers.':'Quiet room: exchange → finish builds Crowd Appeal. The original clip is quicker and may get more views.') :
       (route ? 'Ask '+route.name+' for another '+route.show+' date. ' : '')+'Show your timing before the finish. No public views.';
+    drawMonitor();
     bank.replaceChildren();
     for (const [key,shot] of Object.entries(shots)) {
       const pos=selected.indexOf(key), btn=makeBtn('',()=>{
@@ -9353,8 +9384,7 @@ function renderMatchReel(it) {
       },'reel-shot');
       btn.dataset.shot=key; btn.setAttribute('aria-pressed',String(pos>=0));
       btn.setAttribute('aria-disabled',String(pos<0&&selected.length===2));
-      const still=document.createElement('span'); still.className='reel-still';
-      if(shot.img){const img=document.createElement('img');img.alt='';img.src=artworkURL(shot.img);still.append(img);}
+      const still=frame(key);
       const stamp=document.createElement('b'); stamp.textContent=pos>=0?'SLOT 0'+(pos+1):shot.len; still.append(stamp);
       const label=document.createElement('strong'), note=document.createElement('small');
       label.textContent=shot.title;note.textContent=shot.description;
