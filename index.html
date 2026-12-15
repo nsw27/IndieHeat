@@ -7570,6 +7570,13 @@ function renderQRes(it){
     extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind});
   }
   showResultView({ speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, injuryChanges:it.injuryChanges, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, accent:it.accent, onCont:nextQ });
+  if (it.comicPanels?.length) {
+    const button=document.createElement('button');
+    button.type='button'; button.className='choice-btn highlight-open';
+    button.textContent='▶ Watch match highlights';
+    button.onclick=()=>openComicReplay(it,button);
+    $('choices').prepend(button);
+  }
   if (!s.circuit && it.drive==='ternhaven') {
     const box=$('choices'), normal=box.querySelector('button[data-primary="cont"]');
     const cap=Math.min(RoadArcade.MAX_SAVING,Math.max(0,-(it.real?.mon||0)));
@@ -11832,6 +11839,7 @@ function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed
   b.sixBeat = !s.circuit;
   if (b.sixBeat) {
     if (!drill) b.skill = s.sk || 0;
+    if (!drill && venue==='country' && opp==='Damian') b.damianSuplex=true;
     b.wind = storyBaseStamina(body);
     if (!drill && bumpFatigue() && b.wind > 1) { b.wind--; b.bumpFatigue = true; }
   }
@@ -13768,6 +13776,16 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       updateBoutCamera();
     }
   }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2140);
+  ringFrame.querySelector('.suplex-cut-in')?.remove();
+  if (animate && last?.motion==='slam' && last.move==='slam' && isDamianSuplex(b)) {
+    const cut=document.createElement('img');
+    cut.className='suplex-cut-in';
+    cut.alt='';
+    cut.src=artworkURL('assets/highlights/bushido-damian-country-suplex.webp');
+    cut.onerror=()=>cut.remove();
+    ringFrame.append(cut);
+    setTimeout(()=>cut.remove(),1460);
+  }
   if (animate && last) {
     ringFrame.dataset.hit = 'true';
     const punch = impact === 'bump' ? 1.25 : impact === 'strike' ? 1.1 : 1;
@@ -13956,7 +13974,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   rejection.setAttribute('role','status');
   rejection.setAttribute('aria-atomic','true');
   const moveCards = boutOptions(b,{includeLocked:true});
-  for (const [index, [key, label, missing]] of moveCards.entries()) {
+  for (const [index, [key, usualLabel, missing]] of moveCards.entries()) {
+    const suplex=key==='slam' && isDamianSuplex(b);
+    const label=suplex?'Call the snap suplex':usualLabel;
     const locked = missing.length > 0;
     const button = document.createElement('button');
     button.type = 'button';
@@ -13977,7 +13997,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     tone.textContent = {push:'Push', team:'With him', safe:'Safe', crowd:'Crowd'}[button.dataset.tactic];
     const fullName=document.createElement('span');fullName.textContent=label;fullName.className='match-call-full-name';
     const shortName=document.createElement('span');shortName.className='match-call-short-name';
-    shortName.textContent=COMPACT_MATCH_CALLS[key] || label;
+    shortName.textContent=suplex?'Snap suplex':COMPACT_MATCH_CALLS[key] || label;
     name.replaceChildren(tone,document.createTextNode(' '),fullName,shortName);title.append(name);
     if (locked) {
       button.dataset.locked = 'true';
@@ -14300,6 +14320,113 @@ function matchTimingKind(b,key) {
   return '';
 }
 
+const COMIC_PANEL_TITLE = Object.freeze({
+  suplex:'Snap suplex', dropkick:'Dropkick', sidekick:'Jumping side kick', bigboot:'Big boot',
+  slam:'Slam hits the canvas', clothesline:'Clothesline', 'npc-strike':'The cutoff',
+  'npc-slam':'The counter slam', rope:'Rope break', kickout:'Shoulder up!',
+  tag:'Fresh wrestler in', pin:'Three count', bell:'After the bell'
+});
+function comicFrameKind(last,b) {
+  if (last.result) return !last.result.method && !last.result.draw && !last.result.extraSpot && b.format!=='rumble' ? 'pin' : 'bell';
+  if (last.motion==='slam' && last.move==='slam' && isDamianSuplex(b)) return 'suplex';
+  const action=matchMoveBeat(last,b);
+  if (Object.hasOwn(COMIC_PANEL_TITLE,action)) return action;
+  return ({'rope-break':'rope','near-you':'kickout','near-opp':'kickout',tag:'tag'})[last.motion] || '';
+}
+function recordComicPanel(it) {
+  const {b}=it, last=b.last;
+  if (!last || b.drill || !b.sixBeat) return;
+  const kind=comicFrameKind(last,b);
+  if (!kind) return;
+  const panels=b.comicPanels ||= [];
+  const arena=EVENT_ARENA[b.carny] || (b.interruptions==='public' ? 'street' : VENUE_ARENA[it.venue]) || 'hired';
+  const partner=coverPlayer(it), opponent=pinnedOpponentStance(it);
+  if (!validComicArt(opponent)) return;
+  const style=kind==='pin' || kind==='kickout' ? npcStyleForStance(opponent) : b.opponentStyle;
+  const panel={kind,arena,partner,opponent,
+    ...(NPC_RING_STYLES[style] ? {style} : {}),
+    ...(kind==='pin' ? {under:!last.result.won} : kind==='kickout' ? {under:last.motion==='near-you'} : {})};
+  if (panels.length>=6) panels.shift();
+  panels.push(panel);
+}
+function validComicArt(path) {
+  return typeof path==='string' && /^assets\/[a-zA-Z0-9_ \/'().-]+\.(?:png|webp|jpe?g)$/.test(path) && !path.includes('..');
+}
+function validComicPanels(list) {
+  return list==null || Array.isArray(list) && list.length<=6 && list.every(p=>p
+    && Object.hasOwn(COMIC_PANEL_TITLE,p.kind) && Object.hasOwn(ARENA_ART,p.arena)
+    && ['bushido','merc','robby'].includes(p.partner) && validComicArt(p.opponent)
+    && (p.style==null || Object.hasOwn(NPC_RING_STYLES,p.style)) && (p.under==null || typeof p.under==='boolean'));
+}
+function comicActors(frame) {
+  const {kind,partner,opponent,under,style}=frame;
+  const down=OPPONENT_DOWN_BY_STANCE[opponent.slice(7)];
+  const fallen=down ? 'assets/wrestlers/downed/'+down+'.webp' : opponent;
+  const ready=partner==='robby' ? ROBBY_RING.ready : 'assets/action-poses/'+partner+'-ready.webp';
+  if (kind==='pin' || kind==='kickout') {
+    if (under && style==='nate' && kind==='pin')
+      return [['pair',PIN_POSES['nate-'+partner+'-lateral']],['ref',PIN_POSES['ref-slap']]];
+    const cover=under ? (style ? 'assets/wrestlers/action/'+style+'-cover.webp' : opponent) : PIN_POSES[partner+'-cover'];
+    if (under) return [['left-low',PIN_POSES[partner+(kind==='kickout'?'-escape':'-down')]],['cover-right',cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
+    return [['right-low',fallen],['cover-left',cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
+  }
+  if (kind==='npc-strike' || kind==='npc-slam') {
+    const src=style ? 'assets/wrestlers/action/'+style+(kind==='npc-slam'?'-slam':'-strike')+'.webp' : opponent;
+    return [['left-low',PIN_POSES[partner+'-down']],['rival-action',src]];
+  }
+  const matching=partner!=='robby' && COMBAT_POSE_GEARS[partner].includes(kind);
+  return [[matching?'strike':'left',matching?'assets/action-poses/'+partner+'-'+kind+'.webp':ready],
+    [kind==='slam'?'right-low':'right',kind==='slam'?fallen:opponent]];
+}
+function openComicReplay(it,trigger) {
+  if (document.querySelector('.comic-replay[open]') || s.q?.[s.qi]!==it || !validComicPanels(it.comicPanels)) return;
+  const frames=it.comicPanels;
+  const dialog=document.createElement('dialog');dialog.className='comic-replay';
+  dialog.setAttribute('aria-label','Match highlights');
+  const top=document.createElement('header'), title=document.createElement('b'), caption=document.createElement('span');
+  title.textContent='MATCH HIGHLIGHTS';
+  caption.textContent=(it.ctx?.loc || 'Ringside')+' · '+(it.matchCard?.opp || 'Opponent');
+  top.append(title,caption);
+  const stage=document.createElement('figure');stage.className='comic-replay-stage';
+  const bottom=document.createElement('footer');const trail=document.createElement('span');trail.className='comic-replay-count';trail.setAttribute('role','status');
+  const control=(text,fn)=>{const el=document.createElement('button');el.type='button';el.textContent=text;el.onclick=fn;return el;};
+  let at=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches, timer;
+  const toggle=control('Pause',()=>{playing=!playing;if(playing&&at===frames.length-1)at=0;draw();});
+  const prev=control('‹ Previous',()=>step(-1)), next=control('Next ›',()=>step(1)), close=control('Back to recap',()=>dialog.close());
+  const step=delta=>{playing=false;at=Math.max(0,Math.min(frames.length-1,at+delta));draw();};
+  function draw() {
+    clearTimeout(timer);
+    const frame=frames[at], last=at===frames.length-1;
+    stage.replaceChildren();stage.dataset.panel=frame.kind;
+    const img=(className,path)=>{const el=document.createElement('img');el.className=className;el.alt='';el.draggable=false;el.src=artworkURL(path);return el;};
+    if(frame.kind==='suplex') {
+      stage.append(img('comic-replay-plate','assets/highlights/bushido-damian-country-suplex.webp'));
+    } else {
+      stage.append(img('comic-replay-room',arenaRoomImage(frame.arena)));
+      const ring=document.createElement('i');ring.className='comic-replay-canvas';stage.append(ring);
+      for(const [slot,path] of comicActors(frame)) if(path)stage.append(img('comic-replay-actor '+slot,path));
+    }
+    const copy=document.createElement('figcaption');
+    copy.textContent=frame.kind==='bell' ? it.head : COMIC_PANEL_TITLE[frame.kind];
+    stage.append(copy);
+    trail.textContent=(at+1)+' / '+frames.length;
+    prev.disabled=at===0;next.disabled=last;
+    if(last)playing=false;
+    toggle.textContent=playing?'Pause':last?'Replay':'Play';
+    if(playing)timer=setTimeout(()=>{if(!dialog.open)return;if(!document.hidden)at++;draw();},2300);
+  }
+  bottom.append(prev,trail,next,toggle,close);
+  dialog.append(top,stage,bottom);$('game').append(dialog);
+  dialog.addEventListener('keydown',ev=>{
+    if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();dialog.close();return;}
+    if(ev.key==='ArrowLeft'||ev.key==='ArrowRight'){
+      ev.preventDefault();ev.stopPropagation();step(ev.key==='ArrowLeft'?-1:1);
+    }
+  });
+  dialog.addEventListener('close',()=>{clearTimeout(timer);dialog.remove();trigger?.focus({preventScroll:true});},{once:true});
+  draw();dialog.showModal();close.focus({preventScroll:true});
+}
+
 function advanceBout(it) {
   if (typing) { finishTyping(); return; }
   if (s.q?.[s.qi] !== it || !it.b.last || pinVictoryPending === it) return;
@@ -14312,6 +14439,7 @@ function advanceBout(it) {
     $('choices').querySelector('button')?.focus({preventScroll:true});
     return;
   }
+  recordComicPanel(it);
   if (result) s.q.splice(s.qi, 1, ...finishBout(it, result));
   else {
     const nextPhase = holdPhase ? b.phase : nextBoutPhase(b);
@@ -14644,6 +14772,7 @@ function finishBout(it, result) {
       line:(award ? award.name+' · '+finishLine : savedReel && !won && !draw ? 'Lost as agreed' : finishLine)+(savedReel ? ' · Clip ready for your next free weeknight' : ''), ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
     e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
+  if (b.comicPanels?.length) recap.comicPanels=b.comicPanels.slice();
   if (b.storySpot === 'recoveryHeel') {
     recap.txt += '\n\nYou head home with enough in your legs to get out of the car. The first show back is done. You don’t have to make the next one bigger.';
     return [recap];
@@ -15749,6 +15878,8 @@ function validBout(it) {
     && (it.reply == null || (validBookingReply(it.venue, it.reply) && !!BOOKING_REPLIES[it.reply].offer))
     && (b.ring == null || Object.hasOwn(BOUT_RINGS, b.ring))
     && (b.position == null || Object.hasOwn(RING_POSITIONS, b.position))
+    && (b.damianSuplex==null || b.damianSuplex===true && it.venue==='country' && it.opp==='Damian')
+    && validComicPanels(b.comicPanels)
     && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
     && (b.rideFuelRoll == null || it.venue==='country' && Number.isInteger(b.rideFuelRoll) && b.rideFuelRoll>=0 && b.rideFuelRoll<=99)
     && (b.skill == null || Number.isInteger(b.skill) && b.skill >= 0 && b.skill <= 30)
@@ -15951,6 +16082,7 @@ function validState(x){
       && (i.injuryRecovery == null || typeof i.injuryRecovery==='object' && !Array.isArray(i.injuryRecovery)
         && Object.entries(i.injuryRecovery).every(([site,amount])=>Object.hasOwn(INJURIES,site) && Number.isInteger(amount) && amount>0 && amount<=4))
       && (i.bumpRecovery == null || Number.isInteger(i.bumpRecovery) && i.bumpRecovery>=0 && i.bumpRecovery<=22)
+      && (i.comicPanels==null || i.kind==='match' && validComicPanels(i.comicPanels))
       && (i.matchCard == null || i.kind === 'match' && typeof i.matchCard.opp === 'string' && typeof i.matchCard.line === 'string'
         && typeof i.matchCard.tag === 'boolean' && (i.matchCard.masked == null || typeof i.matchCard.masked === 'boolean')
         && ['', 'win','changed'].includes(i.matchCard.tone)

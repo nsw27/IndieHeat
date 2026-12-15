@@ -1209,6 +1209,7 @@ function matchChoiceReadout(b,move) {
   return {impacts,risk,regional};
 }
 
+function isDamianSuplex(b) { return b.damianSuplex===true && !b.mask && !b.tag && !b.drill && !b.carny && b.interruptions!=='public'; }
 function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null} = {}) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
@@ -1701,7 +1702,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       const wear = comebackLiftWear(b);
       b.wind -= 3; b.heat += canReadComeback(b) && comebackCrowd(b) === 'quiet' ? 1 : 3; b.wear += wear; motion = 'slam';
       if (!b.drill && !b.mask) b.comebackStandout = true;
-      text = wear===0 ? 'He trusts you with his body. On your count he jumps with you, and the slam looks twice as big as it felt. The chairs scrape back all at once.'
+      text = isDamianSuplex(b) ? 'Damian goes up on the call. The snap suplex lands flat in the centre and the ringside chairs scrape back.' : wear===0 ? 'He trusts you with his body. On your count he jumps with you, and the slam looks twice as big as it felt. The chairs scrape back all at once.'
         : b.drill
         ? 'Your partner pushes off when you call it. You turn him over clean.'
         : b.ring === 'soft'
