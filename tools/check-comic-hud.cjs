@@ -48,9 +48,9 @@ const {pathToFileURL}=require('node:url');
    s.q=[it];s.qi=0;showScreen('play');buildTimeline();updateBars();show();finishTyping();
   });
   const damage=p.locator('.comic-damage'), crowd=p.locator('.comic-crowd');
-  assert.equal(await damage.isVisible(),width>=980);
+  assert.equal(await damage.isVisible(),true);
   if(width>=980) {
-   assert.match(await damage.textContent(),/75\/100.*Wear this match \+2.*Back strain 5\/12/s);
+   assert.match(await damage.textContent(),/75\/100.*Match-ready 29\/100.*Wear at bell: \+2.*Back 5\/12/s);
    assert.equal(await crowd.getAttribute('data-reaction'),'clap');
    assert.equal(await crowd.locator('.comic-crowd-stack .on').count(),3);
    assert.equal(await crowd.locator('img').first().evaluate(el=>getComputedStyle(el).animationName),'none');

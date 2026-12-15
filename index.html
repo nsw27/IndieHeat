@@ -6842,7 +6842,7 @@ function isPartyScene(beat) {
     /kid[’']s birthday party/i.test(beat.ctx?.loc || ''));
 }
 function partyScreenContext(beat) {
-  if (!isPartyScene(beat) || beat.ctx?.bg === 'home') return beat.ctx;
+  if (!isPartyScene(beat) || ['home','road'].includes(beat.ctx?.bg)) return beat.ctx;
   if (['partySetup','partySide'].includes(beat.ctx?.bg)) return beat.ctx;
   const place = beat.t === 'call' || beat.speaker === 'Before the bell' ? 'Front lawn · Before the bell'
     : beat.t === 'pay' || beat.kind === 'env' ? 'By the driveway · Pack-down'
@@ -7627,6 +7627,7 @@ function renderQ(){
   else if (it.t === 'gap') { if (renderGap(it) === 'redo') return renderQ(); }
   else if (it.t === 'ot') renderOT(it);
   else if (it.t === 'call') renderShowCall(it);
+  else if (it.t === 'party-crew') renderPartyCrew(it);
   else if (it.t === 'injury-review') renderInjuryReview(it);
   else if (it.t === 'recovery-story') renderRecoveryStory(it);
   else if (it.t === 'redgum-bell') renderRedgumPressure(it);
@@ -10260,9 +10261,23 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
       if(beat.dataset.ready==='true' && (e.key===' '||e.key==='Enter')){e.preventDefault();e.stopPropagation();if(!e.repeat)press();}
     });
   }
-  if (isPin) btn.addEventListener('keydown',e=>{
-    if (e.repeat && (e.key===' '||e.key==='Enter')) e.preventDefault();
-  });
+  if (isPin) {
+    // Judge the visible needle at the instant of the press, not at release.
+    // Native clicks still cover assistive activation; a physical press must
+    // not also start/judge the count a second time on its trailing click.
+    btn.onclick=e=>{if(e.detail===0)press();};
+    btn.addEventListener('pointerdown',e=>{
+      if(e.button!==0 || !e.isPrimary)return;
+      e.preventDefault();
+      btn.focus({preventScroll:true});
+      press();
+    });
+    btn.addEventListener('keydown',e=>{
+      if(e.key!==' '&&e.key!=='Enter')return;
+      e.preventDefault();e.stopPropagation();
+      if(!e.repeat)press();
+    });
+  }
   beat.append(btn);
   const secondary = isPin ? addMatchBack(beat, () => {
     cancelAnimationFrame(frame);opts.onBack?.();
@@ -11913,12 +11928,13 @@ function genShow(w){
     }
     if (injuryRestrictions(s).forced) return [{t:'injury-review',w,ctx:injuryCtx}];
     const extra = bookingExtra(o);
-    if (extra > s.mon) {
+    if (party ? weekTripCost(o)>s.mon : extra>s.mon) {
       s.mo.cal[w].missed = true;
       if (o.held) s.rel[o.v] = Math.max(-4,(s.rel[o.v]||0)-1);
       s.log.push({stage:curStage(),loc:o.name,t:'Missed the show: short on show-day costs'});
       return [R({speaker:'Booking',head:'You can’t cover the trip',
-        txt:'You’re $'+(extra-s.mon)+' short of the $'+extra+' needed on show day. A lift won’t cover that. You call the promoter and give up the spot without spending anything.',
+        txt:party ? 'The party booker calls with the address and asks you to bring the ring up early. You’re $'+(weekTripCost(o)-s.mon)+' short of the $'+weekTripCost(o)+' the trip needs. Nobody has offered a ride. You give the booker time to fill the spot without spending anything.' :
+          'You’re $'+(extra-s.mon)+' short of the $'+extra+' needed on show day. A lift won’t cover that. You call the promoter and give up the spot without spending anything.',
         e:{rp:-2},mood:'s',w,ctx:{...ctx,place:'Before leaving home',bg:'home'}})];
     }
   }
@@ -12003,11 +12019,43 @@ function genShow(w){
     bout.b.trust=Math.min(4,bout.b.trust+1);
     before.push(L('pwife','The two regulars have their time back on the card. I can’t move them. Your partner asked for you in the short slot, though. He wants to go over the opening before doors.','n',{w,ctx}));
   }
-  if (o.carny && CARNY[o.carny]) {
+  if (party && !s.circuit) {
+    const variant=PARTY_VARIANTS.find(v=>v.id===o.partyId);
+    const drive=o.v==='widebay'?'Four hours':'About three hours';
+    const fare=call.fare, extra=bookingExtra(o);
+    const hello={
+      uncle:'The uncle meets you at the gate and starts telling you how he used to work. The parent cuts in: “Please keep it gentle.”',
+      dog:'The parent tries to hold the dog and point at the lawn at the same time. The driveway has to stay clear.',
+      twins:'Two names on the banner, two cakes, and two completely different ideas about who should win. The parent asks you to keep it gentle.'
+    }[variant?.id] || 'You spot the balloons on the letterbox first. The parent asks you to keep the driveway clear and the match gentle.';
+    const home={...ctx,place:'Friday evening · The booker calls',bg:'home'};
+    const road={...ctx,place:'Saturday · '+drive.toLowerCase()+' each way',bg:'road'};
+    const setup={...ctx,place:'At the house · Setting up on the front lawn',bg:'partySetup'};
+    before.push(L('promo','It’s a birthday, not a hall show. One match, twenty kids, and the birthday kid needs a hero. You’ll help with the ring both ways. Get the kids shouting and their parents might come to a show. I might get you another match or two out of it. No promises. Be down before they cut the cake.','n',{nm:'The party booker',role:'Booking the lawn show',ctx:home,w}));
+    before.push(R({kind:'party-drive',speaker:'On the road',head:'The first part of the job',
+      txt:drive+' each way. '+(fare?'You put $'+fare+' into the trip before you see a ring. ':'You’re not paying for the lift. ')+
+        'A message comes through asking if you’ll be first there to unload. The road home is still on your side of the day.',
+      e:{mon:-fare},mood:'n',w,ctx:road}));
+    before.push(R({speaker:'The day of the show',head:variant?.head || 'The birthday ring',
+      txt:hello+' You get the posts and boards off the trailer. One wrestler goes for a smoke before the first post is up. Another says he has to take a call and disappears up the driveway.',
+      e:{bod:-2,mon:-extra},mood:'tired',w,ctx:setup}));
+    before.push({t:'party-crew',w,ctx:setup});
+    call.partyFarePaid=fare;
+    call.fare=0;
+  } else if (o.carny && CARNY[o.carny]) {
     const partyV = o.carny === 'party' ? (PARTY_VARIANTS.find(v => v.id === o.partyId) || PARTY_VARIANTS[0]) : null;
     before.push(R({ speaker:'The day of the show', head:partyV ? partyV.head : CARNY[o.carny].head, txt:partyV ? partyV.day : CARNY[o.carny].day, e:{ bod:-2, mon:-bookingExtra(o) }, mood:'tired', w, ctx:o.carny==='party'?{...ctx,place:'At the house · Setting up on the front lawn',bg:'partySetup'}:ctx }));
   }
   const face = opponentFace(bout.b, opp);
+  if(!s.circuit && !tag && !o.vague && !o.publicShow && format!=='rumble' && s.f.paidTntIntro) {
+    const id=identifyStoryPerson(face,opp);
+    if(id && !s.peopleMet?.[id] && !s.log.some(record=>record.t.endsWith(' vs '+opp))) {
+      const read=['showboat','bully'].includes(bout.b.caller)
+        ? 'You give him the soft handshake Crimson taught you on day one. He barely looks up. “Which corner is the camera on?” You ask for the finish before he can walk off.'
+        : 'You give him the soft handshake Crimson taught you on day one. He gives it back, then steps away from the noise so you can hear the finish. It’s a better start than a promise.';
+      before.push(L(face,read,'n',{nm:opp,role:'Meeting before the match',ctx:party?{...ctx,bg:'partySide',place:'Side gate · First introduction'}:{...ctx,place:'At the curtain · First introduction'},w}));
+    }
+  }
   if (!party && mo.cal.some(c => c.home) && s.f.familyHeard !== s.monthN) {
     s.f.familyHeard = s.monthN;
     before.push(L(face, familyJab(w), 'a', { nm:opp, role:'Thinks a family makes you soft', ctx, w }));
@@ -12023,6 +12071,41 @@ function genShow(w){
     {nm:o.traineeLead, role:'Passed you the opening', ctx:{...ctx, bg:'home'}, w}), call];
 }
 
+function renderPartyCrew(it) {
+  const call=s.q?.slice(s.qi+1).find(row=>row.t==='call' && row.w===it.w), box=$('choices');
+  hideRight();setLeft('tired');
+  $('speaker').textContent='Ring crew';$('speaker').className='speaker narr';
+  $('dialogue').textContent='The canvas is still rolled up. One of the people on the phone mouths “two minutes.” You can get the ring up faster if you take their end, or stop and get everyone back on the job.';
+  const options=[
+    {key:'cover',name:'Take the heavy end',copy:'3 hours · −1 Body · +1 Opening Crowd'},
+    {key:'share',name:'Get everyone back on the job',copy:'4 hours · No extra wear · +1 Starting Trust'}
+  ];
+  box.replaceChildren(...options.map(({key,name,copy})=>{
+    const button=document.createElement('button');button.type='button';button.className='choice-btn';button.dataset.partyCrew=key;
+    const label=document.createElement('strong');label.textContent=name;
+    const sub=document.createElement('small');sub.textContent=copy;
+    button.append(label,sub);
+    button.onclick=()=>{
+      if(s.q?.[s.qi]!==it || call?.t!=='call' || call.bout.b.carny!=='party')return;
+      const b=call.bout.b, cover=key==='cover';
+      const previousCondition=b.careerAccess?.condition ?? s.bod;
+      const projected=Math.max(1,s.bod-Number(cover));
+      const condition=Math.max(0,projected-(call.bout.overbooked?18:0)-(b.conditioningSlip?CONDITIONING_DROP:0));
+      const oldBase=storyBaseStamina(previousCondition+(b.conditioningSlip?CONDITIONING_DROP:0));
+      b.wind=boutLimit(b.wind+Math.min(0,storyBaseStamina(condition+(b.conditioningSlip?CONDITIONING_DROP:0))-oldBase),6);
+      b.careerAccess=matchStatAccess({crowd:s.ca,rep:s.rp,body:condition,restricted:injuryRestrictions(s).shortMatch});
+      if(cover)b.heat=boutLimit(b.heat+1,6);
+      else b.trust=boutLimit(b.trust+1,4);
+      const hours=cover?3:4;
+      s.q.splice(s.qi,1,R({speaker:'Ring crew',head:hours+' hours later',w:it.w,
+        txt:cover?'You and the one person who stayed finish the boards. Your back knows whose end you took. There’s time to let the kids try your name before the bell. They’re already calling it when you duck behind the fence.'
+          :'You walk the trailer list around and give each person one job. They complain, but the ropes go up without you hauling their share. Your opponent helped pull the canvas flat. You’ve got time to agree the finish, not to warm up the crowd.',
+        ctx:{...it.ctx,bg:'partySide',place:'Front lawn · The ring is up'},e:cover?{bod:-1}:{},mood:cover?'tired':'n'}));
+      renderQ();
+    };
+    return button;
+  }));
+}
 function renderCircuitStandby(it){
   const crew = it.t === 'circuit-crew';
   const fare = offerFare({v:'bcw'});
@@ -15226,7 +15309,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       }
       if (timingKind === 'timing') {
         const pin=key==='booked';
-        const prompt=pin ? 'Start the count, then click the same button or press Space when it says PIN NOW.'
+        const prompt=pin ? 'Start the count. Press the button or Space as the needle enters gold. The press is your timing.'
           : 'Press the button as the needle crosses gold. Clean timing can add +1 Crowd.';
         runTimingBeat(choices, prompt, (hit,quality) => {
           go({kind:'timing',quality});
@@ -17325,9 +17408,13 @@ function validState(x){
       || ((i.t === 'gap' || i.t === 'ot' || i.t === 'show') && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && !!x.mo) || (i.t === 'monthEnd' && !!x.mo) || (i.t === 'bout' && validBout(i))
       || (['circuit-standby','circuit-crew'].includes(i.t) && !!x.circuit && !!i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4
         && x.mo?.offers.some(o => o.id === x.mo.cal[i.w].show && o.standby))
+      || (i.t === 'party-crew' && !x.circuit && !!x.mo && i.ctx?.bg==='partySetup'
+        && Number.isInteger(i.w) && i.w>=0 && i.w<4 && x.mo.offers.some(o=>o.id===x.mo.cal[i.w].show && o.carny==='party'))
       || (i.t === 'call' && !!x.mo && i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && i.bout
         && validBout(i.bout) && Object.hasOwn(SHOW_CARDS, i.bout.venue) && (i.bout.b.format === 'tag' || Object.hasOwn(OPP_CALLERS, i.bout.opp))
-        && (i.fare === offerFare({ v:i.bout.venue, reply:i.bout.reply })
+        && (i.partyFarePaid==null || !x.circuit && i.bout.b.carny==='party' && i.fare===0 &&
+          i.partyFarePaid===offerFare(x.mo.offers.find(o=>o.id===x.mo.cal[i.w].show) || {v:i.bout.venue}))
+        && (i.partyFarePaid!=null || i.fare === offerFare({ v:i.bout.venue, reply:i.bout.reply })
           || (i.fare === offerFare({ v:i.bout.venue, reply:i.bout.reply }) + 20 && x.mo.offers.some(o => o.id === x.mo.cal[i.w].show && o.earnedFeature))
           || (i.fare === 0 && x.mo.offers.some(o => o.id === x.mo.cal[i.w].show && o.loan))
           || (i.bout.venue === 'widebay' && [28, 72].includes(i.fare))
@@ -18116,6 +18203,19 @@ function renderConditionRecord(state, alertChanges) {
   header.querySelector('b').textContent='Overall Body · '+state.bod+'/100';
   header.querySelector('meter').value=state.bod;
   box.append(header);
+  const live=state.q?.[state.qi]?.t==='bout' ? state.q[state.qi].b : null;
+  if(live) {
+    const reading=document.createElement('p');
+    reading.className='condition-live-note';
+    const condition=live.careerAccess?.condition;
+    const sites=Object.keys(INJURIES).flatMap(site=>{
+      const n=boutLimit((live.regional?.[site] ?? state.injuries?.[site] ?? 0)+(live.strain?.[site]||0),12);
+      return n?[INJURIES[site].name+' '+n+'/12']:[];
+    });
+    reading.textContent='In the ring: '+(Number.isInteger(condition)?'Match-ready Body '+condition+'/100 · ':'')+
+      'Extra wear +' +(live.wear||0)+' · '+(sites.length?sites.join(' · '):'No marked strain')+'. The diagram below shows your saved injuries.';
+    box.append(reading);
+  }
   const worsened=new Set();
   if (alertChanges) {
     const banner=document.createElement('ul');banner.className='condition-update';

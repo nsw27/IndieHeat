@@ -173,12 +173,13 @@ const ComicHud = (() => {
     }
     for(const [i,segment] of [...crowd.querySelector('.comic-crowd-stack').children].entries())segment.classList.toggle('on',i<b.heat);
     lastCue=b.last;
-    let damage=ring.querySelector('.comic-damage');
+    const meters=ring.closest('.ring-board').querySelector('.bout-meters');
+    let damage=meters.querySelector('.comic-damage');
     if(!damage) {
       damage=document.createElement('button');damage.className='comic-damage';damage.type='button';damage.setAttribute('aria-haspopup','dialog');
       damage.innerHTML='<svg viewBox="0 0 90 64" aria-hidden="true"><path class="ink-speed" d="M14 37h14l8-15 9 30 9-17h26"/></svg>'+
-        '<span><b>Body <span data-body></span></b><small data-wear></small><small data-region></small></span>';
-      ring.append(damage);
+        '<span><b>Body <span data-body></span></b><small data-condition></small><small data-wear></small><small data-region></small><strong>Injury map ↗</strong></span>';
+      meters.append(damage);
     }
     damage.onclick=openInjuries;
     const wear=Math.max(0,b.wear||0);
@@ -187,11 +188,14 @@ const ComicHud = (() => {
     ]).filter(([,load])=>load>0).sort((a,z)=>z[1]-a[1]);
     const areaName=site=>({tailbone:'Tailbone',hamstring:'Hamstring',shoulder:'Shoulder'}[site]||site[0].toUpperCase()+site.slice(1));
     damage.querySelector('[data-body]').textContent=Math.max(0,Math.min(100,careerBody||0))+'/100';
-    damage.querySelector('[data-wear]').textContent=wear?'Wear this match +'+wear:'No wear this match';
-    const fresh=Object.entries(b.last?.moveStrain||{}).sort((a,z)=>z[1]-a[1])[0];
-    damage.querySelector('[data-region]').textContent=fresh ? areaName(fresh[0])+' +'+fresh[1]+' strain' :
-      regions.length ? areaName(regions[0][0])+' strain '+regions[0][1]+'/12' : 'No marked strain';
-    damage.title='Open injury map. Body is your starting career stat; match wear settles after the bell.';
+    const ready=b.careerAccess?.condition;
+    damage.querySelector('[data-condition]').textContent=Number.isInteger(ready) && ready!==careerBody ? 'Match-ready '+ready+'/100' : '';
+    damage.querySelector('[data-wear]').textContent=wear?'Wear at bell: +'+wear:'No extra wear yet';
+    const strains=regions.map(([site,n])=>areaName(site)+' '+n+'/12');
+    damage.querySelector('[data-region]').textContent=strains.length
+      ? strains.slice(0,2).join(' · ')+(strains.length>2?' · +'+(strains.length-2)+' more':'') : 'No marked strain';
+    damage.title='Open injury map. '+(strains.length?'Current strain including this match: '+strains.join(', ')+'.':'No current strain.')
+      +' Extra wear is applied after the bell.';
     damage.dataset.wear=wear>0?'yes':'no';
     if(b.drill || b.heelLed || b.tag || b.format==='rumble' || b.interruptions || b.storySpot) {
       ring.removeAttribute('data-comic-shot');
