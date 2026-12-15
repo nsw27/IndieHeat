@@ -13218,6 +13218,8 @@ function matchPayoff(it) {
     }
     return ringside;
   }
+  if (motion==='rope-break' && move==='booked')
+    return [['No fall','The count doesn’t stand. You still owe the booked finish.']];
   if (b.cutoffState === 'cut' && a.holdPhase && move !== 'wait-crowd') {
     ringside.push([opp, b.storySpot === 'veteran' ? '“That was your bit.” He doesn’t bother looking at the front row.' :
       '“Bring it home.” He says it with his back to the referee.']);
@@ -14155,14 +14157,15 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat) {
 
   const breathing=homeGear && !useOpponent && !ref && !comeback &&
     (last.move==='breath' || last.move==='wait-crowd' || b.wind<=1);
-  const path=ref ? 'assets/referee/'+($('boutArt').dataset.refArt||'club')+'.webp'
+  const refArt=$('boutArt').dataset.refArt==='hall'?'hall':'club';
+  const path=ref ? 'assets/referee/'+refArt+'-break-close.webp'
     : named ? named.path
     : useOpponent ? closeTaunt ? 'assets/wrestlers/shane-ring-taunt-close.webp' : shane ? NAMED_WRESTLER_REACTIONS.shaneCamera : opponentArtwork(opponent,who,'a')
     : crowdRally ? 'assets/wrestlers/bushido-crowd-rally.webp'
     : comeback ? 'assets/wrestlers/bushido-comeback-close.webp'
     : breathing ? 'assets/action-poses/bushido-seated.webp'
     : portraitPath('you',landed?'a':b.wind<=1?'hurt':'d',b.mask?'mask':'wrestler',false,player);
-  const words=ref ? 'Break! Back it up.' : named ? named.words : useOpponent
+  const words=ref ? (last.move==='booked' ? 'Foot on the rope!' : 'Rope! Break it up!') : named ? named.words : useOpponent
     ? shane ? last.move==='reel-let-go' ? 'Keep that camera on me.' : 'Can’t hear ya!'
       : b.opponentStyle==='bull' ? 'You’re not going anywhere.' : 'Up you get.'
     : crowdRally ? (rally ? 'I hear you!' : 'Let me hear you!')
@@ -14597,8 +14600,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   if (support) drawMatchMeter('boutSupport',b.heelSupport,4,
     {quiet:'Quiet',building:'Clapping',ready:'Ready for comeback'}[heelCrowdRead(b)],guide,statDelta(b.heelSupport,last?.supportBefore));
   ComicHud.render(it,s.bod,()=>openNotebook('injuries'),showFinishCount);
-  const counting = last?.motion === 'rope-break';
-  const chant = counting ? 'Count it' : crowdLine(b);
+  const ropeBreak = last?.motion === 'rope-break';
+  const chant = ropeBreak ? 'On the rope!' : crowdLine(b);
   const crowdBar = $('crowdBar');
   crowdBar.hidden = !chant && (!last || ComicHud.crowdRead(b)[0]==='watch');
   $('crowdChant').textContent = chant;
