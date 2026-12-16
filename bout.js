@@ -31,6 +31,19 @@ const INTERRUPTION_CALLS = {
   'signal-steward': { trust:1, text:'The ref gets between the ring and the apron while you both move away. The steward takes over. You’ve still got time to give Marlowe the shot he wanted.' },
   'play-intrusion': { heat:1, trust:-1, wind:-1, text:'You play to the row that’s laughing. The steward gets the bloke down, but your opponent asks why you gave him a bigger audience. It takes a beat to get your match back.' }
 };
+const GABE_COMEBACK = {
+  cue:'Gabe says “Now.” He lets go while the crowd is still clapping.',
+  moves:{
+    'gabe-catch':{label:'Take the opening',heat:2,wind:-1,trust:1,motion:'strike',position:'centre',
+      text:'You catch his cue and send him down with a clothesline. He gets up to a room that wants to see you do it again.'},
+    'gabe-wait':{label:'Wait for the crowd',heat:1,wind:1,trust:-1,position:'ropes',
+      text:'You wait for the clap to spread. Gabe takes back the opening and guides you to the ropes. You get a breath, but the big comeback is gone.'},
+    'gabe-reset':{label:'Keep it simple',heat:-1,trust:1,wind:1,position:'centre',
+      text:'You tell him to keep it short. He takes the hold and nods for the finish. The crowd settles, but you both know what comes next.'}
+  }
+};
+function gabeComeback(b) {return b.hallAudition && b.phase===2 && !b.inRingInjury && !b.drill && !b.tag &&
+  !b.careerAccess?.restricted && b.controlLostAt==null && !b.liberty;}
 const STORY_EXCHANGES = {
   torch:{phase:2,cue:'Crimson gives you the same wrist he used at the first lesson. This time he doesn’t tell you what comes next.',
     moves:{
@@ -557,6 +570,7 @@ function boutExchange(b) {
       : 'The rail is still quiet. Don’t wait forever for a chant. Call a clear opening and make their first shot count.'};
     return beat;
   }
+  if(gabeComeback(b))return GABE_COMEBACK;
   const story = STORY_EXCHANGES[b.storySpot];
   if (b.storySpot === 'recoveryHeel') return story[b.phase] || null;
   return story?.phase === b.phase ? story : null;
@@ -1023,6 +1037,7 @@ function matchMoveRequirements(b, key) {
   if (['shane-steal-focus','declan-read-finish','crowd-ride'].includes(key)) wind(1);
   if (['declan-yield-finish','shane-feed-focus'].includes(key)) wind(2);
   if (key==='declan-reverse') { wind(1); skill(5); }
+  if (key==='gabe-catch') wind(1);
   if (key==='declan-give') wind(1);
   if (key==='rocco-switch') wind(1);
   if (key==='rocco-stand') wind(2);
@@ -1273,6 +1288,10 @@ function boutOptions(b, {includeLocked = false} = {}) {
     if (missing.length) return includeLocked ? [[...letGo,[]],[...reclaim,missing]] : [letGo];
     return includeLocked ? [[...reclaim,[]],[...letGo,[]]] : [reclaim,letGo];
   }
+  if(gabeComeback(b)) {
+    const rows=Object.entries(GABE_COMEBACK.moves).map(([key,move])=>[key,move.label,matchMoveRequirements(b,key)]);
+    return includeLocked ? rows : rows.filter(([, ,missing])=>!missing.length).map(row=>row.slice(0,2));
+  }
   if(inRingPayoff(b)) {
     const rows=payoffRingCalls(b).map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
     return includeLocked ? rows : rows.filter((row)=>!row[2].length).map(row=>row.slice(0,2));
@@ -1440,6 +1459,9 @@ function matchChoiceHint(b, key) {
     case 'payoff-push': return b.matchThread==='ropes' ? 'Surprise him with the clothesline instead · Keep the action in centre' :
       'New move, bigger risk · Land near the ropes and give up the earlier setup';
     case 'payoff-ground': return 'Get a breath back · No extra wear · Give up the big reaction';
+    case 'gabe-catch': return 'Take your comeback, then give Gabe the pin';
+    case 'gabe-wait': return 'Catch your breath · You’ll finish by the ropes';
+    case 'gabe-reset': return 'Save your breath · The room cools down';
     case 'rocco-switch': return 'Use his feet against him · Escape to centre without taking a fall';
     case 'rocco-talk': return 'Keep the next call simple and catch your breath · Stay near the ropes';
     case 'rocco-stand': return 'Biggest crowd reaction · Take the extra fall and take over';

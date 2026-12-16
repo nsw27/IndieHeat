@@ -6648,7 +6648,11 @@ function show(){
   setBg(ctx.bg);
   setLoc(ctx.loc, ctx.place || '');
   updateTimeline(sc.stage);
-  if (st.choice) renderChoice(st); else renderLine(st);
+  if (st.choice) renderChoice(st);
+  else {
+    const panel = shortStoryPanel(sc.steps,s.step,sc.stage);
+    renderLine(panel.line,panel.count>1 ? () => next(panel.count) : undefined);
+  }
   maybeLesson();
   save();
 }
@@ -6777,6 +6781,22 @@ function daybreakRevealCard(){
   portrait.src=artworkURL('assets/leroy/Charlie’s Smug Stage Whisper.png');
   print.append(portrait,badge,title,name);return print;
 }
+// These are display-only joins, not edits to the story or saved scene indexes.
+const STORY_PANEL_FIELDS = new Set(['t','who','txt','mood','ctx','w']);
+function shortStoryPanel(lines,index,stage){
+  const first=lines[index], second=lines[index+1], base={line:first,count:1};
+  // Keep the opening, every decision, reveal, letter, and an authored pause.
+  if (stage===0 || s.circuit || !first || !second ||
+      ![first,second].every(it=>it.who==='narr' && typeof it.txt==='string' &&
+        (!it.t || it.t==='line') && Object.keys(it).every(key=>STORY_PANEL_FIELDS.has(key)))) return base;
+  const ctx=first.ctx;
+  if ((first.mood||'n')!==(second.mood||'n') || first.w!==second.w ||
+      typeof ctx==='function' || typeof second.ctx==='function' || !!ctx!==!!second.ctx ||
+      (ctx && (Object.keys(ctx).some(k=>ctx[k]!==second.ctx[k]) ||
+        Object.keys(second.ctx).some(k=>ctx[k]!==second.ctx[k])))) return base;
+  if(first.txt.includes('\n') || second.txt.includes('\n') || first.txt.length+second.txt.length>385) return base;
+  return {line:{...first,txt:first.txt+' '+second.txt},count:2};
+}
 function renderLine(st, onCont){
   ComicHud.screenIssue('line');
   const who = st.who, narr = who === 'narr', you = who === 'you';
@@ -6820,7 +6840,7 @@ function renderLine(st, onCont){
   const variant = st.byFlag && Object.keys(st.byFlag).find(key => s.f[key]);
   typeText(dl, variant ? st.byFlag[variant] : typeof st.txt === 'function' ? st.txt(s) : st.txt, null, st.slow, !s.circuit && curStage() === 0);
 }
-function next(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.step++; show(); }
+function next(count=1){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.step+=count; show(); }
 
 let choicePreviewSerial = 0;
 // Mark only stated effects. Keep requirements and uncertain outcomes as prose.
@@ -6909,6 +6929,8 @@ function renderChoice(st){
   const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = st.promptTitle ? st.promptTitle(s) : st.label;
   if (st.label === 'The training number') lab.textContent = 'Choose what to do with the flier';
   box.append(lab);
+  const extraStats=[];
+  let hasExtraStats=false;
   showWarChoiceBudget(box,s,st.label);
   st.options.forEach((o,index) => {
     if (o.if && !o.if(s)) return;
@@ -6919,10 +6941,24 @@ function renderChoice(st){
     const option = document.createElement('button');
     option.className = 'choice-btn';
     option.textContent = short ? o.t + ' · need $' + cost + ', you have $' + s.mon : o.t;
-    if (!short) appendChoiceImpacts(option, o.impacts ? o.impacts(s) : [...choiceStatLabels(effects), ...(o.bumps ? [bumpLabel(o.bumps)] : []),
-        ...Object.entries(o.impact || {}).map(([site,n]) => INJURIES[site].name+' +'+n+' strain'),
-        ...(o.goodwill ? [goodwillChoiceLabel(o.goodwill[0],o.goodwill[1])] : [])]);
     const authored = o.preview ?? STORY_CHOICE_STAKES[st.label]?.[index];
+    if (!short) {
+      const impactLabels=o.impacts ? o.impacts(s) : [...choiceStatLabels(effects), ...(o.bumps ? [bumpLabel(o.bumps)] : []),
+        ...Object.entries(o.impact || {}).map(([site,n]) => INJURIES[site].name+' +'+n+' strain'),
+        ...(o.goodwill ? [goodwillChoiceLabel(o.goodwill[0],o.goodwill[1])] : [])];
+      appendChoiceImpacts(option,impactLabels);
+      const strip=option.querySelector('.choice-impacts');
+      // Keep the trade-off visible; put the additional progression numbers behind one control.
+      if (authored && strip && impactLabels.length>2 && curStage()>0) {
+        let retained=0;
+        [...strip.children].forEach(chip=>{
+          const essential=/\b(?:Cash|Body|strain)\b/.test(chip.textContent);
+          if (!essential && retained>=2) {
+            extraStats.push(chip);chip.hidden=true;hasExtraStats=true;
+          } else retained++;
+        });
+      }
+    }
     if (!short && authored) appendChoicePreview(option, typeof authored === 'function' ? authored(s) : authored);
     option.disabled = short;
     option.onclick = ev => {
@@ -6933,6 +6969,18 @@ function renderChoice(st){
     };
     box.append(option);
   });
+  if (hasExtraStats) {
+    const toggle=document.createElement('button');
+    toggle.type='button';toggle.className='match-call-details';
+    toggle.textContent='Show all effects';toggle.setAttribute('aria-expanded','false');
+    toggle.onclick=()=>{
+      const expanded=toggle.getAttribute('aria-expanded')==='true';
+      toggle.setAttribute('aria-expanded',String(!expanded));
+      toggle.textContent=expanded?'Show all effects':'Show fewer effects';
+      extraStats.forEach(chip=>{chip.hidden=expanded;});
+    };
+    lab.append(' ',toggle);
+  }
   typeText(dl, typeof st.prompt === 'function' ? st.prompt(s) : st.prompt || st.label, null, false, true);
 }
 
@@ -8645,7 +8693,8 @@ function renderQ(){
   if (it.t === 'line') {
     if (it.mickBoots) s.f.lacedBoots = true;
     if (it.lm) leftMood = it.lm;
-    renderLine(it, nextQ);
+    const panel=shortStoryPanel(s.q,s.qi,curStage());
+    renderLine(panel.line,()=>nextQ(panel.count));
   }
   else if (it.t === 'res') renderQRes(it);
   else if (it.t === 'gap') { if (renderGap(it) === 'redo') return renderQ(); }
@@ -8695,7 +8744,7 @@ function renderQ(){
   paintPartyTrail(it);
   save();
 }
-function nextQ(){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.qi++; show(); }
+function nextQ(count=1){ if (typing) { finishTyping(); return; } if (busy) return; busy = true; s.qi+=count; show(); }
 /* ---------- Month in numbers ----------
    The month's money and body as one card at month-end, so the grind reads
    as a plan: what came in, what went out, what's sore and what that blocks. */
@@ -8869,8 +8918,8 @@ function renderQRes(it){
   if (it.paySlip) extra = showEnvelopeReceipt(it);
   if (it.kind === 'bills' && s.mo && !s.circuit) extra = monthLedger();
   if (it.matchCard) {
-    const {opp, tone, line, tag, masked, stars, best, streak, behind} = it.matchCard;
-    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind});
+    const {opp, tone, line, tag, masked, stars, best, streak, behind, job} = it.matchCard;
+    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind, job});
   }
   showResultView({ issue:it.kind, speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, injuryChanges:it.injuryChanges, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, matchPay:!!it.paySlip, accent:it.accent, onCont:nextQ });
   if (it.kind==='outreach-messages') $('choices').prepend(messagesButton(inboxItems().find(m=>m.id==='outreach:full')));
@@ -9772,7 +9821,14 @@ function renderGap(it){
   }
   box.append(lab);
   if (!s.circuit) {
-    box.append(storyWeekBrief(nextOffer,next,carried,it.w),renderWeekCondition(s,!!nextOffer&&injuryHold(next)));
+    const brief=storyWeekBrief(nextOffer,next,carried,it.w);
+    if (!nextOffer && ask?.who==='tnt' && !fundsFirst && curStage()<=3 && !s.f.publicMatchWorked && !s.f.hallMatchOnTape) {
+      const suggestion=document.createElement('span');
+      suggestion.className='week-cost-split';
+      suggestion.textContent='Open Crimson Star’s crew request. Helping does not promise a match.';
+      brief.querySelector('.week-brief-date')?.append(suggestion);
+    }
+    box.append(brief,renderWeekCondition(s,!!nextOffer&&injuryHold(next)));
     if(s.f.gymMember || gymDues()) box.append(gymMembershipPanel(()=>{
       renderQ();$('choices').querySelector('.gym-dues-strip button, #acts button:not(:disabled)')?.focus({preventScroll:true});
     }));
@@ -9931,6 +9987,11 @@ function recordImpact(impact) {
   return notes.length ? ' ' + notes.join(' ') : '';
 }
 function familyNight(k){
+  if (!s.circuit && ['gym','promo','rest','work','light'].includes(k)) {
+    const key='familyNight_'+k;
+    if (s.f[key] || k==='rest' && s.f.bedtimeArtSeen) return '';
+    s.f[key]=true;
+  }
   if (k === 'gym') return ' You get home after dinner. The little one leaves a finger on the last page of her book so you can read the ending together. She tells you what you missed.';
   if (k === 'promo') return ' Your eldest watches you record your wrestling speech from the garage door. When you finish, she asks you to say the last bit again, but in your normal voice. You do. It sounds better.';
   if (k === 'rest') return ' You read the kids their bedtime book. Your eldest does the wizard; you do the grumpy dragon. Nobody asks what the finish is. They just want another page.';
@@ -9959,8 +10020,12 @@ function regularWorkBeat(w, followup = false) {
     ? ' Your regular $'+amt+' still comes through. The overtime was paid separately.'
     : ' After work fuel and meals, $'+amt+' goes into your wallet. Household bills are separate.';
   const site = workFlare(s,worn);
+  const recurring=!s.circuit && s.f.regularWorkReceiptSeen;
+  if(!s.circuit)s.f.regularWorkReceiptSeen=true;
   return R({kind:'wage',speaker:'Day Job',head:followup ? 'Regular week, no free evenings' : worn ? 'A deal closed, a stiff back' : 'What the week paid',
-    txt:(followup ? thought : pick('officeShift',T.shift)+' '+thought)+payLine+(worn ? ' Saturday starts a step slower. Rest or a light night would have bought the breath back.' : ' You can still give Saturday a full night.'),
+    txt:recurring
+      ? (followup?'Regular pay is separate from overtime. The extra hours leave you tired.':worn?'The week pays as usual, but the driving and meetings leave you stiff.':'Regular pay goes into the wrestling wallet.')
+      : (followup ? thought : pick('officeShift',T.shift)+' '+thought)+payLine+(worn ? ' Saturday starts a step slower. Rest or a light night would have bought the breath back.' : ' You can still give Saturday a full night.'),
     e:{mon:amt,bod:worn ? -2 : -1},impact:site ? {[site]:1} : undefined,amt,payLabel:'Regular work pay',mood:worn ? 'tired' : 'n',w,ctx:weekCtx(w,'Day Job','dayJob')});
 }
 function genGap(k, w){
@@ -10059,8 +10124,9 @@ function genGap(k, w){
   // Recovery results are reported only after the actual Body roll and injury
   // relief have been applied in renderQRes, never at the optimistic endpoint.
   const bookMoment = k === 'rest' && !s.circuit && !s.f.bedtimeArtSeen;
+  const family=familyNight(k);
   if (bookMoment) s.f.bedtimeArtSeen = true;
-  return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + familyNight(k), e:map[3], injuryRecovery:k === 'rest' && !s.circuit ? injuryRecoveryPlan(s,k) : undefined, bumpRecovery:k === 'rest' ? 22 : 0, mood:map[4], w, ctx:weekCtx(w, bookMoment ? 'Bedtime at home' : 'Your Week', bookMoment ? 'bedtimeBook' : map[5]) })];
+  return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + family, e:map[3], injuryRecovery:k === 'rest' && !s.circuit ? injuryRecoveryPlan(s,k) : undefined, bumpRecovery:k === 'rest' ? 22 : 0, mood:map[4], w, ctx:weekCtx(w, bookMoment ? 'Bedtime at home' : 'Your Week', bookMoment ? 'bedtimeBook' : map[5]) })];
 }
 function renderOT(it){
   hideRight(); setLeft('tired');
@@ -10202,6 +10268,11 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
     }
     verdict.append(label);
     score.append(verdict);
+    if(recap.job){
+      const job=document.createElement('span');job.className='recap-job';
+      job.dataset.kept=String(recap.job.startsWith('Job done'));
+      job.textContent=recap.job;score.append(job);
+    }
     if (recap.stars != null) {
       const rating = document.createElement('div');
       rating.className = 'recap-stars' + (recap.best ? ' best' : '');
@@ -14838,6 +14909,31 @@ function readMatchJob(b,{finishOnly=false}={}) {
   return ending+(b.finish==='loss'?' A clean loss can still build Rep.':'');
 }
 
+function matchJobHeadline(b,opp,turn) {
+  if(turn)return '';
+  if(b.inRingInjury?.kind==='stop') return 'The ref has stopped the match.';
+  if(b.inRingInjury?.kind==='modify') return 'Protect the injury. Use a short finish.';
+  if(threatensBookedFinish(b)) return 'He’s trying to take your booked pin.';
+  if(b.drill)return 'Practise the call, not the win.';
+  if(b.hallAudition)return 'Get them cheering for you, then let Gabe win.';
+  if(warRookieMatch(b))return 'Make Nate look ready. Nate gets the pin.';
+  if(b.carny==='party')return 'Keep it gentle. Finish before cake.';
+  if(b.format==='rumble')return 'Stay in long enough to get noticed.';
+  if(b.finish==='draw')return 'Keep the match going until the bell.';
+  if(b.tag)return b.finish==='win'?'Work together. Your team gets the pin.':'Make the other team earn the pin.';
+  if(b.mask && b.finish==='loss')return 'Give the crowd a reason to boo you. Take the pin.';
+  return b.finish==='win' ? 'Get them behind you. You get the pin.' : 'Get them behind you, then give '+opp+' the pin.';
+}
+function jobVerdict(b,result) {
+  if(result.method==='medical')return 'Stopped for safety';
+  if(result.opponentChanged)return 'Opponent broke the agreement';
+  if(result.fumbled)return 'The finish broke down';
+  if(result.changedFinish || result.method || (b.finish==='win' && !result.won) || (b.finish==='loss' && result.won) || (b.finish==='draw' && !result.draw))return 'Booked finish not kept';
+  if(b.hallAudition && !result.won)return 'Job done · Gabe gets the pin';
+  if(warRookieMatch(b) && !result.won)return 'Job done · Put Nate over';
+  return 'Job done · Kept the plan';
+}
+
 function bodyRead(b) {
   if (!b.sixBeat || b.drill || b.mask) return '';
   const a = b.careerAccess, bits = [];
@@ -14850,7 +14946,7 @@ function bodyRead(b) {
   return bits.join(' ');
 }
 function ringsideCall(b) {
-  if (warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming' || pressureReply(b) || opponentTell(b) || b.tag?.save==='broken' || threatensBookedFinish(b)) return boutCue(b);
+  if (gabeComeback(b) || warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming' || pressureReply(b) || opponentTell(b) || b.tag?.save==='broken' || threatensBookedFinish(b)) return boutCue(b);
   if (inRingPayoff(b)) return matchThreadCue(b);
   if (crowdRallyCue(b)) return 'One kid starts your chant. The next seats pick it up. Come up now or use the moment to breathe?';
   if (daybreakShowdown(b)) return {
@@ -15554,6 +15650,7 @@ const MOVE_BEATS = {
 function matchMoveBeat(last, b) {
   if (!last) return '';
   const {move,motion}=last;
+  if (move==='gabe-catch')return 'clothesline';
   if (move==='payoff-ropes'||move==='payoff-push' && b.matchThread!=='ropes')return 'dropkick';
   if (move==='payoff-crowd'||move==='payoff-push')return 'clothesline';
   if(move==='rebound-send')return 'rebound-run';
@@ -16549,7 +16646,7 @@ function drawVsStatus(it, animate) {
 const comicExchangeDesktop=matchMedia('(min-width:980px)');
 function syncExchangeScore() {
   const frame=$('ringFrame'), score=$('boutScore'), panel=$('exchangePanel');
-  const spread=comicExchangeDesktop.matches && !panel.hidden && $('vn').classList.contains('in-bout');
+  const spread=comicExchangeDesktop.matches && (!panel.hidden || $('choices').hasAttribute('data-call-deck')) && $('vn').classList.contains('in-bout');
   const parent=spread?$('ringBoard').parentElement:frame;
   if(score.parentElement!==parent)parent.prepend(score);
 }
@@ -17204,9 +17301,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   } else delete ringFrame.dataset.pop;
   const dialogue = $('dialogue'), choices = $('choices'), ringCue = $('ringCue');
   choices.removeAttribute('data-ring-board-folded');
+  choices.removeAttribute('data-call-deck');
   const headline = last ? ringsideReaction(b) : ringsideCall(b);
   $('matchPrompt').hidden = !!last && !turn;
-  const read = !pressureReply(b) && !shaneLiveRead(b) && canUseScoutedRead(b);
+  const read = !gabeComeback(b) && !pressureReply(b) && !shaneLiveRead(b) && canUseScoutedRead(b);
   $('matchPrompt').textContent = turn ? 'The winner gets first claim on a title shot.' : last ? '' : read ? {
     veteran:'You saw his opening earlier. Make his '+(calledVeteranStrike(b)||'forearm')+' look convincing and give the crowd time to boo.',
     bully:'From the opener: take the rope where the referee can see your boot.',
@@ -17229,11 +17327,22 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const needs = spotCue==='stolen' ? reelSpotNeeds(b) : [];
   const spotRead = spotCue==='open' ? 'His cue: “Yours.”' : spotCue==='stolen' && needs.length
     ? 'To take it back, you needed '+needs.join(' · ')+'.' : '';
-  const job=$('matchJob'), jobText=!s.circuit && !last && !turn
-    ? spotRead ? readMatchJob(b,{finishOnly:true})+' '+spotRead : readMatchJob(b) : '';
+  const job=$('matchJob');
   const featured = !last && !turn && !s.circuit ? featuredBonusStatus(b) : null;
-  job.textContent=jobText;job.hidden=!jobText;
-  if (featured && jobText) {
+  job.replaceChildren();
+  job.hidden=!!last;
+  if(!job.hidden){
+    const label=document.createElement('b');label.textContent='Your job';
+    const jobLine=document.createElement('strong');jobLine.textContent=matchJobHeadline(b,opponent,turn);
+    job.append(label,jobLine);
+    if(spotRead || nearRopes(b) && b.phase===3 || b.wind<=1 || b.careerAccess?.restricted){
+      const hint=document.createElement('small');
+      hint.textContent=spotRead || (nearRopes(b) && b.phase===3 ? 'Clear the ropes before the pin.' : b.careerAccess?.restricted ? 'No big lifts.' : 'Low stamina. Look for a short move.');
+      job.append(hint);
+    }
+    $('dbox').insertBefore(job,$('prepStatus'));
+  }
+  if (featured && !job.hidden) {
     const target = document.createElement('span');
     target.className = 'feature-match-progress';
     target.textContent = featured.ready
@@ -17242,10 +17351,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     job.append(target);
   }
   const firstTagInset=firstTagComic(b);
-  const showCallInFull = !inRingPayoff(b) && (!!last || !!b.firstTag || b.storySpot==='firstFramehouse' || (b.storySpot==='ash' && b.phase===1) || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6);
+  const repeatCue=!last && !turn && $('matchPrompt').textContent===boutCue(b);
+  const showCallInFull = !repeatCue && !inRingPayoff(b) && (!!last || !!b.firstTag || b.storySpot==='firstFramehouse' || (b.storySpot==='ash' && b.phase===1) || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6);
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
-  $('boutDetails').hidden = showCallInFull || inRingPayoff(b);
+  $('boutDetails').hidden = showCallInFull || inRingPayoff(b) || repeatCue;
   $('boutDetailsLabel').textContent = 'Full call';
   $('boutDetails').open = false;
   $('vn').querySelector('.main').scrollTop = 0;
@@ -17271,7 +17381,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   }[art.dataset.interruption];
   ringCue.textContent = result ? '' : last ? (incoming==='strike' && NPC_RING_STYLES[b.opponentStyle] ?
     (b.opponentStyle==='bull' ? moveBeat.line : 'His '+NPC_RING_STYLES[b.opponentStyle].strike+' lands') : ringMoveBeat(matchMoveBeat(last,b),b)?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
-  const liveCue=!last && !turn ? ({declan:'HE WANTS ANOTHER LIFT',rocco:'HE’S CUT OFF THE ROPES'})[pressureReply(b)] : '';
+  const liveCue=!last && !turn ? gabeComeback(b) ? 'GABE: NOW!' : ({declan:'HE WANTS ANOTHER LIFT',rocco:'HE’S CUT OFF THE ROPES'})[pressureReply(b)] : '';
   if(liveCue) ringCue.textContent=liveCue;
   ringCue.toggleAttribute('data-tactic-cue',!!liveCue);
   if (!comicExchangeDesktop.matches && firstTagInset && !$('boutArt').dataset.interruption)
@@ -17392,14 +17502,15 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.dataset.move = key;
     const rookieInk={'swerve-counter':'technical-cover','swerve-witness':'go-home','swerve-give':'give-two','pair-near-save':'take-two','pair-screen-save':'pair-stop-shortcut','pair-bait-save':'take-two',
       'crowd-ride':'flash','crowd-breathe':'breath','shane-steal-focus':'catch-showboat','shane-feed-focus':'lock',
+      'gabe-catch':'flash','gabe-wait':'ropes','gabe-reset':'breath',
       'payoff-wrist':'lock','payoff-ropes':'rush','payoff-crowd':'flash','payoff-push':'rush','payoff-ground':'breath',
       'declan-break':'ropes','declan-reverse':'flash','declan-give':'give-ash-finisher','rocco-switch':'flash','rocco-talk':'lock','rocco-stand':'sell',
       'declan-read-finish':'flash','declan-yield-finish':'give-ash-finisher','two-rope':'ropes','rebound-send':'ropes','rebound-catch':'lock','rebound-dropkick':'rush','kick-settle':'lock','kick-play-rail':'lock','kick-keep-cue':'breath','kick-sell-turn':'sell','kick-booked-pin':'bushido-360','war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
     const actionInk=ComicHud.moveArt(suplex?'suplex':rookieInk||key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear));
     const reboundArt={'rebound-send':'rebound-run','rebound-catch':'rebound-brake','rebound-dropkick':'dropkick'}[key];
-    if(reboundArt){
+    if(reboundArt || key==='gabe-catch'){
       const img=actionInk.querySelector('img');
-      if(img){img.src=artworkURL('assets/action-poses/bushido-'+reboundArt+'.webp'); img.style.objectFit='contain';}
+      if(img){img.src=artworkURL('assets/action-poses/bushido-'+(reboundArt||'clothesline')+'.webp'); img.style.objectFit='contain';}
     }
     button.append(actionInk);
     button.id = 'matchCall' + index;
@@ -17547,6 +17658,15 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         }
       }
       const immediate=impacts.filter(i=>i.name!=='Body wear');
+      const short=document.createElement('span');short.className='match-quick-stakes';short.id='matchQuick'+index;
+      const gain=immediate.find(i=>i.value>0);
+      const costHit=immediate.find(i=>i.value<0);
+      const signed=i=>(i.value>0?'+':'−')+Math.abs(i.value)+' '+i.name;
+      const wear=body?.max&&!b.drill ? '−'+body.max+' Body after bell' : '';
+      const bits=[gain?signed(gain):'',wear || (costHit?signed(costHit):'')].filter(Boolean);
+      if (!bits.length && timing) bits.push('Timing challenge');
+      short.textContent=bits.join(' · ') || (b.phase===3 ? 'Match finish' : 'No extra cost');
+      title.append(short);
       if(body && !b.drill) button.dataset.wear=body.max===0?'none':body.max===1?'light':body.max===2?'medium':'heavy';
       const effects=(caption,list,injury=null)=>{
         const strip=document.createElement('span');strip.className='bout-impact-readout';
@@ -17705,8 +17825,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     choices.append(button);
   }
   if (moveCards.some(([, , missing]) => missing.length)) choices.append(rejection);
-  arrangeMatchCalls(choices);
+  arrangeMatchCalls(choices,{ringBoard:inRingPayoff(b)});
   if(inRingPayoff(b)) mountRingPayoff(it,choices);
+  syncExchangeScore();
   updateBoutCamera();
 }
 
@@ -17807,57 +17928,62 @@ function mountRingPayoff(it,box) {
   heading.append(expand);
 }
 
-function arrangeMatchCalls(box) {
+function arrangeMatchCalls(box,{ringBoard=false}={}) {
   const cards=[...box.querySelectorAll('button[data-move]')];
-  const openCards=cards.filter(el=>!el.hasAttribute('data-locked'));
+  const open=cards.filter(el=>!el.hasAttribute('data-locked'));
   const locked=cards.filter(el=>el.hasAttribute('data-locked'));
   const heading=document.createElement('div');
   heading.className='match-call-heading';
-  heading.dataset.count=String(openCards.length);
-  const label=document.createElement('b');label.textContent='Your call';heading.append(label);
-  const count=document.createElement('span');count.textContent=openCards.length+' available';heading.append(count);
-  if(openCards.length>=5){
-    heading.dataset.dense='true';
-    const fullCall=$('boutDetails');
-    fullCall.append($('dialogue'));fullCall.hidden=false;fullCall.open=false;
-    const details=document.createElement('button');details.type='button';details.className='match-call-details';
-    details.setAttribute('aria-expanded','false'); details.textContent='Full move details';
-    details.onclick=()=>{
-      const expanded=heading.toggleAttribute('data-expanded');
-      details.setAttribute('aria-expanded',String(expanded));
-      details.textContent=expanded?'Compact moves':'Full move details';
-    };
-    heading.append(details);
-  }
+  heading.dataset.count=String(open.length);
+  const name=document.createElement('b');name.textContent='Your call';
+  const count=document.createElement('span');heading.append(name,count);
   box.prepend(heading);
-  if(!locked.length || !openCards.length || cards.length<4)return;
-  const disclosure=document.createElement('div');
-  disclosure.className='match-call-pages';
-  const toggle=document.createElement('button');
-  toggle.type='button';toggle.setAttribute('aria-controls',locked.map(el=>el.id).join(' '));
-  const set=expanded=>{
-    if(!expanded && locked.includes(document.activeElement)) toggle.focus({preventScroll:true});
-    toggle.setAttribute('aria-expanded',String(expanded));
-    heading.toggleAttribute('data-locks-open',expanded);
-    toggle.textContent=(expanded?'Hide locked calls':'Show locked calls')+' ('+locked.length+')';
-    locked.forEach(el=>{el.hidden=!expanded;});
+  if(ringBoard) {
+    count.textContent=open.length+' available';
+    return;
+  }
+  // Extra calls are explicit pages, never clipped cards below the fold.
+  const hand=3, pageCount=Math.max(1,Math.ceil(open.length/hand));
+  let page=0, expanded=false, showingLocks=false;
+  box.dataset.callDeck='quick';
+  const nav=document.createElement('div');nav.className='match-call-pages';
+  const more=document.createElement('button');more.type='button';
+  const why=document.createElement('button');why.type='button';why.className='match-call-details';
+  const lockToggle=document.createElement('button');lockToggle.type='button';
+  function draw() {
+    count.textContent=showingLocks?'Unavailable calls':pageCount>1 ? ('Page '+(page+1)+' of '+pageCount) : open.length+' available';
+    more.textContent=page===0?'More calls ›':page===pageCount-1?'First calls ↺':'More calls ›';
+    why.textContent=expanded?'Less detail':'Details';
+    why.setAttribute('aria-expanded',String(expanded));
+    lockToggle.textContent=showingLocks?'Hide locked calls':'Show locked calls ('+locked.length+')';
+    lockToggle.setAttribute('aria-expanded',String(showingLocks));
+    heading.toggleAttribute('data-locks-open',showingLocks);
+    box.dataset.callDeck=expanded?'full':'quick';
+    open.forEach((el,i)=>{el.hidden=showingLocks || (i<page*hand || i>=page*hand+hand);});
+    locked.forEach((el,i)=>{el.hidden=!showingLocks || i<page*hand || i>=page*hand+hand;});
+    more.hidden=showingLocks?locked.length<=hand:pageCount<=1;
+    more.textContent=showingLocks?(page+1>=Math.ceil(locked.length/hand)?'First locked calls ↺':'More locked calls ›'):more.textContent;
+    box.scrollTop=0;
+  }
+  for(const el of cards) {
+    const title=el.querySelector('.match-call-full-name');
+    if(title)title.textContent=title.textContent.replace(/\s*·.*$/,'');
+  }
+  more.onclick=()=>{
+    const available=showingLocks?locked:open;
+    page=(page+1)%Math.max(1,Math.ceil(available.length/hand));
+    draw();
   };
-  disclosure.reveal=el=>{
-    if(locked.includes(el))set(true);
+  why.onclick=()=>{expanded=!expanded;draw();};
+  lockToggle.onclick=()=>{showingLocks=!showingLocks;page=0;draw();};
+  nav.reveal=(el,activate=false)=>{
+    showingLocks=locked.includes(el);page=Math.max(0,Math.floor((showingLocks?locked:open).indexOf(el)/hand));draw();
     el.focus({preventScroll:true});
-    const target=el.getBoundingClientRect(), panel=box.getBoundingClientRect();
-    if(target.top<panel.top) box.scrollTop+=target.top-panel.top;
-    else if(target.bottom>panel.bottom) box.scrollTop+=target.bottom-panel.bottom+3;
+    if(activate&&!showingLocks)el.click();
   };
-  toggle.onclick=()=>{
-    const open=toggle.getAttribute('aria-expanded')!=='true';
-    set(open);
-    if(open) disclosure.reveal(locked[0]);
-    else box.scrollTop=0;
-  };
-  disclosure.append(toggle);
-  heading.append(disclosure);
-  set(false);
+  nav.append(more,why);
+  if(locked.length)nav.append(lockToggle);
+  heading.append(nav);draw();
 }
 
 function matchWearScenarios(b,timing) {
@@ -18271,7 +18397,7 @@ function finishMedicalBout(it,result) {
     txt:'There’s no winner. The ref calls it and gets you assessed. The injury keeps you off contact until you’re cleared.'+
       applyMedicalAccount(s,it),
     e:{bod:-wear},impact,bumps:b.takenBumps||0,ctx:backstage,
-    matchCard:{opp:it.opp,tag:false,masked:false,tone:'',line:'Referee stopped the match · No winner'}});
+    matchCard:{opp:it.opp,tag:false,masked:false,tone:'',line:'Referee stopped the match · No winner',job:'Stopped for safety'}});
   if (b.comicPanels?.length) recap.comicPanels=b.comicPanels.slice();
   if (b.mask) {
     if (b.paidDouble) {
@@ -18298,7 +18424,7 @@ function finishBout(it, result) {
     s.log.push({stage:curStage(),loc:ctx.loc,t:'Won the Framehouse match by pinfall'});
     return [R({kind:'match',speaker:'After the bell',head:'Win by pinfall',mood:'n',look:'wrestler',
       txt:'The referee raises your hand. Your opponent sits up, then follows you through the curtain. From the seats it looks like the end of any other match.',
-      ctx,matchCard:{opp:it.opp,tone:'win',line:'Won as agreed · Referee counted three'},
+      ctx,matchCard:{opp:it.opp,tone:'win',line:'Won as agreed · Referee counted three',job:'Job done · Kept the plan'},
       e:{bod:-wear},bumps:b.takenBumps||0,comicPanels:b.comicPanels?.slice()})];
   }
   if (result.method==='medical') return finishMedicalBout(it,result);
@@ -18517,7 +18643,7 @@ function finishBout(it, result) {
   const recap = R({ kind:'match', impact, bumps:b.takenBumps || 0, speaker:b.drill ? 'Training' : 'After the bell',
     head:b.tutorial ? 'First practice complete' : b.storySpot === 'reset' ? 'Reset drill complete' : b.drill ? 'Drill complete' : verdict, txt:text,
     ...(expo ? {expoRingside:true} : b.carny === 'party' ? {partyRingside:true} : {}),
-    matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
+    matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',job:jobVerdict(b,result),
       line:(award ? award.name+' · '+finishLine : savedReel && !won && !draw ? 'Lost as agreed' : finishLine)+(savedReel ? ' · Clip ready for your next free weeknight' : ''), ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
     e:b.mask ? { bod:-wear, ...(doubleCash?{mon:doubleCash}:{}), rp:bookedHoodWin ? 2 : jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
@@ -21513,7 +21639,7 @@ document.addEventListener('keydown', ev => {
       $('choices').querySelector('[aria-keyshortcuts="' + ev.key + '"]');
     if (option) {
       ev.preventDefault();
-      if (option.hidden) $('choices').querySelector('.match-call-pages')?.reveal(option);
+      if (option.hidden) $('choices').querySelector('.match-call-pages')?.reveal(option,true);
       else option.click();
     }
     return;
