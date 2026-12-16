@@ -14099,6 +14099,8 @@ function showBoutLayout(visible) {
   if (!visible) {
     stopPinVictory();
     clearRingRecovery();
+    clearCrowdInsert();
+    delete $('ringFrame').dataset.partyComic;
     delete $('boutArt').dataset.ringLife;
     delete document.body.dataset.momentum;
     delete document.body.dataset.stage;
@@ -14416,8 +14418,12 @@ function ringsideReaction(b) {
   return MATCH_REACTIONS[last.motion] || 'Exchange complete';
 }
 
-let keepWideView = false;
-try { keepWideView = localStorage.getItem('indieheat.wideCamera') === '1'; } catch {}
+let keepWideView=false, cameraChoiceMade=false;
+try {
+  const preference=localStorage.getItem('indieheat.wideCamera');
+  cameraChoiceMade=preference==='1' || preference==='0';
+  keepWideView=preference==='1';
+} catch {}
 
 const bushidoMatchArt = { stance: $('bushidoStance'), reach: $('bushidoReach'), guard: $('bushidoGuard'), fist: $('trainFist'), open: $('trainOpen'), ready: $('traineeReady'), scared: $('traineeScared') };
 const bushidoMatchFile = { stance:'stance', reach:'reach', guard:'guard', fist:'train-fist', open:'train-open' };
@@ -14615,7 +14621,8 @@ function updateBoutCamera() {
   const motion = art.dataset.motion || '';
   const roster=circuitWrestler();
   const bushidoGear = art.dataset.bushidoGear === 'true';
-  const wide = keepWideView || !!ringCoverScene || art.dataset.resultPose || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
+  const openingWide=!cameraChoiceMade && $('ringFrame').dataset.partyComic==='opening';
+  const wide = openingWide || keepWideView || !!ringCoverScene || art.dataset.resultPose || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
     || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   const training = art.dataset.drill === 'true';
   if (training) {
@@ -14736,7 +14743,7 @@ function updateBoutCamera() {
   syncOpponentDown();
   layoutNpcMove(art);
   layoutRingCover();
-  $('boutCamera').setAttribute('aria-pressed', String(keepWideView));
+  $('boutCamera').setAttribute('aria-pressed', String(keepWideView || openingWide));
 }
 
 // Follow the available stage when a window moves between windowed and fullscreen.
@@ -15194,7 +15201,8 @@ function ringImpact(b, last, turn) {
 }
 
 $('boutCamera').onclick = () => {
-  keepWideView = !keepWideView;
+  keepWideView = $('boutCamera').getAttribute('aria-pressed')!=='true';
+  cameraChoiceMade=true;
   try { localStorage.setItem('indieheat.wideCamera', keepWideView ? '1' : '0'); } catch {}
   updateBoutCamera();
 };
@@ -15272,7 +15280,7 @@ function finishChoiceNote(it, key) {
 }
 
 /* The bell: a big comic stamp across the ring for a couple of seconds when the match ends. The outcome strip keeps the detail. */
-function finishStamp(result, ending, detail) {
+function finishStamp(result, ending, detail, {party=false}={}) {
   const stage = document.querySelector('#vn .bout-stage');
   if (!stage) return;
   stage.querySelectorAll('.finish-stamp,.streak-banner').forEach(el => el.remove());
@@ -15285,8 +15293,9 @@ function finishStamp(result, ending, detail) {
   el.dataset.result = result.draw ? 'draw' : result.won ? 'win' : booked ? 'booked' : 'loss';
   el.setAttribute('aria-hidden', 'true');
   const big = document.createElement('b'), small = document.createElement('small');
-  big.textContent = word;
-  small.textContent = booked ? 'Booked loss · job done' : String(detail || '').split(' · ')[0];
+  if(party)el.dataset.partySplash='';
+  big.textContent = party ? 'THREE!' : word;
+  small.textContent = party ? 'The whole lawn’s on its feet' : booked ? 'Booked loss · job done' : String(detail || '').split(' · ')[0];
   el.append(big, small);
   stage.append(el);
   setTimeout(() => el.remove(), 2600);
@@ -15529,6 +15538,18 @@ function stopPinVictory() {
   pinVictoryPending=null;
   clearRingCover();
 }
+// The close-up is a response to a real change in the lawn, not a
+// guaranteed reward for selecting a crowd-facing move.
+function birthdayCrowdTurn(b) {
+  const last=b.last;
+  return b.carny==='party' && !b.drill && !b.tag && !b.mask && !b.heelLed &&
+    last && !last.result && !last.injuryAlert && last.heatBefore<4 && b.heat>=4 &&
+    ['party-chop','party-chant','party-high-five','party-kid-help','party-gentle','lock'].includes(last.move);
+}
+function birthdayCleanPin(b,result,ending) {
+  return b.carny==='party' && !b.drill && !b.tag && !b.mask && !b.heelLed && ending==='pin' &&
+    b.finish==='win' && !!result?.won && !result.changedFinish && !result.fumbled;
+}
 const crowdInsertSeen=new WeakSet();
 let crowdInsertJobs=[];
 function clearCrowdInsert() {
@@ -15538,7 +15559,9 @@ function clearCrowdInsert() {
 }
 function queueCrowdInsert(it,{contact=0,nearResolved=false}={}) {
   const b=it.b, last=b.last, insert=$('crowdInsert');
-  if(FAST || !matchMedia('(min-width:780px)').matches || !last || last.result || b.drill || b.tag ||
+  const birthdayTurn=birthdayCrowdTurn(b);
+  if(birthdayTurn && matchMedia('(min-width:980px)').matches)return; // already in the facing panel
+  if(FAST || (!birthdayTurn && !matchMedia('(min-width:780px)').matches) || !last || last.result || b.drill || b.tag ||
     b.turnDisplayed || b.format==='rumble' || last.injuryAlert ||
     $('boutArt').dataset.interruption || crowdInsertSeen.has(last) || !Number.isFinite(last.heatBefore))return;
   const gain=b.heat-last.heatBefore;
@@ -15552,13 +15575,13 @@ function queueCrowdInsert(it,{contact=0,nearResolved=false}={}) {
   if(heel && !boos)return;
   const rally=b.phase===2 && ['strike','slam','lock'].includes(last.motion) &&
     (last.motion!=='lock' || last.move==='wait-crowd') && gain>=2;
-  if(b.heat<4 || gain<1 || (!boos && !near && !rally && !(party && ['party-high-five','party-chop','party-kid-help','party-chant'].includes(last.move))))return;
+  if(b.heat<4 || gain<1 || (!party && !boos && !near && !rally) || (party && !birthdayTurn))return;
   crowdInsertSeen.add(last);
   const current=()=>s.q?.[s.qi]===it && it.b.last===last && $('vn').classList.contains('in-bout');
   insert.dataset.scene=boos?'boos':party?'birthday':'front-row';
-  insert.dataset.call=boos?'boo':near?'two':'rally';
+  insert.dataset.call=birthdayTurn?'birthday-turn':boos?'boo':near?'two':'rally';
   insert.querySelector('img').src=artworkURL('assets/crowd-inserts/'+insert.dataset.scene+'.webp');
-  insert.querySelector('figcaption').textContent=boos?'BOOO!':near?'THAT WAS CLOSE!':party?'GO, '+activeRingBilling(it).toUpperCase()+'!':'COME ON!';
+  insert.querySelector('figcaption').textContent=birthdayTurn?'COME ON!':boos?'BOOO!':near?'THAT WAS CLOSE!':'COME ON!';
   const show=()=>{
     if(!current() || ringCoverScene)return;
     insert.hidden=false;
@@ -15630,10 +15653,14 @@ function runPinFinish(it,pose,impact,won) {
     if (replay) {
       const behind=crowdBehind(it.b,it.b.last.result);
       const line=!won && behind==='roar'?'They’re chanting your name':!won && behind==='warm'?'The rail is still with you':outcome.textContent;
-      if (!it.b.drill) finishStamp({won}, 'pin', line);
-      playCues(['bell', it.b.drill ? 'clap' : won || behind==='roar' ? 'ringRoar' : 'boo']);
-      art.dataset.cheer = 'true';
-      frame.dataset.pop = 'true';
+      const party=birthdayCleanPin(it.b,it.b.last.result,'pin');
+      const partySplash=party && it.b.heat>=4;
+      if (!it.b.drill && (!party || partySplash)) finishStamp({won},'pin',line,{party:partySplash});
+      playCues(['bell', it.b.drill || (party && !partySplash) ? 'clap' : won || behind==='roar' ? 'ringRoar' : 'boo']);
+      if (!party || partySplash) {
+        art.dataset.cheer = 'true';
+        frame.dataset.pop = 'true';
+      }
     }
     if (art.dataset.pinVictory === 'dissolve') pinVictoryTimer = delayChallenge(count,()=>{if(active())hold();},610);
   };
@@ -15818,7 +15845,8 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   const tookHit=motion==='bump';
   const landed=['strike','slam'].includes(motion);
   const shane=who==='shane' || opponent==='Shane Danger';
-  const named=!ref && namedExchangePanel(opponent,b);
+  const partyTurn=!ref && birthdayCrowdTurn(b);
+  const named=!ref && (partyTurn ? {kind:'birthday-turn',path:'assets/crowd-inserts/birthday.webp',words:'Come on!',speaker:'Front row · The lawn joins in'} : namedExchangePanel(opponent,b));
   const useOpponent=!!named || tookHit || last.move==='reel-let-go' || last.move==='concede-cut';
   const closeTaunt=shane && useOpponent && last.move!=='reel-let-go';
   // Cheating earns a heel cut-in only when the audience actually reacts.
@@ -15863,9 +15891,9 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   if(picture.getAttribute('src')!==src)picture.src=src;
   panel.querySelector('blockquote').textContent=words;
   panel.querySelector('figcaption').textContent=named?.speaker || (ref ? 'Referee' : useOpponent ? opponent : player);
-  panel.dataset.speaker=ref?'ref':useOpponent?'other':'you';
+  panel.dataset.speaker=ref?'ref':partyTurn?'crowd':useOpponent?'other':'you';
   panel.dataset.beat=motion || 'exchange';
-  panel.toggleAttribute('data-closeup',closeTaunt || comeback || mercHeat || named?.kind?.startsWith('declan'));
+  panel.toggleAttribute('data-closeup',partyTurn || closeTaunt || comeback || mercHeat || named?.kind?.startsWith('declan'));
   panel.dataset.reaction=onlyTwo?'two':ref?'ref':mercHeat?(mercHandshake?'merc-handshake':'merc-heat'):named?named.kind:closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
   panel.style.setProperty('--reaction-delay',animate?(moveBeat?.delay ?? (tookHit ? .26 : 0))+'s':'0s');
   panel.classList.remove('exchange-reveal');
@@ -15934,6 +15962,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     preloadNpcPoses(npcStyleForStance(team.oppApron));
   }
   const ringFrame = $('ringFrame'), steps = $('boutSteps'), exchange = $('boutExchange'), outcome = $('boutOutcome');
+  const partyOpen=b.carny==='party' && !b.drill && !b.tag && !b.mask && !b.heelLed && b.phase===0 && !last;
+  const partyPin=birthdayCleanPin(b,result,ending);
+  delete ringFrame.dataset.partyComic;
+  if(partyOpen)ringFrame.dataset.partyComic='opening';
+  else if(partyPin)ringFrame.dataset.partyComic=b.heat>=4?'splash':'quiet-pin';
   ringFrame.dataset.showMood = b.drill ? 'practice' : b.heat >= 5 ? 'roaring' : b.heat >= 3 ? 'warm' : 'quiet';
   const phases = boutPhaseOrder(b);
   const current = phases.indexOf(b.phase);
@@ -15961,6 +15994,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const STAGE_NAME = b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
   exchange.hidden = false;
   exchange.textContent = result ? (b.drill ? 'Practice complete' : 'Match complete') : b.controlLostAt===b.phase ? 'Cut off · Out of stamina' : heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
+    : partyOpen ? 'On the lawn'
     : (b.mask ? maskLabel() + ' · ' : '') + (STAGE_JOB[b.phase] || 'The match');
   document.body.dataset.stage = { 0:'shine', 1:'heat', 5:'hope', 6:'heat', 2:'comeback', 4:'hope', 3:'finish' }[b.phase] || '';
   const position = !b.tag && !b.drill && !turn ? b.position || 'centre' : '';
@@ -15974,6 +16008,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   outcome.textContent = turn ? 'Robby turns on you' : !result ? '' : ending === 'elimination' ? (result.won ? 'You win the rumble' : 'You’re eliminated') : ending === 'countout' ? 'Count-out' :
     result.method === 'medical' ? 'Match stopped for assessment' : result.method === 'dq' ? 'Disqualification' : result.draw ? 'Draw' : pinVictory ? 'You win by pinfall · 3 count' : result.won ? 'You win'
       : b.finish === 'loss' && !result.fumbled && !result.changedFinish && ending === 'pin' ? 'You lose · As booked: job done' : 'You lose';
+  if(partyPin && b.heat>=4)outcome.textContent='Three count · The lawn’s on its feet';
   if (!turn && ending === 'pin') {
     if (result.changedFinish) outcome.textContent += ' · Finish changed';
     else if (result.extraSpot === 'landed') outcome.textContent += ' · Extra spot lands';
@@ -16255,7 +16290,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       lamp.dataset.kick = impact;
       clearTimeout(lamp._kick);
       lamp._kick = setTimeout(() => { delete lamp.dataset.kick; }, 460);
-      if (!kickout) ringSfx(ringFrame, impact, playerHit, opponentHit);
+      if (!kickout && !(impact==='heat' && birthdayCrowdTurn(b))) ringSfx(ringFrame, impact, playerHit, opponentHit);
     }
   }
   if (animate && last && b.heat > last.heatBefore) art.dataset.cheer = 'true';
@@ -16433,7 +16468,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     payoff.toggleAttribute('data-exchange-reveal',!!animate && !showFinishCount);
     [...payoff.children].forEach((chip,i)=>chip.style.setProperty('--stat-delay',Math.min(i,5)*55+'ms'));
     if (payoff.childElementCount && result?.method!=='medical') choices.append(payoff);
-    const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : 'Through the curtain';
+    const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : b.carny==='party' ? 'Step down to the lawn' : 'Through the curtain';
     if (last.result?.method==='medical' && last.injuryPressure && !b.medicalAccount) {
       appendMedicalAccountChoices(it,choices);
     } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
@@ -17246,7 +17281,9 @@ function finishBout(it, result) {
     : result.method || result.changedFinish || result.fumbled
       ? 'The match doesn’t end the way you wanted. There are still kids waiting near the steps. One asks if that was really you they saw walk through the stalls. He wants a photo even after the finish went wrong.'
       : 'A lot of people move on when the bell goes. The kids at the rail don’t. One asks how you knew when to get up; another wants you in a photo before they have to find their family. It was still the biggest crowd you’d wrestled in front of. You won’t forget what it felt like when they turned to watch.';
-  else if (b.carny === 'party') text = 'You step off the ring stairs onto the lawn. Before you can turn away, a kid in a paper hat takes your wrist and asks if you’ll come back next year.';
+  else if (b.carny === 'party') text = birthdayCleanPin(b,result,matchEnding(b,result))
+    ? 'You step off the ring stairs onto the lawn. A kid in a paper hat is waiting by the steps.'
+    : 'You step off the ring stairs onto the lawn. The parent calls the kids over for cake while the booker waits by the driveway.';
   else if (result.changedFinish) text = 'The bell goes. The argument makes it through the curtain before you do.';
   else if (behind) text = CROWD_BEHIND_TEXT[behind];
   else if (appeal >= 2) text = 'You can still hear the front row from behind the curtain. Someone on the next match leans out to see what happened. You leave with a room that already knows you.';
