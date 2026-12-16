@@ -19352,6 +19352,25 @@ const PROMOTION_FLYERS={
   av:{file:'framehouse-live.webp',alt:'Framehouse card image with Bushido opposite a Redgum regular, and Marlowe in a small producer credit.',bushido:true},
   widebay:{file:'coastal-comeback.webp',alt:'Coastal League flyer for the Ternhaven comeback card. The promoter fills the left half. Bushido and Robby are pasted in on the right.',bushido:true}
 };
+const PROMOTION_ROSTER_PRINTS={
+  pcyc:{file:'kestrel-youth-hall.webp',label:'Kestrel Youth Hall handbill',alt:'Kestrel Youth Hall handbill with Gabe Ward, Damian and The Accountant.'},
+  bcw:{file:'redgum-regulars.webp',label:'The Shed Regulars flyer',alt:'Redgum flyer featuring Rocco Steel, Lucky Lachlan and Brayden “The Bull” Hart.'},
+  av:{file:'framehouse-featured.webp',label:'Framehouse featured wrestlers',alt:'Framehouse flyer with Cal Mercer and a much brighter photo of Nate Vale.'},
+  country:{file:'country-hall-roadshow.webp',label:'Country Hall roadshow flyer',alt:'Country Hall flyer featuring Al “The Duke” Mercer, Shane Danger and Mister Clean.',
+    seen:state=>story.some((scene,i)=>scene.loc==='The Duke'&&i<=state.scene)}
+};
+const DECLAN_ROAD_PRINT={file:'interstate-declan.webp',label:'Cleric Declan’s interstate flyer',
+  alt:'Cleric Declan takes up most of the interstate poster. His special entrance is advertised above the match.'};
+function promotionFlyer(flyer){
+  const detail=document.createElement('details'), caption=document.createElement('summary');
+  detail.className='promotion-flyer';caption.textContent=flyer.label||'See the show flyer';detail.append(caption);
+  detail.addEventListener('toggle',()=>{
+    if(!detail.open || detail.querySelector('img'))return;
+    const art=document.createElement('img');
+    art.alt=flyer.alt;art.src=artworkURL('assets/promotion-posters/'+flyer.file);detail.append(art);
+  });
+  return detail;
+}
 function renderCareerPromotions(state,focus) {
   const body=$('promotionsBody');body.replaceChildren();
   const heading=label=>{const h=document.createElement('h3');h.textContent=label;body.append(h);};
@@ -19363,7 +19382,15 @@ function renderCareerPromotions(state,focus) {
     all.onclick=()=>{renderCareerPromotions(state);$('viewPromotions').focus();};body.append(all);
   }
   const explainer=document.createElement('p');explainer.textContent='Compare this month’s dates, then see the rooms you know. A quote is not a paid envelope.';body.append(explainer);
-  if (!visible.length && !known.length) {
+  const seenDeclan=(!focus?.venue || focus.venue==='interstate') &&
+    (state.peopleMet?.declan || state.f.workedAsh || state.f.passedAsh);
+  if(seenDeclan){
+    const card=document.createElement('section');
+    card.className='promotion-card';card.dataset.venue='interstate';
+    const name=document.createElement('h3');name.textContent='From the interstate card';
+    card.append(name,promotionFlyer(DECLAN_ROAD_PRINT));body.append(card);
+  }
+  if (!visible.length && !known.length && !seenDeclan) {
     const empty=document.createElement('p');empty.textContent='No rooms yet. The guide fills in as you get introductions, see offers and work shows.';body.append(empty);return;
   }
   const row=()=>{const grid=document.createElement('div');grid.className='promotion-grid';body.append(grid);return grid;};
@@ -19397,17 +19424,13 @@ function renderCareerPromotions(state,focus) {
       if(v==='bcw' && state.f.redgumKeepsLocals) line('They’ll use you on the card, but the regulars get the featured slots.');
       if(v==='av' && state.f.framehouseSawTheWork) line('Marlowe put you ahead for a longer slot after seeing you get the crowd up without changing the finish.');
     }
-    const flyer=PROMOTION_FLYERS[v];
-    if (flyer && state.known?.[v] && !o?.vague && !o?.publicShow && !o?.carny && !flyersShown.has(v) && (!flyer.bushido || billedName(state).toLowerCase()==='bushido')) {
-      flyersShown.add(v);
-      const detail=document.createElement('details'), caption=document.createElement('summary');
-      detail.className='promotion-flyer';caption.textContent='See the show flyer';detail.append(caption);
-      detail.addEventListener('toggle',()=>{
-        if(!detail.open || detail.querySelector('img'))return;
-        const art=document.createElement('img');
-        art.alt=flyer.alt;art.src=artworkURL('assets/promotion-posters/'+flyer.file);detail.append(art);
-      });
-      article.append(detail);
+    if (state.known?.[v] && !o?.vague && !o?.publicShow && !o?.carny && !flyersShown.has(v)) {
+      const flyer=PROMOTION_FLYERS[v], roster=PROMOTION_ROSTER_PRINTS[v];
+      const prints=[
+        flyer && (!flyer.bushido || billedName(state).toLowerCase()==='bushido') ? flyer : null,
+        roster && (!roster.seen || roster.seen(state)) ? roster : null
+      ].filter(Boolean);
+      if(prints.length){flyersShown.add(v);article.append(...prints.map(promotionFlyer));}
     }
     if(state.f['holdAfterFinish_'+v]>=state.monthN && state.f['holdAfterFinish_'+v]) line('On hold after a repeated changed finish. You can still work elsewhere.');
     const owed=payBalance(v,state);

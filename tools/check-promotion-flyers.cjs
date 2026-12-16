@@ -10,15 +10,17 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url');
    await p.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
    await p.evaluate(()=>{
      s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,stageSeen:4});
-     s.known={awf:true,bcw:true,av:true};
+     s.known={awf:true,bcw:true,av:true,pcyc:true,country:true};
      showScreen('play');buildTimeline();updateBars();
      openNotebook('promotions');
    });
-   assert.equal(await p.locator('.promotion-flyer').count(),3);
+   assert.equal(await p.locator('.promotion-flyer').count(),6);
+   assert.equal(await p.getByText('Country Hall roadshow flyer',{exact:true}).count(),0,'Duke introduction is required');
+   assert.equal(await p.getByText('Cleric Declan’s interstate flyer',{exact:true}).count(),0,'Declan introduction is required');
    assert.equal(await p.locator('.promotion-flyer img').count(),0,'flyers stay small until opened');
    assert.equal(await p.locator('.promotion-card[data-venue=widebay]').count(),0,'unknown promotion does not leak');
    for(const k of ['awf','bcw','av']){
-     const group=p.locator('.promotion-card[data-venue='+k+'] .promotion-flyer');
+     const group=p.locator('.promotion-card[data-venue='+k+'] .promotion-flyer').first();
      await group.locator('summary').click();
      const dimensions=await group.locator('img').evaluate(async i=>{await i.decode();return [i.naturalWidth,i.naturalHeight];});
      assert.ok(dimensions[0]>=680 && dimensions[1]>=620);
@@ -26,8 +28,20 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url');
    }
    await p.keyboard.press('Escape');
    await p.evaluate(()=>{
-     s.known.widebay=true;openNotebook('promotions');
+     s.known.widebay=true;s.f.workedAsh=true;s.scene=story.findIndex(sc=>sc.loc==='The Duke');openNotebook('promotions');
    });
+   for(const [label,alt] of [
+     ['Kestrel Youth Hall handbill',/Gabe Ward, Damian and The Accountant/],
+     ['The Shed Regulars flyer',/Rocco Steel, Lucky Lachlan and Brayden/],
+     ['Country Hall roadshow flyer',/The Duke.*Shane Danger and Mister Clean/],
+     ['Framehouse featured wrestlers',/Cal Mercer.*Nate Vale/],
+     ['Cleric Declan’s interstate flyer',/Cleric Declan/]
+   ]){
+      const control=p.getByText(label,{exact:true});
+      await control.click();
+      await p.getByAltText(alt).evaluate(i=>i.decode());
+      await control.click();
+   }
    const coast=p.locator('.promotion-card[data-venue=widebay] summary');
    await coast.click();assert.equal(await p.locator('.promotion-card[data-venue=widebay] img').evaluate(async i=>{await i.decode();return i.naturalWidth;}),1060);
    await p.keyboard.press('Escape');

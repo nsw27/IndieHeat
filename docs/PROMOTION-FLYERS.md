@@ -13,3 +13,15 @@ These are diegetic layouts, deliberately less polished than the game UI. The app
 Game assets live under `assets/promotion-posters/`. Named promotions have optional flyers in the career Promotions guide, and Wade's flyer appears during the first-tag opening. The Bushido-branded stock is hidden when a career uses another name.
 
 The print-texture stock was generated with the built-in ImageGen tool: a four-panel atlas of dingy halftone photocopy paper, tacky magenta lightning, yellow/cyan offset sunburst and green desktop-PDF scan lines, without lettering or figures. The lettering, names, crops and mismatched photo treatments were composited from the approved art; text and characters were not generated into the posters.
+
+## Second run: let the regulars sell the cards
+
+These five alternate handbills leave Bushido, Robby and the bookers off the art so the established roster gets real billing. Each is built from separate approved portraits; colour casts, print contrast, framing and crop are deliberately inconsistent.
+
+- **Redgum / The Shed Regulars:** Rocco Steel, Lucky Lachlan and Brayden “The Bull” Hart.
+- **Kestrel Youth Hall:** Gabe Ward, Damian and The Accountant.
+- **Country Hall roadshow:** Al “The Duke” Mercer, Shane Danger and Mister Clean. Appears after the Duke's introduction.
+- **Framehouse featured wrestlers:** Cal Mercer and Nate Vale.
+- **Interstate:** Cleric Declan takes up most of the handbill and advertises his entrance. Appears only after his story introduction.
+
+These are promotion samples, not guarantees about the next card or its booking order. They don't use the player-name gate.
