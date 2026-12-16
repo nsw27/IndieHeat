@@ -637,6 +637,9 @@ function lastCallEcho(b) {
   return line ? line + ' ' : '';
 }
 function boutCue(b) {
+  if (b.reboundRun==='incoming' && !b.last) return b.trust>=3
+    ? 'He turns off the far ropes and comes straight back. Catch him in the middle, or spend the breath on a dropkick.'
+    : 'He comes back at a different pace than you called. Keep your feet and bring the run under control.';
   if (kickIncidentMatch(b)) return ({
     0:'He’s a lot bigger up close. Keep the opening clear for the audience and for each other.',
     1:'The timekeeper glances at the running order. You’ve got time for one more exchange before the finish.',
@@ -736,6 +739,18 @@ function boutCue(b) {
 
 function resetStaminaGain(b) { return Math.min(2, 6 - b.wind); }
 
+function hasRopeRun(b) {
+  return b.ropeRunEnabled===true && b.sixBeat && !b.tag && !b.drill && !b.mask && !b.rookie &&
+    !b.storySpot && !b.awardCard && !b.politics && !b.reelAgenda && !b.reelPlan &&
+    !b.botchedSpot && !b.liberty && !b.interruptions && !b.carny && !b.lastLocal &&
+    !b.heelLed && !b.faceCoach && !b.heelCut && !b.inRingInjury &&
+    !['sprint','rumble','timed'].includes(b.format) && b.production!=='curfew';
+}
+function ropeRunReplyOptions(b,{includeLocked=false}={}) {
+  const opts=[['rebound-catch','Brake and catch him in a hold'],['rebound-dropkick','Meet him with a dropkick']];
+  const entries=opts.map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
+  return includeLocked?entries:entries.filter(row=>row[2].length===0).map(([key,label])=>[key,label]);
+}
 function canCallAudible(b) {
   return !b.tag && !b.drill && !b.storySpot && !b.botchedSpot && !b.interruptions && b.format !== 'rumble'
     && !b.audibleUsed && !(b.liberty && b.phase === 1 && !b.libertyDealt) && !heelMayCut(b) && (b.phase === 1 || b.phase === 2)
@@ -836,12 +851,12 @@ const REGIONAL_MOVES = Object.freeze({
   'eat-stiff':'head', 'fire-stiff':'head', 'cover-up':'head',
   'give-ash-finisher':'neck', 'retry-spot':'neck',
   rush:'knee', 'turn-counter':'knee',
-  'body-rebound':'hamstring','rehearsed-comeback':'hamstring',flash:'hamstring','npc-receive-slam':'back',
+  'body-rebound':'hamstring','rebound-dropkick':'knee','rehearsed-comeback':'hamstring',flash:'hamstring','npc-receive-slam':'back',
   slam:'shoulder','extra-finish':'groin','party-big-bump':'tailbone'
 });
 const PROTECT_ON_MOVE = Object.freeze({
   rush:['knee'], 'turn-counter':['knee'], 'body-rebound':['knee','hamstring','groin'],
-  'bushido-360':['knee','hamstring','groin'],
+  'bushido-360':['knee','hamstring','groin'], 'rebound-dropkick':['knee','hamstring'],
   'rehearsed-comeback':['hamstring'], slam:['neck','shoulder','groin'],
   'extra-finish':['neck','shoulder','groin']
 });
@@ -929,6 +944,17 @@ function matchMoveRequirements(b, key) {
   const skill = n => { if (!(b.skill >= n)) missing.push('Skill '+(b.skill || 0)+'/'+n); };
   if (b.conditioningSlip && ['rush','body-rebound','heel-call-big'].includes(key))
     missing.push('Conditioning slipped · do mobility, footwork or an active gym session');
+  if (key==='rebound-send') {
+    wind(1);trust(1);
+    if (nearRopes(b)) missing.push('start from centre ring');
+  }
+  if (key==='rebound-dropkick') {
+    wind(2);trust(3);
+    if (a?.restricted || b.restricted) missing.push('injury: keep your feet on the mat');
+    else if (ready!=null && ready<40) missing.push('Body '+ready+'/40');
+    if (b.conditioningSlip) missing.push('Conditioning slipped');
+    if (b.ring==='soft' && !b.checked) missing.push('soft mat · use the grounded counter');
+  }
   if (key === 'known-chant' && !a?.crowd) missing.push(MATCH_STAT_THRESHOLDS.crowd+' Crowd Appeal');
   if (key === 'rep-cue' || key === 'rep-opening') {
     if (!a?.rep) missing.push(MATCH_STAT_THRESHOLDS.rep+' Rep');
@@ -1125,6 +1151,11 @@ function boutOptions(b, {includeLocked = false} = {}) {
       .filter(([key])=>b.phase!==3 && !matchMoveRequirements(b,key).length);
     return (b.controlLostAt==null ? [exit,...choices] : [exit]).map(row=>includeLocked?[...row,[]]:row);
   }
+  if (b.phase===2 && b.reboundRun==='incoming' && hasRopeRun(b)) return ropeRunReplyOptions(b,{includeLocked});
+  if (b.phase===3 && b.reboundRun==='spent' && nearRopes(b)) {
+    const centre=['centre-cover','Move to centre ring for the booked finish'];
+    return includeLocked ? [[...centre,[]]] : [centre];
+  }
   if (kickIncidentMatch(b)) return kickIncidentCalls(b).map(row=>includeLocked?[...row,[]]:row);
   if (warRookieMatch(b)) return warRookieCalls(b).map(row=>includeLocked?[...row,[]]:row);
   if (daybreakShowdown(b)) return (DAYBREAK_CALLS[b.phase] || []).map(row=>includeLocked?[...row,[]]:row);
@@ -1146,6 +1177,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
   }
   if (mercChokeslamCall(b) && !options.some(([key])=>key==='safe-singles'))
     options.splice(1,0,['safe-singles','Use a simple cover']);
+  if (b.phase===2 && !b.reboundRun && hasRopeRun(b)) options.splice(Math.min(1,options.length),0,['rebound-send','Send him to the ropes and follow the rebound']);
   options.push(...matchStatOptions(b),...skillMoves(b));
   const signature = bushidoHeelKickCall(b);
   if (signature) {
@@ -1190,6 +1222,9 @@ function matchChoiceHint(b, key) {
       ...(b.heat > 0 ? ['Crowd cools'] : [])].join(' · ');
   }
   switch (key) {
+    case 'rebound-send': return 'One extra exchange · Choose a catch or a dropkick on the way back';
+    case 'rebound-catch': return 'Recover breath and move to centre · No fall';
+    case 'rebound-dropkick': return 'Bigger reaction, but you land hard and need to clear the ropes for the finish';
     case 'kick-settle': return 'Build Trust without spending breath';
     case 'kick-play-rail': return 'A bigger opening reaction · Costs 1 Stamina';
     case 'kick-keep-cue': return 'Save your breath and keep the pace settled';
@@ -1522,6 +1557,21 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     motion=result.won?'pin-win':'pin-loss';
     text=result.won ? 'Your opponent takes a simple cover and gives you the booked win without another fall.'
       : 'You call off the big spots and give your partner the booked pin from a simple hold.';
+  } else if (move==='rebound-send' || move==='rebound-catch' || move==='rebound-dropkick') {
+    if (move==='rebound-send') {
+      b.wind--; b.reboundRun='incoming'; holdPhase=true;
+      motion='lock';
+      text='You send him to the far ropes and follow for two steps. The ring rattles and the front row turns to see what he does on the way back.';
+    } else if (move==='rebound-catch') {
+      b.reboundRun='spent';b.wind++;b.trust++;b.position='centre';motion='lock';
+      if(b.heat<4)b.heat++;
+      text='You check your run and let him come to you. He turns into the hold and you bring it back to centre. You’ve both got time to hear the next call.';
+    } else {
+      b.reboundRun='spent';b.wind-=2;b.heat+=3;b.wear++;b.position='ropes';motion='strike';
+      if(b.format==='feature') b.skippedNearFall=true;
+      b.comebackStandout=true;
+      text='The dropkick meets him on the rebound. The front row gets up with him still on the mat. Your landing takes you right up to the ropes, so you’ll have to get clear for the finish.';
+    }
   } else if (kickIncidentMatch(b)) {
     if (move==='kick-settle') {
       b.trust++; b.heat++;
@@ -2470,7 +2520,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   b.echoMove = move === 'slam' && motion !== 'slam' ? 'missed-slam' : move;
   // Crowd streak: back-to-back exchanges that raise the crowd. It never changes the result, only the match rating.
   const streakBefore = b.streak || 0;
-  b.streak = b.heat > heatBefore ? Math.min(30, (b.streak || 0) + 1) : 0;
+  b.streak = move==='rebound-send' ? streakBefore : b.heat > heatBefore ? Math.min(30, (b.streak || 0) + 1) : 0;
   b.bestStreak = Math.max(b.bestStreak || 0, b.streak);
   b.last = { text, motion, result, ...(npcAction?{npcAction}:{}), heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(injuryAlert?{injuryAlert}:{}), ...(injuryPressure?{injuryPressure:true}:{}), ...(forcedSpot?{forcedSpotWear:forcedSpot.wear}:{}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;

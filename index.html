@@ -14411,6 +14411,7 @@ function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed
   const body = s.bod - (overbooked ? 18 : 0);
   const b = startBout({ body, finish, caller, drill, tutorial, agreed });
   b.sixBeat = !s.circuit;
+  if (b.sixBeat && !drill && w!=null && curStage()>=4) b.ropeRunEnabled=true;
   if (b.sixBeat) {
     if (!drill) b.skill = s.sk || 0;
     if (!drill && venue==='country' && opp==='Damian') b.damianSuplex=true;
@@ -14722,7 +14723,7 @@ function bodyRead(b) {
   return bits.join(' ');
 }
 function ringsideCall(b) {
-  if (warRookieMatch(b) || kickIncidentMatch(b)) return boutCue(b);
+  if (warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming') return boutCue(b);
   if (daybreakShowdown(b)) return {
     0:'Leroy’s still looking at his mates. Get the room on your side or set a pace you can keep.',
     1:'He’s trying to milk the moment. Catch him looking away or make him start clean.',
@@ -14826,9 +14827,9 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
-  team:['war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
-  safe:['war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
+  push:['rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
+  team:['rebound-send','war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
+  safe:['rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
 
 function matchEnding(b, result) {
@@ -15403,6 +15404,8 @@ function showMatchPayoff(it) {
 /* Comic sound words over the ring. They only decorate the exchange that just
    happened; they change nothing and skip themselves when motion is reduced. */
 const MOVE_BEATS = {
+  'rebound-run':{delay:.28,duration:.72,x:-18,y:56,jolt:[2,0],scale:.83,sound:"ropes",words:['TWANG!'],line:'He hits the far ropes'},
+  'rebound-brake':{delay:.26,duration:.65,x:-44,y:92,jolt:[0,0],scale:.75,line:'Catch and turn'},
   dropkick:{delay:.20,x:-17,y:67,jolt:[9,2],scale:1.02,sound:'dropkick',words:['DROP KICK!'],line:'Dropkick lands'},
   sidekick:{delay:.27,x:-14,y:67,jolt:[10,4],scale:1.09,sound:'dropkick',words:['SIDE KICK!'],line:'Jumping side kick lands'},
   chokeslam:{delay:.51,recoil:.13,coverAt:.92,duration:1.12,x:-12,y:123,jolt:[5,12],scale:1.04,words:['CHOKESLAM!'],line:'Merc lands the chokeslam'},
@@ -15419,6 +15422,9 @@ const MOVE_BEATS = {
 function matchMoveBeat(last, b) {
   if (!last) return '';
   const {move,motion}=last;
+  if(move==='rebound-send')return 'rebound-run';
+  if(move==='rebound-catch')return 'rebound-brake';
+  if(move==='rebound-dropkick')return 'dropkick';
   if (move==='merc-chokeslam' && last.result?.won) return 'chokeslam';
   if (resultIsHeelKick(last)) return 'heel360';
   if (motion==='bump' && NPC_RING_STYLES[b?.opponentStyle] && ['strike','slam'].includes(last.npcAction))
@@ -15446,7 +15452,7 @@ function ringMoveBeat(impact,b) {
   return base;
 }
 const matchPoseReady={};
-const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin'],merc:['ready','reach','guard','kneel','seated','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift']};
+const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin','rebound-run','rebound-brake'],merc:['ready','reach','guard','kneel','seated','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift']};
 function combatPoseKey(gear,move){ return gear+'-'+move; }
 function preloadMatchPoses() {
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
@@ -15714,7 +15720,7 @@ function layoutMoveAccent(art) {
   const image=$('boutActionArt'), shadow=$('boutKickShadow');
   const airborne = ['dropkick','sidekick','heel360'].includes(pose);
   const view=art.viewBox.baseVal;
-  const reach=pose==='slam'?center-6:['sidekick','bigboot','heel360'].includes(pose)?center+8:center+3;
+  const reach=['rebound-run','rebound-brake'].includes(pose)?center-33:pose==='slam'?center-6:['sidekick','bigboot','heel360'].includes(pose)?center+8:center+3;
   const floor=141;
   if (pose==='chokeslam') {
     const lift=matchPoseReady['merc-chokeslam-lift'];
@@ -16641,6 +16647,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     0:'Four-minute singles · Get their attention',1:'Turnaround · Set up the finish',
     3:'Go home · Take the agreed win'
   });
+  if (b.reboundRun==='incoming') STAGE_JOB[2]='Rebound · Choose the follow-through';
   if (kickIncidentMatch(b)) Object.assign(STAGE_JOB,{
     0:'Get the room watching',1:'Listen for the cue',3:'The agreed finish'
   });
@@ -17134,7 +17141,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : b.carny==='party' ? 'Step down to the lawn' : 'Through the curtain';
     if (last.result?.method==='medical' && last.injuryPressure && !b.medicalAccount) {
       appendMedicalAccountChoices(it,choices);
-    } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='rebound-send' ? 'Read the rebound' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
     if (countedFinish && animate) runPinFinish(it,pose,impact,pinVictory);
     else if (kickout && !turn && animate && !countShown) runNearFallReplay(it,last.motion==='near-you');
@@ -17154,8 +17161,14 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.className = 'choice-btn';
     button.dataset.tactic = key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    const rookieInk={'kick-settle':'lock','kick-play-rail':'lock','kick-keep-cue':'breath','kick-sell-turn':'sell','kick-booked-pin':'bushido-360','war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
-    button.append(ComicHud.moveArt(suplex?'suplex':rookieInk||key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear)));
+    const rookieInk={'rebound-send':'ropes','rebound-catch':'lock','rebound-dropkick':'rush','kick-settle':'lock','kick-play-rail':'lock','kick-keep-cue':'breath','kick-sell-turn':'sell','kick-booked-pin':'bushido-360','war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
+    const actionInk=ComicHud.moveArt(suplex?'suplex':rookieInk||key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear));
+    const reboundArt={'rebound-send':'rebound-run','rebound-catch':'rebound-brake','rebound-dropkick':'dropkick'}[key];
+    if(reboundArt){
+      const img=actionInk.querySelector('img');
+      if(img){img.src=artworkURL('assets/action-poses/bushido-'+reboundArt+'.webp'); img.style.objectFit='contain';}
+    }
+    button.append(actionInk);
     button.id = 'matchCall' + index;
     if (index < 9) button.setAttribute('aria-keyshortcuts', String(index + 1));
     const hint = document.createElement('kbd');
@@ -19532,6 +19545,8 @@ function validBout(it) {
       && Object.values(LIVE_MICS).some(mic=>mic.name===it.opp))
     && (!(b.storySpot==='daybreakDebut' || daybreakShowdown(b)) || it.venue==='johnny' && it.opp===(daybreakShowdown(b)?'Leroy':'Lucky Lachlan') && b.format==='sprint' &&
       b.finish==='win' && !b.tag && !b.drill && !b.mask)
+    && (b.ropeRunEnabled==null || b.ropeRunEnabled===true && b.sixBeat && !b.drill)
+    && (b.reboundRun==null || b.ropeRunEnabled===true && ['incoming','spent'].includes(b.reboundRun) && (b.reboundRun==='spent' || b.phase===2 && !b.last?.result))
     && (!kickIncidentMatch(b) || it.venue==='av' && it.opp==='The Big Guy' && b.format==='sprint' && b.finish==='win' && !b.tag && !b.mask && !b.drill)
     && (!warRookieMatch(b) || it.venue==='johnny' && it.opp==='Nate Vale' && b.format==='sprint' &&
       b.finish==='loss' && !b.tag && !b.drill && !b.mask)
@@ -19599,6 +19614,7 @@ function validBout(it) {
           : (!b.drill || b.tutorial && b.last.move === 'wait-crowd')
           && (b.phase === 3 && (b.last.move === 'centre-cover' || b.last.move === 'booked' && b.last.motion === 'rope-break')
             || (b.phase === 1 || b.phase === 2) && b.audibleUsed === true && b.last.move === 'audible' && b.last.motion === 'reset'
+            || b.phase===2 && b.reboundRun==='incoming' && hasRopeRun(b) && b.last.move==='rebound-send' && b.last.motion==='lock'
             || b.faceCoach && b.phase === 1 && b.rookieReset === 'lost' && b.last.move === 'mentor-full-call' && b.last.motion === 'lock'
             || b.heelLed && b.phase === 2 && b.heelWaited === true && b.last.move === 'heel-listen' && b.last.motion === 'lock'
             || canReadComeback(b) && b.comebackWaited === true && b.last.move === 'wait-crowd' && b.last.motion === 'lock'
