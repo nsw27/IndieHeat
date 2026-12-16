@@ -184,6 +184,7 @@ function hasPlannedCutoff(b) {
 }
 function boutPhaseOrder(b) {
   if (daybreakShowdown(b)) return [0,1,2,3];
+  if (warRookieMatch(b)) return [0,1,3];
   if (b.format === 'sprint' || b.format === 'rumble') return [0,1,3];
   return [0,1,...(hasPlannedCutoff(b) ? [5,6] : []),2,
     ...(b.format === 'feature' && (!b.skippedNearFall || b.controlLostAt!=null) ? [4] : []),3];
@@ -636,6 +637,11 @@ function lastCallEcho(b) {
   return line ? line + ' ' : '';
 }
 function boutCue(b) {
+  if (warRookieMatch(b)) return {
+    0:'The crowd knows your name. Nate has to give them a reason to learn his.',
+    1:b.heat>=3 ? 'The clapping starts on his side of the ring. He looks to you for the nod.' : 'The room goes quiet on Nate’s first try. He looks at you. He’s waiting for the cue, not for you to take over.',
+    3:'You’ve given them a reason to watch him. Leave Nate the last opening and take the agreed pin.'
+  }[b.phase];
   if (daybreakShowdown(b) && b.phase===2)
     return 'You give Leroy half a step. He uses it. Before you’ve got both feet under you, he’s rolled you into a cover near the ropes. The ref drops low. His mates start counting with him, and the rest of the room goes quiet.';
   if (b.tag) return tagCue(b);
@@ -1073,6 +1079,21 @@ function ringInjuryFor(b,delta) {
   return site && !b.inRingInjury ? {site,kind:'modify'} : null;
 }
 function daybreakShowdown(b) { return b.storySpot === 'daybreakLeroy'; }
+function warRookieMatch(b) { return b.storySpot === 'warRookie'; }
+function warRookieCalls(b) {
+  if (b.phase===0) return [
+    ['war-let-lead','Give Nate the first hold'],
+    ...(b.wind>=1?[['war-show-the-room','Get the crowd looking, then let Nate turn it around']]:[])
+  ];
+  if (b.phase===1) return [
+    ['war-find-the-cue','Slow it down. Give him the cue again'],
+    ...(b.wind>=2 && !b.careerAccess?.restricted?[['war-give-the-nearfall','Give Nate a close two-count']]:[])
+  ];
+  return [
+    ['war-cradle','Leave the opening for Nate’s cover'],
+    ...(b.wind>=1 && b.trust>=2?[['war-payoff','Call back his first counter. Let him finish it']]:[])
+  ];
+}
 const DAYBREAK_CALLS = {
   0:[['daybreak-listen','Let Leroy talk. Listen to the crowd'],['daybreak-pace','Take your time on the first hold']],
   1:[['daybreak-bait','Catch him showing off and slam him'],['daybreak-reset','Break clean. Make him start again']],
@@ -1087,6 +1108,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
       .filter(([key])=>b.phase!==3 && !matchMoveRequirements(b,key).length);
     return (b.controlLostAt==null ? [exit,...choices] : [exit]).map(row=>includeLocked?[...row,[]]:row);
   }
+  if (warRookieMatch(b)) return warRookieCalls(b).map(row=>includeLocked?[...row,[]]:row);
   if (daybreakShowdown(b)) return (DAYBREAK_CALLS[b.phase] || []).map(row=>includeLocked?[...row,[]]:row);
   if (b.phase===3 && (b.controlLostAt!=null || missedPartnerRetry(b))) return includeLocked ? [['safe-singles','Work the short finish',[]]] : [['safe-singles','Work the short finish']];
   const reelRead = reelComebackRead(b);
@@ -1150,6 +1172,12 @@ function matchChoiceHint(b, key) {
       ...(b.heat > 0 ? ['Crowd cools'] : [])].join(' · ');
   }
   switch (key) {
+    case 'war-let-lead': return 'Give him control early · Build Trust without a fall';
+    case 'war-show-the-room': return 'A bigger opening reaction · Spend a breath';
+    case 'war-find-the-cue': return 'Get your breath back · Give Nate time to reset';
+    case 'war-give-the-nearfall': return 'Show the room Nate can pin you · Costs breath and Body';
+    case 'war-cradle': return 'Nate wins by pinfall · No extra fall';
+    case 'war-payoff': return 'Nate wins by pinfall · Pay off the opening · Costs one breath';
     case 'technical-cover': return 'Counter from a hold · Keep the booked winner';
     case 'bell-hold': return 'Keep the draw without the final scramble';
     case 'injury-adjust': return 'No extra fall for you · Keep the booked winner · No big crowd spot';
@@ -1471,6 +1499,29 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     motion=result.won?'pin-win':'pin-loss';
     text=result.won ? 'Your opponent takes a simple cover and gives you the booked win without another fall.'
       : 'You call off the big spots and give your partner the booked pin from a simple hold.';
+  } else if (warRookieMatch(b)) {
+    if (move==='war-let-lead') {
+      b.heat++; b.trust++;
+      text='You leave Nate’s first hold on long enough for the back row to see you’re in trouble. Somebody calls for you to get out. Nate realises they’re watching his hands now.';
+    } else if (move==='war-show-the-room') {
+      b.heat+=2; b.wind--;
+      text='The room comes up when you wind up for your comeback. Nate sees the space you left him and takes the hold away before you can get going. That gets them looking at him.';
+    } else if (move==='war-find-the-cue') {
+      b.wind++; b.trust++; b.heat++;
+      text='You hear Nate rush the call. You give him the same cue again, slower. This time he takes the lead, and the clapping starts from his side of the ring.';
+    } else if (move==='war-give-the-nearfall') {
+      b.heat+=2; b.trust++; b.wind-=2;
+      motion='near-you';
+      text='Nate gets a cover. You give him two full counts before you get a shoulder free. Half the front row already thought he had you.';
+    } else {
+      b.position='centre'; motion='pin-loss';
+      const callback=move==='war-payoff';
+      if (callback) { b.wind--; b.heat+=2; } else b.heat++;
+      result={won:false,rep:b.heat>=5?4:2};
+      text=callback
+        ? 'You try the opening again. This time Nate reads it before you move. He catches you in the middle, and you can’t get a shoulder clear before three.'
+        : 'Nate takes the opening and takes the cover. Both shoulders stay down through three. He doesn’t need another chance.';
+    }
   } else if (daybreakShowdown(b) && move.startsWith('daybreak-')) {
     if (move==='daybreak-listen') {
       b.heat+=2; b.trust--;
@@ -2240,7 +2291,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   // Count the landing before rest softens its wear. A lifted opponent is not
   // a bump taken by the player. A deliberately eased cover is not a hard fall.
   if (motion === 'bump' || motion === 'near-you' ||
-      (motion === 'pin-loss' && playerLegal && !['return-cover','technical-cover','safe-singles','pair-simple','injury-adjust','heel-finish-simple'].includes(move))) {
+      (motion === 'pin-loss' && playerLegal && !['return-cover','technical-cover','safe-singles','pair-simple','injury-adjust','heel-finish-simple','war-cradle','war-payoff'].includes(move))) {
     b.takenBumps = (b.takenBumps || 0) + 1;
   }
   if (b.prep?.rested && b.wear > wearBefore) {

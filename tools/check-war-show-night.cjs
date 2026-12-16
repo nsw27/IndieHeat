@@ -58,9 +58,14 @@ const game = process.env.GAME_URL || pathToFileURL(resolve(__dirname,'../index.h
         await click(full?/^Go to the queue/:/^Put up the new running order/);
         assert.match(await words(),full?/walk the line/:/tapes up the new sheet/);
         await click();
-        assert.match(await words(),full?/paid opening match/:/paid spot in the opener/);
+        assert.match(await words(),full?/been working on an intro/:/paid spot in the opener/);
         await click();
-        assert.match(await words(),/calls their name/);
+        assert.match(await words(),/Your spot stays/);
+        await click();
+        assert.match(await words(),/calls his name/);
+        await click();
+        assert.match(await words(),/gets the three/);
+        assert.equal(await p.evaluate(()=>s.f.warRookieResult),'corner');
         await click();
         assert.match(await words(),/funded when you booked the card/);
         await click(/^Hand out the envelopes/);

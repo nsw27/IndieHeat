@@ -4210,9 +4210,9 @@ const story = [
         res:"The person on the door tapes up the new sheet. From inside, the host reads the first two names and tells the queue which time to trust. The dad reads it back to the people behind him." }
     ]},
     { if:warLiveShow, who:'narr', txt:s=>s.f.smallOwnCard
-      ? "There’s no spare match on the smaller card. The rookie still has a paid spot in the opener. Their idea for a short intro is on the running order beside their name, not in the bin under it."
-      : "The rookie asks if they should start by thanking you. You point them towards the audience. They use the intro they pitched, then go straight into the paid opening match." },
-    { if:warLiveShow, who:'narr', txt:"Their first line comes out too fast. They stop, try again, and a kid at the front calls their name before the bell. You’d never heard anybody yell for them before." },
+      ? "There’s no spare match on the smaller card. Nate Vale still gets a paid spot in the opener. His idea for a short intro is on the running order beside his name."
+      : "Nate asks if he should start by thanking you. You point towards the audience. He’s been working on an intro of his own. That’s the one he’s going out with." },
+    { if:warLiveShow, who:'narr', beats:warRookieOpener },
     { if:warLiveShow, who:'you', choice:true, label:"Pay the card", prompt:"The last bell goes. People are already reaching for boards, and one of the first wrestlers has their car keys out. The crew and wrestlers’ envelopes are in the tin, funded when you booked the card.", options:[
       { t:"Hand out the envelopes before anyone leaves.",
         preview:"Check the running order yourself. The money is already set aside; no second charge.", f:'warEnvelopesPaid',
@@ -4719,6 +4719,25 @@ function showWarChoiceBudget(box,state,label) {
 function warLiveShow(state) {
   return !state.f.cancelledShow && !state.f.rebookPending && state.f.warShowBooked;
 }
+function warRookieOpener(state) {
+  const ctx={loc:'Your Show Night',place:'WAR · The first match',bg:'ownHall'};
+  const intro=L('narr','Nate’s first line comes out too fast. Then he lets the room go quiet and says it again. A kid at the front calls his name before the bell.',null,{ctx});
+  if(injuryRestrictions(state).forced || state.bod<22) {
+    state.f.warRookieResult='corner';
+    return [
+      L('you',(injuryRestrictions(state).forced?'I’m not cleared. ':'I can’t give you a proper match on these legs. ')+'Your spot stays. The other wrestler knows you’re getting the three. I’ll be where you can see me.','d',{ctx}),
+      intro,
+      L('narr','At two, Nate nearly lets the cover go. You put a hand flat on the apron. He sees it, holds his place and gets the three. You clap from the floor. You didn’t need to lace your boots for him to have his moment.',null,{ctx})
+    ];
+  }
+  const match=makeBout({opp:'Nate Vale',caller:'veteran',finish:'loss',venue:'johnny',ctx});
+  Object.assign(match.b,{storySpot:'warRookie',format:'sprint',trust:2,heat:state.f.warDoorTeam?2:1,ring:'standard'});
+  return [
+    L('opp','You sure? It’s your first show. You could put yourself over and nobody would say a word.','n',{ctx,nm:'Nate Vale'}),
+    L('you','It’s my first show. That’s why I’d rather they leave talking about you. Work the first hold. I’ll leave you the opening for the pin.','d',{ctx}),
+    intro,match
+  ];
+}
 function cardNightResult(state, full) {
   state.f.warShowBooked = true;
   const plan = ownCardPlan(state);
@@ -4858,6 +4877,9 @@ function endingFor(state){
     (state.f.marloweShowRights
       ? '\n\nTwo familiar faces offer to bring their boys if they can write the next card. “Nah, we’re good.” You know what the first favour cost you.'
       : '\n\nTwo familiar faces offer to bring their boys if they can write the card. “Nah, we’re good. Nobody brings their own card here.”') +
+    (state.f.warRookieResult==='breakout' ? '\n\nThe kid who started the Nate chant brings a sign to the next show. You didn’t ask for your name on it. It doesn’t need it.'
+      : state.f.warRookieResult==='clean' ? '\n\nAt pack-down, Nate asks whether he did enough. You point him toward the kids still waiting by the rail. They’re holding out the new flyer for him to sign.'
+      : state.f.warRookieResult==='corner' ? '\n\nNate saves a seat by his corner for next time. You put it on the running order. It’s a job, not a consolation prize.' : '') +
     (state.f.warRingOwned ? '\n\nAt the lockup you put your own padlock on the door. The next promoter who asks for a ring gets a hire price in writing. Their camera stays theirs.' : '') +
     '\n\nA booker up the road borrows the idea. In his next clip, a trainee gets an entrance of her own. She’s got no mates on the committee. She’s just good. You watch her whole match.');
   if (state.f.cancelledShow) return epilogue('The Room Stays Dark','Ending · Called off the show','ending-room-dark',
@@ -5360,6 +5382,7 @@ const MOMENTS = {
   declanEntrance:{src:'assets/story-moments/declan-entrance.webp',room:'interstateHall',alt:'Cleric Declan gives a mock blessing in the aisle as the crowd loses interest in his entrance.',panel:'#301925',edge:'#ed7859',ink:'#fff1da',pos:'center',bill:'Cleric Declan',impact:'Twelve minutes later…'},
   daybreakCameraTerms:{src:'assets/story-moments/daybreak-camera-terms.webp',room:'backstage',decisionRoom:'backstage',alt:'A single video camera and a memory card sit beside an empty wrestling ring.',panel:'#1a2530',edge:'#d4a269',ink:'#fff0d1',pos:'center',impact:'One camera. Who keeps the footage?'},
   maraCharityBackstage:{src:'assets/story-moments/mara-marlowe-charity.webp',room:'backstage',decisionRoom:'backstage',alt:'Mara steps back with her notes while Marlowe gestures towards his camera case.',panel:'#211b28',edge:'#53c7c3',ink:'#fff0d8',pos:'center',impact:'During the interval'},
+  warNateHandRaise:{src:'assets/story-moments/war-nate-hand-raise.webp',room:'ownHall',decisionRoom:'backstage',alt:'The referee raises Nate Vale’s hand while Bushido lets him take in the crowd.',panel:'#261a27',edge:'#f4bd63',ink:'#fff0d8',pos:'center',impact:'WAR · The first win'},
   daybreakMissingLights:{src:'assets/story-moments/daybreak-missing-lights.webp',room:'backstage',decisionRoom:'backstage',alt:'An empty light case sits beside the unfinished ring before the charity show.',panel:'#24212b',edge:'#cf915e',ink:'#ffedd3',pos:'center',impact:'Four hours to doors'},
   daybreakReplacement:{src:'assets/story-moments/daybreak-replacement.webp',room:'backstage',alt:'Tex shows Bushido the crossed-out running order beside the Daybreak curtain.',panel:'#241b24',edge:'#e2a05f',ink:'#fff1d8',pos:'center',impact:'A change to the running order'},
   daybreakLastCall:{src:'assets/story-moments/daybreak-last-call.webp',room:'home',alt:'On the left Bushido sits at his kitchen table. On the right Robby calls from an empty hall with a half-finished running order.',panel:'#182236',edge:'#c6a881',ink:'#fff1d8',pos:'center',impact:'A fortnight later'},
@@ -5842,7 +5865,7 @@ const PLAYER_OUTFIT_BY_PLATE = Object.freeze({
   partySetup:'casual', partyCrew:'casual', partyPack:'casual', loadIn:'casual', countryRingCheck:'casual',
   oneOffRingReturn:'casual', interstateLoadoutShared:'casual', interstateLoadoutLeft:'casual',
   framehouseTapeReview:'casual', oneOffPayTable:'casual', gabeSideDoor:'casual', redgumExterior:'casual',
-  maraCharityBackstage:'casual', daybreakCameraTerms:'casual', daybreakMissingLights:'casual', daybreakReplacement:'casual', daybreakLastCall:'casual', daybreakTagMemory:'casual', yourShowBudget:'casual',
+  warNateHandRaise:'wrestler', maraCharityBackstage:'casual', daybreakCameraTerms:'casual', daybreakMissingLights:'casual', daybreakReplacement:'casual', daybreakLastCall:'casual', daybreakTagMemory:'casual', yourShowBudget:'casual',
   trainingYard:'training', trainingHall:'training', switchyard:'training', redgumTraining:'training',
   expoWaiting:'prep', curtainNerves:'prep', redgumBell:'prep', oneOffBoots:'prep', framehouseCameraCorner:'prep',
   garageSoloPromo:'wrestler', paidPromoShoot:'wrestler', garagePromoShoot:'wrestler',
@@ -7437,6 +7460,7 @@ function postBeats(v, won, opp, cfg, vague, ctx){
     B.push(Math.random() < 0.5 ? L('narr', fillT(pick('oppW', T.oppWin), c)) : L(cfg.opponentFace || 'opp', pick('oppP', T.oppPromo), 'h', { nm:c.Opp, role:'Tonight’s opponent' }));
     B.push(Math.random() < 0.5 ? L('narr', pick('sell', T.sell), null, { lm:'s' }) : L('narr', pick('storm', T.storm), null, { lm:'a' }));
   }
+  if (cfg.condense && B.length>1) B.length=1; // Keep the first ringside reaction, then get to the envelope.
   // Ring action wraps up before we cut backstage for the envelope.
   if (ctx) B.forEach(beat => { beat.ctx = cfg.quiet ? ctx : {...ctx, place:'Ringside · After the bell', bg:venueRoom(v,{carny:cfg.carny},vague) || 'show'}; beat.ringBilling = !cfg.quiet; });
   const bellBeats = B.length;
@@ -14558,6 +14582,7 @@ function bodyRead(b) {
   return bits.join(' ');
 }
 function ringsideCall(b) {
+  if (warRookieMatch(b)) return boutCue(b);
   if (daybreakShowdown(b)) return {
     0:'Leroy’s still looking at his mates. Get the room on your side or set a pace you can keep.',
     1:'He’s trying to milk the moment. Catch him looking away or make him start clean.',
@@ -14661,9 +14686,9 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
-  team:['daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
-  safe:['daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
+  push:['war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
+  team:['war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
+  safe:['war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
 
 function matchEnding(b, result) {
@@ -14681,6 +14706,8 @@ function ringsideReaction(b) {
   if (last.result?.extraSpot === 'landed') return b.tag ? 'Double-team lands · the room is up' : 'Big slam lands · the room is up';
   if (last.result?.extraSpot === 'missed') return 'The extra spot falls apart · the room cools';
   if (last.result?.draw) return 'Time expires';
+  if (last.move==='war-give-the-nearfall') return 'Nate nearly gets three';
+  if (warRookieMatch(b) && last.result) return 'Nate Vale gets the three';
   if (last.motion === 'rope-break') return 'Rope break · no fall';
   if (last.move === 'centre-cover') return 'Clear of the ropes';
   if (last.holdPhase && b.cutoffState === 'cut') return 'Comeback cut short';
@@ -16073,11 +16100,11 @@ function runPinFinish(it,pose,impact,won) {
     updateBoutCamera();
     if (replay) {
       const behind=crowdBehind(it.b,it.b.last.result);
-      const line=!won && behind==='roar'?'They’re chanting your name':!won && behind==='warm'?'The rail is still with you':outcome.textContent;
+      const line=warRookieMatch(it.b)?outcome.textContent:!won && behind==='roar'?'They’re chanting your name':!won && behind==='warm'?'The rail is still with you':outcome.textContent;
       const party=birthdayCleanPin(it.b,it.b.last.result,'pin');
       const partySplash=party && it.b.heat>=4;
       if (!it.b.drill && (!party || partySplash)) finishStamp({won},'pin',line,{party:partySplash});
-      playCues(['bell', it.b.drill || (party && !partySplash) ? 'clap' : won || behind==='roar' ? 'ringRoar' : 'boo']);
+      playCues(['bell', it.b.drill || (party && !partySplash) ? 'clap' : warRookieMatch(it.b) ? (it.b.heat>=5?'ringRoar':'clap') : won || behind==='roar' ? 'ringRoar' : 'boo']);
       if (!party || partySplash) {
         art.dataset.cheer = 'true';
         frame.dataset.pop = 'true';
@@ -16148,7 +16175,7 @@ function vsStatusLines(it) {
       opp:'Other team · ' + (['Not following you','Wary of you','Working with you','With you','Trusts you completely'][b.trust] || '') };
   }
   const mood = b.drill ? 'Your practice partner' : ['Not following you','Wary of you','Working with you','With you','Trusts you completely'][b.trust] || '';
-  const role = !b.drill && it.opp==='Cleric Declan' ? 'Veteran heel · Hates the boos' : !b.drill && !b.mask && b.sixBeat ? OPPONENT_ROLES[b.caller] : '';
+  const role = warRookieMatch(b) ? 'Rookie · First WAR opener' : !b.drill && it.opp==='Cleric Declan' ? 'Veteran heel · Hates the boos' : !b.drill && !b.mask && b.sixBeat ? OPPONENT_ROLES[b.caller] : '';
   return { you, opp:(role ? role + ' · ' : '') + mood };
 }
 // Tag matches put both members of each team on the VS page: the legal
@@ -16474,7 +16501,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     0:'Four-minute singles · Get their attention',1:'Turnaround · Set up the finish',
     3:'Go home · Take the agreed win'
   });
-  const STAGE_NAME = daybreakShowdown(b) ? {0:'Opening',1:'Turnaround',2:'Fightback',3:'Finish'} : b.storySpot==='daybreakDebut' ? {0:'Opening',1:'Turnaround',3:'Finish'} : b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
+  if (warRookieMatch(b)) Object.assign(STAGE_JOB,{
+    0:'Let Nate get them watching',1:'Give Nate a reason to believe',3:'The agreed finish · Nate gets the pin'
+  });
+  const STAGE_NAME = warRookieMatch(b) ? {0:'Opening',1:'Build Nate up',3:'Finish'} : daybreakShowdown(b) ? {0:'Opening',1:'Turnaround',2:'Fightback',3:'Finish'} : b.storySpot==='daybreakDebut' ? {0:'Opening',1:'Turnaround',3:'Finish'} : b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
   exchange.hidden = false;
   exchange.textContent = result ? (b.drill ? 'Practice complete' : 'Match complete') : b.controlLostAt===b.phase ? 'Cut off · Out of stamina' : heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
     : partyOpen ? 'On the lawn'
@@ -16492,6 +16522,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     result.method === 'medical' ? 'Match stopped for assessment' : result.method === 'dq' ? 'Disqualification' : result.draw ? 'Draw' : pinVictory ? 'You win by pinfall · 3 count' : result.won ? 'You win'
       : b.finish === 'loss' && !result.fumbled && !result.changedFinish && ending === 'pin' ? 'You lose · As booked: job done' : 'You lose';
   if(partyPin && b.heat>=4)outcome.textContent='Three count · The lawn’s on its feet';
+  if(warRookieMatch(b) && result && !result.method && !showFinishCount) outcome.textContent='Nate Vale wins · As agreed';
   if (!turn && ending === 'pin') {
     if (result.changedFinish) outcome.textContent += ' · Finish changed';
     else if (result.extraSpot === 'landed') outcome.textContent += ' · Extra spot lands';
@@ -16980,7 +17011,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.className = 'choice-btn';
     button.dataset.tactic = key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    button.append(ComicHud.moveArt(suplex?'suplex':key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear)));
+    const rookieInk={'war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
+    button.append(ComicHud.moveArt(suplex?'suplex':rookieInk||key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear)));
     button.id = 'matchCall' + index;
     if (index < 9) button.setAttribute('aria-keyshortcuts', String(index + 1));
     const hint = document.createElement('kbd');
@@ -18004,6 +18036,19 @@ function finishBout(it, result) {
     for(const notice of [unlocked,tagged])if(notice)recap.txt+='\n\n'+notice;
   }
   if (b.comicPanels?.length) recap.comicPanels=b.comicPanels.slice();
+  if (warRookieMatch(b)) {
+    const caught=b.heat>=5;
+    s.f.warRookieResult=caught?'breakout':'clean';
+    s.log.push({stage:curStage(),loc:ctx.loc,t:'Nate Vale pins '+billedName()+' in the WAR opener'});
+    recap.head='Nate Vale wins by pinfall';
+    recap.matchCard.line='Nate wins as agreed';
+    recap.txt=caught
+      ? 'You hear it properly this time. “Nate. Nate. Nate.” A kid by the rail is still counting on his fingers. You nod to the ref to raise Nate’s hand and step back to the ropes.'
+      : 'Three. The front row claps, then the rest of the hall catches up. You nod to the ref to raise Nate’s hand and step back to the ropes. It isn’t a roar. It’s his win all the same.';
+    const art={...ctx,place:'WAR · Nate’s hand goes up',bg:caught?'warNateHandRaise':'ownHall'};
+    return [recap,L('opp',caught?'I thought they were waiting for you to kick out. Then I heard my name.':'I thought you were going to wave me off when it went quiet. Thanks for waiting.','h',{ctx:art,nm:'Nate Vale'}),
+      L('you','That was yours. Don’t look at me. Look at them.','h',{ctx:art})];
+  }
   if (b.storySpot==='daybreakDebut' || daybreakShowdown(b)) return [recap,...daybreakFallout('worked',result,b.last?.move)];
   if (b.firstTag) {
     s.f.oneOffReturnedRing=true;
@@ -18045,7 +18090,9 @@ function finishBout(it, result) {
   }
   if (b.awardCard==='international') return [recap];
   const backstage = expo ? {...ctx,place:'Larkhaven · Crew table after the match',bg:'expoCrew'} : afterMatchContext(ctx,false);
-  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, ending, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, reply:it.reply, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny, partyId:b.partyId }, it.vague, backstage);
+  const condense=!s.circuit && curStage()>=5 && w!=null && !b.storySpot && !b.tag && !b.carny &&
+    !b.ringTrade && !b.reelAgenda && !b.awardCard && !result.changedFinish && !result.method && !result.fumbled && !draw;
+  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, ending, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, reply:it.reply, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny, partyId:b.partyId, condense }, it.vague, backstage);
   if (expo) {
     while (beats[0]?.ctx?.place === 'Ringside · After the bell') beats.shift();
     beats.unshift(L('narr',expoWonOver
@@ -19323,6 +19370,8 @@ function validBout(it) {
       && Object.values(LIVE_MICS).some(mic=>mic.name===it.opp))
     && (!(b.storySpot==='daybreakDebut' || daybreakShowdown(b)) || it.venue==='johnny' && it.opp===(daybreakShowdown(b)?'Leroy':'Lucky Lachlan') && b.format==='sprint' &&
       b.finish==='win' && !b.tag && !b.drill && !b.mask)
+    && (!warRookieMatch(b) || it.venue==='johnny' && it.opp==='Nate Vale' && b.format==='sprint' &&
+      b.finish==='loss' && !b.tag && !b.drill && !b.mask)
     && (b.firstTag == null || b.firstTag===true && it.venue==='oneoff' && !!b.tag && b.format==='tag' && !b.drill && !b.mask)
     && (b.entranceRibDance == null || b.entranceRibDance === true && !!b.tag && it.venue === 'widebay' && !!b.johnnyAngle)
     && (b.last?.tagCount == null || b.last.move==='pair-double' && b.sixBeat && !!b.tag && b.phase===2
@@ -19366,7 +19415,7 @@ function validBout(it) {
        b.awardCard==='cup' && b.carny==='carnival' && !b.tag ||
        b.awardCard==='tag' && it.venue==='widebay' && !!b.tag))
     && (b.contenderBilled == null || b.contenderBilled===true && b.storySpot==='johnny')
-    && (b.storySpot == null || b.storySpot==='daybreakDebut' || daybreakShowdown(b) || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
+    && (b.storySpot == null || b.storySpot==='daybreakDebut' || warRookieMatch(b) || daybreakShowdown(b) || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
     && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production || b.carny==='party' && b.production==='curfew')
     && (b.format == null || (!b.drill && Object.hasOwn(BOUT_FORMATS, b.format)))
     && (b.format === 'tag' ? validTag(b.tag) : b.tag == null)
