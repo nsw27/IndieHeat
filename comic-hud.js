@@ -127,26 +127,27 @@ const ComicHud = (() => {
     if(key==='crowd-cue') return 'crowd';
     return callInk.get(key) || null;
   }
-  function movePicture(key,bout,storyBushido=false,{saltline=false}={}) {
+  // Full-bleed artwork is separate from the ring sprite library. Generic
+  // variants keep the illustrated move family rather than borrow an actor.
+  const panelArt='assets/comic-moves/';
+  function movePicture(key,bout,storyBushido=false) {
     const ink=moveInk(key,bout,storyBushido);
-    const gear=bout?.mask ? 'merc' : storyBushido ? 'bushido' : '';
-    if(saltline && ['pair-hot','pair-hope-reach','pair-hope-signal'].includes(key))
-      return {ink:'tag',src:'assets/story-moments/saltline-tag-reach.webp',scene:true};
-    const pose=key==='merc-chokeslam'?'merc-chokeslam-lift':['bushido-360','kick-booked-pin'].includes(key)?'bushido-heel360':
-      gear && ['rush','rebound-dropkick','payoff-ropes'].includes(key)?gear+'-dropkick':
-      gear==='bushido' && key==='body-rebound'?'bushido-sidekick':
-      gear==='bushido' && key==='rebound-send'?'bushido-rebound-run':
-      gear==='bushido' && key==='rebound-catch'?'bushido-rebound-brake':
-      gear && ['gabe-catch','cut-visible'].includes(key)?gear+'-clothesline':
-      gear==='merc' && ['heel-heat-shortcut','heel-cutoff'].includes(key)?'merc-bigboot':null;
-    return pose ? {ink,src:'assets/action-poses/'+pose+'.webp',pose:true} :
+    let panel;
+    if(key==='pair-hot') panel=storyBushido && bout?.tag?.legal==='you' ? 'bushido-to-robby' : 'hot-tag';
+    else if(['bushido-360','kick-booked-pin'].includes(key)) panel='bushido-heel-kick';
+    else if(key==='merc-chokeslam') panel='merc-chokeslam';
+    else if(bout?.mask && ['heel-heat-shortcut','heel-cutoff'].includes(key)) panel='merc-big-boot';
+    else if(storyBushido && ['rush','rebound-dropkick','payoff-ropes'].includes(key)) panel='bushido-dropkick';
+    else if(['lock-up','nearfall','cover'].includes(ink)) panel=ink;
+    return panel ? {ink,src:panelArt+panel+'.webp',scene:true} :
       {ink:ink || 'regroup',src:base+(ink || 'regroup')+'.webp',standIn:!ink};
   }
-  function moveArt(key,bout,storyBushido=false,context) {
-    const art=movePicture(key,bout,storyBushido,context);
+  function moveArt(key,bout,storyBushido=false) {
+    const art=movePicture(key,bout,storyBushido);
     const tile=artStrip(art.ink,'comic-move-art',art.src);
     if(['bushido-360','kick-booked-pin'].includes(key)) tile.dataset.heelFinisher='';
-    tile.dataset.callArt=art.scene?'scene':art.pose?'pose':'plate';
+    tile.dataset.callArt=art.scene?'scene':'plate';
+    tile.style.setProperty('--call-plate','url("'+artworkURL(art.src)+'")');
     return tile;
   }
   function careerArt(button,key,issue=false){

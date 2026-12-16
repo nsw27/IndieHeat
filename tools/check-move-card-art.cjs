@@ -34,11 +34,13 @@ const {resolve}=require('node:path');
 const hud=readFileSync(resolve(__dirname,'../comic-hud.js'),'utf8');
 vm.runInContext(hud+';display=ComicHud;',c);
 const {movePicture}=c.display;
+const index=readFileSync(resolve(__dirname,'../index.html'),'utf8');
 assert.ok(res.size>=210);
 const requiredAssets=new Set();
 function expectArt(key,b,story,context,filename){
   const art=movePicture(key,b,story,context);
   assert.equal(art.standIn||false,false,key+' must have chosen art');
+  assert.match(art.src,/^assets\/comic-(moves|buttons)\//,key+' should not use a ring sprite');
   if(filename)assert.ok(art.src.endsWith('/'+filename+'.webp'),key+' should show '+filename+', saw '+art.src);
   requiredAssets.add(art.src);
 }
@@ -47,13 +49,14 @@ for(const [key,{context}] of res)for(const [b,story] of [[{},true],[{},false],[{
 }
 for(const [key,b,story,context,filename] of [
   ['lock',{},false,{},'lock-up'],['rush',{},true,{},'bushido-dropkick'],
-  ['rush',{mask:true},false,{},'merc-dropkick'],['body-rebound',{},true,{},'bushido-sidekick'],
-  ['bushido-360',{},true,{},'bushido-heel360'],['kick-booked-pin',{},true,{},'bushido-heel360'],
-  ['merc-chokeslam',{mask:true},false,{},'merc-chokeslam-lift'],['heel-cutoff',{mask:true},false,{},'merc-bigboot'],
-  ['rebound-send',{},true,{},'bushido-rebound-run'],['rebound-catch',{},true,{},'bushido-rebound-brake'],
+  ['rush',{mask:true},false,{},'strike'],['body-rebound',{},true,{},'side-kick'],
+  ['bushido-360',{},true,{},'bushido-heel-kick'],['kick-booked-pin',{},true,{},'bushido-heel-kick'],
+  ['merc-chokeslam',{mask:true},false,{},'merc-chokeslam'],['heel-cutoff',{mask:true},false,{},'merc-big-boot'],
+  ['rebound-send',{},true,{},'rope'],['rebound-catch',{},true,{},'lock-up'],
   ['daybreak-kickout',{},true,{},'nearfall'],['daybreak-bait',{},true,{},'lift'],
-  ['swerve-counter',{},true,{},'cover'],['pair-hot',{tag:{}},true,{saltline:true},'saltline-tag-reach'],
-  ['pair-hot',{tag:{}},true,{},'tag'],['pair-ref',{tag:{lane:true}},true,{},'breath'],
+  ['swerve-counter',{},true,{},'cover'],['pair-hot',{tag:{legal:'you'}},true,{},'bushido-to-robby'],
+  ['pair-hot',{tag:{legal:'johnny'}},true,{},'hot-tag'],
+  ['pair-hot',{tag:{}},false,{},'hot-tag'],['pair-ref',{tag:{lane:true}},true,{},'breath'],
   ['read-opening',{caller:'bully'},false,{},'rope'],['read-opening',{caller:'veteran'},true,{},'sell-bump'],
   ['npc-receive-slam',{opponentStyle:'nate'},true,{},'nate-hip-toss'],['npc-receive-slam',{opponentStyle:'nate'},false,{},'lift'],
   ['slow-ash',{},true,{},'lock-up'],['show-ash-boos',{},true,{},'crowd'],
@@ -61,6 +64,29 @@ for(const [key,b,story,context,filename] of [
   ['injury-adjust',{},true,{},'ref-reset'],['party-hat',{},true,{},'party-hat']
 ])expectArt(key,b,story,context,filename);
 assert.equal(movePicture('future-call',{},false).standIn,true);
+const timing=index.slice(index.indexOf('function runHotTag('),index.indexOf('/* Comeback clap'));
+const stage=timing.slice(timing.indexOf('  const showTagStage ='),timing.indexOf("  panel.querySelector('.hot-tag-head span')"));
+const tagView=vm.createContext({
+  panel:{dataset:{}},tagComic:{src:null,getAttribute(){return this.src;},set src(x){this.value=x;},get src(){return this.value;}},
+  palmSign:{},pictures:{wait:'WAIT_ART',cue:'CUE_ART'}
+});
+vm.runInContext(stage+';stageView=showTagStage;',tagView);
+for(const [name,palm,asset,label] of [
+  ['read','down','WAIT_ART','PALM DOWN · WAIT'],['fake','down','WAIT_ART','PALM DOWN · WAIT'],
+  ['lane','up','CUE_ART','PALM UP · GO'],['ready','up','CUE_ART','PALM UP · GO'],
+  ['contact','up','CUE_ART','TAG MADE']
+]){
+  assert.match(timing,new RegExp("showTagStage\\('"+name+"'\\)"));
+  tagView.stageView(name);
+  assert.equal(tagView.panel.dataset.stage,name);
+  assert.equal(tagView.panel.dataset.palm,palm);
+  assert.equal(tagView.tagComic.src,asset);
+  assert.equal(tagView.palmSign.textContent,label);
+}
+assert.match(timing,/turns their palm up.*Dive now/);
+assert.doesNotMatch(timing,/rope-hand-|robby-tag-hand/);
+assert.match(index,/comic-move-art\[data-call-art="scene"\] img \{\s*height:100%;object-fit:cover/);
+requiredAssets.add('assets/comic-moves/hot-tag-wait.webp');
 if(process.argv.includes('--paths'))console.log([...requiredAssets].sort().join('\n'));
 else {
   if(!process.argv.includes('--skip-files')) for(const path of requiredAssets){

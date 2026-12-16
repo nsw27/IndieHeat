@@ -1767,16 +1767,33 @@
     display:block;border-inline-end:2px solid #e4b773;overflow:hidden;
   }
   #game #vn.in-bout #choices[data-call-deck=carousel] .comic-move-art img {width:100%;height:100%;object-fit:cover;display:block;}
-  /* Keep the pose above Choose Move instead of cropping off the action. */
+  /* Wide comic panels bleed to the card edge; square ink plates keep
+     their subjects whole and extend the palette across the full panel. */
   #game #vn.in-bout #choices[data-call-deck=carousel] .comic-move-art[data-call-art] {
-    background:radial-gradient(ellipse at 45% 40%,#326187,#1a2940 68%,#131724);
+    isolation:isolate;background:#1a2940;
   }
-  #game #vn.in-bout #choices[data-call-deck=carousel] .comic-move-art[data-call-art] img {
+  #game #vn.in-bout #choices[data-call-deck=carousel] .comic-move-art[data-call-art="plate"]::before {
+    content:'';position:absolute;inset:-10%;z-index:-1;
+    background:linear-gradient(120deg,#0a101650,#0a10161a,#0a101650),var(--call-plate) center 42%/cover;
+    filter:blur(11px) saturate(.84);
+  }
+  #game #vn.in-bout #choices[data-call-deck=carousel] .comic-move-art[data-call-art="plate"] img {
     height:calc(100% - clamp(25px,4.9dvh,39px));object-fit:contain;
+    mask-image:linear-gradient(to right,transparent,#000 11%,#000 89%,transparent);
   }
   #game #vn.in-bout #choices[data-call-deck=carousel] .comic-move-art[data-call-art="scene"] img {
-    object-fit:cover;object-position:center 41%;
+    height:100%;object-fit:cover;object-position:center 43%;
   }
+  #game .hot-tag-cam > .hot-tag-comic {
+    display:block;position:absolute;inset:0;width:100%;height:100%;
+    object-fit:cover;object-position:center 54%;
+  }
+  #game .hot-tag-cam > .hot-tag-sign {
+    position:absolute;right:4px;bottom:4px;padding:3px 7px;font-size:clamp(10px,1.7dvh,16px);
+    border:1px solid #bb8d58;background:#16121b;color:#ffe1a3;font-style:normal;z-index:1;
+  }
+  #game .hot-tag-beat[data-palm=up] .hot-tag-sign {color:#f9ffcc;border-color:#f6cc58;}
+  #game .hot-tag-cam > :is(b,i,strong) {z-index:2;}
   #game #vn.in-bout #choices[data-call-deck=carousel] > .move-slide-card .bout-key,
   #game #vn.in-bout #choices[data-call-deck=carousel] .match-call-short-name,
   #game #vn.in-bout #choices[data-call-deck=carousel] .match-quick-stakes,
@@ -12410,20 +12427,29 @@ function runHotTag(box, it, onDone, onBack) {
   const routes = hotTagApproaches(b);
   const panel = document.createElement('section');
   panel.className = 'hot-tag-beat';
-  panel.dataset.stage = 'read';
   panel.dataset.eye = t.lane ? 'yes' : 'no';
-  panel.style.setProperty('--hot-canvas','url("'+artworkURL('assets/minigames/rope-break.webp')+'")');
   panel.innerHTML = '<div class="hot-tag-head"><strong>THE HOT TAG</strong><span></span></div>'
-    + '<div class="hot-tag-cam" aria-hidden="true"><b></b><img class="hot-hand hot-hand-out" alt="" draggable="false">'
-    + '<img class="hot-hand hot-hand-in" alt="" draggable="false"><i></i><strong>TAG!</strong></div>'
+    + '<div class="hot-tag-cam" aria-hidden="true"><img class="hot-tag-comic" alt="" draggable="false">'
+    + '<b></b><em class="hot-tag-sign"></em><i></i><strong>TAG!</strong></div>'
     + '<div class="hot-tag-read"><p></p><span></span></div><div class="hot-tag-lanes" hidden aria-hidden="true"></div><div class="hot-tag-options"></div>';
   const name = activeRingBilling(it);
   panel.dataset.from = own ? 'you' : 'robby';
   const outgoing = own ? name : 'Robby', incoming = own ? 'Robby' : name;
-  const mainArt = artworkURL('assets/minigames/rope-hand-'+(b.mask?'merc':'bushido')+'.webp');
-  const partnerArt = artworkURL('assets/minigames/robby-tag-hand.webp');
-  panel.querySelector('.hot-hand-out').src = own ? mainArt : partnerArt;
-  panel.querySelector('.hot-hand-in').src = own ? partnerArt : mainArt;
+  const tagComic = panel.querySelector('.hot-tag-comic');
+  const palmSign = panel.querySelector('.hot-tag-sign');
+  const pictures = Object.fromEntries(['wait','cue'].map(beat=>{
+    const url=artworkURL('assets/comic-moves/'+(beat==='wait'?'hot-tag-wait':'hot-tag')+'.webp');
+    const preload=new Image();preload.src=url;
+    return [beat,url];
+  }));
+  const showTagStage = stage => {
+    panel.dataset.stage=stage;
+    const ready=['lane','ready','blocked','contact'].includes(stage);
+    panel.dataset.palm=ready?'up':'down';
+    const art=pictures[ready?'cue':'wait'];
+    if(tagComic.getAttribute('src')!==art)tagComic.src=art;
+    palmSign.textContent=stage==='contact'?'TAG MADE':ready?'PALM UP · GO':'PALM DOWN · WAIT';
+  };
   panel.querySelector('.hot-tag-head span').textContent = outgoing+' OUT · '+incoming+' IN';
   const sight = panel.querySelector('.hot-tag-cam b');
   const setSight = sees => {
@@ -12461,7 +12487,7 @@ function runHotTag(box, it, onDone, onBack) {
   const commit = route => {
     if(delivered || !panel.isConnected || challengePausedAt!==null || $('careerNotebook').open || document.hidden)return;
     delivered=true;
-    panel.dataset.stage='contact';
+    showTagStage('contact');
     panel.toggleAttribute('data-hot-slap',route.crowd>=2 && b.heat+route.crowd>=4);
     read.textContent=(route.key==='blocked'?'Cut off. The ref resets the exchange, then sees the tag. ':'Clean tag. ')+incoming+' is legal.';
     options.querySelectorAll('button').forEach(el=>el.disabled=true);
@@ -12484,7 +12510,7 @@ function runHotTag(box, it, onDone, onBack) {
     }));
   };
   const safeReset = (readout, route) => {
-    panel.dataset.stage='blocked'; laneBoard.hidden=true;
+    showTagStage('blocked'); laneBoard.hidden=true;
     read.textContent=readout;
     options.replaceChildren();
     const reset=addButton('Make the plain tag',()=>commit(route),'hot-tag-commit','1');
@@ -12494,8 +12520,8 @@ function runHotTag(box, it, onDone, onBack) {
     // Stable for this exchange (Back/Save can't reroll it), but not given away by ring position.
     const start=lanes[((b.pinRoll || 0) + (b.phase || 0) + (own ? 0 : 1)) % 2];
     const other=lanes.find(lane=>lane!==start);
-    panel.dataset.stage='fake'; setSight(!!t.lane); drawLanes(start);
-    read.textContent='Fake to the open side. When the rival moves, dive into the gap before it closes.';
+    showTagStage('fake'); setSight(!!t.lane); drawLanes(start);
+    read.textContent='Your partner’s palm stays down. Fake to the open side, then look for it to turn up.';
     options.replaceChildren();
     for(const [n,lane] of lanes.entries())addButton('Fake '+laneName[lane].toLowerCase(),()=>{
       if(!panel.isConnected || delivered || challengePausedAt!==null || document.hidden)return;
@@ -12504,8 +12530,8 @@ function runHotTag(box, it, onDone, onBack) {
         safeReset('He holds his ground. Take the plain tag instead.',plain);
         return;
       }
-      panel.dataset.stage='lane'; setSight(true); drawLanes(other);
-      read.textContent='Gap '+laneName[start].toLowerCase()+'! Dive now.';
+      showTagStage('lane'); setSight(true); drawLanes(other);
+      read.textContent='Your partner turns their palm up. Gap '+laneName[start].toLowerCase()+'! Dive now.';
       playCues(['lock']);
       options.replaceChildren();
       const windowMs=FAST?2600:1650, until=challengeNow()+windowMs;
@@ -12538,11 +12564,11 @@ function runHotTag(box, it, onDone, onBack) {
   const choose = (route, i) => {
     if(route.key==='lunge'){chooseLunge(route,i);return;}
     laneBoard.hidden=true;
-    panel.dataset.stage = 'ready';
+    showTagStage('ready');
     setSight(true);
     read.textContent = route.key === 'call' ? 'The ref comes around. He can see both hands now.'
       : route.key === 'lunge' ? 'They follow the fake. Your corner is open.'
-      : t.lane ? 'Your partner is there. The ref is looking right at you.'
+      : t.lane ? 'Your partner’s palm turns up. The ref can see both hands.'
       : 'One more exchange gets the ref in place. Now he can see the tag.';
     options.replaceChildren();
     const hit = addButton('Slap hands',()=>commit(route),'hot-tag-commit','1');
@@ -12551,7 +12577,7 @@ function runHotTag(box, it, onDone, onBack) {
     hit.focus({preventScroll:true});
   };
   const showRoutes = (focus = routes.findIndex(r=>!r.locked)) => {
-    panel.dataset.stage = 'read';
+    showTagStage('read');
     laneBoard.hidden=true;
     setSight(!!t.lane);
     read.textContent = t.lane ? 'The ref can see the tag. How do you open the lane?'
@@ -16907,7 +16933,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
     const corner=b.saltlineOvertime==='corner', loud=b.heat>=3;
     const picture=panel.querySelector('img');
     picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
-    picture.src=artworkURL('assets/story-moments/'+(corner?'saltline-tag-reach':'saltline-front-row')+'.webp');
+    picture.src=artworkURL(corner?'assets/comic-moves/lock-up.webp':'assets/story-moments/saltline-front-row.webp');
     panel.querySelector('blockquote').textContent=corner?'I’VE GOT YOU.':loud?'ONE MORE!':'CLAP. CLAP.';
     panel.querySelector('figcaption').textContent=corner?'Robby · Back in step':loud?'The front row joins in':'Still a quiet room';
     panel.dataset.speaker=corner?'you':'crowd';
@@ -17735,13 +17761,15 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       ['crowd','Let the front row set the pace', (b.heat>=2 && b.heat<6 ? '+1 Crowd' : 'Crowd unchanged')+
         (you ? '' : b.tag.wind ? ' · −1 Robby Stamina' : ' · Robby’s spent'), you && b.wear<12 ? '−1 Body' : '0 extra Body', 'saltline-front-row'],
       ['corner','Run one clean exchange with Robby',(b.tag.sync<4 ? '+1 Teamwork' : 'Teamwork full')+
-        (b.trust<4 ? ' · +1 Trust' : ' · Trust full'),'0 extra Body','saltline-tag-reach']
+        (b.trust<4 ? ' · +1 Trust' : ' · Trust full'),'0 extra Body','lock-up']
     ]) {
       const option=document.createElement('button');
       option.type='button';option.className='choice-btn';option.dataset.move='saltline-'+key;
       option.setAttribute('aria-label',label);
       const ink=document.createElement('span');ink.className='comic-move-art';ink.setAttribute('aria-hidden','true');
-      const img=document.createElement('img');img.alt='';img.src=artworkURL('assets/story-moments/'+asset+'.webp');ink.append(img);
+      const img=document.createElement('img');img.alt='';const plate=artworkURL(asset==='lock-up'?'assets/comic-moves/lock-up.webp':'assets/story-moments/'+asset+'.webp');
+      img.src=plate;ink.dataset.callArt='scene';
+      ink.style.setProperty('--call-plate','url("'+plate+'")');ink.append(img);
       const copy=document.createElement('span');copy.className='bout-action-copy';
       const name=document.createElement('strong');name.className='match-call-full-name';name.textContent=label;
       const note=document.createElement('span');note.className='bout-action-cost';
@@ -17780,7 +17808,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const unavailable=key==='extra' && b.wind<2;
       if(unavailable){option.disabled=true;option.dataset.locked='true';}
       const ink=document.createElement('span');ink.className='comic-move-art';ink.setAttribute('aria-hidden','true');
-      const img=document.createElement('img');img.alt='';img.src=artworkURL('assets/story-moments/'+(key==='extra'?'saltline-front-row':'saltline-tag-reach')+'.webp');ink.append(img);
+      const img=document.createElement('img');img.alt='';
+      const plate=artworkURL(key==='extra'?'assets/story-moments/saltline-front-row.webp':'assets/comic-buttons/ref-reset.webp');
+      img.src=plate;ink.dataset.callArt=key==='extra'?'scene':'plate';ink.style.setProperty('--call-plate','url("'+plate+'")');ink.append(img);
       const copy=document.createElement('span');copy.className='bout-action-copy';
       const name=document.createElement('strong');name.className='match-call-full-name';name.textContent=label;
       copy.append(name);appendChoicePreview(copy,preview);option.append(ink,copy);
@@ -17815,7 +17845,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.className = 'choice-btn';
     button.dataset.tactic = key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    const actionInk=ComicHud.moveArt(suplex?'suplex':key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear),{saltline:it.venue==='interstate'});
+    const actionInk=ComicHud.moveArt(suplex?'suplex':key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear));
     button.append(actionInk);
     button.id = 'matchCall' + index;
     if (index < 9) button.setAttribute('aria-keyshortcuts', String(index + 1));
