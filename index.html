@@ -2656,6 +2656,7 @@ const CAST = {
   pwife:  { name:'Tara', role:'Co-owner', skin:'#e8bc98', hair:'pony', hairC:'#d8b060', outfit:'#4a1a2a', acc:['earrings'], rim:'#ff5aa8' },
   leroy:  { name:'Leroy', role:'Redgum trainee', skin:'#c18c62', hair:'short', hairC:'#342117', outfit:'#3b3022', rim:'#d0ab6c' },
   johnny: { name:'Robby', role:'Tag partner', skin:'#cf865a', hair:'frosted', hairC:'#241810', beard:'handlebar', beardC:'#241810', outfit:'#241936', acc:[], rim:'#5fd4ff' },
+  mara:   { name:'Mara Holt', role:'Ternhaven wrestler', skin:'#bf8a68', hair:'short', hairC:'#332522', outfit:'#23666b', rim:'#66d8d7' },
   av:     { name:'Marlowe', role:'Promoter', skin:'#d0a07a', hair:'capback', hairC:'#222', beard:'goatee', beardC:'#3a2a1a', outfit:'#2a2a1a', acc:['camera'], capC:'#1e1e1e', rim:'#c8ff5a' }
 };
 const MOODS = { n:'Focused', h:'Upbeat', a:'Heated', s:'Gutted', d:'Determined', hurt:'Hurting', tired:'Tired' };
@@ -3882,6 +3883,7 @@ const story = [
         lines:[
           { who:'you', mood:'d', txt:"I get that you want the belt. But we’ve just got people coming back. Let’s see what you can do in front of a room before we promise them a main event." },
           { who:'promo', nm:'Ternhaven Promoter', mood:'n', txt:"I’ll try it. I don’t want my first proper match to be over before anybody sees what I can do." },
+          { who:'mara', mood:'d', txt:"Kip and I are here before the doors every week. Give us five minutes to show you what we’ve been working on." },
           { who:'narr', txt:"You and Robby keep opening the ring early. Kip and Mara come back each time. Two booked wrestlers never change out of their street clothes. You don’t get paid for any of it." },
           { who:'narr', txt:"You try a version of the promoter’s match where a regular does most of the work and the crowd only has to follow one clear turning point. You strip more out each time you run it. By the third session the promoter stops asking where his big comeback goes." },
           { who:'promo', nm:'Ternhaven Promoter', role:'After the run-through', mood:'s', txt:"I’m asking him to carry me through four minutes and I’m still losing my place. Don’t advertise the title match yet." }
@@ -4039,7 +4041,7 @@ const story = [
         preview:"You tell them. The show doesn’t happen.", f:'charityCalled', e:{rp:-2, ow:-1},
         res:"You call it before doors. The venue keeps the deposit. Robby rings the boys himself. Marlowe still has the posts in the van when you leave." }
     ]},
-    { if:s=>!s.f.charityCalled, who:'narr', txt:"The host you booked shows you her phone at the interval. Marlowe has been messaging her since the webseries. Comments about how she looks. An offer to help her career." },
+    { if:s=>!s.f.charityCalled, who:'narr', beats:charityIntervalBeats },
     { if:s=>!s.f.charityCalled, who:'you', choice:true, label:"The host", prompt:"She’s ready to walk before the second half. The room is already in.", options:[
       { t:"Tell Marlowe, in writing, that it stops.",
         preview:"You write it down. He has it in writing.", f:'hostBacked', e:{rp:3, ow:3},
@@ -4531,6 +4533,18 @@ function ternhavenAfterYou(state) {
     L('narr',local,'n',{ctx})
   ];
 }
+function charityIntervalBeats(state) {
+  const ctx={loc:'The Line',place:'Charity card · Interval',bg:'backstage'};
+  const camera={...ctx,bg:'maraCharityBackstage'};
+  const mara=state.f.builtLocals || state.f.localWarning ? [
+    L('narr','Mara drove down from Ternhaven to help. At the interval you find her by the camera cases, trying to get back to the running order.',null,{ctx:camera}),
+    L('av','You look too good to spend the night moving chairs. Stay after. I’ll shoot something just for you. We can get a drink when everyone clears out.','h',{ctx:camera}),
+    L('mara','No. Kip and I asked for a match on tape. If you’ve got a slot, tell both of us. I’m not staying after for you.','d',{ctx:camera}),
+    L('mara','He asked yesterday, too. I said no then. If you need a hand with the rest of the show, I’m on the door. I’m not working on his camera again.','d',{ctx:camera}),
+    L('you','All right. You can leave now if you want. You don’t owe us the rest of your night.','n',{ctx:camera})
+  ] : [];
+  return [...mara,L('narr','The host you booked shows you her phone at the interval. Marlowe has been messaging her since the webseries. Comments about how she looks. An offer to help her career.',null,{ctx})];
+}
 function ownCardPlan(state) {
   const crew = state.f.tnt ? {name:'Crimson Star', task:'brings two regulars to load in and pack down'}
     : state.f.lacedBoots ? {name:'Mick Doyle', task:'brings his van and one of the boys to move the boards'}
@@ -4596,10 +4610,10 @@ function cardCalls(state) {
   };
   if (confirmed.length) {
     const first = confirmed[0];
-    calls.push(L('opp', wrestlerLines[first], 'n', {ctx, nm:first}));
+    calls.push(L(first==='Mara Holt'?'mara':'opp', wrestlerLines[first], 'n', {ctx, nm:first}));
     // Show a remembered promise among the first calls instead of hiding it in a list.
     const witness = ['Connor','Kip Rainer','Mara Holt'].find(name => name !== first && confirmed.includes(name));
-    if (witness) calls.push(L('opp', wrestlerLines[witness], 'n', {ctx, nm:witness}));
+    if (witness) calls.push(L(witness==='Mara Holt'?'mara':'opp', wrestlerLines[witness], 'n', {ctx, nm:witness}));
   } else calls.push(L('narr', 'A couple of them say they’ll check the roster and call back. You leave their lines on the running order blank.', 'n', {ctx}));
   return calls;
 }
@@ -5313,6 +5327,7 @@ const MOMENTS = {
   interstateLoadoutLeft:{src:'assets/story-moments/interstate-packdown-left.webp',room:'backstage',alt:'The partly stripped ring and a pile of boards are still waiting at pack-down.',panel:'#1c2634',edge:'#d19758',ink:'#ffedd8',pos:'center',impact:'The ring still has to come down.'},
   declanEntrance:{src:'assets/story-moments/declan-entrance.webp',room:'interstateHall',alt:'Cleric Declan gives a mock blessing in the aisle as the crowd loses interest in his entrance.',panel:'#301925',edge:'#ed7859',ink:'#fff1da',pos:'center',bill:'Cleric Declan',impact:'Twelve minutes later…'},
   daybreakCameraTerms:{src:'assets/story-moments/daybreak-camera-terms.webp',room:'backstage',decisionRoom:'backstage',alt:'A single video camera and a memory card sit beside an empty wrestling ring.',panel:'#1a2530',edge:'#d4a269',ink:'#fff0d1',pos:'center',impact:'One camera. Who keeps the footage?'},
+  maraCharityBackstage:{src:'assets/story-moments/mara-marlowe-charity.webp',room:'backstage',decisionRoom:'backstage',alt:'Mara steps back with her notes while Marlowe gestures towards his camera case.',panel:'#211b28',edge:'#53c7c3',ink:'#fff0d8',pos:'center',impact:'During the interval'},
   daybreakMissingLights:{src:'assets/story-moments/daybreak-missing-lights.webp',room:'backstage',decisionRoom:'backstage',alt:'An empty light case sits beside the unfinished ring before the charity show.',panel:'#24212b',edge:'#cf915e',ink:'#ffedd3',pos:'center',impact:'Four hours to doors'},
   daybreakReplacement:{src:'assets/story-moments/daybreak-replacement.webp',room:'backstage',alt:'Tex shows Bushido the crossed-out running order beside the Daybreak curtain.',panel:'#241b24',edge:'#e2a05f',ink:'#fff1d8',pos:'center',impact:'A change to the running order'},
   daybreakLastCall:{src:'assets/story-moments/daybreak-last-call.webp',room:'home',alt:'On the left Bushido sits at his kitchen table. On the right Robby calls from an empty hall with a half-finished running order.',panel:'#182236',edge:'#c6a881',ink:'#fff1d8',pos:'center',impact:'A fortnight later'},
@@ -5511,6 +5526,7 @@ const PLAYER_ART = {
 const CAST_ART = {
   pwife: { folder:'story-cast', n:'tara.png', a:'tara-angry.png' },
   av: { folder:'story-cast', n:'marlowe.png' },
+  mara: { folder:'story-cast', n:'mara-holt.webp' },
   coastPromo: { folder:'story-cast', n:'clw-scheming.png', d:'clw-worried.png', s:'clw-worried.png', tired:'clw-worried.png', h:'clw-happy.png' },
   tnt: { folder:'crimson_star', n:'Crimson Star Veteran Portrait.png', h:"TNT's Warm Thumbs-Up Portrait.png", d:'Teacher holding a clean open book.png', a:'Bewildered veteran wrestler with palm-up shrug.png', s:'TNT regains composure.png' },
   cobra: { folder:'el_dragon', n:'El Dragon with a cigarette.png', d:'El Dragon’s grimy dragon claw.png', h:"Masked dragon's laughing windup.png", s:'El Dragon’s Unimpressed Cigarette Shrug.png' },
@@ -5794,7 +5810,7 @@ const PLAYER_OUTFIT_BY_PLATE = Object.freeze({
   partySetup:'casual', partyCrew:'casual', partyPack:'casual', loadIn:'casual', countryRingCheck:'casual',
   oneOffRingReturn:'casual', interstateLoadoutShared:'casual', interstateLoadoutLeft:'casual',
   framehouseTapeReview:'casual', oneOffPayTable:'casual', gabeSideDoor:'casual', redgumExterior:'casual',
-  daybreakCameraTerms:'casual', daybreakMissingLights:'casual', daybreakReplacement:'casual', daybreakLastCall:'casual', daybreakTagMemory:'casual', yourShowBudget:'casual',
+  maraCharityBackstage:'casual', daybreakCameraTerms:'casual', daybreakMissingLights:'casual', daybreakReplacement:'casual', daybreakLastCall:'casual', daybreakTagMemory:'casual', yourShowBudget:'casual',
   trainingYard:'training', trainingHall:'training', switchyard:'training', redgumTraining:'training',
   expoWaiting:'prep', curtainNerves:'prep', redgumBell:'prep', oneOffBoots:'prep', framehouseCameraCorner:'prep',
   garageSoloPromo:'wrestler', paidPromoShoot:'wrestler', garagePromoShoot:'wrestler',
@@ -17712,6 +17728,14 @@ function finishMedicalBout(it,result) {
     e:{bod:-wear},impact,bumps:b.takenBumps||0,ctx:backstage,
     matchCard:{opp:it.opp,tag:false,masked:false,tone:'',line:'Referee stopped the match · No winner'}});
   if (b.comicPanels?.length) recap.comicPanels=b.comicPanels.slice();
+  if (b.mask) {
+    if (b.paidDouble) {
+      recap.e.mon=PAID_DOUBLE_FEE;
+      recap.txt+=' The booker still pays the agreed $'+PAID_DOUBLE_FEE+' for filling the slot.';
+    }
+    recap.matchCard.masked=true;
+    return [recap]; // The first bout already queued the original envelope.
+  }
   if (b.storySpot==='daybreakDebut' || daybreakShowdown(b)) return [recap,...daybreakFallout('medical')];
   if (b.firstTag) {
     s.f.oneOffReturnedRing=true;
@@ -17869,6 +17893,7 @@ function finishBout(it, result) {
     text += '\n\nBy the time you’re packing your bag, the clip is already on people’s phones. The booker wants both of you back in for a word before you leave.';
   }
   if (it.overbooked) text += ' ' + T.overbook;
+  const doubleCash=b.mask && b.paidDouble ? PAID_DOUBLE_FEE : 0;
   const jobbedHood = b.mask && !result.changedFinish && !won;
   const bookedHoodWin = b.mask && b.finish==='win' && won && !result.changedFinish && !result.fumbled;
   if (!b.drill && !b.lastLocal && (!b.mask || jobbedHood || bookedHoodWin)) {
@@ -17876,7 +17901,7 @@ function finishBout(it, result) {
   }
   if (b.mask) {
     if (jobbedHood) {
-      text = 'The hood comes off behind the curtain. You put their guy over. The crowd booed ' + maskLabel() + ' and never heard your name. That makes two matches tonight. The envelope does not move.';
+      text = 'The hood comes off behind the curtain. You put their guy over. The crowd booed ' + maskLabel() + ' and never heard your name. Two matches tonight.' + (doubleCash?'':' The envelope does not move.');
       if (heelEarnedReturn(b,result)) {
         s.f.heelRegular = true;
         text += '\n\nThe booker asks if you’ll bring the hood next time. The crowd was still booing when the babyface came through the curtain.';
@@ -17884,12 +17909,13 @@ function finishBout(it, result) {
         text += '\n\nThe referee saw every shortcut. The crowd didn’t. The booker only thanks you for filling the spot.';
       }
     } else if (bookedHoodWin) {
-      text = 'You come through the curtain under a wall of boos. The booker taps the running order. “That’s the pin I asked for.” The hood comes off out of sight. Same envelope, two matches.';
+      text = 'You come through the curtain under a wall of boos. The booker taps the running order. “That’s the pin I asked for.” The hood comes off out of sight.' + (doubleCash?'':' Same envelope, two matches.');
     } else {
       s.f.mercBurn = s.monthN;
-      text = 'The hood comes off. You didn’t put their guy over. The promoter sees your face. That match doesn’t count, and the envelope is still the one from the first bell.';
+      text = 'The hood comes off. You didn’t put their guy over. The promoter sees your face. That match won’t build the heel act.' + (doubleCash?'':' The envelope is still the one from the first bell.');
     }
   }
+  if (doubleCash) text += '\n\nThe booker hands you the extra $'+doubleCash+' for filling the second slot. The original booking’s pay hasn’t changed.';
   if (b.carny && CARNY[b.carny]) {
     const party = b.carny === 'party' && PARTY_VARIANTS.find(v => v.id === b.partyId);
     if (b.carny==='party' && won && b.finish==='win' && !result.changedFinish && !result.fumbled && !result.method) {
@@ -17933,7 +17959,7 @@ function finishBout(it, result) {
     ...(expo ? {expoRingside:true} : b.carny === 'party' ? {partyRingside:true} : {}),
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
       line:(award ? award.name+' · '+finishLine : savedReel && !won && !draw ? 'Lost as agreed' : finishLine)+(savedReel ? ' · Clip ready for your next free weeknight' : ''), ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
-    e:b.mask ? { bod:-wear, rp:bookedHoodWin ? 2 : jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
+    e:b.mask ? { bod:-wear, ...(doubleCash?{mon:doubleCash}:{}), rp:bookedHoodWin ? 2 : jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   const carry=finishRingTrade(s,it,result);
   if(carry) recap.txt+='\n\n'+carry;
@@ -18013,7 +18039,7 @@ function finishBout(it, result) {
   }
   if (!b.tag && !b.storySpot && !it.vague && w != null && s.mo && s.f.mercBurn !== s.monthN &&
       (s.circuit || (hoodIntroduced() || stageAllowsFirstHood(s)) && !b.carny && b.format !== 'rumble'))
-    beats.unshift({ t:'duty', v:it.venue, opp:it.opp, vague:!!it.vague, w, ctx:backstage });
+    beats.unshift({ t:'duty', v:it.venue, opp:it.opp, vague:!!it.vague, w, ctx:backstage, ...(it.reply?{reply:it.reply}:{}) });
   if (b.johnnyAngle) {
     beats.splice(0, 1,
       L('narr', 'You can still hear the boos through the curtain. Robby is waiting by the tape bin with his hand out.', 'n', {ctx:backstage}),
@@ -18247,6 +18273,14 @@ function maskOpp(current) {
 function stageAllowsFirstHood(state) {
   return (story[state.scene]?.stage ?? 0) >= 5 && state.monthN - (state.f.lastNoveltyMonth || 0) >= 2;
 }
+const PAID_DOUBLE_FEE = 35;
+function paidDoubleAvailable(state,it) {
+  const promised = validBookingReply(it.v,it.reply) ? (BOOKING_REPLIES[it.reply].purse || 0)
+    : it.v==='widebay' || it.v==='av' ? 50 : 0;
+  return !state.circuit && !!state.mo && Number.isInteger(it.w) &&
+    (story[state.scene]?.stage ?? 0)>=5 && state.mon+promised<WEIGHTS_DUES &&
+    state.f.paidDoubleMonth!==state.monthN && state.bod>=26 && !injuryRestrictions(state).forced;
+}
 function renderDuty(it) {
   if (it.maskChoice && !mercName()) return toName('hood');
   setBg(venueBackRoom(it.ctx,it.v));
@@ -18273,6 +18307,14 @@ function renderDuty(it) {
     b.onclick = () => takeDuty(it, take);
     grid.append(b);
   };
+  if (paidDoubleAvailable(s,it)) {
+    add('stay','Work twice tonight for $'+PAID_DOUBLE_FEE+' extra',
+      'You already worked as the babyface. Work the second half as the masked heel. Start with less Stamina; a second match adds Body wear.', 'paid');
+    add('home','Keep it to one match','No second-match pay or wear. Go home earlier.',false);
+    box.append(grid);
+    typeText(dl,'You count $'+s.mon+' in your wallet before the first envelope. The booker puts a hood on the table. “My heel’s pulled out. I can give you $'+PAID_DOUBLE_FEE+' on top if you work the second half. Different name, same ring.”');
+    return;
+  }
   add('stay', 'Fill in under the hood', 'More ring time without another trip. Take the booked pin. No extra pay.', 'standin');
   if (!s.circuit && (s.f.heelCurious || hoodIntroduced())) {
     add('stay', s.f.heelRegular ? 'Bring back the heel act' : 'Work the crowd as a heel',
@@ -18300,7 +18342,10 @@ function takeDuty(it, take) {
     it.maskChoice = take;
     save(); return toName('hood');
   }
-  const heelCharacter = take === 'character' && !s.circuit;
+  const paidDouble = take==='paid';
+  if (paidDouble && !paidDoubleAvailable(s,it)) return renderDuty(it);
+  const heelCharacter = (take === 'character' || paidDouble) && !s.circuit;
+  if (paidDouble) s.f.paidDoubleMonth=s.monthN;
   if (!s.circuit && !hoodIntroduced()) s.f.lastNoveltyMonth = s.monthN;
   s.f.knewDouble = true;
   s.f.mercCount = (s.f.mercCount || 0) + 1;
@@ -18311,11 +18356,14 @@ function takeDuty(it, take) {
   const putMercOver = heelCharacter && !!s.f.heelRegular && s.f.mercCount%3===0;
   const bout = makeBout({ opp, caller:OPP_CALLERS[opp], finish:putMercOver?'win':'loss', venue:it.v, vague:it.vague, w:it.w, ctx:{ ...it.ctx, place:'Second half · ' + mercName() } });
   bout.b.mask = true;
+  if (paidDouble) bout.b.paidDouble = true;
   if (useRocco) { bout.b.ring=VENUES.bcw.ring; bout.b.production=SHOW_CARDS.bcw.production; }
   bout.b.format = heelCharacter ? (s.f.heelRegular ? 'feature' : undefined) : 'sprint';
   bout.b.wind = Math.max(1, (bout.b.wind || 2) - 2);
   if (heelCharacter) Object.assign(bout.b, { heelCharacter:true, heelLed:true, heelSupport:0, heat:1, wear:1 });
-  s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'The hood', txt:putMercOver
+  s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'The hood', txt:paidDouble
+    ? 'You leave the blue gear in your bag and come back as '+mercName()+'. The extra $'+PAID_DOUBLE_FEE+' is for taking the second booking, not for winning it. The booker confirms the finish: '+(putMercOver?'your pin tonight.':'the babyface goes over.')
+    : putMercOver
     ? 'The announcer has the name '+mercName()+'. The booker stops you at the curtain. “This one’s yours. Give them enough of a comeback to make them believe, then shut it down. Chokeslam, cover, three.”'
     : heelCharacter ? 'The announcer has the name ' + mercName() + '. You tell the babyface to take the opening. You’ll take over, give them a glimpse of an escape, then cut it off. You’ll listen for the crowd and call the real comeback yourself. Their pin is booked; how you get there is your job.'
     : 'The announcer has the name ' + mercName() + '. The locker room knows who’s under the hood. The crowd doesn’t. Give the babyface the booked pin.', e:{}, mood:'a', w:it.w, ctx:it.ctx, look:'wrestler' }), ...entranceMicQueue(bout), bout);
@@ -19204,6 +19252,7 @@ function validBout(it) {
     && (it.rematchPlan == null || validRematch({plan:it.rematchPlan, opp:it.opp}) && b.format === 'feature')
     && (it.held == null || typeof it.held === 'boolean' && Object.hasOwn(SHOW_CARDS, it.venue))
     && (b.drill ? it.venue == null : Object.hasOwn(VENUES, it.venue))
+    && (b.paidDouble == null || b.paidDouble === true && b.mask === true && !b.drill)
     && (b.tutorial == null || typeof b.tutorial === 'boolean' && (!b.tutorial || b.drill))
     && (b.interruptions == null || b.interruptions === 'shed' && b.drill
       || b.interruptions === 'public' && it.venue === 'av' && !b.drill && !b.tag)
@@ -19542,7 +19591,8 @@ function validState(x){
         && (i.held == null || typeof i.held === 'boolean' && Object.hasOwn(SHOW_CARDS, i.v)))
       || (i.t === 'door' && i.ctx && typeof i.ctx.loc === 'string')
       || (i.t === 'duty' && i.ctx && typeof i.ctx.loc === 'string' && typeof i.opp === 'string' && Object.hasOwn(VENUES, i.v)
-        && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && (i.maskChoice == null || ['standin','character'].includes(i.maskChoice))));
+        && (i.reply == null || validBookingReply(i.v,i.reply))
+        && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && (i.maskChoice == null || ['standin','character','paid'].includes(i.maskChoice))));
     if (!x.q.every(okItem)) return false;
   }
   return true;
@@ -20010,10 +20060,10 @@ const STORY_PEOPLE = {
   declan:{name:'Cleric Declan',wrestler:true,role:'Wrestler',bio:'He can pace a match better than the two blokes who travel with him. Getting him to use that experience for anything other than his entrance and finish is the hard part.'},
   connor:{name:'Connor',wrestler:true,role:'Coast regular',bio:'He’ll ask for a slot for someone he knows. He takes it personally when the answer is no.'},
   kip:{name:'Kip Rainer',role:'Ternhaven trainee',bio:'Lives near the hall. He can be there when the travelling crew can’t make the drive.'},
-  mara:{name:'Mara Holt',role:'Ternhaven trainee',bio:'Trains locally and wants ring time, not another month of watching the same visitors work.'},
+  mara:{name:'Mara Holt',cast:'mara',role:'Ternhaven wrestler',bio:'She and Kip open the ring early. She wants five good minutes on a card, not another month of watching the visitors get them.'},
   mack:{name:'Mack “The Wreck” Malloy',role:'Retired TV wrestler',bio:'Sells recorded shout-outs. He can get people to share a clip even if he doesn’t quite get the name right.'}
 };
-const STORY_FACE_KEYS=new Set(['wife','tnt','cobra','pwife','leroy','av','johnny']);
+const STORY_FACE_KEYS=new Set(['wife','tnt','cobra','pwife','leroy','av','johnny','mara']);
 function isCoastPromoter(name) {
   return name === 'CLW Promoter' || name === 'Ternhaven Promoter';
 }
@@ -20082,6 +20132,7 @@ function personConnection(id,state) {
     : 'He remembers who set up his highlight. A favour from him usually comes with another ask.';
   if(id==='shane'&&state.peers?.[name]==='ride-refused') return 'He remembers that you wouldn’t drive him. He’s less willing to follow your calls in the ring.';
   if(id==='shane'&&f.favour_share) return f.favour_share==='guarantee'?'He agreed to share your flyer once you guaranteed his spot and extra pay.':'He stopped offering to share your flyer once you told him it didn’t buy him a spot.';
+  if(id==='mara' && state.peopleMet?.mara && (f.hostBacked || f.hostAsked || f.hostSwapped)) return 'Mara told Marlowe she wouldn’t work on his camera again.';
   if(id==='av'&&f.warOwned) return 'You paid for your own camera and gave wrestlers their matches.';
   return {trusted:'Would work with you again.',burned:'Remembers you changing the finish.',bumped:'Remembers losing a slot.',overruled:'Remembers you taking over the match.','reported-pressure':'Resents that you told the ref he tried to keep the match going after the injury.'}[state.peers?.[name]] || '';
 }
