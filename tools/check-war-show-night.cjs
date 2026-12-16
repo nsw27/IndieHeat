@@ -34,7 +34,7 @@ const game = process.env.GAME_URL || pathToFileURL(resolve(__dirname,'../index.h
         await click(/^Postpone it/);await click();await click();
         assert.match(await words(),/has another Saturday free/);
         await click(/^Work until the smaller card/);await click();
-        assert.match(await words(),/Smaller card/);
+        assert.match(await p.locator(".war-choice-budget").textContent(),/Smaller card/);
       }
       const beforeFunding=await p.evaluate(()=>s.mon);
       if(route==='cancel'){

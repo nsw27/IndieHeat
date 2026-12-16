@@ -4097,7 +4097,7 @@ const story = [
     { who:'narr', beats:johnnyLaunchAftermath },
     { who:'you', choice:true, label:"After Robby", prompt:careerDecisionPrompt, options:[
       { t:"Put your own card together.",
-        preview:"You book your own show.", if:s=>careerOptions(s).promote, f:'promoteNext', res:"You start with the people who might actually call back. If this happens, it’s one room and one date. First you need someone to help put the ring up and enough people to fill it." },
+        preview:"Begin planning one paid card. You’ll get a budget and can scale back or postpone before opening the doors.", if:s=>careerOptions(s).promote, f:'promoteNext', res:"You start with the people who might actually call back. If this happens, it’s one room and one date. First you need someone to help put the ring up and enough people to fill it." },
       { t:"Take fewer dates and keep working your day job.",
         preview:"You take fewer dates. You keep the day job.", if:s=>careerOptions(s).work, f:'limitedDates', res:"You write down the roads you’re still willing to drive and the people you’d still want in the ring with you. The list is shorter than you thought it would be." },
       { t:"Step away and leave the gear in the garage.",
@@ -4119,13 +4119,17 @@ const story = [
     { who:'av', mood:'h', txt:"I’m just trying to help the scene. You know that." },
     { who:'you', choice:true, label:"Marlowe’s offer", prompt:"He’ll cover part of the venue. In return he wants the footage. What do you do?", options:[
       { t:"Turn Marlowe down. Fund it yourself.",
-        preview:"You say no. You pay for it yourself.", e:{mon:-80, ow:8, rp:3}, f:'clean',
+        preview:s=>"Pay the $80 deposit now. Everyone keeps their footage. "+warCashAfter(s,80), e:{mon:-80, ow:8, rp:3}, f:'clean',
         res:"Marlowe starts sending messages about who owes him. The wrestlers find out you paid for the room yourself and will let them keep their matches. You tell them everyone will get a copy of their own match." },
+      { t:"Turn Marlowe down. Work until you can pay the deposit.",
+        preview:s=>"Earn the missing $"+(80-s.mon)+" first. Pay the $80 deposit in full and keep the footage yours. The extra shifts cost Body.",
+        if:s=>s.mon<80, e:s=>({mon:-s.mon,bod:-4,ow:8,rp:3}), f:'clean',
+        res:"You tell Marlowe no. You work until the last of the deposit is in the account, then transfer the full eighty to the hall yourself. The late shifts leave you sore, but nobody has to ask Marlowe for their own match." },
       { t:"Take Marlowe’s offer, but film your own copies and give them away free.",
-        preview:"You take his money. You film your own copies and give them away.", f:'keptShowCopies', e:{mon:-40, ow:4, rp:2},
+        preview:s=>"Marlowe pays his share. You pay $40 for your own camera and keep copies for the wrestlers. "+warCashAfter(s,40), f:'keptShowCopies', e:{mon:-40, ow:4, rp:2},
         res:"He pays his share straight to the venue. You cover the second camera. Every wrestler gets their match free the week after. Marlowe finds out at the venue. His face does something you’ll remember." },
       { t:"Take it. Deal with the footage later.",
-        preview:"You take the money. The footage is his for now.", f:'marloweShowRights', e:{rp:-4, ow:-3},
+        preview:"No cash out today. Marlowe gets the masters and raw takes; some wrestlers may pull out.", f:'marloweShowRights', e:{rp:-4, ow:-3},
         res:"He pays the venue directly and asks for every file, including the raw takes. You have to tell the wrestlers what you agreed to." }
     ]}
   ]},
@@ -4164,18 +4168,18 @@ const story = [
     { who:'wife', mood:'d', txt:s=>cardSupportText(s) },
     { who:'you', choice:true, label:"Show night", ctx:LATE_STORY_PLATES.budget, prompt:cardDecisionPrompt, options:[
       { t:"Run it. Pay people. Give them their matches.",
-        preview:"You run the show. You pay people. They get their matches.", if:s=>ownCardPlan(s).canRunFull,
+        preview:s=>"Keep the full running order and fund the envelopes. "+warCashAfter(s,ownCardPlan(s).fullCost), if:s=>ownCardPlan(s).canRunFull,
         e:s=>({mon:-ownCardPlan(s).fullCost, ow:12, rp:6}), res:s=>cardNightResult(s, true) },
       { t:"Scale it back to something you can control.",
-        preview:"You make it smaller. You can control it.", if:s=>s.mon>=ownCardPlan(s).smallCost, f:'smallOwnCard',
+        preview:s=>"A shorter running order. Everyone on it still gets paid. "+warCashAfter(s,ownCardPlan(s).smallCost), if:s=>s.mon>=ownCardPlan(s).smallCost, f:'smallOwnCard',
         e:s=>({mon:-ownCardPlan(s).smallCost, ow:6, rp:2}), res:s=>cardNightResult(s, false) },
       { t:"Postpone it. Pick up shifts and book the hall again.",
-        preview:"You postpone. You work shifts. You book it again.", if:s=>s.mon < ownCardPlan(s).smallCost && (s.f.showRebooks || 0) < 2,
+        preview:"Lose this deposit, keep the money still in your wallet, and work towards a later date.", if:canPostponeWarCard,
         e:{rp:-4, ow:-3}, f:'rebookPending',
         res:s=>{ s.f.showRebooks = (s.f.showRebooks || 0) + 1; s.f.showRebooked = true;
           return "You ring everyone on the card yourself. The hall keeps the deposit. A couple of the wrestlers say ‘next time, then’ like they’re waiting to see if you mean it. People who saw the poster hear it’s off. You stick the hire quote back on the fridge."; } },
       { t:"Cancel before doors and tell the card yourself.",
-        preview:"You cancel. You tell them yourself.", e:{ow:-6, rp:-2}, f:'cancelledShow',
+        preview:"The hall keeps the deposit. No show-night spend. You call the card yourself.", e:{ow:-6, rp:-2}, f:'cancelledShow',
         res:s=>ownCardPlan(s).crew
           ? ownCardPlan(s).crew.name + " offers to tell the others. You say you’ll do it. The venue keeps the deposit. Everybody who said yes hears from you before they find out online."
           : "You cancel. The venue keeps the deposit. You ring everyone on the card, then put up a notice for the people who were coming. The rivals post the old flyer anyway." }
@@ -4630,14 +4634,47 @@ function cardSupportText(state, initial = false) {
   if (initial && state.f.favour_share==='no') notes.push('Shane hasn’t shared the flyer since you said there wasn’t a spot in it for him.');
   return notes.join(' ');
 }
+function warCashAfter(state,cost) {
+  return '$'+Math.max(0,state.mon-cost)+' left after paying.';
+}
+function canPostponeWarCard(state) {
+  const plan=ownCardPlan(state);
+  return (state.f.showRebooks||0)<2 &&
+    (state.mon<plan.smallCost || plan.confirmed.length>=2 && state.mon<plan.fullCost);
+}
 function cardDecisionPrompt(state) {
-  const plan = ownCardPlan(state);
-  const costs = ['Smaller card $' + plan.smallCost + '.', 'Full card $' + plan.fullCost + '.'];
-  if (plan.confirmed.length < 2) costs.push('You need at least two confirmed wrestlers from your calls to commit to the full card.');
-  if (plan.crewCost) costs.push('That includes $' + plan.crewCost + ' for help with the ring.');
-  if (state.mon >= plan.smallCost && state.mon < plan.fullCost && plan.confirmed.length >= 2) costs.push('You can cover the smaller card on what’s left.');
-  if (state.mon < plan.smallCost) costs.push('There’s no cash for even the smaller card.');
-  return costs.join(' ');
+  const plan=ownCardPlan(state);
+  const notes=['These are the remaining costs before doors. Don’t count on ticket money to pay the card.'];
+  if (plan.crewCost) notes.push('Ring crew is included ($'+plan.crewCost+').');
+  if (state.f.favour_share==='guarantee') notes.push('Shane’s extra $20 is included.');
+  if (plan.confirmed.length<2) notes.push('The full card needs two confirmed wrestlers.');
+  if (canPostponeWarCard(state) && state.mon>=plan.smallCost) notes.push('You can run smaller now or save for the full card.');
+  return notes.join(' ');
+}
+function showWarChoiceBudget(box,state,label) {
+  if (!['Marlowe’s offer','Show night','Saving for the hall'].includes(label)) return;
+  const budget=document.createElement('div');
+  budget.className='war-choice-budget';
+  budget.setAttribute('role','group');
+  budget.setAttribute('aria-label','WAR budget');
+  const plan=ownCardPlan(state);
+  const quote=cost=>state.mon<cost ? '$'+(cost-state.mon)+' short' : '$'+(state.mon-cost)+' left';
+  const cells=label==='Marlowe’s offer' ? [
+      ['Cash on hand','$'+state.mon,'Before this decision'],
+      ['Your deposit','$80',quote(80)],
+      ['Your camera','$40',quote(40)]]
+    : [
+      ['Cash on hand','$'+state.mon,'Ticket sales not counted'],
+      ['Smaller card','$'+plan.smallCost,quote(plan.smallCost)],
+      ['Full card','$'+plan.fullCost,plan.confirmed.length<2 ? 'Needs two confirmed' : quote(plan.fullCost)]];
+  for(const [name,number,detail] of cells){
+    const cell=document.createElement('span');
+    const title=document.createElement('small'),value=document.createElement('b'),note=document.createElement('span');
+    title.textContent=name;value.textContent=number;note.textContent=detail;
+    if (detail.endsWith(' short') || detail.startsWith('Needs ')) cell.dataset.short='true';
+    cell.append(title,value,note);budget.append(cell);
+  }
+  box.append(budget);
 }
 function warLiveShow(state) {
   return !state.f.cancelledShow && !state.f.rebookPending && state.f.warShowBooked;
@@ -4700,8 +4737,9 @@ function careerDecisionPrompt(state) {
     if (state.rp < 30 && !careerPartners(state).length) reasons.push('Nobody you trust is offering a match you can afford to take.');
   } else if (state.mon < 30) reasons.push('Money’s tight. The next date might have to wait for a few extra shifts.');
   if (!options.promote) {
-    if (state.rp < 35 || state.ow < 16 && ownCardPlan(state).confirmed.length < 2) reasons.push('There aren’t enough people willing to back a card with your name on it yet.');
-  } else if (state.mon < 80) reasons.push('A room costs about eighty up front, and you don’t have it yet. You’d be saving as you go.');
+    if (state.rp<35) reasons.push('You need Rep 35 to get a hall and a card under your own name. You have '+state.rp+'.');
+    if (state.ow<16 && ownCardPlan(state).confirmed.length<2) reasons.push('You need more locker-room pull or two wrestlers willing to commit to your card.');
+  } else if (state.mon<80) reasons.push('You can plan your own card now. The $80 hall deposit can wait while you save, or you can hear Marlowe out.');
   const first = careerPartners(state)[0];
   const message = first ? ' ' + first + ' has already asked what you’re doing next.' : '';
   return 'You helped Robby get his show off the ground. He went with Leroy’s crew. Now most of them are gone, and he’s back looking for people. Where do you put your time next?' + message +
@@ -6663,6 +6701,7 @@ function renderChoice(st){
   const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = st.promptTitle ? st.promptTitle(s) : st.label;
   if (st.label === 'The training number') lab.textContent = 'Choose what to do with the flier';
   box.append(lab);
+  showWarChoiceBudget(box,s,st.label);
   st.options.forEach((o,index) => {
     if (o.if && !o.if(s)) return;
     // Authored dynamic costs are pure quotes: use the same one the choice applies.
