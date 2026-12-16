@@ -2088,11 +2088,16 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
         text = 'You wave the birthday kid over. He looks at the ring, looks at your opponent, and hides behind his mum’s legs. Nobody had warmed him up to it. The spot dies and you get up again.';
       }
     } else if (move==='party-chant') {
-      b.heat+=2; b.trust--;
-      text='The kids pick up the chant. You use the extra beat instead of going back to the hold. Your opponent has to wait for the next call.';
+      const quality=delivery?.kind==='party-clap' ? delivery.quality : 'untimed';
+      const synced=['hit','perfect'].includes(quality);
+      b.heat+=synced ? 3 : quality==='untimed' ? 2 : -1;
+      b.trust--;
+      text=synced ? 'You clap right with the kids. Their chant carries over the fence. Your opponent wants to get on with it, but the lawn is yours.'
+        : quality==='untimed' ? 'You let the front row keep their chant. Your opponent has to wait for your call.'
+        : 'You clap out of time. The front row tries to follow you and the chant falls apart. Your opponent taps your wrist: “Finish.”';
     } else if (move === 'party-gentle') {
       b.heat++; b.trust+=2; b.wind--; b.partyGentle=true;
-      text = 'You slow everything down: a big arm wave, a stomp, a slow-motion slam with your opponent landing like a feather. Three kids on the grass copy the stomp. The parent gives you a thumbs-up.';
+      text = 'You make a meal of one big stomp. Three kids copy you. Your opponent takes the light fall you agreed on, and the parent gives you a thumbs-up.';
     } else {
       b.heat += 4; b.wind--; b.trust--; b.wear += 2; b.partyRough = true; motion = 'bump';
       text = 'You take the big back bump the uncle keeps calling for. There’s no spring in a ring on a lawn. The kids cheer, the uncle claps, and the parent puts a hand over the youngest one’s eyes.';

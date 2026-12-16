@@ -2282,6 +2282,7 @@
           <div class="practice-coach" id="practiceCoach" hidden><div><small id="practiceBeat" class="practice-beat"></small><strong>Crimson Star</strong><span id="practiceTip"></span></div></div>
           <div id="matchPrompt" class="match-prompt" aria-live="polite" hidden></div>
           <p id="matchJob" class="match-job" hidden></p>
+          <details id="previousExchange" class="previous-exchange" hidden><summary></summary><p></p></details>
           <details id="boutDetails" class="bout-details" hidden><summary id="boutDetailsLabel">Full call</summary></details>
           <div class="dialogue" id="dialogue"></div>
           <aside class="bout-payoff" id="boutPayoff" aria-label="Ringside reactions" hidden></aside>
@@ -8609,6 +8610,7 @@ function renderQ(){
   if (it.t === 'show') { s.q.splice(s.qi, 1, ...genShow(it.w)); it = s.q[s.qi]; }
   if (it.t === 'monthEnd') { s.q.splice(s.qi, 1, ...genMonthEnd()); it = s.q[s.qi]; }
   showBoutLayout(it.t === 'bout');
+  if (it.t!=='bout') renderPreviousExchange(null);
   ComicHud.screenIssue(it.t==='res'?it.kind||'res':it.t);
   maybeLesson();
   $('choices').classList.remove('course-pay','party-crew-cards'); document.querySelector('.course-board')?.remove();
@@ -12248,6 +12250,7 @@ function runComebackClap(box, onDone, opts = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'clap-beat';
   wrap.innerHTML = '<p>Follow the claps. Hit Fire up on GO!</p><div class="clap-row"></div><span class="timing-burst clap-burst" aria-live="polite"></span>';
+  if(opts.party) wrap.querySelector('p').textContent='The kids clap three times. Clap with them on GO to start the chant.';
   const row = wrap.querySelector('.clap-row');
   wrap.style.setProperty('--clap-comic','url("'+artworkURL('assets/minigames/ringside-clap.webp')+'")');
   for (let i = 0; i <= lead; i++) {
@@ -12286,7 +12289,7 @@ function runComebackClap(box, onDone, opts = {}) {
     burst.textContent = { perfect:'ON THE CLAP!', hit:'WITH THEM!', early:'TOO SOON!', late:'MISSED IT!' }[quality];
     btn.disabled = true; skip.disabled = true;
     btn.textContent = { perfect:'Perfect', hit:'With the crowd', early:'Early', late:'Late' }[quality];
-    if (wrap.dataset.result === 'hit') { pop(quality === 'perfect' ? 'FIRED UP!' : 'HERE WE GO!', 'go'); playCues(['clapRoom','cheer']); kick(you, 'clap-fired'); }
+    if (wrap.dataset.result === 'hit') { pop(opts.party ? 'BUSHIDO!' : quality === 'perfect' ? 'FIRED UP!' : 'HERE WE GO!', 'go'); playCues(['clapRoom','cheer']); kick(you, 'clap-fired'); }
     else playCues(['blockedMove']);
     calm();
     delayChallenge(wrap, () => onDone(quality), FAST ? 60 : 590);
@@ -12321,7 +12324,7 @@ function runComebackClap(box, onDone, opts = {}) {
       timer = delayChallenge(wrap, () => beat(i+1), gap);
     } else {
       goAt = challengeNow();
-      btn.textContent = 'GO! Fire up';
+      btn.textContent = opts.party ? 'GO! Lead the chant' : 'GO! Fire up';
       wrap.classList.add('go-now');
       playCues(['clapRoom']);
       timer = delayChallenge(wrap, () => finish('late'), openFor);
@@ -15245,7 +15248,7 @@ function updateBoutCamera() {
     for (const [key,value] of Object.entries({x,y,width,height})) $('arenaCameraRect').setAttribute(key,value);
   }
   delete art.dataset.playerGround;
-  const pose = art.dataset.actionPose ? 'stance' : motion === 'bump' ? 'guard' : ['lock', 'strike', 'slam'].includes(motion) ? 'reach' : art.dataset.exchange === 'pressure' ? 'guard' : 'stance';
+  const pose = art.dataset.actionPose ? 'stance' : motion === 'bump' ? 'guard' : ['strike', 'slam'].includes(motion) || (motion==='lock' && art.hasAttribute('data-fightback-pose')) ? 'reach' : motion==='lock' ? 'stance' : art.dataset.exchange === 'pressure' ? 'guard' : 'stance';
   if (training) {
     const acting = ['lock', 'strike', 'slam', 'bump'].includes(motion);
     art.dataset.trainPose = acting ? 'open' : 'fist';
@@ -15295,7 +15298,7 @@ function updateBoutCamera() {
     }
     if (art.dataset.bushidoPose) {
       const stance = art.dataset.mask !== 'true';
-      const frames = { stance:[104,31,140,143], guard:[91,33,157,160], reach:[88,34,163,143] };
+      const frames = { stance:[104,31,140,143], guard:[106,29,139,123], reach:[106,26,143,128] };
       const fightback=stance && pose==='reach' && art.hasAttribute('data-fightback-pose');
       const ready=art.dataset.approvedGear!=='false' && (!stance ? matchPoseReady['merc-'+MERC_RING[pose]]
         : fightback ? matchPoseReady['bushido-fightback'] : pose==='stance' && matchPoseReady['bushido-ready']);
@@ -15443,7 +15446,7 @@ function matchPayoff(it) {
   const bought = strategicPayoff(b, move, heatBefore, trustBefore);
   if (bought) ringside.unshift(['It landed', bought]);
   if (heatUp && !b.drill) {
-    const room = b.carny === 'party' ? 'The kids on the grass shriek. One falls over backwards laughing and gets straight back up.'
+    const room = b.carny === 'party' ? move==='party-chant' ? 'The kids carry the chant right up to the finish.' : 'The kids on the grass shriek. One falls over backwards laughing and gets straight back up.'
       : b.mask ? (b.phase === 2 ? 'Someone yells for the babyface to hit you again. They aren’t saying your name.' : 'A bloke at the rail takes a step towards you before his mate pulls him back into his seat.')
       : b.phase === 0 ? 'The front row stops looking at the aisle. A couple of people turn their chairs towards you.'
       : b.phase === 5 ? 'You see a kid grab the rail as you start to get up.'
@@ -16637,11 +16640,30 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   if (animate && !FAST) {void panel.offsetWidth;panel.classList.add('exchange-reveal');}
 }
 const ringerSeen = new WeakSet();
+let quickExchangeAbort;
+function ordinaryQuickExchange(b,last) {
+  if (!last || last.result || last.holdPhase || last.injuryAlert || last.overreach ||
+      b.controlLostAt===b.phase || b.drill || b.tag || b.mask ||
+      !(usesRingTrades(b) || b.carny==='party')) return false;
+  return ['lock','play','party-high-five','party-gentle','breath','squeeze-slow'].includes(last.move)
+    && ['lock','reset'].includes(last.motion);
+}
+function renderPreviousExchange(previous) {
+  const details=$('previousExchange');
+  if (!Array.isArray(previous?.changes) || typeof previous?.text!=='string') previous=null;
+  details.open=false;details.hidden=!previous;
+  details.querySelector('summary').textContent=previous
+    ? 'Last exchange'+(previous.changes.length ? ' · '+previous.changes.join(' · ') : ' · no stat change') : '';
+  details.querySelector('p').textContent=previous?.text || '';
+}
 function renderBout(it, animate = false, {countShown = false} = {}) {
+  quickExchangeAbort?.abort();
+  quickExchangeAbort=new AbortController();
   stopPinVictory();
   clearCrowdInsert();
   meetStoryPerson(null,it.opp);
   const b = it.b, last = b.last, result = last?.result;
+  renderPreviousExchange(!last && b.previousExchange);
   $('vn').toggleAttribute('data-merc-corners',!!b.mask && !b.drill);
   if (!b.drill && b.phase === 0 && !last && !ringerSeen.has(b)) {
     ringerSeen.add(b);
@@ -16900,7 +16922,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
 
   if (b.headbands) prepLabels.push('Your headbands in the front row');
   const brief = $('boutBrief'), progress = $('briefProgress');
-  brief.hidden = !b.production || it.w == null || turn;
+  brief.hidden = !b.production || it.w == null || turn || (!!last && !result);
   if (!brief.hidden) {
     const met = briefSatisfied(b) && !result?.changedFinish;
     $('briefRequest').textContent = briefLabel(b);
@@ -16910,7 +16932,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       : b.production === 'community' ? (met ? 'Within wear limit' : 'Too much wear')
       : met ? 'On track' : 'Still to do';
   }
-  prepStatus.hidden = prepLabels.length === 0;
+  prepStatus.hidden = prepLabels.length === 0 || (!!last && !b.tutorial && !result);
   prepStatus.textContent = prepLabels.join(' · ');
   $('practiceCoach').hidden = !b.tutorial;
   if (b.tutorial) {
@@ -17255,6 +17277,26 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       appendMedicalAccountChoices(it,choices);
     } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='rebound-send' ? 'Read the rebound' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
+    if (ordinaryQuickExchange(b,last)) {
+      const nextCall=choices.querySelector('button[data-primary=cont]');
+      const receipt=Array.from(payoff.children,node=>node.textContent);
+      const remember=()=>advanceBout(it,{receipt});
+      nextCall.onclick=ev=>{if(nextCall.isConnected && ev.detail<=1)remember();};
+      if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const pause=document.createElement('button');
+        pause.type='button';pause.className='hold-exchange';pause.textContent='Hold to read';
+        const nextPhase=STAGE_NAME[nextBoutPhase(b)] || 'Next exchange';
+        nextCall.textContent=nextPhase+' · Go now';
+        let job=delayChallenge(nextCall,remember,2200);
+        const hold=()=>{
+          cancelChallengeJob(job);job=null;
+          nextCall.textContent='Next exchange';pause.textContent='Held';pause.disabled=true;
+        };
+        pause.onclick=hold;
+        $('dbox').addEventListener('focusin',()=>{if(nextCall.isConnected && job)hold();},{once:true,signal:quickExchangeAbort.signal});
+        choices.append(pause);
+      }
+    }
     if (countedFinish && animate) runPinFinish(it,pose,impact,pinVictory);
     else if ((kickout || ropeSave) && !turn && animate && !countShown) runNearFallReplay(it,last.motion!=='near-opp',ropeSave);
     return;
@@ -17408,10 +17450,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
           timing === 'nearfall' ? (key === 'take-two' ? 'Optional mat-level count · Clean timing saves 1 Stamina' : 'Optional mat-level count · Up to +1 Crowd') :
           timing === 'heel360' ? 'On beat: +2 Crowd, +4 base Rep · Miss: simple cover, same winner, −1 Crowd, +1 base Rep' :
           timing === 'timing' && key==='booked' ? 'Time the pin · On beat: +1 Crowd · Miss: −1 Crowd' :
+          timing === 'party-clap' ? 'Clap on GO: bigger chant · Miss: the chant falls apart · Untimed: steady chant' :
           timing === 'clap' && controlCutoffEnabled(b) ? 'Optional timing · Up to +1 Crowd · Off the beat: −1 Crowd' : 'Optional timing · Up to +1 Crowd';
         const compactCue=document.createElement('span');compactCue.className='match-call-timing-tag';
         compactCue.textContent=({lift:'Lift challenge',chain:'Combo challenge',nearfall:'Time the count',tuck:'Read the tell','hot-tag':'Tag challenge',
-          'five-count':'Ref count challenge',rope:'Rope challenge',clap:'Clap timing'})[timing]||(key==='booked'?'Time the pin':'Timing challenge');
+          'five-count':'Ref count challenge',rope:'Rope challenge',clap:'Clap timing','party-clap':'Lead the chant'})[timing]||(key==='booked'?'Time the pin':'Timing challenge');
         note.append(extra,compactCue);
         if (controlCutoffEnabled(b) && (timing==='chain' && b.wind<=(key==='skill-chain'?3:2) || timing==='clap' && b.wind<=1)) {
           const warning=document.createElement('span'); warning.className='stamina-risk';
@@ -17473,6 +17516,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const timingKind = matchTimingKind(b,key);
       const go = (delivery, countShown = false) => {
       if (s.q?.[s.qi] !== it || !wrestleBeat(b,key,{delivery})) return;
+      delete b.previousExchange;
       if (key==='rehearsed-comeback'){s.f.comebackLesson='used';delete b.comebackRehearsed;}
       if (!b.wayMarked && ['fire-stiff','stiff-out'].includes(key)) { b.wayMarked = true; markWay('shooter'); }
       else if (!b.wayMarked && key === 'stay-in') { b.wayMarked = true; markWay('political'); }
@@ -17498,7 +17542,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const cameraCue = ['trade-his-reel','reel-take-back'].includes(move) ? ['cameraSnap'] : [];
       playCues([...cue, ...cameraCue, ...crowdCue], moveBeat && !matchMedia('(prefers-reduced-motion: reduce)').matches ? moveBeat.delay : 0);
       renderBout(it, true, {countShown});
-      choices.querySelector('button').focus({ preventScroll:true });
+      choices.querySelector('button')?.focus({ preventScroll:true });
       };
       if (timingKind === 'five-count') {
         runTagFiveCount(choices,it,count=>go({kind:'five-count',count}),()=>{
@@ -17558,6 +17602,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         runRopeBreak(choices, reached => {
           go({kind:'rope',quality:reached === null ? 'untimed' : reached ? 'hit' : 'late'});
         }, { merc:!!b.mask, taps: b.wind <= 2 ? 12 : b.wind <= 4 ? 10 : 8 });
+        return;
+      }
+      if (timingKind === 'party-clap') {
+        runComebackClap(choices, quality => go({kind:'party-clap',quality}), {party:true});
         return;
       }
       if (timingKind === 'clap') {
@@ -17666,7 +17714,7 @@ function matchWearScenarios(b,timing) {
   if(timing==='five-count') return [3,4,5].map(count=>({kind:timing,count}));
   if(timing==='hot-tag') return [...hotTagApproaches(b).filter(r=>!r.locked).map(r=>r.key),
     ...(hotTagBlockedRoute(b)?['blocked']:[])].map(route=>({kind:timing,route}));
-  const outcomes={rope:['hit','late'],lift:['hit','late'],chain:['hit','miss'],clap:['perfect','miss'],
+  const outcomes={'party-clap':['hit','late'],rope:['hit','late'],lift:['hit','late'],chain:['hit','miss'],clap:['perfect','miss'],
     nearfall:['hit','miss'],tuck:['hit','miss'],timing:['hit','miss'],heel360:['hit','miss'],crossbody:['hit','early','late']};
   return (outcomes[timing]||[]).map(quality=>({kind:timing,quality}));
 }
@@ -17674,6 +17722,7 @@ function matchTimingKind(b,key) {
   if (b.drill) return '';
   if (key === 'eat-stiff' && tuckReadReady(b)) return 'tuck';
   if (key === 'expo-crossbody') return 'crossbody';
+  if (key === 'party-chant') return 'party-clap';
   if (key === 'bushido-360') return 'heel360';
   if (b.tag) return key === 'pair-hot' && b.phase === 2 ? 'hot-tag' : key==='pair-double' && tagFiveCountReady(b) ? 'five-count' : '';
   if (b.phase === 1 && key === 'ropes' || b.heelLed && b.phase === 4 && key === 'heel-crawl-rope') return 'rope';
@@ -17810,7 +17859,7 @@ function openComicReplay(it,trigger) {
   draw();dialog.showModal();close.focus({preventScroll:true});
 }
 
-function advanceBout(it) {
+function advanceBout(it, {receipt} = {}) {
   if (typing) { finishTyping(); return; }
   if (s.q?.[s.qi] !== it || !it.b.last || pinVictoryPending === it) return;
   const b = it.b, { result, holdPhase } = b.last;
@@ -17823,6 +17872,8 @@ function advanceBout(it) {
     return;
   }
   recordComicPanel(it);
+  if (receipt) b.previousExchange={changes:receipt,text:b.last.text};
+  else delete b.previousExchange;
   if (result) s.q.splice(s.qi, 1, ...finishBout(it, result));
   else {
     const nextPhase = holdPhase ? b.phase : nextBoutPhase(b);
@@ -19396,7 +19447,7 @@ function genMonthEnd(){
   }
   s.f.idleLast = !shows;
   const ctx = { loc:'End of the Month', place:'Month ' + NUMW[(mo.n - 1) % 12], bg:'home' };
-  return [R({ kind:'bills', speaker:'End of the Month', head:'The bills', txt, e, tuition:-payment, ...(gymPaid?{gymPaid}:{}), mood:shows ? 'n' : 's', wEnd:true, ctx }), L('narr', pick('monthDone', T.monthDone), null, { wEnd:true, ctx })];
+  return [R({ kind:'bills', speaker:'Monthly costs', head:'The bills', txt, e, tuition:-payment, ...(gymPaid?{gymPaid}:{}), mood:shows ? 'n' : 's', wEnd:true, ctx }), L('narr', pick('monthDone', T.monthDone), null, { wEnd:true, ctx })];
 }
 
 /* ---------- Sound ---------- */
