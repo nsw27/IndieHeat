@@ -66,13 +66,13 @@ const {chromium}=require('playwright');
    assert.deepEqual([shared.next,hero.next,paced.next],[3,1,2]);
    assert.deepEqual([shared.saved,hero.saved],['trusted','overruled']);
    assert.ok([shared,hero,paced].every(r=>r.kept));
-   assert.match(shared.recap,/start at 3 Trust/);assert.match(hero.recap,/start at 1 Trust/);
+   assert.match(shared.recap,/If you face him again, you start at 3 Trust/);assert.match(hero.recap,/If you face him again, you start at 1 Trust/);
    assert.deepEqual(gentle.phase,[1,2,-1,0]);assert.deepEqual(rough.phase,[3,-1,-1,2]);
    assert.equal(gentle.goodwill,2);assert.equal(rough.goodwill,0);
    assert.match(gentle.recap,/Booker goodwill \+1/);assert.match(rough.recap,/Booker goodwill −1/);
    for(const [move,n] of [['sell',3],['cutoff',1]]){
     const card=p.locator('#choices button[data-move='+move+']');
-    assert.match(await card.locator('.match-career-outlook').textContent(),new RegExp('starts at '+n+' Trust'));
+    assert.match(await card.locator('.match-career-outlook').textContent(),new RegExp('If you face him again: starts at '+n+' Trust'));
     assert.equal(await card.locator('.bout-body-cost').textContent(),'−1 Body');
    }
    assert.deepEqual(errors,[]);
