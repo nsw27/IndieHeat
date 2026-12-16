@@ -1739,6 +1739,7 @@
 </style>
 <link rel="stylesheet" href="ui.css">
 <style id="ring-sprite-reactions">
+  #game #boutArt[data-result-pose="robby-loss"] #boutJohnny {visibility:hidden}
 @media (prefers-reduced-motion:no-preference) {
   #game #boutArt[data-sprite-beat="tie-up"] :is(#boutBushido,#trainTrainee,#paintedPlayerShadow),
   #game #boutArt[data-sprite-beat="tie-up"][data-legal="johnny"] #boutJohnny {animation:ih-tie-near .78s ease-in-out both}
@@ -1749,6 +1750,12 @@
   #game #boutArt[data-sprite-beat="tag-to-you"] #boutJohnny {animation:ih-tag-out .55s ease-out both}
   #game #boutArt:is([data-sprite-beat^="tag-to"],[data-sprite-beat="arm-drag"]) .arena-ref-illustration {animation:ih-ref-follow .64s ease-out both}
   #game #boutArt[data-action-pose="arm-drag"] #boutActionFigure {animation:ih-arm-drag .78s ease-out both}
+  #game #boutArt[data-get-up="robby"] #boutJohnny {animation:ih-robby-rise .37s ease-out both}
+  @keyframes ih-robby-rise {
+    from {transform:translate(-6px,4px) rotate(-13deg) scaleY(.56)}
+    64% {transform:translate(-3px,1px) rotate(-8deg) scaleY(.90)}
+    to {transform:none}
+  }
   #game #boutArt[data-sprite-beat="arm-drag"] :is(#paintedOpponent,#paintedContact,.arena-visitor .bout-opp,#trainTrainee) {
     transform-origin:var(--move-opp-x,323px) 122px;
     animation:ih-arm-drag-sell .72s ease-out both
@@ -1775,6 +1782,8 @@
     63% {transform:translate(-39px,5px) rotate(-64deg)}
     90% {transform:translate(-35px,7px) rotate(-69deg)}
   }
+  body:has(#careerNotebook[open]) #game #boutArt[data-get-up="robby"] #boutJohnny,
+  body[data-challenge-hidden] #game #boutArt[data-get-up="robby"] #boutJohnny,
   body:has(#careerNotebook[open]) #game #boutArt[data-sprite-beat] *,
   body[data-challenge-hidden] #game #boutArt[data-sprite-beat] * {animation-play-state:paused}
 }
@@ -15543,10 +15552,17 @@ function ringRecoveryActive(state) {
 function showRingRecovery(state) {
   const art=$('boutArt');
   delete art.dataset.getUp;
+  if(state.stage==='robby-rise') {
+    delete art.dataset.bumpDown;
+    delete art.dataset.npcLanding;
+    renderResultPose('');
+    art.dataset.getUp='robby';
+    return;
+  }
   if(state.stage==='mat') {
     if(state.incoming)art.dataset.npcLanding=state.incoming;
     art.dataset.bumpDown='true';
-    renderResultPose(state.gear==='merc'?'merc-loss':'result-loss');
+    renderResultPose(state.gear==='robby'?'robby-loss':state.gear==='merc'?'merc-loss':'result-loss');
     return;
   }
   if(!['knee','seated'].includes(state.stage))return;
@@ -15571,12 +15587,20 @@ function showRingRecovery(state) {
   art.dataset.resultPose=key;
   art.dataset.getUp=state.reason;
 }
+// Tag pressure belongs to the legal wrestler. The cutoff called from the
+// apron and the choice to stay grounded both use the mat, not a fake lock-up.
+function ringMatSell(b,last) {
+  if (!last || last.result || b.drill || b.storySpot==='recoveryHeel') return '';
+  if (last.motion!=='bump' && !(b.tag && ['pair-cutoff-sell','pair-cutoff-ground'].includes(last.move))) return '';
+  return b.tag?.legal==='johnny'?'robby':b.mask?'merc':'bushido';
+}
 function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
   const b=it.b, art=$('boutArt');
-  if(b.drill || b.last?.result || b.tag?.legal==='johnny' || FAST ||
+  if(b.drill || b.last?.result || FAST ||
      matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  const gear=b.mask?'merc':'bushido';
-  const kneeReady=!circuitWrestler() && (b.mask || b.bushidoGear!==false) && !!matchPoseReady[gear+'-kneel']?.aspect;
+  const gear=reason==='bump'?ringMatSell(b,b.last):b.tag?.legal==='johnny'?'':b.mask?'merc':'bushido';
+  if(!gear)return false;
+  const kneeReady=gear!=='robby' && !circuitWrestler() && (b.mask || b.bushidoGear!==false) && !!matchPoseReady[gear+'-kneel']?.aspect;
   if(reason==='kickout' && !kneeReady)return false;
   clearRingRecovery();
   const seatedReady=kneeReady && !!matchPoseReady[gear+'-seated']?.aspect;
@@ -15591,7 +15615,8 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
   const delay=(stage,ms)=>state.jobs.push(delayChallenge(art,()=>move(stage),ms));
   if(reason==='bump') {
     delay('mat',contact);
-    if(kneeReady)delay(b.position==='corner' && seatedReady?'seated':'knee',Math.max(1140,contact+625));
+    if(gear==='robby')delay('robby-rise',Math.max(1140,contact+625));
+    else if(kneeReady)delay(b.position==='corner' && seatedReady?'seated':'knee',Math.max(1140,contact+625));
   } else if(reason==='rope')move('seated');
   else if(kneeReady)move('knee');
   state.jobs.push(delayChallenge(art,()=>{
@@ -17152,7 +17177,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   $('speaker').textContent = turn ? 'After the bell' : b.format === 'rumble' ? ['Your spot','A liberty','','Who goes out'][b.phase] : (b.tag ? TAG_PHASES : BOUT_PHASES)[b.phase];
   $('speaker').className = 'speaker';
   setAccent('#ac494b');
-  const playerHit = last && ['bump','near-you','pin-loss'].includes(last.motion);
+  const matSell = !turn ? ringMatSell(b,last) : '';
+  const playerHit = last && (['bump','near-you','pin-loss'].includes(last.motion) || !!matSell);
   const opponentHit = last && (['strike','slam','near-opp','pin-win'].includes(last.motion) || last.move==='pair-hot-drag' && last.motion==='lock');
   const partnerMood = johnny && playerHit ? 'hurt' : 'd';
   if (b.tag && !turn) setRingPartnerMood(partnerMood);
@@ -17486,9 +17512,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const held=!animate && ringRecoveryActive(ringRecovery);
   if(held)showRingRecovery(ringRecovery);
   else clearRingRecovery();
-  if(!held && animate && !result && !livePose && !pose && playerCanBeDown && last?.motion==='bump' && !b.drill) {
-    const contact=incoming ? Math.round(moveBeat.delay*1000)+(incoming==='slam'?5:55) : 260;
-    startRingRecovery(it,{contact,incoming});
+  if(!held && animate && !livePose && !pose && matSell) {
+    const contact=incoming ? Math.round(moveBeat.delay*1000)+(incoming==='slam'?5:55) : last.motion==='bump'?260:0;
+    if (!startRingRecovery(it,{contact,incoming}) && matSell==='robby' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+      renderResultPose('robby-loss');
   }
   if(!held && animate && !result && playerCanBeDown && last?.motion==='rope-break' &&
      ['ropes','heel-crawl-rope'].includes(last.move))startRingRecovery(it,{reason:'rope'});
