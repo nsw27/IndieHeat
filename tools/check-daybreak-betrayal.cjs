@@ -120,7 +120,7 @@ const {pathToFileURL}=require('node:url');
      return {opp:it.opp,finish:it.b.finish,venue:it.venue,phases:boutPhaseOrder(it.b),
       tag:!!it.b.tag,saved:stored?.q[stored.qi].b.storySpot};
     });
-    assert.deepEqual(queued,{opp:'Leroy',finish:'win',venue:'johnny',phases:[0,1,3],tag:false,saved:'daybreakLeroy'});
+    assert.deepEqual(queued,{opp:'Leroy',finish:'win',venue:'johnny',phases:[0,1,2,3],tag:false,saved:'daybreakLeroy'});
     const pick=async key=>{
      const btn=p.locator('button[data-move="'+key+'"]');
      const box=await btn.boundingBox();
@@ -150,6 +150,13 @@ const {pathToFileURL}=require('node:url');
      assert.match(await p.locator('#opponentDownArt').getAttribute('href'),/downed\/leroy\.webp/);
      if(process.env.DAYBREAK_CAPTURE) await p.screenshot({path:process.env.DAYBREAK_CAPTURE+'/'+route+'-down.png'});
     }
+    await next(/^Next exchange/);
+    assert.match(await words(),/rolled you into a cover near the ropes/);
+    const turning=await p.evaluate(()=>({phase:s.q[s.qi].b.phase, saved:parseSave(localStorage.getItem(SAVE_KEY))?.s.q[s.qi].b.phase}));
+    assert.deepEqual(turning,{phase:2,saved:2},'The setback round must survive a save');
+    await pick(route==='stiff'?'daybreak-rope':'daybreak-kickout');
+    assert.match(await words(),route==='stiff'?/waves off the count/:/second slap lands/);
+    assert.equal(await p.evaluate(()=>s.q[s.qi].b.last.result),null);
     await next(/^Next exchange/);
     await pose('plead');
     assert.match(await p.locator('[data-move="daybreak-stiff"]').textContent(),/Body/);
@@ -226,6 +233,9 @@ const {pathToFileURL}=require('node:url');
   await live.locator('[data-move="daybreak-bait"]').click();
   await live.waitForFunction(()=>$('slamOpponentTrail').getAttribute('href')?.includes('ring-airborne.webp'));
   await live.waitForFunction(()=>$('boutArt').dataset.opponentDownKey==='leroy' && $('boutArt').dataset.downLanding==='slam');
+  await live.getByRole('button',{name:/Next exchange/}).click();
+  await live.locator('[data-move="daybreak-kickout"]').click();
+  await live.waitForFunction(()=>$('pinCount').dataset.beat==='2' && $('boutArt').dataset.coverScene==='near');
   await live.getByRole('button',{name:/Next exchange/}).click();
   await live.locator('[data-move="daybreak-outwork"]').click();
   await live.waitForFunction(()=>$('boutArt').dataset.coverScene==='finish' && $('boutArt').dataset.opponentDownKey==='leroy');

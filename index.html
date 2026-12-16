@@ -3316,9 +3316,9 @@ const story = [
 
   /* ---------------- 5. Redgum ---------------- */
   { stage:4, loc:'Moving North', intro:['bcw'], place:'Gannet Creek · Redgum Circuit Wrestling', bg:'redgumTraining', steps:[
-    { who:'narr', txt:"Life moves you interstate. Crimson Star’s local shows are gone with the move. You never get the regular cards out of his yard. A guy from the old circuit recommends Redgum in Gannet Creek. It’s how you keep training, and how you work towards a show." },
+    { who:'narr', txt:"The last box is in the car. The boots go in last. Moving interstate means leaving Crimson Star’s yard just as you were getting to know who called what in the ring. A bloke from the old circuit texts you an address in Gannet Creek: Redgum. They’ve got an open session on Thursday." },
     { who:'narr', txt:"You keep in touch. He still calls when there’s a convention, or an interstate date, or something bigger. He’ll still want the ropes in the boot and the money up front. He doesn’t drag your family into it. That’s one thing you won’t appreciate about WAL until you’ve spent a few weeks at Redgum." },
-    { who:'you', mood:'n', txt:"WAL took the money and the Sundays. Nobody there was petty about it." },
+    { who:'you', mood:'n', txt:"Crimson and I didn’t always see eye to eye. At least I knew what I was paying for. Here I don’t even know who’ll be running the session." },
     { who:'narr', txt:s => {
         const north = "Northline want $400 to take you on, more every week after that, and they’d put you back in the beginner class. Redgum is forty minutes away and $60 a week.";
         if (s.tuition) return north + " You’ve still got $" + s.tuition + " on the old WAL balance, so starting again from scratch is out.";
@@ -4193,11 +4193,29 @@ const story = [
         preview:"You keep working. You book the full card when you can pay for it.", if:s=>ownCardPlan(s).confirmed.length >= 2, f:'rebookFull',
         e:s=>({ mon:Math.max(70, ownCardPlan(s).fullCost - s.mon + 30), bod:-6 }),
         res:"You work a few more weeks than you’d like and take the later Saturday. By the time you ring the card again, the money for every envelope is already in the tin." }
+    ]},
+    { if:warLiveShow, who:'you', choice:true, label:"At the door", prompt:"The rival’s old flyer has a different start time. A dad at the door asks if the show’s even on. The host is almost ready and a rookie on the card is waiting at the curtain. How do you get everyone on the same page?", options:[
+      { t:"Go to the queue. Tell them what's changed.",
+        preview:"Answer for the card yourself. The host stays on the mic.", e:{rp:1}, f:'warDoorPersonal',
+        res:"You walk the line with the real running order. You tell them when the first bell goes and where their seats are. The dad turns his phone off. ‘Right. We’re here, then.’" },
+      { t:"Put up the new running order and give the host the first word.",
+        preview:"Get the door and the room working from the same sheet.", e:{ow:1}, f:'warDoorTeam',
+        res:"The person on the door tapes up the new sheet. From inside, the host reads the first two names and tells the queue which time to trust. The dad reads it back to the people behind him." }
+    ]},
+    { if:warLiveShow, who:'narr', txt:s=>s.f.smallOwnCard
+      ? "There’s no spare match on the smaller card. The rookie still has a paid spot in the opener. Their idea for a short intro is on the running order beside their name, not in the bin under it."
+      : "The rookie asks if they should start by thanking you. You point them towards the audience. They use the intro they pitched, then go straight into the paid opening match." },
+    { if:warLiveShow, who:'narr', txt:"Their first line comes out too fast. They stop, try again, and a kid at the front calls their name before the bell. You’d never heard anybody yell for them before." },
+    { if:warLiveShow, who:'you', choice:true, label:"Pay the card", prompt:"The last bell goes. People are already reaching for boards, and one of the first wrestlers has their car keys out. The crew and wrestlers’ envelopes are in the tin, funded when you booked the card.", options:[
+      { t:"Hand out the envelopes before anyone leaves.",
+        preview:"Check the running order yourself. The money is already set aside; no second charge.", f:'warEnvelopesPaid',
+        res:"You call each name on the sheet, including the crew. The rookie counts their envelope once and slips it into their gear bag. You put a tick beside the last name. Now you can start on the boards." }
     ]}
   ]},
   { stage:7, promotes:true, loc:'Pack-Down', place:'Car park · 1am', bg:'street', steps:[
     { if:s=>!s.f.cancelledShow, who:'narr', careerEcho:'ownDoors', txt:s=>{
       const crew = ownCardPlan(s).crew;
+      if (s.f.warEnvelopesPaid) return (crew ? crew.name + " takes the last board. " : "The crew take the last board. ") + "You’ve ticked off the envelopes already. The rookie takes the other end without being asked.";
       return crew ? crew.name + " takes the last board. You’ve already sorted their petrol and checked that the people who wrestled got their envelopes. You remember how long you used to wait at the back door for one."
         : "When the room empties, you thank the crew and pay them while the trailer is still there. The last board goes in and nobody has to wait by the promoter’s car.";
     } },
@@ -4472,7 +4490,7 @@ function careerEcho(which,state) {
       L('narr','The kid tries the cut. You get to the ropes right as he fades it. “That’ll do,” you tell him. He looks surprised to be asked to do a soundcheck for somebody who’s already happy.',null,{ctx})
     ];
   }
-  if (which==='ownDoors' && !f.cancelledShow) {
+  if (which==='ownDoors' && !f.cancelledShow && !f.warEnvelopesPaid) {
     const ctx={loc:'The running order',place:'Your show · Just before doors',bg:'ownHall'};
     const remembers=f.fanHeadbands || f.redgumPressPitch;
     const door=f.fanHeadbands
@@ -4544,7 +4562,7 @@ function ownCardPlan(state) {
 function warVisionBeats() {
   const ctx={loc:'Your Own Card',place:'Home · What WAR stands for',bg:'home'};
   return [
-    L('narr','You put the first WAR flyer beside the bills. It shows someone rising from a crouch to holding a belt. On the budget sheet, the first line isn’t your name. It’s what the wrestlers take home, even if the room doesn’t fill.','n',{ctx}),
+    L('narr','You put the first WAR flyer beside the bills. Robby used the name for a webseries; this time it’s on an actual card. Under the wrestler holding up a belt, you put the whole running order.','n',{ctx}),
     L('you','Too many promotions are stuck in the Stone Age. Same blokes at the top, same rookies hauling the ring for a shot they never get. I’ve heard “that’s how it’s always been” enough times. It doesn’t have to be that way anymore.','d',{ctx}),
     L('you','That belt’s not for me. It’s how far a rookie should be able to go without knowing the right bloke. Give ’em the mic if they’ve got something to say. We all put the ring up, everyone gets paid, and nobody works hurt to keep a spot. It’s time for us to evolve.','d',{ctx})
   ];
@@ -4621,14 +4639,18 @@ function cardDecisionPrompt(state) {
   if (state.mon < plan.smallCost) costs.push('There’s no cash for even the smaller card.');
   return costs.join(' ');
 }
+function warLiveShow(state) {
+  return !state.f.cancelledShow && !state.f.rebookPending && state.f.warShowBooked;
+}
 function cardNightResult(state, full) {
+  state.f.warShowBooked = true;
   const plan = ownCardPlan(state);
   const loadIn = plan.crew ? plan.crew.name + ' gets the ring up. ' : 'The hired crew put the ring up. ';
   const firstMatch = plan.confirmed.length ? plan.confirmed[0] + ' is dressed and ready before doors. '
     : 'The local wrestlers you found at short notice make it in. ';
   return loadIn + firstMatch + (full ? 'You keep the full running order, even after the posters go missing. '
     : 'You cut the running order down and stop trying to fill every gap. ') +
-    'The wrestlers get their envelopes. You check what’s left against the hire bill before you tell anyone you’ll do another.';
+    'The envelopes are ready in the tin. On the other side of the doors, the queue’s already comparing the flyers.';
 }
 function injuryRestrictions(state) {
   const lasting = lingeringInjuries(state);
@@ -14448,10 +14470,13 @@ function ringsideCall(b) {
   if (daybreakShowdown(b)) return {
     0:'Leroy’s still looking at his mates. Get the room on your side or set a pace you can keep.',
     1:'He’s trying to milk the moment. Catch him looking away or make him start clean.',
+    2:'Leroy has you in a cover. Kick out late to bring the crowd back, or take the rope break to catch your breath.',
     3:'The ref’s ready for your cover. Beat him at wrestling or make it personal.'
   }[b.phase];
   if (b.phase===3 && b.controlLostAt!=null) return 'He’s calling the short finish. Your opening is gone.';
-  if (needsWristCheck(b)) return 'He squeezes your wrist. Are you okay to keep going?';
+  if (needsWristCheck(b)) return b.wind<3
+    ? 'You’re short of breath. Squeeze twice if you need him to slow it down.'
+    : 'He squeezes your wrist. Are you okay to keep going?';
   if (b.sixBeat && veteranAsks(b)) return 'He wants another minute of heat. What will you give up?';
   if (b.phase === 5) return b.mask ? 'Make them believe the babyface can get away.' : 'Give them a glimpse of you fighting back.';
   if (b.phase === 6) return b.mask ? 'Cut off the first fightback, not the whole match.' : 'Let him stop your first attempt. You’ll get another chance to fight back.';
@@ -14491,7 +14516,7 @@ function ringsideCall(b) {
     if (b.format === 'sprint') return nearRopes(b) ? 'He’s still at the ropes. One more exchange before the finish.' : 'One more exchange. Give them a reason to want the pin.';
     if (b.rookie) return 'Nate’s waiting for you to call his first bump.';
     if (b.ring === 'tight' && b.caller === 'bully') return b.checked ? 'You know which rope the ref can see.' : 'He’s crowding the corner and blocking the ref.';
-    return {veteran:'Step into range for his forearm. He wants you to go down after it lands. He’ll take the time if you give it.', bully:'Your boot can reach the rope. He’ll crowd you if you let him.', showboat:'His back is turned. He’s talking to them, not to you.'}[b.caller];
+    return {veteran:'Step into range for his '+(calledVeteranStrike(b)||'forearm')+'. He wants you to go down after it lands. He’ll take the time if you give it.', bully:'Your boot can reach the rope. He’ll crowd you if you let him.', showboat:'His back is turned. He’s talking to them, not to you.'}[b.caller];
   }
   if (b.phase === 5) {
     const crowd = comebackCrowd(b);
@@ -14545,9 +14570,9 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['bushido-360','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
+  push:['bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
   team:['daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
-  safe:['daybreak-pace','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
+  safe:['daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
 
 function matchEnding(b, result) {
@@ -15545,6 +15570,8 @@ function finishChoiceNote(it, key) {
   const { b } = it;
   if (key === 'safe-singles' || key === 'pair-simple') return 'Keep the booked result · +1 base Rep'+(b.flare && INJURIES[b.flare] ? ' · Protect your '+INJURIES[b.flare].name.toLowerCase() : '');
   if (key === 'bushido-360') return 'Your usual finish · Hit the kick, then cover for the booked three';
+  if (key === 'daybreak-kickout') return 'A close count wakes the crowd · Costs you a breath and a bump';
+  if (key === 'daybreak-rope') return 'The ref stops counting · Recover a breath without another fall';
   if (key === 'daybreak-outwork') return 'Win by pinfall · +3 base Rep · More crowd reward with 18+ Skill';
   if (key === 'daybreak-stiff') return 'Win by pinfall · No base Rep · Hits harder but costs you';
   if (key === 'technical-cover') return 'Keep the booked result · +2 base Rep · No big fall';
@@ -16350,13 +16377,13 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     2:'The tag · Make sure the ref sees it',3:'Take the fall · Keep the agreed finish'
   });
   if (daybreakShowdown(b)) Object.assign(STAGE_JOB,{
-    0:'Leroy plays to his mates',1:'Take the match out of his hands',3:'Decide what you want them to remember'
+    0:'Leroy plays to his mates',1:'Take the opening',2:'Escape a close cover',3:'Decide what you want them to remember'
   });
   if (b.storySpot==='daybreakDebut') Object.assign(STAGE_JOB,{
     0:'Four-minute singles · Get their attention',1:'Turnaround · Set up the finish',
     3:'Go home · Take the agreed win'
   });
-  const STAGE_NAME = (b.storySpot==='daybreakDebut' || daybreakShowdown(b)) ? {0:'Opening',1:'Turnaround',3:'Finish'} : b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
+  const STAGE_NAME = daybreakShowdown(b) ? {0:'Opening',1:'Turnaround',2:'Fightback',3:'Finish'} : b.storySpot==='daybreakDebut' ? {0:'Opening',1:'Turnaround',3:'Finish'} : b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
   exchange.hidden = false;
   exchange.textContent = result ? (b.drill ? 'Practice complete' : 'Match complete') : b.controlLostAt===b.phase ? 'Cut off · Out of stamina' : heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
     : partyOpen ? 'On the lawn'
@@ -16711,7 +16738,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   $('matchPrompt').hidden = !!last && !turn;
   const read = canUseScoutedRead(b);
   $('matchPrompt').textContent = turn ? 'The winner gets first claim on a title shot.' : last ? '' : read ? {
-    veteran:'You saw his opening earlier. Make his forearm strike look convincing and give the crowd time to boo.',
+    veteran:'You saw his opening earlier. Make his '+(calledVeteranStrike(b)||'forearm')+' look convincing and give the crowd time to boo.',
     bully:'From the opener: take the rope where the referee can see your boot.',
     showboat:'From the opener: cut him off while he’s arguing with the front row.'
   }[b.caller] : headline;
@@ -16860,7 +16887,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'choice-btn';
-    button.dataset.tactic = Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
+    button.dataset.tactic = key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
     button.append(ComicHud.moveArt(suplex?'suplex':key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear)));
     button.id = 'matchCall' + index;
@@ -18140,6 +18167,18 @@ function renderDoor(it) {
   box.append(grid);
   typeText(dl, circleLine());
 }
+function homeAfterShow(state,it) {
+  // Keep the first bedtime callback intact. Later trips home shouldn't replay
+  // the same scene every time a player leaves before the booking chat.
+  const first='You go home. The little one has kept the bedroom light on for the dragon book. You read on the end of the bed. Your phone buzzes in the other room. By Sunday you’ll hear who got next month’s dates. They’ll already be on the card.';
+  if(state.stageSeen<4 || state.circuit) return first;
+  const moments=[
+    'The kids are asleep. You set your gear down without putting the hallway light on. In the morning they ask how it went. The next card is already being discussed without you.',
+    'Your eldest has left the book open at the dragon picture. “That’s your voice,” she says. You pick up where you left off. The booker can talk to the people who stayed.',
+    'Your wife is still up. You tell her how the match ended, then ask how her day went. By the time you check your phone, the booker has started filling next month’s card.'
+  ];
+  return moments[((state.monthN||0)+(it.w||0))%moments.length];
+}
 function takeDoor(it, stay) {
   if (busy || s.q?.[s.qi] !== it) return;
   stopTyping();
@@ -18152,7 +18191,7 @@ function takeDoor(it, stay) {
     speaker:'After the bell', head:stay ? 'Who gets the opener' : 'The driveway',
     txt:stay
       ? STAY_FOR_THE_CARD
-      : 'You go home. The little one has kept the bedroom light on for the dragon book. You read on the end of the bed. Your phone buzzes in the other room. By Sunday you’ll hear who got next month’s dates. They’ll already be on the card.',
+      : homeAfterShow(s,it),
     e:stay ? { bod:-1 } : { bod:1 }, mood:stay ? 'tired' : 'h', w:it.w,
     ctx:stay ? { loc:OUTDOOR_SHOW_ROOMS.includes(it.ctx?.bg)?'By the gear':'The locker room', place:'You still have to leave', bg:venueBackRoom(it.ctx,it.v) } : { loc:'Home', place:'Bedtime story', bg:'home' }
   }));

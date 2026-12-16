@@ -183,6 +183,7 @@ function hasPlannedCutoff(b) {
     && !['sprint','rumble'].includes(b.format) && (!b.mask || b.heelCharacter);
 }
 function boutPhaseOrder(b) {
+  if (daybreakShowdown(b)) return [0,1,2,3];
   if (b.format === 'sprint' || b.format === 'rumble') return [0,1,3];
   return [0,1,...(hasPlannedCutoff(b) ? [5,6] : []),2,
     ...(b.format === 'feature' && (!b.skippedNearFall || b.controlLostAt!=null) ? [4] : []),3];
@@ -267,6 +268,17 @@ function veteranAsks(b) {
 /* The room cools when you stop feeding it. After the shine, an exchange that
    gives a loud crowd (4+) nothing new costs one point of noise. Choose when to
    rest, when to build Trust and when to spend Stamina while they're still up. */
+// Leave room for a real comeback after the heel cuts off the first hope spot.
+function frameCutoffCrowd(b, holdPhase, result, move) {
+  if (b.phase!==6 || holdPhase || result || !hasPlannedCutoff(b) || b.drill || b.mask ||
+      b.rookie || b.faceCoach || b.heelLed || b.politics || b.liberty || b.reelAgenda ||
+      ![undefined,null,'standard','feature'].includes(b.format) ||
+      (b.storySpot && b.storySpot!=='torch')) return false;
+  const ceiling=move==='cut-rest' ? 3 : 4;
+  if (b.heat<=ceiling) return false;
+  b.heat=ceiling;
+  return true;
+}
 function crowdDrifts(b, {heatBefore, holdPhase, result, move}) {
   return b.sixBeat === true && !b.tag && !b.drill && !b.mask && !b.heelLed && !b.faceCoach
     && b.format !== 'rumble' && !result && !holdPhase && ![0, 3].includes(b.phase)
@@ -501,7 +513,13 @@ function boutExchange(b) {
   if (mentor) return mentor;
   const heel = heelLedExchange(b);
   if (heel) return heel;
-  if (needsWristCheck(b)) return WRIST_CHECK;
+  if (needsWristCheck(b)) {
+    if (b.wind>=3) return WRIST_CHECK;
+    return {...WRIST_CHECK,moves:{
+      'squeeze-slow':WRIST_CHECK.moves['squeeze-slow'],
+      'squeeze-ok':{...WRIST_CHECK.moves['squeeze-ok'],label:'Squeeze once: push on while you’re short of breath'}
+    }};
+  }
   if (b.sixBeat && veteranAsks(b)) return VETERAN_ASK;
   if (hasPlannedCutoff(b) && (b.phase === 5 || b.phase === 6))
     return (b.phase === 5 ? PLANNED_HOPE : PLANNED_CUTOFF)[b.mask ? 'heel' : 'face'];
@@ -611,6 +629,8 @@ function lastCallEcho(b) {
   return line ? line + ' ' : '';
 }
 function boutCue(b) {
+  if (daybreakShowdown(b) && b.phase===2)
+    return 'You give Leroy half a step. He uses it. Before you’ve got both feet under you, he’s rolled you into a cover near the ropes. The ref drops low. His mates start counting with him, and the rest of the room goes quiet.';
   if (b.tag) return tagCue(b);
   if (b.format === 'rumble') {
     if (b.phase === 0) return 'The bell goes and two of them start calling their own spots. Yours was meant to be next. Nobody is looking at you.';
@@ -653,7 +673,12 @@ function boutCue(b) {
     ? 'He’s still backed up against the ropes. You can use the rebound, walk the action back in, or let him take over for a beat.'
     : 'He gets close enough to whisper, “One more.” Then the ref wants you both ready for the pin.';
   if (b.phase === 1 && b.rookie) return 'Nate stops to put his feet in the right place. He’s waiting for you to give him the opening for his first proper bump.';
-  if (b.phase === 1) return lastCallEcho(b) + BOUT_CALLERS[b.caller].cue;
+  if (b.phase === 1) {
+    const strike=calledVeteranStrike(b);
+    return lastCallEcho(b) + (strike
+      ? 'He whispers “feed me”. He wants you to step in for his '+strike+'. Take the fall and give the crowd a second to react.'
+      : BOUT_CALLERS[b.caller].cue);
+  }
   if (b.phase === 2) {
     const reelRead = reelComebackRead(b);
     if (reelRead==='open') return 'He gets his shot, turns off the camera and murmurs, “Yours.” The front row is ready for you.';
@@ -729,7 +754,7 @@ function canUseScoutedRead(b) {
     && ['veteran','bully','showboat'].includes(b.caller);
 }
 function scoutedReadLabel(b) {
-  return {veteran:'Give him the forearm you spotted',bully:'Get a boot to the rope before he crowds you',showboat:'Catch him turning to the front row'}[b.caller];
+  return {veteran:'Give him the '+(calledVeteranStrike(b)||'forearm')+' you spotted',bully:'Get a boot to the rope before he crowds you',showboat:'Catch him turning to the front row'}[b.caller];
 }
 // The signature is the normal booked win; authored finishes still take precedence.
 function bushidoHeelKickCall(b) {
@@ -851,6 +876,9 @@ function npcStrikeSpot(b) {
   return b.phase===1 && NPC_RING_STYLES[b.opponentStyle] && b.format!=='rumble' &&
     !b.tag && !b.drill && !b.heelLed && !b.heelCharacter && !b.rookie && !b.faceCoach &&
     !b.storySpot && !b.liberty && !b.interruptions && !b.botchedSpot && !b.reelAgenda && !b.carny;
+}
+function calledVeteranStrike(b) {
+  return b.caller==='veteran' && npcStrikeSpot(b) ? NPC_RING_STYLES[b.opponentStyle].strike : '';
 }
 function npcHeatSpot(b) {
   return npcStrikeSpot(b) && b.sixBeat && b.format==='feature' && !b.politics && b.production!=='curfew';
@@ -1040,7 +1068,8 @@ function ringInjuryFor(b,delta) {
 function daybreakShowdown(b) { return b.storySpot === 'daybreakLeroy'; }
 const DAYBREAK_CALLS = {
   0:[['daybreak-listen','Let Leroy talk. Listen to the crowd'],['daybreak-pace','Take your time on the first hold']],
-  1:[['daybreak-bait','Catch him showing off. Take the slam'],['daybreak-reset','Break clean. Make him start again']],
+  1:[['daybreak-bait','Catch him showing off and slam him'],['daybreak-reset','Break clean. Make him start again']],
+  2:[['daybreak-kickout','Let the count get to two, then kick free'],['daybreak-rope','Get a boot on the rope and use the break']],
   3:[['daybreak-outwork','Outwrestle him in front of his crew'],['daybreak-stiff','Go stiff. Make it personal']]
 };
 function boutOptions(b, {includeLocked = false} = {}) {
@@ -1125,7 +1154,7 @@ function matchChoiceHint(b, key) {
     case 'party-chant': return 'Keep the kids cheering without taking a fall';
     case 'party-gentle': return 'Give the parent the gentler match they asked for';
     case 'party-big-bump': return 'The uncle shares the clip if you keep the finish · +1 Crowd Appeal';
-    case 'squeeze-ok': return b.wind >= 3 ? 'Keep the pace · He trusts your call' : 'You’re short of breath · He will feel it in your grip';
+    case 'squeeze-ok': return b.wind >= 3 ? 'Keep the pace · He trusts your call' : 'Pushing through when tired costs Body and Trust';
     case 'squeeze-slow': return 'Get your breath back · He trusts you more · The crowd gets restless';
     case 'slow-ash': return 'Get them watching again without taking a bump.';
     case 'give-ash-finisher': return b.trust>=4 ? 'He’s already with you. This only gives him another big spot.' : 'Let him look strong so he follows your next call.';
@@ -1447,6 +1476,17 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.wind++; b.trust++;
       motion='reset';
       text='You give him the break he’s asking for. He has to come back to the middle with no mates and no excuse. The room’s waiting to see what he can do.';
+    } else if (move==='daybreak-kickout') {
+      b.wind=Math.max(0,b.wind-1);
+      b.wear++;
+      b.heat++;
+      b.position='centre'; motion='near-you';
+      text='The second slap lands. You turn a shoulder before the third and the front row finds its voice again. Leroy points at the ref, certain it was three. By the time he turns round, you’re planted in the middle and ready for him.';
+    } else if (move==='daybreak-rope') {
+      b.wind++;
+      b.heat--;
+      b.position='centre'; motion='rope-break';
+      text='You hook the bottom rope. The ref sees the boot and waves off the count. Leroy wastes his break arguing. You use yours to breathe, then meet him in the middle before he’s done talking.';
     } else {
       b.position='centre';
       const stiff=move==='daybreak-stiff';
@@ -1622,7 +1662,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     b.trust++;
     if (b.caller==='veteran') {
       b.heat++; motion='bump';
-      text='You recognise the forearm he uses to take over. You give him your shoulder, sell it cleanly, and keep enough breath to get back up when he calls you.';
+      text='You recognise the '+(calledVeteranStrike(b)||'forearm')+' he uses to take over. You sell it cleanly and keep enough breath to get back up when he calls you.';
     } else if (b.caller==='bully') {
       b.wind++; b.position='ropes';
       text='You get a boot to the bottom rope before he can close the gap. The ref gets between you. You use the break to breathe, but the next exchange still starts by the ropes.';
@@ -2176,7 +2216,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     text+=' You’re out of breath. He takes over, walks you to centre and calls the short finish. The rest of your sequence is gone.';
   }
   const cleanBreak = delivery?.kind === 'rope' && delivery.quality === 'hit' && motion !== 'bump';
-  if (!challengeMiss && !cleanBreak && crowdDrifts(b, {heatBefore, holdPhase, result, move})) {
+  if (frameCutoffCrowd(b,holdPhase,result,move)) {
+    text += move==='cut-rest'
+      ? ' The noise softens while you take your breath. A few at ringside are still calling for you.'
+      : ' The roar falls to scattered claps. They’re watching for the moment you get back up.';
+  } else if (!challengeMiss && !cleanBreak && crowdDrifts(b, {heatBefore, holdPhase, result, move})) {
     b.heat--;
     text += ' ' + CROWD_DRIFT_LINE;
   }
