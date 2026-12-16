@@ -12616,6 +12616,49 @@ function showCallChoiceRead(it, approach) {
 function startingPeerTrust(history) {
   return history==='burned' ? 0 : ['bumped','overruled','ride-refused','reported-pressure'].includes(history) ? 1 : history==='trusted' ? 3 : 2;
 }
+// Reuse the relationship that already seeds the next match's Trust.
+function ordinaryPeerTrade(state,it,move) {
+  const {b,opp}=it;
+  if (state.circuit || !Object.hasOwn(OPP_CALLERS,opp) || b.trainingDebut || b.lastLocal) return null;
+  const before=state.peers[opp] || null, trade=move ? ringTradeResponse(b,move) : b.ringTrade;
+  if (!['shared','took'].includes(trade) || ![null,'trusted','overruled'].includes(before)) return null;
+  const after=trade==='shared'?'trusted':'overruled';
+  return {before,after,trust:startingPeerTrust(after),changed:before!==after};
+}
+function careerTradeNote(state,it,move) {
+  const peer=ordinaryPeerTrade(state,it,move);
+  if (peer?.changed) return peer.after==='trusted'
+    ? 'Next match with him: starts at 3 Trust if you keep the finish and have 2+ Trust left'
+    : 'Next match with him: starts at 1 Trust even if you keep the finish';
+  if (!state.circuit && partyBooking(it.b)) {
+    if(move==='party-gentle') return 'Booker goodwill +1 if you finish as booked';
+    if(move==='party-big-bump') return '−1 booker goodwill · The parent asked for a gentle match';
+  }
+  return '';
+}
+function finishRingTrade(state,it,result) {
+  const {b,opp,venue}=it;
+  const clean=!result.method && !result.changedFinish && !result.fumbled &&
+    (b.finish==='draw' ? !!result.draw : result.won===(b.finish==='win'));
+  if(state.circuit) return '';
+  if(b.carny==='party') {
+    if(b.partyRough) {
+      const before=state.rel[venue]||0;
+      state.rel[venue]=Math.max(-4,before-1);
+      return before!==state.rel[venue] ? 'The uncle shares the big bump, but the parent tells the booker it was rougher than agreed. Booker goodwill −1.' : '';
+    }
+    if(b.partyGentle && clean) {
+      state.rel[venue]=(state.rel[venue]||0)+1;
+      return 'The parent tells the booker you kept it gentle and still gave the kids a match. Booker goodwill +1.';
+    }
+  }
+  const peer=ordinaryPeerTrade(state,it);
+  if (!peer?.changed || result.changedFinish || result.method || (peer.after==='trusted' && (!clean || b.trust<2))) return '';
+  state.peers[opp]=peer.after;
+  return peer.after==='trusted'
+    ? opp+' remembers that you gave him his moment and kept the finish. Next time you work together, you start at 3 Trust.'
+    : opp+' remembers you cut in on his moment. Next time you work together, you start at 1 Trust.';
+}
 function countryFuelPaid(roll) {
   return roll >= 90 ? 20 : roll >= 65 ? 10 : 0;
 }
@@ -15915,10 +15958,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
       (b.phase === 3 || key === 'refuse-finish' ? finishChoiceNote(it, key) : '')) || matchChoiceHint(b, key);
     const timing = matchTimingKind(b,key);
+    const carry=careerTradeNote(s,it,key);
     const readout=matchChoiceReadout(b,key,matchWearScenarios(b,timing));
     const {risk,impacts,regional,body}=['hot-tag','five-count'].includes(timing)
       ? {...readout,risk:null,impacts:[],regional:null} : readout;
-    if (cost || risk || impacts.length || timing || regional || body) {
+    if (cost || risk || impacts.length || timing || regional || body || carry) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
@@ -15976,6 +16020,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       };
       if(immediate.length) effects('Now',immediate);
       if(body&&!b.drill||regional) effects('After bell',[],regional);
+      if(carry) {
+        const outlook=document.createElement('span');outlook.className='match-career-outlook';
+        const when=document.createElement('small');when.textContent='Career';
+        outlook.append(when,document.createTextNode(carry));note.append(outlook);
+      }
+
       if (!regional && b.sixBeat && !b.drill && !b.tag && key==='slam' && timing==='lift') {
         const exposure=document.createElement('span');exposure.className='match-timing-hint';
         exposure.textContent='Missed lift: shoulder strain';note.append(exposure);
@@ -16772,6 +16822,8 @@ function finishBout(it, result) {
       line:(award ? award.name+' · '+finishLine : savedReel && !won && !draw ? 'Lost as agreed' : finishLine)+(savedReel ? ' · Clip ready for your next free weeknight' : ''), ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
     e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
+  const carry=finishRingTrade(s,it,result);
+  if(carry) recap.txt+='\n\n'+carry;
   if (!s.circuit && !b.drill && !b.lastLocal && !b.mask && !result.method) {
     const key=Object.keys(CIRCUIT_ROSTER).find(key=>!CIRCUIT_ROSTER[key].milestone && CIRCUIT_ROSTER[key].name===it.opp);
     const unlocked=key ? earnCircuitUnlock(key) : '';
@@ -16797,7 +16849,7 @@ function finishBout(it, result) {
     if (result.changedFinish) s.peers[it.opp] = 'burned';
     else if (b.spotResponse === 'take-spot') s.peers[it.opp] = 'overruled';
     else if (repairWorked || b.spotResponse === 'shorten-spot') s.peers[it.opp] = 'trusted';
-    else if (!b.rookie && rep >= 3 && b.trust >= 3) s.peers[it.opp] = 'trusted';
+    else if (!b.rookie && !b.ringTrade && rep >= 3 && b.trust >= 3) s.peers[it.opp] = 'trusted';
   }
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   if (b.carny === 'party') return [recap, {t:'pay', v:it.venue, won, carny:'party', partyId:b.partyId, w,
@@ -18059,6 +18111,8 @@ function validBout(it) {
       && Number.isInteger(b.last.tagCount) && b.last.tagCount>=1 && b.last.tagCount<=5 && !b.last.result)
     && (b.fullSpotSaved == null || b.fullSpotSaved===true && !!b.botchedSpot && b.spotResponse==='retry-spot')
     && (b.last?.result?.finishFlare == null || b.last.move==='booked' && b.last.result.finishFlare===b.flare && Object.hasOwn(INJURIES,b.flare))
+    && (b.partyGentle==null || b.partyGentle===true && b.carny==='party' && !b.tag && !b.drill)
+    && (b.ringTrade==null || ['shared','took','paced'].includes(b.ringTrade) && usesRingTrades(b))
     && (b.partyOpenedWithKid == null || b.partyOpenedWithKid===true && b.carny==='party' && !b.tag && !b.drill)
     && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
     && (b.reelAgenda == null || b.reelAgenda === true && b.sixBeat === true && b.caller==='showboat' && !b.tag && !b.drill)
