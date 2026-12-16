@@ -1,0 +1,27 @@
+# Indie Heat: Story coverage and follow-through
+
+This is a route checklist, not a retelling of the opening or a claim that every ending plays the same scenes.
+
+## Now has a playable scene or a consequence on the calendar
+
+- **Redgum's owners:** the publicity and canteen business is already playable, including the chef-hat reply. Both owners defend who gets the slots. An adult wrestler describes declining Tara's advance and losing his spot. Bushido can protect the confidence and help privately, challenge the booking process without naming the wrestler (the next Redgum board is closed to him), or keep the date and leave the wrestler on his own. The separate Dean/Tara incident remains conflicting accounts, not proof or an excuse for Redgum's behaviour.
+- **Pat at Kestrel:** the local birthday contact is explicitly Kestrel's booker. A clean trial that wakes the room earns a personal callback and goodwill; the lawn booking remembers why Pat recommended Bushido. Returning Ternhaven business still has its own contact.
+- **Country promoter:** what you say or do about the unsafe ring comes back before the Duke scene. He grudgingly replaces boards, changes them only after an injury, or carries on if nobody makes him deal with it.
+- **Marlowe and the disputed footage:** at Framehouse, the $20 evidence choice is now a face-to-face demand, with an affordability gate and private sharing. His webseries, charity ring and WAR deals show the same pattern at a larger scale.
+- **Mick, Ternhaven, and the fans:** the actual one-off boot-lacing scene counts toward Mick's later crew offer; older completed one-offs also count. Founding WAR no longer skips the Ternhaven ownership aftermath. The Redgum family or headband callback lands at WAR's door, not in a legacy-only pack-down sequence.
+
+## Already playable or shown
+
+- Comic convention introduction and separate matches before the first Robby tag; the unpaid one-off, Mick's boots, the clown's overlong main event and walkouts, then the equipment return that earns Marlowe's attention.
+- The old training aspirant and Crimson's hard lesson, without real-world roster brands; Crimson's later promo and passing-the-torch match.
+- Online harassment of Riley, the training injury, and choices about helping without amplifying the abuse.
+- Melanoma diagnosis, surgeries, family fears, work/recovery choices and a lower-impact heel return.
+- Booking-drought video: Bushido and Merc sell each other's moves from separate shots. No pandemic label is required in this version.
+- The road, petrol, setup, crew problems and family-friendly birthday finish; Robby's banter, turn and Daybreak betrayal; Leroy's surprise match on the stay route; WAR's hiring/buying a ring and putting Nate over.
+- Declan's crew drive further than Bushido, dodge setup, refuse rehearsal and waste the crowd's time. Dennis abandoning his own count to run the raffle is a complete, short comic scene.
+
+## Still thinner than the other arcs
+
+- **The Kick:** the accident, ambulance and immediate fallout still work mainly as dialogue and aftermath, not a full playable bout. Any future match version should preserve the medical stop and avoid making the accident a prize for timing well.
+- **Ternhaven's takeover:** the title win, quick loss and outsiders replacing locals are still seen from a distance. Mara now sends the new poster on the paths that earned her trust; the title changes themselves aren’t playable.
+- **Promoter follow-through:** the backyard raffle organiser remains a short-form contact. Dennis and Wade are intentionally one-night experiences, not unfinished friendship arcs.
