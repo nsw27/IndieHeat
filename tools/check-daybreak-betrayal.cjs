@@ -137,7 +137,7 @@ const {pathToFileURL}=require('node:url');
     assert.equal(end.wear-pre.wear,route==='stiff'?2:0);
     assert.equal(end.trust-pre.trust,route==='stiff'?-2:0);
     assert.match(end.text,route==='stiff'?/see he’s hurt/:/whole chain/);
-    await pose(route==='stiff'?'hurt':'recover');
+    await pose(route==='stiff'?'welts':'recover');
     await next(/^Through the curtain/);
     if(await p.locator("#careerNotebook[open]").count()){
      await p.keyboard.press("Escape");
@@ -146,6 +146,10 @@ const {pathToFileURL}=require('node:url');
     assert.equal(await p.evaluate(()=>s.q.slice(s.qi).some(x=>x.t==='pay')),false);
     await next();
     assert.match(await words(),route==='stiff'?/not doing another one/:/Tell them I let you have it/);
+    const reaction=p.locator('#portSvgR img');
+    await reaction.evaluate(img=>img.decode());
+    assert.equal((await reaction.getAttribute('src')).includes('daybreak-welts-close.webp'),route==='stiff','Only the stiff finish shows a marked up Leroy backstage');
+    if(process.env.DAYBREAK_CAPTURE && route==='stiff')await p.screenshot({path:process.env.DAYBREAK_CAPTURE+'/stiff-welts-close.png'});
     await next();await next();
     assert.match(await words(),/curtain on his side out of habit/);
    }
