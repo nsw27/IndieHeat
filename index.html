@@ -2304,6 +2304,7 @@
         <div class="end-reading" tabindex="0" role="region" aria-label="Career summary">
         <div class="etext" id="endText"></div>
         <p class="end-career-notes" id="endCareerNotes" hidden></p>
+        <p class="end-career-notes" id="endHonours" hidden></p>
         <div class="endstats" id="endStats"></div>
         <div class="log"><h4>How you got here</h4><ol id="endLog"></ol></div>
         </div>
@@ -4720,37 +4721,59 @@ function endingFor(state){
   else if (state.f.charityCalled) costs.push('The charity card never opened. The venue kept the deposit.');
   if (state.f.warOwned) costs.push('You paid the videographer. The wrestlers kept their webseries matches.');
   else if (state.f.warMarloweCut) costs.push('Marlowe paid for the webseries camera and kept the masters.');
+  if (state.f.showPath && !state.f.cancelledShow) {
+    if (state.f.showRebooked) costs.push('The first date fell through. Extra shifts paid for the booking you actually ran.');
+    if (state.f.smallOwnCard) costs.push('A shorter first card kept the envelopes covered.');
+    if (state.f.forcedRetirement) costs.push('You ran the card from the floor, without putting your boots back on.');
+    if (state.f.marloweShowRights) costs.push('Marlowe paid part of the hire and kept the footage.');
+    else if (state.f.keptShowCopies) costs.push('Marlowe helped with the hall; the wrestlers still got copies of their matches.');
+    else if (state.f.clean) costs.push('You paid for the room yourself and kept the footage with the wrestlers.');
+  }
   if (unpaid) costs.push(`There’s still $${unpaid} in unpaid envelopes on your list.`);
   if (state.mon < 0) costs.push(`You’re $${-state.mon} in the hole. Your wages will have to cover it.`);
-  const tail = [injuries.join(' '), costs.join(' ')].filter(Boolean).map(line => '\n\n' + line).join('');
+  const notes = [injuries.join(' '), costs.join(' ')].filter(Boolean).join(' ');
+  const epilogue=(title,kick,image,artAlt,text)=>({title,kick,art:'assets/story-moments/'+image+'.webp',artAlt,notes,text});
   const ranShow = state.f.showPath && !state.f.cancelledShow;
-  if (ranShow) return { title:'Your Own Show', kick:'Ending · One card on your terms', text:
-    (state.f.forcedRetirement ? 'Your gear stayed in the garage. ' : '') +
-    (state.f.showRebooked ? 'The first date fell through. You worked the shifts and booked the hall again. ' : '') +
-    (state.f.smallOwnCard ? 'You kept the short running order with the crossed-out matches. ' : 'You kept the running order. ') + (ownCardPlan(state).confirmed.length
-      ? ownCardPlan(state).confirmed[0] + ' asks if you’ll run again. ' : 'The hall asks if you’ll run again. ') +
-    'You say you’ll work out what it cost first.' + tail };
-  if (state.f.cancelledShow) return { title:'The Room Stays Dark', kick:'Ending · Called off the show', text:
-    'You send the last cancellation message. Someone offers to put the crew back together if you ever try again. You save the number and take the poster off the fridge.' + tail };
-  if (state.f.injuryExit) return { title:'Boots by the Door', kick:'Early ending · Stepped away injured', text:
-    'The booker takes you off the card. You send a second message to say it isn’t just this Saturday. A trainee asks if you’ll still watch their match next week. You tell them to send the whole thing, not just their finish. For once the boots can stay where they are.' + tail };
-  if (state.f.forcedRetirement || state.f.lastLocalMatch && injuryRestrictions(state).forced) return { title:'The Body Keeps Score', kick:'Ending · Forced retirement', text:
-    (state.f.cornerOnly ? 'You watch from the floor with your coat still on. ' + mentorContact(state) + ' looks over after the finish. You give them a nod. For the first time in years you can see the whole match from where you’re sitting.'
-      : 'Somebody asks if you got a proper last match. You have to think back to which one it was. You remember going through the curtain, putting your gear in the boot and assuming you’d be doing it again next weekend.') + tail };
-  if (state.f.steppedAway) return {
-    title:'Saturday Is Yours', kick:'Ending · Walked away',
-    art:'assets/story-moments/saturday-family-sunset.webp',
-    artAlt:'Andrew carries his younger daughter on his shoulders as his wife and older daughter walk beside them into the sunset.',
-    notes:[injuries.join(' '), costs.join(' ')].filter(Boolean).join(' '),
-    text:'You keep the tapes. You loved those nights. You don’t need another booking to make them count.\n\n' +
-      'On Saturday, your youngest asks for a lift. You hoist her onto your shoulders and steady her ankles. Your wife falls into step beside you. Your eldest runs ahead, turns around and announces you like there’s a full house waiting.\n\n' +
-      '“And still … champion of the world!” Both girls crack up. Your wife takes your eldest’s hand. There’s no belt. You don’t feel a thing missing.'
-  };
-  return { title:'Still on the Card', kick:'Ending · Picking your dates', text:
-    (state.f.lastLocalMatch && state.f.dateRebooked ? 'It took a couple of weeks of extra shifts to get there. ' : '') +
-    (state.f.lastLocalMatch ? 'You and ' + careerPartner(state) + ' work the short slot. Afterwards you stick around to talk to the kids by the exit. On Monday, the gear is still in the boot and you make it through your shift.'
-      : state.f.cornerOnly ? 'You go to the hall with no kit. ' + mentorContact(state) + ' asks if you’ll come back next week and sit in on the calls. You say you’ll check the roster.'
-      : 'The next time someone rings, you ask who you’re working, what time you need to be there, and whether the trip makes sense. Some weeks the phone goes quiet. Other weeks you’re still fit to clock in on Monday.') + tail };
+  if (ranShow) return epilogue('Your Own Show','Ending · W.A.R.','ending-own-show',
+    'Bushido hands a sealed envelope to a member of the crew while the ring comes down behind them.',
+    'At Wrestling Amongst Revolution, the main event helps pack the ring. Everyone gets paid before the trailer leaves. A rookie and a veteran film a promo and keep their own clip. Next month the crowd quotes it back at them.' +
+    '\n\nTwo familiar faces offer to bring their boys if they can write the card. “Nah, we’re good. Nobody brings their own card here.”' +
+    '\n\nA booker up the road borrows the idea. In his next clip, a trainee gets an entrance of her own. She’s got no mates on the committee. She’s just good. You watch her whole match.');
+  if (state.f.cancelledShow) return epilogue('The Room Stays Dark','Ending · Called off the show','ending-room-dark',
+    'Bushido takes down the flyer at the locked hall on a rainy evening.',
+    'You ring the crew before you take the poster down. You tell them there isn’t enough to run the show and pay them what you promised. You don’t tell them they’ll make it back on the next one.' +
+    '\n\nYou lose the deposit. One of the names you rang replies, “Thanks for letting me know before I left.” Another asks you to keep their number.' +
+    '\n\nAt the hall the lights are off. The flyer comes away wet at one corner. You fold it up instead of putting it in the bin. It wasn’t a show, but it was your call.');
+  if (state.f.injuryExit) return epilogue('Boots by the Door','Early ending · Stepped away injured','ending-boots-door',
+    'Bushido watches a trainee’s match on a phone at home, with his boots by the door.',
+    'The booker takes you off Saturday. You send another message before they can pencil you in for the week after. This time it isn’t a postponement.' +
+    '\n\nThe first evening you leave the boots by the door out of habit. A trainee sends you a finish they’re proud of. You ask for the whole match. When they send it back, the bit you like best is when they stop and wait long enough for the room to come with them.' +
+    '\n\nYou tell them that. They send you the next match before you have to ask. The boots haven’t moved.');
+  if (state.f.forcedRetirement || state.f.lastLocalMatch && injuryRestrictions(state).forced) return epilogue(
+    'The Body Keeps Score','Ending · Forced retirement','ending-body-score',
+    'Bushido in a casual coat looks across an empty ring from outside the ropes.',
+    (state.f.cornerOnly
+      ? 'You go in through the front door with your coat on. ' + (mentorContact(state) || 'The person you spoke to backstage') +
+        ' looks over after the finish. The pair you helped didn’t rush the moment that mattered. You give them a nod.'
+      : 'Somebody asks what your last match was. You can tell them the finish, but not why you assumed there’d be another one. The last time you packed the gear, it felt like any other Saturday.') +
+    '\n\nAfter the room empties, you stand outside the ropes. Nothing about the canvas has changed. That’s what’s hard about it.' +
+    (state.f.cornerOnly ? ' A trainee calls from the far side, “What did it look like from there?” You turn back and tell them.'
+      : ' You let the door close without promising anyone you’ll be back in it.'));
+  if (state.f.steppedAway) return epilogue('Saturday Is Yours','Ending · Walked away','saturday-family-sunset',
+    'Andrew carries his younger daughter on his shoulders as his wife and older daughter walk beside them into the sunset.',
+    'You keep the tapes. You loved those nights. You don’t need another booking to make them count.\n\n' +
+    'On Saturday, your youngest asks for a lift. You hoist her onto your shoulders and steady her ankles. Your wife falls into step beside you. Your eldest runs ahead, turns around and announces you like there’s a full house waiting.\n\n' +
+    '“And still … champion of the world!” Both girls crack up. Your wife takes your eldest’s hand. There’s no belt. You don’t feel a thing missing.');
+  return epilogue('Still on the Card','Ending · Picking your dates','ending-still-card',
+    'Warm light spills through the open side door to a small local wrestling hall.',
+    (state.f.lastLocalMatch && state.f.dateRebooked ? 'It took a couple of weeks of extra shifts to get the petrol money. ' : '') +
+    (state.f.lastLocalMatch
+      ? 'You and ' + careerPartner(state) + ' work the short slot. Nobody needs an extra fall to get the room. At the exit a kid asks if you’re on every week. You tell him you’ll be back when there’s somebody you want to work.'
+      : state.f.cornerOnly
+        ? 'You get to the hall without a kit. ' + (mentorContact(state) || 'The booker') +
+          ' leaves a chair by the curtain. Just before the kids go out, one turns around and asks you to watch the part they’ve been practising.'
+        : 'The next booker who rings gets three questions: who you’re working, when you’ll get home, and what it pays. You turn one down. You take another because you can give it a full night without giving it your whole week.') +
+    '\n\nOn Sunday you don’t need a day to get over Saturday. On Monday you make your shift. Later that week the phone rings, and for once the answer isn’t already yes.');
 }
 </script>
 <script>
@@ -6849,6 +6872,11 @@ function ending(){
     $('end').style.removeProperty('--epilogue-backdrop');
   }
   notes.hidden=!en.notes;notes.textContent=en.notes || '';
+  const honours=$('endHonours');
+  const awards=s.circuit ? [] : Object.values(CAREER_HONORS).filter(award=>s.f[award.flag]).map(award=>award.name);
+  honours.hidden=!awards.length;
+  honours.textContent=awards.length ? 'Earned in the ring: '+awards.join(' · ') : '';
+
   $('endStats').replaceChildren(...STAT_KEYS.filter(key=>key !== 'sk' || !s.circuit).map(key => {
     const row = document.createElement('div'), value = document.createElement('b'), label = document.createElement('span');
     value.textContent = fmt(key, s[key]);
@@ -6879,8 +6907,25 @@ function ending(){
 function circuitEnding(){
   const {shows, venues} = s.circuit;
   const goals = shows >= 4 && venues.length >= 3 && s.mon >= 0 && s.bod >= 35;
-  return { kick:'Three months on the road', title:goals ? 'Still getting booked' : 'End of the run',
-    text:`You worked ${shows} ${shows === 1 ? 'show' : 'shows'} across ${venues.length} ${venues.length === 1 ? 'venue' : 'venues'}. ${s.mon < 0 ? 'The bills took you into the red.' : 'The bills are paid.'} ${s.bod < 35 ? 'You need time away from the ring before you take another date.' : 'You’ve got enough left in your body for another card.'}\n\n${goals ? 'When the next poster goes up, someone asks which match you’re in.' : 'The next poster goes up while you’re still working out what another month would cost.'}` };
+  const numbers=shows+' '+(shows===1?'show':'shows')+' across '+venues.length+' '+(venues.length===1?'venue':'venues')+'.';
+  const short=[
+    shows<4 ? 'Four shows needed' : '',
+    venues.length<3 ? 'Three venues needed' : '',
+    s.mon<0 ? 'You finished $'+(-s.mon)+' in the red' : '',
+    s.bod<35 ? 'Body below 35' : ''
+  ].filter(Boolean);
+  return {
+    kick:'Three months on the road',title:goals?'Still getting booked':'End of the run',
+    art:'assets/story-moments/ending-circuit-'+(goals?'booked':'stop')+'.webp',
+    artAlt:goals?'A new date is written beside a gear bag at a local venue.':'A gear bag and petrol receipts sit in a parked car at daybreak.',
+    notes:goals?numbers+' Bills paid. Body ready for another card.':numbers+' What cut the run short: '+short.join(' · ')+'.',
+    text:goals
+      ? 'You hear about the next card from a booker you haven’t had to chase. They ask what it’ll take to get you back, not whether you can fill a gap for free.\n\nYou work out the petrol before you say yes. Then you write the date down.'
+      : (s.bod<35 ? 'You get to the servo and stay in the seat a bit longer than you meant to. Before you take another booking, you’re going to need time to get right.'
+        : s.mon<0 ? 'You lay the petrol receipts next to the envelopes. The envelopes look thinner in daylight. The next date will have to wait until a paid shift covers the difference.'
+        : 'Some weeks the dates never came. Some weeks the trip didn’t make sense. You still know which of the rooms asked when you’d be back.') +
+        '\n\nYou put the gear bag back in the boot. For now, you turn the car towards home.'
+  };
 }
 
 /* =====================================================================
