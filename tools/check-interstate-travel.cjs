@@ -8,7 +8,9 @@ const sliced=(s,e)=>{
   return src.slice(i,j);
 };
 const c=vm.createContext({
-  output:null,MOMENTS:{},busy:false,save:()=>{},recordStatReceipt:()=>{},tallyMonth:()=>{},updateBars:()=>{},
+  venueRoom:()=> 'interstateHall',winChance:()=>1,startTag:b=>{b.tag={wind:4};},
+  makeBout:props=>({t:'bout',...props,b:{wind:4,heat:3}}),
+  L:(who,txt,mood,extra)=>({t:'line',who,txt,...extra}),output:null,MOMENTS:{},busy:false,save:()=>{},recordStatReceipt:()=>{},tallyMonth:()=>{},updateBars:()=>{},
   recordImpact:()=>'',recordBumps:()=>'',injuryChanges:()=>[],rememberInjuryUpdate:()=>{},
   offRingContext:x=>x,setBg:()=>{},setLoc:()=>{},showResultView:()=>{},moodFor:()=>'',after:()=>{},
   applyEffects: effects=>{c.s.mon+=(effects?.mon||0);return {old:{},real:effects||{}};}
@@ -17,7 +19,9 @@ vm.runInContext(sliced('const INTERSTATE_ROAD_FUEL=','const story = [').split('c
  + "const INTERSTATE_PLATES={undercard:{},soundcheck:{}};\n"
  + "const chapter=["+sliced("  { stage:6, loc:'Robby',","  { stage:6, loc:'Ternhaven',")+"];\nconst story=chapter;\n"
  + sliced('function choose(st, o){','function moodFor(real)')+'\n'
- + 'output={chapter:chapter[0],choose,interstateHost,SALTLINE,MILEPOST};',c);
+ + sliced('function genPost(cfg, scene){','/* Post-match: winner')+'\n'
+ + sliced('const BOOKER_ROUTES =','const originalReelPost=')+'\n'
+ + 'output={chapter:chapter[0],choose,interstateHost,SALTLINE,MILEPOST,genPost,interstateTapeQuality,reelReturnPitch,earnsReelGoodwill};',c);
 const {chapter,choose,interstateHost,SALTLINE,MILEPOST}=c.output;
 const [road,flight]=['The interstate run','Next month’s interstate offer'].map(k=>chapter.steps.find(o=>o.label===k));
 for(const [option,amount,cost,flag] of [
@@ -46,7 +50,7 @@ assert.match(road.prompt,/once a month|a month/i);
 assert.match(road.prompt,/Eight hours to the hall, eight home/);
 assert.match(flight.prompt,/\$500 return/);
 assert.match(src,/it\.b\.wind=Math\.max\(1,it\.b\.wind-loss\)/);
-assert.match(src,/if\(!title && s\.f\.interstateNextRoad\) match\.b\.wind=Math\.max\(1,match\.b\.wind-1\)/);
+assert.match(src,/if\(s\.f\.interstateNextRoad\) match\.b\.wind=Math\.max\(1,match\.b\.wind-1\)/);
 console.log('Road share, solo and air charges, affordability, stamina, monthly cadence and skip/legacy routes passed.');
 
 const soundcheck=chapter.steps.find(o=>o.label==='Twelve minutes');
@@ -71,3 +75,33 @@ for(const [flag,host,booking,plate,hook] of [
 assert.equal(interstateHost({f:{workedAsh:true}}),SALTLINE,'Old saves get the road host by default');
 assert.match(src,/interstateHost\(s\)\+' · After the entrance'/);
 console.log('Host identity, route-specific dialogue and registered arrival plates passed.');
+
+const undercard=chapter.steps.find(o=>o.label==='The undercard');
+c.s={scene:0,mon:75,injuries:{},f:{interstateRoadShared:true},log:[]};
+choose(undercard,undercard.options.at(-1));
+assert.equal(c.s.mon,75,'Taking your name off the card does not refund the fare');
+assert.equal(first.if(c.s),false,'Removing your name must skip the actual match');
+assert.equal(chapter.steps.find(o=>o.interstateLoadout).if(c.s),false);
+c.s={f:{interstateRoadShared:true},tagTeam:{sync:2},log:[]};
+const beats=c.output.genPost(first.post,chapter);
+assert.match(beats[0].txt,/sneakers.*proper gear.*puts his phone down/);
+const match=beats.at(-1);
+assert.equal(match.b.heat,1,'Polished entrance gets their attention, not instant crowd heat');
+assert.equal(match.b.wind,3,'The drive still affects opening stamina');
+const quality=c.output.interstateTapeQuality;
+assert.equal(quality(match,{won:true}),'study','A win alone should not earn a clip');
+match.b.heat=4;
+assert.equal(quality(match,{won:false}),'usable','A worked loss can win people over');
+assert.equal(quality(match,{won:true,changedFinish:true}),'study');
+assert.equal(quality(match,{method:'medical'}),'','No reel reward for a medical stoppage');
+const source={arena:'interstate',heat:4,trust:3};
+const state={known:{av:true,pcyc:true},rel:{av:2}};
+const route=c.output.reelReturnPitch(source,state);
+assert.equal(route.venue,'av');
+assert.equal(c.output.earnsReelGoodwill(route,source,['action','finish'],state),true);
+assert.equal(c.output.earnsReelGoodwill(route,source,['crowd','finish'],state),false);
+assert.equal(c.output.reelReturnPitch(source,{known:{pcyc:true},rel:{}}).venue,'pcyc');
+assert.equal(c.output.reelReturnPitch(source,{known:{},rel:{}}),null);
+assert.match(src,/saltlineSneakers:\{src:'assets\/story-moments\/saltline-sneakers\.webp'/);
+assert.equal(readFileSync(resolve(__dirname,'../assets/story-moments/saltline-sneakers.webp')).toString('ascii',8,12),'WEBP');
+console.log('Unsafe-card withdrawal, cold start, usable tape and local pitch checks passed.');
