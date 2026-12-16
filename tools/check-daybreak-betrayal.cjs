@@ -8,6 +8,7 @@ const {pathToFileURL}=require('node:url');
  try {
   for(const [width,height,walk] of [[1366,768,true],[1024,576,false],[390,844,true]]){
    const p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+   p.setDefaultTimeout(6000);
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
    await p.evaluate(walk=>{
@@ -23,7 +24,7 @@ const {pathToFileURL}=require('node:url');
    },walk);
    const words=()=>p.locator('#dialogue').textContent();
    const next=async(name='Continue')=>{
-    const btn=p.getByRole('button',{name,exact:true});
+    const btn=p.getByRole('button',{name,exact:typeof name==='string'});
     const box=await btn.boundingBox();
     assert.ok(box && box.y>=0 && box.y+box.height<=height+1,'Clipped '+name);
     await btn.click();await p.evaluate(()=>finishTyping());
@@ -56,9 +57,44 @@ const {pathToFileURL}=require('node:url');
    for(let n=0;n<(walk?4:5);n++)await next();
    const choice=await p.evaluate(()=>({rp:s.rp,ow:s.ow,mon:s.mon,lineHeld:!!s.f.lineHeld,didshow:!!s.f.didshow}));
    assert.deepEqual(choice,{rp:walk?38:31,ow:walk?20:10,mon:125,lineHeld:walk,didshow:!walk});
-   const aftermath=await p.evaluate(()=>johnnyLaunchAftermath(s).filter(x=>x.t==='line').map(x=>x.txt));
-   assert.ok(aftermath.some(text=>walk?/in the old tag chat/.test(text):/out of habit/.test(text)));
-   assert.ok(aftermath.some(text=>/I’d already taken the night off/.test(text)));
+   await next();
+   if(walk){
+    assert.match(await words(),/in the old tag chat/);
+    assert.equal(await p.evaluate(()=>s.q.some(x=>x.t==='bout')),false,'Walking must not trigger a match');
+   }else{
+    assert.match(await words(),/We’ve got four minutes.*Your hand goes up/);
+    const noClearance=await p.evaluate(()=>johnnyLaunchAftermath({...s,f:{...s.f,ringMedicalSite:'head'}}).some(x=>x.t==='bout'));
+    assert.equal(noClearance,false);
+    await next();
+    const queued=await p.evaluate(()=>{
+     const it=s.q[s.qi], stored=parseSave(localStorage.getItem(SAVE_KEY))?.s;
+     return {opp:it.opp,finish:it.b.finish,venue:it.venue,phases:boutPhaseOrder(it.b),
+      tag:!!it.b.tag,saved:stored?.q[stored.qi].b.storySpot};
+    });
+    assert.deepEqual(queued,{opp:'Lucky Lachlan',finish:'win',venue:'johnny',phases:[0,1,3],tag:false,saved:'daybreakDebut'});
+    const pick=async key=>{
+     await p.locator('button[data-move="'+key+'"]').click();
+     await p.evaluate(()=>finishTyping());
+    };
+    await pick('lock');
+    await next(/^Next exchange/);
+    await pick('turn-centre');
+    await next(/^Next exchange/);
+    await pick('safe-singles');
+    assert.deepEqual(await p.evaluate(()=>({won:s.q[s.qi].b.last.result.won,title:s.f.careerBeltWon===true})),{won:true,title:false});
+    await next(/^Through the curtain/);
+    assert.equal(await p.evaluate(()=>s.q.slice(s.qi).some(x=>x.t==='pay')),false);
+    await next();
+    assert.match(await words(),/out of habit/);
+   }
+   await next();
+   assert.match(await words(),/I’d already taken the night off/);
+   await next();
+   await next();
+   assert.match(await words(),walk?/looking for your name/:/next date the win was supposed to lead to/);
+   assert.equal(await p.evaluate(()=>s.mon),125,'Daybreak does not pay either branch');
+   await next();
+   assert.equal(await p.evaluate(()=>story[s.scene].steps[s.step].label),'After Robby');
    assert.deepEqual(errors,[]);
    console.log(width+'×'+height+': '+(walk?'walk away':'work unpaid')+', poster and broken promise, consequences and aftermath');
    await p.close();

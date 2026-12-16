@@ -727,7 +727,7 @@ function scoutedReadLabel(b) {
 // A low-impact finish is a normal wrestling call, not an emergency exit.
 function canSimplifySingles(b) {
   return b.phase===3 && !b.tag && !b.drill && !b.politics
-    && !['timed','rumble'].includes(b.format) && !b.storySpot && !nearRopes(b)
+    && !['timed','rumble'].includes(b.format) && (!b.storySpot || b.storySpot==='daybreakDebut') && !nearRopes(b)
     && !b.heelLed && !b.faceCoach;
 }
 function bookedCoverLoad(b) {
