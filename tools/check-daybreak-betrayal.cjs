@@ -108,6 +108,10 @@ const {pathToFileURL}=require('node:url');
     assert.equal(end.trust-pre.trust,route==='stiff'?-2:0);
     assert.match(end.text,route==='stiff'?/see he’s hurt/:/whole chain/);
     await next(/^Through the curtain/);
+    if(await p.locator("#careerNotebook[open]").count()){
+     await p.keyboard.press("Escape");
+     assert.equal(await p.locator("#careerNotebook[open]").count(),0);
+    }
     assert.equal(await p.evaluate(()=>s.q.slice(s.qi).some(x=>x.t==='pay')),false);
     await next();
     assert.match(await words(),route==='stiff'?/not doing another one/:/Tell them I let you have it/);
