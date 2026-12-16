@@ -240,3 +240,9 @@ assert.equal(c.output.workSaltlineOvertime(safe,'corner'),true);
 assert.equal(safe.b.trust,3);assert.equal(safe.b.tag.sync,3);assert.equal(safe.b.wear,2);
 assert.match(src,/careerImpacts.length\) effects\('After bell',careerImpacts/);
 console.log('Real six-beat tag progression, Body/Rep previews, and booked result passed.');
+
+const carouselCSS=sliced('  #game #vn.in-bout .main > #choices[data-call-deck=carousel] {','</style>');
+assert.match(carouselCSS,/grid-template-rows:auto minmax\(0,1fr\);/);
+assert.match(carouselCSS,/move-slide-confirm \{\s*grid-area:2\/2;justify-self:start;align-self:end/);
+assert.doesNotMatch(carouselCSS,/grid-area:3\/2/);
+console.log('Choose Move overlays the art cell without a third row.');
