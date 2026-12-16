@@ -97,6 +97,8 @@ const {chromium}=require('playwright');
    await p.getByRole('button',{name:/^Next exchange/}).click();await p.evaluate(()=>finishTyping());
    assert.equal(await panel.isVisible(),false,'No replay on the next choice');
    assert.match(await p.locator('[data-move="pair-wait"]').textContent(),/front row/);
+   assert.match(await p.locator('[data-move="pair-reach"]').textContent(),/out of the ref’s sight.*won’t count/s);
+   assert.match(await p.locator('[data-move="pair-ref"]').textContent(),/Get the ref watching your corner/);
    await p.locator('button[data-move="pair-wait"]').click();await p.evaluate(()=>finishTyping());
    assert.match(await p.locator('#dialogue').textContent(),/kid joins in/);
    await confirmPanel('first-tag-rail','Make the tag!','crowd-inserts/front-row.webp');
@@ -106,6 +108,17 @@ const {chromium}=require('playwright');
    assert.equal(await panel.isVisible(),false,'Staying in is not a tag or crowd cut-in');
    await p.getByRole('button',{name:/^Next exchange/}).click();await p.evaluate(()=>finishTyping());
    assert.equal(await p.locator('button[data-move="extra-finish"]').count(),0);
+   assert.match(await p.locator('button[data-move="pair-finish"]').textContent(),/Let Robby take the agreed pin.*3 base Rep/s);
+   assert.match(await p.locator('button[data-move="pair-simple"]').textContent(),/1 base Rep/);
+   const roomReads=await p.evaluate(()=>{
+    const it=s.q[s.qi];
+    return [[5,{}],[1,{}],[4,{fumbled:true}],[4,{method:'medical'}]].map(([heat,result])=>
+      firstTagAftermath({...it,b:{...it.b,heat}},result).find(x=>x.nm==='Marlowe').txt);
+   });
+   assert.match(roomReads[0],/front row start to care/);
+   assert.match(roomReads[1],/quiet room/);
+   assert.match(roomReads[2],/finish come apart/);
+   assert.match(roomReads[3],/till you’re cleared/);
    await p.locator('button[data-move="pair-finish"]').click();await p.evaluate(()=>finishTyping());
    assert.equal(await p.evaluate(()=>s.q[s.qi].b.last.result.won),false);
    await p.getByRole('button',{name:/^Through the curtain/}).click();await p.evaluate(()=>finishTyping());

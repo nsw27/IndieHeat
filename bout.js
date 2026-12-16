@@ -2235,10 +2235,12 @@ function tagCue(b) {
   if (b.phase === 2) return (t.lane ? 'The ref is watching your corner. '
     : 'The ref is looking across the ring. ') + (you ? 'Robby motions to come in without waiting for the tag.'
     : 'Robby signals for you to step in and distract the ref.') +
-    (t.previousShortcut === 'used' ? ' He’s assuming you’ll go along with it again.' : ' The front row is already on your side.');
+    (t.previousShortcut === 'used' ? ' He’s assuming you’ll go along with it again.' :
+      b.heat>=3 ? ' The front row wants a tag.' : '');
   const tired = (you ? b.wind : t.wind) < 2;
-  return (you ? 'You’re legal.' : 'Robby’s legal.') + (tired ? ' The one in the ring is running on empty.' : '') +
-    (b.finish === 'win' ? ' The ref gives the signal for your team to go over.' : ' The ref gives the signal for your team to take the fall.');
+  return (you ? 'You’re legal.' : 'Robby’s legal.') + (tired ? ' Not enough breath left for the full sequence.' :
+    !t.sync ? ' Your corner hasn’t agreed on the next call.' : '') +
+    (b.finish === 'win' ? ' The ref signals: your team is booked to win.' : ' The ref signals: your team is booked to lose.');
 }
 
 function tagFinishRecovery(b) {
@@ -2257,19 +2259,20 @@ function tagOptions(b) {
     ['pair-rush', 'Start fast and get the front row onside']
   ];
   if (b.phase === 1) return [
-    ['pair-reach', you ? 'Reach for Robby now' : 'Offer Robby the tag now'],
-    ['pair-ref', 'Get the ref watching your corner'],
+    ['pair-reach', b.tag.lane ? (you ? 'Tag Robby in' : 'Take the tag from Robby') : 'Reach anyway, out of the ref’s sight'],
+    ['pair-ref', b.tag.lane ? 'Catch a breath instead of tagging' : 'Get the ref watching your corner'],
     ['pair-wait', b.firstTag ? 'Work the front row and let the tag build' : 'Let the legal wrestler sell a little longer']
   ];
   if (b.phase === 2) return [
     ['pair-hot', you ? 'Make the hot tag to Robby' : 'Take the hot tag from Robby'],
     ...(!b.firstTag ? [['pair-double', 'Call the double-team before the ref counts']] : []),
     ['pair-stop-shortcut', 'Wave Robby off and show the ref a clean tag'],
-    ['pair-use-shortcut', 'Go along with Robby’s shortcut'],
-    ['pair-stay', 'Keep the legal wrestler in']
+    ['pair-use-shortcut', you ? 'Let Robby enter without a tag' : 'Step in without a tag'],
+    ['pair-stay', you ? 'Stay in and take a breather' : 'Let Robby stay in and breathe']
   ];
   return [
-    ['pair-finish', 'Work the booked finish with the legal wrestler'],
+    ['pair-finish', b.finish==='loss' ? (you ? 'Take the agreed pin' : 'Let Robby take the agreed pin') :
+      (you ? 'Make the agreed cover' : 'Let Robby make the agreed cover')],
     ...(tagFinishRecovery(b)==='pair-fresh-finish' ? [['pair-fresh-finish','Tag the fresh wrestler in for the finish']] : []),
     ...(tagFinishRecovery(b)==='pair-recall-finish' ? [['pair-recall-finish','Get back to a hold and call the finish again']] : []),
     ...(!b.drill ? [['pair-simple','Call a simple cover with the legal wrestler']] : []),
@@ -2294,14 +2297,14 @@ function tagChoiceRead(b, move) {
     case 'pair-wait': return (b.firstTag ? 'Make them want the tag' : 'Builds Crowd')+' · Costs '+(own?'your':'Robby’s')+' stamina';
     case 'pair-hot': return t.lane ? 'Visible tag · Bigger crowd reaction' : 'Draw the ref around first · Costs 1 stamina';
     case 'pair-double': return tagFiveCountReady(b) ? 'Clear the ring before five' : t.sync>=3&&stamina>=2 ? 'Ready · Costs the legal wrestler 2 stamina' : t.sync<3 ? 'Risky · Needs at least 3 Teamwork' : 'Risky · Legal wrestler needs 2 stamina';
-    case 'pair-use-shortcut': return t.lane ? 'Ref will see the shortcut' : 'Ref isn’t looking · Risks Teamwork';
+    case 'pair-use-shortcut': return t.lane ? 'The ref sends the extra wrestler back out' : 'The ref misses it, but your corner falls out of step';
     case 'pair-stop-shortcut': return t.lane ? 'Clean tag · Builds Teamwork' : 'Clean tag once the ref turns · Costs 1 stamina';
     case 'pair-stay': return 'Keep the same wrestler legal · No wear'+
       (stamina < 6 ? ' · Recover 1 Stamina' : ' · Stamina already full')+
       (t.sync < 4 ? ' · Build Teamwork' : '');
     case 'pair-fresh-finish': return 'Ref can see the tag · Keep the booked winner · Crowd cools a little';
     case 'pair-recall-finish': return 'Get back in sync · Keep the booked winner · Crowd cools a little';
-    case 'pair-simple': return 'Keep the booked winner · No extra wear · Less Rep than the full sequence';
+    case 'pair-simple': return 'Keep the booked result · +1 base Rep · Skip the full sequence';
     default: return '';
   }
 }
@@ -2472,10 +2475,10 @@ function workTag(b, move, delivery = null) {
         t.sync -= 2;
         rep = surprisePinRep(won);
         text = won ? 'The ref saw your blind tag. You take the three yourself. Robby’s already waiting at the curtain.' :
-          'The other team takes the fall while you’re trying to take over. Robby asks why you changed the call.';
+          (t.legal==='you' ? 'The other team pins you before you can take over.' : 'The other team pins Robby while you’re trying to take over.') + ' Robby asks why you changed the call.';
       } else if (!bookedFinishReady(b)) {
         fumbled = true; won = false; rep = -1; t.sync--;
-        text = 'The legal wrestler is a beat late to the agreed spot. The other team calls a simple finish and takes the fall.';
+        text = 'The legal wrestler is a beat late to the agreed spot. The other team calls a simple cover and gets the three.';
       } else {
         t.sync++;
         text = won ? (you ? 'You hold the cover through three. Robby is already halfway through the ropes to raise your hand.' :
