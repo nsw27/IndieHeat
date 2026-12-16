@@ -944,6 +944,7 @@ function matchMoveRequirements(b, key) {
   const skill = n => { if (!(b.skill >= n)) missing.push('Skill '+(b.skill || 0)+'/'+n); };
   if (b.conditioningSlip && ['rush','body-rebound','heel-call-big'].includes(key))
     missing.push('Conditioning slipped · do mobility, footwork or an active gym session');
+  if (key==='two-rope') { wind(1); trust(1); }
   if (key==='rebound-send') {
     wind(1);trust(1);
     if (nearRopes(b)) missing.push('start from centre ring');
@@ -1308,6 +1309,7 @@ function matchChoiceHint(b, key) {
     case 'steady-comeback': return 'Safe way back in. No lift, no breath spent';
     case 'give-two': return 'Give him his near fall. He works the finish as agreed';
     case 'take-two': return 'Take the near fall. The crowd thinks you might win it';
+    case 'two-rope': return 'Make the room believe the pin, then force a break without another bump';
     case 'go-home': return 'Skip the near fall. Straight to the finish';
     case 'shine': return 'Take a moment for yourself · Costs Stamina and adds wear';
     case 'feed-spot': return 'Set him up. He owes you the next one · They’ll see who didn’t give it back';
@@ -1488,7 +1490,9 @@ function baseBoutOptions(b) {
   if (b.phase === 4) return [
     ['give-two', b.rookie ? 'Give Nate a close two count' : 'Let him get a close two count'],
     ['take-two', 'Take the near fall for yourself'],
-    ['go-home', 'Trade a hold instead of a near fall']
+    ['go-home', 'Trade a hold instead of a near fall'],
+    ...(hasRopeRun(b) && b.format==='feature' && !b.restricted && !b.careerAccess?.restricted && b.reboundRun!=='spent'
+      ? [['two-rope','Let him cover, then reach the rope']] : [])
   ];
   if (b.format === 'timed') return [
     ['bell', 'Work to the bell as booked'],
@@ -2214,7 +2218,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       }
     }
   } else if (b.phase === 4) {
-    if (move === 'go-home') {
+    if (move === 'two-rope') {
+      b.wind--; b.heat+=2; b.trust--; b.position='centre';
+      motion='rope-break';
+      text='His cover looks good enough for three. At two your boot just catches the bottom rope. The referee sees it and waves the count off. He wanted the kick-out in the middle; you use the break to get there.';
+    } else if (move === 'go-home') {
       b.wind++; b.heat--;
       text = 'You settle into a wrist hold and call the finish. You get a breath without taking another fall. A few people sit back down.';
     } else if (b.wind >= (move === 'give-two' ? 2 : 3) && b.trust > 0) {

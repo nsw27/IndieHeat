@@ -11750,13 +11750,12 @@ function runNearFall(box, onDone, {underCover,it} = {}) {
     const clean = quality === 'hit';
     beat.dataset.live = 'false';
     beat.dataset.result = clean ? 'hit' : 'miss';
+    delete beat.dataset.tease;
     word.textContent = 'ONLY TWO!';
     status.textContent = clean ? (underCover ? 'You kick out! Clean timing.' : 'He kicks out! Clean timing.') :
       quality === 'early' ? 'Early cue. The pin still ends at two.' : 'Missed the cue. The pin still ends at two.';
-    if (clean) {
-      beat.dataset.release = 'true';
-      burst.textContent = underCover ? 'KICK OUT!' : 'HE’S OUT!';
-    }
+    beat.dataset.release = 'true';
+    burst.textContent = underCover ? 'KICK OUT!' : 'SHOULDER UP!';
     releaseRingCover();
     after(() => { clearRingCover(); onDone(quality || 'late'); }, FAST ? 100 : 540);
   };
@@ -11775,12 +11774,21 @@ function runNearFall(box, onDone, {underCover,it} = {}) {
         status.textContent = 'Waiting for two…';
       }, windowMs);
       after(() => slap(2), secondSlap);
-    } else after(settle, underCover && !quality ? windowMs : 190);
+    } else if (underCover) after(settle, !quality ? windowMs : 205);
+    else {
+      after(() => {
+        beat.dataset.tease='true';
+        teaseRingCover();
+        status.textContent='The hand comes down again…';
+      }, 190);
+      after(settle, 440);
+    }
   };
-  btn.onclick = () => {
+  const press = () => {
     if (done || quality || document.hidden || $('careerNotebook').open) return;
     if (!started) {
       started = true; btn.textContent = action;
+      skip.disabled=true;
       if (it) beginRingCover(it,underCover?'under':'over','near');
       status.textContent = 'Watch the referee’s hand…';
       after(() => slap(1),460);
@@ -11799,6 +11807,16 @@ function runNearFall(box, onDone, {underCover,it} = {}) {
     }
     status.textContent = quality === 'hit' ? 'You hook the leg!' : quality === 'early' ? 'Too soon' : 'A beat late';
   };
+  btn.onclick = e => { if (e.detail===0) press(); };
+  btn.addEventListener('pointerdown', e => {
+    if(e.button!==0 || !e.isPrimary)return;
+    e.preventDefault(); btn.focus({preventScroll:true}); press();
+  });
+  btn.addEventListener('keydown',e=>{
+    if(e.key!==' ' && e.key!=='Enter')return;
+    e.preventDefault();e.stopPropagation();
+    if(!e.repeat)press();
+  });
   const skip = addUntimedButton(beat, () => {
     if (done) return;
     done = true; clear(); clearRingCover(); onDone('untimed');
@@ -14829,7 +14847,7 @@ const MATCH_REACTIONS = {
 const MATCH_MOVE_TONES = {
   push:['rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
   team:['rebound-send','war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
-  safe:['rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
+  safe:['two-rope','rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
 
 function matchEnding(b, result) {
@@ -14849,6 +14867,7 @@ function ringsideReaction(b) {
   if (last.result?.draw) return 'Time expires';
   if (last.move==='war-give-the-nearfall') return 'Nate nearly gets three';
   if (warRookieMatch(b) && last.result) return 'Nate Vale gets the three';
+  if (ropeFalseFinish(last)) return 'Rope break at two · the match goes on';
   if (last.motion === 'rope-break') return 'Rope break · no fall';
   if (last.move === 'centre-cover') return 'Clear of the ropes';
   if (last.holdPhase && b.cutoffState === 'cut') return 'Comeback cut short';
@@ -16033,6 +16052,8 @@ function clearRingCover() {
   delete art.dataset.coverState;
   delete art.dataset.coverGear;
   delete art.dataset.coverStyle;
+  delete art.dataset.coverTease;
+  delete art.dataset.coverRelease;
   $('ringCoverRelease').hidden=true;
 }
 function layoutRingCover() {
@@ -16048,7 +16069,7 @@ function layoutRingCover() {
   const roster=circuitWrestler();
   if(roster) preloadNpcPoses(roster.style);
   const fallen=under ? (roster ? preloadOpponentDown(circuitWrestlerStand(roster)) : ringCoverCache[it.b.drill?'train-down':player+'-down']) : preloadOpponentDown(pinnedOpponentStance(it));
-  const escaped = phase==='escape' && (under ? ringCoverCache[player+'-escape'] :
+  const escaped = phase==='escape' && !state.rope && (under ? ringCoverCache[player+'-escape'] :
     coverOpponent(it)==='robby' ? ringCoverCache['robby-escape'] : null);
   const victim=escaped?.aspect ? escaped : fallen;
   const press=ringCoverCache[winner+'-cover'] || NPC_POSE_CACHE[winner]?.cover;
@@ -16092,10 +16113,10 @@ function layoutRingCover() {
   art.dataset.coverState=phase;
   art.dataset.coverGear=winner;
 }
-function beginRingCover(it,side,mode) {
+function beginRingCover(it,side,mode,rope=false) {
   clearRingCover();
   preloadRingCoverArt();
-  ringCoverScene={it,side,mode,phase:'cover',refStrike:false,refJob:null};
+  ringCoverScene={it,side,mode,rope,phase:'cover',refStrike:false,refJob:null};
   updateBoutCamera();
 }
 function showRingCoverCount(n) {
@@ -16115,6 +16136,9 @@ function showRingCoverCount(n) {
     state.refStrike=false;layoutRingCover();
   },n===3?166:112);
 }
+function teaseRingCover() {
+  if (activeRingCover(ringCoverScene)) $('boutArt').dataset.coverTease='true';
+}
 function releaseRingCover() {
   const state=ringCoverScene;
   if (!activeRingCover(state)) return;
@@ -16122,14 +16146,20 @@ function releaseRingCover() {
   state.refStrike=false;state.phase='escape';
   $('pinCount').hidden=true;
   delete $('ringFrame').dataset.counting;
-  $('ringCoverRelease').hidden=false;
+  delete $('boutArt').dataset.coverTease;
+  const stamp=$('ringCoverRelease');
+  stamp.dataset.release=state.rope?'rope':'shoulder';
+  $('boutArt').dataset.coverRelease=stamp.dataset.release;
+  stamp.textContent=state.rope?'ROPE BREAK!':'ONLY TWO · SHOULDER UP!';
+  stamp.hidden=false;
   layoutRingCover();
-  playCues([state.it.b.heat>=4?'cheer':'clap']);
+  playCues(state.rope?['ropes','ringRise']:[state.it.b.heat>=4?'cheer':'clap']);
 }
 function stopPinVictory() {
   cancelChallengeJob(pinVictoryTimer);
   pinVictoryTimer=null;
   pinVictoryPending=null;
+  delete $('ringFrame').dataset.nearPending;
   clearRingCover();
 }
 // The close-up is a response to a real change in the lawn, not a
@@ -16185,19 +16215,22 @@ function queueCrowdInsert(it,{contact=0,nearResolved=false}={}) {
   const delay=(near?180:Math.ceil(contact*1000)+600);
   crowdInsertJobs.push(delayChallenge(insert,show,delay));
 }
-function runNearFallReplay(it, under) {
+function ropeFalseFinish(last) { return last?.motion==='rope-break' && ['two-rope','daybreak-rope'].includes(last.move); }
+function runNearFallReplay(it, under, rope=false) {
   if (FAST) return;
   const count=$('pinCount'), next=$('choices').querySelector('button');
   const ms=matchMedia('(prefers-reduced-motion: reduce)').matches?260:385;
   pinVictoryPending=it;
   if(next)next.disabled=true;
-  beginRingCover(it,under?'under':'over','near');
+  $('ringFrame').dataset.nearPending='true';
+  beginRingCover(it,under?'under':'over','near',rope);
   const step=n=>{
     if(pinVictoryPending!==it || !activeRingCover(ringCoverScene))return;
     showRingCoverCount(n);
     pinVictoryTimer=delayChallenge(count,()=>{
       if(n===1){step(2);return;}
       releaseRingCover();
+      delete $('ringFrame').dataset.nearPending;
       pinVictoryTimer=delayChallenge(count,()=>{
         stopPinVictory();
         count.hidden=true;
@@ -16205,15 +16238,18 @@ function runNearFallReplay(it, under) {
         if(next) next.disabled=false;
         if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
           $('boutArt').dataset.ringLife='separate';
-          if(under)startRingRecovery(it,{reason:'kickout'});
+          if(under)startRingRecovery(it,{reason:rope?'rope':'kickout'});
         }
         // The wide count tableau ends first. Only then can the official's
         // close-up cut in; the input unlock and the booked outcome are unchanged.
         drawExchangePanel(it,it.opp,opponentFace(it.b,it.opp),true,null,true);
         updateBoutCamera();
-        queueCrowdInsert(it,{nearResolved:true});
+        if (!rope) queueCrowdInsert(it,{nearResolved:true});
       },420);
-    },n===1?ms:150);
+    },n===1?ms:rope?400:under?245:430);
+    if (n===2 && !under) delayChallenge(count,()=>{
+      if(pinVictoryPending===it && activeRingCover(ringCoverScene))teaseRingCover();
+    },180);
   };
   pinVictoryTimer=delayChallenge(count,()=>step(1),100);
 }
@@ -16657,6 +16693,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const STAGE_NAME = warRookieMatch(b) ? {0:'Opening',1:'Build Nate up',3:'Finish'} : daybreakShowdown(b) ? {0:'Opening',1:'Turnaround',2:'Fightback',3:'Finish'} : b.storySpot==='daybreakDebut' ? {0:'Opening',1:'Turnaround',3:'Finish'} : b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
   exchange.hidden = false;
   exchange.textContent = result ? (b.drill ? 'Practice complete' : 'Match complete') : b.controlLostAt===b.phase ? 'Cut off · Out of stamina' : heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
+    : ropeFalseFinish(last) ? 'Rope break at two · keep wrestling'
     : partyOpen ? 'On the lawn'
     : (b.mask ? maskLabel() + ' · ' : '') + (STAGE_JOB[b.phase] || 'The match');
   document.body.dataset.stage = { 0:'shine', 1:'heat', 5:'hope', 6:'heat', 2:'comeback', 4:'hope', 3:'finish' }[b.phase] || '';
@@ -16712,6 +16749,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     return step;
   }));
   const kickout = last?.motion === 'near-you' || last?.motion === 'near-opp';
+  const ropeSave = ropeFalseFinish(last);
   const pinCount = $('pinCount');
   pinCount.hidden = true;
   pinCount.dataset.total = kickout ? '2' : '3';
@@ -17144,7 +17182,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='rebound-send' ? 'Read the rebound' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
     if (countedFinish && animate) runPinFinish(it,pose,impact,pinVictory);
-    else if (kickout && !turn && animate && !countShown) runNearFallReplay(it,last.motion==='near-you');
+    else if ((kickout || ropeSave) && !turn && animate && !countShown) runNearFallReplay(it,last.motion!=='near-opp',ropeSave);
     return;
   }
   const rejection = document.createElement('span');
@@ -17161,7 +17199,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.className = 'choice-btn';
     button.dataset.tactic = key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    const rookieInk={'rebound-send':'ropes','rebound-catch':'lock','rebound-dropkick':'rush','kick-settle':'lock','kick-play-rail':'lock','kick-keep-cue':'breath','kick-sell-turn':'sell','kick-booked-pin':'bushido-360','war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
+    const rookieInk={'two-rope':'ropes','rebound-send':'ropes','rebound-catch':'lock','rebound-dropkick':'rush','kick-settle':'lock','kick-play-rail':'lock','kick-keep-cue':'breath','kick-sell-turn':'sell','kick-booked-pin':'bushido-360','war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
     const actionInk=ComicHud.moveArt(suplex?'suplex':rookieInk||key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear));
     const reboundArt={'rebound-send':'rebound-run','rebound-catch':'rebound-brake','rebound-dropkick':'dropkick'}[key];
     if(reboundArt){
@@ -17370,7 +17408,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const actionCue = moveBeat?.sound || { lock:'lock', strike:'strike', slam:'slam', tag:'tag', reset:'lock' }[motion];
       const ending = matchEnding(b,result);
       const pin = ending === 'pin';
-      const kick = motion === 'near-you' || motion === 'near-opp';
+      const kick = motion === 'near-you' || motion === 'near-opp' || ropeFalseFinish(b.last);
       const crowdCue = move==='give-ash-finisher' && !result ? ['clap'] : move==='show-ash-boos' && !result && b.heat>b.last.heatBefore ? ['boo']
         : !result && !kick && b.heat > b.last.heatBefore
         ? b.heelLed && b.heelCued ? (b.heelSupport >= 3 ? ['ringRoar'] : ['clap']) : b.mask ? ['boo'] : b.heat >= 4 ? ['ringRoar'] : b.heat >= 2 ? ['ringRise'] : []
