@@ -2290,7 +2290,7 @@ function tagChoiceRead(b, move) {
     case 'pair-johnny': return 'Robby starts · Spends 1 of his stamina';
     case 'pair-rush': return 'More Crowd · Costs your stamina and adds wear';
     case 'pair-reach': return t.lane ? 'Ref has a clear view · Tag will count' : 'Ref is looking away · This tag won’t count';
-    case 'pair-ref': return 'Put the ref on your corner · Builds Teamwork';
+    case 'pair-ref': return t.lane ? 'Keep the ref with you · Catch your breath, but the crowd cools' : 'Put the ref on your corner · Builds Teamwork';
     case 'pair-wait': return (b.firstTag ? 'Make them want the tag' : 'Builds Crowd')+' · Costs '+(own?'your':'Robby’s')+' stamina';
     case 'pair-hot': return t.lane ? 'Visible tag · Bigger crowd reaction' : 'Draw the ref around first · Costs 1 stamina';
     case 'pair-double': return tagFiveCountReady(b) ? 'Clear the ring before five' : t.sync>=3&&stamina>=2 ? 'Ready · Costs the legal wrestler 2 stamina' : t.sync<3 ? 'Risky · Needs at least 3 Teamwork' : 'Risky · Legal wrestler needs 2 stamina';
@@ -2375,8 +2375,15 @@ function workTag(b, move, delivery = null) {
       }
       break;
     case 'pair-ref':
-      t.lane = true; t.sync++;
-      text = 'You call the ref by name and point to your corner. The next time your hands touch, he’ll be looking straight at it.';
+      if (t.lane) {
+        if (you) b.wind++;
+        else t.wind++;
+        b.heat--;
+        text = 'The ref is already looking your way. You use the break to get a breath instead of making the tag. The clapping fades a little.';
+      } else {
+        t.lane = true; t.sync++;
+        text = 'You call the ref by name and point to your corner. The next time your hands touch, he’ll be looking straight at it.';
+      }
       break;
     case 'pair-wait':
       spend(2); b.heat += 2; t.lane = true;
