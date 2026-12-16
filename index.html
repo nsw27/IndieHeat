@@ -5114,6 +5114,7 @@ const MOMENTS = {
   interstateSoundcheck:{src:'assets/story-moments/declan-soundcheck.webp',room:'interstateHall',decisionRoom:'interstateHall',alt:'Cleric Declan jabs a finger at his entrance track on the playback deck beside the empty hall.',panel:'#301925',edge:'#ec7859',ink:'#fff1da',pos:'center top',bill:'Cleric Declan',impact:'12-minute entrance. 10-minute match.'},
   gabeSideDoor:{src:'assets/story-moments/gabe-side-door.webp',room:'street',decisionRoom:'street',alt:'Gabe Ward waits in a navy jacket beside the youth hall side door before the match.',panel:'#182b3e',edge:'#e4b775',ink:'#fff0d3',pos:'center',impact:'You know the finish. Do you know the call?'},
   robbyExpoWatch:{src:'assets/story-moments/robby-expo-watch.webp',room:'convention',alt:'Robby watches the wrestling from outside the ring at the convention.',panel:'#231f35',edge:'#eba767',ink:'#ffefd2',pos:'center',impact:'Not on the same match. Not yet.'},
+  oneOffFlyer:{src:'assets/promotion-posters/one-night-only.webp',room:'backstage',alt:'One Night Only flyer. Wade Kells fills the poster. Mick Doyle gets a small inset and Bushido and Robby are at the bottom.',panel:'#241427',edge:'#e5a54a',ink:'#fff0ca',pos:'center'},
   oneOffBoots:{src:'assets/story-moments/one-off-mick-boots.webp',room:'backstage',alt:'An older wrestler sits backstage with his boot laces loose before the main event.',panel:'#291e22',edge:'#dc9b58',ink:'#fff0d6',pos:'center',impact:'First tag. Last-minute card.'},
   oneOffClownMain:{src:'assets/story-moments/one-off-clown-main.webp',room:'hall',alt:'A bloodied Wade Kells looms over Mick Doyle during their hardcore main event.',panel:'#31171e',edge:'#e99051',ink:'#fff0d3',pos:'center',impact:'Twenty minutes in. Nobody calls it.'},
   oneOffClownLate:{src:'assets/story-moments/one-off-clown-late.webp',room:'hall',alt:'Wade and Mick continue the bloody match on a stained canvas after the front row has emptied.',panel:'#271525',edge:'#e77c55',ink:'#ffe9d1',pos:'center',impact:'Still working through the list.'},
@@ -16772,7 +16773,8 @@ function firstTagOrigin() {
     L('narr',s.f.robbyExpoIntro
       ? 'A wrestler named Wade Kells has hired the hall for one night. He pairs you with Robby. You remember the bloke in rainbow tights watching from the rail at Larkhaven. Now he’s in your corner.'
       : 'A wrestler named Wade Kells has hired the hall for one night. He pairs you with a bloke you haven’t worked with: Robby. Rainbow tights, a grin that looks like an insult, and the front row watching before he’s even through the curtain.',
-      'n',{ctx:ONE_OFF_CTX.booking}),
+      'n',{ctx:billedName().toLowerCase()==='bushido'
+        ? {...ONE_OFF_CTX.booking,place:'Before doors · The flyer',bg:'oneOffFlyer'} : ONE_OFF_CTX.booking}),
     L('promo','Fifty each. Eight minutes for your tag. Mick and I need the full hour, so don’t go taking any of ours.','h',{ctx:ONE_OFF_CTX.booking,nm:'Wade Kells',role:'The clown · Booked himself on top'}),
     L('heavy','Could you do the laces for me, mate? I can get the boots on. I just can’t get down to the knot.','s',{ctx:ONE_OFF_CTX.call,nm:'Mick “The Rig” Doyle',role:'In the main event'}),
     L('narr','You finish the second boot. Mick gives his heel a knock on the concrete to check it, says thanks, and heads out. Robby catches you winding up the spare lace.','n',{ctx:ONE_OFF_CTX.call}),
@@ -19344,6 +19346,12 @@ function recordStoryVenue(v,last) {
   const history=s.venueHistory ||= {};
   history[v]={count:(history[v]?.count || 0)+1,last};
 }
+const PROMOTION_FLYERS={
+  awf:{file:'wal-hall-show.webp',alt:'Photocopied WAL hall flyer featuring Crimson Star and Tex Wilde.'},
+  bcw:{file:'redgum-shed-show.webp',alt:'Bright Redgum shed flyer with Leroy and a Redgum regular; Bushido appears in a thumbnail.',bushido:true},
+  av:{file:'framehouse-live.webp',alt:'Framehouse card image with Bushido opposite a Redgum regular, and Marlowe in a small producer credit.',bushido:true},
+  widebay:{file:'coastal-comeback.webp',alt:'Coastal League flyer for the Ternhaven comeback card. The promoter fills the left half. Bushido and Robby are pasted in on the right.',bushido:true}
+};
 function renderCareerPromotions(state,focus) {
   const body=$('promotionsBody');body.replaceChildren();
   const heading=label=>{const h=document.createElement('h3');h.textContent=label;body.append(h);};
@@ -19359,6 +19367,7 @@ function renderCareerPromotions(state,focus) {
     const empty=document.createElement('p');empty.textContent='No rooms yet. The guide fills in as you get introductions, see offers and work shows.';body.append(empty);return;
   }
   const row=()=>{const grid=document.createElement('div');grid.className='promotion-grid';body.append(grid);return grid;};
+  const flyersShown=new Set();
   const card=(grid,v,o)=>{
     const named=!!state.known?.[v] || focus?.presented===true || v==='backyard' || v==='stranger';
     const house=ROOM_GUIDE[v], history=state.venueHistory?.[v];
@@ -19387,6 +19396,18 @@ function renderCareerPromotions(state,focus) {
       line(house[2]);
       if(v==='bcw' && state.f.redgumKeepsLocals) line('They’ll use you on the card, but the regulars get the featured slots.');
       if(v==='av' && state.f.framehouseSawTheWork) line('Marlowe put you ahead for a longer slot after seeing you get the crowd up without changing the finish.');
+    }
+    const flyer=PROMOTION_FLYERS[v];
+    if (flyer && state.known?.[v] && !o?.vague && !o?.publicShow && !o?.carny && !flyersShown.has(v) && (!flyer.bushido || billedName(state).toLowerCase()==='bushido')) {
+      flyersShown.add(v);
+      const detail=document.createElement('details'), caption=document.createElement('summary');
+      detail.className='promotion-flyer';caption.textContent='See the show flyer';detail.append(caption);
+      detail.addEventListener('toggle',()=>{
+        if(!detail.open || detail.querySelector('img'))return;
+        const art=document.createElement('img');
+        art.alt=flyer.alt;art.src=artworkURL('assets/promotion-posters/'+flyer.file);detail.append(art);
+      });
+      article.append(detail);
     }
     if(state.f['holdAfterFinish_'+v]>=state.monthN && state.f['holdAfterFinish_'+v]) line('On hold after a repeated changed finish. You can still work elsewhere.');
     const owed=payBalance(v,state);
