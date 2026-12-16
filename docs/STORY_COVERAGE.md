@@ -28,3 +28,10 @@ This is a route checklist, not a retelling of the opening or a claim that every 
 ## Intentionally short
 
 - **Promoter follow-through:** the backyard raffle organiser remains a short-form contact. Dennis and Wade are intentionally one-night experiences, not unfinished friendship arcs.
+
+## Long-haul travel
+
+- Chapter 7 has two separate booking decisions a month apart. The eight-hour-each-way drive is $250 return fuel: $125 when Robby pays half, $250 if the player fronts the whole drive. Road fatigue affects Body and opening Stamina. The next month offers a further fly-in date at $500 return; it saves time and avoids the road-specific Stamina penalty.
+- Turning down a date is free, skips its match and does not forfeit the Coastal League story. Its booking pitch can use other tag footage. Travel charges are distinct from promised match pay; declining Declan after arrival does not refund a fare already spent.
+- Coastal League/Ternhaven remains the Wide Bay analogue: three to four hours each way and about $80 return petrol. Crimson's shorter cross-border convention is a different booking.
+- This covers the long-haul experience, not a complete historical promotion list. The interstate hosts are still generic. Dragon Den is a training branch; Dennis, the backyard raffle and Wade's card are one-off experiences rather than recurring promotions.

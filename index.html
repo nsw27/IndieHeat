@@ -2858,9 +2858,17 @@ const coastPitchDone=state=>!!(state.f.coastPitchPublic || state.f.coastPitchPri
 const COAST_PITCH_OFFER='You and Robby are on the comeback card. I need hands for flyers and setup before doors. Fifty each to work if you’re on crew. Four hours each way; fuel’s yours.';
 const coastPitchReply=(how,txt)=>({who:'promo',nm:'Ternhaven Promoter',mood:'n',ctx:COAST_REPLY,txt,
   mail:[{id:'ternhaven-comeback-offer',channel:'dm',sender:'Ternhaven Promoter',subject:'The comeback card',body:how+' '+COAST_PITCH_OFFER}]});
+const INTERSTATE_ROAD_FUEL=250;
+const INTERSTATE_TRAVEL=Object.freeze({road:INTERSTATE_ROAD_FUEL,share:INTERSTATE_ROAD_FUEL/2,air:INTERSTATE_ROAD_FUEL*2});
+const INTERSTATE_FRIDGE={loc:'Interstate booking',place:'Home · At breakfast',bg:'interstateFridge'};
+const INTERSTATE_ROAD={loc:'Interstate booking',place:'Eight hours to the hall',bg:'deadlineDrive'};
+const INTERSTATE_FLIGHT={loc:'Interstate booking',place:'Further card · Flew in for the show',bg:'interstateHall'};
+// Absence of a flag is an older career, not a missed booking.
+const workedRoadCard=state=>!state.f.interstateRoadSkipped;
+const workedNextInterstate=state=>!state.f.interstateNextSkipped;
 const INTERSTATE_PLATES = Object.freeze({
   undercard:{loc:'Interstate show',place:'Backstage · An hour to doors',bg:'interstateUndercard'},
-  soundcheck:{loc:'The next hall',place:'Next weekend · Sound check',bg:'interstateSoundcheck'}
+  soundcheck:{loc:'The next hall',place:'A month later · Sound check',bg:'interstateSoundcheck'}
 });
 
 const story = [
@@ -3790,33 +3798,55 @@ const story = [
 
   /* ---------------- 7. TERNHAVEN ---------------- */
   { stage:6, loc:'Robby', place:'Interstate · On the road', bg:'deadlineDrive', steps:[
-    { who:'narr', redgumPressFollowup:true, ctx:{loc:'Interstate show',place:'After the drive · In the ring',bg:'interstateHall'}, txt:"You and Robby are both booked as the blokes the crowd should get behind. You shake hands and wait for the bell. During his first cover, Robby grins at the front row while quietly grabbing a handful of his opponent’s tights. They still cheer him. Half your work in the corner is getting him to let go." },
-    { who:'johnny', mood:'h', txt:"Nearly five hours in the car for a ten-minute match. Best deal in sport." },
-    { who:'narr', ctx:{loc:'Interstate booking',place:'Home · At breakfast',bg:'interstateFridge'}, txt:"An interstate booking feels like a clean start. No one there knows whose side you’re supposed to be on. At breakfast you put the dates on the fridge together. The first one fits. Then another comes through, and you find yourself looking at the school calendar before you even check who you’re wrestling." },
-    { who:'narr', ctx:{loc:'Interstate show',place:'At the guardrail',bg:'interstateHall'}, txt:"The veterans still say there used to be women waiting at the guardrail after every show. You look at the room you’ve got. Mostly blokes in old wrestling shirts arguing about who worked a match in 2004. Two of the bigger lads in the front row have brought a folding chair each because they know this hall runs out. They’ve paid again this week. They can tell when they’ve seen the same match three times." },
-    { who:'narr', ctx:INTERSTATE_PLATES.undercard, txt:"Declan and his two mates have driven six hours, longer than you and Robby. You respect the drive. Then the boys walk straight past the ring boards, and one of them gives you a handshake that makes your fingers ache. Neither wants a run-through. They want to talk about who takes whose finisher." },
-    { who:'opp', nm:'Cleric Declan', role:'The undercard', mood:'a', ctx:INTERSTATE_PLATES.undercard, txt:"You don’t open with a finish. Start with a hold. Let them see you’re in trouble before you get out. No, I’m not spending an hour drilling it. The boys know enough." },
-    { who:'johnny', mood:'n', ctx:INTERSTATE_PLATES.undercard, txt:"Declan can work when he wants to. His boys won’t even stay down for each other. Six hours in the car and they can’t spare ten minutes for a run-through." },
-    { who:'you', choice:true, label:"The undercard", ctx:INTERSTATE_PLATES.undercard, prompt:"Declan’s crew are on before you. Spend your warm-up getting them ready, or leave them to it?", options:[
+    { who:'narr', redgumPressFollowup:true, ctx:{loc:'The tag circuit',place:'After a local show',bg:'interstateHall'}, txt:"Last time you and Robby were both meant to be the good guys. On his first cover, he grinned at the front row and grabbed the other bloke’s tights. They cheered anyway. Half the work from your corner was getting him to let go." },
+    { who:'johnny', mood:'h', ctx:INTERSTATE_FRIDGE, txt:"Wide Bay’s three or four hours each way. This one’s eight just to get there. And they want us once a month." },
+    { who:'you', choice:true, label:'The interstate run',ctx:INTERSTATE_FRIDGE,
+      prompt:`One show a month, most of the weekend gone. Eight hours to the hall, eight home, and about $${INTERSTATE_TRAVEL.road} in fuel for the return trip. Robby can put in half. The dates are already starting to fill the family calendar.`,
+      options:[
+        { t:'Split the drive and fuel with Robby.', preview:'Robby pays his half before you leave. Share the driving. Start the match with 1 less Stamina.', f:'interstateRoadShared',
+          e:{mon:-INTERSTATE_TRAVEL.share,bod:-3},resultCtx:INTERSTATE_ROAD,
+          res:`Robby transfers $${INTERSTATE_TRAVEL.share} before you leave. Eight hours later you pull up at the hall. You still have to lift the ring boards, then do the whole trip back after the bell.` },
+        { t:'Cover the whole trip yourself.',preview:'Take the date without waiting on a lift. You carry the fuel bill. Start with 2 less Stamina.',f:'interstateRoadSolo',
+          e:{mon:-INTERSTATE_TRAVEL.road,bod:-4},resultCtx:INTERSTATE_ROAD,
+          res:`$${INTERSTATE_TRAVEL.road} in fuel there and back. You stop twice to stretch before the hall even comes into sight. You’ll be home after sunrise if pack-down runs late.` },
+        { t:'Turn down this month’s trip.',preview:'Keep your money and the weekend. No match or new footage from this date.',f:'interstateRoadSkipped',
+          res:'Robby tells the booker before he prints the card. You keep the money for home. There’s another offer next month, but this weekend is yours.' }
+      ]},
+    { if:workedRoadCard, who:'narr', ctx:{loc:'Interstate show',place:'At the guardrail',bg:'interstateHall'}, txt:"The veterans still say there used to be women waiting at the guardrail after every show. You look at the room you’ve got. Mostly blokes in old wrestling shirts arguing about who worked a match in 2004. Two of the bigger lads in the front row have brought a folding chair each because they know this hall runs out. They’ve paid again this week. They can tell when they’ve seen the same match three times." },
+    { if:workedRoadCard, who:'narr', ctx:INTERSTATE_PLATES.undercard, txt:"Declan and his two mates have driven six hours themselves. You respect the drive. Then the boys walk straight past the ring boards, and one of them gives you a handshake that makes your fingers ache. Neither wants a run-through. They want to talk about who takes whose finisher." },
+    { if:workedRoadCard, who:'opp', nm:'Cleric Declan', role:'The undercard', mood:'a', ctx:INTERSTATE_PLATES.undercard, txt:"You don’t open with a finish. Start with a hold. Let them see you’re in trouble before you get out. No, I’m not spending an hour drilling it. The boys know enough." },
+    { if:workedRoadCard, who:'johnny', mood:'n', ctx:INTERSTATE_PLATES.undercard, txt:"Declan can work when he wants to. His boys won’t even stay down for each other. Six hours in the car and they can’t spare ten minutes for a run-through." },
+    { if:workedRoadCard, who:'you', choice:true, label:"The undercard", ctx:INTERSTATE_PLATES.undercard, prompt:"Declan’s crew are on before you. Spend your warm-up getting them ready, or leave them to it?", options:[
       { t:"Take them aside and walk them through safe basics.", preview:'Give the undercard a safer plan; spend your own warm-up time.', e:{bod:-2, rp:4}, f:'showedInterstateCrew',
         res:"They listen. In the match one of them still tries to force a bigger spot, and his opponent shuts it down. Nobody gets hurt. After, the bloke in jeans gives you a quiet nod. His mate is still explaining what he would’ve hit." },
       { t:"Not your card. Look after your own match.", preview:'Save your energy for the match. The undercard works without you.', e:{rp:-1}, f:'leftInterstateCrew',
         res:"One of them tries a spot he saw online. No base, no practice. He lands on his neck and gets up slowly. The card looks worse because of it. So does everyone on it." }
     ]},
-    { who:'narr', post:{ venue:'interstate', win:'rand', tag:true } },
-    { who:'narr', interstateLoadout:true, txt:"1am. Robby’s driving this stretch. You’re both cooked. Next weekend there’s another one, eight hours the other way." },
-    { who:'opp', nm:'Cleric Declan', ctx:INTERSTATE_PLATES.soundcheck, mood:'a', txt:"I’m the heel, but tell them to pull their heads in if they start booing my entrance. I’ve paid for the whole track." },
-    { who:'narr', ctx:INTERSTATE_PLATES.soundcheck, txt:"While they’re setting up at the next hall, you hear the same bell in his entrance track three times. The sound kid shows you the timer. Twelve minutes before the music is even over. You’ve been given ten for the whole match." },
-    { who:'you', choice:true, label:"Twelve minutes", ctx:INTERSTATE_PLATES.soundcheck, prompt:"Declan can work a hold, but he wants four finishers. You’ve done the drive. Do you take the match or give up your spot?", options:[
+    { if:workedRoadCard, who:'narr', post:{ venue:'interstate', win:'rand', tag:true } },
+    { if:workedRoadCard, who:'narr', interstateLoadout:true, txt:s=>s.f.interstateRoadSolo ? 'It’s 1 am. You take a break at the servo before the next stretch. The next interstate offer goes on next month’s page.' : 'It’s 1 am. Robby takes the wheel for the next stretch. There are hours left. The next interstate offer goes on next month’s page.' },
+    { who:'you', choice:true, label:'Next month’s interstate offer',ctx:INTERSTATE_FRIDGE,
+      prompt:`Two offers clash. The closer interstate card is another eight hours each way ($${INTERSTATE_TRAVEL.road} in fuel). The further show means flying (about $${INTERSTATE_TRAVEL.air} return). Declan’s on whichever card you take. Neither booker is paying your travel.`,
+      options:[
+        {t:'Share the road trip with Robby.',preview:'Split the fuel and the driving. Start with 1 less Stamina.',f:'interstateNextRoad',
+          e:{mon:-INTERSTATE_TRAVEL.share,bod:-3},resultCtx:INTERSTATE_ROAD,
+          res:`You put in $${INTERSTATE_TRAVEL.share} of the $${INTERSTATE_TRAVEL.road} return tank. Your phone says you’re still hours from home. The sound kid waves you over before you’ve put down your bag.`},
+        {t:'Fly to the further show.',preview:'Save your match stamina. Pay twice the full interstate fuel bill.',f:'interstateNextAir',
+          e:{mon:-INTERSTATE_TRAVEL.air,bod:-1},resultCtx:INTERSTATE_FLIGHT,
+          res:`$${INTERSTATE_TRAVEL.air} for the return flight, before a cent from the booker. You’re up before the girls and at the venue while it’s still light. Your boots are in your carry-on; a missing gear bag isn’t going to decide whether you wrestle tonight.`},
+        {t:'Stay local this month.',preview:'No fare. Declan’s match goes to somebody else.',f:'interstateNextSkipped',
+          res:'You tell both bookers now, while they still have time to fill their cards. You keep the money and your weekend.'}
+      ]},
+    { if:workedNextInterstate, who:'narr', ctx:INTERSTATE_PLATES.soundcheck, txt:"Declan tells the sound kid he paid for the whole track. You hear the same bell in it three times. The sound kid shows you the timer. Twelve minutes before the music is even over. You’ve been given ten for the whole match." },
+    { if:workedNextInterstate, who:'you', choice:true, label:"Twelve minutes", ctx:INTERSTATE_PLATES.soundcheck, prompt:"Declan can work a hold, but he wants four finishers. You’ve paid to get here. Do you take the match or give up your spot?", options:[
       { t:"Work him, but make him earn a finish.", f:'workedAsh', preview:'Work a short match with him tonight.', res:"You agree where to start and who gets pinned. When you ask what goes between those two things, he lists another finisher." },
-      { t:"Give the room its time back. Pass on the match.", f:'passedAsh', e:{bod:2}, preview:'No match tonight. Someone else takes your spot.', res:"You get your bag before the music starts. In the car Robby says one of the boys has offered to take your spot. You’ve already worked enough tonight." }
+      { t:"Give the room its time back. Pass on the match.", f:'passedAsh', e:{bod:2}, preview:'No match tonight. Someone else takes your spot.', res:s=>s.f.interstateNextAir ? 'You get your bag before the music starts. Your return flight is already paid for. That doesn’t mean you owe Declan a match.' : 'You get your bag before the music starts. In the car Robby says one of the boys has offered to take your spot. The fuel is already spent. You don’t owe Declan a match.' }
     ]},
-    { if:s=>s.f.workedAsh, who:'narr', bout:'ash' },
-    { if:s=>s.f.workedAsh, who:'narr', ctx:{loc:'Twelve Minutes',place:'Interstate · Pack-down',bg:'hallLoadout'}, txt:"By the time the first board comes up, his mates have changed and gone. Declan knows which end of the ring needs lifting first. He tells you on the way to his car." }
+    { if:s=>workedNextInterstate(s) && s.f.workedAsh, who:'narr', bout:'ash' },
+    { if:s=>workedNextInterstate(s) && s.f.workedAsh, who:'narr', ctx:{loc:'Twelve Minutes',place:'Interstate · Pack-down',bg:'hallLoadout'}, txt:"By the time the first board comes up, his mates have changed and gone. Declan knows which end of the ring needs lifting first. He tells you on the way to his car." }
   ]},
   { stage:6, loc:'Ternhaven', intro:['widebay'], place:'Ternhaven · Four hours north', bg:'coastHall', steps:[
     { who:'you', careerEcho:'entrance', choice:true, label:'Pitching Ternhaven',ctx:COAST_PITCH,
-      prompt:"Coastal League lost a couple of shows. Their booker hasn’t answered. You and Robby can send the interstate tag tape and offer to help with flyers and the ring. Do you post it or go direct?",
+      prompt:"Coastal League lost a couple of shows. Their booker hasn’t answered. You and Robby can send your tag tape and offer to help with flyers and the ring. Do you post it or go direct?",
       options:[
         {t:'Post the tag clip with a short promo, then send the link.',f:'coastPitchPublic',e:{ca:2},
           preview:'Get the tag act in front of local fans. Still follow up with the booker.',
@@ -3829,7 +3859,7 @@ const story = [
         {t:'Send the full match privately and offer to help on the day.',f:'coastPitchPrivate',e:{rp:2},
           preview:'Show the booker you can work a full match. No public post or fan boost.',
           lines:[
-            {who:'narr',ctx:COAST_PITCH,txt:"You send the full interstate tag. He can see the reset and the finish, not just the loud bit. There’s no reply. On Thursday you send one more message: what time do the doors open, and when do you need hands for the boards?"},
+            {who:'narr',ctx:COAST_PITCH,txt:"You send a full tag match. He can see the reset and the finish, not just the loud bit. There’s no reply. On Thursday you send one more message: what time do the doors open, and when do you need hands for the boards?"},
             coastPitchReply('I watched the full match. You boys can keep a room with you without dragging it out.',"I watched the full match. You boys can keep a room with you without dragging it out. "+COAST_PITCH_OFFER)
           ],
           resultCtx:COAST_REPLY,resultHead:'On the comeback card',res:"The tag slot is confirmed. You earned the booker’s respect, not a public following. Budget $80 for the return tank."}
@@ -6550,12 +6580,13 @@ function show(){
     }
     if (st.bout === 'johnnyTitle' || st.bout === 'ash') {
       const title = st.bout === 'johnnyTitle', venue = title ? 'widebay' : 'interstate';
-      const ctx = {loc:title ? 'One Step from the Belt' : 'Twelve Minutes', place:title ? 'Ternhaven · Singles contender match' : 'Interstate · After the entrance', bg:'show'};
+      const ctx = {loc:title ? 'One Step from the Belt' : 'Twelve Minutes', place:title ? 'Ternhaven · Singles contender match' : s.f.interstateNextAir ? 'Fly-in show · After the entrance' : 'Interstate · After the entrance', bg:'show'};
       const match = makeBout({opp:title ? 'Robby' : 'Cleric Declan', caller:title ? 'bully' : 'showboat',
         finish:title && s.rp >= 40 ? 'win' : 'loss', venue, ctx});
       Object.assign(match.b, {storySpot:title ? 'johnny' : 'ash', format:title ? 'feature' : null,
         contenderBilled:title || undefined, trust:title && s.f.gaveJohnnyRoom ? 3 : 2, checked:title && !!s.f.readJohnny,
         rehearsed:title && !!s.f.cleanAgainstJohnny});
+      if(!title && s.f.interstateNextRoad) match.b.wind=Math.max(1,match.b.wind-1);
       s.q = title ? [R({speaker:'The drive north',head:'Back for the singles match',
         txt:'Eighty more in the tank. For most of the drive to Ternhaven there’s nobody in the other seat.',
         e:{mon:-80},ctx:{...ctx,place:'On the way to Ternhaven',bg:'road'},drive:'ternhaven',mood:'tired'}), match] : [
@@ -7344,7 +7375,7 @@ const VENUES = {
   oneoff:    { name:'One Night Only',who:'promo',nm:'Wade Kells',role:'One-off organiser',fuel:0,ring:'standard' },
   av:        { name:'A Framehouse Wrestling card', vague:'A function-room show that films everything', flav:'Carpet, round tables, a bar at the back, and a camera on every corner.', bg:'show', who:'av', fuel:LOCAL_RETURN_FUEL, showCosts:30, ring:'tight', stages:[4,7], minDemand:18, foodChance:.10 },
   country:   { name:'The country show out west', vague:'A country hall, a long drive away', flav:'Three to four hours each way. Budget a full tank. Nobody has put in for fuel up front.', bg:'shed', who:'promo', nm:'The Country Promoter', role:'Runs the hall show', fuel:COUNTRY_PURSE.fuel, ring:'soft', stages:[4,7], foodChance:.23 },
-  widebay:   { name:'Coastal League Wrestling in Ternhaven', vague:'A coastal show up north', flav:'Four hours each way, plus ring crew. More than twelve hours for a $50 promise.', bg:'bay', who:'promo', nm:'CLW Promoter', role:'Runs the coast shows', fuel:80, ring:'standard', stages:[6,7], minDemand:20, foodChance:0 },
+  widebay:   { name:'Coastal League Wrestling in Ternhaven', vague:'A coastal show up north', flav:'Three to four hours each way, plus ring crew. More than twelve hours for a $50 promise.', bg:'bay', who:'promo', nm:'CLW Promoter', role:'Runs the coast shows', fuel:80, ring:'standard', stages:[6,7], minDemand:20, foodChance:0 },
   interstate:{ name:'', who:'promo', nm:'The Interstate Promoter', role:'Runs the card', foodChance:.15 },
   johnny:    { name:'', who:'johnny', role:'Running his own show', foodChance:.35 },
 };
@@ -7600,9 +7631,10 @@ function interstateLoadout(step, state) {
         ? 'Declan and his mate are already at the car. The bloke in jeans puts his phone away and gets a hand under your board. “That hold worked, by the way.” He stays for the last stack.'
         : 'By the time the first board comes up, all three are out the door. Robby is folding chairs across the hall. You wrestle the boards onto the trolley yourself. Your legs will feel it on the drive home.',
       e:helped?{}:{bod:-2},ctx,mood:helped?'n':'tired'}),
-    L('narr',helped
-      ? 'Just before one. Robby’s at the wheel. You got the boards onto the trailer in time to beat the hall’s lock-up. Next weekend there’s another one, eight hours the other way.'
-      : 'Well after one. Robby’s driving. You turn sideways to find a way to sit that doesn’t make your legs ache. Next weekend there’s another one, eight hours the other way.',
+    L('narr',state.f.interstateRoadSolo
+      ? 'You take a break at the servo before the next stretch. It’s the middle of the night. The next interstate date is a month away.'
+      : helped ? 'Just before one. Robby’s at the wheel. You got the boards onto the trailer in time to beat the hall’s lock-up. The next interstate date is a month away.'
+      : 'Well after one. Robby’s driving. You turn sideways to find a way to sit that doesn’t make your legs ache. The next interstate date is a month away.',
       'n',{ctx:{loc:'Robby',place:'Interstate · On the road',bg:'deadlineDrive'}}),
     ...(state.f.oneOffReturnedRing ? [
       L('johnny','Well? Anyone from your fan club wait around for you tonight?','h',{ctx:{loc:'Robby',place:'Interstate · On the road',bg:'deadlineDrive'}}),
@@ -7619,6 +7651,11 @@ function genPost(cfg, scene){
     const it = makeBout({opp, caller:'veteran', finish:won ? 'win' : 'loss', venue:cfg.venue, ctx});
     startTag(it.b, s.tagTeam.sync, s.tagTeam.plan, s.tagTeam.shortcut);
     it.b.johnnyAngle = !!cfg.johnnyAngle;
+    if(cfg.venue==='interstate' && (s.f.interstateRoadShared || s.f.interstateRoadSolo)) {
+      const loss=s.f.interstateRoadSolo?2:1;
+      it.b.wind=Math.max(1,it.b.wind-loss);it.b.tag.wind=Math.max(1,it.b.tag.wind-1);
+      it.ctx={...it.ctx,loc:'Interstate show',place:'After the eight-hour drive · Before the bell'};
+    }
     if (cfg.foundingTagTitle) it.b.awardCard='tag';
     if (cfg.entranceRib && s.f.entranceRibChoice==='dance') {
       it.b.entranceRibDance=true;
