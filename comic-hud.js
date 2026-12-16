@@ -143,7 +143,7 @@ const ComicHud = (() => {
     return ['watch','The crowd is watching'];
   }
   let vsShown=null, lastCue=null;
-  function render(it, careerBody, openInjuries, pendingCount=false) {
+  function render(it, state, openInjuries, pendingCount=false, animate=false) {
     const b=it.b, ring=document.getElementById('ringFrame');
     let crowd=ring.querySelector('.comic-crowd');
     if(!crowd) {
@@ -180,26 +180,35 @@ const ComicHud = (() => {
     if(!damage) {
       damage=document.createElement('button');damage.className='comic-damage';damage.type='button';damage.setAttribute('aria-haspopup','dialog');
       damage.innerHTML='<svg viewBox="0 0 90 64" aria-hidden="true"><path class="ink-speed" d="M14 37h14l8-15 9 30 9-17h26"/></svg>'+
-        '<span><b>Body <span data-body></span></b><small data-condition></small><small data-wear></small><small data-region></small><strong>Injury map ↗</strong></span>';
+        '<span><b>Body <span data-body></span></b><small data-condition></small><small data-wear></small><small data-region></small><small data-body-delta></small><strong>Injury map ↗</strong></span>';
       meters.append(damage);
     }
     damage.onclick=openInjuries;
-    const wear=Math.max(0,b.wear||0);
-    const regions=[...new Set([...Object.keys(b.regional||{}),...Object.keys(b.strain||{})])].map(k=>[
-      k,Math.min(12,(b.regional?.[k]||0)+(b.strain?.[k]||0))
-    ]).filter(([,load])=>load>0).sort((a,z)=>z[1]-a[1]);
-    const areaName=site=>({tailbone:'Tailbone',hamstring:'Hamstring',shoulder:'Shoulder'}[site]||site[0].toUpperCase()+site.slice(1));
-    damage.querySelector('[data-body]').textContent=Math.max(0,Math.min(100,careerBody||0))+'/100';
-    const ready=currentRingBody(b);
-    damage.querySelector('[data-condition]').textContent=Number.isInteger(ready) && ready!==careerBody ? 'Match-ready '+ready+'/100' : '';
-    const projectedWear=matchBodyBill(b,{overbooked:it.overbooked,result:b.last?.result});
-    damage.querySelector('[data-wear]').textContent=projectedWear?'At bell: −'+projectedWear+' Body'+(wear?' ('+wear+' from moves)':' before move wear'):'No Body wear yet';
-    const strains=regions.map(([site,n])=>areaName(site)+' '+n+'/12');
-    damage.querySelector('[data-region]').textContent=strains.length
+    const info=matchConditionReadout(it,state,pendingCount);
+    damage.querySelector('[data-body]').textContent=info.body+'/100';
+    damage.querySelector('[data-condition]').textContent=info.ready!=null && info.ready!==info.body ? 'Match-ready '+info.ready+'/100' : '';
+    damage.querySelector('[data-wear]').textContent=info.wear?'At bell: −'+info.wear+' Body':'No Body wear yet';
+    const regions=Object.entries(info.injuries).sort((a,z)=>z[1]-a[1]);
+    const strains=regions.map(([site,n])=>INJURIES[site].name+' '+n+'/12');
+    const [site,from,to]=info.latest[0]||[];
+    const delta=site ? INJURIES[site].name+' '+from+' → '+to+(info.latest.length>1?' · +'+(info.latest.length-1)+' more':'')
+      : info.addedWear && !pendingCount ? 'Last exchange −'+info.addedWear+' Body' : '';
+    const cue=damage.querySelector('[data-body-delta]');
+    cue.textContent=delta;
+    damage.querySelector('[data-region]').textContent=delta?'':strains.length
       ? strains.slice(0,2).join(' · ')+(strains.length>2?' · +'+(strains.length-2)+' more':'') : 'No marked strain';
-    damage.title='Open injury map. '+(strains.length?'Current strain including this match: '+strains.join(', ')+'.':'No current strain.')
-      +' Extra wear is applied after the bell.';
-    damage.dataset.wear=wear>0?'yes':'no';
+    damage.title=strains.length?'Current strain: '+strains.join(' · '):'No marked strain';
+    damage.setAttribute('aria-label',[
+      'Injury map','Overall Body '+info.body+' out of 100',
+      info.ready==null?'':'Match-ready Body '+info.ready+' out of 100',
+      info.wear?'Body wear at bell '+info.wear:'No Body wear yet',delta
+    ].filter(Boolean).join(' · '));
+    damage.dataset.wear=info.wear>0?'yes':'no';
+    cue.removeAttribute('data-impact');
+    if(delta && animate && !pendingCount) {
+      void cue.offsetWidth;
+      cue.setAttribute('data-impact','');
+    }
     if(b.drill || b.heelLed || b.tag || b.format==='rumble' || b.interruptions || b.storySpot) {
       ring.removeAttribute('data-comic-shot');
     } else ring.toggleAttribute('data-comic-shot',true);

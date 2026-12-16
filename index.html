@@ -15148,7 +15148,7 @@ function runPinFinish(it,pose,impact,won) {
     }
     renderResultPose(pose);
     if (won && it.b.tag?.legal !== 'johnny') setLeft('win');
-    ComicHud.render(it,s.bod,()=>openNotebook('injuries'));
+    ComicHud.render(it,s,openRingInjuries,false,replay);
     updateBoutCamera();
     if (replay) {
       const behind=crowdBehind(it.b,it.b.last.result);
@@ -15813,7 +15813,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   drawMatchMeter('boutTrust',b.trust,4,['Gone','Low','Fair','Good','Strong'][b.trust],guide,statDelta(b.trust,last?.trustBefore));
   if (support) drawMatchMeter('boutSupport',b.heelSupport,4,
     {quiet:'Quiet',building:'Clapping',ready:'Ready for comeback'}[heelCrowdRead(b)],guide,statDelta(b.heelSupport,last?.supportBefore));
-  ComicHud.render(it,s.bod,()=>openNotebook('injuries'),showFinishCount);
+  ComicHud.render(it,s,openRingInjuries,showFinishCount,animate);
   const ropeBreak = last?.motion === 'rope-break';
   const chant = ropeBreak ? 'On the rope!' : crowdLine(b);
   const crowdBar = $('crowdBar');
@@ -15952,6 +15952,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const chip=document.createElement('span');chip.className='chip down';
       chip.textContent=INJURIES[site].name+' +'+amount+' strain after match';payoff.append(chip);
     }
+    payoff.classList.add('exchange-deltas');
+    payoff.toggleAttribute('data-exchange-reveal',!!animate && !showFinishCount);
+    [...payoff.children].forEach((chip,i)=>chip.style.setProperty('--stat-delay',Math.min(i,5)*55+'ms'));
     if (payoff.childElementCount && result?.method!=='medical') choices.append(payoff);
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : 'Through the curtain';
     if (last.result?.method==='medical' && last.injuryPressure && !b.medicalAccount) {
@@ -19227,6 +19230,35 @@ const BODY_CHART_PARTS={
 };
 const BODY_CHART_FRONT='M46 49l12 15 12-15M29 67q12 13 29 4 17 9 29-4M58 65v45M41 82l12 4m10 0 12-4M43 95l10 3m10 0 10-3M35 114l23 16 23-16M33 132l10 29 3 12m37-41-10 29-3 12M41 177l9 1m16 0 9-1M44 191l3 19m25-19-3 19';
 const BODY_CHART_REAR='M46 49l12 18 12-18M29 66l16 10 13-9 13 9 16-10M33 77l13 12 12-9 12 9 13-12M58 49v69M34 120q12 3 24 10 12-7 24-10M35 132q11 19 19 10m27-10q-11 19-19 10M42 150l6 24m26-24-6 24M41 178l10 2m14 0 10-2M45 189l3 19m23-19-3 19';
+// The live diagram and ringside meter use the same capped readings. Nothing
+// is added to the career save until the match result applies its receipt.
+function matchConditionReadout(it,state,pendingCount=false) {
+  const b=it.b, last=b.last, result=pendingCount?null:last?.result;
+  const saved=state.injuries||b.regional||{};
+  const body=state.bod, ready=currentRingBody(b), moveWear=b.wear||0;
+  const wear=matchBodyBill(b,{overbooked:it.overbooked,result});
+  const impact=result ? matchFinishInjuryImpact(b,result,wear)||{} : b.strain||{};
+  if (result?.method==='medical' && b.inRingInjury?.site) {
+    const site=b.inRingInjury.site;
+    impact[site]=Math.max(5,impact[site]||0);
+  }
+  const injuries={}, latest=[];
+  for(const site of Object.keys(INJURIES)){
+    const base=saved[site]||0, tracked=b.strain?.[site]||0;
+    const after=boutLimit(base+(impact[site]||0),12);
+    if(after) injuries[site]=after;
+    // At the bell, include any additional wear assessed with the result.
+    // During an exchange, subtract only this exchange's share.
+    const from=boutLimit(base+Math.max(0,tracked-(last?.moveStrain?.[site]||0)),12);
+    if(after>from) latest.push([site,from,after]);
+  }
+  latest.sort((a,b)=>(b[2]-b[1])-(a[2]-a[1])||b[2]-a[2]);
+  return {body,ready,moveWear,wear,afterBody:boutLimit(body-wear,100),injuries,latest,
+    addedWear:Math.max(0,moveWear-(last?.wearBefore??moveWear)),result};
+}
+function openRingInjuries(event) {
+  openNotebook('injuries',{returnFocus:event.currentTarget});
+}
 function bodyChartFigure(state,rear){
   const shell=document.createElement('figure');
   const parts=Object.entries(BODY_CHART_PARTS).filter(([site,part])=>rear ? !part.front : !part.rear && site!=='back' && site!=='tailbone');
@@ -19247,21 +19279,26 @@ function renderConditionRecord(state, alertChanges) {
   header.querySelector('b').textContent='Overall Body · '+state.bod+'/100';
   header.querySelector('meter').value=state.bod;
   box.append(header);
-  const live=state.q?.[state.qi]?.t==='bout' ? state.q[state.qi].b : null;
-  if(live) {
-    const reading=document.createElement('p');
-    reading.className='condition-live-note';
-    const condition=live.careerAccess?.condition;
-    const sites=Object.keys(INJURIES).flatMap(site=>{
-      const n=boutLimit((live.regional?.[site] ?? state.injuries?.[site] ?? 0)+(live.strain?.[site]||0),12);
-      return n?[INJURIES[site].name+' '+n+'/12']:[];
-    });
-    reading.textContent='In the ring: '+(Number.isInteger(condition)?'Match-ready Body '+condition+'/100 · ':'')+
-      'Extra wear +' +(live.wear||0)+' · '+(sites.length?sites.join(' · '):'No marked strain')+'. The diagram below shows your saved injuries.';
-    box.append(reading);
+  const it=state.q?.[state.qi]?.t==='bout' ? state.q[state.qi] : null;
+  const live=it ? matchConditionReadout(it,state,pinVictoryPending===it) : null;
+  const chartState=live ? {...state,injuries:live.injuries} : state;
+  if (live) {
+    const readings=document.createElement('dl');readings.className='condition-live-stats';
+    for(const [label,value,tip] of [
+      ['Match-ready Body',live.ready==null?'—':live.ready+'/100','Right now. This affects which moves you can call.'],
+      ['Body wear',live.wear?'−'+live.wear:'0',live.moveWear?live.moveWear+' from exchanges. The rest is match and schedule wear.':'No wear from exchanges yet.'],
+      ['Body after the bell',live.afterBody+'/100',live.result?'Applied when you leave the ring.':'If the match ended now. More exchanges can cost more.']
+    ]){
+      const cell=document.createElement('div'),term=document.createElement('dt'),amount=document.createElement('dd'),note=document.createElement('small');
+      term.textContent=label;amount.textContent=value;note.textContent=tip;
+      cell.append(term,amount,note);readings.append(cell);
+    }
+    box.append(readings);
   }
   const result=state.res||state.q?.[state.qi];
-  const receipt=injuryUpdateFor(result,alertChanges||result?.injuryChanges)||state.lastInjuryUpdate;
+  const receipt=live ? (live.latest.length ? {rows:live.latest,context:'Ringside',
+    title:live.result?.method==='medical'?(it.b.last?.forcedSpotWear?'Referee X · Forced exchange included':'Referee X · Match stopped'):it.b.last?.injuryAlert?'The ref checks the injury':live.result?'Changes at the bell':'Last exchange',
+    reason:'live'} : null) : injuryUpdateFor(result,alertChanges||result?.injuryChanges)||state.lastInjuryUpdate;
   const notes=receipt?.rows||[];
   const worsened=new Set(notes.filter(([,from,to])=>to>from).map(([site])=>site));
   if(notes.length){
@@ -19269,7 +19306,7 @@ function renderConditionRecord(state, alertChanges) {
     const raised=worsened.size>0;
     callout.dataset.trend=raised?'flare':'recovery';
     const kicker=document.createElement('b');
-    kicker.textContent=alertChanges?'Injury flare':raised?'Latest injury change':'Latest recovery';
+    kicker.textContent=live?'New strain this match':alertChanges?'Injury flare':raised?'Latest injury change':'Latest recovery';
     const cause=document.createElement('p');cause.className='condition-cause';
     cause.textContent=receipt.context+' · '+receipt.title;
     const banner=document.createElement('ul');banner.className='condition-update';
@@ -19280,7 +19317,7 @@ function renderConditionRecord(state, alertChanges) {
       banner.append(pill);
     }
     callout.append(kicker,cause,banner);
-    const reason={ring:'The wear from this match was added to your record after the bell.',work:'The shift aggravated strain you were already carrying.',recovery:'Recovery lowered the strain in these areas.'}[receipt.reason];
+    const reason={live:live?.result?'These changes will be recorded when you leave the ring.':'The map includes the strain you’ve picked up so far. Wear is recorded after the bell.',ring:'The wear from this match was added to your record after the bell.',work:'The shift aggravated strain you were already carrying.',recovery:'Recovery lowered the strain in these areas.'}[receipt.reason];
     if(reason){const explain=document.createElement('p');explain.className='condition-cause';explain.textContent=reason;callout.append(explain);}
     box.append(callout);
   }
@@ -19288,7 +19325,7 @@ function renderConditionRecord(state, alertChanges) {
   const diagram=document.createElement('section');diagram.className='condition-diagram';
   diagram.setAttribute('aria-label','Front and back injury diagram');
   const figures=document.createElement('div');figures.className='condition-figures';
-  figures.append(bodyChartFigure(state,false),bodyChartFigure(state,true));diagram.append(figures);
+  figures.append(bodyChartFigure(chartState,false),bodyChartFigure(chartState,true));diagram.append(figures);
   const legend=document.createElement('ul');legend.className='condition-legend';
   for(const [level,range] of [['Clear','0'],['Sore','1–4'],['Lingering','5–8'],['Severe','9–12']]){
     const row=document.createElement('li');row.dataset.level=level.toLowerCase();row.textContent=level+' '+range;legend.append(row);
@@ -19302,7 +19339,7 @@ function renderConditionRecord(state, alertChanges) {
   const select=(site,force=false)=>{
     if(!force && box.dataset.selection===site)delete box.dataset.selection;else box.dataset.selection=site;
     const selected=box.dataset.selection;
-    const value=state.injuries?.[selected]||0;
+    const value=chartState.injuries?.[selected]||0;
     detail.textContent=!selected?'Select a numbered area or its reading.'
       : INJURIES[selected].name+' · '+(value ? (value>=INJURY_THRESHOLD?INJURIES[selected].injury:'Sore. Not at the lingering threshold.'):'No recorded strain.');
 
@@ -19313,7 +19350,7 @@ function renderConditionRecord(state, alertChanges) {
   for(const [site,{num}] of Object.entries(BODY_CHART_PARTS).sort(([left,a],[right,b])=>
     Number(worsened.has(right))-Number(worsened.has(left)) ||
     Number(changed.has(right))-Number(changed.has(left)) || a.num-b.num)){
-    const value=state.injuries?.[site]||0, severity=injurySeverity(value), heading=INJURIES[site].name+' · '+value+'/12 · '+severity;
+    const value=chartState.injuries?.[site]||0, severity=injurySeverity(value), heading=INJURIES[site].name+' · '+value+'/12 · '+severity;
     const row=document.createElement('li'), button=document.createElement('button');
     button.type='button';button.dataset.site=site;button.dataset.level=severity.toLowerCase();button.setAttribute('aria-pressed','false');
     const summary=document.createElement('span'), label=document.createElement('b'), badge=document.createElement('i');
@@ -19342,11 +19379,29 @@ function renderConditionRecord(state, alertChanges) {
     button.toggleAttribute('data-worsened',worsened.has(button.dataset.site));
   const primary=notes.slice().sort((a,b)=>Number(b[2]>b[1])-Number(a[2]>a[1])||b[2]-a[2])[0]?.[0];
   select(primary,!!primary);
-  if(alertChanges) box.dataset.pulse='true';
+  if(alertChanges||live?.latest.length) box.dataset.pulse='true';
   const footer=document.createElement('div');footer.className='condition-footer';
-  const title=document.createElement('b');title.textContent='Match limits';footer.append(title);
-  const {restrictions}=weekConditionSnapshot(state);
-  for(const text of restrictions.length?restrictions:['No restrictions']){
+  const title=document.createElement('b');title.textContent=live?'Right now':'Match limits';footer.append(title);
+  const {restrictions}=weekConditionSnapshot(chartState);
+  if(live){
+    restrictions.length=0;
+    if(live.result?.method==='medical') restrictions.push('Stoppage · no further wrestling');
+    else if(live.result) restrictions.push('Match over');
+    else if(it.b.inRingInjury?.kind==='modify') restrictions.push('Short finish only');
+    else {
+      const options=boutOptions(it.b,{includeLocked:true});
+      for(const [label,keys] of [
+        ['Big lifts',['slam','npc-receive-slam','extra-finish']],['Running comeback',['rush','body-rebound']],['Signature chain',['skill-chain']]
+      ]) {
+        const group=options.filter(([key])=>keys.includes(key));
+        if(group.length && group.every(([, ,missing])=>missing.length)) {
+          const cause=group[0][2].find(note=>/strain|Body|Conditioning/i.test(note));
+          if(cause) restrictions.push(label+' · '+cause);
+        }
+      }
+    }
+  }
+  for(const text of restrictions.length?restrictions:[live?'Check Your Call for move requirements':'No restrictions']){
     const chip=document.createElement('span');chip.className='condition-limit';chip.dataset.restricted=String(!!restrictions.length);chip.textContent=text;footer.append(chip);
   }
   layout.before(footer);
@@ -19432,6 +19487,7 @@ function openSavedRecap() {
   if(!state || dialog.open || !$('title').classList.contains('active'))return;
   titleNotebookState=state;
   dialog.removeAttribute('data-injury-alert');
+  dialog.removeAttribute('data-ringside-map');
   $('notebookTitle').textContent='Career recap';$('notebookClose').textContent='Close recap';
   $('pauseLead').textContent=state.name+' · Saved career';
   $('pauseTools').hidden=true;$('notebookFileStatus').hidden=true;$('notebookViews').hidden=false;$('viewDetails').hidden=true;
@@ -19450,13 +19506,16 @@ function openNotebook(initialView, focus) {
   body.replaceChildren();
   const injuryAlert=initialView==='injuries' && focus?.injuryAlert;
   dialog.toggleAttribute('data-injury-alert',!!injuryAlert);
-  $('notebookTitle').textContent=injuryAlert?'Injury update':'Paused';
+  const ringside=initialView==='injuries' && s.q?.[s.qi]?.t==='bout';
+  dialog.toggleAttribute('data-ringside-map',ringside);
+  $('notebookTitle').textContent=injuryAlert?'Injury update':ringside?'Ringside condition':'Paused';
   $('notebookClose').textContent=injuryAlert?'Close map':'Resume';
-  $('pauseTools').hidden=false;$('notebookFileStatus').hidden=false;$('notebookViews').hidden=!!s.circuit||!!injuryAlert;
+  $('pauseTools').hidden=false;$('notebookFileStatus').hidden=false;$('notebookViews').hidden=!!s.circuit||!!injuryAlert||ringside;
   $('notebookFileStatus').textContent = '';
   $('viewDetails').hidden=false;
   if(!s.circuit) {renderCareerRecap(s,injuryAlert);renderCareerPeople(s,focus);renderCareerPromotions(s,focus);}
-  setNotebookView(s.circuit?'details':['promotions','people','injuries'].includes(initialView)?initialView:'recap');
+  else if(initialView==='injuries') $('injuriesBody').replaceChildren(renderConditionRecord(s));
+  setNotebookView(initialView==='injuries'?'injuries':s.circuit?'details':['promotions','people'].includes(initialView)?initialView:'recap');
   const addList = (label, lines) => {
     if (!lines.length) return;
     const title = document.createElement('h3'), list = document.createElement('ul');
@@ -19531,7 +19590,7 @@ function openNotebook(initialView, focus) {
   addList('Recent decisions', s.log.slice(-10).reverse().map(entry => [entry.loc || STAGES[entry.stage].name, entry.t]));
   dialog.showModal();
   dialog.scrollTop = 0;
-  if (injuryAlert || focus?.returnFocus) {
+  if (initialView==='injuries' || focus?.returnFocus) {
     $('notebookClose').focus({preventScroll:true});
     dialog.addEventListener('close',()=>{
       if (!document.querySelector('dialog[open]') && focus?.returnFocus?.isConnected)
