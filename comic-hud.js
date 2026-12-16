@@ -118,6 +118,12 @@ const ComicHud = (() => {
     return Object.keys(keys).find(id=>keys[id].test(key)) || null;
   }
   function moveArt(key,bout,storyBushido=false) {
+    if(key==='bushido-360'){
+      const tile=artStrip('side-kick');
+      tile.dataset.heelFinisher='';
+      tile.firstElementChild.src=artworkURL('assets/action-poses/bushido-heel360.webp');
+      return tile;
+    }
     const ink=moveInk(key,bout,storyBushido);
     return ink ? artStrip(ink) : document.createDocumentFragment();
   }
@@ -136,6 +142,7 @@ const ComicHud = (() => {
     if (hit?.result?.method==='medical') return ['watch','The room goes quiet'];
     if (hit?.result?.method==='countout') return ['down','Crowd let down'];
     if (b.mask && b.heat>=2 && !(b.heelCued && b.heelSupport>=2)) return ['down','They’re booing the heel'];
+    if (hit?.move==='bushido-360' && !hit.result?.heelKick && delta<0) return ['down','The room cools at the short cover'];
     if (hit?.result?.won && !hit.result.fumbled) return ['up','They’re behind you'];
     if (delta<0) return ['down','Crowd let down'];
     if (delta>0 && b.heat>=4 || b.heat>=5) return ['up','They’re behind you'];

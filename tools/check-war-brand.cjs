@@ -13,7 +13,8 @@ const {pathToFileURL}=require('node:url');
    const cap=async(id)=>{
     const img=page.locator(id);assert.equal(await img.isVisible(),true,'Brand must be visible: '+id);
     await img.evaluate(el=>el.decode());
-    assert.match(await img.getAttribute('alt'),/W\.A\.R\. — Wrestling Amongst Revolution/);
+    assert.match(await img.getAttribute('alt'),/WAR — Wrestling Amongst Revolution/);
+    assert.match(await img.getAttribute('src'),/war-approved\.webp$/);
     const b=await img.boundingBox();assert.ok(b && b.width>90 && b.height>34 && b.x>=0 && b.x+b.width<=width+1 && b.y>=0 && b.y+b.height<=height+1);
    };
    await page.evaluate(()=>{
@@ -28,6 +29,10 @@ const {pathToFileURL}=require('node:url');
    await cap('#warVenueMark');
    const proceed=await page.getByRole('button',{name:'Continue',exact:true}).boundingBox();
    assert.ok(proceed && proceed.y>=0 && proceed.y+proceed.height<=height+1);
+   await page.getByRole('button',{name:'Continue',exact:true}).click();
+   await page.evaluate(()=>finishTyping());
+   assert.match(await page.locator('#dialogue').textContent(),/belt on that flyer isn’t mine.*right bloke.*camera on the rookie/s);
+   await cap('#warVenueMark');
    if(process.env.WAR_CAPTURE)await page.screenshot({path:process.env.WAR_CAPTURE+'/war-planning-'+width+'.png'});
    await page.evaluate(()=>{ ending(); finishTyping(); });
    await cap('#endWarMark');
@@ -39,7 +44,7 @@ const {pathToFileURL}=require('node:url');
    assert.equal(await page.locator('#endTitle').textContent(),'The Room Stays Dark');
    assert.equal(await page.locator('#endWarMark').isVisible(),false,'No successful promotion brand on cancelled-show ending');
    assert.deepEqual(errors,[]);
-   console.log(width+'×'+height+': W.A.R. branding loads at launch and on the right ending only');
+   console.log(width+'×'+height+': approved WAR artwork and the player’s vision render at the right story moments');
    await page.close();
   }
  } finally {await browser.close();}

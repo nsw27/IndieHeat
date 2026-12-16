@@ -2107,6 +2107,8 @@
                   </g>
                   <ellipse id="boutKickShadow" cy="129" rx="24" ry="4" fill="#1a101f" opacity=".43" aria-hidden="true"/>
                   <g id="boutActionFigure" aria-hidden="true">
+                    <image id="heel360LaunchArt" preserveAspectRatio="xMidYMax meet"/>
+                    <image id="heel360SpinArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="boutActionArt" preserveAspectRatio="xMaxYMax meet"/>
                   </g>
                   <g id="boutResultPose">
@@ -4106,7 +4108,7 @@ const story = [
 
   /* ---------------- 8. OWN SHOW ---------------- */
   { stage:7, promotes:true, loc:'Your Own Card', place:'Home · Planning Wrestling Amongst Revolution (WAR)', bg:'home', steps:[
-    { who:'narr', txt:"You put a fresh sheet of paper beside the bills. The first line isn’t your name; it’s what the wrestlers need to take home, even if the room doesn’t fill. You’ve stood by enough trailers waiting to see what was left in the tin." },
+    { who:'narr', beats:warVisionBeats },
     { who:'narr', favourBeat:'share', beats:cardCalls },
     { who:'wife', mood:'n', txt:"Put the venue deposit down first. Then insurance, the ring and the host. Don’t tell me we’ll make the wages back on the door. I want to know what we do if the door’s quiet." },
     { who:'you', mood:'d', txt:s=>cardSupportText(s, true) },
@@ -4537,6 +4539,14 @@ function ownCardPlan(state) {
   const fullCost = 90 + crewCost + shaneGuarantee;
   return { crew, crewCost, confirmed, lostToFootage, smallCost, fullCost,
     canRunFull:confirmed.length >= 2 && state.mon >= fullCost };
+}
+function warVisionBeats() {
+  const ctx={loc:'Your Own Card',place:'Home · What WAR stands for',bg:'home'};
+  return [
+    L('narr','You put the first WAR flyer beside the bills. It shows someone rising from a crouch to holding a belt. On the budget sheet, the first line isn’t your name. It’s what the wrestlers take home, even if the room doesn’t fill.','n',{ctx}),
+    L('you','The belt on that flyer isn’t mine. It’s how far I want someone to be able to go here without having to know the right bloke. If a rookie’s got a better idea for a promo than I do, put the camera on the rookie.','d',{ctx}),
+    L('you','We make the whole room care about the match. We put the ring up together, pay the crew before they drive home, and nobody works hurt just to keep a spot. That’s the revolution part.','d',{ctx})
+  ];
 }
 function cardCalls(state) {
   const ctx = {loc:'Your Own Card', place:'Home · Planning Wrestling Amongst Revolution (WAR)', bg:'home'};
@@ -5118,9 +5128,10 @@ function showPromotionIntro(name) {
   $('promotionDetail').textContent=intro[2];
 }
 const WAR_PROMOTION_MARK=Object.freeze({
-  src:'assets/promotion-logos/war.webp',alt:'W.A.R. — Wrestling Amongst Revolution'
+  src:'assets/promotion-logos/war-approved.webp',alt:'WAR — Wrestling Amongst Revolution'
 });
 function showWarMark(img,show){
+  show=show && !!WAR_PROMOTION_MARK;
   img.hidden=!show;
   if(show){
     const src=artworkURL(WAR_PROMOTION_MARK.src);
@@ -5135,7 +5146,7 @@ function setLoc(name, place){
   const warScene=!s?.circuit && story[s?.scene]?.promotes===true &&
     ['Your Own Card','Your Show Night','Pack-Down'].includes(name) && !$('vn').classList.contains('in-bout');
   showWarMark($('warVenueMark'),warScene);
-  $('sceneCard').toggleAttribute('data-war-mark',warScene);
+  $('sceneCard').toggleAttribute('data-war-mark',warScene && !!WAR_PROMOTION_MARK);
   $('sceneCard').querySelector('.party-trail')?.remove();
   delete $('vn').dataset.partyPhase;
   $('locLogo').hidden = true;
@@ -11012,7 +11023,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   beat.querySelector('p').textContent = prompt;
   const zone = beat.querySelector('.timing-zone'), marker = beat.querySelector('.timing-marker');
   const track = beat.querySelector('.timing-track'), isPromo=opts.tag==='promo';
-  const isPin=opts.tag==='pin';
+  const isPin=opts.tag==='pin', isHeel=opts.tag==='heel360', pressTimed=isPin||isHeel;
   let origin=0, shown=0, frame;
   const markerPosition=()=>{
     const mr=marker.getBoundingClientRect(), tr=track.getBoundingClientRect();
@@ -11025,8 +11036,8 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     if(isPromo)marker.style.left=(shown*100)+'%';
     const ready=shown>=lo&&shown<=hi;
     beat.toggleAttribute('data-hit-window',ready);
-    if(isPin) {
-      const label=ready?'PIN NOW':'Wait for gold';
+    if(pressTimed) {
+      const label=ready?(isHeel?'KICK NOW':'PIN NOW'):'Wait for gold';
       if(btn.textContent!==label)btn.textContent=label;
     }
     frame=requestAnimationFrame(showNeedle);
@@ -11038,7 +11049,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   btn.type = 'button';
   btn.className = 'choice-btn timing-hit';
   const action = opts.button || 'Hit it';
-  btn.textContent = isPin?'Start the count':'Start timing';
+  btn.textContent = isHeel?'Start the spin':isPin?'Start the count':'Start timing';
   beat.querySelector('p').id = 'timing-instruction';
   btn.setAttribute('aria-describedby', 'timing-instruction');
   const settle = (hit,quality) => {
@@ -11052,7 +11063,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     if (btn.disabled || !beat.isConnected || document.hidden || $('careerNotebook').open) return;
     if (beat.dataset.ready === 'false') {
       beat.dataset.ready = 'true';
-      btn.textContent = isPin?'Wait for gold':action;
+      btn.textContent = pressTimed?'Wait for gold':action;
       origin=challengeNow();shown=0;frame=requestAnimationFrame(showNeedle);
       return;
     }
@@ -11080,7 +11091,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
       if(beat.dataset.ready==='true' && (e.key===' '||e.key==='Enter')){e.preventDefault();e.stopPropagation();if(!e.repeat)press();}
     });
   }
-  if (isPin) {
+  if (pressTimed) {
     // Judge the visible needle at the instant of the press, not at release.
     // Native clicks still cover assistive activation; a physical press must
     // not also start/judge the count a second time on its trailing click.
@@ -11098,7 +11109,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     });
   }
   beat.append(btn);
-  const secondary = isPin ? addMatchBack(beat, () => {
+  const secondary = pressTimed ? addMatchBack(beat, () => {
     cancelAnimationFrame(frame);opts.onBack?.();
   }) : addUntimedButton(beat, () => {
     if (btn.disabled) return;
@@ -14524,7 +14535,7 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
+  push:['bushido-360','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
   team:['daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
   safe:['daybreak-pace','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
@@ -14540,6 +14551,7 @@ function ringsideReaction(b) {
   if (last.result?.method === 'countout') return 'The referee counts you out · the match is over';
   if (last.result?.method === 'medical') return 'Referee X · The referee ends it';
   if (last.result?.method === 'dq') return 'Referee calls for the bell';
+  if (resultIsHeelKick(last)) return 'SIGNATURE FINISH · 360° flying heel kick';
   if (last.result?.extraSpot === 'landed') return b.tag ? 'Double-team lands · the room is up' : 'Big slam lands · the room is up';
   if (last.result?.extraSpot === 'missed') return 'The extra spot falls apart · the room cools';
   if (last.result?.draw) return 'Time expires';
@@ -15100,6 +15112,7 @@ function showMatchPayoff(it) {
 const MOVE_BEATS = {
   dropkick:{delay:.20,x:-17,y:67,jolt:[9,2],scale:1.02,sound:'dropkick',words:['DROP KICK!'],line:'Dropkick lands'},
   sidekick:{delay:.27,x:-14,y:67,jolt:[10,4],scale:1.09,sound:'dropkick',words:['SIDE KICK!'],line:'Jumping side kick lands'},
+  heel360:{delay:.52,duration:1.16,x:-11,y:61,jolt:[13,5],scale:1.18,sound:'dropkick',words:['360° HEEL KICK!'],line:'Bushido lands the 360° heel kick'},
   bigboot:{delay:.22,x:-14,y:73,jolt:[7,7],scale:1.13,sound:'strike',words:['BIG BOOT!'],line:'Merc cuts them off with the big boot'},
   powerbomb:{delay:.44,x:-14,y:121,jolt:[6,14],scale:1.17,sound:'slam',words:['POWERBOMB!'],line:'The sit-out powerbomb lands'},
   crossbody:{delay:.31,x:-14,y:70,jolt:[11,7],scale:1.04,sound:'dropkick',words:['CROSSBODY!'],line:'The top-rope crossbody lands'},
@@ -15112,6 +15125,7 @@ const MOVE_BEATS = {
 function matchMoveBeat(last, b) {
   if (!last) return '';
   const {move,motion}=last;
+  if (resultIsHeelKick(last)) return 'heel360';
   if (motion==='bump' && NPC_RING_STYLES[b?.opponentStyle] && ['strike','slam'].includes(last.npcAction))
     return 'npc-'+last.npcAction;
   if (motion==='strike') {
@@ -15125,6 +15139,7 @@ function matchMoveBeat(last, b) {
   if (motion==='bump' && ['slam','extra-finish'].includes(move)) return 'blocked-lift';
   return '';
 }
+function resultIsHeelKick(last) { return last?.move==='bushido-360' && last?.result?.heelKick===true; }
 function ringMoveBeat(impact,b) {
   const base=MOVE_BEATS[impact];
   if(impact==='npc-strike' && b.opponentStyle==='bull')
@@ -15136,7 +15151,7 @@ function ringMoveBeat(impact,b) {
   return base;
 }
 const matchPoseReady={};
-const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick'],merc:['ready','reach','guard','kneel','seated','slam','clothesline','dropkick','bigboot']};
+const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin'],merc:['ready','reach','guard','kneel','seated','slam','clothesline','dropkick','bigboot']};
 function combatPoseKey(gear,move){ return gear+'-'+move; }
 function preloadMatchPoses() {
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
@@ -15308,7 +15323,7 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const beat = MOVE_BEATS[impact];
-  const delay = reduced || FAST || !beat ? 0 : Math.round(beat.delay*1000) + (impact === 'slam' ? 0 : 105);
+  const delay = reduced || FAST || !beat ? 0 : Math.round(beat.delay*1000) + (['slam','heel360'].includes(impact) ? 0 : 105);
   const now = performance.now();
   const state = liveOpponentDown = {entry,item:it,last,mode:pin?'pin':'impact',bounce:animate && impact==='slam' && !reduced && !FAST,starts:now+delay,ends:pin?Infinity:now+delay+1140};
   const refresh = () => { if (liveOpponentDown === state) syncOpponentDown(); };
@@ -15379,15 +15394,25 @@ function layoutMoveAccent(art) {
   const sprite=matchPoseReady[combatPoseKey(art.dataset.actionGear,pose)];
   if(!pose || !sprite?.aspect)return;
   const image=$('boutActionArt'), shadow=$('boutKickShadow');
-  const airborne = ['dropkick','sidekick'].includes(pose);
+  const airborne = ['dropkick','sidekick','heel360'].includes(pose);
   const view=art.viewBox.baseVal;
-  const reach=pose==='slam'?center-6:['sidekick','bigboot'].includes(pose)?center+8:center+3;
+  const reach=pose==='slam'?center-6:['sidekick','bigboot','heel360'].includes(pose)?center+8:center+3;
   const floor=141;
-  const span=Math.min(airborne?(pose==='sidekick'?140:146):116, reach-view.x-16);
+  const span=Math.min(airborne?(pose==='heel360'?174:pose==='sidekick'?140:146):116, reach-view.x-16);
   const height=airborne?span/sprite.aspect:Math.min(pose==='slam'?107:113,span/sprite.aspect);
   const width=height*sprite.aspect;
   setSvgArt(image,'assets/action-poses/'+combatPoseKey(art.dataset.actionGear,pose)+'.webp',
-    {x:reach-width,y:airborne?beat.y-height*(pose==='sidekick'?.34:.42):floor-height,width,height});
+    {x:reach-width,y:airborne?beat.y-height*(pose==='sidekick'?.34:pose==='heel360'?.34:.42):floor-height,width,height});
+  if(pose==='heel360'){
+    const frames=[['heel360LaunchArt','heel360-launch',reach-width*.86,98],['heel360SpinArt','heel360-spin',reach-width*.58,92]];
+    for(const [id,key,cx,h] of frames){
+      const entry=matchPoseReady['bushido-'+key];
+      if(entry?.aspect){
+        const w=h*entry.aspect;
+        setSvgArt($(id),'assets/action-poses/bushido-'+key+'.webp',{x:cx-w/2,y:(id==='heel360LaunchArt'?floor:114)-h,width:w,height:h});
+      }
+    }
+  }
   shadow.setAttribute('cx',reach-width*(airborne?.58:.64));
   shadow.setAttribute('cy',floor-1);
   shadow.setAttribute('rx',Math.min(31,width*.27));
@@ -15417,6 +15442,7 @@ function ringSfx(frame, impact, playerHit, opponentHit) {
 }
 function ringImpact(b, last, turn) {
   if (turn) return 'turn';
+  if (resultIsHeelKick(last)) return 'heel360';
   if (last.result && !last.result.draw && !last.result.method && !last.result.extraSpot) return 'pin';
   const called = matchMoveBeat(last,b);
   if (called) return called;
@@ -15469,6 +15495,7 @@ function matchCrowdAppeal(b, result) {
 function finishChoiceNote(it, key) {
   const { b } = it;
   if (key === 'safe-singles' || key === 'pair-simple') return 'Keep the booked result · +1 base Rep'+(b.flare && INJURIES[b.flare] ? ' · Protect your '+INJURIES[b.flare].name.toLowerCase() : '');
+  if (key === 'bushido-360') return 'Bushido’s signature finish · Keep the booked winner';
   if (key === 'daybreak-outwork') return 'Win by pinfall · +3 base Rep · More crowd reward with 18+ Skill';
   if (key === 'daybreak-stiff') return 'Win by pinfall · No base Rep · Hits harder but costs you';
   if (key === 'technical-cover') return 'Keep the booked result · +2 base Rep · No big fall';
@@ -15895,10 +15922,10 @@ function runPinFinish(it,pose,impact,won) {
   if (FAST) { present(true); return; }
   pinVictoryPending = it;
   outcome.hidden = true;
-  exchange.textContent = 'Referee counting';
+  exchange.textContent = impact==='heel360' && !reduced ? 'Bushido takes flight' : 'Referee counting';
   const cover=won ? '' : NPC_RING_STYLES[coverOpponent(it)]?.cover;
   const lateral=cover==='lateral' && ringCoverCache['nate-'+coverPlayer(it)+'-lateral']?.aspect;
-  dialogue.textContent = cover==='quick' ? 'He slides straight across for the cover. The ref drops to count.' :
+  dialogue.textContent = impact==='heel360' && !reduced ? 'Bushido turns in the air. Watch for the heel kick, then the count.' : cover==='quick' ? 'He slides straight across for the cover. The ref drops to count.' :
     cover==='heavy' ? 'The Duke drops across your shoulders. The ref slides in low.' :
     lateral ? 'Nate covers chest to chest. The ref drops to count.' :
     'The referee drops to the mat and counts.';
@@ -15915,10 +15942,11 @@ function runPinFinish(it,pose,impact,won) {
   };
   const setCover=()=>{
     if(pinVictoryPending!==it || !active())return;
+    if(impact==='heel360'){exchange.textContent='Referee counting';dialogue.textContent='The heel kick lands. Bushido covers and the referee drops to count.';}
     beginRingCover(it,won?'over':'under','finish');
     pinVictoryTimer=delayChallenge(count,()=>tick(1),reduced?0:cover==='heavy'?245:165);
   };
-  pinVictoryTimer=delayChallenge(count,setCover,impact==='slam' && !reduced ? MOVE_BEATS.slam.delay*1000+245 : 0);
+  pinVictoryTimer=delayChallenge(count,setCover,impact==='heel360' ? (reduced?470:1160) : impact==='slam' && !reduced ? MOVE_BEATS.slam.delay*1000+245 : 0);
 }
 
 const PARTY_REACTIONS = {
@@ -16898,6 +16926,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
           timing === 'lift' ? 'Tap to lift · Clean: +1 Stamina back · Too slow: no slam, −1 Stamina' + (controlCutoffEnabled(b) ? ', −1 Crowd' : '') :
           timing === 'chain' ? 'Watch, then copy · Clean: +1 Stamina back' + (controlCutoffEnabled(b) ? ' · Miss: −1 Stamina, −1 Crowd' : '') :
           timing === 'nearfall' ? (key === 'take-two' ? 'Optional mat-level count · Clean timing saves 1 Stamina' : 'Optional mat-level count · Up to +1 Crowd') :
+          timing === 'heel360' ? 'On beat: +2 Crowd, +4 base Rep · Miss: simple cover, same winner, −1 Crowd, +1 base Rep' :
           timing === 'timing' && key==='booked' ? 'Time the pin · On beat: +1 Crowd · Miss: −1 Crowd' :
           timing === 'clap' && controlCutoffEnabled(b) ? 'Optional timing · Up to +1 Crowd · Off the beat: −1 Crowd' : 'Optional timing · Up to +1 Crowd';
         const compactCue=document.createElement('span');compactCue.className='match-call-timing-tag';
@@ -16981,7 +17010,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         ? b.heelLed && b.heelCued ? (b.heelSupport >= 3 ? ['ringRoar'] : ['clap']) : b.mask ? ['boo'] : b.heat >= 4 ? ['ringRoar'] : b.heat >= 2 ? ['ringRise'] : []
         : [];
       const cue = ending === 'elimination' ? (result.won ? ['mat','bell','ringRoar'] : ['mat'])
-        : pin ? (motion==='slam' && actionCue ? [actionCue] : [])
+        : pin ? ((motion==='slam'||resultIsHeelKick(b.last)) && actionCue ? [actionCue] : [])
         : kick ? []
         : result?.method==='medical' ? ['mat','bell']
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
@@ -17028,6 +17057,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       }
       if (timingKind === 'nearfall') {
         runNearFall(choices, quality => go({kind:'nearfall',quality}, quality !== 'untimed'), {underCover:key === 'give-two',it});
+        return;
+      }
+      if (timingKind === 'heel360') {
+        runTimingBeat(choices, 'Start the spin. Press the button or Space when the needle reaches gold. Miss and Bushido takes the short cover instead.',
+          (hit,quality)=>go({kind:'heel360',quality}),
+          {tag:'heel360',speed:1.35,zone:[.405,.595],onBack:returnToCall,bought:{hit:'Heel kick lands · +2 Crowd',miss:'Short cover · Same winner'}});
         return;
       }
       if (timingKind === 'timing') {
@@ -17148,13 +17183,14 @@ function matchWearScenarios(b,timing) {
   if(timing==='hot-tag') return [...hotTagApproaches(b).filter(r=>!r.locked).map(r=>r.key),
     ...(hotTagBlockedRoute(b)?['blocked']:[])].map(route=>({kind:timing,route}));
   const outcomes={rope:['hit','late'],lift:['hit','late'],chain:['hit','miss'],clap:['perfect','miss'],
-    nearfall:['hit','miss'],tuck:['hit','miss'],timing:['hit','miss'],crossbody:['hit','early','late']};
+    nearfall:['hit','miss'],tuck:['hit','miss'],timing:['hit','miss'],heel360:['hit','miss'],crossbody:['hit','early','late']};
   return (outcomes[timing]||[]).map(quality=>({kind:timing,quality}));
 }
 function matchTimingKind(b,key) {
   if (b.drill) return '';
   if (key === 'eat-stiff' && tuckReadReady(b)) return 'tuck';
   if (key === 'expo-crossbody') return 'crossbody';
+  if (key === 'bushido-360') return 'heel360';
   if (b.tag) return key === 'pair-hot' && b.phase === 2 ? 'hot-tag' : key==='pair-double' && tagFiveCountReady(b) ? 'five-count' : '';
   if (b.phase === 1 && key === 'ropes' || b.heelLed && b.phase === 4 && key === 'heel-crawl-rope') return 'rope';
   if (b.heelLed || b.mask) return '';
@@ -17174,12 +17210,13 @@ const COMIC_SIGNATURE_PLATES = Object.freeze({
 });
 const COMIC_PANEL_TITLE = Object.freeze({
   powerbomb:'Sit-out powerbomb',crossbody:'Top-rope crossbody',
-  suplex:'Snap suplex', dropkick:'Dropkick', sidekick:'Jumping side kick', bigboot:'Big boot',
+  suplex:'Snap suplex', dropkick:'Dropkick', sidekick:'Jumping side kick', heel360:'360° flying heel kick', bigboot:'Big boot',
   slam:'Slam hits the canvas', clothesline:'Clothesline', 'npc-strike':'The cutoff',
   'npc-slam':'The counter slam', rope:'Rope break', kickout:'Shoulder up!',
   tag:'Fresh wrestler in', pin:'Three count', bell:'After the bell'
 });
 function comicFrameKind(last,b) {
+  if (resultIsHeelKick(last)) return 'heel360';
   if (last.result) return !last.result.method && !last.result.draw && !last.result.extraSpot && b.format!=='rumble' ? 'pin' : 'bell';
   if (last.motion==='slam' && last.move==='slam' && isDamianSuplex(b)) return 'suplex';
   const action=matchMoveBeat(last,b);
@@ -17201,6 +17238,10 @@ function recordComicPanel(it) {
     ...(kind==='pin' ? {under:!last.result.won} : kind==='kickout' ? {under:last.motion==='near-you'} : {})};
   if (panels.length>=6) panels.shift();
   panels.push(panel);
+  if(kind==='heel360'){
+    if(panels.length>=6)panels.shift();
+    panels.push({...panel,kind:'pin',under:false});
+  }
 }
 function validComicArt(path) {
   return typeof path==='string' && /^assets\/[a-zA-Z0-9_ \/'().-]+\.(?:png|webp|jpe?g)$/.test(path) && !path.includes('..');
@@ -17227,6 +17268,7 @@ function comicActors(frame) {
     const src=style ? 'assets/wrestlers/action/'+style+(kind==='npc-slam'?'-slam':'-strike')+'.webp' : opponent;
     return [['left-low',PIN_POSES[partner+'-down']],['rival-action',src]];
   }
+  if(kind==='heel360')return [['strike','assets/action-poses/bushido-heel360.webp'],['right-low',fallen]];
   const matching=partner!=='robby' && COMBAT_POSE_GEARS[partner].includes(kind);
   return [[matching?'strike':'left',matching?'assets/action-poses/'+partner+'-'+kind+'.webp':ready],
     [kind==='slam'?'right-low':'right',kind==='slam'?fallen:opponent]];
@@ -17740,6 +17782,7 @@ function finishBout(it, result) {
     draw ? 'Time-limit draw' : won ? 'Win by pinfall' : 'Loss by pinfall';
   const finishLine = ending === 'elimination' ? (won ? 'Last wrestler left in the ring · Booked elimination changed' : 'Over the top rope · Booked elimination kept') :
     ending === 'countout' ? 'You walked out on the booked finish' : result.method === 'dq' ? 'The referee ended the match' :
+    resultIsHeelKick(b.last) ? '360° flying heel kick · Won as agreed' : b.last?.move==='bushido-360' ? 'Short cover · Booked result kept' :
     b.last?.move==='daybreak-stiff' ? 'Won by pinfall · Made it personal' : b.last?.move==='daybreak-outwork' ? 'Won by pinfall · Outwrestled Leroy' :
     result.changedFinish ? 'Finish changed in the ring' : result.fumbled ? 'The planned finish broke down' :
     b.controlLostAt!=null ? 'Cut short · Booked result kept' : ['safe-singles','pair-simple','injury-adjust'].includes(b.last?.move) ? 'Simpler cover · Booked result kept' : b.tagFinishReset && !result.changedFinish && !result.fumbled && !result.extraSpot ? 'Finish reset · Booked result kept' :
@@ -19054,6 +19097,7 @@ function validBout(it) {
     && (b.last?.tagCount == null || b.last.move==='pair-double' && b.sixBeat && !!b.tag && b.phase===2
       && Number.isInteger(b.last.tagCount) && b.last.tagCount>=1 && b.last.tagCount<=5 && !b.last.result)
     && (b.fullSpotSaved == null || b.fullSpotSaved===true && !!b.botchedSpot && b.spotResponse==='retry-spot')
+    && (b.last?.result?.heelKick == null || b.last.result.heelKick===true && b.last.move==='bushido-360' && b.last.result.won===true && bushidoHeelKickCall(b))
     && (b.last?.result?.finishFlare == null || b.last.move==='booked' && b.last.result.finishFlare===b.flare && Object.hasOwn(INJURIES,b.flare))
     && (b.partyGentle==null || b.partyGentle===true && b.carny==='party' && !b.tag && !b.drill)
     && (b.ringTrade==null || ['shared','took','paced'].includes(b.ringTrade) && usesRingTrades(b))

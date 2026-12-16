@@ -725,6 +725,12 @@ function scoutedReadLabel(b) {
   return {veteran:'Give him the forearm you spotted',bully:'Get a boot to the rope before he crowds you',showboat:'Catch him turning to the front row'}[b.caller];
 }
 // A low-impact finish is a normal wrestling call, not an emergency exit.
+function bushidoHeelKickCall(b) {
+  return b.phase===3 && b.sixBeat && b.finish==='win' && !b.tag && !b.drill && !b.mask && !b.heelLed &&
+    !b.faceCoach && !b.storySpot && !b.carny && !b.politics && !b.awardCard && !b.lastLocal &&
+    !b.interruptions && !b.reelAgenda && b.bushidoGear!==false && b.agreed!==false &&
+    !['timed','rumble','sprint'].includes(b.format);
+}
 function canSimplifySingles(b) {
   return b.phase===3 && !b.tag && !b.drill && !b.politics
     && !['timed','rumble'].includes(b.format) && (!b.storySpot || b.storySpot==='daybreakDebut') && !nearRopes(b)
@@ -772,7 +778,7 @@ function skillMoves(b) {
 }
 // Apply the same gate to the buttons, number shortcuts and move resolver.
 const REGIONAL_MOVES = Object.freeze({
-  'expo-crossbody':'knee','merc-powerbomb':'back',
+  'expo-crossbody':'knee','merc-powerbomb':'back','bushido-360':'hamstring',
   'eat-stiff':'head', 'fire-stiff':'head', 'cover-up':'head',
   'give-ash-finisher':'neck', 'retry-spot':'neck',
   rush:'knee', 'turn-counter':'knee',
@@ -781,6 +787,7 @@ const REGIONAL_MOVES = Object.freeze({
 });
 const PROTECT_ON_MOVE = Object.freeze({
   rush:['knee'], 'turn-counter':['knee'], 'body-rebound':['knee','hamstring','groin'],
+  'bushido-360':['knee','hamstring','groin'],
   'rehearsed-comeback':['hamstring'], slam:['neck','shoulder','groin'],
   'extra-finish':['neck','shoulder','groin']
 });
@@ -793,6 +800,7 @@ function regionalMoveLoad(b,move,{windBefore,wearBefore,motion,delivery}) {
   if (move==='eat-stiff' || move==='fire-stiff') return b.libertyDealt ? {site,load:3} : null;
   if (move==='cover-up' && b.format==='rumble') return {site,load:2};
   if (move==='give-ash-finisher' && (b.storySpot==='ash'||b.interruptions==='ash')) return {site,load:3};
+  if (move==='bushido-360') return {site,load:delivery?.kind==='heel360' && ['early','late','miss'].includes(delivery.quality)?2:1};
   if (move==='retry-spot') return motion==='bump' && !b.fullSpotSaved ? {site,load:2} : null;
   if (move==='party-big-bump') return b.partyRough ? {site,load:2} : null;
   if (move==='flash' && b.phase!==2) return null;
@@ -873,6 +881,15 @@ function matchMoveRequirements(b, key) {
       ready!=null ? 'Body '+ready+'/'+MATCH_STAT_THRESHOLDS.body : MATCH_STAT_THRESHOLDS.body+' Body');
     wind(3); trust(1);
     if (nearRopes(b)) missing.push('move away from ropes');
+  }
+  if (key==='bushido-360') {
+    skill(RING_SKILL.chain); wind(3); trust(2);
+    if(b.heat<3) missing.push('Crowd '+b.heat+'/3');
+    if(a?.restricted) missing.push('recover from injury');
+    else if(ready!=null && ready<55) missing.push('Match-ready Body '+ready+'/55');
+    if(b.conditioningSlip) missing.push('conditioning slipped · do mobility, footwork or an active gym session');
+    if(nearRopes(b) || b.position==='floor') missing.push('move to centre ring');
+    if(b.ring==='soft' && !b.checked) missing.push('check the soft mat');
   }
   if (key === 'skill-redirect') { skill(RING_SKILL.redirect); wind(1); trust(1); }
   if (key === 'skill-chain') {
@@ -1024,6 +1041,10 @@ function boutOptions(b, {includeLocked = false} = {}) {
   }
   const options = baseBoutOptions(b);
   options.push(...matchStatOptions(b),...skillMoves(b));
+  if (bushidoHeelKickCall(b)) {
+    const booked=options.findIndex(([key])=>key==='booked');
+    options.splice(booked<0?0:booked+1,0,['bushido-360','360° flying heel kick']);
+  }
   if (canCallMercPowerbomb(b)) options.unshift(['merc-powerbomb','Plant Rocco with the sit-out powerbomb']);
   if (canCallExpoCrossbody(b)) options.unshift(['expo-crossbody','Go up for the top-rope crossbody']);
   if (b.phase===2 && b.reelPlan==='all') options.push(['feed-his-reel','Give him the run of moves he asked for']);
@@ -1575,6 +1596,15 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.heat+=2; b.wind--; motion='strike';
       text='He turns to mug at the front row. You catch the opening just as you saw earlier. The crowd comes with you. It costs you a step to get there.';
     }
+  } else if (move==='bushido-360') {
+    const onBeat=delivery?.kind==='heel360' && ['hit','perfect'].includes(delivery.quality);
+    b.wind-=3; b.wear+=2;
+    if (delivery) b.heat+=onBeat?2:-1;
+    motion='pin-win';
+    result={won:true,rep:onBeat?4:1,...(onBeat?{heelKick:true}:{})};
+    text=onBeat
+      ? 'Your boots leave the mat. For one beat the room sees your back, then your blue headband whips around and the heel kick sends him flat. You land and cover. The referee counts three.'
+      : 'You miss the opening for the kick. The front row sees you abandon the turn and take the short cover instead. The referee still counts the booked three.';
   } else if (move === 'technical-cover') {
     const won=b.finish==='win';
     b.wind--; b.wear++; b.trust++;
