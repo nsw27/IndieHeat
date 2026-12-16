@@ -2,35 +2,36 @@
    these drawings never change heat, available moves or the booked result. */
 const ComicHud = (() => {
   const base='assets/comic-buttons/';
-  const keys={
-    'side-kick':/^body-rebound$/,
-    'double-team':/^pair-double$/,
-    'lock-up':/^lock$/,
-    'sell-bump':/^(sell|turn-sell|cut-sell|party-big-bump|feed-his-reel)$/,
-    'party-kid':/^(party-chop|party-kid-help)$/,
-    'camera-call':/^(frame|frame-open)$/,
-    'time-bell':/^bell(?:-hold)?$/,
-    'party-hat':/^party-hat$/,
-    crowd:/^(play|party-high-five|party-chant|known-chant|heel|showboat)$/,
-    nearfall:/^(take-two|give-two|heel-close-two)$/,
-    suplex:/^suplex$/,
-    powerbomb:/^merc-powerbomb$/,
-    crossbody:/^expo-crossbody$/,
-    pin:/^(booked|pair-finish|heel-finish-booked|steal|centre-cover)/,
-    cover:/^(safe-singles|pair-simple|heel-finish-simple|injury-adjust)/,
-    regroup:/^(audible|turn-centre|back-to-hold|go-home|wrap)$/,
-    'ref-reset':/^(signal-steward|ask-ref|tell-ref|let-ref-see|pair-stop-shortcut)$/,
-    forearm:/forearm|^(catch-showboat|fire-stiff|stiff-out|turn-counter|quick-counter|strike)$/,
-    breath:/^(breath|wait-crowd|heel-listen|cut-rest|concede-cut)$/,
-    lift:/slam|powerbomb|suplex|extra-finish|big-bump/,
-    strike:/kick|counter|rebound|strike|forearm|chop|crossbody|rush/,
-    stop:/refuse|walkout|call-off|signal-steward|ask-ref|tell-ref/,
-    rope:/rope|corner-escape/,
-    tag:/tag|pair-(double|blind|five|hot)/,
-    reset:/^(flash|steady-comeback|trained|skill-chain|rehearsed-comeback)$|lock|hold|reset|audible|chain|rehears|safe/,
-    rest:/breath|rest|wait/,
-    guard:/guard|block|absorb|brace|sell/
+  // Named calls own their artwork. Matching words like “kick” used to
+  // turn a kick-out into a flying strike, and unmatched cards came up blank.
+  const moveFamilies={
+    'lock-up':'lock heel-lock heel-heat-hold cut-quiet back-to-hold call-receipt framehouse-short slow-ash mentor-short-call mentor-recover mentor-full-call war-let-lead daybreak-pace kick-settle turn-centre payoff-ground',
+    reset:'rehearsed-comeback flash steady-comeback trained skill-chain skill-redirect squeeze-slow squeeze-ok rocco-switch payoff-wrist torch-reversal clean-johnny heel-shine-arm',
+    regroup:'go-home wrap audible return-stall ask-opening rep-opening quiet-call keep-sequence retry-spot shorten-spot take-spot mentor-follow war-find-the-cue daybreak-reset kick-keep-cue call-owner work-dog check-watcher keep-watcher hold-steward pair-recall-finish rocco-talk',
+    'ref-reset':'ask-ref tell-ref let-ref-see return-ref signal-steward swerve-witness pair-ref injury-adjust heel-go-home',
+    forearm:'cutoff turn-counter catch-showboat fire-stiff stiff-out quick-counter shane-steal-focus hope-flurry call-comeback give-hope face-aisle trade-his-reel reel-take-back mentor-comeback mentor-rehearsed daybreak-stiff framehouse-return',
+    'sell-bump':'sell turn-sell cut-sell rep-cue cut-stick vet-extend eat-stiff feed-spot feed-his-reel rocco-stand mentor-feed-cut hope-feed heel-feed heel-take-come-back heel-call-big heel-call-steady party-big-bump sell-chop kick-sell-turn pair-cutoff-sell',
+    lift:'slam extra-finish cover-it declan-give give-ash-finisher declan-yield-finish daybreak-bait heel-heat-slam npc-receive-slam',
+    rope:'ropes hope-reach hope-tease mentor-hope declan-break skin-the-rope two-rope return-rope return-leverage ride-boos heel-crawl-rope heel-take-powder heel-fake-break copy-johnny dump-out daybreak-rope',
+    breath:'breath wait-crowd cut-breathe cut-rest crowd-breathe shane-feed-focus gabe-wait gabe-reset concede-cut heel-listen sell-through pair-stay pair-cutoff-ground',
+    crowd:'play heel known-chant crowd-ride payoff-crowd show-ash-boos war-show-the-room party-high-five party-chant hold-front-row play-intrusion rally-shirts stay-in kick-play-rail torch-let-it-breathe daybreak-listen pair-encore pair-rush pair-wait',
+    tag:'pair-start pair-johnny pair-reach pair-hot pair-fresh-finish pair-hope-reach pair-hope-signal pair-stop-shortcut pair-use-shortcut pair-blind reset-dog',
+    'double-team':'pair-double pair-screen-save',
+    nearfall:'take-two give-two give-cradle heel-close-two war-give-the-nearfall daybreak-kickout',
+    pin:'booked pair-finish heel-finish-booked steal last-pin',
+    cover:'safe-singles pair-simple heel-finish-simple centre-cover technical-cover swerve-counter swerve-give pair-near-save pair-bait-save war-cradle war-payoff return-cover daybreak-outwork',
+    'party-kid':'party-chop party-kid-help',
+    'party-hat':'party-hat',
+    'camera-call':'frame frame-open framehouse-slip reel-let-go',
+    'time-bell':'bell bell-hold',
+    'side-kick':'body-rebound',
+    strike:'rush rebound-dropkick payoff-ropes shine heel-cutoff heel-heat-shortcut',
+    guard:'cover-up',
+    suplex:'suplex',
+    powerbomb:'merc-powerbomb',
+    crossbody:'expo-crossbody'
   };
+  const callInk=new Map(Object.entries(moveFamilies).flatMap(([ink,ids])=>ids.split(' ').map(id=>[id,ink])));
   const weekArt={
     work:'work', collect:'payment', gym:'drill', timing:'drill', practice:'drill', comeback:'drill',
     weights:'weights', mobility:'mobility', light:'drill', rest:'rest', physio:'rest',
@@ -92,11 +93,11 @@ const ComicHud = (() => {
     document.getElementById('vn').dataset.issueFamily=name;
     document.getElementById('vn').dataset.issueScreen=kind||'story';
   }
-  function artStrip(key, cls='comic-move-art'){
+  function artStrip(key, cls='comic-move-art', src=base+key+'.webp'){
     const ink=document.createElement('span');ink.className=cls;ink.dataset.ink=key;
     ink.setAttribute('aria-hidden','true');
     const img=document.createElement('img');img.alt='';img.draggable=false;
-    img.src=artworkURL(base+key+'.webp');ink.append(img);
+    img.src=artworkURL(src);ink.append(img);
     return ink;
   }
   function mountArt(container,key,cls){
@@ -110,28 +111,43 @@ const ComicHud = (() => {
   }
   function moveInk(key,bout,storyBushido=false) {
     if(bout?.tag && key==='extra-finish') return 'double-team';
-    if(key==='framehouse-slip') return 'camera-call';
-    if(key==='framehouse-return') return 'forearm';
-    if(key==='framehouse-short') return 'lock-up';
-    // The illustrated receiver is Bushido, not Merc or a Circuit slot.
-    if(key==='npc-receive-slam' && bout?.opponentStyle==='nate') return storyBushido && !bout.mask ? 'nate-hip-toss' : null;
-    return Object.keys(keys).find(id=>keys[id].test(key)) || null;
+    if(key==='npc-receive-slam' && bout?.opponentStyle==='nate' && storyBushido && !bout.mask) return 'nate-hip-toss';
+    if(key==='read-opening') return {veteran:'sell-bump',bully:'rope',showboat:'forearm'}[bout?.caller] || 'regroup';
+    if(key==='party-gentle') return 'lock-up';
+    if(key==='payoff-push') return bout?.matchThread==='ropes' ? 'sell-bump' : 'strike';
+    if(key==='pair-ref' && bout?.tag?.lane) return 'breath';
+    if(key==='pair-wait' && !bout?.firstTag) return 'sell-bump';
+    if(key==='declan-reverse' || key==='declan-read-finish') return 'reset';
+    if(['bushido-360','kick-booked-pin'].includes(key)) return 'side-kick';
+    if(key==='merc-chokeslam') return 'lift';
+    if(key==='heel-handshake' || key==='heel-shine-cheat') return 'regroup';
+    if(key==='rebound-send') return 'rope';
+    if(key==='rebound-catch') return 'lock-up';
+    if(key==='gabe-catch' || key==='cut-visible') return 'forearm';
+    if(key==='crowd-cue') return 'crowd';
+    return callInk.get(key) || null;
   }
-  function moveArt(key,bout,storyBushido=false) {
-    if(key==='merc-chokeslam'){
-      const tile=artStrip('lift');
-      tile.firstElementChild.src=artworkURL('assets/action-poses/merc-chokeslam-lift.webp');
-      tile.firstElementChild.style.objectFit='contain';
-      return tile;
-    }
-    if(key==='bushido-360'){
-      const tile=artStrip('side-kick');
-      tile.dataset.heelFinisher='';
-      tile.firstElementChild.src=artworkURL('assets/action-poses/bushido-heel360.webp');
-      return tile;
-    }
+  function movePicture(key,bout,storyBushido=false,{saltline=false}={}) {
     const ink=moveInk(key,bout,storyBushido);
-    return ink ? artStrip(ink) : document.createDocumentFragment();
+    const gear=bout?.mask ? 'merc' : storyBushido ? 'bushido' : '';
+    if(saltline && ['pair-hot','pair-hope-reach','pair-hope-signal'].includes(key))
+      return {ink:'tag',src:'assets/story-moments/saltline-tag-reach.webp',scene:true};
+    const pose=key==='merc-chokeslam'?'merc-chokeslam-lift':['bushido-360','kick-booked-pin'].includes(key)?'bushido-heel360':
+      gear && ['rush','rebound-dropkick','payoff-ropes'].includes(key)?gear+'-dropkick':
+      gear==='bushido' && key==='body-rebound'?'bushido-sidekick':
+      gear==='bushido' && key==='rebound-send'?'bushido-rebound-run':
+      gear==='bushido' && key==='rebound-catch'?'bushido-rebound-brake':
+      gear && ['gabe-catch','cut-visible'].includes(key)?gear+'-clothesline':
+      gear==='merc' && ['heel-heat-shortcut','heel-cutoff'].includes(key)?'merc-bigboot':null;
+    return pose ? {ink,src:'assets/action-poses/'+pose+'.webp',pose:true} :
+      {ink:ink || 'regroup',src:base+(ink || 'regroup')+'.webp',standIn:!ink};
+  }
+  function moveArt(key,bout,storyBushido=false,context) {
+    const art=movePicture(key,bout,storyBushido,context);
+    const tile=artStrip(art.ink,'comic-move-art',art.src);
+    if(['bushido-360','kick-booked-pin'].includes(key)) tile.dataset.heelFinisher='';
+    tile.dataset.callArt=art.scene?'scene':art.pose?'pose':'plate';
+    return tile;
   }
   function careerArt(button,key,issue=false){
     if(issue && issueArt[key]){
@@ -230,5 +246,6 @@ const ComicHud = (() => {
       badge.classList.remove('comic-vs-pop');void badge.offsetWidth;badge.classList.add('comic-vs-pop');vsShown=it;
     }
   }
-  return {moveArt,moveInk,careerArt,crowdRead,render,badge,mountStatusArt,screenIssue};
+  return {moveArt,moveInk,movePicture,careerArt,crowdRead,render,badge,mountStatusArt,screenIssue};
 })();
+
