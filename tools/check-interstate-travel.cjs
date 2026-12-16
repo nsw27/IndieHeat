@@ -141,34 +141,57 @@ assert.ok(src.includes("Number(b.saltlineClock==='extra')"),'Running long counts
 console.log('Protected main events and both Robby clock decisions passed.');
 
 class Element {
- constructor(){this.children=[];this.dataset={};this.attrs={};this.hidden=false;this.copy=null;this.clicks=0;}
- append(...nodes){this.children.push(...nodes);}
- querySelector(){return this.copy;}
+ constructor(){this.children=[];this.dataset={};this.attrs={};this.hidden=false;this.isConnected=true;this.clicks=0;}
+ get childNodes(){return this.children;}
+ append(...nodes){for(const n of nodes){n.remove();this.children.push(n);n.parent=this;}}
+ before(node){const parent=this.parent;node.remove();parent.children.splice(parent.children.indexOf(this),0,node);node.parent=parent;}
+ remove(){if(this.parent){this.parent.children.splice(this.parent.children.indexOf(this),1);this.parent=null;}}
+ querySelectorAll(sel){const test=sel.startsWith('.')?n=>n.className===sel.slice(1):n=>n.tagName===sel;
+  return this.children.flatMap(n=>[...(test(n)?[n]:[]),...n.querySelectorAll(sel)]);}
  setAttribute(k,v){this.attrs[k]=v;}
+ getAttribute(k){return this.attrs[k];}
+ removeAttribute(k){delete this.attrs[k];}
  hasAttribute(k){return k in this.attrs;}
  toggleAttribute(k,v){if(v)this.attrs[k]='';else delete this.attrs[k];}
- click(){this.clicks++;this.onclick?.();}
+ click(){if(!this.disabled){this.clicks++;this.onclick?.();}}
  focus(){c.document.activeElement=this;}
 }
-c.document={createElement:()=>new Element(),activeElement:null};
-const box=new Element(), heading=new Element(), count=new Element();
-const choices=[new Element(),new Element(),new Element()];
-const lock=new Element();
-for(const card of choices)card.copy=new Element();
+c.document={createElement:(tag)=>Object.assign(new Element(),{tagName:tag}),activeElement:null};
+const box=new Element(),heading=new Element(),count=new Element();
+const choices=[new Element(),new Element(),new Element()],lock=new Element();
+const opener=choices[0];
+for (const [when,detail] of [['Now','+1 Crowd'],['After bell','−1 Body · −1 Rep']]){
+ const row=Object.assign(new Element(),{className:'bout-impact-readout'});
+ const caption=Object.assign(new Element(),{tagName:'small',textContent:when});
+ const stat=Object.assign(new Element(),{tagName:'strong',textContent:detail});
+ row.append(caption,stat);opener.append(row);
+}
 box.append(...choices,lock,heading);
 c.output.mountCallCarousel(box,heading,count,choices,[lock]);
-const [prev,step]=box.children.slice(-2),nav=heading.children.at(-1);
-const active=()=>choices.findIndex(card=>!card.hidden);
+const prev=box.children.find(el=>el.className?.includes('move-slide-prev'));
+const next=box.children.find(el=>el.className?.includes('move-slide-next'));
+const confirm=box.children.find(el=>el.className==='move-slide-confirm');
+const views=box.children.filter(el=>el.className==='move-slide-card');
+const nav=heading.children.at(-1);
+const active=()=>views.findIndex(card=>!card.hidden);
 assert.equal(active(),0);assert.equal(count.textContent,'Move 1 of 3');
+assert.ok(choices.every(card=>card.hidden),'The underlying action buttons must not be clickable in the card');
+const statLine=views[0].querySelectorAll('.move-slide-stats')[0];
+assert.deepEqual(statLine.children.map(el=>el.textContent),['+1 Crowd','−1 Body','−1 Rep']);
+assert.deepEqual(views[0].querySelectorAll('.bout-impact-readout'),[]);
 prev.click();assert.equal(active(),2,'Previous wraps to last');
-step.click();assert.equal(active(),0,'Next wraps to first');
-choices[0].focus();nav.shift(1);assert.equal(c.document.activeElement,choices[1]);
-nav.reveal(choices[2],false);assert.equal(active(),2);
+next.click();assert.equal(active(),0,'Next wraps to first');
+nav.shift(1);assert.equal(active(),1);
+nav.reveal(choices[2]);assert.equal(active(),2);
+assert.equal(c.document.activeElement,confirm);
 assert.deepEqual(choices.map(card=>card.clicks),[0,0,0],'Browsing never confirms a move');
-choices[2].click();assert.equal(choices[2].clicks,1);
-nav.children[0].click();assert.equal(active(),-1);assert.equal(lock.hidden,false);
+confirm.click();assert.equal(choices[2].clicks,1);
+nav.children[0].click();assert.equal(active(),3);
+assert.equal(confirm.disabled,true,'Locked move cannot be confirmed');
+confirm.click();assert.equal(lock.clicks,0);
 assert.equal(prev.disabled,true,'No cycling controls needed for one locked move');
 nav.children[0].click();assert.equal(active(),0);
+assert.match(src,/prefers-reduced-motion:reduce[\s\S]*?move-slide-confirm[\s\S]*?animation:none/);
 for(const f of ['saltline-tag-reach','saltline-front-row'])assert.equal(readFileSync(resolve(__dirname,'../assets/story-moments/'+f+'.webp')).toString('ascii',8,12),'WEBP');
 console.log('Carousel controls, separate confirmation, locked moves and the two extra exchanges passed.');
 
