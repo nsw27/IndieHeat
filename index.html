@@ -2810,7 +2810,7 @@ const KITCHEN_TABLE = { loc:'The Kitchen Table', place:'Home · After the show',
 // Cash here is the amount the player can add to the career wallet, not gross salary.
 const WEEKLY_WORK_CASH = 100, OVERTIME_CASH = 50, SATURDAY_SHIFT_CASH = 50;
 const RUSH_OVERTIME_BONUS=25, RUSH_OVERTIME_BODY=4;
-const WEIGHTS_FEE = 50, RING_SESSION_FEE = 50, CIRCUIT_RING_FEE = 10, COMEBACK_CLINIC_FEE = 10;
+const WEIGHTS_DUES = 50, RING_SESSION_FEE = 50, CIRCUIT_RING_FEE = 10, COMEBACK_CLINIC_FEE = 10;
 var COURSE_FEE = 1500, BLOCK_FEE = 400, TRIAL_FEE = 60, WEEK_PETROL = 24;
 const SHIFT_WEEK_PAY = WEEKLY_WORK_CASH, SIDE_JOB_PAY = 75, MONTH_PAY = 4 * WEEKLY_WORK_CASH;
 const EXPO_PARKING = 50, EXPO_OT_NET = OVERTIME_CASH, EXPO_OT_BODY = 3;
@@ -3393,7 +3393,7 @@ const story = [
         res:"The trainer stops watching you. Your partner asks if you need a minute before the bell. You can’t think of a single call you learnt from that last round." }
     ]},
     { who:'narr', bout:'shedPractice' },
-    { who:'narr', txt:"After practice, Riley Knox points at the apron. He says he can jump onto it from the ground. He’s got his debut circled on the whiteboard and wants you to try first while the others watch." },
+    { who:'narr', txt:"After practice, Riley Knox is still hanging around the ring. He used to ask you to stay behind and go through his timing. Tonight he’s had a couple of drinks and wants the lads to film him showing off at the apron. His debut is still circled on the whiteboard." },
     { who:'you', choice:true, favourBeat:"tape", label:"Riley’s dare", prompt:"The match is over. Riley keeps asking if you’re scared of a little jump.", options:[
       { t:"Refuse and tell Riley to leave it alone.",
         preview:"You say no. He tells people you made him look stupid.", f:'refusedApronJump', e:{},
@@ -3401,14 +3401,14 @@ const story = [
           { who:'you', mood:'n', txt:"I’m not doing it. If you want people to see what you can do, save it for your match." },
           { who:'narr', txt:"Riley goes ahead anyway. Both shins hit the apron. The room goes quiet so fast you can hear the shed fan click. Someone gets an ambulance. You stay by the roller door to show them where to come in." }
         ],
-        res:"Riley fractures both shins and needs surgery. His debut comes off the board. Before you hear anything from Riley, you hear that he’s telling people you made him look stupid." },
+        res:"Riley fractures both shins and needs surgery. The debut comes off the board. He won’t wrestle or train again. Before you hear from him, somebody tells you he reckons you made him look stupid." },
       { t:"Take the dare.",
         preview:"You take the jump. It costs body. He stops asking.", f:'tookApronJump', e:{bod:-9},
         lines:[
           { who:'narr', txt:"You clip the edge and come back down hard. There’s a hot scrape down your leg. You tell Riley you’re done and hobble over to your bag." },
           { who:'narr', txt:"Riley says he can still do it. Both shins hit the apron. Somebody calls an ambulance while you sit with him and wait for the roller door to go up." }
         ],
-        res:"You limp out of training. Riley needs surgery on both shins. He never makes his debut, and the story he tells later starts with you taking the dare." }
+        res:"You limp out of training. Riley needs surgery on both shins and can’t return to training. He never makes his debut. The story he tells later starts with you taking the dare." }
     ]}
   ]},
   { stage:4, loc:'Debut at Redgum', place:'Redgum · Show night', bg:'shed', steps:[
@@ -3799,6 +3799,9 @@ const story = [
         : "Four hours up, four back. Fifty each. I need you for the ring and the posters. Use the ring when it’s up if you like. I’ve got the door to sort out. I’ll pick the rest up in the match." },
     { who:'narr', txt:"A few wrestlers are planning to drive up and livestream the comeback card. They’ve already decided it’ll go the way his other shows did.",
       byFlag:{
+        rileyRespect:"Riley sends a private warning: some of the boys want him to run their livestream comments. He still thinks you embarrassed him at the shed, but he remembers who checked on him when the clip went around. He won't give them your phone number. They plan to stream it anyway.",
+        rileyBoundary:"Riley sees the stream plan and messages you a screenshot. ‘I still reckon you made me look stupid. I’m not sharing their stream though. I know what this turns into.’ The others carry on without him.",
+        rileyModerated:"Riley offers to moderate the livestream comments for the boys. He asks the page admin not to let it turn personal. The same people who kept passing his clip around tell him to stop worrying. He stays on the feed anyway.",
         refusedApronJump:"Riley’s never wrestled a show. He’s online tonight offering to run the feed while the others drive up to trash the card. He calls you a coward and brings up the apron again. A couple of people who weren’t even at the shed share it.",
         tookApronJump:"Riley’s still never wrestled a show. When the others plan a stream to trash the card, he offers to run the comments. First thing he posts is that you talked him into the apron jump. The boys pile on before anyone from the shed has seen it."
       } },
@@ -5970,6 +5973,16 @@ function show(){
       }
     }
   }
+  if (sc.loc==='Debut at Redgum' && s.step===0 && !s.f.rileyThreadSeen &&
+      (s.f.refusedApronJump || s.f.tookApronJump)) {
+    s.f.rileyThreadSeen=true;
+    addCareerMail('riley:clip',null,{channel:'dm',sender:'Riley Knox',subject:'Are you seeing this?',
+      body:'They’ve put the video on the local page. People who weren’t even there have my name now. If you say something, please don’t share the video again.',
+      badge:'Personal · No repost'});
+    s.q=[{t:'riley-thread',ctx:{loc:'Your phone',place:'Local wrestling · Public page',bg:'home'}}];
+    s.qi=0;
+    return renderQ();
+  }
   if (st.firstTagOrigin && !s.f.oneOffTagQueued && !s.tagTeam.active && !s.f.ringMedicalSite && !injuryRestrictions(s).forced) {
     s.f.oneOffTagQueued=true;
     s.q=firstTagOrigin();
@@ -6670,6 +6683,40 @@ const NUMW = ['one','two','three','four','five','six','seven','eight','nine','te
 const WEEKW = ['First','Second','Third','Fourth'];
 const SLOTS = 3, STORY_BILLS = 160, CIRCUIT_BILLS = 105;
 const monthlyBills = () => s.circuit ? CIRCUIT_BILLS : STORY_BILLS;
+function gymDues(state=s) {
+  if(state.circuit || state.f.gymSettledMonth===state.monthN) return 0;
+  return state.f.gymMember || state.f.gymUsedMonth===state.monthN ? WEIGHTS_DUES : 0;
+}
+function settleGymDues(freeCash) {
+  const dues=gymDues();
+  if(!dues)return {dues:0,paid:0};
+  const paid=freeCash>=dues?dues:0;
+  if(paid)s.f.gymSettledMonth=s.monthN;
+  else {s.f.gymMember=false;delete s.f.gymUsedMonth;}
+  return {dues,paid};
+}
+function forecastBills(state=s) {
+  return (state.circuit?CIRCUIT_BILLS:STORY_BILLS)+gymDues(state);
+}
+function gymMembershipPanel(onChange,recovery=false) {
+  const el=document.createElement('aside');el.className='gym-dues-strip';
+  el.setAttribute('aria-label','Weights gym membership');
+  const status=document.createElement('span'),label=document.createElement('strong'),copy=document.createElement('small');
+  label.textContent=s.f.gymMember?'Gym membership active':s.f.gymUsedMonth===s.monthN?'Gym renewal paused':'Weights gym';
+  const dues=gymDues();
+  copy.textContent=dues?'$'+dues+(recovery?' due at the end of this recovery block':' due at month-end')+(s.f.gymUsedMonth===s.monthN?' · This month’s access is used.':' · Even if you don’t go.')
+    : s.f.gymMember?'This month paid · No session fee.':'No dues · A gym visit starts a $'+WEIGHTS_DUES+'/month membership.';
+  label.prepend(ComicHud.badge('body'));
+  status.append(label,copy);el.append(status);
+  if(s.f.gymMember) {
+    const button=document.createElement('button');button.type='button';
+    button.textContent=s.f.gymUsedMonth===s.monthN?'Pause next renewal':'Pause membership';
+    button.onclick=()=>{if(!button.isConnected || !s.f.gymMember)return;stopTyping();s.f.gymMember=false;save();onChange();};
+    el.append(button);
+  }
+  return el;
+}
+
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const capF = t => t.charAt(0).toUpperCase() + t.slice(1);
 function pick(key, arr){                       // varied: never the same line twice in a row from one pool
@@ -6831,7 +6878,7 @@ const ACT_ICON = {
   collect:'<svg viewBox="0 0 24 24"><path d="M4 8l8 5 8-5M4 8v8h16V8"/></svg>',
   errand:'<svg viewBox="0 0 24 24"><path d="M5 16h14M7 16l1-5h8l1 5M9 11V8h6v3"/></svg>'
 };
-const GAPNAME = { work:'Day job', weights:'Weights gym', mobility:'Mobility', physio:'Physio appointment', repay:'Paid back a loan', favour:'Repaid a favour', gym:'Wrestling training', light:'Footwork and timing', study:'Watched training', rest:'Rest', promo:'Promo', media:'Match highlights', 'reel-pitch':'Sent a booking reel', outreach:'Messaged other wrestlers', 'post-tape':'Posted your full match', 'drought-clip':'Filmed a backyard match gag', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
+const GAPNAME = { work:'Day job', 'medical-leave':'Medical leave', weights:'Weights gym', mobility:'Mobility', physio:'Physio appointment', repay:'Paid back a loan', favour:'Repaid a favour', gym:'Wrestling training', light:'Footwork and timing', study:'Watched training', rest:'Rest', promo:'Promo', media:'Match highlights', 'reel-pitch':'Sent a booking reel', outreach:'Messaged other wrestlers', 'post-tape':'Posted your full match', 'drought-clip':'Filmed a backyard match gag', tape:'Tape study', corner:'Worked the corner', comeback:'Comeback practice', ot:'Overtime', collect:'Chased pay', lawn:'Redgum lawn', errand:'Did it for free', home:'With the kids' };
 
 /* ---------- Beat builders ---------- */
 const L = (who, txt, mood, extra) => Object.assign({ t:'line', who, txt, mood }, extra || {});
@@ -7701,7 +7748,7 @@ function renderBoard(){
   }
   const bills = document.createElement('p');
   bills.className = 'booking-notices';
-  bills.textContent = '$'+monthlyBills()+' in household bills at month-end, separate from the fares above. Only count show pay when it’s in your hand. One good match with a useful clip can be worth more than three trips.';
+  bills.textContent = '$'+monthlyBills()+' in household bills'+(gymDues()?' plus $'+gymDues()+' gym dues':'')+' at month-end, separate from the fares above. Only count show pay when it’s in your hand. One good match with a useful clip can be worth more than three trips.';
   messages.append(bills);
   $("boardFooter").replaceChildren(row);
   updateBoardUI();
@@ -7827,9 +7874,10 @@ function updateBoardUI(){
     if (picked.length === SLOTS) notes.push('A third worked show adds wear and can leave you with less stamina.');
     if (extras) notes.push('$'+extras+' of this is due on show days.');
     if (firstShort) notes.push('Without more income, the first shortfall is $'+firstShort.amount+' before the '+WEEKW[firstShort.week].toLowerCase()+' weekend.');
-    const afterBills = cash - reserve - monthlyBills();
-    notes.push(afterBills >= 0 ? 'After the $'+monthlyBills()+' bills at month-end, $'+afterBills+' is left before any pay you earn.'
-      : 'With the $'+monthlyBills()+' bills at month-end you’re $'+(-afterBills)+' short unless shows or work pay it.');
+    const billTotal=forecastBills();
+    const afterBills = cash - reserve - billTotal;
+    notes.push(afterBills >= 0 ? 'After the $'+billTotal+' bills at month-end, $'+afterBills+' is left before any pay you earn.'
+      : 'With the $'+billTotal+' bills at month-end you’re $'+(-afterBills)+' short unless shows or work pay it.');
     $('boardPlanNote').textContent = notes.join(' ');
   }
   const lb = $('lockBtn'); if (lb) { lb.textContent = mo.picked.length ? 'Book ' + mo.picked.length + (mo.picked.length === 1 ? ' date' : ' dates') : 'Take no bookings'; lb.dataset.empty = mo.picked.length ? 'false' : 'true'; }
@@ -7973,7 +8021,7 @@ function renderQ(){
   maybeLesson();
   $('choices').classList.remove('course-pay','party-crew-cards'); document.querySelector('.course-board')?.remove();
   $('dbox').removeAttribute('data-week-note');
-  const phone = it.t === 'collect' || (it.t === 'res' && it.speaker === 'Your phone');
+  const phone = it.t === 'collect' || it.t==='riley-thread' || (it.t === 'res' && it.speaker === 'Your phone');
   const work = it.t === 'ot' || (it.t === 'res' && ['wage', 'ot'].includes(it.kind));
   setDesk(phone ? 'phone' : work ? 'work' : it.t === 'gap' ? 'week' : it.t === 'ringside-promo' ? 'mic' : undefined);
   const queuedOffer=s.mo?.offers.find(o=>o.id===s.mo?.cal[it.w]?.show && o.carny==='party');
@@ -8009,6 +8057,7 @@ function renderQ(){
   else if (it.t === 'entrance-mic') renderEntranceMic(it);
   else if (it.t === 'injury-review') renderInjuryReview(it);
   else if (it.t === 'recovery-story') renderRecoveryStory(it);
+  else if (it.t === 'riley-thread') renderRileyThread(it);
   else if (it.t === 'redgum-bell') renderRedgumPressure(it);
   else if (it.t === 'redgum-poster-reply') renderRedgumPosterReply(it);
   else if (it.t === 'entrance-rib') renderEntranceRib(it);
@@ -8052,7 +8101,7 @@ function nextQ(){ if (typing) { finishTyping(); return; } if (busy) return; busy
 /* ---------- Month in numbers ----------
    The month's money and body as one card at month-end, so the grind reads
    as a plan: what came in, what went out, what's sore and what that blocks. */
-const LEDGER_BUCKETS = {
+const LEDGER_BUCKETS = { gymDues:'Gym membership',
   work:'Day job', wrestling:'Wrestling pay', other:'Other money',
   travel:'Travel, gear and fees', training:'Training and treatment', bills:'Bills and old balances'
 };
@@ -8069,7 +8118,9 @@ function tallyMonth(it, real) {
   const money = real.mon || 0;
   if (money) {
     const side = money > 0 ? t.in : t.out, key = ledgerBucket(it, money);
-    side[key] = (side[key] || 0) + Math.abs(money);
+    const separate=money<0?Math.min(it.gymPaid||0,-money):0;
+    if(separate) side.gymDues=(side.gymDues||0)+separate;
+    if(Math.abs(money)>separate)side[key] = (side[key] || 0) + Math.abs(money)-separate;
   }
   for (const k of ['bod','rp','ca','sk']) t[k] = (t[k] || 0) + (real[k] || 0);
 }
@@ -8133,7 +8184,7 @@ function monthLedger() {
     const clear = document.createElement('p'); clear.className = 'ledger-fix'; clear.textContent = 'Nothing sore going into next month.';
     body.append(clear);
   }
-  const bills = monthlyBills(), weeks = Math.ceil(Math.max(0,bills - s.mon)/WEEKLY_WORK_CASH);
+  const bills = monthlyBills()+(s.f.gymMember?WEIGHTS_DUES:0), weeks = Math.ceil(Math.max(0,bills - s.mon)/WEEKLY_WORK_CASH);
   const plan = document.createElement('p'); plan.className = 'ledger-plan';
   plan.textContent = 'Next month’s bills: $'+bills+'. '+(weeks ? 'You’re $'+(bills-s.mon)+' short, about '+weeks+' work week'+(weeks>1?'s':'')+' at $'+WEEKLY_WORK_CASH+'.' : 'Already covered by what’s in your wallet.');
   body.append(plan);
@@ -8144,7 +8195,7 @@ function renderQRes(it){
   let fresh = false;
   if (!it.done) {
     const repeatMerch = !s.circuit && it.kind==='first-shirts' && s.careerNumbers?.shirts;
-    const {old, real} = applyEffects(repeatMerch ? {} : it.e);
+    const {old, real} = applyEffects(repeatMerch ? {} : it.gymPaid ? {...it.e,mon:(it.e?.mon||0)-it.gymPaid} : it.e);
     if (repeatMerch) it.txt = 'The first batch has already been counted. There’s no second envelope.';
     if (!s.circuit && it.firstPayEligible && real.mon > 0 && !s.f.paidInRing) {
       s.f.paidInRing = true;
@@ -8601,14 +8652,25 @@ function recordBumps(count = 0, recovery = 0, matchWeight = 0){
     + (!loaded && bumpFatigue() ? ' You’re carrying enough knocks to start your next match with less Stamina unless you recover first.' : '');
   return s.bumpLoad < before ? ' You shake off some of the recent knocks. The career count doesn’t go backwards.' : '';
 }
+function workDuty(state=s,w=state.mo?.wk??0) {
+  if(state.circuit) return 'full';
+  const head=state.injuries?.head||0, site=state.f.ringMedicalSite||state.f.recoveryWorkSite;
+  const held=!!state.f.ringMedicalSite || state.monthN*4+w<(state.f.injuryHoldUntil||0);
+  if(head>=INJURY_THRESHOLD || held && site==='head') return 'leave';
+  return held || ['back','neck','knee','hamstring','groin'].some(key=>(state.injuries?.[key]||0)>=7)
+    ? 'desk' : 'full';
+}
 function storyRoutineChoice(k, w) {
   const r = weekRoutine(s.recentWeeks, s.mo.cal, w);
   const injured = s.bod < 48 || lingeringInjuries(s).length > 0;
-  if (k === 'work') return { worn:r.shifts > 0 || s.bod < 55, pay:WEEKLY_WORK_CASH };
+  if (k === 'work') {
+    const duty=workDuty(s,w), worn=duty==='full' && (r.shifts > 0 || s.bod < 55);
+    return {duty,worn,pay:duty==='leave'?0:WEEKLY_WORK_CASH,body:duty==='leave'?3:duty==='desk'?0:worn?-2:-1};
+  }
   if (k === 'weights') {
     // Make a genuine paid session compete with free recovery, not replace it.
     const limited = injured || (r.weights > 0 && !r.recovery);
-    return {limited,e:{mon:-WEIGHTS_FEE,bod:8}};
+    return {limited,e:{bod:8}};
   }
   if (k === 'mobility') return {e:{bod:2}};
   if (k === 'gym') {
@@ -8653,6 +8715,8 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
   for (const [site,n] of Object.entries(injuryRecoveryPlan(s,k))) after[site]-=n;
   const recovery=weekInjuryForecast(s.injuries,after);
   if (k === 'work') {
+    if(a.duty==='leave') return {d:'Off office duties this week. No visits or overtime.',hits:['$0 Work pay',body(capped(a.body,'bod'))]};
+    if(a.duty==='desk') return {d:'Keep your normal pay on desk duties. No client travel or overtime.',hits:['+$'+a.pay+' Cash','No extra wear']};
     const site=workFlare(s,a.worn);
     if (site) after[site]++;
     return {d,hits:['+$'+a.pay+' Cash',body(capped(a.worn ? -2 : -1,'bod'))],
@@ -8673,6 +8737,7 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
     const learning=hi ? '+'+(lo===hi ? hi : lo+'–'+hi)+' Skill' : 'Skill already maxed';
     return {d,hits:['−$'+RING_SESSION_FEE+' Cash',learning,'Up to −2 Body (active drills)']};
   }
+  if (k === 'weights') return {d,hits:[...(capped(8,'bod')?[body(capped(8,'bod'))]:[]),s.f.gymMember||s.f.gymUsedMonth===s.monthN?'No session fee':'Starts $'+WEIGHTS_DUES+'/month dues']};
   if (k === 'light') return {d,hits:[...choiceStatLabels(a.e),next >= 0 && !carried.timing ? '+1 Starting Trust' : 'Keep ring timing']};
   if (k === 'tape') {
     const scout = canPlanTape(nextOffer) && !carried.scout;
@@ -8861,7 +8926,7 @@ function renderWeekCondition(state, held) {
 }
 let weekFitObserver;
 function weekChoiceTabs(box,grid,buttons) {
-  const extra=buttons.filter(b=>!['work','gym','weights','mobility','light','rest','physio','promo'].includes(b.dataset.k));
+  const extra=buttons.filter(b=>!['work','gym','weights','mobility','light','rest','physio','promo','medical-review'].includes(b.dataset.k));
   const footage=extra.findIndex(b=>b.dataset.k==='media');
   if(s.f.matchHighlights==='clip' && footage>0)extra.unshift(...extra.splice(footage,1));
   if (!extra.length && buttons.length<=4) return;
@@ -9001,23 +9066,31 @@ function renderGap(it){
       promo:carried.promo ? 'The next crowd has seen your promo. Another keeps your name circulating.' : null
     };
   const creditor = Object.keys(s.owed).find(v => payBalance(v));
-  const acts = s.f.mustWork ? [ACTS[0]] : creditor ? [...ACTS, { k:'collect', t:'Chase an unpaid envelope',
-    d:'Follow up on $' + payBalance(creditor) + ' owed.', hits:['Possible back pay'] }] : [...ACTS];
+  const duty=workDuty(s,it.w), fundsFirst=!!s.f.mustWork && duty!=='leave';
+  const offContact=!s.circuit&&(injuryHold(it.w)||injuryRestrictions(s).forced);
+  const job={...ACTS[0],t:duty==='leave'?'Take medical leave':duty==='desk'?'Work desk duties':ACTS[0].t};
+  const acts = fundsFirst ? [job] : creditor ? [job,...ACTS.slice(1), { k:'collect', t:'Chase an unpaid envelope',
+    d:'Follow up on $' + payBalance(creditor) + ' owed.', hits:['Possible back pay'] }] : [job,...ACTS.slice(1)];
   const routine = s.circuit ? null : weekRoutine(s.recentWeeks,s.mo.cal,it.w);
-  if (routine && !s.f.mustWork) {
+  if (routine && !fundsFirst) {
     const gym = storyRoutineChoice('gym',it.w), weights = storyRoutineChoice('weights',it.w);
-    const strength = !weights.limited && s.bod < 100;
+    const strength = !offContact && !weights.limited && s.bod < 100;
     acts.splice(1,2,
-      ...(!gym.injured ? [{...ACTS[1],t:'Wrestling training'}] : []),
+      ...(!offContact && !gym.injured ? [{...ACTS[1],t:'Wrestling training'}] : []),
       ...(strength ? [{k:'weights',t:'Lift at the gym'}] : []),
-      {k:'mobility',t:'Move at home'},
-      ...(!carried.timing || !routine.ring ? [{...ACTS[2],t:'Rehearse timing'}] : []));
+      ...(duty!=='leave' ? [{k:'mobility',t:'Move at home'}] : []),
+      ...(!offContact && (!carried.timing || !routine.ring) ? [{...ACTS[2],t:'Rehearse timing'}] : []));
     if (Object.keys(injuryRecoveryPlan(s,'physio')).length) acts.splice(acts.findIndex(a=>a.k==='rest')+1,0,{k:'physio',t:'Book a physio appointment'});
     if (carried.promo && s.ca >= 100) acts.splice(acts.findIndex(a => a.k === 'promo'),1);
   }
-  if (routine && !s.f.mustWork && (s.sk < 30 || (canPlanTape(nextOffer) && !carried.scout)) &&
+  if (!s.circuit && injuryRestrictions(s).forced && !injuryHold(it.w)) {
+    acts.splice(1,0,{k:'medical-review',t:'Book a medical review',
+      d:'Set aside the next two weekends. This week is for assessment, not contact training.',
+      hits:['No contact · Two weekends off']});
+  }
+  if (routine && !fundsFirst && (s.sk < 30 || (canPlanTape(nextOffer) && !carried.scout)) &&
       (curStage()>=2 || s.f.hallMatchOnTape)) acts.push({k:'tape',t:'Watch match tape'});
-  if (routine && !s.f.mustWork && availableShowMedia()) acts.push({k:'media',t:matchMediaAction(s.f.matchHighlights)[0]});
+  if (routine && !fundsFirst && availableShowMedia()) acts.push({k:'media',t:matchMediaAction(s.f.matchHighlights)[0]});
   if (canShootDroughtClip(it.w)) {
     const appeal=Math.min(DROUGHT_CLIP_APPEAL,Math.max(0,100-s.ca));
     const reach=previewCareerNumbers('media-drought-clip',s.ca+appeal);
@@ -9025,27 +9098,27 @@ function renderGap(it){
       d:'No match on the calendar. Play both parts in a backyard gag. Takes a weeknight.',
       hits:[...(appeal?['+'+appeal+' Crowd Appeal']:[]),reach.views+' video views','No cash or bumps']});
   }
-  if (!s.f.mustWork && canAskWrestlers(s,curStage())) acts.push({k:'outreach',t:'Message wrestlers on other cards',
+  if (!fundsFirst && canAskWrestlers(s,curStage())) acts.push({k:'outreach',t:'Message wrestlers on other cards',
     d:'Ask if their booker needs another wrestler. Uses a weeknight.',hits:['No date promised']});
-  if (!s.f.mustWork && canPostArchive(s,curStage())) acts.push({k:'post-tape',t:'Post your full match',
+  if (!fundsFirst && canPostArchive(s,curStage())) acts.push({k:'post-tape',t:'Post your full match',
     d:'Put the saved bout on your public wrestling page. Uses a weeknight.',hits:['Public match footage']});
-  if (routine && !s.f.mustWork && !nextOffer && !s.f.cornerNightStarted && curStage()>=3)
+  if (routine && !fundsFirst && !nextOffer && !s.f.cornerNightStarted && curStage()>=3)
     acts.push({k:'corner',t:'Take a rookie’s corner',d:'Help Nate through a match. No travel charge or bumps.',hits:['Ringside choice']});
-  if(routine && !s.f.mustWork && s.f.comebackLesson==='note')acts.push({k:'comeback',t:'Work on comeback timing',
+  if(routine && !fundsFirst && !offContact && s.f.comebackLesson==='note')acts.push({k:'comeback',t:'Work on comeback timing',
     d:'Find a partner and work on the feedback you got.',hits:['−$'+COMEBACK_CLINIC_FEE+' Cash','Timing choice']});
-  if (!s.f.mustWork && curStage() >= 4 && !s.circuit && !s.mo.cal.some(c => c.gap === 'lawn')) acts.push({ k:'lawn', t:'Mow the lawn',
+  if (!fundsFirst && !offContact && curStage() >= 4 && !s.circuit && !s.mo.cal.some(c => c.gap === 'lawn')) acts.push({ k:'lawn', t:'Mow the lawn',
     d:'Help Tara. The mower can jar your shoulder.', hits:['+1 Rep','−2 Body','Shoulder +1 strain'] });
   const ask = weekAsk(it.w);
   const home = ask && ask.kind === 'home';
-  if (ask && !s.f.mustWork) acts.unshift(home
+  if (ask && !fundsFirst) acts.unshift(home
     ? { k:'errand', t:'Go with them', d:'The card can wait. This is the part of the week you want.', hits:['+Body'] }
     : { k:'errand', t:'Help '+ask.name, d:'Unpaid. Takes the evening.', hits:['+1 Rep','−1 Body'] });
   acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (a.k === 'errand' ? (home ? ' home' : ' guilt') : ''); b.dataset.k = a.k;
     const fee = a.k === 'gym' ? (s.circuit ? CIRCUIT_RING_FEE : RING_SESSION_FEE) :
-      a.k === 'weights' ? WEIGHTS_FEE : a.k === 'comeback' ? COMEBACK_CLINIC_FEE : a.k === 'physio' ? PHYSIO_FEE : 0;
+      a.k === 'weights' ? (gymDues()||s.f.gymSettledMonth===s.monthN?0:WEIGHTS_DUES) : a.k === 'comeback' ? COMEBACK_CLINIC_FEE : a.k === 'physio' ? PHYSIO_FEE : 0;
     const gymShort = fee > 0 && s.mon < fee;
-    const cashChange = a.k==='work' ? WEEKLY_WORK_CASH : -fee;
-    const trip = routine && !gymShort && nextOffer && !bookerHold(nextOffer.v) && !injuryHold(next) ? weekTripImpact(nextOffer,cashChange) : '';
+    const cashChange = a.k==='work' ? (duty==='leave'?0:WEEKLY_WORK_CASH) : -fee;
+    const trip = routine && !gymShort && nextOffer && !bookerHold(nextOffer.v) && !injuryHold(next) ? weekTripImpact(nextOffer,a.k==='weights'?0:cashChange) : '';
     b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span>';
     b.querySelector('.ico').innerHTML = (['media','drought-clip'].includes(a.k) ? ACT_ICON.promo : ACT_ICON[a.k==='physio'?'rest':a.k]) || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
     const mark = document.createElement('i'); mark.className = 'act-mark'; mark.setAttribute('aria-hidden','true');
@@ -9054,7 +9127,7 @@ function renderGap(it){
     b.querySelector('b').textContent = a.t;
     const preview = routine ? storyWeekPreview(a.k,it.w,next,carried,nextOffer) :
       circuitWeekPreview(a.k,it.w,next,carried);
-    b.querySelector('span').textContent = gymShort ? 'You need $'+fee+' for this session.' : (preview?.d || details[a.k] || a.d);
+    b.querySelector('span').textContent = gymShort ? 'You need $'+fee+(a.k==='weights'?' set aside for monthly dues.':' for this session.') : (preview?.d || details[a.k] || a.d);
     b.querySelector('span').className = 'week-action-detail';
     const hits = gymShort ? ['Short by $'+(fee-s.mon)] : (preview?.hits || a.hits || []);
     const recovery=gymShort?[]:(preview?.recovery||[]);
@@ -9089,6 +9162,9 @@ function renderGap(it){
   box.append(lab);
   if (!s.circuit) {
     box.append(storyWeekBrief(nextOffer,next,carried,it.w),renderWeekCondition(s,!!nextOffer&&injuryHold(next)));
+    if(s.f.gymMember || gymDues()) box.append(gymMembershipPanel(()=>{
+      renderQ();$('choices').querySelector('.gym-dues-strip button, #acts button:not(:disabled)')?.focus({preventScroll:true});
+    }));
   }
   if (!s.circuit) weekChoiceTabs(box,grid,[...grid.children]);
   box.append(grid);
@@ -9097,11 +9173,11 @@ function renderGap(it){
     dl.replaceChildren(messagesButton(weekMail(ask,it.w,home)));
     $('dbox').setAttribute('data-week-note','');
   } else {
-    if(ask && !s.f.mustWork) {
+    if(ask && !fundsFirst) {
       setRight(ask.who,home?'h':'d',ask.name,home?'Wants you there':'Wants it for nothing');
       sp.textContent=ask.name;sp.className='speaker';setAccent(CAST[ask.who].rim);
     }
-    typeText(dl,ask ? ask.ask : s.f.mustWork
+    typeText(dl,ask ? ask.ask : fundsFirst
       ? 'Bills come first. Clock in to cover them.'
       : !s.circuit ? weekBookingPrompt(nextOffer,next,it.w,carried)
       : next === it.w ? 'You’re booked this Saturday. Fuel first.'
@@ -9115,6 +9191,11 @@ function doGap(it, k, creditor){
   if (k==='post-tape' && (s.f.mustWork || !canPostArchive(s,curStage()))) return;
   if (k==='drought-clip' && !canShootDroughtClip(it.w)) return;
   stopTyping();
+  if (k==='medical-review') {
+    if(s.circuit || !injuryRestrictions(s).forced || injuryHold(it.w))return;
+    s.q[s.qi]={t:'injury-review',w:it.w,fromPlanner:true,ctx:weekCtx(it.w,'Medical review','home')};
+    return renderQ();
+  }
   if (k === 'collect') {
     s.q[s.qi] = { t:'collect', v:creditor, w:it.w, ctx:weekCtx(it.w, 'An unpaid envelope', 'home') };
     return renderQ();
@@ -9134,8 +9215,15 @@ function doGap(it, k, creditor){
   }
   busy = true;
   const broke = s.f.mustWork;
-  s.mo.cal[it.w].gap = k;
-  if (k === 'work') s.f.mustWork = false;
+  if (k==='weights') {
+    const fee=gymDues() || s.f.gymSettledMonth===s.monthN ? 0 : WEIGHTS_DUES;
+    if(storyRoutineChoice(k,it.w).limited || s.mon<fee){busy=false;return;}
+    s.f.gymMember=true;
+    s.f.gymUsedMonth=s.monthN;
+  }
+  const unpaid=k==='work' && workDuty(s,it.w)==='leave';
+  s.mo.cal[it.w].gap = unpaid?'medical-leave':k;
+  if (k === 'work' && !unpaid) s.f.mustWork = false;
   const beats = genGap(k, it.w);
   if (ask && !broke && ['work','gym','weights','mobility','light','rest','physio','promo','media','tape','corner','comeback','lawn','outreach','post-tape','drought-clip'].includes(k)) snubAsk(ask, beats);
   s.q.splice(s.qi, 1, ...beats);
@@ -9240,6 +9328,15 @@ function familyNight(k){
   return '';
 }
 function regularWorkBeat(w, followup = false) {
+  const duty=workDuty(s,w);
+  if(duty!=='full'){
+    const leave=duty==='leave', amt=leave?0:WEEKLY_WORK_CASH;
+    return R({kind:'wage',speaker:'Day Job',head:leave?'A week off work':'Your clients stay on the phone',
+      txt:leave?'The office covers your client meetings. This week away adds no cash to the wrestling wallet. There’s no overtime to make up the difference.'
+        :'The office swaps the road visits for quotes and call-backs. You keep the usual $100, but someone else takes the evening appointments. You close the laptop on time.',
+      e:{mon:amt,bod:leave?3:0},amt,payLabel:leave?'Medical leave · no work cash':'Desk duties · regular pay',mood:leave?'hurt':'n',
+      w,look:leave?'casual':'work',ctx:weekCtx(w,'Day Job',leave?'home':'dayJob')});
+  }
   const worn = followup || (!s.circuit && storyRoutineChoice('work',w).worn);
   const next = s.mo.cal.findIndex((c,i) => i >= w && c.show && !c.missed);
   const thought = followup ? pick('eaten', T.eaten) :
@@ -9301,7 +9398,7 @@ function genGap(k, w){
   if (k === 'work') {
     const beat = regularWorkBeat(w);
     const beats = [beat];
-    if (w < 3 && !s.mo.cal[w+1].gap) beats.push({t:'ot',w,ctx:beat.ctx});
+    if (w < 3 && !s.mo.cal[w+1].gap && workDuty(s,w)==='full' && workDuty(s,w+1)==='full') beats.push({t:'ot',w,ctx:beat.ctx});
     return beats;
   }
   if (k === 'weights' || k === 'mobility') {
@@ -9309,7 +9406,7 @@ function genGap(k, w){
     const place = mobility ? 'home' : 'gymStrong';
     return [R({kind:k,speaker:mobility ? 'At Home' : 'Weights Gym',head:mobility ? 'Keep moving' : 'A clean set',
       txt:mobility ? 'You walk when you’d usually drive, then clear a spot at home for gentle movement. Getting up tomorrow won’t feel like starting from scratch. No gym fee, and no need to push through pain to prove a point.'
-        : 'The last rep moves as cleanly as the first. You leave while you still have something left. It’s $'+WEIGHTS_FEE+' you can’t put towards fuel, but you’ve built up your legs without taking a fall.',
+        : 'The last rep moves as cleanly as the first. You leave while you still have something left. You’ve built up your legs without taking a fall. There’s no per-visit charge; the membership comes out at month-end.',
       e:storyRoutineChoice(k,w).e,injuryRecovery:mobility ? injuryRecoveryPlan(s,k) : undefined,bumpRecovery:mobility ? 6 : 0,plate:place,mood:mobility ? 'n' : 'd',w,
       ctx:weekCtx(w,mobility ? 'Home' : 'Weights Gym',place)})];
   }
@@ -12187,10 +12284,129 @@ function storyRecoveryOpening() {
     recoveryLine('wife','You don’t have to tell me it’ll be fine. I don’t know that either. Will you sit with me for a bit?','n',null,{...RECOVERY_HOME,place:'In the kitchen · After surgery',bg:'recoveryKettle'}),
     recoveryLine('you','I keep thinking about breakfast. They were arguing about who gets to sit next to me and I was checking a running order. I’d give anything to go back and put the phone down. What happens to you three if they tell me it’s worse than they thought?','s'),
     recoveryLine('narr','She moves the washing off the other chair. “I’m scared too,” she says. Then she tells you how the little one tried to read the book to her sister last night. She got all the words wrong and the dragon exactly right. You sit at the table together until the kettle clicks off.','s'),
+    {t:'recovery-story',part:'week1',ctx:{...RECOVERY_HOME,place:'Recovery · First week'}},
+    {t:'recovery-story',part:'week2',ctx:{...RECOVERY_HOME,place:'Recovery · Back to the office?'}},
     {t:'recovery-story',part:'away',ctx:RECOVERY_HOME}
   ];
 }
+function renderRileyThread(it) {
+  hideRight();setLeft('n');setAccent('#64a5ce');
+  $('speaker').textContent='The local wrestling page';
+  const dl=$('dialogue'), box=$('choices');dl.className='dialogue';box.replaceChildren();
+  const dm=inboxItems().find(m=>m.id==='riley:clip');
+  dl.replaceChildren(messagesButton(dm));
+  const feed=document.createElement('section');feed.className='riley-feed';
+  feed.setAttribute('aria-label','Public thread about Riley');
+  const title=document.createElement('header'), cap=document.createElement('b'), stamp=document.createElement('span');
+  cap.textContent='LOCAL WRESTLING BOARD';stamp.textContent='PUBLIC THREAD';title.append(cap,stamp);feed.append(title);
+  const preview=document.createElement('div');preview.className='riley-feed-preview';
+  const caption=document.createElement('strong');caption.textContent='Footage from the shed';
+  const state=document.createElement('small');state.textContent='Video not replayed · The comments are still up';
+  preview.append(caption,state);feed.append(preview);
+  const comments=document.createElement('ol');
+  for(const [name,comment] of [
+    ['Shed Regular', 'Take the hint, Riley. You’re not a wrestler.'],
+    ['Front Row', 'Tag him again. He turned his mentions off.'],
+    ['Local trainee','The bloke’s had surgery. Leave him alone.']
+  ]){
+    const li=document.createElement('li'), who=document.createElement('b'), line=document.createElement('span');
+    who.textContent=name;line.textContent=comment;li.append(who,line);comments.append(li);
+  }
+  feed.append(comments);box.append(feed);
+  const choices=document.createElement('div');choices.className='riley-feed-calls';box.append(choices);
+  const routes=[
+    ['reply','Reply to the accounts piling on','Call it out without linking the clip. People see you stand up for Riley, but a shed regular takes it personally.',
+      {rp:-1,ca:1},'rileyBoundary','A line in public','You reply under the comments: “He got hurt. Stop tagging him and take the clip down.” One regular tells you to mind your business. Somebody who trains on Tuesdays likes the reply. Riley sends you a quiet thanks.'],
+    ['dm','Check what Riley wants first','Keep the video out of more feeds. You help Riley directly, but the public thread stays up for now.',
+      {ow:1},'rileyRespect','A message just to him','You ask Riley what would actually help. He doesn’t want a statement about his injuries. He wants you to tell the two lads you know to stop tagging him. You message them separately. One deletes his comment; the other leaves you on read. Riley keeps your number.'],
+    ['admin','Ask the page admin to take it down','Get the clip off this page and keep Riley’s details out of it. The wider argument carries on without you.',
+      {rp:1},'rileyModerated','The post comes down','You send the admin the post reference, not another copy. They remove it and close the comments. A trainee thanks you for getting it taken down. Copies are still moving through private chats; the admin can’t reach those.']
+  ];
+  for(const [key,label,detail,e,flag,head,txt] of routes){
+    const button=document.createElement('button');button.type='button';button.className='choice-btn';button.dataset.rileyReply=key;
+    button.textContent=label;appendChoicePreview(button,detail);appendChoiceImpacts(button,choiceStatLabels(e));
+    button.onclick=()=>{
+      if(busy||!button.isConnected||s.q[s.qi]!==it)return;
+      stopTyping();s.f[flag]=true;
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
+      if(dm){dm.read=true;}
+      const result=R({kind:'social-response',speaker:'Your phone',head,txt,e,ctx:it.ctx});
+      s.q[s.qi]=result;renderQ();
+    };
+    choices.append(button);
+  }
+}
+function renderRecoveryWeek(it){
+  const early=it.part==='week1';
+  hideRight();setLeft('hurt');setAccent('#bb805f');
+  $('speaker').textContent=early?'The first week off':'The next decision';
+  const dl=$('dialogue'), box=$('choices');
+  dl.className='dialogue';box.replaceChildren();
+  const poster=document.createElement('aside');poster.className='recovery-week-board';
+  poster.setAttribute('aria-label','Recovery week outlook');
+  for(const [label,value,icon] of [
+    ['Saturday booking','Replaced on the poster','week'],['Office',early?'No wage this week':'Desk duties available','money'],
+    ['In-ring training','On hold','injury']
+  ]) {
+    const tile=document.createElement('div'),k=document.createElement('small'),v=document.createElement('strong');
+    k.append(ComicHud.badge(icon),label);v.textContent=value;tile.append(k,v);poster.append(tile);
+  }
+  const image=document.createElement('img');
+  image.className='recovery-week-art';
+  image.alt=early?'At home after surgery, the ring gear stays packed away.':'The office where Andrew can take client calls from his desk.';
+  image.src=artworkURL(early?MOMENTS.recoveryKettle.src:'assets/venues/day-job-office.webp');
+  poster.prepend(image);
+  box.append(poster);
+  if(s.f.gymMember || gymDues())box.append(gymMembershipPanel(()=>{
+    renderQ();$('choices').querySelector('[data-recovery-week]')?.focus({preventScroll:true});
+  },true));
+  const choices=early?[
+    ['rest','Leave the phone in the drawer','No work pay this week. Give the recovery your full attention.',{bod:6,ca:-1},
+      'A week off the clock','The office moves the client visits to somebody else. There’s no wrestling wage to replace the missing cash. You get to the kitchen without stopping at every doorway.'],
+    ['tape','Study a match from the couch','No work pay this week. Learn something without taking a bump.',{bod:3,sk:1,ca:-1},
+      'Watching instead of working','You rewind a quiet moment where Tex gives the room time to come to him. By the third watch you can see what you missed. It’s not the same as ring time, but it’s something.']
+  ]:[
+    ['desk','Take the desk-only week','Phone calls and quotes. No driving to clients or overtime.',{mon:WEEKLY_WORK_CASH,bod:1,ca:-1},
+      'Back on the phone','You take calls and close a quote without getting in the car. The usual $100 goes into your wallet. You’re not back on the road yet.'],
+    ['review','Keep the week clear for follow-up','No work cash. Keep the week free for recovery.',{bod:6,ca:-1},
+      'The follow-up comes first','You let the office cover the week. It costs you the money, but you’re not rushing off from the appointment to make a client deadline.'],
+    ['crowd','Call in from home for Robby','No work cash. The crowd hears from you without you taking a fall.',{bod:2,ca:1},
+      'A voice from the floor','Robby puts your voice message on the hall speakers. He doesn’t promise a date. One kid in the front row shouts your name anyway.']
+  ];
+  const grid=document.createElement('div');grid.className='recovery-week-choices';box.append(grid);
+  for(const [key,label,detail,e,head,txt] of choices){
+    const b=document.createElement('button');b.type='button';b.className='choice-btn';b.dataset.recoveryWeek=key;
+    b.textContent=label;appendChoicePreview(b,detail);
+    appendChoiceImpacts(b,choiceStatLabels({...e,bod:Math.min(100-s.bod,e.bod),ca:e.ca<0?-Math.min(s.ca,-e.ca):Math.min(100-s.ca,e.ca),...(e.sk?{sk:Math.min(30-s.sk,e.sk)}:{})}));
+    ComicHud.careerArt(b,key==='desk'?'work':key==='crowd'?'promo':key==='tape'?'tape':'rest',true);
+    b.onclick=()=>{
+      if(busy || !b.isConnected || s.q[s.qi]!==it)return;
+      stopTyping();
+      if(!early)s.recentWeeks=[null,null,null]; // Time spent off contact is not lost Skill.
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
+      const desk=key==='desk';
+      const weekResult=R({kind:desk?'wage':'recovery-week',speaker:desk?'Day Job':'Off the road',
+        head,txt,e,ctx:desk?{loc:'Day Job',place:'Recovery · Desk duties',bg:'dayJob'}:it.ctx,
+        ...(desk?{amt:WEEKLY_WORK_CASH,payLabel:'Desk duties · regular pay'}:{})});
+      const bills=[];
+      if(!early) {
+        const {dues,paid}=settleGymDues(s.mon+(e.mon||0)-monthlyBills());
+        if(dues) bills.push(R({kind:'gym-statement',speaker:'Gym statement',
+          head:paid?'You didn’t set foot in the gym':'Membership suspended',
+          txt:paid?'The '+fmt('mon',dues)+' gym membership comes out anyway. That’s the month’s access, not another training session.'
+            :'You keep the money for household bills. The gym stops access rather than putting you in debt.',
+          e:{},...(paid?{gymPaid:paid}:{}),ctx:it.ctx}));
+      }
+      s.q.splice(s.qi,1,weekResult,...bills);
+      renderQ();
+    };
+    grid.append(b);
+  }
+  typeText(dl,early?'The booker doesn’t call first. A new version of the poster goes up with somebody else in your spot. The office is covering your visits too.'
+    :'The office can put you on the phone instead of sending you to clients. Or you can leave the week free for recovery or keep your name in the room with Robby.');
+}
 function renderRecoveryStory(it) {
+  if(it.part==='week1' || it.part==='week2')return renderRecoveryWeek(it);
   const first = it.part === 'away', offeredMatch = !injuryRestrictions(s).forced && s.f.recoveryContact !== 'push';
   hideRight(); setLeft(first ? 'hurt' : 'd');
   setAccent('#bb805f');
@@ -12204,7 +12420,7 @@ function renderRecoveryStory(it) {
     ['push','Try the full standing angle · Risk setting your return back'],
     ['home','Put the phone down · Keep this part of your life at home']
   ] : [
-    ...(offeredMatch ? [['heel','Work one short heel match · No lifts or hard falls']] : []),
+    ...(offeredMatch ? [['heel','Work one short heel match · Four minutes, no hard falls']] : []),
     ['ringside','Take the microphone, not the match'],
     ['rest','Leave the date open and go when you’re ready']
   ];
@@ -12244,6 +12460,7 @@ function renderRecoveryStory(it) {
         const match=makeBout({opp:'Tex Wilde',caller:'veteran',finish:'loss',venue:'awf',ctx:it.ctx});
         Object.assign(match.b,{format:'sprint',storySpot:'recoveryHeel',restricted:true,
           heat:s.f.recoveryContact==='promo'?2:1,trust:s.f.recoveryContact==='angle'?3:2});
+        if(s.recentWeeks?.length===3)applyMatchRoutine(match.b,routineLoad(s.recentWeeks,[],0));
         beats=[recoveryLine('narr','You ask to be the heel. Tex can win a short match while you work the ref and the people at the rail. You call the last cover before you leave the dressing room. If it needs a bigger move, it isn’t the match you’re doing tonight.','d',null,it.ctx),match];
       } else {
         beats=[key==='ringside' ? result('They still know your voice','You take the mic from the floor. You get booed before you get the whole sentence out. Tex points at you from the ring and says he’ll be ready when you are. You give the mic back. Nobody needs to touch you to keep the angle moving.')
@@ -12273,18 +12490,21 @@ function renderInjuryReview(it) {
     : medicalHold ? 'The injury stoppage is on your record. You’re off the card until you’ve been assessed and cleared.'
     : 'You can’t take falls tonight. The injuries ('+body+') haven’t settled. The booker will replace you. You can sit out this weekend and the next to recover, or decide that this is your last card.';
   for (const [key,label] of it.confirm ? [['leave','Finish this career'],['back','Go back']] :
-    [['recover',medicalHold?'Get checked and sit out the next dates':'Take two weekends out and stay in the game'],['review','Consider stepping away for good']]) {
+    [['recover',medicalHold?'Get checked and sit out the next dates':'Take two weekends out and stay in the game'],['review','Consider stepping away for good'],...(it.fromPlanner?[['planner','Back to the week planner']]:[])]) {
     const row = contButton(label,()=>{
       if (busy || s.q?.[s.qi] !== it) return;
       if (typing) {finishTyping();return;}
       if (key === 'review' || key === 'back') { it.confirm = key === 'review'; return renderQ(); }
-      s.mo.cal[it.w].missed = true;
+      if (key==='planner') {s.q[s.qi]={t:'gap',w:it.w};return renderQ();}
+      if(s.mo.cal[it.w].show)s.mo.cal[it.w].missed = true;
+      if(it.fromPlanner)s.mo.cal[it.w].gap='rest';
       s.log.push({stage:curStage(),loc:it.ctx.loc,t:key === 'leave' ? 'Stopped wrestling after serious injuries' : 'Took time out to recover'});
       if (key === 'leave') { s.f.injuryExit = true; save(); return ending(); }
       s.f.injuryHoldUntil = s.monthN*4+it.w+2;
+      s.f.recoveryWorkSite = s.f.ringMedicalSite || lingeringInjuries(s)[0] || 'back';
       const injuryRecovery=Object.fromEntries(lingeringInjuries(s).map(site=>[site,4]));
       s.q[s.qi] = R({kind:'rest',speaker:'Recovery',head:'Two weekends off',
-        txt:medicalHold?'You go for a medical review. The booked dates come off your calendar. If you aren’t cleared, you stay out of contact.':'You call before anyone prints the poster. You leave your gear at home. This weekend and the next are off, not your entire career. You can still work, rest or film a promo in the meantime.',
+        txt:medicalHold?'You go for a medical review. The booked dates come off your calendar. If you aren’t cleared, you stay out of contact.':'You call before anyone prints the poster. You leave your gear at home. This weekend and the next are off, not your entire career. Your planner shows what duties you can still do at work. You can rest or keep in touch with the fans while you’re off the card.',
         e:{bod:14},injuryRecovery,w:it.w,ctx:it.ctx,mood:'hurt'});
       return renderQ();
     });
@@ -17922,6 +18142,11 @@ function genMonthEnd(){
   const due = monthlyBills();
   txt += ` Household essentials are $${due} this month. Show meals, training, gear and travel come out separately when you spend it.`;
   const pay = Math.min(due, Math.max(0, s.mon));
+  const {dues,paid:gymPaid}=settleGymDues(s.mon-pay);
+  if(dues){
+    txt+=gymPaid?' The $'+dues+' gym membership is paid separately, whether you used it or not.'
+      :' The $'+dues+' gym membership is paused. The household bills get paid first; the gym charge doesn’t transfer into debt.';
+  }
   e.mon = -pay;
   if (pay < due) {
     s.f.mustWork = true;
@@ -17946,7 +18171,7 @@ function genMonthEnd(){
   if (freebies) txt += freebies > 1
     ? ' You gave away ' + freebies + ' weeks. Nobody put cash in your hand for any of them.'
     : ' One week went on a favour. The bills do not care that you were helpful.';
-  const payment = Math.max(0, Math.min(s.tuition, 150, s.mon + e.mon - 40));
+  const payment = Math.max(0, Math.min(s.tuition, 150, s.mon + e.mon - gymPaid - 40));
   if (s.tuition) {
     txt += payment
       ? ` After bills you put $${payment} toward the old training balance. ${s.tuition === payment ? 'That clears it.' : `You still owe $${s.tuition - payment}.`}`
@@ -17955,7 +18180,7 @@ function genMonthEnd(){
   }
   s.f.idleLast = !shows;
   const ctx = { loc:'End of the Month', place:'Month ' + NUMW[(mo.n - 1) % 12], bg:'home' };
-  return [R({ kind:'bills', speaker:'End of the Month', head:'The bills', txt, e, tuition:-payment, mood:shows ? 'n' : 's', wEnd:true, ctx }), L('narr', pick('monthDone', T.monthDone), null, { wEnd:true, ctx })];
+  return [R({ kind:'bills', speaker:'End of the Month', head:'The bills', txt, e, tuition:-payment, ...(gymPaid?{gymPaid}:{}), mood:shows ? 'n' : 's', wEnd:true, ctx }), L('narr', pick('monthDone', T.monthDone), null, { wEnd:true, ctx })];
 }
 
 /* ---------- Sound ---------- */
@@ -18364,6 +18589,9 @@ function validState(x){
   if (!x.f || typeof x.f !== 'object' || !Array.isArray(x.log)) return false;
   if (Object.keys(OUTREACH_LEADS).some(v=>x.f['outreach_'+v]!=null &&
       (x.circuit || !['sent','answered'].includes(x.f['outreach_'+v])))) return false;
+  if (x.f.gymMember!=null && (x.circuit || typeof x.f.gymMember!=='boolean')) return false;
+  if (['gymUsedMonth','gymSettledMonth'].some(k=>x.f[k]!=null && (x.circuit || !Number.isInteger(x.f[k]) || x.f[k]<0 || x.f[k]>x.monthN))) return false;
+  if (x.f.recoveryWorkSite!=null && (x.circuit || !Object.hasOwn(INJURIES,x.f.recoveryWorkSite))) return false;
   if (x.f.ringMedicalSite!=null && !Object.hasOwn(INJURIES,x.f.ringMedicalSite)) return false;
   if (x.f.promoPractice != null && (!Number.isInteger(x.f.promoPractice) || x.f.promoPractice<0 || x.f.promoPractice>PROMO_PRACTICE_LIMIT)) return false;
   if (!x.log.every(l => l && Number.isInteger(l.stage) && STAGES[l.stage] && typeof l.t === 'string')) return false;
@@ -18424,6 +18652,7 @@ function validState(x){
     if (!Array.isArray(x.q) || !Number.isInteger(x.qi) || x.qi < 0 || x.qi > x.q.length) return false;
     const okItem = i => i && ((i.t === 'line' && okWho(i.who) && typeof i.txt === 'string') || (i.t === 'res' && typeof i.txt === 'string' && typeof i.head === 'string'
       && validEffects(i.e) && validEffects(i.real) && validInjuryChanges(i.injuryChanges)
+      && (i.gymPaid==null || !x.circuit && i.gymPaid===WEIGHTS_DUES && ['bills','gym-statement'].includes(i.kind))
       && (i.drive == null || !x.circuit && i.drive==='ternhaven' && i.ctx?.bg==='road' && i.e?.mon===-80)
       && (i.bumps == null || Number.isInteger(i.bumps) && i.bumps>=0 && i.bumps<=200)
       && (i.injuryRecovery == null || typeof i.injuryRecovery==='object' && !Array.isArray(i.injuryRecovery)
@@ -18512,9 +18741,11 @@ function validState(x){
       || (i.t === 'entrance-rib' && !x.circuit && x.f.entranceRibSeen === true && !x.f.entranceRibChoice && !!i.ctx)
       || (i.t === 'redgum-poster-reply' && !x.circuit && x.f.redgumPosterReplySeen === true && !x.f.redgumPosterReply && !!i.ctx)
       || (i.t === 'self-promo' && !x.circuit && x.f.selfPromoSeen === true && !x.f.selfPromoRoute && !!i.ctx)
-      || (i.t === 'recovery-story' && !x.circuit && x.f.recoveryStory === true && !!i.ctx && ['away','return'].includes(i.part))
+      || (i.t === 'riley-thread' && !x.circuit && x.f.rileyThreadSeen===true && !!i.ctx && (x.f.refusedApronJump||x.f.tookApronJump))
+      || (i.t === 'recovery-story' && !x.circuit && x.f.recoveryStory === true && !!i.ctx && ['away','return','week1','week2'].includes(i.part))
       || (i.t === 'injury-review' && !x.circuit && !!i.ctx && !!x.mo && Number.isInteger(i.w)
-        && i.w >= 0 && i.w < 4 && (i.confirm == null || typeof i.confirm === 'boolean'))
+        && i.w >= 0 && i.w < 4 && (i.confirm == null || typeof i.confirm === 'boolean')
+        && (i.fromPlanner == null || i.fromPlanner===true))
       || (i.t === 'return-date' && !!i.ctx && !!x.mo && Object.hasOwn(SHOW_CARDS, i.v) && Number.isInteger(i.w) && i.w >= 0 && i.w < 4)
       || (i.t === 'pay' && Object.hasOwn(VENUES, i.v) && typeof i.won === 'boolean' && !!i.ctx
         && (i.reply == null || validBookingReply(i.v, i.reply) && !!BOOKING_REPLIES[i.reply].offer)
