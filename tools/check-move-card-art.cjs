@@ -90,7 +90,10 @@ assert.match(timing,/commit\(hotTagBlockedRoute\(b\)\)/);
 assert.doesNotMatch(timing,/Fake to|Dive inside|hot-tag-lanes/);
 assert.doesNotMatch(timing,/rope-hand-|robby-tag-hand/);
 assert.match(index,/comic-move-art\[data-call-art="scene"\] img \{\s*height:100%;object-fit:cover/);
-requiredAssets.add('assets/comic-moves/hot-tag-wait.webp');
+for(const file of ['hot-tag-wait','hot-tag-bushido-in','hot-tag-bushido-in-wait','hot-tag-bushido-out','hot-tag-bushido-out-wait'])
+  requiredAssets.add('assets/comic-moves/'+file+'.webp');
+assert.match(timing,/own\?'hot-tag-bushido-out':'hot-tag-bushido-in'/);
+
 if(process.argv.includes('--paths'))console.log([...requiredAssets].sort().join('\n'));
 else {
   if(!process.argv.includes('--skip-files')) for(const path of requiredAssets){

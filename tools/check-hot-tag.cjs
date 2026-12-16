@@ -94,6 +94,22 @@ incoming('direct','pair-hot-kick');
 incoming('lunge','pair-hot-drag');
 incoming('blocked','pair-hot-kick');
 incoming('direct','pair-hot-kick',{careerAccess:{restricted:true}});
+for(const [legal,mask,gear,expected] of [
+  ['you',false,true,'hot-tag-bushido-out'],['johnny',false,true,'hot-tag-bushido-in'],
+  ['you',false,false,'hot-tag'],['johnny',true,true,'hot-tag']
+]){
+  time=0;jobs=[];
+  const b=api.startBout({body:80,finish:'win',caller:'veteran'});
+  Object.assign(b,{phase:2,wind:4,heat:2,trust:3,mask,bushidoGear:gear});
+  api.startTag(b,3,'signal');b.tag.legal=legal;
+  const box=new El();api.runHotTag(box,{b},()=>{},()=>{});
+  const panel=box.children[0], art=panel.querySelector('.hot-tag-comic'), options=panel.querySelector('.hot-tag-options');
+  assert.ok(art.src.endsWith('/'+expected+'-wait.webp'));
+  options.children[1].onclick();
+  const cue=jobs.find(job=>job.due===950);
+  assert.ok(cue);time=950;cue.f();
+  assert.ok(art.src.endsWith('/'+expected+'.webp'));
+}
 const weak=api.startBout({body:80,finish:'win',caller:'veteran'});
 Object.assign(weak,{phase:2,wind:1,heat:3,sixBeat:true});
 api.startTag(weak,3,'signal');
