@@ -1000,7 +1000,7 @@ function ringInjuryFor(b,delta) {
 function daybreakShowdown(b) { return b.storySpot === 'daybreakLeroy'; }
 const DAYBREAK_CALLS = {
   0:[['daybreak-listen','Let Leroy talk. Listen to the crowd'],['daybreak-pace','Take your time on the first hold']],
-  1:[['daybreak-bait','Let him show off. Take the ring back'],['daybreak-reset','Break clean. Make him start again']],
+  1:[['daybreak-bait','Catch him showing off. Take the slam'],['daybreak-reset','Break clean. Make him start again']],
   3:[['daybreak-outwork','Outwrestle him in front of his crew'],['daybreak-stiff','Go stiff. Make it personal']]
 };
 function boutOptions(b, {includeLocked = false} = {}) {
@@ -1386,8 +1386,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text='He wants to rush through the first hold. You slow it down until the back row can see who’s got control. He has to work at your pace.';
     } else if (move==='daybreak-bait') {
       b.heat+=2; b.wind--;
-      motion='strike';
-      text='You let him think he has the whole room. He stops to admire himself and you take over on the beat. The people he was playing to get up for you.';
+      motion='slam';
+      text='Leroy turns to grin at his crew. You catch him showing off and put him flat on the canvas. The people he was playing to get up for you.';
     } else if (move==='daybreak-reset') {
       b.wind++; b.trust++;
       motion='reset';

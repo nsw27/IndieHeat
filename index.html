@@ -4402,7 +4402,7 @@ function johnnyLaunchAftermath(state) {
   return [
     L('johnny','One of their boys hasn’t turned up. Leroy can do the singles. Four minutes. I told the ref it’s still your hand going up. Can you get me through tonight?', 's',{ctx:DAYBREAK_BACKSTAGE}),
     L('leroy','He put my name on the poster, didn’t he? Go on, then. Let’s see what you can do without him.', 'h',{ctx:DAYBREAK_BACKSTAGE}),
-    match
+    ...entranceMicQueue(match),match
   ];
 }
 function daybreakFallout(route,result=null,move=null) {
@@ -13735,6 +13735,15 @@ function micOpening(it,original) {
 
 const LIVE_MICS=Object.freeze({
   crimson:CRIMSON_MIC,
+  leroy:{name:'Leroy',rounds:[
+    ['Funny who’s still on the poster, isn’t it? Thought you said you’d walk.',
+      'I built the card, Leroy. Your biggest contribution was making it worse.', 'Did he come to wrestle or just see his name in big letters?', 'You brought a crew to get booked. I brought my boots.'],
+    [['You couldn’t fill this place without me.','Course they’ll laugh. They laugh at anything.','Boots won’t help when nobody wants to work you.'],
+      'Fill it? Your own mate couldn’t be bothered to turn up.', 'Who came to see Leroy? Go on. We’ve got time.', 'Try one sentence that doesn’t start with what your mates can do for you.'],
+    [['I got booked. You can cry all you like.','You reckon they’re laughing at me?','Everyone in that dressing room knows what you’re like.'],
+      'You needed a committee to get in. The ref only needs to count to three to get you out.',
+      'Listen. First time tonight you’ve got the whole room with you.', 'You talked your way onto my show. Now show them you can wrestle.']
+  ]},
   shane:{name:'Shane Danger',
     rounds:[
       ['Go on, give him a hand. It’s not easy being the least interesting bloke in somebody else’s highlight reel.',
@@ -13767,6 +13776,14 @@ const MIC_REPLIES=['snap','fans','work'];
 // Each exchange’s sharp reply answers the taunt that actually played. The
 // index deliberately follows MIC_REPLIES so old mid-promo saves still branch.
 const MIC_PAYOFFS={
+  leroy:{
+    reactions:['Someone at the rail snorts. Two more start laughing. Leroy checks whether his mates heard.', 'Even the people next to his crew are laughing now. He looks for somewhere else to stand.', 'Leroy lifts the mic for a reply. The front row laughs before he gets a word out. He hands it to the ref.'],
+    counters:[
+      ['Fill it? Your own mate couldn’t be bothered to turn up.', 'They saved their best laugh for when you said you were a draw.', 'Funny. The only bloke you could find to work you is the one you tried to get thrown off.'],
+      ['You needed a committee to get in. The ref only needs to count to three to get you out.',
+       'You thought they were laughing with you? Say something else, then.',
+       'They know I built the card. They’re still waiting to find out what you do.']
+    ]},
   crimson:{
     reactions:['Crimson studies you a beat longer than he meant to.','Crimson turns his ear to the chant. He taught you to wait for that.','Crimson opens his hand like he did on your first day.'],
     counters:[
@@ -13840,6 +13857,7 @@ function micExchangeLine(it,round,row,replies) {
 function micFlag(key,masked) {return 'liveMic_'+(masked?'heel_':'')+key;}
 function entranceMicKey(bout,state=s) {
   const b=bout.b;
+  if(!state.circuit && daybreakShowdown(b) && bout.opp==='Leroy' && !b.mask && !state.f[micFlag('leroy',false)])return 'leroy';
   if(!state.circuit && b.storySpot==='torch' && bout.opp===CRIMSON_MIC.name && !b.mask
     && !state.f[micFlag('crimson',false)])return 'crimson';
   if(state.circuit || (story[state.scene]?.stage ?? 0)<4 || !b.sixBeat || b.drill ||
@@ -13858,7 +13876,7 @@ function entranceMicQueue(bout) {
 function entranceMicDeltas(b,key,previous) {
   // Changing tack earns a bigger reaction. Repeating a put-down is still
   // playable, but won't get the same response twice in a row.
-  const [h,t]={snap:[previous==='snap'?1:2,-1],fans:[1,0],work:[0,1]}[key];
+  const [h,t]=(daybreakShowdown(b) ? {snap:[previous==='snap'?1:2,-1],fans:[2,0],work:[1,1]} : {snap:[previous==='snap'?1:2,-1],fans:[1,0],work:[0,1]})[key];
   return {heat:boutLimit(b.heat+h,6)-b.heat,trust:boutLimit(b.trust+t,4)-b.trust};
 }
 function entranceMicChips({heat,trust},masked) {
@@ -13869,7 +13887,7 @@ function validMicQueueItem(i,state) {
   const bout=state.q[state.q.indexOf(i)+1], b=bout?.b, mic=LIVE_MICS[i.key];
   if (state.circuit || !i.ctx || !Object.hasOwn(LIVE_MICS,i.key) || bout?.t!=='bout' || bout.opp!==mic.name ||
       !!i.maskBilling!==!!b?.mask || state.f[micFlag(i.key,i.maskBilling)] || ![0,1,2].includes(i.step)) return false;
-  if ((i.key==='crimson')!==(b.storySpot==='torch') ||
+  if ((i.key==='leroy')!==daybreakShowdown(b) || (i.key==='crimson')!==(b.storySpot==='torch') ||
       (b.mask && !Object.hasOwn(MERC_MIC,i.key)) ||
       (i.opening!=null && (b.mask || !(i.opening==='worn' && ['crimson','shane','rocco'].includes(i.key) ||
         i.opening==='reel' && i.key==='shane' && b.reelRecall==='threat')))) return false;
@@ -13890,11 +13908,12 @@ function renderEntranceMic(it) {
   const {bait:rivalLine,answers,angle}=micExchangeLine(it,round,lines[round],replies);
   const reply=answering?replies[round]:'';
   const name=masked?maskLabel():billedName();
+  const daybreak=it.key==='leroy';
   const mood=reply==='snap'?'stung':reply==='fans'?'crowd':'ready';
-  const response=it.key==='crimson' && round===0 && reply==='snap'
+  const response=daybreak ? angle.reactions[round] : it.key==='crimson' && round===0 && reply==='snap'
     ? 'Crimson lowers his mic. That’s a proud little smirk.'
     : angle.reactions[MIC_REPLIES.indexOf(reply)];
-  const crowd=reply==='work'?'':masked?'BOOO!':reply==='snap'?'OHHH!':'YEAH!';
+  const crowd=daybreak && answering ? (round===2?'HA! HA! HA!':'HA! HA!') : reply==='work'?'':masked?'BOOO!':reply==='snap'?'OHHH!':'YEAH!';
   stopTyping();hideRight();setAccent('#fbd02c');
   const box=$('choices');
   const node=(tag,cls,body)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(body!=null)el.textContent=body;return el;};
@@ -13911,7 +13930,7 @@ function renderEntranceMic(it) {
   const expression={smirk:0,angry:1,taunt:2};
   const playerMood=answering ? (reply==='work'?'angry':'taunt')
     : !walkout && (it.opening==='worn' || round>0 && replies.at(-1)==='snap')?'angry':'smirk';
-  const rivalMood=walkout?'smirk':answering?(reply==='snap'?(it.key==='crimson' && round===0?'smirk':'angry'):reply==='fans'?'angry':'smirk')
+  const rivalMood=walkout?'smirk':answering && daybreak?'angry':answering?(reply==='snap'?(it.key==='crimson' && round===0?'smirk':'angry'):reply==='fans'?'angry':'smirk')
     : (round===0 || it.key==='crimson' || replies.at(-1)!=='snap')?'taunt':'angry';
   const playerKey=masked?'merc':'bushido';
   const portrait=(side,key,who,isSpeaking,mood)=>{
@@ -13969,7 +13988,9 @@ function renderEntranceMic(it) {
       if(round<2){it.step=1;delete it.last;return;}
       s.f[micFlag(it.key,masked)]=true;
       b.liveMicAnswer=replies.at(-1);
-      s.q.splice(s.qi,1);renderQ();
+      s.q.splice(s.qi,1);
+      if(daybreak)playCues(['openingBell']);
+      renderQ();
     })));
   }else{
     const repeating=replies.at(-1)==='snap';
@@ -13983,7 +14004,7 @@ function renderEntranceMic(it) {
       button.onclick=()=>move(()=>{
         b.heat+=deltas.heat;b.trust+=deltas.trust;
         (it.replies ||= []).push(key);it.last=deltas;it.step=2;
-      },key==='work'?null:masked?'boo':'cheer');
+      },daybreak ? (round===2?'ringRoar':'cheer') : key==='work'?null:masked?'boo':'cheer');
       control.append(button);
     }
   }
@@ -14499,6 +14520,37 @@ for (const [pose, art] of Object.entries(bushidoMatchArt)) {
 let ringOpponentImage, ringOpponentPath;
 const robbyPartnerArt = $('robbyPartnerArt');
 let robbyRingImage;
+const LEROY_RING = Object.freeze(Object.fromEntries(['ready','plead','hurt','airborne','recover'].map(key=>[key,'assets/leroy/ring-'+key+'.webp'])));
+const LEROY_FIGURE_HEIGHT = {ready:100,plead:65,hurt:96,recover:66};
+let leroyStanceCache;
+function preloadLeroyStances(){
+  if (!leroyStanceCache) leroyStanceCache=Object.keys(LEROY_FIGURE_HEIGHT).map(key=>{
+    const img=new Image();
+    img.src=artworkURL(LEROY_RING[key]);
+    return img;
+  });
+}
+function leroyRingPose(b) {
+  if (b.last?.result) return 'ready';
+  if (b.phase===3) return 'plead';
+  return b.last?.move==='daybreak-bait' ? 'hurt' : 'ready';
+}
+function leroyPicture(path) {
+  return Object.keys(LEROY_FIGURE_HEIGHT).find(key=>LEROY_RING[key]===path);
+}
+function showLeroyAfterCount(it, wait=0) {
+  if (!daybreakShowdown(it.b) || !it.b.last?.result?.won) return;
+  const apply=()=>{
+    if(s.q?.[s.qi]!==it || !$('vn').classList.contains('in-bout') || pinVictoryPending===it)return;
+    liveOpponentDown=null;
+    syncOpponentDown();
+    const pose=it.b.last.move==='daybreak-stiff'?'hurt':'recover';
+    $('boutArt').dataset.leroyRingPose=pose;
+    setRingOpponent(LEROY_RING[pose]);
+  };
+  if(wait)delayChallenge($('pinCount'),apply,wait);
+  else apply();
+}
 const ROBBY_RING = Object.freeze({ready:'assets/robby/robby-ring.webp', hurt:'assets/robby/robby-ring-hurt.webp'});
 function robbyArenaArt(mood) { return mood==='hurt' ? ROBBY_RING.hurt : ROBBY_RING.ready; }
 function setRingPartnerMood(mood) {
@@ -14543,7 +14595,7 @@ function setRingOpponent(path) {
     glow.setAttribute('href', href);
     // The roster cut-outs have boots. Story portraits may end at the thigh;
     // keep those in a near-camera crop, not hovering above a false shadow.
-    glow.dataset.fullFigure = String(path.startsWith('assets/wrestlers/') || Object.values(ROBBY_RING).includes(path));
+    glow.dataset.fullFigure = String(path.startsWith('assets/wrestlers/') || Object.values(ROBBY_RING).includes(path) || !!leroyPicture(path));
     glow.dataset.naturalAspect = String(image.naturalWidth / image.naturalHeight);
     glow.dataset.ready = 'true';
     updateBoutCamera();
@@ -14744,7 +14796,7 @@ function updateBoutCamera() {
     if (art.dataset.oppArt === 'true') {
       const full = glow.dataset.fullFigure === 'true';
       const frame = wide ? 125 : 123;
-      const height = full ? 100 : 123;
+      const height = full ? (LEROY_FIGURE_HEIGHT[leroyPicture(ringOpponentPath)] || 100) : 123;
       const center = art.dataset.legal ? 340 : art.dataset.position === 'corner' ? 293 : art.dataset.position === 'ropes' ? 304 : 323;
       const aspect = Number(glow.dataset.naturalAspect) || .67;
       art.style.setProperty('--ring-life-opp-x',center+'px');
@@ -14999,6 +15051,7 @@ function preloadMatchPoses() {
 // Match actual ring art rather than the billed name, especially in tags.
 const OPPONENT_DOWN_BY_STANCE = Object.freeze({
   'wrestlers/crimson-star-ring.webp':'crimson-star',
+  'leroy/ring-ready.webp':'leroy',
   'wrestlers/bcw-thumbs.png':'bcw-thumbs',
   'wrestlers/cal-ready.png':'cal-ready',
   'wrestlers/shane-ring.png':'shane-ring',
@@ -15031,6 +15084,7 @@ const OPPONENT_DOWN_BY_STANCE = Object.freeze({
 });
 // Lower opaque edge at the shoulders, hips and boots for each trimmed sprite.
 const OPPONENT_DOWN_CONTACT = {
+  leroy:[.74,.86,.92],
   'aggressive-red-black':[.95,.89,.93],
   'arrogant-red-white':[.73,.79,.93],
   'bcw-brace':[.93,.86,.9],
@@ -15064,6 +15118,15 @@ const OPPONENT_DOWN_CONTACT = {
 const opponentDownCache = new Map();
 let liveOpponentDown = null, ringDownEntry = null;
 function opponentDownKey(stance) { return OPPONENT_DOWN_BY_STANCE[stance?.replace(/^assets\//,'')]; }
+let leroyAirborneEntry;
+function leroyAirborne() {
+  if (!leroyAirborneEntry) {
+    const img=new Image(), entry=leroyAirborneEntry={url:artworkURL(LEROY_RING.airborne),aspect:0};
+    img.onload=()=>{entry.aspect=img.naturalWidth/img.naturalHeight;};
+    img.src=entry.url;
+  }
+  return leroyAirborneEntry.aspect ? leroyAirborneEntry : null;
+}
 function preloadOpponentDown(stance) {
   const key = opponentDownKey(stance);
   if (!key) return null;
@@ -15104,9 +15167,9 @@ function layoutOpponentDown(art, entry, mode) {
   const edge = fraction => mat+3-height*(1-fraction);
   const ellipses = [
     [center-2,edge(hip)+1,width*.45,3.6],
-    [center+width*(entry.key==='declan' ? .25 : -.27),edge(shoulder)+1,width*.16,3.2],
+    [center+width*(['declan','leroy'].includes(entry.key) ? .25 : -.27),edge(shoulder)+1,width*.16,3.2],
     [center+width*.02,edge(hip)+1,width*.19,3.2],
-    [center+width*(entry.key==='declan' ? -.35 : .35),edge(boot)+1,width*.10,2.3]
+    [center+width*(['declan','leroy'].includes(entry.key) ? -.35 : .35),edge(boot)+1,width*.10,2.3]
   ];
   for (const [n,ellipse] of [...shadow.children].entries()) {
     ['cx','cy','rx','ry'].forEach((attr,i)=>ellipse.setAttribute(attr,ellipses[n][i]));
@@ -15196,7 +15259,7 @@ function layoutMoveAccent(art) {
   const fall = move==='slam' && painted && art.dataset.actionPose==='slam';
   art.toggleAttribute('data-slam-insert',fall);
   const trail=$('slamOpponentTrail');
-  const trailArt=fall && ringDownEntry?.aspect ? ringDownEntry : null;
+  const trailArt=fall && ringDownEntry?.aspect ? (ringDownEntry.key==='leroy' ? leroyAirborne() : ringDownEntry) : null;
   art.toggleAttribute('data-slam-trail',!!trailArt);
   if(trailArt){
     trail.setAttribute('href',trailArt.url);
@@ -15484,6 +15547,7 @@ function coverOpponent(it) {
 }
 function pinnedOpponentStance(it) {
   const b=it.b, who=opponentFace(b,it.opp);
+  if(daybreakShowdown(b))return LEROY_RING.ready;
   return b.drill ? castArt('trainee','n') : b.tag ? tagTeamArt(it).oppLegal :
     who==='johnny' ? ROBBY_RING.ready : opponentArtwork(it.opp,who,'n');
 }
@@ -15723,6 +15787,7 @@ function runPinFinish(it,pose,impact,won) {
       }
     }
     if (art.dataset.pinVictory === 'dissolve') pinVictoryTimer = delayChallenge(count,()=>{if(active())hold();},610);
+    if(won)showLeroyAfterCount(it, FAST || reduced ? 0 : 850);
   };
   if (FAST) { present(true); return; }
   pinVictoryPending = it;
@@ -15859,7 +15924,7 @@ function namedExchangePanel(opponent,b) {
   if(opponent==='Cleric Declan' && last.move==='give-ash-finisher')
     return {kind:'declan-quiet',path:'assets/crowd-inserts/declan-one-clap.webp',words:'Another one?',speaker:'Front row'};
   if (opponent==='Leroy' && last.move==='daybreak-bait')
-    return {kind:'leroy-bait',path:castArt('leroy','s'),words:'What are you doing?'};
+    return {kind:'leroy-bait',path:castArt('leroy','s'),words:'Easy! I was only having a laugh!'};
   if(opponent==='Rocco Steel' && b.caller==='bully' && last.motion==='bump')
     return {kind:'rocco', path:'assets/wrestlers/rocco-exchange-close.webp', words:'On your feet.'};
   return null;
@@ -16039,10 +16104,20 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   if (!b.drill) setRight(who, mood, opponent, turn ? 'Former tag partner' : team ? 'Tonight’s other team' : 'Tonight’s opponent');
   vsRightArt = null;
   const isRobby = who==='johnny' || opponent==='Robby';
+  const leroy=daybreakShowdown(b) && !turn;
   const baseOpponentStance = b.drill ? castArt('trainee','n') : team ? team.oppLegal :
-    isRobby ? ROBBY_RING.ready : opponentArtwork(opponent,who,'n');
-  setRingOpponent(b.drill ? null : team ? team.oppLegal : reactionArt ||
-    (isRobby ? robbyArenaArt(mood) : opponentArtwork(opponent, who, mood)));
+    leroy ? LEROY_RING.ready : isRobby ? ROBBY_RING.ready : opponentArtwork(opponent,who,'n');
+  if (leroy) {
+    const pose=leroyRingPose(b);
+    art.dataset.leroyRingPose=pose;
+    leroyAirborne();
+    preloadLeroyStances();
+    setRingOpponent(LEROY_RING[pose]);
+  } else {
+    delete art.dataset.leroyRingPose;
+    setRingOpponent(b.drill ? null : team ? team.oppLegal : reactionArt ||
+      (isRobby ? robbyArenaArt(mood) : opponentArtwork(opponent, who, mood)));
+  }
   ringDownEntry=preloadOpponentDown(baseOpponentStance);
   b.opponentStyle = turn ? '' : npcStyleForStance(baseOpponentStance);
   const npcPoses=preloadNpcPoses(b.opponentStyle);
@@ -16355,6 +16430,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   }
   renderRingReferee(b,it.venue);
   renderOpponentDown(it,turn ? null : baseOpponentStance,pinVictory,['powerbomb','crossbody'].includes(impact)?'slam':impact,animate);
+  if(pinVictory && !animate)showLeroyAfterCount(it);
   updateBoutCamera();
   if (animate && !countedFinish && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
     if (s.q?.[s.qi] === it && $('vn').classList.contains('in-bout')) {

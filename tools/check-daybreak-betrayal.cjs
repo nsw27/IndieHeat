@@ -66,9 +66,27 @@ const {pathToFileURL}=require('node:url');
     assert.match(await words(),/Leroy can do the singles.*your hand going up/s);
     await next();
     assert.match(await words(),/what you can do without him/);
+    await next();
+    await p.locator('.mic-atlas img').last().evaluate(img=>img.decode());
+    assert.match(await p.locator('.mic-atlas img').last().getAttribute('src'),/promo-battle\/leroy\.webp/);
+    assert.equal(await p.evaluate(()=>parseSave(localStorage.getItem(SAVE_KEY))?.s.q[s.qi].key),'leroy');
+    await next('Step through the ropes');
+    const micReplies=route==='stiff'?['work','fans','work']:['snap','fans','snap'];
+    for(const [n,reply] of micReplies.entries()){
+     const answer=p.locator('button[data-entrance-answer="'+reply+'"]');
+     const box=await answer.boundingBox();
+     assert.ok(box && box.y>=0 && box.y+box.height<=height+1,'Clipped promo answer '+n);
+     await answer.click();
+     assert.match(await p.locator('.mic-crowd').textContent(),/HA! HA!/);
+     assert.equal(await p.locator('.mic-portrait[data-side="rival"]').getAttribute('data-expression'),'angry');
+     assert.equal(await p.evaluate(()=>parseSave(localStorage.getItem(SAVE_KEY))?.s.q[s.qi].step),2);
+     if (process.env.DAYBREAK_CAPTURE && n===2) await p.screenshot({path:process.env.DAYBREAK_CAPTURE+'/'+route+'-mic.png'});
+     await next(n===2?'Ring the bell':'Hear his reply');
+    }
+    assert.ok(await p.evaluate(()=>s.q[s.qi].b.heat>=4),'The laughs carry into opening Crowd');
+    assert.equal(await p.evaluate(()=>s.f.liveMic_leroy),true);
     const noClearance=await p.evaluate(()=>johnnyLaunchAftermath({...s,f:{...s.f,ringMedicalSite:'head'}}).some(x=>x.t==='bout'));
     assert.equal(noClearance,false);
-    await next();
     const queued=await p.evaluate(()=>{
      const it=s.q[s.qi], stored=parseSave(localStorage.getItem(SAVE_KEY))?.s;
      return {opp:it.opp,finish:it.b.finish,venue:it.venue,phases:boutPhaseOrder(it.b),
@@ -84,15 +102,27 @@ const {pathToFileURL}=require('node:url');
     };
     const oldSave=await p.evaluate(()=>{
      const old=JSON.parse(localStorage.getItem(SAVE_KEY)), it=old.s.q[old.s.qi];
-     it.opp='Lucky Lachlan';it.b.storySpot='daybreakDebut';it.b.caller='showboat';
+     it.opp='Lucky Lachlan';it.b.storySpot='daybreakDebut';it.b.caller='showboat';delete it.b.liveMicAnswer;
      return parseSave(JSON.stringify(old))?.s.q[old.s.qi].opp;
     });
     assert.equal(oldSave,'Lucky Lachlan','In-progress Lucky match saves still load');
-    await p.waitForFunction(()=>document.querySelector('#oppGlow')?.dataset.ready==='true',null,{timeout:6000});
+    const pose=async type=>{
+     await p.waitForFunction(type=>document.querySelector('#oppGlow')?.getAttribute('href')?.includes('ring-'+type+'.webp'),type);
+     assert.equal(await p.locator('#oppGlow').getAttribute('data-full-figure'),'true');
+     assert.equal(await p.locator('#oppGlow').evaluate(el=>getComputedStyle(el).visibility),'visible');
+     if(process.env.DAYBREAK_CAPTURE)await p.screenshot({path:process.env.DAYBREAK_CAPTURE+'/'+route+'-'+type+'.png'});
+    };
+    await pose('ready');
     await pick('daybreak-pace');
     await next(/^Next exchange/);
     await pick(route==='stiff'?'daybreak-reset':'daybreak-bait');
+    if(route==='outwork'){
+     await p.waitForFunction(()=>document.querySelector('#boutArt')?.dataset.opponentDownKey==='leroy');
+     assert.match(await p.locator('#opponentDownArt').getAttribute('href'),/downed\/leroy\.webp/);
+     if(process.env.DAYBREAK_CAPTURE) await p.screenshot({path:process.env.DAYBREAK_CAPTURE+'/'+route+'-down.png'});
+    }
     await next(/^Next exchange/);
+    await pose('plead');
     assert.match(await p.locator('[data-move="daybreak-stiff"]').textContent(),/Body/);
     assert.match(await p.locator('[data-move="daybreak-outwork"]').textContent(),/18\+ Skill/);
     const pre=await p.evaluate(()=>{const b=s.q[s.qi].b;return {wear:b.wear,heat:b.heat,trust:b.trust};});
@@ -107,6 +137,7 @@ const {pathToFileURL}=require('node:url');
     assert.equal(end.wear-pre.wear,route==='stiff'?2:0);
     assert.equal(end.trust-pre.trust,route==='stiff'?-2:0);
     assert.match(end.text,route==='stiff'?/see he’s hurt/:/whole chain/);
+    await pose(route==='stiff'?'hurt':'recover');
     await next(/^Through the curtain/);
     if(await p.locator("#careerNotebook[open]").count()){
      await p.keyboard.press("Escape");
@@ -133,5 +164,27 @@ const {pathToFileURL}=require('node:url');
    console.log(width+'×'+height+': '+route+', poster and broken promise, consequences and aftermath');
    await p.close();
   }
+  const live=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'no-preference'});
+  const liveErrors=[];live.on('pageerror',e=>liveErrors.push(e.message));
+  await live.goto(process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href);
+  await live.evaluate(()=>{
+    s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true});
+    s.f.didshow=true;s.scene=story.findIndex(sc=>sc.loc==='The Line');s.stageSeen=story[s.scene].stage;
+    const it=johnnyLaunchAftermath(s).find(row=>row.t==='bout');s.q=[it];s.qi=0;
+    showScreen('play');updateBars();buildTimeline();renderQ();finishTyping();
+  });
+  await live.waitForFunction(()=>leroyAirborne()?.aspect && ringDownEntry?.aspect && $('oppGlow').dataset.ready==='true');
+  await live.locator('[data-move="daybreak-pace"]').click();
+  await live.getByRole('button',{name:/Next exchange/}).click();
+  await live.locator('[data-move="daybreak-bait"]').click();
+  await live.waitForFunction(()=>$('slamOpponentTrail').getAttribute('href')?.includes('ring-airborne.webp'));
+  await live.waitForFunction(()=>$('boutArt').dataset.opponentDownKey==='leroy' && $('boutArt').dataset.downLanding==='slam');
+  await live.getByRole('button',{name:/Next exchange/}).click();
+  await live.locator('[data-move="daybreak-outwork"]').click();
+  await live.waitForFunction(()=>$('boutArt').dataset.coverScene==='finish' && $('boutArt').dataset.opponentDownKey==='leroy');
+  await live.waitForFunction(()=>$('oppGlow').getAttribute('href')?.includes('ring-recover.webp') && !$('boutArt').dataset.opponentDown && getComputedStyle($('oppGlow')).visibility==='visible');
+  assert.deepEqual(liveErrors,[]);
+  await live.close();
+  console.log('Real-time slam flight, canvas bounce, opponent-specific pin and recovery');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
