@@ -1856,7 +1856,7 @@
         <div class="cal" id="cal" hidden></div>
       </div>
       <div class="main">
-        <div class="scenecard" id="sceneCard"><div class="scene-view" id="sceneView" aria-hidden="true"></div><div class="loc-lockup"><button id="locMarkLink" class="loc-mark" type="button" aria-haspopup="dialog" hidden><img class="loc-logo" id="locLogo" alt="" hidden></button><div class="loc" id="loc">Training</div><div id="promotionIntro" class="promotion-intro" hidden><span id="promotionEyebrow"></span><strong id="promotionName"></strong><small id="promotionDetail"></small></div><div class="place" id="place"></div></div><div class="beat" id="beat"></div></div>
+        <div class="scenecard" id="sceneCard"><div class="scene-view" id="sceneView" aria-hidden="true"></div><div class="loc-lockup"><button id="locMarkLink" class="loc-mark" type="button" aria-haspopup="dialog" hidden><img class="loc-logo" id="locLogo" alt="" hidden></button><div class="loc" id="loc">Training</div><div id="promotionIntro" class="promotion-intro" hidden><span id="promotionEyebrow"></span><strong id="promotionName"></strong><small id="promotionDetail"></small></div><div class="place" id="place"></div></div><img id="warVenueMark" class="war-venue-mark" alt="" hidden><div class="beat" id="beat"></div></div>
           <div id="ringBoard" class="ring-board" hidden>
             <div class="ring-frame" id="ringFrame">
               <div class="bout-score" id="boutScore">
@@ -2297,7 +2297,7 @@
   </div>
   <div id="end" class="screen">
     <div class="endwrap">
-      <figure class="end-hero" id="endHero" hidden><img id="endHeroArt" alt=""></figure>
+      <figure class="end-hero" id="endHero" hidden><img id="endHeroArt" alt=""><img id="endWarMark" class="end-war-mark" alt="" hidden></figure>
       <div class="endcard">
         <div class="ek" id="endKick">Career Result</div>
         <div class="et" id="endTitle">—</div>
@@ -5117,7 +5117,25 @@ function showPromotionIntro(name) {
   $('promotionName').textContent=intro[1];
   $('promotionDetail').textContent=intro[2];
 }
+const WAR_PROMOTION_MARK=Object.freeze({
+  src:'assets/promotion-logos/war.webp',alt:'W.A.R. — Wrestling Amongst Revolution'
+});
+function showWarMark(img,show){
+  img.hidden=!show;
+  if(show){
+    const src=artworkURL(WAR_PROMOTION_MARK.src);
+    if(img.getAttribute('src')!==src) img.src=src;
+    img.alt=WAR_PROMOTION_MARK.alt;
+  } else {
+    img.removeAttribute('src');
+    img.alt='';
+  }
+}
 function setLoc(name, place){
+  const warScene=!s?.circuit && story[s?.scene]?.promotes===true &&
+    ['Your Own Card','Your Show Night','Pack-Down'].includes(name) && !$('vn').classList.contains('in-bout');
+  showWarMark($('warVenueMark'),warScene);
+  $('sceneCard').toggleAttribute('data-war-mark',warScene);
   $('sceneCard').querySelector('.party-trail')?.remove();
   delete $('vn').dataset.partyPhase;
   $('locLogo').hidden = true;
@@ -6863,6 +6881,7 @@ function ending(){
   $('endKick').textContent = en.kick; $('endTitle').textContent = en.title;
   const hero=$('endHero'), heroImg=$('endHeroArt'), notes=$('endCareerNotes');
   hero.hidden=!en.art;
+  showWarMark($('endWarMark'),!s.circuit && s.f.showPath && !s.f.cancelledShow && en.title==='Your Own Show');
   $('end').toggleAttribute('data-illustrated',!!en.art);
   if(en.art) {
     heroImg.src=artworkURL(en.art);heroImg.alt=en.artAlt || '';
