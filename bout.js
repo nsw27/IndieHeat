@@ -207,6 +207,7 @@ function missedPartnerRetry(b) {
   return b.sixBeat && !b.drill && b.botchedSpot && b.spotResponse==='retry-spot' && !b.fullSpotSaved;
 }
 function nextBoutPhase(b) {
+  if (b.phase===2 && b.tag?.hotRun==='ready' && !b.inRingInjury) return 2;
   if (b.phase===1 && missedPartnerRetry(b)) return 3;
   if (b.controlLostAt != null && b.controlLostAt===b.phase) return 3;
   if (b.phase === 2 && (['wrap','reel-let-go'].includes(b.last?.move) || b.cutoffState === 'conceded')) return 3;
@@ -1033,6 +1034,11 @@ function matchMoveRequirements(b, key) {
   const skill = n => { if (!(b.skill >= n)) missing.push('Skill '+(b.skill || 0)+'/'+n); };
   if (b.conditioningSlip && ['rush','body-rebound','heel-call-big'].includes(key))
     missing.push('Conditioning slipped · do mobility, footwork or an active gym session');
+  if (key==='pair-hot-kick') {
+    wind(2);
+    if (b.careerAccess?.restricted || (b.regional?.knee||0)+(b.strain?.knee||0)>=5)
+      missing.push('Protect your knee · take the grounded follow-up');
+  }
   if (key==='two-rope') { wind(1); trust(1); }
   if (key==='swerve-counter') { wind(2);skill(8); }
   if (['shane-steal-focus','declan-read-finish','crowd-ride'].includes(key)) wind(1);
@@ -1725,6 +1731,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   // Read the tell: only the first stiff shot of a liberty or rumble exchange.
   const tuckShot = move==='eat-stiff' && delivery?.kind==='tuck' && tuckReadReady(b);
   if (move==='injury-adjust') {
+    if(b.tag)delete b.tag.hotRun;
     b.phase=3; b.position='centre';
     result={won:b.finish==='win',rep:2};
     motion=result.won?'pin-win':'pin-loss';
@@ -2815,6 +2822,7 @@ function tagCue(b) {
     ? 'Robby reaches. You’ve got a gap, not a tag yet.'
     : 'Robby reaches across the ring. He’s close enough to give them hope, not close enough to tag you.';
   if (b.tagFullArc && b.phase===6) return 'Their fresh wrestler steps between you and your corner. Show them what that costs, then get your chance to come back.';
+  if (b.phase===2 && t.hotRun==='ready') return 'Your clothesline put him down. The front row is up. Keep the comeback going or save your legs for the finish.';
   if (b.phase === 2) return (t.lane ? 'The ref is watching your corner. '
     : 'The ref is looking across the ring. ') + (you ? 'Robby motions to come in without waiting for the tag.'
     : 'Robby signals for you to step in and distract the ref.') +
@@ -2854,6 +2862,10 @@ function tagOptions(b) {
   if (b.tagFullArc && b.phase===6) return [
     ['pair-cutoff-sell','Let the cutoff land and sell it'],
     ['pair-cutoff-ground','Keep it grounded and get your breath']
+  ];
+  if (b.phase===2 && b.tag.hotRun==='ready') return [
+    ['pair-hot-kick','Follow with a dropkick'],
+    ['pair-hot-drag','Arm drag and fire up the crowd']
   ];
   if (b.phase === 2) return [
     ['pair-hot', you ? 'Make the hot tag to Robby' : 'Take the hot tag from Robby'],
@@ -2899,6 +2911,8 @@ function tagChoiceRead(b, move) {
     case 'pair-reach': return t.lane ? 'Ref has a clear view · Tag will count' : 'Ref is looking away · This tag won’t count';
     case 'pair-ref': return t.lane ? 'Keep the ref with you · Catch your breath, but the crowd cools' : 'Put the ref on your corner · Builds Teamwork';
     case 'pair-wait': return (b.firstTag ? 'Make them want the tag' : 'Builds Crowd')+' · Costs '+(own?'your':'Robby’s')+' stamina';
+    case 'pair-hot-kick': return 'Bigger cheer · Costs stamina and adds Body wear';
+    case 'pair-hot-drag': return 'Smaller cheer · Keep enough breath to finish';
     case 'pair-hot': return t.lane ? 'Visible tag · Bigger crowd reaction' : 'Draw the ref around first · Costs 1 stamina';
     case 'pair-double': return tagFiveCountReady(b) ? 'Clear the ring before five' : t.sync>=3&&stamina>=2 ? 'Ready · Costs the legal wrestler 2 stamina' : t.sync<3 ? 'Risky · Needs at least 3 Teamwork' : 'Risky · Legal wrestler needs 2 stamina';
     case 'pair-use-shortcut': return t.lane ? 'The ref sends the extra wrestler back out' : 'The ref misses it, but your corner falls out of step';
@@ -3070,8 +3084,23 @@ function workTag(b, move, delivery = null) {
         text = 'The ref sees the hand slap. The fresh wrestler gets in and the front row comes straight out of its seats.';
       }
       tag(); t.sync++; motion = 'tag';
+      if(b.phase===2 && !you && !b.drill && !b.mask && !b.inRingInjury &&
+         !b.careerAccess?.restricted && b.wind>0 && approach?.key!=='blocked'){
+        t.hotRun='ready';
+        text += ' You come through the ropes and send him down with a clothesline. You’re legal; there’s room for one more quick move.';
+      }
       break;
     }
+    case 'pair-hot-kick':
+      delete t.hotRun;
+      b.wind-=2;b.wear++;b.heat+=2;motion='strike';
+      text='He gets back to his feet just in time for the dropkick. The front row rises with it. Robby slaps the apron for you to bring it home.';
+      break;
+    case 'pair-hot-drag':
+      delete t.hotRun;
+      b.heat++;b.trust++;motion='lock';
+      text='You catch his rush with an arm drag and get the front row clapping. You’re still on your feet and Robby has time to pass the call for the finish.';
+      break;
     case 'pair-stop-shortcut':
       if (!t.lane) spend(1);
       tag(); t.sync++; b.heat++; motion = 'tag'; t.shortcut = 'stopped';

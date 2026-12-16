@@ -15847,6 +15847,8 @@ const MOVE_BEATS = {
 function matchMoveBeat(last, b) {
   if (!last) return '';
   const {move,motion}=last;
+  if (move==='pair-hot' && b?.tag?.hotRun==='ready' && motion==='tag') return 'clothesline';
+  if (move==='pair-hot-kick') return 'dropkick';
   if (move==='gabe-catch')return 'clothesline';
   if (move==='payoff-ropes'||move==='payoff-push' && b.matchThread!=='ropes')return 'dropkick';
   if (move==='payoff-crowd'||move==='payoff-push')return 'clothesline';
@@ -20306,7 +20308,8 @@ function validTag(tag) {
   return !!tag && ['you','johnny'].includes(tag.legal)
     && Number.isInteger(tag.wind) && tag.wind >= 0 && tag.wind <= 6
     && Number.isInteger(tag.sync) && tag.sync >= 0 && tag.sync <= 4 && typeof tag.lane === 'boolean'
-    && (tag.save==null || tag.save==='broken');
+    && (tag.save==null || tag.save==='broken')
+    && (tag.hotRun==null || tag.hotRun==='ready' && tag.legal==='you');
 }
 function validBout(it) {
   const b = it.b;
@@ -20364,6 +20367,7 @@ function validBout(it) {
     && (b.liveRingTactics==null || b.liveRingTactics===true && !!b.ringPersona && (it.w!=null || b.ringPersona==='declan'))
     && (b.declanRepeat==null || b.liveRingTactics && b.ringPersona==='declan' && ['pending','spent'].includes(b.declanRepeat) && (b.declanRepeat==='spent' || b.phase===1))
     && (b.roccoCutRing==null || b.liveRingTactics && ropePressureOpponent(b) && ['pending','spent'].includes(b.roccoCutRing))
+    && (b.tag?.hotRun==null || b.phase===2 && !b.drill && !b.mask && (!b.last || b.last.move==='pair-hot' && b.last.motion==='tag' && !b.last.result))
     && (b.tag?.save==null || b.sixBeat && !b.firstTag && !b.johnnyAngle && !b.drill && b.phase===3)
     && (b.reboundRun==null || b.ropeRunEnabled===true && ['incoming','spent'].includes(b.reboundRun) && (b.reboundRun==='spent' || b.phase===2 && !b.last?.result))
     && (!kickIncidentMatch(b) || it.venue==='av' && it.opp==='The Big Guy' && b.format==='sprint' && b.finish==='win' && !b.tag && !b.mask && !b.drill)

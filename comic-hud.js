@@ -5,7 +5,7 @@ const ComicHud = (() => {
   // Named calls own their artwork. Matching words like “kick” used to
   // turn a kick-out into a flying strike, and unmatched cards came up blank.
   const moveFamilies={
-    'lock-up':'lock heel-lock heel-heat-hold cut-quiet back-to-hold call-receipt framehouse-short slow-ash mentor-short-call mentor-recover mentor-full-call war-let-lead daybreak-pace kick-settle turn-centre payoff-ground',
+    'lock-up':'pair-hot-drag lock heel-lock heel-heat-hold cut-quiet back-to-hold call-receipt framehouse-short slow-ash mentor-short-call mentor-recover mentor-full-call war-let-lead daybreak-pace kick-settle turn-centre payoff-ground',
     reset:'rehearsed-comeback flash steady-comeback trained skill-chain skill-redirect squeeze-slow squeeze-ok rocco-switch payoff-wrist torch-reversal clean-johnny heel-shine-arm',
     regroup:'go-home wrap audible return-stall ask-opening rep-opening quiet-call keep-sequence retry-spot shorten-spot take-spot mentor-follow war-find-the-cue daybreak-reset kick-keep-cue call-owner work-dog check-watcher keep-watcher hold-steward pair-recall-finish rocco-talk',
     'ref-reset':'ask-ref tell-ref let-ref-see return-ref signal-steward swerve-witness pair-ref injury-adjust heel-go-home',
@@ -25,7 +25,7 @@ const ComicHud = (() => {
     'camera-call':'frame frame-open framehouse-slip reel-let-go',
     'time-bell':'bell bell-hold',
     'side-kick':'body-rebound',
-    strike:'rush rebound-dropkick payoff-ropes shine heel-cutoff heel-heat-shortcut',
+    strike:'pair-hot-kick rush rebound-dropkick payoff-ropes shine heel-cutoff heel-heat-shortcut',
     guard:'cover-up',
     suplex:'suplex',
     powerbomb:'merc-powerbomb',
@@ -133,11 +133,12 @@ const ComicHud = (() => {
   function movePicture(key,bout,storyBushido=false) {
     const ink=moveInk(key,bout,storyBushido);
     let panel;
-    if(key==='pair-hot') panel=storyBushido && bout?.tag?.legal==='you' ? 'bushido-to-robby' : 'hot-tag';
+    if(key==='pair-hot') panel=storyBushido ? bout?.tag?.legal==='you' ? 'bushido-to-robby' :
+      bout?.tag?.legal==='johnny' ? 'robby-to-bushido' : 'hot-tag' : 'hot-tag';
     else if(['bushido-360','kick-booked-pin'].includes(key)) panel='bushido-heel-kick';
     else if(key==='merc-chokeslam') panel='merc-chokeslam';
     else if(bout?.mask && ['heel-heat-shortcut','heel-cutoff'].includes(key)) panel='merc-big-boot';
-    else if(storyBushido && ['rush','rebound-dropkick','payoff-ropes'].includes(key)) panel='bushido-dropkick';
+    else if(storyBushido && ['rush','rebound-dropkick','payoff-ropes','pair-hot-kick'].includes(key)) panel='bushido-dropkick';
     else if(['lock-up','nearfall','cover'].includes(ink)) panel=ink;
     return panel ? {ink,src:panelArt+panel+'.webp',scene:true} :
       {ink:ink || 'regroup',src:base+(ink || 'regroup')+'.webp',standIn:!ink};

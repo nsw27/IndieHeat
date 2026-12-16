@@ -48,14 +48,14 @@ for(const [key,{context}] of res)for(const [b,story] of [[{},true],[{},false],[{
   expectArt(key,b,story,{saltline:context==='tag'});
 }
 for(const [key,b,story,context,filename] of [
-  ['lock',{},false,{},'lock-up'],['rush',{},true,{},'bushido-dropkick'],
+  ['lock',{},false,{},'lock-up'],['rush',{},true,{},'bushido-dropkick'],['pair-hot-kick',{tag:{legal:'you'}},true,{},'bushido-dropkick'],['pair-hot-drag',{tag:{legal:'you'}},true,{},'lock-up'],
   ['rush',{mask:true},false,{},'strike'],['body-rebound',{},true,{},'side-kick'],
   ['bushido-360',{},true,{},'bushido-heel-kick'],['kick-booked-pin',{},true,{},'bushido-heel-kick'],
   ['merc-chokeslam',{mask:true},false,{},'merc-chokeslam'],['heel-cutoff',{mask:true},false,{},'merc-big-boot'],
   ['rebound-send',{},true,{},'rope'],['rebound-catch',{},true,{},'lock-up'],
   ['daybreak-kickout',{},true,{},'nearfall'],['daybreak-bait',{},true,{},'lift'],
   ['swerve-counter',{},true,{},'cover'],['pair-hot',{tag:{legal:'you'}},true,{},'bushido-to-robby'],
-  ['pair-hot',{tag:{legal:'johnny'}},true,{},'hot-tag'],
+  ['pair-hot',{tag:{legal:'johnny'}},true,{},'robby-to-bushido'],
   ['pair-hot',{tag:{}},false,{},'hot-tag'],['pair-ref',{tag:{lane:true}},true,{},'breath'],
   ['read-opening',{caller:'bully'},false,{},'rope'],['read-opening',{caller:'veteran'},true,{},'sell-bump'],
   ['npc-receive-slam',{opponentStyle:'nate'},true,{},'nate-hip-toss'],['npc-receive-slam',{opponentStyle:'nate'},false,{},'lift'],

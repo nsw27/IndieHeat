@@ -20,7 +20,7 @@ const c=vm.createContext({FAST:false,document:{hidden:false,createElement:t=>new
  cancelChallengeJob:job=>{job.cancel=true;}});
 vm.runInContext(fs.readFileSync(resolve(__dirname,'../bout.js'),'utf8')+
  source.slice(source.indexOf('function runHotTag('),source.indexOf('/* Comeback clap'))+
- '\napi={startBout,startTag,runHotTag,wrestleBeat,hotTagApproaches};',c);
+ '\napi={startBout,startTag,runHotTag,wrestleBeat,boutOptions,nextBoutPhase,matchChoiceReadout,hotTagApproaches};',c);
 const api=c.api, arr=[];
 function run(outcome){
  time=0;jobs=[];
@@ -63,5 +63,43 @@ function run(outcome){
  assert.equal(b.tag.legal,'johnny');assert.equal(b.tag.sync,4);assert.equal(n,1);
 }
 for(const s of ['direct','lunge','miss','averted','capped'])run(s);
+function incoming(route,move,opts={}){
+ const b=api.startBout({body:80,finish:'loss',caller:'veteran'});
+ Object.assign(b,{phase:2,wind:4,heat:2,trust:3,pinRoll:60,sixBeat:true,...opts});
+ api.startTag(b,3,'signal'); b.tag.legal='johnny';
+ assert.ok(api.wrestleBeat(b,'pair-hot',{delivery:{kind:'hot-tag',route}}));
+ assert.equal(b.tag.legal,'you');
+ if(route==='blocked'||b.careerAccess?.restricted){
+   assert.equal(b.tag.hotRun,undefined);
+   assert.equal(api.nextBoutPhase(b),3);
+   return;
+ }
+ assert.equal(b.tag.hotRun,'ready');assert.equal(api.nextBoutPhase(b),2);
+ assert.match(b.last.text,/clothesline/);assert.equal(b.last.result,null);
+ assert.equal(api.wrestleBeat(b,move),false,'Cannot spend the comeback before advancing');
+ b.last=null;
+ assert.deepEqual(Array.from(api.boutOptions(b),x=>x[0]),['pair-hot-kick','pair-hot-drag']);
+ const read=api.matchChoiceReadout(b,move);
+ assert.equal(read.body.max,move==='pair-hot-kick'?1:0);
+ assert.ok(api.wrestleBeat(b,move));assert.equal(b.last.result,null);
+ assert.equal(b.heat,6);
+ assert.equal(b.wind,move==='pair-hot-kick'?2:4);
+ assert.equal(b.wear,move==='pair-hot-kick'?1:0);
+ assert.equal(b.tag.hotRun,undefined);
+ assert.equal(api.nextBoutPhase(b),3);
+ b.last=null;b.phase=3;assert.ok(api.wrestleBeat(b,'pair-simple'));
+ assert.equal(b.last.result.won,false,'The booked loss is unchanged');
+}
+incoming('direct','pair-hot-kick');
+incoming('lunge','pair-hot-drag');
+incoming('blocked','pair-hot-kick');
+incoming('direct','pair-hot-kick',{careerAccess:{restricted:true}});
+const weak=api.startBout({body:80,finish:'win',caller:'veteran'});
+Object.assign(weak,{phase:2,wind:1,heat:3,sixBeat:true});
+api.startTag(weak,3,'signal');
+weak.tag.hotRun='ready';
+assert.deepEqual(Array.from(api.boutOptions(weak),x=>x[0]),['pair-hot-drag']);
+assert.match(source,/pair-hot' && b\?\.tag\?\.hotRun==='ready' && motion==='tag'\) return 'clothesline'/);
+assert.match(source,/pair-hot-kick'\) return 'dropkick'/);
 if(process.argv.includes('--trace'))process.stdout.write(JSON.stringify(arr,null,2));
-else console.log('Plain tag, ref looking away, early input, one-press timed tag, miss and full-Crowd lock passed.');
+else console.log('Plain tag, ref looking away, early input, one-press timed tag, miss, full-Crowd lock and the incoming Bushido comeback passed.');
