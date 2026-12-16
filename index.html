@@ -7098,7 +7098,12 @@ function interstateLoadout(step, state) {
     L('narr',helped
       ? 'Just before one. Robby’s at the wheel. You got the boards onto the trailer in time to beat the hall’s lock-up. Next weekend there’s another one, eight hours the other way.'
       : 'Well after one. Robby’s driving. You turn sideways to find a way to sit that doesn’t make your legs ache. Next weekend there’s another one, eight hours the other way.',
-      'n',{ctx:{loc:'Robby',place:'Interstate · On the road',bg:'deadlineDrive'}})
+      'n',{ctx:{loc:'Robby',place:'Interstate · On the road',bg:'deadlineDrive'}}),
+    ...(state.f.oneOffReturnedRing ? [
+      L('johnny','Well? Anyone from your fan club wait around for you tonight?','h',{ctx:{loc:'Robby',place:'Interstate · On the road',bg:'deadlineDrive'}}),
+      L('you','She gave me these sandwiches. Said we looked like nobody had fed us.','n',{ctx:{loc:'Robby',place:'Interstate · On the road',bg:'deadlineDrive'}}),
+      L('johnny','I take it all back. This is the big time. Is that one chicken?','h',{ctx:{loc:'Robby',place:'Interstate · On the road',bg:'deadlineDrive'}})
+    ] : [])
   ];
 }
 function genPost(cfg, scene){
@@ -15802,6 +15807,15 @@ function namedExchangePanel(opponent,b) {
     return {kind:'rocco', path:'assets/wrestlers/rocco-exchange-close.webp', words:'On your feet.'};
   return null;
 }
+function firstTagComic(b) {
+  const last=b.last;
+  if (!b.firstTag || !b.tag || b.mask || last?.result || last?.injuryAlert) return null;
+  if (last?.move==='pair-johnny' && b.tag.legal==='johnny' && b.heat>last.heatBefore)
+    return {kind:'first-tag-robby', path:'assets/robby/laughing.webp', words:'You lot with me?', caption:'Robby · Wins the first cheer', line:'Robby gets the first cheer. From the apron, you catch their spare man watching the ref.'};
+  if (last?.move==='pair-wait' && b.heat>last.heatBefore)
+    return {kind:'first-tag-rail', path:'assets/crowd-inserts/front-row.webp', words:'Make the tag!', caption:'Front row · The clap catches', line:b.tag.legal==='johnny' ? 'You start the clap. A kid joins in, then the adults. The ref turns to your corner.' : 'Robby needles a kid into clapping for you. The adults join in. The ref turns to your corner.'};
+  return null;
+}
 function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=false) {
   const panel=$('exchangePanel'), b=it.b, last=b.last;
   // A legal hand slap isn't automatically a highlight. Only cut to the
@@ -15809,11 +15823,30 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   const hotTag=b.tag && !s.circuit && !b.mask && b.bushidoGear!==false &&
     ['you','johnny'].includes(b.tag.legal) && last?.move==='pair-hot' && last.motion==='tag' &&
     b.heat>=4 && b.heat-last.heatBefore>=2;
-  if (!last || last.result || (b.tag && !hotTag) || b.drill || b.format==='rumble' ||
+  const firstTagPanel=firstTagComic(b);
+  if (!last || last.result || (b.tag && !hotTag && !firstTagPanel) || b.drill || b.format==='rumble' ||
       b.turnDisplayed || last.injuryAlert || $('boutArt').dataset.interruption ||
       (['near-you','near-opp'].includes(last.motion) && (!nearResolved || last.result))) {
     panel.hidden=true;
     syncExchangeScore();
+    return;
+  }
+  if(firstTagPanel) {
+    const picture=panel.querySelector('img');
+    picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
+    const src=artworkURL(firstTagPanel.path);
+    if(picture.getAttribute('src')!==src)picture.src=src;
+    panel.querySelector('blockquote').textContent=firstTagPanel.words;
+    panel.querySelector('figcaption').textContent=firstTagPanel.caption;
+    panel.dataset.speaker=firstTagPanel.kind==='first-tag-robby'?'you':'crowd';
+    panel.dataset.beat='exchange';
+    panel.dataset.reaction=firstTagPanel.kind;
+    panel.setAttribute('data-closeup','');
+    panel.style.setProperty('--reaction-delay','0s');
+    panel.classList.remove('exchange-reveal');
+    panel.hidden=false;
+    syncExchangeScore();
+    if(animate && !FAST){void panel.offsetWidth;panel.classList.add('exchange-reveal');}
     return;
   }
   if(hotTag) {
@@ -15990,6 +16023,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   });
   if (b.storySpot === 'recoveryHeel') Object.assign(STAGE_JOB,{
     0:'Opening · Let them catch you without a fall',1:'Heat · Work the room, not your body',3:'Finish · Give them the agreed pin'
+  });
+  if (b.firstTag) Object.assign(STAGE_JOB,{
+    0:'Eight minutes · Who gets them watching?',1:'Cut off · Give the front row a reason to clap',
+    2:'The tag · Make sure the ref sees it',3:'Take the fall · Keep the agreed finish'
   });
   const STAGE_NAME = b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
   exchange.hidden = false;
@@ -16376,6 +16413,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       : 'For the featured bonus: '+featured.gaps.join(' · ')+'.';
     job.append(target);
   }
+  const firstTagInset=firstTagComic(b);
   const showCallInFull = !!last || !!b.firstTag || b.storySpot==='firstFramehouse' || (b.storySpot==='ash' && b.phase===1) || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6;
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
@@ -16387,7 +16425,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   dialogue.className = 'dialogue';
   dialogue.textContent = turn
     ? 'The announcer says the winner of your singles match goes to the front of the queue for a title shot. You put out a hand. Robby drops you from behind while the crowd is still working out whether you’re teammates.'
-    : last ? last.text : boutCue(b);
+    : last ? firstTagInset?.line || last.text : boutCue(b);
   renderFinishBudget(it);
   showMatchPayoff(it);
   drawExchangePanel(it,opponent,who,animate,moveBeat,kickout && (countShown || !animate || FAST));
@@ -16397,6 +16435,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   }[art.dataset.interruption];
   ringCue.textContent = result ? '' : last ? (incoming==='strike' && NPC_RING_STYLES[b.opponentStyle] ?
     (b.opponentStyle==='bull' ? moveBeat.line : 'His '+NPC_RING_STYLES[b.opponentStyle].strike+' lands') : ringMoveBeat(matchMoveBeat(last,b),b)?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
+  if (!comicExchangeDesktop.matches && firstTagInset && !$('boutArt').dataset.interruption)
+    ringCue.textContent=firstTagInset.words;
   if (last && !result && b.controlLostAt===b.phase) ringCue.textContent=headline;
   ringCue.hidden = !ringCue.textContent;
   ringCue.toggleAttribute('data-result', !!last);
@@ -17079,11 +17119,20 @@ function firstTagOrigin() {
 function firstTagAftermath(it,result) {
   const clean=!result.method && !result.changedFinish && !result.fumbled;
   const picked=it.b.heat>=3;
+  const curtain={loc:'One Night Only',place:'At the curtain · After your tag',bg:'backstage'};
   return [
-    L('narr',(result.method==='medical' ? 'You stay with the ref after the stoppage. Robby keeps an eye on the hall while you’re assessed.' :
-      picked ? 'You play it straight from the apron. Robby mouths off and gets the kids laughing anyway. They’re reaching for both of you by the end, even with the other team taking up most of the match.'
-      : 'You keep trying to get the room back. The bit that works is the look Robby gives the front row while you’re asking the ref to do his job.'),
-      'n',{ctx:ONE_OFF_CTX.mainEarly}),
+    result.method==='medical'
+      ? L('narr','You stay with the ref after the stoppage. Robby keeps an eye on the hall while you’re assessed.','n',{ctx:curtain})
+      : L('johnny',picked
+        ? 'We’re halfway through the curtain and they’re still clapping. You make ’em want to see a tag. I make ’em laugh when they don’t get it. Reckon that works both ways, mate.'
+        : 'Didn’t get much out of that lot. But when you were talking to the ref, that kid was pulling the same face I was. There’s a double act in there somewhere.',
+        picked?'h':'n',{ctx:curtain,look:'wrestler'}),
+    ...(result.method==='medical' ? [] : [
+      L('johnny','You know what they never warn you about in wrestling school? The ring rats. Groupies everywhere, mate. It’s a curse.','h',{ctx:curtain,look:'wrestler'}),
+      L('narr','A woman in a faded flanno calls you back to the rail. “If I tell you my husband’s in the car, will you still sign it ‘with love’?” You laugh, sign your ring name, and stay for the photo. She holds the poster right way up for it.','n',{ctx:{...ONE_OFF_CTX.bell,place:'At the rail · Before the main event'},look:'wrestler'}),
+      L('johnny','“With love,” she says. I got “Can you move? You’re in his photo.”','h',{ctx:curtain,look:'wrestler'}),
+      L('you','You did say they’d be everywhere. You’re the one standing in the way.','h',{ctx:curtain,look:'wrestler'})
+    ]),
     L('narr','Twenty minutes into the main, the clown paint on Wade’s face has gone pink. Mick leaves bloody handprints on the canvas when he gets his feet under him. There’s a kid crying in the front row. Dad puts a hand over the kid’s eyes and takes them outside.','n',{ctx:ONE_OFF_CTX.mainEarly}),
     L('promo','We’ve still got the rest to do. Don’t ring it yet.','hurt',{ctx:ONE_OFF_CTX.mainEarly,nm:'Wade Kells',role:'Still calling spots'}),
     L('narr','The canvas has darkened where they keep coming down. A crash sends another family towards the door. Wade stops long enough to point Mick back to the middle, not long enough to look at the seats.','n',{ctx:ONE_OFF_CTX.mainLate}),

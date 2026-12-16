@@ -25,11 +25,12 @@ const {pathToFileURL}=require('node:url');
     });
     assert.deepEqual(state,{helped,left:!helped,body:helped?68:70});
     // Skip the tag bout itself; enter at the original drive step as after the tag payout.
-    await page.evaluate(()=>{
+    await page.evaluate(hasHistory=>{
      const saved=parseSave(localStorage.getItem(SAVE_KEY));s=saved.s;s.res=null;s.q=null;s.qi=0;
+     if(hasHistory)s.f.oneOffReturnedRing=true;
      s.step=story[s.scene].steps.findIndex(st=>st.interstateLoadout);
      show();finishTyping();
-    });
+    },helped);
     const panel=page.locator('#momentPanel');
     const file=helped?'interstate-packdown-shared.webp':'interstate-packdown-left.webp';
     await page.waitForFunction(f=>{const i=$('momentPanel').querySelector('img');return !$('momentPanel').hidden && i.src.endsWith(f)&&i.complete&&i.naturalWidth>1000},file);
@@ -50,6 +51,15 @@ const {pathToFileURL}=require('node:url');
     assert.equal(await page.evaluate(()=>s.bod),68,'resuming an applied result does not repeat its effects');
     await next.click(); await page.evaluate(()=>finishTyping());
     assert.match(await page.locator('#dialogue').textContent(),helped?/Just before one/:/Well after one/);
+    if(helped){
+     for(const line of [/fan club/,/sandwiches/,/This is the big time/]){
+      await next.click(); await page.evaluate(()=>finishTyping());
+      assert.match(await page.locator('#dialogue').textContent(),line);
+      const box=await next.boundingBox();
+      assert.ok(box && box.y+box.height<=height+1,'Robby banter must not cut off Continue');
+     }
+     assert.equal(await page.evaluate(()=>s.bod),68,'The banter changes no Body stats');
+    }
     await next.click(); await page.evaluate(()=>finishTyping());
     assert.match(await page.locator('#dialogue').textContent(),/I’m the heel/);
     await page.evaluate(()=>{
