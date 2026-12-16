@@ -5,7 +5,7 @@ const {pathToFileURL}=require('node:url');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
  try {
- for(const [width,height] of [[1366,768],[1024,576],[390,844]]) {
+ for(const [width,height] of [[2048,1152],[1366,768],[1024,576],[390,844]]) {
   const p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.goto(pathToFileURL(resolve(__dirname,'../index.html')).href+'?fast');
@@ -44,13 +44,20 @@ const {pathToFileURL}=require('node:url');
   await p.evaluate(()=>{
    s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,bod:75,sk:15,stageSeen:3,scene:story.findIndex(sc=>sc.stage===3)});
    const it=makeBout({opp:'Brayden “The Bull” Hart',caller:'showboat',finish:'win',venue:'pcyc',w:2,ctx:{loc:'A kid’s birthday party',place:'On the lawn',bg:'partyLawn'}});
-   Object.assign(it.b,{phase:3,format:'sprint',sixBeat:true,carny:'party',position:'centre',wind:4,trust:4,careerAccess:{condition:29,restricted:false},heat:3,wear:2,regional:{back:3},strain:{back:2},bushidoGear:true});
+   Object.assign(it.b,{phase:3,format:'sprint',sixBeat:true,carny:'party',position:'centre',wind:4,trust:2,careerAccess:{condition:18,restricted:true},heat:3,wear:2,regional:{back:3},strain:{back:2},bushidoGear:true});
    s.q=[it];s.qi=0;showScreen('play');buildTimeline();updateBars();show();finishTyping();
   });
   const damage=p.locator('.comic-damage'), crowd=p.locator('.comic-crowd');
   assert.equal(await damage.isVisible(),true);
   if(width>=980) {
-   assert.match(await damage.textContent(),/75\/100.*Match-ready 29\/100.*Wear at bell: \+2.*Back 5\/12/s);
+   assert.match(await damage.textContent(),/75\/100.*Match-ready 16\/100.*At bell: −4 Body.*Back 5\/12/s);
+   const arena=await p.locator('#boutArt').boundingBox(), call=await p.locator('#dbox').boundingBox();
+   assert.match(await p.locator('#finishBudget').textContent(),/Simple cover71\/100.*Grounded pin70\/100.*Full sequence69\/100/s);
+   const view=await p.locator('#boutArt').evaluate(x=>x.viewBox.baseVal.width);
+   assert.ok(view<=355 && arena.x+arena.width<=call.x,'Camera tightens and the briefing stays off the canvas');
+   assert.equal(await p.locator('#choices [data-move=refuse-finish]').count(),0);
+   for(const [id,text] of [['safe-singles','0 extra Body lost'],['technical-cover','−1 Body'],['booked','−2 Body']])
+    assert.equal(await p.locator('#choices button[data-move='+id+'] .bout-body-cost').textContent(),text);
    assert.equal(await crowd.getAttribute('data-reaction'),'clap');
    assert.equal(await crowd.locator('.comic-crowd-stack .on').count(),3);
    assert.equal(await crowd.locator('img').first().evaluate(el=>getComputedStyle(el).animationName),'none');

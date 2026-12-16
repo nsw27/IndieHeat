@@ -37,10 +37,15 @@ const base=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html'
   });
   await p.getByRole('button',{name:'Read party offer'}).click();
   assert.match(await p.locator('dialog[open]').innerText(),/I saw you at Kestrel/);
-  assert.match(await p.locator('dialog[open]').innerText(),/\$26 total.*\$8 return fuel.*\$18 show supplies/);
+  assert.match(await p.locator('dialog[open]').innerText(),/\$38 total.*\$20 return fuel.*\$18 show supplies/);
   await p.keyboard.press('Escape');
   assert.equal(await p.evaluate(()=>s.mo.offers.filter(o=>o.carny==='party').length),1);
-  assert.match(await p.evaluate(()=>weekBookingPrompt(s.mo.offers.find(o=>o.carny==='party'),0,0,{}, {...s,mon:20})),/\$6 short.*\$26 trip.*no lift/);
+  const costs=await p.evaluate(()=>({local:['pcyc','awf','backyard','bcw','av','stranger'].map(v=>VENUES[v].fuel),
+    inter:offerFare({v:'tntInter'}),country:offerFare({v:'country'}),coast:offerFare({v:'widebay'}),
+    bills:monthlyBills(),circuit:CIRCUIT_BILLS}));
+  assert.ok(costs.local.every(n=>n>=20));
+  assert.deepEqual([costs.inter,costs.country,costs.coast,costs.bills,costs.circuit],[80,70,80,160,105]);
+  assert.match(await p.evaluate(()=>weekBookingPrompt(s.mo.offers.find(o=>o.carny==='party'),0,0,{}, {...s,mon:20})),/\$18 short.*\$38 trip.*no lift/);
   assert.equal(await p.evaluate(()=>genOffers(3).offers.some(o=>o.carny==='party')),false);
   for(const [w,h,crew,venue] of [[2048,1152,'cover','pcyc'],[1366,768,'cover','pcyc'],[1024,576,'share','pcyc'],[390,844,'cover','pcyc'],[1280,720,'share','widebay']]) {
    await p.setViewportSize({width:w,height:h});
@@ -62,7 +67,7 @@ const base=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html'
     }
     await button.click();await p.evaluate(()=>finishTyping());
    };
-   await next();assert.match(await p.locator('#dialogue').textContent(),venue==='pcyc'?/local drive.*\$8.*return fuel/:/Four hours each way.*\$80/);
+   await next();assert.match(await p.locator('#dialogue').textContent(),venue==='pcyc'?/local drive.*\$20.*return fuel/:/Four hours each way.*\$80/);
    await next();
    if(w===1366 && process.env.PARTY_CAPTURE){await p.waitForTimeout(1250);await p.screenshot({path:'/tmp/ih-bday-arrival.png'});}
    assert.match(await p.locator('#dialogue').textContent(),/smoke.*takes a call/);
@@ -83,6 +88,16 @@ const base=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html'
    assert.equal(result.winner,'win');assert.equal(result.fare,0);
    assert.equal(result.body,crew==='cover'?42:43);
    assert.equal(result.heat,crew==='cover'?2:1);
+   if(w===1366){
+    const legacy=await p.evaluate(()=>{
+     const old=structuredClone(s), call=old.q.find(row=>row.t==='call');
+     call.partyFarePaid=8;old.mon+=12;
+     const pre=old.q.find(row=>row.kind==='party-drive');pre.e.mon=-8;
+     return parseSave(JSON.stringify({v:SAVE_V,s:old})).s.q.find(row=>row.t==='call').partyFarePaid;
+    });
+    assert.equal(legacy,8,'an in-flight legacy trip must keep its original charge');
+   }
+
    await p.evaluate(()=>{s.qi=s.q.findIndex(row=>row.t==='call');show();finishTyping();});
    assert.equal(await p.evaluate(()=>validState(parseSave(localStorage.getItem(SAVE_KEY)).s)),true);
    await p.evaluate(()=>{takeShowCall(s.q[s.qi],'talk');finishTyping();});

@@ -28,6 +28,12 @@ assert.equal(nose.last.result.method,'medical');assert.equal(nose.inRingInjury.s
 const head=setup({head:2});assert.ok(f.wrestleBeat(head,'eat-stiff',{random:()=>.99}));
 assert.equal(head.last.result.method,'medical');assert.equal(head.inRingInjury.site,'head');
 assert.equal(head.last.injuryPressure,true);
+assert.equal(head.last.forcedSpotWear,3);
+assert.equal(head.last.npcAction,'slam');
+assert.equal(head.last.moveStrain.shoulder,2);
+assert.equal(head.last.moveStrain.neck,1);
+assert.match(head.last.text,/crosses both arms in an X/);
+
 assert.ok(head.last.text.includes('tries to haul you up anyway'));
 const report={b:{...head,medicalAccount:'ref'},opp:'Rocco Steel',venue:'bcw'};
 const quiet={b:{...head,medicalAccount:'later'},opp:'Rocco Steel',venue:'bcw'};
@@ -46,6 +52,11 @@ const staysProfessional=setup({head:2},{caller:'veteran',trust:4});
 assert.ok(f.wrestleBeat(staysProfessional,'eat-stiff',{random:()=>.99}));
 assert.equal(staysProfessional.last.result.method,'medical');
 assert.equal(staysProfessional.last.injuryPressure,undefined);
+assert.equal(staysProfessional.last.forcedSpotWear,undefined);
+assert.equal(staysProfessional.last.moveStrain.shoulder,undefined);
+assert.equal(head.wear,staysProfessional.wear+3);
+assert.equal(head.takenBumps,staysProfessional.takenBumps+1);
+assert.match(staysProfessional.last.text,/crosses both arms in an X/);
 head.last=null;
 assert.equal(f.boutOptions(head).length,0);
 const muscle=setup({hamstring:6},{strain:{hamstring:2}});

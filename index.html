@@ -2228,6 +2228,10 @@
               <figure id="crowdInsert" class="ring-crowd-insert" hidden aria-hidden="true">
                 <img alt=""><figcaption></figcaption>
               </figure>
+              <div class="medical-x" id="medicalX" role="status" hidden>
+                <img alt="Referee crosses both arms in an X">
+                <strong>Referee X <small>Match stopped</small></strong>
+              </div>
               </div>
               <div class="ring-feedback">
               <div class="crowd-bar" id="crowdBar" hidden><span>Crowd</span><b id="crowdChant"></b></div>
@@ -2274,6 +2278,7 @@
           <details id="boutDetails" class="bout-details" hidden><summary id="boutDetailsLabel">Full call</summary></details>
           <div class="dialogue" id="dialogue"></div>
           <aside class="bout-payoff" id="boutPayoff" aria-label="Ringside reactions" hidden></aside>
+          <aside class="finish-budget" id="finishBudget" aria-label="Body forecast for the finish" hidden></aside>
           <div class="result-summary" id="resultSummary" hidden></div>
           <div class="next-ind" id="nextInd">▼</div>
         </div>
@@ -6611,7 +6616,7 @@ function circuitEnding(){
    ===================================================================== */
 const NUMW = ['one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
 const WEEKW = ['First','Second','Third','Fourth'];
-const SLOTS = 3, STORY_BILLS = 120, CIRCUIT_BILLS = 80;
+const SLOTS = 3, STORY_BILLS = 160, CIRCUIT_BILLS = 105;
 const monthlyBills = () => s.circuit ? CIRCUIT_BILLS : STORY_BILLS;
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const capF = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -6625,15 +6630,18 @@ const fillT = (t, c) => t.replace(/\{(\w+)\}/g, (m, k) => c[k] != null ? c[k] : 
 function curStage(){ return s.circuit ? 6 : story[Math.min(s.scene, story.length - 1)].stage; }
 
 /* ---------- Venues. Named bookings are only used once the story has introduced them. ---------- */
+const LOCAL_RETURN_FUEL = 20;
+// Quotes already queued in older careers remain valid and are never charged again.
+const LEGACY_LOCAL_FARES = Object.freeze({awf:12,pcyc:8,backyard:6,stranger:16,tntInter:50,bcw:12});
 const VENUES = {
-  awf:       { name:'A WAL show at the hall', vague:'A hall show out west', flav:'Folding chairs, a card table on the door, and a crowd that knows every regular by name.', bg:'hall', who:'tnt', fuel:12, ring:'standard', stages:[2,3], foodChance:.18 },
-  pcyc:      { name:'Saturday night at the Kestrel Youth Hall', vague:'A youth-club show on a Saturday', flav:'Basketball lines under the ring, a canteen, and a lot of kids up way past bedtime.', bg:'show', who:'promo', fuel:8, ring:'standard', stages:[2,3], foodChance:.16 },
-  backyard:  { name:'A backyard fundraiser', vague:'A backyard fundraiser', flav:'It’s a borrowed ring, a raffle and a sausage sizzle. The organiser has a short match for you.', bg:'backyardShow', who:'promo', nm:'The Organiser', role:'Running the raffle', fuel:6, ring:'soft', stages:[2,7], w:.7, foodChance:.35 },
-  stranger:  { name:'A promoter you haven’t met', vague:'A promoter you haven’t met', flav:'The booker wants a short match before the main card. The poster is already being laid out.', bg:'backstage', who:'promo', nm:'The New Promoter', role:'First time working for him', fuel:16, ring:'tight', stages:[2,7], w:.7, foodChance:.10 },
-  tntInter:  { name:'Crimson Star’s interstate convention date', vague:'An interstate convention date', flav:'Two hours each way. The convention car park is $50, and Crimson sometimes has $50 for the wrestlers.', bg:'show', who:'tnt', fuel:0, ring:'cold', stages:[3,6], minDemand:12, parking:50 },
-  bcw:       { name:'A Redgum show in the shed', vague:'A shed show out west', flav:'Corrugated iron, a barbecue out the side, and a crowd that likes it loud.', bg:'shed', who:'pwife', fuel:12, ring:'tight', stages:[4,7], foodChance:.32 },
+  awf:       { name:'A WAL show at the hall', vague:'A hall show out west', flav:'Folding chairs, a card table on the door, and a crowd that knows every regular by name.', bg:'hall', who:'tnt', fuel:22, ring:'standard', stages:[2,3], foodChance:.18 },
+  pcyc:      { name:'Saturday night at the Kestrel Youth Hall', vague:'A youth-club show on a Saturday', flav:'Basketball lines under the ring, a canteen, and a lot of kids up way past bedtime.', bg:'show', who:'promo', fuel:LOCAL_RETURN_FUEL, ring:'standard', stages:[2,3], foodChance:.16 },
+  backyard:  { name:'A backyard fundraiser', vague:'A backyard fundraiser', flav:'It’s a borrowed ring, a raffle and a sausage sizzle. The organiser has a short match for you.', bg:'backyardShow', who:'promo', nm:'The Organiser', role:'Running the raffle', fuel:LOCAL_RETURN_FUEL, ring:'soft', stages:[2,7], w:.7, foodChance:.35 },
+  stranger:  { name:'A promoter you haven’t met', vague:'A promoter you haven’t met', flav:'The booker wants a short match before the main card. The poster is already being laid out.', bg:'backstage', who:'promo', nm:'The New Promoter', role:'First time working for him', fuel:25, ring:'tight', stages:[2,7], w:.7, foodChance:.10 },
+  tntInter:  { name:'Crimson Star’s interstate convention date', vague:'An interstate convention date', flav:'Two hours each way. Set aside $30 for the return fuel and $50 to park. Crimson sometimes has $50 for the wrestlers.', bg:'show', who:'tnt', fuel:30, ring:'cold', stages:[3,6], minDemand:12, parking:50 },
+  bcw:       { name:'A Redgum show in the shed', vague:'A shed show out west', flav:'Corrugated iron, a barbecue out the side, and a crowd that likes it loud.', bg:'shed', who:'pwife', fuel:24, ring:'tight', stages:[4,7], foodChance:.32 },
   oneoff:    { name:'One Night Only',who:'promo',nm:'Wade Kells',role:'One-off organiser',fuel:0,ring:'standard' },
-  av:        { name:'A Framehouse Wrestling card', vague:'A function-room show that films everything', flav:'Carpet, round tables, a bar at the back, and a camera on every corner.', bg:'show', who:'av', fuel:14, showCosts:36, ring:'tight', stages:[4,7], minDemand:18, foodChance:.10 },
+  av:        { name:'A Framehouse Wrestling card', vague:'A function-room show that films everything', flav:'Carpet, round tables, a bar at the back, and a camera on every corner.', bg:'show', who:'av', fuel:LOCAL_RETURN_FUEL, showCosts:30, ring:'tight', stages:[4,7], minDemand:18, foodChance:.10 },
   country:   { name:'The country show out west', vague:'A country hall, a long drive away', flav:'Three to four hours each way. Budget a full tank. Nobody has put in for fuel up front.', bg:'shed', who:'promo', nm:'The Country Promoter', role:'Runs the hall show', fuel:COUNTRY_PURSE.fuel, ring:'soft', stages:[4,7], foodChance:.23 },
   widebay:   { name:'Coastal League Wrestling in Ternhaven', vague:'A coastal show up north', flav:'Four hours each way, plus ring crew. More than twelve hours for a $50 promise.', bg:'bay', who:'promo', nm:'CLW Promoter', role:'Runs the coast shows', fuel:80, ring:'standard', stages:[6,7], minDemand:20, foodChance:0 },
   interstate:{ name:'', who:'promo', nm:'The Interstate Promoter', role:'Runs the card', foodChance:.15 },
@@ -7050,7 +7058,7 @@ function framehouseExpenses(ctx) {
     e:{ mon:-offerFare({v:'av'}) }, mood:'tired', ctx });
 }
 function fareDescription(v) {
-  return VENUES[v].parking ? 'parking' : VENUES[v].showCosts ? 'show costs' : 'fuel';
+  return VENUES[v].parking ? (VENUES[v].fuel ? 'return fuel and parking' : 'parking') : VENUES[v].showCosts ? 'show costs' : 'fuel';
 }
 const SHOW_BRIEFS = {
   curfew:'Finish before curfew', community:'Work a clean match', walkup:'Hold the walk-up crowd',
@@ -7159,8 +7167,9 @@ function partyQuote(o) {
   return {coast, fuel, setup, total:fuel+setup, drive:coast?'4 hr each way':'Local drive',
     sender:coast?'Ternhaven Promoter':'Pat · Kestrel contact'};
 }
-function partyCostsText(o) {
+function partyCostsText(o,paidFuel=null) {
   const q=partyQuote(o);
+  if(Number.isInteger(paidFuel)) {q.fuel=paidFuel;q.total=q.fuel+q.setup;}
   return '$'+q.total+' total · $'+q.fuel+' return fuel'+(q.setup?' + $'+q.setup+' show supplies':'');
 }
 function partyInvite(o) {
@@ -11272,7 +11281,8 @@ function runHotTag(box, it, onDone, onBack) {
     const effect = document.createElement('small');
     for (const [label,kind] of [[route.cost ? '−'+route.cost+' '+route.who : 'No Stamina cost',route.cost?'cost':'neutral'],
       [route.crowd ? '+'+route.crowd+' Crowd' : 'Crowd unchanged',route.crowd?'gain':'neutral'],
-      ...(route.teamwork ? [['+'+route.teamwork+' Teamwork','gain']] : [])]) {
+      ...(route.teamwork ? [['+'+route.teamwork+' Teamwork','gain']] : []),
+      [route.wear?'−1 Body · −2 if cut off':'0 extra Body lost',route.wear?'cost':'neutral']]) {
       const chip = document.createElement('b');
       chip.dataset.impact=kind; chip.textContent=label; effect.append(chip);
     }
@@ -12415,7 +12425,8 @@ function paintPartyTrail(it) {
     if(label===phase)item.setAttribute('aria-current','step');
     steps.append(item);
   }
-  total.textContent=partyCostsText(offer);
+  const paidFuel=s.q?.find(row=>row.t==='call' && row.w===it.w && row.bout?.b?.carny==='party')?.partyFarePaid;
+  total.textContent=partyCostsText(offer,paidFuel);
   info.append(steps,total);scene.append(info);
 }
 function renderPartyCrew(it) {
@@ -13680,7 +13691,9 @@ function ringsideCall(b) {
   if (!b.trust && !b.drill) return 'The ref wants the finish. Your opponent won’t meet your eye.';
   const winner = b.finish === 'win' ? 'You’re booked to win.' : 'He’s booked to win.';
   if (!bookedFinishReady(b)) return winner + ' You’re struggling to put the finish together. Adding another move makes it harder.';
-  return winner + ' You’ve got room to work the full finish.';
+  if(canSimplifySingles(b) && ((currentRingBody(b) ?? 100)<35 || b.flare))
+    return winner + ' You can keep that result without taking another hard fall.';
+  return winner + ' Choose how much to put into the finish.';
 }
 
 const MATCH_REACTIONS = {
@@ -13690,8 +13703,8 @@ const MATCH_REACTIONS = {
 };
 const MATCH_MOVE_TONES = {
   push:['party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
-  team:['turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
-  safe:['safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
+  team:['technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
+  safe:['bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
 
 function matchEnding(b, result) {
@@ -13703,9 +13716,7 @@ function ringsideReaction(b) {
   if (!last.result && b.controlLostAt===b.phase) return 'CUT OFF · He takes control · the comeback is his';
   if (matchEnding(b,last.result) === 'elimination') return last.result.won ? 'Last wrestler in' : 'Over the top rope';
   if (last.result?.method === 'countout') return 'The referee counts you out · the match is over';
-  if (last.result?.method === 'medical') return last.injuryPressure && !b.medicalAccount
-    ? 'He still wants his spot · The ref is close enough to hear you'
-    : 'Medical stoppage · The referee ends it';
+  if (last.result?.method === 'medical') return 'Referee X · The referee ends it';
   if (last.result?.method === 'dq') return 'Referee calls for the bell';
   if (last.result?.extraSpot === 'landed') return b.tag ? 'Double-team lands · the room is up' : 'Big slam lands · the room is up';
   if (last.result?.extraSpot === 'missed') return 'The extra spot falls apart · the room cools';
@@ -13990,7 +14001,7 @@ function updateBoutCamera() {
         ? 'M-150 62H650M-150 100H650M-150 139H650'
         : 'M26 62Q250 67 474 62M26 100Q250 105 474 100M26 139Q250 144 474 139');
     }
-    const width = comic ? ratio * base : Math.max(wide ? 285 : 265, Math.min(wide ? 476 : 390, ratio * base));
+    const width = Math.max(wide ? 285 : 265, Math.min(comic ? (wide ? 405 : 355) : (wide ? 476 : 390), ratio * base));
     // A tall window shows the raked seats above the ring instead of empty dark.
     const height = Math.min(base + 100, Math.max(base, width / ratio));
     art.toggleAttribute('data-tall', height > base + 6);
@@ -14587,16 +14598,15 @@ function matchCrowdAppeal(b, result) {
 
 function finishChoiceNote(it, key) {
   const { b } = it;
-  if (key === 'safe-singles') {
-    const {site}=bookedCoverLoad(b);
-    return 'Keep booked winner · '+(site?'Protect your '+INJURIES[site].name.toLowerCase():'No extra Body wear')+' · No bump · +1 base Rep';
-  }
+  if (key === 'safe-singles' || key === 'pair-simple') return 'Keep the booked result · +1 base Rep'+(b.flare && INJURIES[b.flare] ? ' · Protect your '+INJURIES[b.flare].name.toLowerCase() : '');
+  if (key === 'technical-cover') return 'Keep the booked result · +2 base Rep · No big fall';
+  if (key === 'bell-hold') return 'Keep the draw · +1 base Rep';
   if (key === 'booked' && nearRopes(b)) return 'Rope break likely';
   if (key === 'pair-finish' || key === 'booked') {
     if (bookedFinishReady(b)) {
       const {site}=key==='booked'?bookedCoverLoad(b):{};
-      return 'Keep booked winner · +3 base Rep'
-        +(site?' · '+INJURIES[site].name+' strain +1':key==='booked'&&!b.drill&&b.finish==='loss'?' · Take a bump':'');
+      return 'Keep the booked result · +3 base Rep'
+        +(site?' · May flare your '+INJURIES[site].name.toLowerCase():'');
     }
     if (b.tag) return b.tag.sync ? 'Legal wrestler is spent · The finish can fall apart' : 'Out of sync · The other team can take the fall';
     return b.trust ? 'Out of stamina · The finish can fall apart' : 'Partner won’t follow the call';
@@ -15031,8 +15041,9 @@ const PARTY_REACTIONS = {
 const OPPONENT_ROLES = { veteran:'Veteran · calls the match', bully:'Hits hard · crowds you', showboat:'Showboat · wants the spotlight' };
 function vsStatusLines(it) {
   const b = it.b;
-  const breath = b.wind >= 4 ? 'Fresh' : b.wind >= 2 ? 'Breathing hard' : b.wind === 1 ? 'Gassed' : 'Running on empty';
-  const you = (b.mask ? 'Heel · ' : 'You · ') + breath + (b.wear >= 4 ? ' · Hurting' : b.wear >= 2 ? ' · Sore' : '');
+  const breath = b.wind >= 4 ? 'Breath steady' : b.wind >= 2 ? 'Breathing hard' : b.wind === 1 ? 'Gassed' : 'Running on empty';
+  const effectiveBody=currentRingBody(b) ?? (100-(b.wear||0));
+  const you = (b.mask ? 'Heel · ' : 'You · ') + breath + (effectiveBody<25 || b.wear >= 4 ? ' · Body hurting' : effectiveBody<50 || b.wear >= 2 ? ' · Body sore' : '');
   if (b.tag) {
     const robby = b.tag.wind >= 4 ? 'Fresh' : b.tag.wind >= 2 ? 'Breathing hard' : 'Gassed';
     const team = 'Teamwork ' + b.tag.sync + '/4';
@@ -15323,7 +15334,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   outcome.hidden = !result || showFinishCount;
   outcome.dataset.result = turn ? 'turn' : !result ? '' : result.method==='medical' ? 'medical' : result.draw ? 'draw' : result.won ? 'win' : 'loss';
   outcome.textContent = turn ? 'Robby turns on you' : !result ? '' : ending === 'elimination' ? (result.won ? 'You win the rumble' : 'You’re eliminated') : ending === 'countout' ? 'Count-out' :
-    result.method === 'medical' ? (last.injuryPressure && !b.medicalAccount ? 'He’s still trying to get you up' : 'Match stopped for assessment') : result.method === 'dq' ? 'Disqualification' : result.draw ? 'Draw' : pinVictory ? 'You win by pinfall · 3 count' : result.won ? 'You win'
+    result.method === 'medical' ? 'Match stopped for assessment' : result.method === 'dq' ? 'Disqualification' : result.draw ? 'Draw' : pinVictory ? 'You win by pinfall · 3 count' : result.won ? 'You win'
       : b.finish === 'loss' && !result.fumbled && !result.changedFinish && ending === 'pin' ? 'You lose · As booked: job done' : 'You lose';
   if (!turn && ending === 'pin') {
     if (result.changedFinish) outcome.textContent += ' · Finish changed';
@@ -15331,7 +15342,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     else if (result.fumbled) outcome.textContent += ' · Finish broke down';
     else if (['safe','safe-singles','pair-simple'].includes(last.move)) outcome.textContent += ' · Quick finish';
   }
-  if (animate && result && !turn && !countedFinish && !b.drill && !(last.injuryPressure && !b.medicalAccount)) {
+  const signal=$('medicalX');
+  signal.hidden=result?.method!=='medical';
+  $('vn').toggleAttribute('data-medical-stop',!signal.hidden);
+  signal.toggleAttribute('data-hit-delay',!!(animate && last?.forcedSpotWear));
+  if(!signal.hidden) signal.querySelector('img').src=artworkURL('assets/comic-buttons/stop.webp');
+  if (animate && result && !turn && !countedFinish && !b.drill && result.method!=='medical') {
     const behindNow = crowdBehind(b, result);
     const stampLine = behindNow === 'roar' ? 'They’re chanting your name' : behindNow === 'warm' ? 'The rail is still with you' : outcome.textContent;
     finishStamp(result,ending,stampLine);
@@ -15699,6 +15715,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   dialogue.textContent = turn
     ? 'The announcer says the winner of your singles match goes to the front of the queue for a title shot. You put out a hand. Robby drops you from behind while the crowd is still working out whether you’re teammates.'
     : last ? last.text : boutCue(b);
+  renderFinishBudget(it);
   showMatchPayoff(it);
   drawExchangePanel(it,opponent,who,animate,moveBeat,kickout && (countShown || !animate || FAST));
   if(animate)queueCrowdInsert(it,{contact:moveBeat?.delay||0,nearResolved:kickout && countShown});
@@ -15741,7 +15758,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       chip.textContent = label + (delta > 0 ? ' +' : ' −') + Math.abs(delta);
       payoff.append(chip);
     }
-    if (!b.drill && !b.mask) {
+    if (!b.drill) {
       const wearAdded = b.wear - (last.wearBefore ?? b.wear);
       for (const [label,style] of [[wearAdded > 0 ? 'Body −'+wearAdded+' after match' : '', 'down'],
         [last.move === 'slam' && last.motion === 'slam' && b.comebackStandout ? 'Crowd Appeal +1 after match if you keep the agreed result' : '', 'up']]) {
@@ -15761,20 +15778,25 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     if(last.injuryAlert){
       const warning=document.createElement('strong');
       warning.className='chip down';
-      warning.textContent=last.injuryAlert.kind==='stop' ? (last.injuryPressure?'You can’t continue · Get the ref’s attention':'Medical stoppage · No further wrestling') :
+      warning.textContent=last.injuryAlert.kind==='stop' ? 'Referee X · No further wrestling' :
         INJURIES[last.injuryAlert.site].name+' injury · Short finish available';
       payoff.append(warning);
+      if(last.forcedSpotWear){
+        const chip=document.createElement('span');chip.className='chip down';
+        chip.textContent='Forced extra exchange: −'+last.forcedSpotWear+' Body included';payoff.append(chip);
+      }
     }
     for(const [site,amount] of Object.entries(last.moveStrain||{})){
       if(last.overreach?.site===site) continue;
       const chip=document.createElement('span');chip.className='chip down';
       chip.textContent=INJURIES[site].name+' +'+amount+' strain after match';payoff.append(chip);
     }
-    if (payoff.childElementCount) choices.append(payoff);
+    if (payoff.childElementCount && result?.method!=='medical') choices.append(payoff);
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : 'Through the curtain';
     if (last.result?.method==='medical' && last.injuryPressure && !b.medicalAccount) {
       appendMedicalAccountChoices(it,choices);
     } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
     if (countedFinish && animate) runPinFinish(it,pose,impact,pinVictory);
     else if (kickout && !turn && animate && !countShown) runNearFallReplay(it,last.motion==='near-you');
     return;
@@ -15893,8 +15915,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
       (b.phase === 3 || key === 'refuse-finish' ? finishChoiceNote(it, key) : '')) || matchChoiceHint(b, key);
     const timing = matchTimingKind(b,key);
-    const {risk,impacts,regional}=['hot-tag','five-count'].includes(timing) ? {risk:null,impacts:[]} : s.circuit ? {risk:staminaOverreach(b,key),impacts:[]} : matchChoiceReadout(b,key);
-    if (cost || risk || impacts.length || timing || regional) {
+    const readout=matchChoiceReadout(b,key,matchWearScenarios(b,timing));
+    const {risk,impacts,regional,body}=['hot-tag','five-count'].includes(timing)
+      ? {...readout,risk:null,impacts:[],regional:null} : readout;
+    if (cost || risk || impacts.length || timing || regional || body) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
@@ -15927,13 +15951,20 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         }
       }
       const immediate=impacts.filter(i=>i.name!=='Body wear');
-      const lasting=impacts.filter(i=>i.name==='Body wear');
+      if(body && !b.drill) button.dataset.wear=body.max===0?'none':body.max===1?'light':body.max===2?'medium':'heavy';
       const effects=(caption,list,injury=null)=>{
         const strip=document.createElement('span');strip.className='bout-impact-readout';
         const title=document.createElement('small');title.className='bout-impact-when';title.textContent=caption;strip.append(title);
         for (const {name,value} of list) {
           const chip=document.createElement('strong');chip.dataset.impact=value>0?'gain':'cost';
           chip.textContent=(value>0?'+':'−')+Math.abs(value)+' '+(name==='Body wear'?'Body':name);
+          strip.append(chip);
+        }
+        if(caption==='After bell' && body && !b.drill){
+          const chip=document.createElement('strong');chip.dataset.impact=body.max>0?'cost':'neutral';
+          chip.className='bout-body-cost';
+          chip.textContent=body.min===body.max ? (body.max ? '−'+body.max+' Body' : '0 extra Body lost') :
+            body.min===0 ? 'Up to −'+body.max+' Body' : '−'+body.min+' to −'+body.max+' Body';
           strip.append(chip);
         }
         if(injury){
@@ -15944,7 +15975,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         note.append(strip);
       };
       if(immediate.length) effects('Now',immediate);
-      if(lasting.length||regional) effects('After bell',lasting,regional);
+      if(body&&!b.drill||regional) effects('After bell',[],regional);
       if (!regional && b.sixBeat && !b.drill && !b.tag && key==='slam' && timing==='lift') {
         const exposure=document.createElement('span');exposure.className='match-timing-hint';
         exposure.textContent='Missed lift: shoulder strain';note.append(exposure);
@@ -15986,7 +16017,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const cue = ending === 'elimination' ? (result.won ? ['mat','bell','ringRoar'] : ['mat'])
         : pin ? (motion==='slam' && actionCue ? [actionCue] : [])
         : kick ? []
-        : result?.method==='medical' && b.last.injuryPressure ? ['mat']
+        : result?.method==='medical' ? ['mat','bell']
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
         : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
       const cameraCue = ['trade-his-reel','reel-take-back'].includes(move) ? ['cameraSnap'] : [];
@@ -16070,8 +16101,29 @@ const COMPACT_MATCH_CALLS={
   'rehearsed-comeback':'Use the rehearsed cue','known-chant':'Start their chant',
   'rep-opening':'Ask for your comeback','rep-cue':'Ask for a clear cue',
   'turn-centre':'Bring him to centre','quick-counter':'Counter now',
+  'technical-cover':'Grounded pin','safe-singles':'Simple cover','bell-hold':'Hold until the bell',
   'slow-ash':'Work the hold','give-ash-finisher':'Feed his finisher','show-ash-boos':'Let them boo'
 };
+function renderFinishBudget(it) {
+  const panel=$('finishBudget'), b=it.b;
+  panel.hidden=true;panel.replaceChildren();
+  if (b.last || !canSimplifySingles(b)) return;
+  const available=new Set(boutOptions(b).map(([key])=>key));
+  if (!available.has('technical-cover') || !available.has('booked') || !bookedFinishReady(b)) return;
+  const title=document.createElement('b');title.textContent='Body after the bell';
+  const list=document.createElement('div');
+  const carried=matchBodyBill(b,{overbooked:it.overbooked});
+  for(const [key,label] of [['safe-singles','Simple cover'],['technical-cover','Grounded pin'],['booked','Full sequence']]) {
+    const body=matchChoiceReadout(b,key).body;
+    if (!body) continue;
+    const row=document.createElement('span'), value=document.createElement('strong');
+    const min=Math.max(0,s.bod-carried-body.max), max=Math.max(0,s.bod-carried-body.min);
+    value.textContent=(min===max?String(min):min+'–'+max)+'/100';
+    row.append(label,value);list.append(row);
+  }
+  const foot=document.createElement('small');foot.textContent='Includes the wear you’ve already taken.';
+  panel.append(title,list,foot);panel.hidden=false;
+}
 function arrangeMatchCalls(box) {
   const cards=[...box.querySelectorAll('button[data-move]')];
   const openCards=cards.filter(el=>!el.hasAttribute('data-locked'));
@@ -16125,6 +16177,14 @@ function arrangeMatchCalls(box) {
   set(false);
 }
 
+function matchWearScenarios(b,timing) {
+  if(timing==='five-count') return [3,4,5].map(count=>({kind:timing,count}));
+  if(timing==='hot-tag') return [...hotTagApproaches(b).filter(r=>!r.locked).map(r=>r.key),
+    ...(hotTagBlockedRoute(b)?['blocked']:[])].map(route=>({kind:timing,route}));
+  const outcomes={rope:['hit','late'],lift:['hit','late'],chain:['hit','miss'],clap:['perfect','miss'],
+    nearfall:['hit','miss'],tuck:['hit','miss'],timing:['hit','miss'],crossbody:['hit','early','late']};
+  return (outcomes[timing]||[]).map(quality=>({kind:timing,quality}));
+}
 function matchTimingKind(b,key) {
   if (b.drill) return '';
   if (key === 'eat-stiff' && tuckReadReady(b)) return 'tuck';
@@ -16455,19 +16515,21 @@ function applyMedicalAccount(state,it) {
   if (!b.last?.injuryPressure) return '';
   if (b.medicalAccount==='ref') {
     if (Object.hasOwn(OPP_CALLERS,opp) && state.peers[opp]!=='burned') state.peers[opp]='reported-pressure';
+    const record=b.last.forcedSpotWear ? ' The ref writes down that he forced another exchange after you told him to stop.' :
+      ' The ref writes down that he tried to pull you up.';
     if (medicalAccountFriction(b)) {
       state.rel[venue]=Math.max(-4,(state.rel[venue]||0)-1);
-      return ' The ref writes down that he tried to pull you up. The booker tells you not to make a thing of it about one of his regulars. The other wrestler hears who spoke to the ref.';
+      return record+' The booker tells you not to make a thing of it about one of his regulars. The other wrestler hears who spoke to the ref.';
     }
-    return ' The ref writes down that he tried to pull you up. The booker doesn’t argue with the stoppage, but the other wrestler tells the locker room you made him look bad.';
+    return record+' The booker doesn’t argue with the stoppage, but the other wrestler tells the locker room you made him look bad.';
   }
   return ' You tell the ref you can’t continue and leave the argument there. Later you write down exactly what he said. By the time you open the group chat, he’s already said you just forgot the next spot.';
 }
 function appendMedicalAccountChoices(it,box) {
   const b=it.b;
   for (const [key,label,preview] of [
-    ['ref','Tell the ref he tried to make you continue','The ref records it · He’ll remember you spoke up'+(medicalAccountFriction(b)?' · Strains things with this booker':'')],
-    ['later','Tell the ref you’re done. Write it down later','Same stoppage · Keep your own account · He gets his story out first']
+    ['ref','Tell the ref what happened','The ref records it · He’ll remember you spoke up'+(medicalAccountFriction(b)?' · Strains things with this booker':'')],
+    ['later','Write your own account backstage','Same stoppage · Keep your own account · He gets his story out first']
   ]) {
     const btn=document.createElement('button');
     btn.type='button';btn.className='choice-btn';btn.dataset.medicalAccount=key;
@@ -16477,14 +16539,14 @@ function appendMedicalAccountChoices(it,box) {
     btn.onclick=()=>{
       if(!btn.isConnected || s.q?.[s.qi]!==it || b.medicalAccount)return;
       stopTyping();
-      b.medicalAccount=key;playCues(['bell']);advanceBout(it);
+      b.medicalAccount=key;advanceBout(it);
     };
     box.append(btn);
   }
 }
 function finishMedicalBout(it,result) {
   const {b,w,ctx}=it, site=b.inRingInjury.site;
-  const wear=2+b.wear, impact=matchFinishInjuryImpact(b,result,wear) || {};
+  const wear=matchBodyBill(b,{overbooked:it.overbooked,result}), impact=matchFinishInjuryImpact(b,result,wear) || {};
   impact[site]=Math.max(5,impact[site]||0);
   s.f.ringMedicalSite=site;
   recordStoryVenue(it.venue,'Medical stoppage');
@@ -16521,7 +16583,7 @@ function finishBout(it, result) {
   const earnedAppeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'||b.reelOutcome==='ceded'?1:0)) + Number(expoWonOver) + (featureDelivered ? 2 : 0) + (behind === 'roar' || behind === 'warm' ? 1 : 0);
   const conditioning=conditioningMatchCost(b,result,earnedAppeal);
   const appeal = earnedAppeal - conditioning.appeal;
-  const wear = (b.drill || b.storySpot === 'recoveryHeel' ? 0 : 2) + b.wear + (it.overbooked ? 6 : 0) + conditioning.wear;
+  const wear = matchBodyBill(b,{overbooked:it.overbooked,result});
   if (s.circuit && !b.drill && !b.mask) {
     s.circuit.shows++;
     if (!s.circuit.venues.includes(it.venue)) s.circuit.venues.push(it.venue);
@@ -17683,7 +17745,7 @@ function genMonthEnd(){
   const mo = s.mo, shows = mo.played, hadIncome = mo.cal.some(c => c.gap === 'work' || c.gap === 'ot' || c.collected || c.keptShift);
   const e = {}; let txt = pick('bills', T.bills);
   const due = monthlyBills();
-  txt += ` Household bills are $${due} this month. Training, gear, food and travel for shows come out separately when you spend it.`;
+  txt += ` Household essentials are $${due} this month. Show meals, training, gear and travel come out separately when you spend it.`;
   const pay = Math.min(due, Math.max(0, s.mon));
   e.mon = -pay;
   if (pay < due) {
@@ -17974,6 +18036,7 @@ function validBout(it) {
       && Object.entries(b.strain).every(([site,value]) => Object.hasOwn(INJURIES,site) && Number.isInteger(value) && value >= 1 && value <= 8))
     && (b.inRingInjury==null || Object.hasOwn(INJURIES,b.inRingInjury.site) && ['modify','stop'].includes(b.inRingInjury.kind))
     && (b.last?.injuryPressure==null || b.last.injuryPressure===true && b.inRingInjury?.kind==='stop' && b.last.result?.method==='medical')
+    && (b.last?.forcedSpotWear==null || [2,3].includes(b.last.forcedSpotWear) && b.last.injuryPressure===true)
     && (b.medicalAccount==null || ['ref','later'].includes(b.medicalAccount) && b.last?.injuryPressure===true)
     && (b.last?.injuryAlert==null || b.inRingInjury && b.last.injuryAlert.site===b.inRingInjury.site && b.last.injuryAlert.kind===b.inRingInjury.kind)
     && (b.last?.moveStrain == null || typeof b.last.moveStrain==='object' && !Array.isArray(b.last.moveStrain)
@@ -18213,10 +18276,14 @@ function validState(x){
       || (i.t === 'call' && !!x.mo && i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && i.bout
         && validBout(i.bout) && Object.hasOwn(SHOW_CARDS, i.bout.venue) && (i.bout.b.format === 'tag' || Object.hasOwn(OPP_CALLERS, i.bout.opp))
         && (i.partyFarePaid==null || !x.circuit && i.bout.b.carny==='party' && i.fare===0 &&
-          i.partyFarePaid===offerFare(x.mo.offers.find(o=>o.id===x.mo.cal[i.w].show) || {v:i.bout.venue}))
+          (i.partyFarePaid===offerFare(x.mo.offers.find(o=>o.id===x.mo.cal[i.w].show) || {v:i.bout.venue})
+            || i.bout.venue==='pcyc' && i.partyFarePaid===LEGACY_LOCAL_FARES.pcyc))
         && (i.partyFarePaid!=null || i.fare === offerFare({ v:i.bout.venue, reply:i.bout.reply })
           || (i.fare === offerFare({ v:i.bout.venue, reply:i.bout.reply }) + 20 && x.mo.offers.some(o => o.id === x.mo.cal[i.w].show && o.earnedFeature))
           || (i.fare === 0 && x.mo.offers.some(o => o.id === x.mo.cal[i.w].show && o.loan))
+          || (Object.hasOwn(LEGACY_LOCAL_FARES,i.bout.venue) && (i.fare===LEGACY_LOCAL_FARES[i.bout.venue]
+            || i.fare===LEGACY_LOCAL_FARES[i.bout.venue]+20 && x.mo.offers.some(o=>o.id===x.mo.cal[i.w].show && o.earnedFeature)
+            || i.bout.reply==='crew-return' && i.fare===Math.max(0,LEGACY_LOCAL_FARES[i.bout.venue]-8)))
           || (i.bout.venue === 'widebay' && [28, 72].includes(i.fare))
           || (i.bout.venue === 'tntInter' && i.fare === 65)
           || (i.bout.venue === 'av' && i.fare === 14)

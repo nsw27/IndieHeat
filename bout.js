@@ -141,7 +141,7 @@ function workExtraFinish(b) {
     fumbled:!landed, extraSpot:landed ? 'landed' : 'missed' };
   b.wind -= 2;
   b.heat += landed ? 2 : -1;
-  b.wear += landed ? 2 : 4;
+  b.wear += landed ? 3 : 4;
   if (tag) {
     tag.wind = boutLimit(tag.wind - 2, 6);
     tag.sync = boutLimit(tag.sync + (landed ? 1 : -2), 4);
@@ -437,7 +437,7 @@ function heelLedExchange(b) {
     cue:'The comeback’s done. You called it, they took over, and now the pin belongs to them.',
     moves:{
       'heel-finish-booked':{label:'Set up their finishing move and let them pin you'},
-      ...(b.wind <= 1 || b.trust <= 1 ? {'heel-finish-simple':{label:'Call a simple cover instead of forcing the last move'}} : {})
+      'heel-finish-simple':{label:'Give them a simple cover without another fall'}
     }
   };
   return null;
@@ -713,16 +713,37 @@ function canUseScoutedRead(b) {
 function scoutedReadLabel(b) {
   return {veteran:'Give him the forearm you spotted',bully:'Get a boot to the rope before he crowds you',showboat:'Catch him turning to the front row'}[b.caller];
 }
+// A low-impact finish is a normal wrestling call, not an emergency exit.
 function canSimplifySingles(b) {
-  return b.sixBeat && b.phase===3 && !b.tag && !b.drill && !b.mask && !b.politics
+  return b.phase===3 && !b.tag && !b.drill && !b.politics
     && !['timed','rumble'].includes(b.format) && !b.storySpot && !nearRopes(b)
-    && !b.heelLed && !b.faceCoach && b.trust>0
-    && (b.wind<=1 || b.careerAccess?.restricted || b.careerAccess?.condition < 30);
+    && !b.heelLed && !b.faceCoach;
 }
 function bookedCoverLoad(b) {
-  if (!canSimplifySingles(b) || !bookedFinishReady(b)) return {wear:0,site:null};
-  const wear=Math.max(0,Math.min(12-b.wear,b.flare?2:1));
-  return {wear,site:wear>(b.prep?.rested?1:0) && b.flare ? b.flare : null};
+  if (b.drill || !bookedFinishReady(b)) return {wear:0,site:null};
+  const worn = b.careerAccess?.restricted || b.careerAccess?.condition < 30 || b.wind <= 1;
+  return {wear:worn && b.flare ? 3 : 2,site:worn && b.flare ? b.flare : null};
+}
+// Authored branches can charge more. This only fills the missing contact
+// cost on ordinary moves; a break, crowd beat or partner taking the fall
+// does not spend the player's Body.
+function matchBodyBill(b,{overbooked=false,result=null}={}) {
+  const base=b.drill || b.storySpot==='recoveryHeel' ? 0 : 2;
+  return base + (b.wear||0) + (overbooked?6:0) + (b.conditioningSlip && !b.drill && !result?.method ? 1 : 0);
+}
+function minimumContactWear(b,move,motion,result,playerLegal) {
+  if (b.drill || b.storySpot==='recoveryHeel' || result?.method === 'medical') return 0;
+  if (['safe-singles','injury-adjust','heel-finish-simple','pair-simple','return-cover','bell-hold'].includes(move)) return 0;
+  if (b.tag) {
+    if (move==='pair-finish' && playerLegal) return result?.fumbled ? 2 : 1;
+    if (!playerLegal && !['pair-rush','pair-blind','extra-finish'].includes(move)) return 0;
+  }
+  if (['rehearsed-comeback','skill-chain','body-rebound','expo-crossbody','rush'].includes(move) && motion==='strike')
+    return ['body-rebound','expo-crossbody','rush'].includes(move) ? 2 : 1;
+  if (motion==='slam' || motion==='bump') return 1;
+  if (motion==='near-you' || motion==='near-opp') return 1;
+  if (['turn-counter','cutoff','frame','heel-cutoff'].includes(move) && motion==='strike') return 1;
+  return 0;
 }
 function canGiveCalHisFullSpot(b) {
   return b.wind >= 2 && (b.rehearsed || b.trust >= 3);
@@ -813,8 +834,12 @@ const INCOMING_SLAMS=Object.freeze({
 function incomingSlamPlan(b) { return INCOMING_SLAMS[b.opponentStyle] || INCOMING_SLAMS.usual; }
 function isBraydenCutoff(b,move) { return b.opponentStyle==='bull' && npcStrikeSpot(b) && ['sell','turn-sell'].includes(move); }
 
+function currentRingBody(b) {
+  return Number.isInteger(b.careerAccess?.condition) ? Math.max(0,b.careerAccess.condition-(b.wear||0)) : null;
+}
+
 function matchMoveRequirements(b, key) {
-  const a = b.careerAccess;
+  const a = b.careerAccess, ready = currentRingBody(b);
   const missing = [];
   if (b.sixBeat && !b.tag && !b.drill && !b.mask && !b.storySpot) {
     for(const site of PROTECT_ON_MOVE[key]||[]) {
@@ -833,8 +858,8 @@ function matchMoveRequirements(b, key) {
     trust(1); wind(1);
   }
   if (key === 'body-rebound') {
-    if (!a?.body) missing.push(a?.restricted ? 'recover from injury' :
-      Number.isInteger(a?.condition) ? 'Body '+a.condition+'/'+MATCH_STAT_THRESHOLDS.body : MATCH_STAT_THRESHOLDS.body+' Body');
+    if (!a?.body || ready!=null && ready<MATCH_STAT_THRESHOLDS.body) missing.push(a?.restricted ? 'recover from injury' :
+      ready!=null ? 'Body '+ready+'/'+MATCH_STAT_THRESHOLDS.body : MATCH_STAT_THRESHOLDS.body+' Body');
     wind(3); trust(1);
     if (nearRopes(b)) missing.push('move away from ropes');
   }
@@ -850,8 +875,8 @@ function matchMoveRequirements(b, key) {
     const plan=incomingSlamPlan(b), condition=MATCH_STAT_THRESHOLDS.lift+plan.bodyExtra;
     wind(plan.needWind);trust(plan.needTrust);
     if (a?.restricted) missing.push('recover from injury');
-    else if (Number.isInteger(a?.condition) && a.condition<condition)
-      missing.push('Body '+a.condition+'/'+condition);
+    else if (ready!=null && ready<condition)
+      missing.push('Body '+ready+'/'+condition);
     for(const site of ['back','neck','tailbone']) {
       const load=Math.min(12,(b.regional?.[site]||0)+(b.strain?.[site]||0));
       if(load>=5) missing.push(REGION_LABEL[site]+' strain '+load+'/12 · let it settle below 5');
@@ -862,7 +887,7 @@ function matchMoveRequirements(b, key) {
   if (key==='merc-powerbomb') {
     wind(4); trust(3);
     if (a?.restricted) missing.push('recover from injury');
-    else if (!(a?.condition>=72)) missing.push('Body '+(a?.condition||0)+'/72');
+    else if (!(ready>=72)) missing.push('Body '+(ready||0)+'/72');
     if (nearRopes(b) || b.position==='floor') missing.push('move to centre ring');
     if (b.ring==='soft' && !b.checked) missing.push('check the soft mat');
     const back=Math.min(12,(b.regional?.back||0)+(b.strain?.back||0));
@@ -873,7 +898,7 @@ function matchMoveRequirements(b, key) {
     if (b.heat<3) missing.push('Crowd '+b.heat+'/3');
     if (b.conditioningSlip) missing.push('Conditioning slipped · do mobility, footwork or an active gym session');
     if (a?.restricted) missing.push('recover from injury');
-    else if (!(a?.condition>=55)) missing.push('Body '+(a?.condition||0)+'/55');
+    else if (!(ready>=55)) missing.push('Body '+(ready||0)+'/55');
     for (const site of ['knee','hamstring','groin']){
       const load=Math.min(12,(b.regional?.[site]||0)+(b.strain?.[site]||0));
       if(load>=5) missing.push(REGION_LABEL[site]+' strain '+load+'/12 · let it settle below 5');
@@ -883,8 +908,8 @@ function matchMoveRequirements(b, key) {
   if (key==='heel-heat-slam') {
     wind(3); trust(2);
     if (a?.restricted) missing.push('recover from injury');
-    else if (Number.isInteger(a?.condition) && a.condition<MATCH_STAT_THRESHOLDS.lift)
-      missing.push('Body '+a.condition+'/'+MATCH_STAT_THRESHOLDS.lift);
+    else if (ready!=null && ready<MATCH_STAT_THRESHOLDS.lift)
+      missing.push('Body '+ready+'/'+MATCH_STAT_THRESHOLDS.lift);
     if (b.ring==='soft' && !b.checked) missing.push('check the soft mat');
   }
   if (key === 'reel-take-back') missing.push(...reelSpotNeeds(b));
@@ -900,7 +925,7 @@ function matchMoveRequirements(b, key) {
     b.politics || b.storySpot || b.liberty || b.interruptions || b.lastLocal || b.botchedSpot || b.reelAgenda) return missing;
   const body = n => {
     if (a.restricted) missing.push('recover from injury');
-    else if (a.condition < n) missing.push('Body '+a.condition+'/'+n);
+    else if (ready < n) missing.push('Body '+ready+'/'+n);
   };
   if (key === 'rush') body(MATCH_STAT_THRESHOLDS.jump);
   if (key === 'slam' || key === 'extra-finish') { body(MATCH_STAT_THRESHOLDS.lift); trust(2); }
@@ -939,6 +964,16 @@ function canAssessRingInjury(b) {
 }
 function wrestlerPressuresAfterInjury(b,alert) {
   return alert.kind==='stop' && (b.caller==='bully' || b.caller==='showboat' || b.trust<=2);
+}
+// The referee still ends the bout. Some partners ignore the first signal
+// long enough to force an extra spot; resolve that once, with no player input.
+function ignoredStoppage(b,alert) {
+  if (alert.kind!=='stop') return null;
+  if (b.caller==='bully') return {wear:3,wind:2,action:'slam',strain:{shoulder:2,neck:1},
+    line:'He forces one last rough exchange. Your shoulder and neck take the weight before the ref pulls him away.'};
+  if (b.caller==='showboat' && b.trust<=2) return {wear:2,wind:1,action:'strike',strain:{back:2},
+    line:'He plays to the camera and forces the last beat anyway. Your back jars on the way down. The ref steps between you.'};
+  return null;
 }
 function ringInjuryFor(b,delta) {
   if (!canAssessRingInjury(b)) return null;
@@ -983,6 +1018,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
     const booked = options.findIndex(([key]) => key==='booked');
     const slot = booked<0 ? 0 : booked + Number(bookedFinishReady(b));
     options.splice(slot,0,['safe-singles','Use a simple cover']);
+    if (b.trust>=2 && b.wind>=1) options.splice(slot+1,0,['technical-cover','Counter into a grounded pin']);
   }
   if (!b.heelLed && !b.faceCoach && !heelMayCut(b) && b.prep?.drilled && b.format !== 'rumble' && b.phase === (b.format === 'sprint' ? 0 : 2)) {
     options.push(['trained', b.tag ? 'Use the tag drill to clear the corner' :
@@ -1006,6 +1042,8 @@ function matchChoiceHint(b, key) {
       ...(b.heat > 0 ? ['Crowd cools'] : [])].join(' · ');
   }
   switch (key) {
+    case 'technical-cover': return 'Counter from a hold · Keep the booked winner';
+    case 'bell-hold': return 'Keep the draw without the final scramble';
     case 'injury-adjust': return 'No extra fall for you · Keep the booked winner · No big crowd spot';
     case 'skill-redirect': return '8 Skill · −1 Stamina · +1 Trust · No bump';
     case 'party-hat': return 'Give the kids a villain to scream at · Costs 1 Stamina';
@@ -1245,25 +1283,24 @@ function baseBoutOptions(b) {
   if (b.phase === 2) return [
     ['slam', 'Call the big slam'],
     ['flash', 'Take the wrist and chain a quick comeback'],
-    b.production === 'curfew' ? ['wrap', 'Signal the ref to bring it home'] :
+    b.production === 'curfew' ? ['wrap', 'Take a hold straight into the finish'] :
       b.production === 'camera' ? ['frame', 'Take the comeback towards the camera'] :
       ['breath', 'Take a knee and let the crowd come to you']
   ];
   if (b.phase === 4) return [
     ['give-two', b.rookie ? 'Give Nate a close two count' : 'Let him get a close two count'],
     ['take-two', 'Take the near fall for yourself'],
-    ['go-home', 'Wave it off and call for the finish']
+    ['go-home', 'Trade a hold instead of a near fall']
   ];
   if (b.format === 'timed') return [
     ['bell', 'Work to the bell as booked'],
     ['extra-finish', 'Add a big slam before the bell'],
-    ['refuse-finish', b.mask ? 'Walk out and take a count-out' : 'Tell the ref you can’t continue'],
+    ...(!b.drill && b.wind>0 && b.trust>0 ? [['bell-hold','Stay in a hold until the bell']] : []),
     ...(b.heat >= 4 && surprisePinChance(b) ? [['last-pin', 'Try to steal the pin before the bell']] : [])
   ];
   return [
     ...(nearRopes(b) && b.coverBroken ? [] : [['booked', 'Work the agreed pin sequence']]),
     ['extra-finish', 'Add a high-risk slam before the pin'],
-    ...(b.drill ? [] : [['refuse-finish', b.mask ? 'Walk out and take a count-out' : 'Tell the ref you can’t continue']]),
     ...(nearRopes(b) ? [['centre-cover', 'Move to centre ring for the booked finish']] : []),
     ...(!b.drill && !b.lastLocal && !b.trainingDebut && b.finish === 'loss' && b.heat >= 4 && surprisePinChance(b) ? [['steal', 'Try to take the pin without his agreement']] : [])
   ];
@@ -1276,19 +1313,21 @@ function staminaOverreach(b, move) {
   return wrestleBeat(scratch, move, {preview:true}) || null;
 }
 
-function matchChoiceReadout(b,move) {
+function matchChoiceReadout(b,move,deliveries=[]) {
   // Compare both ends of the roll range. Only show effects shared by both,
   // and never read the concealed roll from the live match.
-  const preview = pinRoll => wrestleBeat({...JSON.parse(JSON.stringify(b)),pinRoll},move,{preview:'choice'});
+  const preview = (pinRoll,delivery=null) => wrestleBeat({...JSON.parse(JSON.stringify(b)),pinRoll},move,{preview:'choice',delivery});
   const low=preview(0), high=preview(99);
-  if (!low || !high) return {risk:null, impacts:[], regional:null};
+  if (!low || !high) return {risk:null, impacts:[], regional:null, body:null};
   const impacts = Object.entries(low.delta).filter(([key,value])=>value && high.delta[key]===value)
     .map(([name,value])=>({name,value}));
   const risk=low.risk && high.risk
     ? low.risk.chance >= high.risk.chance ? low.risk : high.risk : low.risk || high.risk || null;
   const regional=low.regional && high.regional && low.regional.site===high.regional.site
     ? {...low.regional,load:Math.min(low.regional.load,high.regional.load)} : (low.regional||high.regional) && {...(low.regional||high.regional),conditional:true};
-  return {impacts,risk,regional};
+  const choices=[low,high,...deliveries.flatMap(d=>[preview(0,d),preview(99,d)]).filter(Boolean)];
+  const wear=choices.map(choice=>-choice.delta['Body wear']).sort((a,z)=>a-z);
+  return {impacts,risk,regional,body:{min:wear[0],max:wear.at(-1)}};
 }
 
 function canCallMercPowerbomb(b) {
@@ -1303,6 +1342,7 @@ function isDamianSuplex(b) { return b.damianSuplex===true && !b.mask && !b.tag &
 function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null} = {}) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
+  const playerLegal = !b.tag || b.tag.legal === 'you';
   const tagBefore = b.tag ? {partnerWindBefore:b.tag.wind, syncBefore:b.tag.sync} : {};
   const tagCount=move==='pair-double' && delivery?.kind==='five-count' && tagFiveCountReady(b) && Number.isInteger(delivery.count) && delivery.count>=1 && delivery.count<=5 ? delivery.count : null;
   const supportBefore = b.heelLed ? b.heelSupport : undefined;
@@ -1360,7 +1400,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     b.delivered = true;
     b.position = 'centre';
     b.wind -= big ? 2 : b.wind > 0 ? 1 : 0;
-    b.wear += big ? 1 : 0;
+    b.wear += big ? 2 : 1;
     b.trust++;
     b.heat += read === 'ready' ? (big ? 3 : 2) : read === 'building' ? 2 : 1;
     b.heelSupport += read === 'quiet' ? 1 : 0;
@@ -1373,6 +1413,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     const simple = move === 'heel-finish-simple', clean = simple || bookedFinishReady(b);
     motion = 'pin-loss';
     result = {won:false,rep:clean ? (simple ? 1 : 3) : -1,fumbled:!clean};
+    if (simple) b.heat--;
+    else b.wear+=2;
     text = simple ? 'You tell them to cover you without the extra move. They do. The ref counts three. You keep the finish without making your partner carry a tired exchange.'
       : clean ? 'You call the last exchange and give them room to hit the finish clean. They hook the leg and you stay down for the three.'
         : 'You’re out of step on the last move. The babyface changes the cover and gets the three, but you both feel the finish catch.';
@@ -1484,6 +1526,13 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.heat+=2; b.wind--; motion='strike';
       text='He turns to mug at the front row. You catch the opening just as you saw earlier. The crowd comes with you. It costs you a step to get there.';
     }
+  } else if (move === 'technical-cover') {
+    const won=b.finish==='win';
+    b.wind--; b.wear++; b.trust++;
+    result={won,rep:2}; motion=won?'pin-win':'pin-loss';
+    if (b.format==='sprint' && b.production==='curfew') b.delivered=true;
+    text=won ? 'He gives you the wrist. You roll through into the cover, and the crowd can follow the count. No lift, no big fall.'
+      : 'He turns your wrist escape into a cradle. You keep your shoulders down for the agreed three without taking another fall.';
   } else if (move === 'safe-singles') {
     const won=b.finish==='win';
     b.heat--;
@@ -1619,7 +1668,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       }
     } else if (move==='pair-simple') {
       const won=b.finish==='win';
-      motion=won?'pin-win':'pin-loss';
+      b.heat--; motion=won?'pin-win':'pin-loss';
       text=won
         ? 'You call for a simple cover instead of the sequence. The legal wrestler gets three without asking tired legs for another run.'
         : 'Robby passes the call. The other team takes a simple cover on the legal wrestler. The ref counts three for the team that was meant to win.';
@@ -1795,7 +1844,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     } else if (move === 'wrap') {
       b.wind++;
       b.delivered = true;
-      text = 'You catch the ref’s eye and give the signal. The ref crosses between you and gets your opponent headed straight for the finish.';
+      b.heat--;
+      text = 'You take a hold and give him the finish cue. No last big spot, and you make the deadline. The room quiets a little.';
     } else if (move === 'frame') {
       if (b.wind >= 2 && b.trust > 0) {
         b.wind -= 2; b.heat += 2; b.delivered = true; motion = 'strike';
@@ -1846,7 +1896,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   } else if (b.phase === 4) {
     if (move === 'go-home') {
       b.wind++; b.heat--;
-      text = 'You wave the ref across and take a breath while he passes the message. A few people sit back down.';
+      text = 'You settle into a wrist hold and call the finish. You get a breath without taking another fall. A few people sit back down.';
     } else if (b.wind >= (move === 'give-two' ? 2 : 3) && b.trust > 0) {
       b.wind -= move === 'give-two' ? 2 : 3;
       b.heat += move === 'give-two' ? 2 : 3;
@@ -1866,11 +1916,12 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   } else if (b.format === 'timed') {
     const triedPin = move === 'last-pin';
     const won = triedPin && surprisePinLands(b);
-    const safe = !triedPin && (!b.wind || !b.trust);
+    const safe = !triedPin && (move==='bell-hold' || !b.wind || !b.trust);
     const rep = triedPin ? surprisePinRep(won) : safe ? 1 : 3;
     if (triedPin) b.wear += won ? 1 : 2;
+    if (!triedPin && safe && move==='bell-hold') b.heat--;
     if (!triedPin && !safe) {
-      if (b.wind === 1) b.wear++;
+      b.wear++;
       b.wind--;
     }
     if (b.production === 'curfew' && !triedPin) b.delivered = true;
@@ -2001,10 +2052,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     b.heat--;
     text += ' ' + CROWD_DRIFT_LINE;
   }
+  b.wear=Math.max(b.wear, wearBefore + minimumContactWear(b,move,motion,result,playerLegal));
   // Count the landing before rest softens its wear. A lifted opponent is not
   // a bump taken by the player. A deliberately eased cover is not a hard fall.
   if (motion === 'bump' || motion === 'near-you' ||
-      (motion === 'pin-loss' && move !== 'return-cover' && !['safe-singles','heel-finish-simple'].includes(move))) {
+      (motion === 'pin-loss' && playerLegal && !['return-cover','technical-cover','safe-singles','pair-simple','injury-adjust','heel-finish-simple'].includes(move))) {
     b.takenBumps = (b.takenBumps || 0) + 1;
   }
   if (b.prep?.rested && b.wear > wearBefore) {
@@ -2050,7 +2102,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text += risk.hit ? ' Robby comes up sore. He tells you to keep the next exchange simple.' :
         ' Robby gets through it on empty. He’s a beat late to your next cue.';
     } else {
-      b.wear = Math.min(12, b.wear + risk.wear);
+      b.wear += risk.wear;
       if (risk.hit) {
         const site = riskSpot, load = short >= 2 ? 4 : 2;
         moveStrain[site]=Math.max(moveStrain[site]||0,load);
@@ -2077,6 +2129,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   if (b.tag) b.tag.wind = boutLimit(b.tag.wind, 6);
   const injuryAlert=!result ? ringInjuryFor(b,moveStrain) : null;
   const injuryPressure=!!(injuryAlert && wrestlerPressuresAfterInjury(b,injuryAlert));
+  const forcedSpot=injuryPressure ? ignoredStoppage(b,injuryAlert) : null;
   if (injuryAlert) {
     b.inRingInjury=injuryAlert;
     if (injuryAlert.kind==='stop') {
@@ -2085,13 +2138,23 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       motion='bump';
       if(injuryPressure) {
         text += injuryAlert.site==='head'
-          ? ' “I think I’m concussed.” He hears you. “We’ve still got my spot.” He takes your arm and tries to haul you up anyway. When the ref comes over he tells them you just need a second.'
-          : ' You tell him you can’t go on. “We’ve still got my spot.” He tries to pull you up anyway. When the ref comes over he says you’re just selling it.';
+          ? ' “I think I’m concussed.” He hears you. “We’ve still got my spot.” He takes your arm and tries to haul you up anyway.'
+          : ' You tell him you can’t go on. “We’ve still got my spot.” He tries to pull you up anyway.';
+        if (forcedSpot) {
+          b.wear+=forcedSpot.wear;b.wind-=forcedSpot.wind;b.trust--;b.heat--;
+          b.takenBumps=(b.takenBumps||0)+1;
+          b.strain ||= {};
+          for(const [site,load] of Object.entries(forcedSpot.strain)) {
+            const strain=Math.max(0,Math.min(8-(b.strain[site]||0),load));
+            if(strain) {b.strain[site]=(b.strain[site]||0)+strain;moveStrain[site]=(moveStrain[site]||0)+strain;}
+          }
+          npcAction=forcedSpot.action;
+          text+=' '+forcedSpot.line;
+        }
       } else {
-        text += injuryAlert.site==='head' ? ' You lose your place. Your opponent calls the ref over, then asks if they can still get their part on the next card.'
-          : injuryAlert.site==='nose' ? ' The ref calls it off for a possible break. Your opponent starts asking about his next booking before you’re through the curtain.'
-          : ' The ref sees you can’t move comfortably and stops the match for assessment. Your opponent is already asking how they’ll explain it to the booker.';
+        text += ' Your opponent backs off and gives the ref room to check on you.';
       }
+      text+=' The ref crosses both arms in an X and calls for help. The match is over. Nobody gets the pin.';
     } else {
       text += injuryAlert.site==='nose' ? ' The ref checks the nosebleed and clears you to finish. The big spots are off.'
         : ' The ref checks on you. You can work a simpler finish, but the big spots are off.';
@@ -2132,7 +2195,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const streakBefore = b.streak || 0;
   b.streak = b.heat > heatBefore ? Math.min(30, (b.streak || 0) + 1) : 0;
   b.bestStreak = Math.max(b.bestStreak || 0, b.streak);
-  b.last = { text, motion, result, ...(npcAction?{npcAction}:{}), heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(injuryAlert?{injuryAlert}:{}), ...(injuryPressure?{injuryPressure:true}:{}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
+  b.last = { text, motion, result, ...(npcAction?{npcAction}:{}), heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(injuryAlert?{injuryAlert}:{}), ...(injuryPressure?{injuryPressure:true}:{}), ...(forcedSpot?{forcedSpotWear:forcedSpot.wear}:{}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }
@@ -2185,9 +2248,8 @@ function tagOptions(b) {
     ['pair-finish', 'Work the booked finish with the legal wrestler'],
     ...(tagFinishRecovery(b)==='pair-fresh-finish' ? [['pair-fresh-finish','Tag the fresh wrestler in for the finish']] : []),
     ...(tagFinishRecovery(b)==='pair-recall-finish' ? [['pair-recall-finish','Get back to a hold and call the finish again']] : []),
-    ...(b.sixBeat && b.tag.sync>0 && !bookedFinishReady(b) ? [['pair-simple','Call for a simple cover instead']] : []),
+    ...(!b.drill ? [['pair-simple','Call a simple cover with the legal wrestler']] : []),
     ...(!b.firstTag ? [['extra-finish', 'Add a double-team before the booked pin']] : []),
-    ['refuse-finish', b.mask ? 'Walk out and take a team count-out' : 'Tell the ref your team can’t continue'],
     ...(!you && b.heat >= 4 && surprisePinChance(b) ? [['pair-blind', 'Blind-tag yourself into the finish']] : [])
   ];
 }
@@ -2230,7 +2292,7 @@ function hotTagApproaches(b) {
   const room = Math.max(0,6-b.heat);
   const route = (key,label,copy,cost,crowd,locked='')=>({
     key,label,copy,locked,cost,crowd:Math.min(room,crowd),teamwork:Math.min(1,Math.max(0,4-t.sync)),
-    who:own?'Your Stamina':'Robby’s Stamina'
+    who:own?'Your Stamina':'Robby’s Stamina',wear:own && key==='lunge'?1:0
   });
   return [
     route('direct',cleanView ? 'Reach straight for the tag' : 'Work an exchange, then tag',
@@ -2248,7 +2310,7 @@ function hotTagBlockedRoute(b) {
   if(!lunge)return null;
   // A missed dive doesn't invalidate the booked finish: the ref gets
   // between the wrestlers, then sees a plain tag after the restart.
-  return {...lunge,key:'blocked',crowd:0};
+  return {...lunge,key:'blocked',crowd:0,wear:lunge.wear?2:0};
 }
 
 function workTag(b, move, delivery = null) {
@@ -2305,7 +2367,7 @@ function workTag(b, move, delivery = null) {
         (delivery.route==='blocked' ? hotTagBlockedRoute(b) :
           hotTagApproaches(b).find(route => route.key === delivery.route && !route.locked));
       if (approach) {
-        if (you) b.wind -= approach.cost;
+        if (you) { b.wind -= approach.cost; b.wear += approach.wear; }
         else t.wind -= approach.cost;
         b.heat += approach.crowd;
         text = approach.key === 'blocked'

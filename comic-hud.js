@@ -9,7 +9,7 @@ const ComicHud = (() => {
     'sell-bump':/^(sell|turn-sell|cut-sell|party-big-bump|feed-his-reel)$/,
     'party-kid':/^(party-chop|party-kid-help)$/,
     'camera-call':/^(frame|frame-open)$/,
-    'time-bell':/^bell$/,
+    'time-bell':/^bell(?:-hold)?$/,
     'party-hat':/^party-hat$/,
     crowd:/^(play|party-high-five|party-chant|known-chant|heel|showboat)$/,
     nearfall:/^(take-two|give-two|heel-close-two)$/,
@@ -190,9 +190,10 @@ const ComicHud = (() => {
     ]).filter(([,load])=>load>0).sort((a,z)=>z[1]-a[1]);
     const areaName=site=>({tailbone:'Tailbone',hamstring:'Hamstring',shoulder:'Shoulder'}[site]||site[0].toUpperCase()+site.slice(1));
     damage.querySelector('[data-body]').textContent=Math.max(0,Math.min(100,careerBody||0))+'/100';
-    const ready=b.careerAccess?.condition;
+    const ready=currentRingBody(b);
     damage.querySelector('[data-condition]').textContent=Number.isInteger(ready) && ready!==careerBody ? 'Match-ready '+ready+'/100' : '';
-    damage.querySelector('[data-wear]').textContent=wear?'Wear at bell: +'+wear:'No extra wear yet';
+    const projectedWear=matchBodyBill(b,{overbooked:it.overbooked,result:b.last?.result});
+    damage.querySelector('[data-wear]').textContent=projectedWear?'At bell: −'+projectedWear+' Body'+(wear?' ('+wear+' from moves)':' before move wear'):'No Body wear yet';
     const strains=regions.map(([site,n])=>areaName(site)+' '+n+'/12');
     damage.querySelector('[data-region]').textContent=strains.length
       ? strains.slice(0,2).join(' · ')+(strains.length>2?' · +'+(strains.length-2)+' more':'') : 'No marked strain';

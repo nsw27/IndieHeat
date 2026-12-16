@@ -22,17 +22,18 @@ const {chromium} = require('playwright');
         if(!wrestleBeat(copy,move,{random:()=>0}) || !copy.last?.result) throw Error(id+': '+move+' did not finish');
         return copy.last;
       };
-      const clean=play('booked'), failed=play('refuse-finish'), short=play('safe-singles',1);
+      const clean=play('booked'), mat=play('technical-cover'), short=play('safe-singles',1);
+      const refuses=boutOptions(b).some(([key])=>key==='refuse-finish');
       const recap=finishBout(it,clean.result)[0];
       const nonWin=finishBout(it,{won:false,rep:-1,fumbled:true})[0];
-      return {id,booked,clean:clean.result,failed:failed.result,short:short.result,recap:recap.txt,nonWin:nonWin.txt};
+      return {id,booked,clean:clean.result,mat:mat.result,refuses,short:short.result,recap:recap.txt,nonWin:nonWin.txt};
     }));
     for(const row of checks) {
       assert.deepEqual(row.booked,{finish:'win',format:'sprint',politics:null},row.id);
       assert.equal(row.clean.won,true,row.id); assert.equal(row.short.won,true,row.id);
-      assert.equal(row.failed.won,false,row.id);
+      assert.equal(row.mat.won,true,row.id); assert.equal(row.refuses,false,row.id);
       assert.match(row.recap,/tunnel of high fives/,row.id); assert.doesNotMatch(row.nonWin,/tunnel of high fives/,row.id);
     }
-    console.log('All four party variants book the babyface to win. Clean and short finishes keep the win; walking off still loses.');
+    console.log('All four party variants book the babyface to win. Full, technical and short covers all keep the win.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
