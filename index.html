@@ -7998,7 +7998,7 @@ function renderCal(){
   el.querySelector('h4').prepend(ComicHud.badge('week'));
   for (let w = 0; w < 4; w++) {
     const cell = mo.cal[w];
-    el.querySelector(`#calw${w} [data-show]`).textContent = cell.keptShift ? 'Worked Saturday' : cell.crewOnly ? 'Ring crew only' : cell.missed ? 'Pulled out' : showName(w) || 'Free weekend';
+    el.querySelector(`#calw${w} [data-show]`).textContent = cell.keptShift ? 'Worked Saturday' : cell.crewOnly ? 'Ring crew only' : cell.recoveryWithdrawn ? 'Off card · Recovery' : cell.missed ? 'Pulled out' : showName(w) || 'Free weekend';
   }
 }
 
@@ -8110,7 +8110,7 @@ const LEDGER_BUCKETS = { gymDues:'Gym membership',
 function ledgerBucket(it, money) {
   if (['wage','ot'].includes(it.kind)) return 'work';
   if (it.kind === 'bills') return 'bills';
-  if (['gym','physio','light','rest'].includes(it.kind) || /training|physio/i.test(it.speaker||'')) return 'training';
+  if (['gym','physio','light','rest','recovery-hold'].includes(it.kind) || /training|physio/i.test(it.speaker||'')) return 'training';
   if (money > 0 && (['env','food','unpaid','match','merch-table-sale'].includes(it.kind) || /pay/i.test(it.speaker||''))) return 'wrestling';
   return money > 0 ? 'other' : 'travel';
 }
@@ -8260,6 +8260,13 @@ function renderQRes(it){
     if (fresh) { const pc = $('pcard'); pc.classList.remove('slump'); void pc.offsetWidth; pc.classList.add('slump'); }
   }
   if (it.kind==='social-poster-chef') extra=redgumFlyerPanel('chef');
+  if(it.kind==='recovery-hold' && s.mo) {
+    const dates=s.mo.cal.flatMap((cell,i)=>{
+      const offer=cell.recoveryWithdrawn && i>=it.w && i<it.w+2 && s.mo.offers.find(o=>o.id===cell.show);
+      return offer?[{i,offer}]:[];
+    });
+    if(dates.length)extra=recoveryDatesReceipt(dates,'Removed from your calendar');
+  }
   if (it.paySlip) extra = showEnvelopeReceipt(it);
   if (it.kind === 'bills' && s.mo && !s.circuit) extra = monthLedger();
   if (it.matchCard) {
@@ -12385,6 +12392,68 @@ function renderRileyThread(it) {
     choices.append(button);
   }
 }
+// This is the in-world public artwork. The player's private condition stays
+// in the story/medical UI, not on the flyer the crowd would read.
+function revisedRecoveryCard(state=s) {
+  const poster=document.createElement('section');poster.className='revised-recovery-card';
+  poster.setAttribute('aria-label','Ternhaven card revision');
+  const label=document.createElement('header');label.className='card-revision-label';
+  label.textContent='Coastal League · The card posted today';poster.append(label);
+  const editions=document.createElement('div');editions.className='card-revision-editions';
+  for(const [status,billing,foot] of [
+    ['Saved copy',billedName(state)+' & Robby','Announced tag match'],
+    ['Now on the page','ROBBY + PARTNER TBA','Line-up changed']
+  ]){
+    const latest=status!=='Saved copy', sheet=document.createElement('article');
+    sheet.className='card-revision-print';sheet.dataset.edition=latest?'published':'old';
+    const tab=document.createElement('small'),name=document.createElement('h3'),copy=document.createElement('p');
+    tab.textContent=status;name.textContent=billing;copy.textContent=foot;
+    if(!latest) {
+      const face=document.createElement('img');face.alt='';
+      face.src=artworkURL('assets/bushido/wrestler/before-the-bell.webp');sheet.append(face);
+    } else {
+      const face=document.createElement('img');face.alt='';
+      face.src=artworkURL('assets/robby/robby-ring.webp');sheet.append(face);
+    }
+    sheet.append(tab,name,copy);editions.append(sheet);
+  }
+  poster.append(editions);return poster;
+}
+function recoveryDatesInWindow(state,w,holdUntil) {
+  const mo=state.mo;if(!mo)return [];
+  return mo.cal.flatMap((cell,i)=>{
+    if(i<w || state.monthN*4+i>=holdUntil || !cell.show || cell.missed || cell.crewOnly)return [];
+    const offer=mo.offers.find(o=>o.id===cell.show);
+    return offer?[{i,offer}]:[];
+  });
+}
+function recoveryDatesReceipt(dates,label='Dates coming off the card') {
+  const receipt=document.createElement('section');receipt.className='recovery-dates-receipt';
+  receipt.setAttribute('aria-label',label);
+  const kicker=document.createElement('b');kicker.textContent=label;receipt.append(kicker);
+  const list=document.createElement('ul');
+  for(const {i,offer} of dates){
+    const line=document.createElement('li'),name=document.createElement('strong'),note=document.createElement('small');
+    name.textContent=WEEKW[i]+' weekend · '+offer.name;note.textContent='No travel charge. No show pay.';
+    line.append(name,note);list.append(line);
+  }
+  receipt.append(list);return receipt;
+}
+function returnSlotCard(offeredMatch) {
+  const card=document.createElement('aside');card.className='recovery-return-card';
+  card.setAttribute('aria-label','First offer back');
+  const note=document.createElement('div'),title=document.createElement('h3'),desc=document.createElement('p'),kicker=document.createElement('b');
+  kicker.textContent='From the local booker';
+  title.textContent=offeredMatch?'Four minutes or the mic':'The mic, not a match';
+  desc.textContent=offeredMatch?'Tex Wilde is available for a short match. Or take the microphone from ringside. Nothing has been announced.'
+    :'A talking slot from ringside. You’re not on the running order for a match.';
+  note.append(kicker,title,desc);card.append(note);
+  if(offeredMatch){
+    const tex=document.createElement('img');tex.alt='Tex Wilde';
+    tex.src=artworkURL('assets/wrestlers/tex-ready.png');card.append(tex);
+  }
+  return card;
+}
 function renderRecoveryWeek(it){
   const early=it.part==='week1';
   hideRight();setLeft('hurt');setAccent('#bb805f');
@@ -12404,7 +12473,7 @@ function renderRecoveryWeek(it){
   image.className='recovery-week-art';
   image.alt=early?'At home after surgery, the ring gear stays packed away.':'The office where Andrew can take client calls from his desk.';
   image.src=artworkURL(early?MOMENTS.recoveryKettle.src:'assets/venues/day-job-office.webp');
-  poster.prepend(image);
+  poster.prepend(early?revisedRecoveryCard():image);
   box.append(poster);
   if(s.f.gymMember || gymDues())box.append(gymMembershipPanel(()=>{
     renderQ();$('choices').querySelector('[data-recovery-week]')?.focus({preventScroll:true});
@@ -12451,7 +12520,7 @@ function renderRecoveryWeek(it){
     };
     grid.append(b);
   }
-  typeText(dl,early?'The booker doesn’t call first. A new version of the poster goes up with somebody else in your spot. The office is covering your visits too.'
+  typeText(dl,early?'The booker doesn’t call first. The new poster still has Robby on it. Where your name was, it just says ‘Partner TBA’. The office is covering your visits too.'
     :'The office can put you on the phone instead of sending you to clients. Or you can leave the week free for recovery or keep your name in the room with Robby.');
 }
 function renderRecoveryStory(it) {
@@ -12463,6 +12532,7 @@ function renderRecoveryStory(it) {
   $('speaker').className = 'speaker';
   const dl=$('dialogue'), box=$('choices');
   dl.className='dialogue'; box.replaceChildren();
+  if(!first)box.append(returnSlotCard(offeredMatch));
   const choices = first ? [
     ['promo','Send a seated promo · Give the fans something to follow'],
     ['angle','Record an angle with Robby · Keep the story going without a match'],
@@ -12532,6 +12602,9 @@ function renderInjuryReview(it) {
   const dl = $('dialogue'), box = $('choices');
   dl.className = 'dialogue';
   box.replaceChildren();
+  const end=s.monthN*4+it.w+2;
+  const dates=recoveryDatesInWindow(s,it.w,end);
+  if (!it.confirm && dates.length) box.append(recoveryDatesReceipt(dates));
   const body = lingeringInjuries(s).map(site=>INJURIES[site].name.toLowerCase()).join(', ');
   const medicalHold=(s.injuries.head||0)>=INJURY_THRESHOLD || lingeringInjuries(s).includes(s.f.ringMedicalSite);
   const text = it.confirm
@@ -12545,15 +12618,18 @@ function renderInjuryReview(it) {
       if (typing) {finishTyping();return;}
       if (key === 'review' || key === 'back') { it.confirm = key === 'review'; return renderQ(); }
       if (key==='planner') {s.q[s.qi]={t:'gap',w:it.w};return renderQ();}
-      if(s.mo.cal[it.w].show)s.mo.cal[it.w].missed = true;
-      if(it.fromPlanner)s.mo.cal[it.w].gap='rest';
       s.log.push({stage:curStage(),loc:it.ctx.loc,t:key === 'leave' ? 'Stopped wrestling after serious injuries' : 'Took time out to recover'});
       if (key === 'leave') { s.f.injuryExit = true; save(); return ending(); }
-      s.f.injuryHoldUntil = s.monthN*4+it.w+2;
+      if(it.fromPlanner)s.mo.cal[it.w].gap='rest';
+      s.f.injuryHoldUntil = end;
+      for(const {i} of dates){
+        s.mo.cal[i].missed=true;
+        s.mo.cal[i].recoveryWithdrawn=true;
+      }
       s.f.recoveryWorkSite = s.f.ringMedicalSite || lingeringInjuries(s)[0] || 'back';
       const injuryRecovery=Object.fromEntries(lingeringInjuries(s).map(site=>[site,4]));
-      s.q[s.qi] = R({kind:'rest',speaker:'Recovery',head:'Two weekends off',
-        txt:medicalHold?'You go for a medical review. The booked dates come off your calendar. If you aren’t cleared, you stay out of contact.':'You call before anyone prints the poster. You leave your gear at home. This weekend and the next are off, not your entire career. Your planner shows what duties you can still do at work. You can rest or keep in touch with the fans while you’re off the card.',
+      s.q[s.qi] = R({kind:'recovery-hold',speaker:'Recovery',head:'Two weekends off',
+        txt:medicalHold?'You go for a medical review. Any bookings in the next two weekends come off your calendar. If you aren’t cleared, you stay out of contact.':'You give the booker time to revise the card. You leave your gear at home. This weekend and the next are off, not your entire career. Your planner shows what duties you can still do at work. You can rest or keep in touch with the fans while you’re off the card.',
         e:{bod:14},injuryRecovery,w:it.w,ctx:it.ctx,mood:'hurt'});
       return renderQ();
     });
@@ -12637,6 +12713,7 @@ function genShow(w){
     : { loc:o.name, place:WEEKW[w] + ' weekend · Saturday', bg:room || house.bg || V.bg };
   if (!s.circuit) {
     const injuryCtx = {...ctx, place:WEEKW[w]+' weekend · Off the card', bg:'home'};
+    if (mo.cal[w].recoveryWithdrawn) return [L('narr','The updated card is already out without your name. You’re not charged fare for tonight.',null,{w,ctx:injuryCtx})];
     if (bookerHold(o.v)) {
       s.mo.cal[w].missed = true;
       return [L('narr','The booker takes you off the card after the finish you changed. You haven’t paid for the trip. Other promotions are still open.',null,{w,ctx:injuryCtx})];
@@ -18693,7 +18770,7 @@ function validState(x){
       && typeof note.name === 'string' && (note.finishHold === true ? !x.circuit && Object.hasOwn(SHOW_CARDS,note.v) : note.returned === false ? Object.hasOwn(SHOW_CARDS, note.v)
         : validBookingReply(note.v, note.reply) && (note.closed === true || !!BOOKING_REPLIES[note.reply].notice))))) return false;
     if (!m.picked.every(id => m.offers.some(o => o.id === id))) return false;
-    if (!m.cal.every(c => c && (c.promoLanded==null || c.gap==='promo' && typeof c.promoLanded==='boolean') && (c.ringLight == null || c.ringLight === true && c.gap === 'gym') && (c.ringWatch == null || c.ringWatch===true && c.ringLight===true && c.gap==='gym') && (c.show == null || m.offers.some(o => o.id === c.show))
+    if (!m.cal.every(c => c && (c.recoveryWithdrawn==null || !x.circuit && c.recoveryWithdrawn===true && c.missed===true && !!c.show) && (c.promoLanded==null || c.gap==='promo' && typeof c.promoLanded==='boolean') && (c.ringLight == null || c.ringLight === true && c.gap === 'gym') && (c.ringWatch == null || c.ringWatch===true && c.ringLight===true && c.gap==='gym') && (c.show == null || m.offers.some(o => o.id === c.show))
       && (c.crewOnly == null && c.keptShift == null || x.circuit && m.offers.some(o => o.id === c.show && o.standby)
         && (c.crewOnly === true && c.keptShift == null || c.keptShift === true && c.missed === true && c.crewOnly == null)))) return false;
     if (x.mode === 'month' && !x.q) return false;
@@ -19453,7 +19530,7 @@ function renderCareerPromotions(state,focus) {
     const line=(copy,css)=>{const p=document.createElement('p');p.textContent=copy;if(css)p.className=css;article.append(p);};
     if(o){
       const selected=picked.includes(o.id), cell=state.mo.cal[o.w];
-      const status=o.passed?'Date gone':selected && cell.missed?'Pulled out':selected && cell.crewOnly?'Ring crew only':
+      const status=o.passed?'Date gone':selected && cell.recoveryWithdrawn?'Off card · Recovery':selected && cell.missed?'Pulled out':selected && cell.crewOnly?'Ring crew only':
         state.mode==='month' && o.w<state.mo.wk?'Past weekend':selected?'On your calendar':state.mode==='board'?'Available':'Not taken';
       line(WEEKW[o.w]+' weekend · '+status,'promotion-meta');
       const extra=bookingExtra(o);

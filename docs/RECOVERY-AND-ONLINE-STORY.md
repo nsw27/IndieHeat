@@ -11,3 +11,11 @@ Weights and wrestling school are separate. The first weights visit starts a $50/
 After Riley's injury, his private DM links the decision to the pressure on the local wrestling page. The game never plays or republishes the clip. Bushido can reply directly to the people piling on, check what Riley wants and approach the people involved privately, or ask the moderator to remove the post. Each route changes later dialogue around the Ternhaven livestream. Old saves already past the incident are not rewound.
 
 Run `tools/check-recovery-downtime.cjs` and `tools/check-riley-thread.cjs` with Chromium for desktop and mobile coverage, including save/reload and the recovery booking.
+
+## Card revisions
+
+The first recovery week compares the saved Ternhaven tag flyer with the public update. It uses the current ring name on the saved copy, keeps Robby on the updated one, and doesn't put private injury details in the public notice. The return offer shows a four-minute match or a microphone when both are available, and no opponent/match claim when only the microphone is on offer.
+
+A confirmed medical review marks all already-booked dates inside the two-week hold as withdrawn immediately. The calendar, planner, Promotions guide and recovery receipt agree before the following week starts. Those queued shows cannot charge fuel or pay a match envelope. Unaffected later dates remain booked, subject to the usual fitness checks. Save data keeps the specific withdrawn dates rather than guessing from later injury flags.
+
+QA: `tools/check-revised-recovery-card.cjs` checks the published/saved versions and return offer, and loads an in-progress career with two held dates and one unaffected date.
