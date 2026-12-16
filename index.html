@@ -16812,15 +16812,30 @@ function ordinaryQuickExchange(b,last) {
   if (!last || last.result || last.holdPhase || last.injuryAlert || last.overreach ||
       b.controlLostAt===b.phase || b.drill || b.tag || b.mask ||
       !(usesRingTrades(b) || b.carny==='party')) return false;
-  return ['lock','play','party-high-five','party-gentle','breath','squeeze-slow'].includes(last.move)
-    && ['lock','reset'].includes(last.motion);
+  if (['lock','play','party-high-five','party-gentle','breath','squeeze-slow'].includes(last.move))
+    return ['lock','reset'].includes(last.motion);
+  // Plain links advance themselves; no injury, extra fall, disputed finish,
+  // surprise or authored moment is folded away with a routine exchange.
+  if (b.hallAudition || b.storySpot || b.inRingInjury || b.finishSwerve || b.liberty || b.reelPlan ||
+      b.cutoffState || b.reboundRun || pressureReply(b) || last.moveStrain ||
+      !Number.isFinite(last.wearBefore) || b.wear!==last.wearBefore) return false;
+  return ['turn-centre','steady-comeback','payoff-ground','payoff-wrist','go-home'].includes(last.move) &&
+      ['lock','reset','strike'].includes(last.motion);
 }
+const QUICK_EXCHANGE_LABEL = {
+  lock:'Worked the lock-up',play:'Played to the crowd',breath:'Caught your breath',
+  'party-high-five':'High-fived the front row','party-gentle':'Kept it gentle',
+  'squeeze-slow':'Slowed the pace','turn-centre':'Back in centre ring',
+  'steady-comeback':'Turned it around','payoff-ground':'Caught your breath',
+  'payoff-wrist':'Slipped the hold','go-home':'Ready for the finish'
+};
 function renderPreviousExchange(previous) {
   const details=$('previousExchange');
   if (!Array.isArray(previous?.changes) || typeof previous?.text!=='string') previous=null;
   details.open=false;details.hidden=!previous;
   details.querySelector('summary').textContent=previous
-    ? 'Last exchange'+(previous.changes.length ? ' · '+previous.changes.join(' · ') : ' · no stat change') : '';
+    ? 'Last exchange'+(typeof previous.label==='string' ? ': '+previous.label : '')+
+      (previous.changes.length ? ' · '+previous.changes.join(' · ') : '') : '';
   details.querySelector('p').textContent=previous?.text || '';
 }
 function renderBout(it, animate = false, {countShown = false} = {}) {
@@ -17470,9 +17485,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const pause=document.createElement('button');
         pause.type='button';pause.className='hold-exchange';pause.textContent='Hold to read';
-        const nextPhase=STAGE_NAME[nextBoutPhase(b)] || 'Next exchange';
-        nextCall.textContent=nextPhase+' · Go now';
-        let job=delayChallenge(nextCall,remember,2200);
+        nextCall.textContent='Next call';
+        // Let the visual beat land before the next choice. Longer descriptions
+        // need longer, and the last result always stays on the following screen.
+        const short=QUICK_EXCHANGE_LABEL[last.move] && last.text.length<165;
+        let job=delayChallenge(nextCall,remember,short?2200:3000);
         const hold=()=>{
           cancelChallengeJob(job);job=null;
           nextCall.textContent='Next exchange';pause.textContent='Held';pause.disabled=true;
@@ -18149,7 +18166,7 @@ function advanceBout(it, {receipt} = {}) {
     return;
   }
   recordComicPanel(it);
-  if (receipt) b.previousExchange={changes:receipt,text:b.last.text};
+  if (receipt) b.previousExchange={label:QUICK_EXCHANGE_LABEL[b.last.move],changes:receipt,text:b.last.text};
   else delete b.previousExchange;
   if (result) s.q.splice(s.qi, 1, ...finishBout(it, result));
   else {
