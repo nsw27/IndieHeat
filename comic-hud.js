@@ -114,7 +114,7 @@ const ComicHud = (() => {
     if(key==='npc-receive-slam' && bout?.opponentStyle==='nate' && storyBushido && !bout.mask) return 'nate-hip-toss';
     if(key==='read-opening') return {veteran:'sell-bump',bully:'rope',showboat:'forearm'}[bout?.caller] || 'regroup';
     if(key==='party-gentle') return 'lock-up';
-    if(key==='payoff-push') return bout?.matchThread==='ropes' ? 'sell-bump' : 'strike';
+    if(key==='payoff-push') return bout?.matchThread==='ropes' ? 'forearm' : 'strike';
     if(key==='pair-ref' && bout?.tag?.lane) return 'breath';
     if(key==='pair-wait' && !bout?.firstTag) return 'sell-bump';
     if(key==='declan-reverse' || key==='declan-read-finish') return 'reset';
@@ -131,14 +131,15 @@ const ComicHud = (() => {
   // variants keep the illustrated move family rather than borrow an actor.
   const panelArt='assets/comic-moves/';
   function movePicture(key,bout,storyBushido=false) {
-    const ink=moveInk(key,bout,storyBushido);
+    const bushido=storyBushido && !bout?.mask && bout?.bushidoGear!==false;
+    const ink=moveInk(key,bout,bushido);
     let panel;
-    if(key==='pair-hot') panel=storyBushido ? bout?.tag?.legal==='you' ? 'bushido-to-robby' :
+    if(key==='pair-hot') panel=bushido ? bout?.tag?.legal==='you' ? 'bushido-to-robby' :
       bout?.tag?.legal==='johnny' ? 'robby-to-bushido' : 'hot-tag' : 'hot-tag';
-    else if(['bushido-360','kick-booked-pin'].includes(key)) panel='bushido-heel-kick';
+    else if(bushido && ['bushido-360','kick-booked-pin'].includes(key)) panel='bushido-heel-kick';
     else if(key==='merc-chokeslam') panel='merc-chokeslam';
     else if(bout?.mask && ['heel-heat-shortcut','heel-cutoff'].includes(key)) panel='merc-big-boot';
-    else if(storyBushido && ['rush','rebound-dropkick','payoff-ropes','pair-hot-kick'].includes(key)) panel='bushido-dropkick';
+    else if(bushido && (['rush','rebound-dropkick','payoff-ropes','pair-hot-kick'].includes(key) || key==='payoff-push' && bout?.matchThread!=='ropes')) panel='bushido-dropkick';
     else if(['lock-up','nearfall','cover'].includes(ink)) panel=ink;
     return panel ? {ink,src:panelArt+panel+'.webp',scene:true} :
       {ink:ink || 'regroup',src:base+(ink || 'regroup')+'.webp',standIn:!ink};
@@ -146,7 +147,7 @@ const ComicHud = (() => {
   function moveArt(key,bout,storyBushido=false) {
     const art=movePicture(key,bout,storyBushido);
     const tile=artStrip(art.ink,'comic-move-art',art.src);
-    if(['bushido-360','kick-booked-pin'].includes(key)) tile.dataset.heelFinisher='';
+    if(art.src===panelArt+'bushido-heel-kick.webp') tile.dataset.heelFinisher='';
     tile.dataset.callArt=art.scene?'scene':'plate';
     tile.style.setProperty('--call-plate','url("'+artworkURL(art.src)+'")');
     return tile;

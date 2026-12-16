@@ -13,13 +13,13 @@ class El {
  set textContent(t){this.t=t;} get textContent(){return (this.t||'')+this.children.map(e=>e.textContent).join(' ');}
 }
 let time=0, jobs=[];
-const c=vm.createContext({FAST:false,document:{hidden:false,createElement:t=>new El(t)},Image:class{},
+const c=vm.createContext({s:{},FAST:false,document:{hidden:false,createElement:t=>new El(t)},Image:class{},
  challengePausedAt:null,$:()=>({open:false}),activeRingBilling:()=> 'Bushido',artworkURL:p=>p,
  playCues:()=>{},challengeNow:()=>time,tagTeamArt:()=>({oppLegal:'opponent.webp'}),
  delayChallenge:(el,f,ms)=>{const job={due:time+ms,f,el};jobs.push(job);return job;},
  cancelChallengeJob:job=>{job.cancel=true;}});
 vm.runInContext(fs.readFileSync(resolve(__dirname,'../bout.js'),'utf8')+
- source.slice(source.indexOf('function runHotTag('),source.indexOf('/* Comeback clap'))+
+ source.slice(source.indexOf('function hasBushidoMatchArt('),source.indexOf('/* Comeback clap'))+
  '\napi={startBout,startTag,runHotTag,wrestleBeat,boutOptions,nextBoutPhase,matchChoiceReadout,hotTagApproaches};',c);
 const api=c.api, arr=[];
 function run(outcome){
@@ -94,11 +94,13 @@ incoming('direct','pair-hot-kick');
 incoming('lunge','pair-hot-drag');
 incoming('blocked','pair-hot-kick');
 incoming('direct','pair-hot-kick',{careerAccess:{restricted:true}});
-for(const [legal,mask,gear,expected] of [
+for(const [legal,mask,gear,expected,circuit] of [
   ['you',false,true,'hot-tag-bushido-out'],['johnny',false,true,'hot-tag-bushido-in'],
-  ['you',false,false,'hot-tag'],['johnny',true,true,'hot-tag']
+  ['you',false,false,'hot-tag'],['johnny',true,true,'hot-tag'],
+  ['you',false,true,'hot-tag',true]
 ]){
   time=0;jobs=[];
+  c.s={babyfaceNamed:true,circuit};
   const b=api.startBout({body:80,finish:'win',caller:'veteran'});
   Object.assign(b,{phase:2,wind:4,heat:2,trust:3,mask,bushidoGear:gear});
   api.startTag(b,3,'signal');b.tag.legal=legal;

@@ -49,7 +49,11 @@ for(const [key,{context}] of res)for(const [b,story] of [[{},true],[{},false],[{
 }
 for(const [key,b,story,context,filename] of [
   ['lock',{},false,{},'lock-up'],['rush',{},true,{},'bushido-dropkick'],['pair-hot-kick',{tag:{legal:'you'}},true,{},'bushido-dropkick'],['pair-hot-drag',{tag:{legal:'you'}},true,{},'lock-up'],
-  ['rush',{mask:true},false,{},'strike'],['body-rebound',{},true,{},'side-kick'],
+  ['rush',{mask:true},false,{},'strike'],['rush',{bushidoGear:false},true,{},'strike'],
+  ['pair-hot',{tag:{legal:'you'},bushidoGear:false},true,{},'hot-tag'],
+  ['bushido-360',{bushidoGear:false},true,{},'side-kick'],
+  ['payoff-push',{matchThread:'crowd'},true,{},'bushido-dropkick'],
+  ['payoff-push',{matchThread:'ropes'},true,{},'forearm'],['body-rebound',{},true,{},'side-kick'],
   ['bushido-360',{},true,{},'bushido-heel-kick'],['kick-booked-pin',{},true,{},'bushido-heel-kick'],
   ['merc-chokeslam',{mask:true},false,{},'merc-chokeslam'],['heel-cutoff',{mask:true},false,{},'merc-big-boot'],
   ['rebound-send',{},true,{},'rope'],['rebound-catch',{},true,{},'lock-up'],
@@ -93,6 +97,42 @@ assert.match(index,/comic-move-art\[data-call-art="scene"\] img \{\s*height:100%
 for(const file of ['hot-tag-wait','hot-tag-bushido-in','hot-tag-bushido-in-wait','hot-tag-bushido-out','hot-tag-bushido-out-wait'])
   requiredAssets.add('assets/comic-moves/'+file+'.webp');
 assert.match(timing,/own\?'hot-tag-bushido-out':'hot-tag-bushido-in'/);
+
+const continuity=vm.createContext({
+  s:{babyfaceNamed:true}, EVENT_ARENA:{},VENUE_ARENA:{test:'hall'},ARENA_ART:{hall:'wal'},
+  coverPlayer:({b})=>b.tag?.legal==='johnny'?'robby':b.mask?'merc':'bushido',
+  pinnedOpponentStance:()=> 'assets/wrestlers/opponent.webp',
+  npcStyleForStance:()=> 'nate', NPC_RING_STYLES:{nate:{}},
+  activeRingBilling:()=> 'Personal ring name',
+  matchMoveBeat:last=>last.motion==='tag'?'clothesline':last.motion,
+  resultIsHeelKick:last=>last.result?.heelKick===true,
+  isDamianSuplex:()=>false
+});
+vm.runInContext(index.slice(index.indexOf('function hasBushidoMatchArt('),index.indexOf('function runHotTag('))+
+  index.slice(index.indexOf('const COMIC_SIGNATURE_PLATES'),index.indexOf('function openComicReplay('))+
+  ';api={recordComicPanel,validComicPanels,comicReplayPlate};',continuity);
+const {recordComicPanel,validComicPanels,comicReplayPlate}=continuity.api;
+function replay(last,opts={}){
+  const b={sixBeat:true,last,...opts};
+  recordComicPanel({b,venue:'test'});
+  assert.ok(validComicPanels(b.comicPanels));
+  return Array.from(b.comicPanels||[]);
+}
+const tag={move:'pair-hot',motion:'tag'};
+const incoming=replay(tag,{tag:{legal:'you',hotRun:'ready'}});
+assert.deepEqual(incoming.map(p=>p.kind),['tag','clothesline']);
+assert.match(comicReplayPlate(incoming[0]),/robby-to-bushido/);
+assert.match(comicReplayPlate(replay(tag,{tag:{legal:'johnny'}})[0]),/bushido-to-robby/);
+assert.match(comicReplayPlate(replay(tag,{tag:{legal:'you'},bushidoGear:false})[0]),/\/hot-tag\.webp/);
+assert.ok(validComicPanels([{kind:'tag',arena:'hall',partner:'robby',opponent:'assets/example.webp'}]),'existing saves still validate');
+const lateKick=replay({move:'bushido-360',motion:'pin-win',result:{won:true}});
+assert.deepEqual(lateKick.map(p=>p.kind),['pin']);
+const landedKick=replay({move:'bushido-360',motion:'pin-win',result:{won:true,heelKick:true}});
+assert.deepEqual(landedKick.map(p=>p.kind),['heel360','pin']);
+assert.deepEqual(replay({move:'extra-finish',motion:'slam',result:{won:false,extraSpot:'landed'}}).map(p=>[p.kind,p.under]),[['slam',undefined],['pin',true]]);
+assert.deepEqual(replay({move:'extra-finish',motion:'bump',result:{won:false,extraSpot:'missed'}}).map(p=>[p.kind,p.under]),[['pin',true]]);
+assert.deepEqual(replay({move:'extra-finish',motion:'bump',result:{won:false,method:'dq',extraSpot:'missed'}},{tag:{legal:'johnny'}}).map(p=>p.kind),['bell']);
+assert.deepEqual(replay({move:'last-pin',motion:'lock',result:{won:false,draw:true}}).map(p=>p.kind),['bell']);
 
 if(process.argv.includes('--paths'))console.log([...requiredAssets].sort().join('\n'));
 else {

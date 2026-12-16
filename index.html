@@ -12435,6 +12435,11 @@ function runCrossbodyCue(box,it,onDone,onBack) {
 }
 
 /* Take the plain tag, or press once when the palm turns up. */
+// One continuity check for the move card, timing panel and match highlights.
+function hasBushidoMatchArt(b,state,billing) {
+  return !state.circuit && !b.mask && b.bushidoGear!==false &&
+    (b.bushidoGear===true || !!state.babyfaceNamed || (billing||'').trim().toLowerCase()==='bushido');
+}
 function runHotTag(box, it, onDone, onBack) {
   const b = it.b, t = b.tag, own = t.legal === 'you';
   const routes = hotTagApproaches(b);
@@ -12452,7 +12457,7 @@ function runHotTag(box, it, onDone, onBack) {
   const palmSign = panel.querySelector('.hot-tag-sign');
   // The glove follows Bushido. A generic/alternate gear bout keeps the
   // neutral close-up; Story's two directions must not share the same hand.
-  const wearingBushidoGear=!b.mask && b.bushidoGear!==false && (b.bushidoGear===true || name.toLowerCase()==='bushido');
+  const wearingBushidoGear=hasBushidoMatchArt(b,s,name);
   const cueArt=wearingBushidoGear ? (own?'hot-tag-bushido-out':'hot-tag-bushido-in') : 'hot-tag';
   const pictures = Object.fromEntries(['wait','cue'].map(beat=>{
     const url=artworkURL('assets/comic-moves/'+cueArt+(beat==='wait'?'-wait':'')+'.webp');
@@ -16895,7 +16900,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   const panel=$('exchangePanel'), b=it.b, last=b.last;
   // A legal hand slap isn't automatically a highlight. Only cut to the
   // wrestler who really came in once the tag brings the crowd up.
-  const hotTag=b.tag && !s.circuit && !b.mask && b.bushidoGear!==false &&
+  const hotTag=b.tag && hasBushidoMatchArt(b,s,activeRingBilling(it)) &&
     ['you','johnny'].includes(b.tag.legal) && last?.move==='pair-hot' && last.motion==='tag' &&
     b.heat>=4 && b.heat-last.heatBefore>=2;
   const firstTagPanel=firstTagComic(b);
@@ -17815,7 +17820,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.className = 'choice-btn';
     button.dataset.tactic = key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    const actionInk=ComicHud.moveArt(suplex?'suplex':key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear));
+    const actionInk=ComicHud.moveArt(suplex?'suplex':key,b,hasBushidoMatchArt(b,s,activeRingBilling(it)));
     button.append(actionInk);
     button.id = 'matchCall' + index;
     if (index < 9) button.setAttribute('aria-keyshortcuts', String(index + 1));
@@ -18369,7 +18374,13 @@ const COMIC_PANEL_TITLE = Object.freeze({
 function comicFrameKind(last,b) {
   if (resultIsHeelKick(last)) return 'heel360';
   if (last.move==='merc-chokeslam' && last.result?.won) return 'chokeslam';
-  if (last.result) return !last.result.method && !last.result.draw && !last.result.extraSpot && b.format!=='rumble' ? 'pin' : 'bell';
+  if (last.motion==='tag') return 'tag';
+  if (last.result) {
+    if (!last.result.method && !last.result.draw && b.format!=='rumble') {
+      return last.result.extraSpot==='landed' && !b.tag && last.motion==='slam' ? 'slam' : 'pin';
+    }
+    return 'bell';
+  }
   if (last.motion==='slam' && last.move==='slam' && isDamianSuplex(b)) return 'suplex';
   const action=matchMoveBeat(last,b);
   if (Object.hasOwn(COMIC_PANEL_TITLE,action)) return action;
@@ -18386,15 +18397,18 @@ function recordComicPanel(it) {
   const partner=coverPlayer(it), opponent=pinnedOpponentStance(it);
   if (!validComicArt(opponent)) return;
   const style=kind==='pin' || kind==='kickout' ? npcStyleForStance(opponent) : b.opponentStyle;
-  const panel={kind,arena,partner,opponent,
-    ...(NPC_RING_STYLES[style] ? {style} : {}),
-    ...(kind==='pin' ? {under:!last.result.won} : kind==='kickout' ? {under:last.motion==='near-you'} : {})};
-  if (panels.length>=6) panels.shift();
-  panels.push(panel);
-  if(['heel360','chokeslam'].includes(kind)){
+  const add=(beat,under)=>{
+    const actorStyle=beat==='pin' || beat==='kickout' ? npcStyleForStance(opponent) : style;
+    const panel={kind:beat,arena,partner,opponent,
+      ...(NPC_RING_STYLES[actorStyle] ? {style:actorStyle} : {}),
+      ...(beat==='tag' ? {namedTag:hasBushidoMatchArt(b,s,activeRingBilling(it))} : {}),
+      ...(under==null ? {} : {under})};
     if(panels.length>=6)panels.shift();
-    panels.push({...panel,kind:'pin',under:false});
-  }
+    panels.push(panel);
+  };
+  add(kind,kind==='pin' ? !last.result.won : kind==='kickout' ? last.motion==='near-you' : null);
+  if (last.result && kind!=='pin' && kind!=='bell') add('pin',!last.result.won);
+  if (kind==='tag' && last.move==='pair-hot' && b.tag?.hotRun==='ready') add('clothesline');
 }
 function validComicArt(path) {
   return typeof path==='string' && /^assets\/[a-zA-Z0-9_ \/'().-]+\.(?:png|webp|jpe?g)$/.test(path) && !path.includes('..');
@@ -18403,7 +18417,8 @@ function validComicPanels(list) {
   return list==null || Array.isArray(list) && list.length<=6 && list.every(p=>p
     && Object.hasOwn(COMIC_PANEL_TITLE,p.kind) && Object.hasOwn(ARENA_ART,p.arena)
     && ['bushido','merc','robby'].includes(p.partner) && validComicArt(p.opponent)
-    && (p.style==null || Object.hasOwn(NPC_RING_STYLES,p.style)) && (p.under==null || typeof p.under==='boolean'));
+    && (p.style==null || Object.hasOwn(NPC_RING_STYLES,p.style)) && (p.under==null || typeof p.under==='boolean')
+    && (p.namedTag==null || p.kind==='tag' && typeof p.namedTag==='boolean'));
 }
 function comicActors(frame) {
   const {kind,partner,opponent,under,style}=frame;
@@ -18427,6 +18442,13 @@ function comicActors(frame) {
   return [[matching?'strike':'left',matching?'assets/action-poses/'+partner+'-'+kind+'.webp':ready],
     [kind==='slam'?'right-low':'right',kind==='slam'?fallen:opponent]];
 }
+function comicReplayPlate(frame) {
+  if (frame.kind==='tag') {
+    const slug=frame.namedTag ? (frame.partner==='robby'?'bushido-to-robby':'robby-to-bushido') : 'hot-tag';
+    return 'assets/comic-moves/'+slug+'.webp';
+  }
+  return Object.hasOwn(COMIC_SIGNATURE_PLATES,frame.kind) ? COMIC_SIGNATURE_PLATES[frame.kind] : '';
+}
 function openComicReplay(it,trigger) {
   if (document.querySelector('.comic-replay[open]') || s.q?.[s.qi]!==it || !validComicPanels(it.comicPanels)) return;
   const frames=it.comicPanels;
@@ -18448,8 +18470,9 @@ function openComicReplay(it,trigger) {
     const frame=frames[at], last=at===frames.length-1;
     stage.replaceChildren();stage.dataset.panel=frame.kind;
     const img=(className,path)=>{const el=document.createElement('img');el.className=className;el.alt='';el.draggable=false;el.src=artworkURL(path);return el;};
-    if(Object.hasOwn(COMIC_SIGNATURE_PLATES,frame.kind)) {
-      stage.append(img('comic-replay-plate',COMIC_SIGNATURE_PLATES[frame.kind]));
+    const plate=comicReplayPlate(frame);
+    if(plate) {
+      stage.append(img('comic-replay-plate',plate));
     } else {
       stage.append(img('comic-replay-room',arenaRoomImage(frame.arena)));
       const ring=document.createElement('i');ring.className='comic-replay-canvas';stage.append(ring);
