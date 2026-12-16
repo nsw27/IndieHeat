@@ -5299,9 +5299,14 @@ const BUSHIDO_RING_PORTRAIT = Object.freeze({
   worn:'assets/action-poses/bushido-seated.webp'
 });
 const PLAYER_ART = {
-  casual: { n:'Bushido in burgundy and denim.png', h:'Bushido in burgundy and denim.png', a:'Puzzled Bushido with a questioning shrug.png', d:'Steady gaze, quiet resolve.png', s:'Bushido’s Quiet Wallet Worry.png' },
-  training: { n:'Bushido’s focused ready stance.png', d:'Bushido’s focused dumbbell curl.png', a:'Bushido’s Fierce Sideward Glare.png', h:'Bushido’s delighted thumbs-up portrait.png', s:'Bewildered Bushido with a questioning gesture.png', hurt:'Sweaty Bushido Finding Balance.png', tired:'Exhausted lifter catching his breath.png', stride:'Rear-view Bushido stride.png' },
+  casual: { n:'Bushido in burgundy and denim.png', h:'Bushido in burgundy and denim.png', a:'Steady gaze, quiet resolve.png', d:'Steady gaze, quiet resolve.png', s:'Bushido’s Quiet Wallet Worry.png', hurt:'Bushido’s Quiet Wallet Worry.png', tired:'Bushido’s Quiet Wallet Worry.png' },
+  training: { n:'between-drills.webp' },
+  weights: { n:'assets/bushido/training/weights-session.webp',
+    hurt:'assets/bushido/training/between-drills.webp',
+    tired:'assets/bushido/training/between-drills.webp' },
   work: { n:'Bushido in a Tailored Navy Suit.png', tired:'Weary gentleman at day’s end.png' },
+  canteen: { n:'assets/bushido/casual/redgum-counter.webp' },
+  prep: { n:'assets/bushido/wrestler/before-the-bell.webp' },
   wrestler: {
     n:BUSHIDO_RING_PORTRAIT.ready, d:BUSHIDO_RING_PORTRAIT.ready,
     a:BUSHIDO_RING_PORTRAIT.ready, comic:BUSHIDO_RING_PORTRAIT.ready,
@@ -5558,14 +5563,14 @@ function portraitPath(who, mood, look, handprint, billed) {
     return 'assets/merc/' + (MERC_ART[mood] || MERC_ART.n);
   }
   if (who === 'you') {
-    const set = PLAYER_ART[look];
+    const set = PLAYER_ART[look] || PLAYER_ART.casual;
     const last = s.q && s.q[s.qi];
     const won = last && last.t === 'bout' && last.result && last.result.won && !last.result.draw && $('boutArt').dataset.pinVictory !== 'count';
     const lost = last && last.t === 'bout' && last.result && !last.result.won && !last.result.draw;
     const comic = look === 'wrestler' && mood === 'a' && s.q?.[s.qi]?.t === 'bout' && set.comic;
     const face = won && set.win ? 'win' : lost && set.lost ? 'lost' : comic ? 'comic' : mood;
     const art = set[face] || set[mood] || set.n;
-    return look==='wrestler' ? art : 'assets/bushido/' + look + '/' + art;
+    return art.startsWith('assets/') ? art : 'assets/bushido/' + (Object.hasOwn(PLAYER_ART,look) ? look : 'casual') + '/' + art;
   }
   if (who === 'promo' && namedBookerId(billed)==='wade') return mood==='hurt' || mood==='a' ? 'assets/story-cast/wade-clown-bloodied.webp' : namedBookerArt(billed);
   if (who === 'promo' && namedBookerArt(billed)) return namedBookerArt(billed);
@@ -5578,33 +5583,67 @@ function portraitPath(who, mood, look, handprint, billed) {
   return billed && (['opp','vet','heavy','johnny','trainee'].includes(who))
     ? opponentArtwork(billed, who, mood) : castArt(who, mood);
 }
-function sceneLook() {
-  const it = s.q && s.q[s.qi];
-  if (it && (it.kind === 'wage' || it.kind === 'ot' || it.t === 'ot')) return 'work';
-  if (curBg === 'dayJob') return 'work';
-  if (it && it.t === 'bout') return it.b.drill ? 'training' : 'wrestler';
-  if (['framehouseCameraCorner','garageSoloPromo','carnivalCupMoment'].includes(curBg)) return 'wrestler';
-  if (curBg==='firstMatchPlan') return 'training';
-  if (curBg === 'walFirstLesson' || ['partySetup','partyCrew'].includes(curBg) || it?.t==='tnt-intro' || it?.kind==='wal-intro' ||
-      curBg==='trainingYard' && story[s.scene]?.steps[0]?.paidIntro && s.step<=5) return 'casual';
-  if (usesRingBilling(it)) return 'wrestler';
-  if (it && it.look) return it.look;
-  if (['expoWaiting','paidPromoShoot','garagePromoShoot','entranceDance','entranceLaugh'].includes(curBg)) return 'wrestler';
-  if (['hall', 'switchyard', 'trainingYard', 'trainingHall', 'redgumTraining', 'gymStrong','gymHurt'].includes(curBg) || it?.kind === 'gym') return 'training';
-  if (curStage() >= 3 && ['show','shed','bay','backstage','redgumLocker','coastLocker','framehouseCrew','expoCrew'].includes(curBg)) return 'wrestler';
-  return 'casual';
+// Wardrobe is scenery continuity, not a reward for reaching a chapter.
+// Keep work/arrival/crew apart from the clothes worn once the boots go on.
+const PLAYER_OUTFIT_BY_PLATE = Object.freeze({
+  dayJob:'work', lunchPoster:'work', lunchStreet:'work',
+  gymStrong:'weights', gymHurt:'weights',
+  redgumCanteen:'canteen', kitchen:'canteen',
+  walFirstLesson:'casual', firstMatchPlan:'casual', home:'casual', bills:'casual',
+  flyerStudy:'casual', onCall:'casual', recoveryKettle:'casual', physioConsult:'casual',
+  bedtimeBook:'casual', tapeReview:'casual', debutReplay:'casual', interstateFridge:'casual',
+  road:'casual', roadPainted:'casual', partyLocalRoad:'casual', deadlineDrive:'casual', unpaidPetrol:'casual',
+  partySetup:'casual', partyCrew:'casual', partyPack:'casual', loadIn:'casual', countryRingCheck:'casual',
+  oneOffRingReturn:'casual', interstateLoadoutShared:'casual', interstateLoadoutLeft:'casual',
+  framehouseTapeReview:'casual', oneOffPayTable:'casual', gabeSideDoor:'casual', redgumExterior:'casual',
+  daybreakCameraTerms:'casual', daybreakMissingLights:'casual', yourShowBudget:'casual',
+  trainingYard:'training', trainingHall:'training', switchyard:'training', redgumTraining:'training',
+  expoWaiting:'prep', curtainNerves:'prep', redgumBell:'prep', oneOffBoots:'prep', framehouseCameraCorner:'prep',
+  garageSoloPromo:'wrestler', paidPromoShoot:'wrestler', garagePromoShoot:'wrestler',
+  entranceDance:'wrestler', entranceLaugh:'wrestler', carnivalCupMoment:'wrestler', firstPay:'wrestler', partySide:'wrestler',
+  crimsonHandRaise:'wrestler', crimsonQuietFinish:'wrestler', crimsonCurtainCall:'prep',
+  robbyExpoWatch:'wrestler', redgumHighFives:'wrestler', redgumHeadbands:'prep'
+});
+const RING_STORY_OUTFITS = Object.freeze({
+  'Debut at Redgum':'prep', 'The Kick':'prep', 'The Veteran’s Plan':'prep',
+  'The Character':'prep','The Dive':'prep', 'The Locals':'prep','The Champion':'prep'
+});
+function sceneLook(it=s.q?.[s.qi], bg=curBg, chapter=story[s.scene], step=s.step) {
+  if (it?.t==='bout') return it.b.drill?'training':'wrestler';
+  if (it?.kind==='match') return it.look==='training'?'training':'wrestler';
+  if (it?.matchCard || ['ringside-promo','entrance-mic'].includes(it?.t) || usesMaskBilling(it)) return 'wrestler';
+  if (['wage','ot'].includes(it?.kind) || it?.t==='ot') return 'work';
+  if (it?.t==='canteen-shift' || it?.kind==='canteen-receipt') return 'canteen';
+  if (it?.t==='tnt-intro' || it?.kind==='wal-intro') return 'casual';
+  if (it?.t==='call') return s.mon >= (it.fare || 0) ? 'prep':'casual';
+  if (it?.t==='pay' && isPartyScene(it)) return 'casual';
+  if (it?.t==='redgum-bell' || it?.t==='entrance-rib') return 'prep';
+  if (it?.t==='gym-call' || it?.t==='comeback-practice' || it?.kind==='gym') {
+    return s.circuit ? 'weights' : 'training';
+  }
+  if (['recovery-story','injury-review','gap','corner-night'].includes(it?.t)) return 'casual';
+  if (['party-drive','party-arrival'].includes(it?.kind)) return 'casual';
+  if (bg==='trainingYard' && chapter?.steps[0]?.paidIntro && step<=5) return 'casual';
+  if (Object.hasOwn(PLAYER_OUTFIT_BY_PLATE,bg)) return PLAYER_OUTFIT_BY_PLATE[bg];
+  if (it?.look && Object.hasOwn(PLAYER_ART,it.look)) return it.look;
+  if (it?.t==='door' || it?.t==='duty' || it?.t==='pay') return 'prep';
+  if (isPartyScene(it)) return it?.kind==='env' || it?.t==='party-crew' ? 'casual' : 'wrestler';
+  const loc=it ? it.ctx?.loc || s.qctx?.loc || chapter?.loc : chapter?.loc;
+  return Object.hasOwn(RING_STORY_OUTFITS,loc) ? RING_STORY_OUTFITS[loc] : 'casual';
 }
 
 /* ---------- Portraits: player fixed on the left, speaker on the right ---------- */
-function paintCard(side, who, mood, nm, role, hurt, handprint){
+function paintCard(side, who, mood, nm, role, hurt, handprint, outfit){
   const c = CAST[who], L = side === 'L', el = $(L ? 'portSvg' : 'portSvgR');
   const it = s.q && s.q[s.qi];
   if (L && !(it && (it.kind === 'wage' || it.kind === 'ot'))) $('pcard').classList.remove('slump');
   const recap = L && who === 'you' && it?.t === 'res' && it.matchCard;
   const robbyVs = L && who === 'johnny' && it?.t === 'bout' && it.b.tag?.legal === 'johnny' && !it.b.turnDisplayed;
-  const path = robbyVs ? ROBBY_VS_ART : !L && vsRightArt ? vsRightArt : recap ? recapPlayerArt(recap.masked) :
-    (L && who === 'you' && it?.t !== 'bout' && MOMENTS[curBg]?.portrait) || portraitPath(who, mood, L ? sceneLook() : null, handprint, nm);
+  const look=L && who==='you' ? outfit || sceneLook() : null;
+  const path = robbyVs ? ROBBY_VS_ART : !L && vsRightArt ? vsRightArt : recap ? recapPlayerArt(recap.masked,{win:recap.tone==='win',stars:recap.stars}) :
+    (L && who === 'you' && it?.t !== 'bout' && MOMENTS[curBg]?.portrait) || portraitPath(who, mood, look, handprint, nm);
   const facingVs = !L && it?.t === 'bout' ? {'assets/wrestlers/declan-ready.webp':'declan','assets/wrestlers/gabe-ready.webp':'gabe'}[path] : null;
+  if (L) el.dataset.outfit=robbyVs?'tag-partner':usesMaskBilling(it)?'masked':look || '';
   const key = who + '|' + mood + '|' + hurt + '|' + path + (facingVs ? '|'+facingVs+'-vs' : '');
   if (key !== (L ? curPortKey : curPortKeyR)) {
     if (path) {
@@ -5643,7 +5682,7 @@ function activeRingBilling(it) { return usesMaskBilling(it) ? maskLabel() : bill
 function syncCareerBilling(it) {
   $('nm').textContent = usesRingBilling(it) ? activeRingBilling(it) : billedName();
 }
-function setLeft(mood, handprint){
+function setLeft(mood, handprint, outfit){
   if (mood) leftMood = mood;
   const current = s.q?.[s.qi];
   const wrestling = current?.t === 'bout' || current?.t === 'call' || isPartyScene(current);
@@ -5651,12 +5690,14 @@ function setLeft(mood, handprint){
   const mask = usesMaskBilling(current);
   const partyRole = isPartyScene(current) ? current.ctx?.bg === 'partySetup' ? 'Ring setup'
     : current.t === 'pay' || current.kind === 'env' ? 'Pack-down'
+    : current.kind === 'party-drive' ? 'On the road'
+    : current.t === 'party-crew' ? 'Ring setup'
     : current.t === 'line' ? 'Ringside' : 'Wrestling today' : '';
-  const role = current?.t==='tnt-intro' ? 'Here for the introduction' : recap ? 'After the bell' : mask ? 'The hood' : partyRole || (wrestling ? 'Wrestling tonight' :
-    ({job:'On the clock',gym:'Strength and conditioning',ring:'Learning the match'}[$('vn').dataset.activity] || youRole()));
+  const role = curBg==='redgumCanteen' || curBg==='kitchen' ? 'On the counter' : current?.t==='tnt-intro' ? 'Here for the introduction' : recap ? 'After the bell' : mask ? 'The hood' : partyRole || (wrestling ? 'Wrestling tonight' :
+    ({prep:'Getting ready',training:'Learning the match',weights:'Strength and conditioning',work:'On the clock'}[outfit || sceneLook()] || youRole()));
   const label = usesRingBilling(current) ? activeRingBilling(current) : s.name;
   $('pcard').classList.toggle('masked', mask);
-  paintCard('L', 'you', leftMood, label, role, s.bod < 50, handprint);
+  paintCard('L', 'you', leftMood, label, role, s.bod < 50, handprint, outfit);
 }
 function setRight(who, mood, nm, role){
   const c = CAST[who];
@@ -7442,8 +7483,9 @@ function renderBoard(){
   $('skiphint').classList.remove('show');
   addStandbyToSavedBoard(mo);
   if (!$('play').classList.contains('active')) showScreen('play');
-  hideRight(); setLeft('n'); setBg('home');
+  hideRight(); setBg('home');
   setLoc('The Month Ahead', 'Month ' + NUMW[(mo.n - 1) % 12]);
+  setLeft('n', false, 'casual');
   updateTimeline(curStage());
   setAccent('#ffcc44');
   $('beat').textContent = '';
@@ -12757,7 +12799,7 @@ function recordCountryRide(state,it,accept,random=Math.random) {
 }
 function renderCountryRide(it) {
   setDesk('phone','A lift out west');
-  setLeft('d'); setRight('opp','n','Shane Danger','Needs a lift');
+  setLeft('d', false, 'casual'); setRight('opp','n','Shane Danger','Needs a lift');
   $('speaker').className='speaker'; $('speaker').textContent='Before you leave';
   $('beat').textContent='Three to four hours each way';
   const box=$('choices'), dl=$('dialogue');
