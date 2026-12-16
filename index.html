@@ -14526,6 +14526,7 @@ function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed
   const body = s.bod - (overbooked ? 18 : 0);
   const b = startBout({ body, finish, caller, drill, tutorial, agreed });
   b.sixBeat = !s.circuit;
+  if(b.sixBeat && !drill && w!=null && curStage()>=2)b.payoffLoop=true;
   if (b.sixBeat && !drill && w!=null && curStage()>=4) {
     b.ropeRunEnabled=true;
     if (['pcyc','backyard','country','widebay'].includes(venue)) b.familyRail=true;
@@ -14678,6 +14679,7 @@ function buildRingCrowd() {
 
 function showBoutLayout(visible) {
   const notes = $('boutDetails'), dialogue = $('dialogue');
+  if(!visible)document.querySelectorAll('.in-ring-targets,.match-thread-read').forEach(node=>node.remove());
   if (visible && dialogue.parentElement !== notes) notes.append(dialogue);
   if (!visible && dialogue.parentElement === notes) $('dbox').insertBefore(dialogue, $('resultSummary'));
   if (!visible) notes.open = false;
@@ -14849,6 +14851,7 @@ function bodyRead(b) {
 }
 function ringsideCall(b) {
   if (warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming' || pressureReply(b) || opponentTell(b) || b.tag?.save==='broken' || threatensBookedFinish(b)) return boutCue(b);
+  if (inRingPayoff(b)) return matchThreadCue(b);
   if (crowdRallyCue(b)) return 'One kid starts your chant. The next seats pick it up. Come up now or use the moment to breathe?';
   if (daybreakShowdown(b)) return {
     0:'Leroy’s still looking at his mates. Get the room on your side or set a pace you can keep.',
@@ -14953,9 +14956,9 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['declan-give','rocco-stand','rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
-  team:['rocco-talk','shane-feed-focus','rebound-send','war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
-  safe:['declan-break','two-rope','rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
+  push:['payoff-push','payoff-ropes','declan-give','rocco-stand','rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
+  team:['payoff-wrist','rocco-talk','shane-feed-focus','rebound-send','war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
+  safe:['payoff-ground','declan-break','two-rope','rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
 
 function matchEnding(b, result) {
@@ -15551,6 +15554,8 @@ const MOVE_BEATS = {
 function matchMoveBeat(last, b) {
   if (!last) return '';
   const {move,motion}=last;
+  if (move==='payoff-ropes'||move==='payoff-push' && b.matchThread!=='ropes')return 'dropkick';
+  if (move==='payoff-crowd'||move==='payoff-push')return 'clothesline';
   if(move==='rebound-send')return 'rebound-run';
   if(['rocco-switch','declan-reverse','shane-steal-focus'].includes(move) && motion==='strike')return 'live-counter';
   if(move==='rebound-catch')return 'rebound-brake';
@@ -16724,6 +16729,7 @@ function renderPreviousExchange(previous) {
 function renderBout(it, animate = false, {countShown = false} = {}) {
   quickExchangeAbort?.abort();
   quickExchangeAbort=new AbortController();
+  document.querySelectorAll('.in-ring-targets,.match-thread-read').forEach(node=>node.remove());
   stopPinVictory();
   clearCrowdInsert();
   meetStoryPerson(null,it.opp);
@@ -17197,6 +17203,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     ringFrame.dataset.pop = 'true';
   } else delete ringFrame.dataset.pop;
   const dialogue = $('dialogue'), choices = $('choices'), ringCue = $('ringCue');
+  choices.removeAttribute('data-ring-board-folded');
   const headline = last ? ringsideReaction(b) : ringsideCall(b);
   $('matchPrompt').hidden = !!last && !turn;
   const read = !pressureReply(b) && !shaneLiveRead(b) && canUseScoutedRead(b);
@@ -17235,10 +17242,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     job.append(target);
   }
   const firstTagInset=firstTagComic(b);
-  const showCallInFull = !!last || !!b.firstTag || b.storySpot==='firstFramehouse' || (b.storySpot==='ash' && b.phase===1) || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6;
+  const showCallInFull = !inRingPayoff(b) && (!!last || !!b.firstTag || b.storySpot==='firstFramehouse' || (b.storySpot==='ash' && b.phase===1) || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6);
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
-  $('boutDetails').hidden = showCallInFull;
+  $('boutDetails').hidden = showCallInFull || inRingPayoff(b);
   $('boutDetailsLabel').textContent = 'Full call';
   $('boutDetails').open = false;
   $('vn').querySelector('.main').scrollTop = 0;
@@ -17306,7 +17313,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     if (!b.drill) {
       const wearAdded = b.wear - (last.wearBefore ?? b.wear);
       for (const [label,style] of [[wearAdded > 0 ? 'Body −'+wearAdded+' after match' : '', 'down'],
-        [last.move === 'slam' && last.motion === 'slam' && b.comebackStandout ? 'Crowd Appeal +1 after match if you keep the agreed result' : '', 'up']]) {
+        [b.comebackStandout && (last.move === 'slam' && last.motion === 'slam' || ['payoff-ropes','rebound-dropkick'].includes(last.move)) ? 'Crowd Appeal +1 after match if you keep the agreed result' : '', 'up']]) {
         if (!label) continue;
         const chip=document.createElement('span');
         chip.className='chip '+style; chip.textContent=label; payoff.append(chip);
@@ -17385,6 +17392,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.dataset.move = key;
     const rookieInk={'swerve-counter':'technical-cover','swerve-witness':'go-home','swerve-give':'give-two','pair-near-save':'take-two','pair-screen-save':'pair-stop-shortcut','pair-bait-save':'take-two',
       'crowd-ride':'flash','crowd-breathe':'breath','shane-steal-focus':'catch-showboat','shane-feed-focus':'lock',
+      'payoff-wrist':'lock','payoff-ropes':'rush','payoff-crowd':'flash','payoff-push':'rush','payoff-ground':'breath',
       'declan-break':'ropes','declan-reverse':'flash','declan-give':'give-ash-finisher','rocco-switch':'flash','rocco-talk':'lock','rocco-stand':'sell',
       'declan-read-finish':'flash','declan-yield-finish':'give-ash-finisher','two-rope':'ropes','rebound-send':'ropes','rebound-catch':'lock','rebound-dropkick':'rush','kick-settle':'lock','kick-play-rail':'lock','kick-keep-cue':'breath','kick-sell-turn':'sell','kick-booked-pin':'bushido-360','war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
     const actionInk=ComicHud.moveArt(suplex?'suplex':rookieInk||key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear));
@@ -17503,6 +17511,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
       const description=matchNarrativeWithoutRepeatedCosts(cost,impacts);
+      if (b.phase===0 && canSetMatchThread(b) && OPENING_THREAD[key]) {
+        const thread=document.createElement('strong');thread.className='match-thread-seed';
+        thread.textContent={wrist:'Sets up an escape',ropes:'Sets up a rebound',crowd:'Starts a chant'}[OPENING_THREAD[key]];
+        note.append(thread);
+      }
       if (description && timing !== 'hot-tag') {
         const prose=document.createElement('span');prose.className='match-call-description';
         appendImpactText(prose,description);note.append(prose);
@@ -17693,6 +17706,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   }
   if (moveCards.some(([, , missing]) => missing.length)) choices.append(rejection);
   arrangeMatchCalls(choices);
+  if(inRingPayoff(b)) mountRingPayoff(it,choices);
   updateBoutCamera();
 }
 
@@ -17734,6 +17748,65 @@ function renderFinishBudget(it) {
   const foot=document.createElement('small');foot.textContent='Includes the wear you’ve already taken.';
   panel.append(title,list,foot);panel.hidden=false;
 }
+// The choices are real ring positions. The same underlying call handles
+// pointer, keyboard and the full-detail card, so the preview never changes a roll.
+function mountRingPayoff(it,box) {
+  const stage=$('ringFrame').querySelector('.bout-stage'), b=it.b;
+  const cards=[...box.querySelectorAll('button[data-move]')];
+  if(!stage || !cards.length)return;
+  const board=document.createElement('div');
+  board.className='in-ring-targets';
+  board.setAttribute('role','group');board.setAttribute('aria-label','Choose where to take your comeback');
+  const copy={
+    'payoff-wrist':['CENTRE','Slip the hold','No extra wear'],
+    'payoff-ropes':['FAR ROPES','Hit the rebound','Big cheer · Hard landing · Possible +1 Crowd Appeal'],
+    'payoff-crowd':['CROWD SIDE','Ride the chant','Big cheer · No extra wear'],
+    'payoff-ground':['YOUR CORNER','Catch your breath','Crowd cools'],
+    'payoff-push':[b.matchThread==='ropes'?'CENTRE':'OPPOSITE ROPES',b.matchThread==='ropes'?'Take the clothesline':'Risk the big dropkick','Big fall · Body wear']
+  };
+  for(const [n,card] of cards.entries()) {
+    const key=card.dataset.move;
+    if(!copy[key])continue;
+    const [lane,label,plan]=copy[key],target=document.createElement('button');
+    const locked=card.hasAttribute('data-locked');
+    target.type='button';target.className='ring-target';target.dataset.target=key;
+    if(n===0)target.dataset.setup='true';
+    target.setAttribute('aria-keyshortcuts',String(n+1));
+    target.setAttribute('aria-disabled',String(locked));
+    const hint=document.createElement('kbd');hint.textContent=String(n+1);hint.setAttribute('aria-hidden','true');
+    const where=document.createElement('span');where.textContent=lane;
+    const name=document.createElement('b');name.textContent=label;
+    const benefit=document.createElement('small');
+    benefit.textContent=locked?card.querySelector('.match-lock-requirements')?.innerText?.trim() || 'Not enough room for this move' : plan;
+    target.append(hint,where,name,benefit);
+    target.onclick=()=>{if(card.isConnected && s.q?.[s.qi]===it)card.click();};
+    board.append(target);
+  }
+  stage.append(board);
+  const [origin,art]={
+    wrist:['Opening: Wrist hold','assets/action-poses/bushido-fightback.webp'],
+    ropes:['Opening: Dropkick','assets/action-poses/bushido-dropkick.webp'],
+    crowd:['Opening: Front row','assets/wrestlers/bushido-hot-tag-close.webp']
+  }[b.matchThread];
+  const strip=document.createElement('figure');strip.className='match-thread-read';
+  const from=document.createElement('strong');from.textContent=origin;
+  const pic=document.createElement('img');pic.src=artworkURL(art);pic.alt='';
+  strip.append(from,pic);$('dbox').append(strip);
+  const heading=box.querySelector('.match-call-heading');
+  const caption=heading.querySelector('b');caption.textContent='Work the ring';
+  heading.querySelector('span').textContent='Pick a spot in the ring · 1–3';
+  const expand=document.createElement('button');
+  expand.type='button';expand.className='match-call-details';expand.textContent='Full move details';expand.setAttribute('aria-expanded','false');
+  const collapse=on=>{
+    box.toggleAttribute('data-ring-board-folded',on);
+    expand.setAttribute('aria-expanded',String(!on));expand.textContent=on?'Full move details':'Hide move details';
+    cards.forEach(card=>{card.hidden=on;});
+  };
+  expand.onclick=()=>collapse(!box.hasAttribute('data-ring-board-folded'));
+  collapse(true);
+  heading.append(expand);
+}
+
 function arrangeMatchCalls(box) {
   const cards=[...box.querySelectorAll('button[data-move]')];
   const openCards=cards.filter(el=>!el.hasAttribute('data-locked'));
@@ -17963,7 +18036,7 @@ function advanceBout(it, {receipt} = {}) {
   save();
   renderQ();
   const choices=$('choices');
-  (choices.querySelector('button[data-move]:not([hidden])') || choices.querySelector('button:not(:disabled)'))?.focus({ preventScroll:true });
+  (document.querySelector('.in-ring-targets button[aria-disabled=false]') || choices.querySelector('button[data-move]:not([hidden])') || choices.querySelector('button:not(:disabled)'))?.focus({ preventScroll:true });
 }
 
 function briefLabel(b) {
@@ -19809,6 +19882,8 @@ function validBout(it) {
     && (b.finishSwerve==null || b.finishSwerve===true && b.ropeRunEnabled && it.w!=null && b.finish==='win' && !b.tag && !b.drill)
     && (b.drawBooking==null || b.drawBooking===true && b.ropeRunEnabled && it.w!=null)
     && (b.ringPersona==null || b.sixBeat && !b.drill && ((b.ringPersona==='shane' && it.opp==='Shane Danger') || (b.ringPersona==='declan' && it.opp==='Cleric Declan') || (b.ringPersona==='rocco' && it.opp==='Rocco Steel') || (b.ringPersona==='pressure' && b.caller==='bully')))
+    && (b.payoffLoop==null || b.payoffLoop===true && b.sixBeat && !b.drill && it.w!=null)
+    && (b.matchThread==null || b.payoffLoop===true && ['wrist','ropes','crowd'].includes(b.matchThread))
     && (b.liveRingTactics==null || b.liveRingTactics===true && !!b.ringPersona && (it.w!=null || b.ringPersona==='declan'))
     && (b.declanRepeat==null || b.liveRingTactics && b.ringPersona==='declan' && ['pending','spent'].includes(b.declanRepeat) && (b.declanRepeat==='spent' || b.phase===1))
     && (b.roccoCutRing==null || b.liveRingTactics && ropePressureOpponent(b) && ['pending','spent'].includes(b.roccoCutRing))
@@ -21434,7 +21509,8 @@ document.addEventListener('keydown', ev => {
   const inPromo = $('play').classList.contains('active') && !!$('choices').querySelector('.entrance-mic-card');
   if ((inMatch || inPromo) && !ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && /^[1-9]$/.test(ev.key)
     && !['INPUT','SELECT','TEXTAREA'].includes(tag) && !a?.isContentEditable) {
-    const option = $('choices').querySelector('[aria-keyshortcuts="' + ev.key + '"]');
+    const option = (inMatch && document.querySelector('.in-ring-targets [aria-keyshortcuts="'+ev.key+'"]')) ||
+      $('choices').querySelector('[aria-keyshortcuts="' + ev.key + '"]');
     if (option) {
       ev.preventDefault();
       if (option.hidden) $('choices').querySelector('.match-call-pages')?.reveal(option);

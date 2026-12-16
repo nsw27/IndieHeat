@@ -638,6 +638,33 @@ function pressureCalls(b) {
   return [];
 }
 function shaneLiveRead(b) {return liveOpponentTactics(b) && opponentTell(b)==='shane';}
+const OPENING_THREAD={lock:'wrist',rush:'ropes',play:'crowd',trained:'wrist'};
+function canSetMatchThread(b) {
+  return b.payoffLoop===true && usesRingTrades(b) && !b.heelCut &&
+    !b.careerAccess?.restricted && !b.inRingInjury && !b.lastLocal &&
+    !b.trainingDebut && !b.reelPlan && !b.comebackRehearsed &&
+    boutPhaseOrder(b).includes(2);
+}
+function inRingPayoff(b) {
+  return canSetMatchThread(b) && b.phase===2 && !!b.matchThread && !b.reboundRun &&
+    !b.comebackWaited && !b.storySpot && !b.cutoffState && b.controlLostAt==null &&
+    !pressureReply(b) && !opponentTell(b) && !crowdRallyCue(b);
+}
+function matchThreadCue(b) {
+  return ({
+    wrist:'He grabs your wrist again.',
+    ropes:'He’s watching the ropes for another dropkick.',
+    crowd:'The front row starts calling your name.'
+  })[b.matchThread];
+}
+function payoffRingCalls(b) {
+  const headline={
+    wrist:['payoff-wrist','Slip the wrist hold'],
+    ropes:['payoff-ropes','Pay off the opening dropkick'],
+    crowd:['payoff-crowd','Bring the front row in with you']
+  }[b.matchThread];
+  return [headline,['payoff-push','Take the big opening'],['payoff-ground','Keep it on the mat']];
+}
 function crowdRallyCue(b) {
   return b.familyRail===true && hasRopeRun(b) && b.phase===2 && !b.careerAccess?.restricted &&
     !b.rallySpent && !b.comebackWaited && !b.reboundRun && !boutExchange(b) && b.heat>=2 && b.heat<=3;
@@ -697,6 +724,7 @@ function boutCue(b) {
   if (threatensBookedFinish(b)) return 'He was meant to take your cover. He pulls you in for his instead. “I’m not losing to you.” The referee is moving into position.';
   if (pressureReply(b)==='declan') return 'Declan reaches for another lift before you can get to your feet. He’s not waiting for the call this time. The bottom rope is close enough for the ref to see.';
   if (pressureReply(b)==='rocco') return (b.ringPersona==='rocco'?'Rocco':'He')+' remembers where you went to catch your breath. He blocks your route to the rope. Centre ring is open behind him.';
+  if (inRingPayoff(b)) return matchThreadCue(b);
   if (opponentTell(b)==='declan') return 'The claps die out. Declan reaches for the same big finish again. He’s looking at the front row, not at you.';
   if (opponentTell(b)==='shane') return 'Shane cups a hand to his ear and turns his back. He’s waiting for his own cheer instead of watching for your comeback.';
   if (b.format === 'rumble') {
@@ -896,7 +924,7 @@ const REGIONAL_MOVES = Object.freeze({
   'expo-crossbody':'knee','merc-powerbomb':'back','merc-chokeslam':'back','bushido-360':'hamstring',
   'eat-stiff':'head', 'fire-stiff':'head', 'cover-up':'head',
   'give-ash-finisher':'neck', 'retry-spot':'neck',
-  rush:'knee', 'turn-counter':'knee',
+  rush:'knee', 'turn-counter':'knee', 'payoff-ropes':'knee','payoff-push':'knee',
   'body-rebound':'hamstring','rebound-dropkick':'knee','rehearsed-comeback':'hamstring',flash:'hamstring','npc-receive-slam':'back',
   slam:'shoulder','extra-finish':'groin','party-big-bump':'tailbone'
 });
@@ -998,6 +1026,20 @@ function matchMoveRequirements(b, key) {
   if (key==='declan-give') wind(1);
   if (key==='rocco-switch') wind(1);
   if (key==='rocco-stand') wind(2);
+  if (key==='payoff-wrist' || key==='payoff-crowd') wind(1);
+  if (key==='payoff-wrist') trust(2);
+  if (key==='payoff-crowd' && b.heat<2) missing.push('Crowd '+b.heat+'/2');
+  if (key==='payoff-ropes' || key==='payoff-push') {
+    wind(2);
+    if (ready!=null && ready<45) missing.push('Body '+ready+'/45');
+    if (b.conditioningSlip) missing.push('Conditioning slipped');
+    if (key==='payoff-ropes' || b.matchThread!=='ropes') {
+      for(const site of ['knee','hamstring']){
+        const load=Math.min(12,(b.regional?.[site]||0)+(b.strain?.[site]||0));
+        if(load>=5) missing.push(REGION_LABEL[site]+' strain '+load+'/12 · keep both feet down');
+      }
+    }
+  }
   if (key==='declan-yield-finish' && (b.restricted || a?.restricted)) missing.push('injury: avoid another bump');
   if (key==='rebound-send') {
     wind(1);trust(1);
@@ -1231,6 +1273,10 @@ function boutOptions(b, {includeLocked = false} = {}) {
     if (missing.length) return includeLocked ? [[...letGo,[]],[...reclaim,missing]] : [letGo];
     return includeLocked ? [[...reclaim,[]],[...letGo,[]]] : [reclaim,letGo];
   }
+  if(inRingPayoff(b)) {
+    const rows=payoffRingCalls(b).map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
+    return includeLocked ? rows : rows.filter((row)=>!row[2].length).map(row=>row.slice(0,2));
+  }
   const reply=pressureCalls(b);
   if(reply.length) {
     const rows=reply.map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
@@ -1388,6 +1434,12 @@ function matchChoiceHint(b, key) {
     case 'declan-break': return 'Ref forces a break. No new fall · You stay by the ropes';
     case 'declan-reverse': return 'Take control without another fall · Make him follow your lead';
     case 'declan-give': return 'Fastest way to get him back on the plan · Another hard landing';
+    case 'payoff-wrist': return 'Escape on your feet · No extra Body wear';
+    case 'payoff-ropes': return 'Make him brace too early for the repeat · Near the ropes · +1 Crowd Appeal if you keep the finish';
+    case 'payoff-crowd': return 'Turn the early cheer into a chant · Come back on your feet';
+    case 'payoff-push': return b.matchThread==='ropes' ? 'Surprise him with the clothesline instead · Keep the action in centre' :
+      'New move, bigger risk · Land near the ropes and give up the earlier setup';
+    case 'payoff-ground': return 'Get a breath back · No extra wear · Give up the big reaction';
     case 'rocco-switch': return 'Use his feet against him · Escape to centre without taking a fall';
     case 'rocco-talk': return 'Keep the next call simple and catch your breath · Stay near the ropes';
     case 'rocco-stand': return 'Biggest crowd reaction · Take the extra fall and take over';
@@ -1919,6 +1971,25 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.wind-=2;b.wear+=2;b.heat+=3;b.trust++;b.position='centre';motion='bump';
       if(b.opponentStyle && NPC_RING_STYLES[b.opponentStyle]?.strike)npcAction='strike';
       text='You give him his shot and come straight back up. He follows you into centre. The front row is up with you, but you took the full bump to get there.';
+    }
+  } else if (move.startsWith('payoff-')) {
+    if(move==='payoff-wrist'){
+      b.wind--;b.trust++;b.heat++;b.position='centre';motion='lock';
+      text='You slip his grip and take centre ring. He turns around a step too late.';
+    } else if(move==='payoff-ropes'){
+      b.wind-=2;b.wear++;b.heat+=3;b.position='ropes';motion='strike';
+      b.comebackStandout=true;
+      text='He braces early. Your dropkick lands and sends him towards the ropes.';
+    } else if(move==='payoff-crowd'){
+      b.wind--;b.heat+=3;b.trust--;b.position='centre';motion='strike';
+      text='You come up on their chant. It carries into the back row.';
+    } else if(move==='payoff-push'){
+      b.wind-=2;b.wear+=2;b.heat+=2;b.trust--;b.position=b.matchThread==='ropes'?'centre':'ropes';motion='strike';
+      text=b.matchThread==='ropes' ? 'He braces for the dropkick. You stay on your feet and take him the other way. It gets a cheer, but he wasn’t set for it.'
+        : 'You leave the earlier setup behind and take the big opening. They’re up for the fall. You hit harder on the way down than you meant to.';
+    } else {
+      b.wind++;b.heat--;b.trust++;b.position='centre';motion='reset';
+      text='You slow it down and catch your breath. The crowd cools.';
     }
   } else if (move==='crowd-ride' || move==='crowd-breathe') {
     b.rallySpent=true;
@@ -2690,6 +2761,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   }
   if (move==='ropes' && b.phase===1 && liveOpponentTactics(b) && ropePressureOpponent(b) && boutPhaseOrder(b).includes(2) && !b.roccoCutRing)
     b.roccoCutRing='pending';
+  if (b.phase===0 && !b.matchThread && canSetMatchThread(b) && OPENING_THREAD[move]) b.matchThread=OPENING_THREAD[move];
   if(tradeResponse) b.ringTrade=tradeResponse;
   b.echoMove = move === 'slam' && motion !== 'slam' ? 'missed-slam' : move;
   // Crowd streak: back-to-back exchanges that raise the crowd. It never changes the result, only the match rating.
