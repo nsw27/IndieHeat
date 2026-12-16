@@ -265,20 +265,23 @@ function veteranAsks(b) {
   return b.phase === 6 && b.caller === 'veteran' && hasPlannedCutoff(b) && !b.mask && !b.drill && !b.rookie
     && !b.faceCoach && !b.heelLed && !b.storySpot && !b.reelAgenda && !b.politics && !b.liberty;
 }
-/* The room cools when you stop feeding it. After the shine, an exchange that
-   gives a loud crowd (4+) nothing new costs one point of noise. Choose when to
-   rest, when to build Trust and when to spend Stamina while they're still up. */
 // Leave room for a real comeback after the heel cuts off the first hope spot.
-function frameCutoffCrowd(b, holdPhase, result, move) {
-  if (b.phase!==6 || holdPhase || result || !hasPlannedCutoff(b) || b.drill || b.mask ||
+function cutoffCrowdCeiling(b,move) {
+  if (b.phase!==6 || !hasPlannedCutoff(b) || b.drill || b.mask ||
       b.rookie || b.faceCoach || b.heelLed || b.politics || b.liberty || b.reelAgenda ||
       ![undefined,null,'standard','feature'].includes(b.format) ||
-      (b.storySpot && b.storySpot!=='torch')) return false;
-  const ceiling=move==='cut-rest' ? 3 : 4;
-  if (b.heat<=ceiling) return false;
+      (b.storySpot && b.storySpot!=='torch')) return Infinity;
+  return move==='cut-rest' ? 3 : 4;
+}
+function frameCutoffCrowd(b, holdPhase, result, move) {
+  const ceiling=cutoffCrowdCeiling(b,move);
+  if (holdPhase || result || b.heat<=ceiling) return false;
   b.heat=ceiling;
   return true;
 }
+/* The room cools when you stop feeding it. After the shine, an exchange that
+   gives a loud crowd (4+) nothing new costs one point of noise. Choose when to
+   rest, when to build Trust and when to spend Stamina while they're still up. */
 function crowdDrifts(b, {heatBefore, holdPhase, result, move}) {
   return b.sixBeat === true && !b.tag && !b.drill && !b.mask && !b.heelLed && !b.faceCoach
     && b.format !== 'rumble' && !result && !holdPhase && ![0, 3].includes(b.phase)
@@ -521,8 +524,12 @@ function boutExchange(b) {
     }};
   }
   if (b.sixBeat && veteranAsks(b)) return VETERAN_ASK;
-  if (hasPlannedCutoff(b) && (b.phase === 5 || b.phase === 6))
-    return (b.phase === 5 ? PLANNED_HOPE : PLANNED_CUTOFF)[b.mask ? 'heel' : 'face'];
+  if (hasPlannedCutoff(b) && (b.phase === 5 || b.phase === 6)) {
+    const beat=(b.phase===5 ? PLANNED_HOPE : PLANNED_CUTOFF)[b.mask ? 'heel' : 'face'];
+    if (b.heat < cutoffCrowdCeiling(b,'cut-sell')) return beat;
+    return {...beat,moves:{...beat.moves,
+      'cut-sell':{...beat.moves['cut-sell'],label:'Take the agreed cutoff and let the room breathe'}}};
+  }
   if (heelMayCut(b) && b.cutoffState === 'cut') return {
     cue: heelCutHeadline(b) + ' You can ask for one clear opening, call a quick counter if you have the breath, or go straight to the booked finish.',
     moves:{
@@ -1156,6 +1163,9 @@ function matchChoiceHint(b, key) {
     case 'party-big-bump': return 'The uncle shares the clip if you keep the finish · +1 Crowd Appeal';
     case 'squeeze-ok': return b.wind >= 3 ? 'Keep the pace · He trusts your call' : 'Pushing through when tired costs Body and Trust';
     case 'squeeze-slow': return 'Get your breath back · He trusts you more · The crowd gets restless';
+    case 'cut-sell':
+      if(b.heat>=cutoffCrowdCeiling(b,key))return 'Leave room for your comeback · Keep working with him';
+      break;
     case 'slow-ash': return 'Get them watching again without taking a bump.';
     case 'give-ash-finisher': return b.trust>=4 ? 'He’s already with you. This only gives him another big spot.' : 'Let him look strong so he follows your next call.';
     case 'show-ash-boos': return 'Biggest Crowd gain. Declan takes it personally.';
@@ -2219,7 +2229,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   if (frameCutoffCrowd(b,holdPhase,result,move)) {
     text += move==='cut-rest'
       ? ' The noise softens while you take your breath. A few at ringside are still calling for you.'
-      : ' The roar falls to scattered claps. They’re watching for the moment you get back up.';
+      : heatBefore>b.heat
+        ? ' The roar falls to scattered claps. They’re watching for the moment you get back up.'
+        : ' The front row keeps clapping, waiting for you to get back up.';
   } else if (!challengeMiss && !cleanBreak && crowdDrifts(b, {heatBefore, holdPhase, result, move})) {
     b.heat--;
     text += ' ' + CROWD_DRIFT_LINE;

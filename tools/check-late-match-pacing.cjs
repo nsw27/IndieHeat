@@ -44,6 +44,9 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    assert.equal(await p.locator('#choices button[data-move]').first().getAttribute('data-move'),'squeeze-ok');
    assert.equal(await risky.getAttribute('data-tactic'),'safe');
    await setup({phase:6,heat:6,storySpot:'torch'});
+   const cutoff=p.locator('#choices button[data-move="cut-sell"]');
+   assert.match(await cutoff.textContent(),/let the room breathe.*Leave room for your comeback/s);
+   assert.doesNotMatch(await cutoff.textContent(),/Build Crowd/);
    await pick('cut-sell');
    assert.equal((await current()).heat,4);
    assert.match(await dialogue(),/roar falls to scattered claps/);
