@@ -2862,6 +2862,26 @@ const INTERSTATE_ROAD_FUEL=250;
 const INTERSTATE_TRAVEL=Object.freeze({road:INTERSTATE_ROAD_FUEL,share:INTERSTATE_ROAD_FUEL/2,air:INTERSTATE_ROAD_FUEL*2});
 const INTERSTATE_FRIDGE={loc:'Interstate booking',place:'Home · At breakfast',bg:'interstateFridge'};
 const SALTLINE='Saltline Wrestling', MILEPOST='Milepost Pro';
+const INTERSTATE_CARD=Object.freeze({
+  saltline:Object.freeze({booker:'Tess Bell',opener:8,main:32}),
+  milepost:Object.freeze({booker:'Cal Orr',opener:10,main:38})
+});
+function saltlineClockPending(it) {
+  const b=it.b;
+  return it.venue==='interstate' && !!b.tag && b.phase===3 && !b.last && !b.saltlineClock &&
+    !b.injuryStop && !b.injuryAlert && !b.careerAccess?.restricted;
+}
+function callSaltlineClock(it, call) {
+  if (!saltlineClockPending(it) || !['on-time','extra'].includes(call)) return false;
+  const b=it.b;
+  if (call==='extra' && b.wind<2) return false;
+  b.saltlineClock=call;
+  if (call==='extra') {
+    b.wind--;
+    if (b.heat>=2) b.heat=Math.min(6,b.heat+1);
+  }
+  return true;
+}
 const INTERSTATE_ROAD={loc:SALTLINE,place:'Eight hours later · At the loading door',bg:'saltlineArrival'};
 const INTERSTATE_FLIGHT={loc:MILEPOST,place:'Fly-in card · Baggage claim',bg:'milepostFlight'};
 const interstateHost=state=>state.f.interstateNextAir ? MILEPOST : SALTLINE;
@@ -3815,7 +3835,7 @@ const story = [
         { t:'Turn down this month’s trip.',preview:'Keep your money and the weekend. No match or new footage from this date.',f:'interstateRoadSkipped',
           res:'Robby tells Tess before she prints the card. You keep the money for home. There’s another offer next month, but this weekend is yours.' }
       ]},
-    { if:workedRoadCard, who:'narr', ctx:{loc:SALTLINE,place:'At the guardrail',bg:'interstateHall'}, txt:"Eight hours in the car. The first board under the canvas is split. When you point it out, Tess looks at the clock: the hall locks up at eleven. Robby’s got a phone and a clamp for the rail. The clip’s half the reason you came, but he puts it away until someone clears the ring." },
+    { if:workedRoadCard, who:'narr', sceneBeat:'saltlineCard',ctx:{loc:SALTLINE,place:'At the guardrail',bg:'interstateHall'}, txt:`Eight hours in the car and the ring’s got a split board. Tess circles your ${INTERSTATE_CARD.saltline.opener} minutes on the running order. She’s got ${INTERSTATE_CARD.saltline.main} for her own main, and her name’s underlined for the win again. Robby clips his phone to the rail. The tape’s half the reason you came, but there’s no match until the ref clears the ring.` },
     { if:workedRoadCard, who:'narr', ctx:INTERSTATE_PLATES.undercard, txt:"Declan and his two mates have driven six hours themselves. You respect the drive. Then the boys walk straight past the ring boards, and one of them gives you a handshake that makes your fingers ache. Neither wants a run-through. They want to talk about who takes whose finisher." },
     { if:workedRoadCard, who:'opp', nm:'Cleric Declan', role:'The undercard', mood:'a', ctx:INTERSTATE_PLATES.undercard, txt:"You don’t open with a finish. Start with a hold. Let them see you’re in trouble before you get out. No, I’m not spending an hour drilling it. The boys know enough." },
     { if:workedRoadCard, who:'johnny', mood:'n', ctx:{loc:SALTLINE,place:'At the apron · Before doors',bg:'saltlineSneakers'}, txt:"See the bloke in the cargo shorts and sneakers? I asked him when he was getting changed. He said he was." },
@@ -3842,14 +3862,16 @@ const story = [
           res:'You tell both bookers now, while they still have time to fill their cards. You keep the money and your weekend.'}
       ]},
     { if:workedNextInterstate, who:'narr', ctx:interstateSoundcheck, txt:s=>s.f.interstateNextAir
-      ? "The middle rope’s slack. Cal’s more worried about the livestream clock. The ref won’t run a match on it. By the time the crew fixes it and he clears the ring, Declan still wants his full twelve-minute entrance. You’ve got ten for the match."
-      : "The ref checks the board they replaced last month, then sends the crew back for a slack rope. He clears the ring once it’s fixed. Tess asks for the short entrance before hall lock-up. Declan wants the full twelve minutes. You’ve got ten for the match." },
-    { if:workedNextInterstate, who:'you', choice:true, label:"Twelve minutes", ctx:interstateSoundcheck, prompt:"Declan can work a hold, but he wants four finishers. You’ve paid to get here. Do you take the match or give up your spot?", options:[
+      ? `Cal’s livid about the livestream clock. A slack rope holds up the card until the ref clears the repair. Declan gets his full entrance. You get ten minutes. Cal keeps all ${INTERSTATE_CARD.milepost.main} for his own main. His opponent says, “Don’t worry. I remember how you beat me last time.”`
+      : `The ref checks last month’s board and waits for the crew to fix a slack rope. Declan still gets his twelve-minute entrance. Tess says you can have ten for the match, not a second more. She isn’t cutting her ${INTERSTATE_CARD.saltline.main}-minute main. The ref doesn’t even ask whose hand he’s raising.` },
+    { if:workedNextInterstate, who:'you', choice:true, label:"Twelve minutes", sceneBeat:"interstateClock", ctx:interstateSoundcheck, prompt:"Declan can work a hold, but he wants four finishers. You’ve paid to get here. Do you take the match or give up your spot?", options:[
       { t:"Work him, but make him earn a finish.", f:'workedAsh', preview:'Work a short match with him tonight.', res:"You agree where to start and who gets pinned. When you ask what goes between those two things, he lists another finisher." },
       { t:"Give the room its time back. Pass on the match.", f:'passedAsh', e:{bod:2}, preview:'No match tonight. Someone else takes your spot.', res:s=>s.f.interstateNextAir ? 'You get your bag before the music starts. Your return flight is already paid for. That doesn’t mean you owe Declan a match.' : 'You get your bag before the music starts. In the car Robby says one of the boys has offered to take your spot. The fuel is already spent. You don’t owe Declan a match.' }
     ]},
     { if:s=>workedNextInterstate(s) && s.f.workedAsh, who:'narr', bout:'ash' },
-    { if:s=>workedNextInterstate(s) && s.f.workedAsh, who:'narr', ctx:s=>({loc:interstateHost(s),place:'After the bell · Pack-down',bg:'hallLoadout'}), txt:"By the time the first board comes up, his mates have changed and gone. Declan knows which end of the ring needs lifting first. He tells you on the way to his car." }
+    { if:s=>workedNextInterstate(s) && s.f.workedAsh, who:'narr', ctx:s=>({loc:interstateHost(s),place:'After the bell · Pack-down',bg:'hallLoadout'}), txt:s=>s.f.interstateNextAir
+      ? "Cal wins the main, right on his own cue. He stays in the ring to replay the finish for his livestream while you haul the first boards out. Declan tells you which end needs lifting on the way to his car."
+      : "Tess wins again. The caretaker is already rattling the side door. Between them, Tess and Declan have time to tell you which end of the ring needs lifting. Neither takes it." }
   ]},
   { stage:6, loc:'Ternhaven', intro:['widebay'], place:'Ternhaven · Four hours north', bg:'coastHall', steps:[
     { who:'you', careerEcho:'entrance', choice:true, label:'Pitching Ternhaven',ctx:COAST_PITCH,
@@ -6738,6 +6760,8 @@ const STORY_BEATS = {
   recoveryCallEnd:['The same afternoon','After the clinic call','The next show can go on without you.','Sit with it'],
   recoveryWeeks:['At home','The first weeks','No driving to shows. No bumps. Nobody can tell you when the phone will ring again.','Keep going'],
   recoveryReturn:['A few months later','An opening, not a deadline','The first offer is close to home. You can say no to the match.','Hear the offer'],
+  saltlineCard:['Saltline · Running order','The booker goes on last',`Your tag: ${INTERSTATE_CARD.saltline.opener} min · Tess’s main: ${INTERSTATE_CARD.saltline.main} min`,'Read the rest of the card'],
+  interstateClock:['Interstate · Running order','Ten minutes to get them onside','The promoter’s main event is staying put.',''],
   cornerBell:['Front row','Nate’s first exchange','You’re here to help, not to take the match.','Watch Nate'],
   entranceRib:['The entrance','That’s not your song','Ternhaven · Right before the bell','Look at Robby'],
   daybreakPoster:['Daybreak Pro Wrestling','Revised show poster','Leroy has been added to Robby’s card.', 'Hear Robby out']
@@ -7645,9 +7669,9 @@ function interstateLoadout(step, state) {
   const ctx={loc:SALTLINE,place:'After the bell · Pack-down',bg:helped?'interstateLoadoutShared':'interstateLoadoutLeft'};
   return [
     R({kind:'interstate-packdown',speaker:'Pack-down',head:helped?'Someone takes the other end':'The boards are still here',
-      txt:helped
-        ? 'Declan and his mate are already at the car. The bloke in jeans puts his phone away and gets a hand under your board. “That hold worked, by the way.” He stays for the last stack.'
-        : 'By the time the first board comes up, all three are out the door. Robby is folding chairs across the hall. You wrestle the boards onto the trolley yourself. Your legs will feel it on the drive home.',
+      txt:'Tess takes her time, wins the main and goes round the rail with her hand still up. '+(helped
+        ? 'Declan and his mate are already at the car. The bloke in jeans puts his phone away and takes the other end of your board. “That hold worked, by the way.”'
+        : 'By the time the first board comes up, all three are out the door. Robby folds chairs while you wrestle the boards onto the trolley.'),
       e:helped?{}:{bod:-2},ctx,mood:helped?'n':'tired'}),
     L('narr',state.f.interstateRoadSolo
       ? 'You take a break at the servo before the next stretch. It’s the middle of the night. The next interstate date is a month away.'
@@ -17572,6 +17596,32 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     else if ((kickout || ropeSave) && !turn && animate && !countShown) runNearFallReplay(it,last.motion!=='near-opp',ropeSave);
     return;
   }
+  if (!s.circuit && saltlineClockPending(it)) {
+    $('matchPrompt').hidden=false;
+    $('matchPrompt').textContent='Robby: “We earned this time. Give it another couple of minutes.”';
+    if (!job.hidden) {
+      job.querySelector('strong').textContent='Tess signals for the finish. Your call.';
+    }
+    for (const [key,label,preview] of [
+      ['on-time','Call the finish now','Keep the booked ending and protect your standing.'],
+      ['extra','Give Robby two more minutes', b.wind<2 ? 'Too tired to keep going.' :
+        b.heat>=2 ? 'Crowd +1 if there’s room · Stamina −1 · Rep −1 after the bell.' : 'Stamina −1 · Rep −1 after the bell. The room’s still quiet.']
+    ]) {
+      const option=document.createElement('button');
+      option.type='button';option.className='choice-btn';
+      option.textContent=label;option.disabled=key==='extra' && b.wind<2;
+      appendChoicePreview(option,preview);
+      option.onclick=()=>{
+        if (!option.isConnected || !callSaltlineClock(it,key)) return;
+        save();
+        renderBout(it);
+        $('choices').querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+      };
+      choices.append(option);
+    }
+    choices.firstElementChild?.focus({preventScroll:true});
+    return;
+  }
   const rejection = document.createElement('span');
   rejection.className = 'match-lock-announcement';
   rejection.setAttribute('role','status');
@@ -18523,7 +18573,7 @@ function finishBout(it, result) {
   const drawCost = !b.drill && !b.mask && s.ca >= CROWD_BEHIND.roar.ca && b.heat < 4 && !result.changedFinish;
   const savedCalSpot=it.opp==='Cal Mercer' && b.fullSpotSaved && !result.changedFinish && !result.fumbled && !result.method && won===(b.finish==='win');
   const rep = (result.changedFinish && !result.opponentChanged && !result.method ? surprisePinRep(won) : result.rep) + (featureDelivered ? 2 : 0)
-    + (savedCalSpot ? 1 : 0) + (drawCost ? -1 : 0);
+    + (savedCalSpot ? 1 : 0) + (drawCost ? -1 : 0) - Number(b.saltlineClock==='extra');
   const expo = b.storySpot === 'expo';
   const expoWonOver = expo && !result.changedFinish && !result.method && !result.fumbled && b.heat >= 4;
   const behind = crowdBehind(b, result);
@@ -18613,6 +18663,11 @@ function finishBout(it, result) {
   if (b.spotResponse === 'take-spot') text += '\n\nCal says the crowd woke up. Then he asks if there was any point agreeing on spots when you were going to call them anyway.';
   if (savedCalSpot) text += '\n\nCal thanks you for giving him another go instead of cutting his spot. You kept the finish too. The booker notices both: +1 Rep.';
   else if (b.spotResponse === 'retry-spot') text += '\n\nCal takes a while to get his breath. “Next time, give me two tries,” he says. “That was plenty.”';
+  if (b.saltlineClock && !result.method) {
+    text+='\n\n'+(b.saltlineClock==='extra'
+      ? 'Two minutes over. Tess points at the running order as you come back. Robby taps her main event with one finger. “Ours was eight. How many’s that one?” Her match keeps every minute. You’re the one she marks down.'
+      : 'You hit the agreed time. Robby points at the clock on the way back. “Eight hours up here and we get eight minutes. She’ll do half an hour and call it a tight show.”');
+  }
   if (b.tag) {
     s.tagTeam.sync = b.tag.sync;
     s.tagTeam.active = !b.johnnyAngle;
@@ -19486,7 +19541,7 @@ function renderTagPlan(it) {
   const dl = $('dialogue'), box = $('choices');
   dl.className = 'dialogue';
   box.replaceChildren();
-  typeText(dl, 'We’ve got another date next weekend. We could spend a night drilling the tag, or I could save my legs for the second half. Which would help more?');
+  typeText(dl, 'There’s another offer next month. We could spend a night drilling the tag, or I could save my legs for the second half. Which would help more?');
   for (const [plan, label, text] of [
     ['signal', 'Spend the evening rehearsing a tag signal', 'You stay back and run it until the ref could spot it from the far corner. It’ll give you both an early opening next time.'],
     ['steady', 'Tell Robby to save his legs for the hot tag', 'Robby agrees to keep the early exchanges short. He’ll come into the next match with a little more in reserve.']
@@ -20126,6 +20181,7 @@ function validBout(it) {
     && (b.partyGentle==null || b.partyGentle===true && b.carny==='party' && !b.tag && !b.drill)
     && (b.ringTrade==null || ['shared','took','paced'].includes(b.ringTrade) && usesRingTrades(b))
     && (b.partyOpenedWithKid == null || b.partyOpenedWithKid===true && b.carny==='party' && !b.tag && !b.drill)
+    && (b.saltlineClock==null || it.venue==='interstate' && !!b.tag && b.phase===3 && ['on-time','extra'].includes(b.saltlineClock))
     && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
     && (b.reelAgenda == null || b.reelAgenda === true && b.sixBeat === true && b.caller==='showboat' && !b.tag && !b.drill)
     && (b.reelRecall == null || it.opp==='Shane Danger' && b.reelAgenda===true && ['useful','threat'].includes(b.reelRecall))
