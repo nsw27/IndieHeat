@@ -21,7 +21,8 @@ vm.runInContext(sliced('const INTERSTATE_ROAD_FUEL=','const story = [').split('c
  + sliced('function choose(st, o){','function moodFor(real)')+'\n'
  + sliced('function genPost(cfg, scene){','/* Post-match: winner')+'\n'
  + sliced('const BOOKER_ROUTES =','const originalReelPost=')+'\n'
- + 'output={chapter:chapter[0],choose,interstateHost,SALTLINE,MILEPOST,genPost,interstateTapeQuality,reelReturnPitch,earnsReelGoodwill,saltlineClockPending,callSaltlineClock,INTERSTATE_CARD};',c);
+ + sliced('function carouselIndex(','function arrangeMatchCalls(')+'\n'
+ + 'output={chapter:chapter[0],choose,interstateHost,SALTLINE,MILEPOST,genPost,interstateTapeQuality,reelReturnPitch,earnsReelGoodwill,saltlineClockPending,callSaltlineClock,workSaltlineOvertime,carouselIndex,mountCallCarousel,INTERSTATE_CARD};',c);
 const {chapter,choose,interstateHost,SALTLINE,MILEPOST}=c.output;
 const [road,flight]=['The interstate run','Next month’s interstate offer'].map(k=>chapter.steps.find(o=>o.label===k));
 for(const [option,amount,cost,flag] of [
@@ -107,7 +108,7 @@ assert.equal(readFileSync(resolve(__dirname,'../assets/story-moments/saltline-sn
 console.log('Unsafe-card withdrawal, cold start, usable tape and local pitch checks passed.');
 
 const {saltlineClockPending,callSaltlineClock,INTERSTATE_CARD}=c.output;
-const clockBout=(overrides={})=>({venue:'interstate',b:{phase:3,tag:{},heat:2,wind:4,finish:'loss',...overrides}});
+const clockBout=(overrides={})=>({venue:'interstate',b:{phase:3,tag:{sync:2},heat:2,wind:4,finish:'loss',...overrides}});
 assert.equal(INTERSTATE_CARD.saltline.main,32);
 assert.equal(INTERSTATE_CARD.milepost.main,38);
 assert.match(chapter.steps.find(o=>o.sceneBeat==='saltlineCard').txt,/32.*own main.*underlined for the win/);
@@ -118,13 +119,19 @@ assert.equal(callSaltlineClock(clockBout({wind:1}),'extra'),false);
 const over=clockBout();
 assert.equal(callSaltlineClock(over,'extra'),true);
 assert.equal(over.b.wind,3);
+assert.equal(over.b.heat,2,'Choosing extra time alone does not lift the crowd');
+assert.equal(over.b.saltlineOvertime,'pending');
+assert.equal(c.output.workSaltlineOvertime(over,'crowd'),true);
 assert.equal(over.b.heat,3);
+assert.equal(c.output.workSaltlineOvertime(over,'crowd'),false,'Do not award stats again on resume');
 assert.equal(over.b.finish,'loss','Going over the slot must not rebook the match');
 assert.equal(saltlineClockPending(over),false,'A saved decision must not charge again');
 assert.equal(callSaltlineClock(over,'extra'),false);
 const quiet=clockBout({heat:1});
 assert.equal(callSaltlineClock(quiet,'extra'),true);
+assert.equal(c.output.workSaltlineOvertime(quiet,'corner'),true);
 assert.equal(quiet.b.heat,1);
+assert.equal(quiet.b.tag.sync,3);
 const onTime=clockBout({finish:'win'});
 assert.equal(callSaltlineClock(onTime,'on-time'),true);
 assert.equal(onTime.b.wind,4);
@@ -132,3 +139,35 @@ assert.equal(onTime.b.heat,2);
 assert.equal(onTime.b.finish,'win');
 assert.ok(src.includes("Number(b.saltlineClock==='extra')"),'Running long counts against reputation');
 console.log('Protected main events and both Robby clock decisions passed.');
+
+class Element {
+ constructor(){this.children=[];this.dataset={};this.attrs={};this.hidden=false;this.copy=null;this.clicks=0;}
+ append(...nodes){this.children.push(...nodes);}
+ querySelector(){return this.copy;}
+ setAttribute(k,v){this.attrs[k]=v;}
+ hasAttribute(k){return k in this.attrs;}
+ toggleAttribute(k,v){if(v)this.attrs[k]='';else delete this.attrs[k];}
+ click(){this.clicks++;this.onclick?.();}
+ focus(){c.document.activeElement=this;}
+}
+c.document={createElement:()=>new Element(),activeElement:null};
+const box=new Element(), heading=new Element(), count=new Element();
+const choices=[new Element(),new Element(),new Element()];
+const lock=new Element();
+for(const card of choices)card.copy=new Element();
+box.append(...choices,lock,heading);
+c.output.mountCallCarousel(box,heading,count,choices,[lock]);
+const [prev,step]=box.children.slice(-2),nav=heading.children.at(-1);
+const active=()=>choices.findIndex(card=>!card.hidden);
+assert.equal(active(),0);assert.equal(count.textContent,'Move 1 of 3');
+prev.click();assert.equal(active(),2,'Previous wraps to last');
+step.click();assert.equal(active(),0,'Next wraps to first');
+choices[0].focus();nav.shift(1);assert.equal(c.document.activeElement,choices[1]);
+nav.reveal(choices[2],false);assert.equal(active(),2);
+assert.deepEqual(choices.map(card=>card.clicks),[0,0,0],'Browsing never confirms a move');
+choices[2].click();assert.equal(choices[2].clicks,1);
+nav.children[0].click();assert.equal(active(),-1);assert.equal(lock.hidden,false);
+assert.equal(prev.disabled,true,'No cycling controls needed for one locked move');
+nav.children[0].click();assert.equal(active(),0);
+for(const f of ['saltline-tag-reach','saltline-front-row'])assert.equal(readFileSync(resolve(__dirname,'../assets/story-moments/'+f+'.webp')).toString('ascii',8,12),'WEBP');
+console.log('Carousel controls, separate confirmation, locked moves and the two extra exchanges passed.');

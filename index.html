@@ -1738,6 +1738,54 @@
   }
 </style>
 <link rel="stylesheet" href="ui.css">
+<style>
+  #game #vn.in-bout .main > #choices[data-call-deck=carousel] {
+    display:grid;grid-template-columns:clamp(36px,5vw,72px) minmax(0,1fr) clamp(36px,5vw,72px);
+    grid-template-rows:auto minmax(0,1fr);align-items:stretch;gap:4px;padding:4px;
+    max-height:28dvh;min-width:0;overflow:visible;
+  }
+  #game #vn.in-bout #choices[data-call-deck=carousel] > .match-call-heading {grid-area:1/1/2/4;min-width:0;flex-wrap:wrap;}
+  #game #vn.in-bout #choices[data-call-deck=carousel] > .move-slide-arrow {
+    display:grid;place-items:center;grid-row:2;min-width:0;min-height:36px;padding:0;
+    color:#231608;background:#ffce55;border:2px solid #1e1311;
+    font:900 clamp(25px,4dvh,42px)/1 system-ui;box-shadow:2px 2px #09070b;
+  }
+  #game #vn.in-bout #choices[data-call-deck=carousel] > .move-slide-arrow:disabled {opacity:.4;cursor:default;}
+  #game #vn.in-bout #choices[data-call-deck=carousel] > .move-slide-arrow:not(:disabled):is(:hover,:focus-visible) {background:#ffe7a2;outline:2px solid #fff2c4;}
+  #game #vn.in-bout #choices[data-call-deck=carousel] > .move-slide-prev {grid-column:1;}
+  #game #vn.in-bout #choices[data-call-deck=carousel] > .move-slide-next {grid-column:3;}
+  #game #vn.in-bout #choices[data-call-deck=carousel] > button[data-move] {
+    grid-area:2/2;min-width:0;min-height:clamp(64px,14dvh,124px);max-height:23dvh;height:auto;padding:6px 8px;
+    align-items:stretch;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;
+    box-sizing:border-box;overflow:auto;
+  }
+  #game #vn.in-bout #choices[data-call-deck=carousel] > button[data-move][hidden] {display:none!important;}
+  #game #vn.in-bout #choices[data-call-deck=carousel] > button[data-move]:has(.comic-move-art) {padding-inline-start:calc(clamp(72px,24vw,310px) + 8px);}
+  #game #vn.in-bout #choices[data-call-deck=carousel] .comic-move-art {
+    position:absolute;inset:0 auto 0 0;width:clamp(72px,24vw,310px);height:100%;object-fit:cover;
+    display:block;border-inline-end:2px solid #e4b773;overflow:hidden;
+  }
+  #game #vn.in-bout #choices[data-call-deck=carousel] .comic-move-art img {width:100%;height:100%;object-fit:cover;display:block;}
+  #game #vn.in-bout #choices[data-call-deck=carousel] > button[data-move] .bout-key,
+  #game #vn.in-bout #choices[data-call-deck=carousel] .match-call-short-name,
+  #game #vn.in-bout #choices[data-call-deck=carousel] .match-quick-stakes,
+  #game #vn.in-bout #choices[data-call-deck=carousel] .match-call-timing-tag {display:none;}
+  #game #vn.in-bout #choices[data-call-deck=carousel] .match-call-full-name,
+  #game #vn.in-bout #choices[data-call-deck=carousel] .match-call-description {display:inline;}
+  #game #vn.in-bout #choices[data-call-deck=carousel] .bout-action-copy {
+    display:flex;align-items:flex-start;justify-content:center;flex-direction:column;gap:3px;
+    font-size:clamp(12px,2dvh,21px);line-height:1.12;
+  }
+  #game #vn.in-bout #choices[data-call-deck=carousel] .bout-action-cost {display:block;line-height:1.16;}
+  #game #vn.in-bout #choices[data-call-deck=carousel] .move-slide-confirm {
+    background:#ffd96d;color:#241619;font-weight:900;letter-spacing:.035em;
+    padding:2px 7px;align-self:flex-start;text-transform:uppercase;font-size:clamp(10px,1.65dvh,15px);
+  }
+  @media(max-width:600px) {
+    #game #vn.in-bout .main > #choices[data-call-deck=carousel] {grid-template-columns:36px minmax(0,1fr) 36px;max-height:32dvh;}
+    #game #vn.in-bout #choices[data-call-deck=carousel] > button[data-move] {max-height:26dvh;}
+  }
+</style>
 </head>
 <body>
 <div id="bgWrap"><div class="bg" id="bgA"></div><div class="bg" id="bgB"></div></div>
@@ -2869,7 +2917,7 @@ const INTERSTATE_CARD=Object.freeze({
 function saltlineClockPending(it) {
   const b=it.b;
   return it.venue==='interstate' && !!b.tag && b.phase===3 && !b.last && !b.saltlineClock &&
-    !b.injuryStop && !b.injuryAlert && !b.careerAccess?.restricted;
+    !b.inRingInjury && !b.careerAccess?.restricted;
 }
 function callSaltlineClock(it, call) {
   if (!saltlineClockPending(it) || !['on-time','extra'].includes(call)) return false;
@@ -2878,8 +2926,17 @@ function callSaltlineClock(it, call) {
   b.saltlineClock=call;
   if (call==='extra') {
     b.wind--;
-    if (b.heat>=2) b.heat=Math.min(6,b.heat+1);
+    b.saltlineOvertime='pending';
   }
+  return true;
+}
+function workSaltlineOvertime(it,call) {
+  const b=it.b;
+  if (it.venue!=='interstate' || !b.tag || b.phase!==3 || b.last || b.inRingInjury ||
+      b.saltlineClock!=='extra' || b.saltlineOvertime!=='pending' || !['crowd','corner'].includes(call)) return false;
+  b.saltlineOvertime=call;
+  if (call==='crowd' && b.heat>=2) b.heat=Math.min(6,b.heat+1);
+  if (call==='corner') b.tag.sync=Math.min(4,b.tag.sync+1);
   return true;
 }
 const INTERSTATE_ROAD={loc:SALTLINE,place:'Eight hours later · At the loading door',bg:'saltlineArrival'};
@@ -16789,6 +16846,19 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
     ['you','johnny'].includes(b.tag.legal) && last?.move==='pair-hot' && last.motion==='tag' &&
     b.heat>=4 && b.heat-last.heatBefore>=2;
   const firstTagPanel=firstTagComic(b);
+  if (!last && ['crowd','corner'].includes(b.saltlineOvertime) && !b.inRingInjury) {
+    const corner=b.saltlineOvertime==='corner', loud=b.heat>=3;
+    const picture=panel.querySelector('img');
+    picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
+    picture.src=artworkURL('assets/story-moments/'+(corner?'saltline-tag-reach':'saltline-front-row')+'.webp');
+    panel.querySelector('blockquote').textContent=corner?'I’VE GOT YOU.':loud?'ONE MORE!':'CLAP. CLAP.';
+    panel.querySelector('figcaption').textContent=corner?'Robby · Back in step':loud?'The front row joins in':'Still a quiet room';
+    panel.dataset.speaker=corner?'you':'crowd';
+    panel.dataset.beat='exchange';panel.dataset.reaction='saltline-overtime';
+    panel.setAttribute('data-closeup','');panel.style.setProperty('--reaction-delay','0s');
+    panel.classList.remove('exchange-reveal');panel.hidden=false;syncExchangeScore();
+    return;
+  }
   if (!last || last.result || (b.tag && !hotTag && !firstTagPanel) || b.drill || b.format==='rumble' ||
       b.turnDisplayed || last.injuryAlert || $('boutArt').dataset.interruption ||
       (['near-you','near-opp'].includes(last.motion) && (!nearResolved || last.result))) {
@@ -17596,6 +17666,34 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     else if ((kickout || ropeSave) && !turn && animate && !countShown) runNearFallReplay(it,last.motion!=='near-opp',ropeSave);
     return;
   }
+  if (!s.circuit && it.venue==='interstate' && b.tag && b.phase===3 && b.saltlineOvertime==='pending' && !b.inRingInjury) {
+    $('matchPrompt').hidden=false;
+    $('matchPrompt').textContent='The ref gives you two more minutes. Robby points to the front row.';
+    if (!job.hidden) job.querySelector('strong').textContent='Play one more exchange before the agreed finish.';
+    for (const [key,label,preview,asset] of [
+      ['crowd','Let the front row set the pace', b.heat>=2 ? '+1 Crowd if the meter isn’t full. No extra Stamina.' : 'The room’s too quiet for a chant. No extra Stamina.', 'saltline-front-row'],
+      ['corner','Run one clean exchange with Robby','+1 Teamwork if not full. No extra Stamina.','saltline-tag-reach']
+    ]) {
+      const option=document.createElement('button');
+      option.type='button';option.className='choice-btn';option.dataset.move='saltline-'+key;
+      option.setAttribute('aria-label',label);
+      const ink=document.createElement('span');ink.className='comic-move-art';ink.setAttribute('aria-hidden','true');
+      const img=document.createElement('img');img.alt='';img.src=artworkURL('assets/story-moments/'+asset+'.webp');ink.append(img);
+      const copy=document.createElement('span');copy.className='bout-action-copy';
+      const name=document.createElement('strong');name.className='match-call-full-name';name.textContent=label;
+      const note=document.createElement('span');note.className='bout-action-cost';note.textContent=preview;
+      copy.append(name,note);option.append(ink,copy);
+      option.onclick=()=>{
+        if (!option.isConnected || !workSaltlineOvertime(it,key)) return;
+        if(key==='corner')playCues(['tag']);else if(b.heat>=3)playCues(['ringRise']);
+        save();renderBout(it);choices.querySelector('button[data-move]:not([hidden])')?.focus({preventScroll:true});
+      };
+      choices.append(option);
+    }
+    arrangeMatchCalls(choices,{carousel:true});
+    syncExchangeScore();updateBoutCamera();
+    return;
+  }
   if (!s.circuit && saltlineClockPending(it)) {
     $('matchPrompt').hidden=false;
     $('matchPrompt').textContent='Robby: “We earned this time. Give it another couple of minutes.”';
@@ -17605,7 +17703,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     for (const [key,label,preview] of [
       ['on-time','Call the finish now','Keep the booked ending and protect your standing.'],
       ['extra','Give Robby two more minutes', b.wind<2 ? 'Too tired to keep going.' :
-        b.heat>=2 ? 'Crowd +1 if there’s room · Stamina −1 · Rep −1 after the bell.' : 'Stamina −1 · Rep −1 after the bell. The room’s still quiet.']
+        'Play one more exchange before the finish · Stamina −1 · Rep −1 after the bell.']
     ]) {
       const option=document.createElement('button');
       option.type='button';option.className='choice-btn';
@@ -17621,6 +17719,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     }
     choices.firstElementChild?.focus({preventScroll:true});
     return;
+  }
+  if (!last && b.saltlineOvertime && b.saltlineOvertime!=='pending' && b.phase===3) {
+    $('matchPrompt').hidden=false;
+    $('matchPrompt').textContent=b.saltlineOvertime==='corner' ? 'Robby meets your hand. The ref points to the middle.' :
+      b.heat>=3 ? 'The first clap catches. Now bring it home.' : 'The clap doesn’t catch. Time to bring it home.';
   }
   const rejection = document.createElement('span');
   rejection.className = 'match-lock-announcement';
@@ -17643,6 +17746,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       'declan-break':'ropes','declan-reverse':'flash','declan-give':'give-ash-finisher','rocco-switch':'flash','rocco-talk':'lock','rocco-stand':'sell',
       'declan-read-finish':'flash','declan-yield-finish':'give-ash-finisher','two-rope':'ropes','rebound-send':'ropes','rebound-catch':'lock','rebound-dropkick':'rush','kick-settle':'lock','kick-play-rail':'lock','kick-keep-cue':'breath','kick-sell-turn':'sell','kick-booked-pin':'bushido-360','war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
     const actionInk=ComicHud.moveArt(suplex?'suplex':rookieInk||key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear));
+    if (it.venue==='interstate' && key==='pair-hot') {
+      const art=actionInk.querySelector('img');
+      if(art)art.src=artworkURL('assets/story-moments/saltline-tag-reach.webp');
+    }
     const reboundArt={'rebound-send':'rebound-run','rebound-catch':'rebound-brake','rebound-dropkick':'dropkick'}[key];
     if(reboundArt || key==='gabe-catch'){
       const img=actionInk.querySelector('img');
@@ -17854,6 +17961,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       if (!button.isConnected || s.q?.[s.qi] !== it) return;
       if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); return; }
       const timingKind = matchTimingKind(b,key);
+      if(timingKind && choices.dataset.callDeck==='carousel')choices.removeAttribute('data-call-deck');
       const go = (delivery, countShown = false) => {
       if (s.q?.[s.qi] !== it || !wrestleBeat(b,key,{delivery})) return;
       delete b.previousExchange;
@@ -17961,7 +18069,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     choices.append(button);
   }
   if (moveCards.some(([, , missing]) => missing.length)) choices.append(rejection);
-  arrangeMatchCalls(choices,{ringBoard:inRingPayoff(b)});
+  arrangeMatchCalls(choices,{ringBoard:inRingPayoff(b),carousel:!s.circuit && !b.drill && it.venue==='interstate'});
   if(inRingPayoff(b)) mountRingPayoff(it,choices);
   syncExchangeScore();
   updateBoutCamera();
@@ -18064,7 +18172,60 @@ function mountRingPayoff(it,box) {
   heading.append(expand);
 }
 
-function arrangeMatchCalls(box,{ringBoard=false}={}) {
+function carouselIndex(index,step,length) {
+  return length>0 ? ((index+step)%length+length)%length : 0;
+}
+function mountCallCarousel(box,heading,count,open,locked) {
+  let index=0,showingLocks=!open.length && !!locked.length;
+  box.dataset.callDeck='carousel';
+  const nav=document.createElement('div');nav.className='match-call-pages';
+  count.setAttribute('aria-live','polite');count.setAttribute('aria-atomic','true');
+  const arrow=(step,label)=>{
+    const el=document.createElement('button');
+    el.type='button';el.className='move-slide-arrow move-slide-'+(step<0?'prev':'next');
+    el.setAttribute('aria-label',label);el.textContent=step<0?'‹':'›';
+    el.onclick=()=>nav.shift(step);
+    box.append(el);return el;
+  };
+  const prev=arrow(-1,'Previous move'), next=arrow(1,'Next move');
+  const locks=document.createElement('button');locks.type='button';
+  function deck(){return showingLocks?locked:open;}
+  function draw(){
+    const list=deck();
+    count.textContent=list.length?(showingLocks?'Locked ':'Move ')+(index+1)+' of '+list.length:'No moves';
+    heading.toggleAttribute('data-locks-open',showingLocks);
+    for(const el of [...open,...locked])el.hidden=el!==list[index];
+    prev.disabled=next.disabled=list.length<2;
+    locks.textContent=showingLocks?'Back to available':'Locked moves ('+locked.length+')';
+    locks.setAttribute('aria-expanded',String(showingLocks));
+    box.scrollTop=0;
+  }
+  for(const [i,el] of open.entries()){
+    if(i<9 && !el.hasAttribute('aria-keyshortcuts'))el.setAttribute('aria-keyshortcuts',String(i+1));
+    const copy=el.querySelector('.bout-action-copy');if(!copy)continue;
+    const hint=document.createElement('span');hint.className='move-slide-confirm';
+    hint.textContent='Choose move';hint.setAttribute('aria-hidden','true');copy.append(hint);
+  }
+  nav.shift=(step)=>{
+    const list=deck();
+    if(list.length<2)return false;
+    const hadCardFocus=list.includes(document.activeElement);
+    index=carouselIndex(index,step,list.length);draw();
+    if(hadCardFocus)list[index].focus({preventScroll:true});
+    return true;
+  };
+  nav.reveal=(el,activate=false)=>{
+    const list=locked.includes(el)?locked:open;
+    if(!list.includes(el))return;
+    showingLocks=list===locked;index=list.indexOf(el);draw();
+    el.focus({preventScroll:true});
+    if(activate&&!showingLocks)el.click();
+  };
+  locks.onclick=()=>{showingLocks=!showingLocks;index=0;draw();};
+  if(open.length && locked.length)nav.append(locks);
+  heading.append(nav);draw();
+}
+function arrangeMatchCalls(box,{ringBoard=false,carousel=false}={}) {
   const cards=[...box.querySelectorAll('button[data-move]')];
   const open=cards.filter(el=>!el.hasAttribute('data-locked'));
   const locked=cards.filter(el=>el.hasAttribute('data-locked'));
@@ -18078,7 +18239,11 @@ function arrangeMatchCalls(box,{ringBoard=false}={}) {
     count.textContent=open.length+' available';
     return;
   }
-  // Extra calls are explicit pages, never clipped cards below the fold.
+  if(carousel) {
+    mountCallCarousel(box,heading,count,open,locked);
+    return;
+  }
+  // Compact pages for training and Circuit.
   const hand=3, pageCount=Math.max(1,Math.ceil(open.length/hand));
   let page=0, expanded=false, showingLocks=false;
   box.dataset.callDeck='quick';
@@ -20181,6 +20346,7 @@ function validBout(it) {
     && (b.partyGentle==null || b.partyGentle===true && b.carny==='party' && !b.tag && !b.drill)
     && (b.ringTrade==null || ['shared','took','paced'].includes(b.ringTrade) && usesRingTrades(b))
     && (b.partyOpenedWithKid == null || b.partyOpenedWithKid===true && b.carny==='party' && !b.tag && !b.drill)
+    && (b.saltlineOvertime==null || b.saltlineClock==='extra' && ['pending','crowd','corner'].includes(b.saltlineOvertime))
     && (b.saltlineClock==null || it.venue==='interstate' && !!b.tag && b.phase===3 && ['on-time','extra'].includes(b.saltlineClock))
     && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
     && (b.reelAgenda == null || b.reelAgenda === true && b.sixBeat === true && b.caller==='showboat' && !b.tag && !b.drill)
@@ -21786,13 +21952,20 @@ document.addEventListener('keydown', ev => {
   const a = document.activeElement, tag = a && a.tagName;
   const inMatch = $('play').classList.contains('active') && $('vn').classList.contains('in-bout');
   const inPromo = $('play').classList.contains('active') && !!$('choices').querySelector('.entrance-mic-card');
+  const moveCarousel=inMatch && $('choices').dataset.callDeck==='carousel'
+    ? $('choices').querySelector('.match-call-pages') : null;
+  if (moveCarousel?.shift && ['ArrowLeft','ArrowRight'].includes(ev.key) && !ev.altKey && !ev.ctrlKey && !ev.metaKey &&
+      !['INPUT','SELECT','TEXTAREA'].includes(tag) && !a?.isContentEditable) {
+    ev.preventDefault();moveCarousel.shift(ev.key==='ArrowLeft'?-1:1);return;
+  }
   if ((inMatch || inPromo) && !ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && /^[1-9]$/.test(ev.key)
     && !['INPUT','SELECT','TEXTAREA'].includes(tag) && !a?.isContentEditable) {
     const option = (inMatch && document.querySelector('.in-ring-targets [aria-keyshortcuts="'+ev.key+'"]')) ||
       $('choices').querySelector('[aria-keyshortcuts="' + ev.key + '"]');
     if (option) {
       ev.preventDefault();
-      if (option.hidden) $('choices').querySelector('.match-call-pages')?.reveal(option,true);
+      if (moveCarousel) moveCarousel.reveal(option,false);
+      else if (option.hidden) $('choices').querySelector('.match-call-pages')?.reveal(option,true);
       else option.click();
     }
     return;
