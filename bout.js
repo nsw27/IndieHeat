@@ -997,6 +997,12 @@ function ringInjuryFor(b,delta) {
     .find(site=>delta[site] && sum(site)>=3);
   return site && !b.inRingInjury ? {site,kind:'modify'} : null;
 }
+function daybreakShowdown(b) { return b.storySpot === 'daybreakLeroy'; }
+const DAYBREAK_CALLS = {
+  0:[['daybreak-listen','Let Leroy talk. Listen to the crowd'],['daybreak-pace','Take your time on the first hold']],
+  1:[['daybreak-bait','Let him show off. Take the ring back'],['daybreak-reset','Break clean. Make him start again']],
+  3:[['daybreak-outwork','Outwrestle him in front of his crew'],['daybreak-stiff','Go stiff. Make it personal']]
+};
 function boutOptions(b, {includeLocked = false} = {}) {
   if (b.inRingInjury?.kind==='stop') return [];
   if (b.inRingInjury?.kind==='modify') {
@@ -1005,6 +1011,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
       .filter(([key])=>b.phase!==3 && !matchMoveRequirements(b,key).length);
     return (b.controlLostAt==null ? [exit,...choices] : [exit]).map(row=>includeLocked?[...row,[]]:row);
   }
+  if (daybreakShowdown(b)) return (DAYBREAK_CALLS[b.phase] || []).map(row=>includeLocked?[...row,[]]:row);
   if (b.phase===3 && (b.controlLostAt!=null || missedPartnerRetry(b))) return includeLocked ? [['safe-singles','Work the short finish',[]]] : [['safe-singles','Work the short finish']];
   const reelRead = reelComebackRead(b);
   if (reelRead==='stolen') {
@@ -1370,6 +1377,36 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     motion=result.won?'pin-win':'pin-loss';
     text=result.won ? 'Your opponent takes a simple cover and gives you the booked win without another fall.'
       : 'You call off the big spots and give your partner the booked pin from a simple hold.';
+  } else if (daybreakShowdown(b) && move.startsWith('daybreak-')) {
+    if (move==='daybreak-listen') {
+      b.heat+=2; b.trust--;
+      text='Leroy looks over at his mates to see if they heard him. You look at the front row. They’ve already stopped watching him and started watching you.';
+    } else if (move==='daybreak-pace') {
+      b.wind++; b.trust++;
+      text='He wants to rush through the first hold. You slow it down until the back row can see who’s got control. He has to work at your pace.';
+    } else if (move==='daybreak-bait') {
+      b.heat+=2; b.wind--;
+      motion='strike';
+      text='You let him think he has the whole room. He stops to admire himself and you take over on the beat. The people he was playing to get up for you.';
+    } else if (move==='daybreak-reset') {
+      b.wind++; b.trust++;
+      motion='reset';
+      text='You give him the break he’s asking for. He has to come back to the middle with no mates and no excuse. The room’s waiting to see what he can do.';
+    } else {
+      b.position='centre';
+      const stiff=move==='daybreak-stiff';
+      if (stiff) {
+        b.wind--; b.wear+=2; b.trust-=2; b.heat+=2;
+        text='You make it personal. The room gasps when Leroy staggers. He reaches for his corner and nobody’s there. You cover him. At three he asks the ref if it’s over. His mates can see he’s hurt; not one of them comes to check on him.';
+      } else {
+        b.heat+=b.skill>=18 ? 2 : 1;
+        text=(b.skill>=18
+          ? 'You make the whole chain look like his idea. Every time Leroy thinks he has the next hold, the crowd can already see where you’re taking him.'
+          : 'You slow the match down until the whole room can see Leroy’s getting ahead of himself. He takes the opening you leave him.') +
+          ' You beat him to the cover. On three he looks straight at his crew. Not one of them looks back.';
+      }
+      result={won:true,rep:stiff?0:3};motion='pin-win';
+    }
   } else if (b.storySpot === 'recoveryHeel' && move === 'return-cover') {
     motion = 'pin-loss';
     b.position = 'centre';

@@ -4078,7 +4078,7 @@ const story = [
         ],
         res:"You lose the date. Lachlan and Tex offer to work a card of yours. You were hoping to hear from Robby." },
       { t:"Work the debut. Don’t pretend you’re fine.",
-        preview:"Work the singles match unpaid. The locker room sees you turn up after saying you wouldn’t.", if:daybreakMayWrestle, e:{rp:-4}, f:'didshow',
+        preview:"Stay on the card unpaid. The locker room sees you turn up after saying you wouldn’t.", if:daybreakMayWrestle, e:{rp:-4}, f:'didshow',
         lines:[
           { who:'you', mood:'n', txt:"I’ll do the singles. Put my bag somewhere I don’t have to walk past him." },
           { who:'johnny', mood:'n', txt:"Kitchen through the fire door. I put some chips aside for you." },
@@ -4086,7 +4086,7 @@ const story = [
           { who:'you', mood:'s', txt:"No. I said I’d help Robby get through tonight." },
           { who:'narr', txt:"The chips have gone cold. You tape your wrists at the kitchen bench. Through the fire door, Robby thanks everyone for helping him get his company off the ground." }
         ],
-        res:"The singles match is still on. There’s no pay for it, and showing up doesn’t mend the promise between you." }
+        res:"You’re still on the card. There’s no pay for it, and showing up doesn’t mend the promise between you." }
     ]},
     { who:'narr', beats:johnnyLaunchAftermath },
     { who:'you', choice:true, label:"After Robby", prompt:careerDecisionPrompt, options:[
@@ -4205,7 +4205,9 @@ const story = [
       ? (s.f.didshow ? "Robby sends you a cut of your match from his show. There’s no message with it. You watch just long enough to see yourself come through the curtain."
         : "You scroll past Robby’s next poster. It’s got Leroy in both corners of the picture. Before you put the phone down, somebody from the old circuit sends you a date.")
       : "A promoter wants you on Saturday. Same drive. Same spot. He uses your real name in the message. First time that’s happened." },
-    { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'narr', txt:"Another year and the same story is still moving. Leroy is still talking. About you. About your wife. You told him what would happen if you heard it again. You heard it again." },
+    { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'narr', txt:s=>s.f.didshow
+      ? "Another year and Leroy’s still talking about you and your wife. You had him in front of a room full of people and it didn’t make him any less small. You don’t need another match to find that out."
+      : "Another year and the same story is still moving. Leroy is still talking. About you. About your wife. You told him you wouldn’t stand for it. You hear it again." },
     { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'you', mood:'a', txt:"That’s it. That’s the last of it." },
     { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'narr', txt:"You used to count down to Saturday. Now you find yourself counting how many hours until you can take the tape off. The finish changes in the car park; the rumours follow you home. Your family saw the good nights too. But they’re also the ones who see you take the stairs one at a time on Sunday. You’re allowed to count that part." },
     { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'wife', mood:'n', txt:"Do you want the booking, or do you just want them to keep asking?",
@@ -4394,34 +4396,41 @@ function johnnyLaunchAftermath(state) {
     L('narr','Your name comes off the running sheet when you tell the ref you’re not cleared. You don’t have to take a bump to prove you kept your word.', 'n',{ctx:DAYBREAK_BACKSTAGE}),
     ...daybreakFallout('walk')
   ];
-  // Robby is still building a singles contender on this card. The player
-  // works the agreed result, instead of rolling for it in the epilogue.
-  const match=makeBout({opp:'Lucky Lachlan',caller:'showboat',finish:'win',venue:'johnny',
+  const match=makeBout({opp:'Leroy',caller:'bully',finish:'win',venue:'johnny',
     ctx:{loc:'Daybreak Pro Wrestling',place:'Debut card · Non-title singles',bg:'ownHall'}});
-  Object.assign(match.b,{storySpot:'daybreakDebut',format:'sprint',ring:'standard',trust:3});
+  Object.assign(match.b,{storySpot:'daybreakLeroy',format:'sprint',ring:'standard',trust:2});
   return [
-    L('opp','We’ve got four minutes. Your hand goes up. Robby wants them asking who you’re wrestling next. Forget the poster till the bell and let’s give them something to watch.',
-      'n',{ctx:DAYBREAK_BACKSTAGE,nm:'Lucky Lachlan',role:'Your singles opponent'}),
+    L('johnny','One of their boys hasn’t turned up. Leroy can do the singles. Four minutes. I told the ref it’s still your hand going up. Can you get me through tonight?', 's',{ctx:DAYBREAK_BACKSTAGE}),
+    L('leroy','He put my name on the poster, didn’t he? Go on, then. Let’s see what you can do without him.', 'h',{ctx:DAYBREAK_BACKSTAGE}),
     match
   ];
 }
-function daybreakFallout(route,result=null) {
+function daybreakFallout(route,result=null,move=null) {
   const ctx={...DAYBREAK_BACKSTAGE,place:'Daybreak Pro Wrestling’s first show · Afterwards'};
-  const worked=route==='worked';
-  const first=route==='medical'
-    ? 'You’re still with the ref when they call everyone in for the Daybreak photo. Robby goes out to stand in the middle of it.'
-    : worked ? 'After the bell you head towards the curtain on his side out of habit. He’s already in the middle of the ring getting the Daybreak photo taken.'
-    : 'The first photo from Daybreak comes through in the old tag chat. Robby’s in the ring under the lights. The flyer you helped make is taped to the guardrail. Somebody’s folded your name out of sight.';
-  return [
-    L('narr',first,'n',{ctx}),
-    L('opp', 'He didn’t have to put Leroy on for me. I’d already taken the night off. You were the one who rang me.', 'n', {ctx,nm:'Lucky Lachlan'}),
-    L('narr','By the second card most of the boys Leroy brought have disappeared. A couple are on another poster together. Robby’s asking for names in the same chat you used to fill his first show. This time you leave him to ask.','n',{ctx}),
-    L('narr',worked && result?.won && !result.changedFinish && !result.fumbled
-      ? 'They got your hand up just like he promised. It was the next date the win was supposed to lead to. That call doesn’t come.'
-      : route!=='walk' ? 'There’s no call about a second singles date. He talked about a run at the Daybreak belt. Now your name isn’t even on the next poster.'
-      : 'He was going to put you in singles until the crowd started asking about the belt. You catch yourself looking for your name on the next poster, even though you’re the one who took it off the first.',
-      'n',{ctx})
-  ];
+  const aftermath=[];
+  if(route==='worked' && move==='daybreak-stiff') aftermath.push(
+    L('leroy','Tell him I’m not doing another one with you.', 's',{ctx}),
+    L('narr','He says it from behind the ref, loud enough for the room to hear. Nobody from his corner goes to get his bag.', 'n',{ctx})
+  );
+  if(route==='worked' && move==='daybreak-outwork') aftermath.push(
+    L('leroy','Tell them I let you have it.', 's',{ctx}),
+    L('narr','He says it twice. The second time he’s only talking to the ref. His mates have already gone through the curtain.', 'n',{ctx})
+  );
+  const walked=route==='walk';
+  aftermath.push(
+    L('narr', walked ? 'The first photo from Daybreak comes through in the old tag chat. Robby’s in the ring under the lights. The flyer you helped make is taped to the guardrail. Somebody’s folded your name out of sight.'
+      : route==='medical' ? 'You’re still with the ref when they call everyone in for the Daybreak photo. Robby goes out to stand in the middle of it.'
+      : 'You head towards the curtain on his side out of habit. Robby’s already in the middle of the ring getting the Daybreak photo taken.', 'n',{ctx}),
+    L('opp','I’d already taken the night off. They didn’t need Leroy to fill the card. They needed Robby to pick a side.', 'n',{ctx,nm:'Lucky Lachlan'}),
+    L('narr','By the second card, the boys who insisted on Leroy are together on another poster. Not one offers to help with Daybreak. Robby starts asking for names in the same chat you used to fill his first show.', 'n',{ctx}),
+    L('narr', walked ? 'You still catch yourself looking for your name on the next poster, even though you’re the one who took it off the first.'
+      : result?.won ? 'They raised your hand that night. The win was supposed to get you one step closer to a title shot. The next date never comes.'
+      : 'There’s no call about a second singles date. He talked about a run at the Daybreak belt. Now your name isn’t even on the next poster.', 'n',{ctx}),
+    L('johnny','I’ve got to put a card together. You still got Tex’s number?', 's',{ctx}),
+    L('you','You had my number when you put him on the poster.', 'd',{ctx}),
+    L('narr','You leave the group chat. This time you don’t wait to see if Robby follows.', 'n',{ctx})
+  );
+  return aftermath;
 }
 function careerPartners(state) {
   const peers = state.peers;
@@ -5552,6 +5561,7 @@ const NAMED_WRESTLER_REACTIONS=Object.freeze({
 });
 function matchReactionArt(b,opponent) {
   const art=NAMED_WRESTLER_REACTIONS;
+  if (daybreakShowdown(b) && b.phase===0 && !b.last) return castArt('leroy','h');
   // The betrayal is a separate story beat, never a preview on the tag apron.
   if (b.turnDisplayed) return b.johnnyAngle && opponent==='Robby' ? art.robbyTurn : '';
   if (b.tag || b.drill || b.last?.result) return '';
@@ -13162,6 +13172,7 @@ function renderCircuitStandby(it){
 
 function opponentFace(b, opp){
   if(opp==='Crimson Star') return 'tnt';
+  if(opp==='Leroy') return 'leroy';
   if (b.drill) return 'trainee';
   if (b.storySpot === 'johnny' || opp === CAST.johnny.name) return 'johnny';
   if (opp === 'Nate Vale') return 'opp';
@@ -14298,6 +14309,11 @@ function bodyRead(b) {
   return bits.join(' ');
 }
 function ringsideCall(b) {
+  if (daybreakShowdown(b)) return {
+    0:'Leroy’s still looking at his mates. Get the room on your side or set a pace you can keep.',
+    1:'He’s trying to milk the moment. Catch him looking away or make him start clean.',
+    3:'The ref’s ready for your cover. Beat him at wrestling or make it personal.'
+  }[b.phase];
   if (b.phase===3 && b.controlLostAt!=null) return 'He’s calling the short finish. Your opening is gone.';
   if (needsWristCheck(b)) return 'He squeezes your wrist. Are you okay to keep going?';
   if (b.sixBeat && veteranAsks(b)) return 'He wants another minute of heat. What will you give up?';
@@ -14384,9 +14400,9 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
-  team:['technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
-  safe:['bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
+  push:['daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
+  team:['daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
+  safe:['daybreak-pace','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
 
 function matchEnding(b, result) {
@@ -15287,6 +15303,8 @@ function matchCrowdAppeal(b, result) {
 function finishChoiceNote(it, key) {
   const { b } = it;
   if (key === 'safe-singles' || key === 'pair-simple') return 'Keep the booked result · +1 base Rep'+(b.flare && INJURIES[b.flare] ? ' · Protect your '+INJURIES[b.flare].name.toLowerCase() : '');
+  if (key === 'daybreak-outwork') return 'Win by pinfall · +3 base Rep · More crowd reward with 18+ Skill';
+  if (key === 'daybreak-stiff') return 'Win by pinfall · No base Rep · Hits harder but costs you';
   if (key === 'technical-cover') return 'Keep the booked result · +2 base Rep · No big fall';
   if (key === 'bell-hold') return 'Keep the draw · +1 base Rep';
   if (key === 'booked' && nearRopes(b)) return 'Rope break likely';
@@ -15840,6 +15858,8 @@ function namedExchangePanel(opponent,b) {
     return {kind:'declan',path:'assets/wrestlers/declan-boos-close.webp',words:'What’s your problem?'};
   if(opponent==='Cleric Declan' && last.move==='give-ash-finisher')
     return {kind:'declan-quiet',path:'assets/crowd-inserts/declan-one-clap.webp',words:'Another one?',speaker:'Front row'};
+  if (opponent==='Leroy' && last.move==='daybreak-bait')
+    return {kind:'leroy-bait',path:castArt('leroy','s'),words:'What are you doing?'};
   if(opponent==='Rocco Steel' && b.caller==='bully' && last.motion==='bump')
     return {kind:'rocco', path:'assets/wrestlers/rocco-exchange-close.webp', words:'On your feet.'};
   return null;
@@ -16065,11 +16085,14 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     0:'Eight minutes · Who gets them watching?',1:'Cut off · Give the front row a reason to clap',
     2:'The tag · Make sure the ref sees it',3:'Take the fall · Keep the agreed finish'
   });
+  if (daybreakShowdown(b)) Object.assign(STAGE_JOB,{
+    0:'Leroy plays to his mates',1:'Take the match out of his hands',3:'Decide what you want them to remember'
+  });
   if (b.storySpot==='daybreakDebut') Object.assign(STAGE_JOB,{
     0:'Four-minute singles · Get their attention',1:'Turnaround · Set up the finish',
     3:'Go home · Take the agreed win'
   });
-  const STAGE_NAME = b.storySpot==='daybreakDebut' ? {0:'Opening',1:'Turnaround',3:'Finish'} : b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
+  const STAGE_NAME = (b.storySpot==='daybreakDebut' || daybreakShowdown(b)) ? {0:'Opening',1:'Turnaround',3:'Finish'} : b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
   exchange.hidden = false;
   exchange.textContent = result ? (b.drill ? 'Practice complete' : 'Match complete') : b.controlLostAt===b.phase ? 'Cut off · Out of stamina' : heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
     : partyOpen ? 'On the lawn'
@@ -17336,7 +17359,7 @@ function finishMedicalBout(it,result) {
     e:{bod:-wear},impact,bumps:b.takenBumps||0,ctx:backstage,
     matchCard:{opp:it.opp,tag:false,masked:false,tone:'',line:'Referee stopped the match · No winner'}});
   if (b.comicPanels?.length) recap.comicPanels=b.comicPanels.slice();
-  if (b.storySpot==='daybreakDebut') return [recap,...daybreakFallout('medical')];
+  if (b.storySpot==='daybreakDebut' || daybreakShowdown(b)) return [recap,...daybreakFallout('medical')];
   if (b.firstTag) {
     s.f.oneOffReturnedRing=true;
     return [recap,...firstTagAftermath(it,result)];
@@ -17538,6 +17561,7 @@ function finishBout(it, result) {
     draw ? 'Time-limit draw' : won ? 'Win by pinfall' : 'Loss by pinfall';
   const finishLine = ending === 'elimination' ? (won ? 'Last wrestler left in the ring · Booked elimination changed' : 'Over the top rope · Booked elimination kept') :
     ending === 'countout' ? 'You walked out on the booked finish' : result.method === 'dq' ? 'The referee ended the match' :
+    b.last?.move==='daybreak-stiff' ? 'Won by pinfall · Made it personal' : b.last?.move==='daybreak-outwork' ? 'Won by pinfall · Outwrestled Leroy' :
     result.changedFinish ? 'Finish changed in the ring' : result.fumbled ? 'The planned finish broke down' :
     b.controlLostAt!=null ? 'Cut short · Booked result kept' : ['safe-singles','pair-simple','injury-adjust'].includes(b.last?.move) ? 'Simpler cover · Booked result kept' : b.tagFinishReset && !result.changedFinish && !result.fumbled && !result.extraSpot ? 'Finish reset · Booked result kept' :
     repairWorked ? 'You earned back his trust' : result.extraSpot === 'landed' ? 'Extra spot landed · Booked result kept' : draw ? 'Kept the agreed draw' : won ? 'Won as agreed' : 'Lost as agreed · the promoter can count on you';
@@ -17564,7 +17588,7 @@ function finishBout(it, result) {
     for(const notice of [unlocked,tagged])if(notice)recap.txt+='\n\n'+notice;
   }
   if (b.comicPanels?.length) recap.comicPanels=b.comicPanels.slice();
-  if (b.storySpot==='daybreakDebut') return [recap,...daybreakFallout('worked',result)];
+  if (b.storySpot==='daybreakDebut' || daybreakShowdown(b)) return [recap,...daybreakFallout('worked',result,b.last?.move)];
   if (b.firstTag) {
     s.f.oneOffReturnedRing=true;
     return [recap,...firstTagAftermath(it,result)];
@@ -18844,7 +18868,7 @@ function validBout(it) {
     && (b.mediaBrief == null || b.mediaBrief === true && !b.drill && !b.mask && b.format !== 'rumble')
     && (b.liveMicAnswer == null || b.sixBeat && !b.drill && !b.tag && ['snap','fans','work'].includes(b.liveMicAnswer)
       && Object.values(LIVE_MICS).some(mic=>mic.name===it.opp))
-    && (b.storySpot!=='daybreakDebut' || it.venue==='johnny' && it.opp==='Lucky Lachlan' && b.format==='sprint' &&
+    && (!(b.storySpot==='daybreakDebut' || daybreakShowdown(b)) || it.venue==='johnny' && it.opp===(daybreakShowdown(b)?'Leroy':'Lucky Lachlan') && b.format==='sprint' &&
       b.finish==='win' && !b.tag && !b.drill && !b.mask)
     && (b.firstTag == null || b.firstTag===true && it.venue==='oneoff' && !!b.tag && b.format==='tag' && !b.drill && !b.mask)
     && (b.entranceRibDance == null || b.entranceRibDance === true && !!b.tag && it.venue === 'widebay' && !!b.johnnyAngle)
@@ -18888,7 +18912,7 @@ function validBout(it) {
        b.awardCard==='cup' && b.carny==='carnival' && !b.tag ||
        b.awardCard==='tag' && it.venue==='widebay' && !!b.tag))
     && (b.contenderBilled == null || b.contenderBilled===true && b.storySpot==='johnny')
-    && (b.storySpot == null || b.storySpot==='daybreakDebut' || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
+    && (b.storySpot == null || b.storySpot==='daybreakDebut' || daybreakShowdown(b) || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
     && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production || b.carny==='party' && b.production==='curfew')
     && (b.format == null || (!b.drill && Object.hasOwn(BOUT_FORMATS, b.format)))
     && (b.format === 'tag' ? validTag(b.tag) : b.tag == null)

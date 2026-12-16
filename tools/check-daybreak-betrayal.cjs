@@ -6,14 +6,15 @@ const {pathToFileURL}=require('node:url');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
  try {
-  for(const [width,height,walk] of [[1366,768,true],[1024,576,false],[390,844,true]]){
+  for(const [width,height,route] of [[1366,768,'walk'],[1366,768,'outwork'],[1024,576,'stiff'],[390,844,'walk']]){
+   const walk=route==='walk';
    const p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
    p.setDefaultTimeout(6000);
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
    await p.evaluate(walk=>{
     s=freshState();
-    Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,mon:125,rp:35,ow:10});
+    Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,mon:125,rp:35,ow:10,sk:20});
     s.f.walked=walk;
     s.f.charityCalled=!walk;
     s.f.charitySalvaged=walk;
@@ -62,7 +63,9 @@ const {pathToFileURL}=require('node:url');
     assert.match(await words(),/in the old tag chat/);
     assert.equal(await p.evaluate(()=>s.q.some(x=>x.t==='bout')),false,'Walking must not trigger a match');
    }else{
-    assert.match(await words(),/We’ve got four minutes.*Your hand goes up/);
+    assert.match(await words(),/Leroy can do the singles.*your hand going up/s);
+    await next();
+    assert.match(await words(),/what you can do without him/);
     const noClearance=await p.evaluate(()=>johnnyLaunchAftermath({...s,f:{...s.f,ringMedicalSite:'head'}}).some(x=>x.t==='bout'));
     assert.equal(noClearance,false);
     await next();
@@ -71,32 +74,59 @@ const {pathToFileURL}=require('node:url');
      return {opp:it.opp,finish:it.b.finish,venue:it.venue,phases:boutPhaseOrder(it.b),
       tag:!!it.b.tag,saved:stored?.q[stored.qi].b.storySpot};
     });
-    assert.deepEqual(queued,{opp:'Lucky Lachlan',finish:'win',venue:'johnny',phases:[0,1,3],tag:false,saved:'daybreakDebut'});
+    assert.deepEqual(queued,{opp:'Leroy',finish:'win',venue:'johnny',phases:[0,1,3],tag:false,saved:'daybreakLeroy'});
     const pick=async key=>{
-     await p.locator('button[data-move="'+key+'"]').click();
+     const btn=p.locator('button[data-move="'+key+'"]');
+     const box=await btn.boundingBox();
+     assert.ok(box && box.y>=0 && box.y+box.height<=height+1,'Clipped '+key);
+     await btn.click();
      await p.evaluate(()=>finishTyping());
     };
-    await pick('lock');
+    const oldSave=await p.evaluate(()=>{
+     const old=JSON.parse(localStorage.getItem(SAVE_KEY)), it=old.s.q[old.s.qi];
+     it.opp='Lucky Lachlan';it.b.storySpot='daybreakDebut';it.b.caller='showboat';
+     return parseSave(JSON.stringify(old))?.s.q[old.s.qi].opp;
+    });
+    assert.equal(oldSave,'Lucky Lachlan','In-progress Lucky match saves still load');
+    await p.waitForFunction(()=>document.querySelector('#oppGlow')?.dataset.ready==='true',null,{timeout:6000});
+    await pick('daybreak-pace');
     await next(/^Next exchange/);
-    await pick('turn-centre');
+    await pick(route==='stiff'?'daybreak-reset':'daybreak-bait');
     await next(/^Next exchange/);
-    await pick('safe-singles');
-    assert.deepEqual(await p.evaluate(()=>({won:s.q[s.qi].b.last.result.won,title:s.f.careerBeltWon===true})),{won:true,title:false});
+    assert.match(await p.locator('[data-move="daybreak-stiff"]').textContent(),/Body/);
+    assert.match(await p.locator('[data-move="daybreak-outwork"]').textContent(),/18\+ Skill/);
+    const pre=await p.evaluate(()=>{const b=s.q[s.qi].b;return {wear:b.wear,heat:b.heat,trust:b.trust};});
+    await pick('daybreak-'+route);
+    const end=await p.evaluate(()=>{
+     const b=s.q[s.qi].b;return {won:b.last.result.won,title:s.f.careerBeltWon===true,
+      rep:b.last.result.rep,wear:b.wear,heat:b.heat,trust:b.trust,text:b.last.text};
+    });
+    assert.equal(end.won,true);
+    assert.equal(end.title,false);
+    assert.equal(end.rep,route==='stiff'?0:3);
+    assert.equal(end.wear-pre.wear,route==='stiff'?2:0);
+    assert.equal(end.trust-pre.trust,route==='stiff'?-2:0);
+    assert.match(end.text,route==='stiff'?/see he’s hurt/:/whole chain/);
     await next(/^Through the curtain/);
     assert.equal(await p.evaluate(()=>s.q.slice(s.qi).some(x=>x.t==='pay')),false);
     await next();
-    assert.match(await words(),/out of habit/);
+    assert.match(await words(),route==='stiff'?/not doing another one/:/Tell them I let you have it/);
+    await next();await next();
+    assert.match(await words(),/curtain on his side out of habit/);
    }
    await next();
-   assert.match(await words(),/I’d already taken the night off/);
+   assert.match(await words(),/needed Robby to pick a side/);
    await next();
+   assert.match(await words(),/together on another poster.*Not one offers/s);
    await next();
-   assert.match(await words(),walk?/looking for your name/:/next date the win was supposed to lead to/);
+   assert.match(await words(),walk?/looking for your name/:/next date never comes/);
+   await next();await next();await next();
+   assert.match(await words(),/leave the group chat/);
    assert.equal(await p.evaluate(()=>s.mon),125,'Daybreak does not pay either branch');
    await next();
    assert.equal(await p.evaluate(()=>story[s.scene].steps[s.step].label),'After Robby');
    assert.deepEqual(errors,[]);
-   console.log(width+'×'+height+': '+(walk?'walk away':'work unpaid')+', poster and broken promise, consequences and aftermath');
+   console.log(width+'×'+height+': '+route+', poster and broken promise, consequences and aftermath');
    await p.close();
   }
  } finally {await browser.close();}
