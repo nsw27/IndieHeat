@@ -286,7 +286,7 @@ function frameCutoffCrowd(b, holdPhase, result, move) {
 function crowdDrifts(b, {heatBefore, holdPhase, result, move}) {
   return b.sixBeat === true && !b.tag && !b.drill && !b.mask && !b.heelLed && !b.faceCoach
     && b.format !== 'rumble' && !result && !holdPhase && ![0, 3].includes(b.phase)
-    && heatBefore >= 4 && b.heat === heatBefore && move !== 'audible';
+    && heatBefore >= 4 && b.heat === heatBefore && !['audible','crowd-ride','shane-steal-focus','declan-read-finish'].includes(move);
 }
 /* Routine cooperation gets you to Trust 3. Full Trust is earned by giving
    something up: an honest wrist check, his extra minute, his near fall or
@@ -604,8 +604,22 @@ function chainChallengePlan(b, move) {
   if (move==='skill-chain') return b.caller==='showboat' ? ['hold','turn','break'] : ['wrist','turn','break'];
   return null;
 }
+function opponentTell(b) {
+  if (!b.sixBeat || b.tag || b.drill || b.mask || b.inRingInjury || b.politics ||
+      b.reelAgenda || b.liberty || b.interruptions || b.botchedSpot || b.heelLed || b.faceCoach) return '';
+  if (b.ringPersona==='shane' && b.phase===2 && hasPartnerRead(b) && b.heat<5) return 'shane';
+  if (b.ringPersona==='declan' && b.phase===1 && (!b.storySpot || b.storySpot==='ash') && b.heat<4) return 'declan';
+  return '';
+}
+function crowdRallyCue(b) {
+  return b.familyRail===true && hasRopeRun(b) && b.phase===2 && !b.careerAccess?.restricted &&
+    !b.rallySpent && !b.comebackWaited && !b.reboundRun && !boutExchange(b) && b.heat>=2 && b.heat<=3;
+}
+function threatensBookedFinish(b) {
+  return b.finishSwerve===true && b.phase===3 && !b.inRingInjury && (b.trust<3 || b.heat>=5);
+}
 function canCatchShowboat(b) {
-  return hasPartnerRead(b) && b.caller==='showboat' && comebackCrowd(b)==='building';
+  return !opponentTell(b) && hasPartnerRead(b) && b.caller==='showboat' && comebackCrowd(b)==='building';
 }
 // He'll share the camera only when he trusts the call and can hear it working.
 function reelComebackRead(b) {
@@ -653,6 +667,9 @@ function boutCue(b) {
   if (daybreakShowdown(b) && b.phase===2)
     return 'You give Leroy half a step. He uses it. Before you’ve got both feet under you, he’s rolled you into a cover near the ropes. The ref drops low. His mates start counting with him, and the rest of the room goes quiet.';
   if (b.tag) return tagCue(b);
+  if (threatensBookedFinish(b)) return 'He was meant to take your cover. He pulls you in for his instead. “I’m not losing to you.” The referee is moving into position.';
+  if (opponentTell(b)==='declan') return 'The claps die out. Declan reaches for the same big finish again. He’s looking at the front row, not at you.';
+  if (opponentTell(b)==='shane') return 'Shane cups a hand to his ear and turns his back. He’s waiting for his own cheer instead of watching for your comeback.';
   if (b.format === 'rumble') {
     if (b.phase === 0) return 'The bell goes and two of them start calling their own spots. Yours was meant to be next. Nobody is looking at you.';
     if (b.phase === 1) return 'He throws a forearm that was never agreed. It lands behind the ear. The ref is watching the pair who are still talking about their finish.';
@@ -827,7 +844,7 @@ function minimumContactWear(b,move,motion,result,playerLegal) {
   if (['rehearsed-comeback','skill-chain','body-rebound','expo-crossbody','rush'].includes(move) && motion==='strike')
     return ['body-rebound','expo-crossbody','rush'].includes(move) ? 2 : 1;
   if (motion==='slam' || motion==='bump') return 1;
-  if (motion==='near-you' || motion==='near-opp') return 1;
+  if (motion==='near-you' || motion==='near-opp') return move==='pair-near-save'?0:1;
   if (['turn-counter','cutoff','frame','heel-cutoff'].includes(move) && motion==='strike') return 1;
   return 0;
 }
@@ -945,6 +962,10 @@ function matchMoveRequirements(b, key) {
   if (b.conditioningSlip && ['rush','body-rebound','heel-call-big'].includes(key))
     missing.push('Conditioning slipped · do mobility, footwork or an active gym session');
   if (key==='two-rope') { wind(1); trust(1); }
+  if (key==='swerve-counter') { wind(2);skill(8); }
+  if (['shane-steal-focus','declan-read-finish','crowd-ride'].includes(key)) wind(1);
+  if (['declan-yield-finish','shane-feed-focus'].includes(key)) wind(2);
+  if (key==='declan-yield-finish' && (b.restricted || a?.restricted)) missing.push('injury: avoid another bump');
   if (key==='rebound-send') {
     wind(1);trust(1);
     if (nearRopes(b)) missing.push('start from centre ring');
@@ -1061,6 +1082,7 @@ function matchMoveRequirements(b, key) {
   return missing;
 }
 const LOCKED_MOVE_PREVIEWS = Object.freeze({
+  'swerve-counter':'Keep the booked win · Costs 2 Stamina and 1 Body. He’ll remember it',
   'catch-showboat':'Turn his pose into your opening · Costs 1 Stamina and risks Trust',
   'reel-take-back':'A comeback without a lift · Costs 2 Stamina and can lose Trust',
   'party-chop':'Big opening cheer · Costs a breath · Uses the kid’s one spot',
@@ -1152,6 +1174,12 @@ function boutOptions(b, {includeLocked = false} = {}) {
       .filter(([key])=>b.phase!==3 && !matchMoveRequirements(b,key).length);
     return (b.controlLostAt==null ? [exit,...choices] : [exit]).map(row=>includeLocked?[...row,[]]:row);
   }
+  if (threatensBookedFinish(b)) {
+    const calls=[['swerve-counter','Read the grab and counter into the booked pin'],
+      ['swerve-witness','Get the ref to watch. Let him take it'],['swerve-give','Save your body and take the changed finish']];
+    return calls.map(([key,label])=>[key,label,matchMoveRequirements(b,key)])
+      .filter(row=>includeLocked || !row[2].length).map(row=>includeLocked?row:row.slice(0,2));
+  }
   if (b.phase===2 && b.reboundRun==='incoming' && hasRopeRun(b)) return ropeRunReplyOptions(b,{includeLocked});
   if (b.phase===3 && b.reboundRun==='spent' && nearRopes(b)) {
     const centre=['centre-cover','Move to centre ring for the booked finish'];
@@ -1171,6 +1199,12 @@ function boutOptions(b, {includeLocked = false} = {}) {
     return includeLocked ? [[...reclaim,[]],[...letGo,[]]] : [reclaim,letGo];
   }
   const options = baseBoutOptions(b);
+  const tell=opponentTell(b);
+  if (tell==='shane') options.unshift(['shane-steal-focus','Catch Shane while he’s posing'],['shane-feed-focus','Give Shane his pose, then take the cue']);
+  if (tell==='declan') options.unshift(['declan-read-finish','Read the repeat and turn the hold'],
+    ...(b.storySpot==='ash'?[]:[['declan-yield-finish','Give Declan the extra finisher']]));
+  if (crowdRallyCue(b)) options.splice(tell==='shane'?2:0,0,
+    ['crowd-ride','Get up on the chant'],['crowd-breathe','Catch your breath; let the chant go']);
   if (mercChokeslamCall(b) && !options.some(([key])=>key==='merc-chokeslam')) {
     const booked=options.findIndex(([key])=>key==='booked');
     if(booked>=0 && !nearRopes(b)) options.splice(booked,1);
@@ -1310,6 +1344,15 @@ function matchChoiceHint(b, key) {
     case 'give-two': return 'Give him his near fall. He works the finish as agreed';
     case 'take-two': return 'Take the near fall. The crowd thinks you might win it';
     case 'two-rope': return 'Make the room believe the pin, then force a break without another bump';
+    case 'shane-steal-focus': return 'Steal his spotlight while he’s looking the other way';
+    case 'shane-feed-focus': return 'He gets the spotlight. You get a partner who follows your cue';
+    case 'declan-read-finish': return 'Turn the repeat into a believable escape without lifting him';
+    case 'declan-yield-finish': return 'Give him the big spot he wants, even if the room has had enough';
+    case 'crowd-ride': return 'Turn the child’s chant into your comeback without another bump';
+    case 'crowd-breathe': return 'Keep your legs for the finish. The chant won’t wait';
+    case 'swerve-counter': return 'Take the booked win without his help. Don’t expect another favour';
+    case 'swerve-witness': return 'Take the loss with a witness. He’ll resent being called out';
+    case 'swerve-give': return 'Take his cover, no extra bump. He gets away with changing the call';
     case 'go-home': return 'Skip the near fall. Straight to the finish';
     case 'shine': return 'Take a moment for yourself · Costs Stamina and adds wear';
     case 'feed-spot': return 'Set him up. He owes you the next one · They’ll see who didn’t give it back';
@@ -1770,6 +1813,38 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     b.wind--;b.heat+=3;b.trust++;
     motion='strike';
     text='Your partner gives you the cue as the second row picks up the clap. You turn the hold around on their beat. They’re up before either of you needs to leave your feet.';
+  } else if (move.startsWith('swerve-')) {
+    const won=move==='swerve-counter', witness=move==='swerve-witness';
+    if (won) { b.wind-=2;b.wear++;b.heat+=2;b.trust-=2; }
+    else { b.trust-=witness?2:1;b.heat+=witness?-1:0; }
+    b.position='centre';motion=won?'pin-win':'pin-loss';
+    result=won?{won:true,rep:3}:{won:false,rep:witness?1:0,changedFinish:true,opponentChanged:true};
+    text=won
+      ? 'You see the grab coming, turn the scramble around and hold the booked cover. The ref counts three. He walks straight past you.'
+      : witness ? 'You tell the ref that isn’t the call while he can still hear you. Your opponent quits trying to hide it and takes the cover. The ref counts the shoulders he can see. This time somebody else knows what happened.'
+      : 'You stop fighting the cover before it costs you another bump. The ref counts three. Your opponent points at himself like it was always his. From the seats, it looks like you lost fair and square.';
+  } else if (move==='shane-steal-focus' || move==='shane-feed-focus') {
+    const steal=move==='shane-steal-focus';
+    b.wind-=steal?1:2; b.heat+=steal?3:1; b.trust+=steal?-1:2;
+    b.position='centre'; motion=steal?'strike':'lock';
+    text=steal?'Shane cups his ear and turns away. You take the space he left and come back on your feet. They cheer you before he can turn around. “That was my bit,” he says.'
+      :'You give Shane the extra beat to play to the rail. A few cheer for him. He finally turns, gives you the agreed opening and listens when you call the next hold.';
+  } else if (move==='declan-read-finish') {
+    b.wind--; b.heat+=3; b.trust--; b.position='centre'; motion='strike';
+    text='Declan reaches for the same finish. This time you’re already moving. You turn it into an escape on your feet. The front row forgets its phones. Declan wanted another finish, not a way out of one.';
+  } else if (move==='declan-yield-finish') {
+    b.wind-=2;b.heat--;b.trust+=2;b.wear+=2;motion='bump';
+    if (b.opponentStyle==='declan') npcAction='slam';
+    text='You give him the big finish again. You hear one clap and then the room goes quiet. Declan squeezes your wrist: he’ll listen to your next call. Your body has to pay for that.';
+  } else if (move==='crowd-ride' || move==='crowd-breathe') {
+    b.rallySpent=true;
+    if (move==='crowd-ride') {
+      b.wind--; b.heat+=3; b.position='centre'; motion='strike';
+      text='You come up on the kid’s next shout. Their row answers together. You turn the hold around on your feet and the people still sitting start to stand.';
+    } else {
+      b.wind+=2; b.heat-=2; b.comebackWaited=true; holdPhase=true;
+      text='You stay down and take two good breaths. The kid tries another shout, but fewer people answer. Your legs are under you when you finally stand. The chant has gone.';
+    }
   } else if (move === 'wait-crowd') {
     b.comebackWaited = true;
     b.wind++;
@@ -2548,6 +2623,7 @@ function tagCue(b) {
     : 'Robby signals for you to step in and distract the ref.') +
     (t.previousShortcut === 'used' ? ' He’s assuming you’ll go along with it again.' :
       b.heat>=3 ? ' The front row wants a tag.' : '');
+  if(t.save==='broken') return 'Their spare keeps watching for a cover. Cut him off with your own partner, or make him rush early. The same wrestler stays legal.';
   const tired = (you ? b.wind : t.wind) < 2;
   return (you ? 'You’re legal.' : 'Robby’s legal.') + (tired ? ' Not enough breath left for the full sequence.' :
     !t.sync ? ' Your corner hasn’t agreed on the next call.' : '') +
@@ -2581,7 +2657,15 @@ function tagOptions(b) {
     ['pair-use-shortcut', you ? 'Let Robby enter without a tag' : 'Step in without a tag'],
     ['pair-stay', you ? 'Stay in and take a breather' : 'Let Robby stay in and breathe']
   ];
+  const tagSave=t=>b.sixBeat && !b.firstTag && !b.johnnyAngle && !b.drill && !b.inRingInjury && !b.careerAccess?.restricted &&
+    (you?b.wind:t.wind)>=1 && b.heat>=2;
+  if (b.tag.save==='broken') return [
+    ...(b.tag.sync>=2 && (you?b.tag.wind:b.wind)>=1 ? [['pair-screen-save',you?'Send Robby to cut off the save':'Cut off the save for Robby']] : []),
+    ...((you?b.wind:b.tag.wind)>=1 ? [['pair-bait-save','Fake the cover and draw him in early']] : []),
+    ['pair-simple','Use a simple cover with the legal wrestler']
+  ];
   return [
+    ...(tagSave(b.tag) ? [['pair-near-save','Go for a close cover while their partner watches']] : []),
     ['pair-finish', b.finish==='loss' ? (you ? 'Take the agreed pin' : 'Let Robby take the agreed pin') :
       (you ? 'Make the agreed cover' : 'Let Robby make the agreed cover')],
     ...(tagFinishRecovery(b)==='pair-fresh-finish' ? [['pair-fresh-finish','Tag the fresh wrestler in for the finish']] : []),
@@ -2615,6 +2699,9 @@ function tagChoiceRead(b, move) {
       (t.sync < 4 ? ' · Build Teamwork' : '');
     case 'pair-fresh-finish': return 'Ref can see the tag · Keep the booked winner · Crowd cools a little';
     case 'pair-recall-finish': return 'Get back in sync · Keep the booked winner · Crowd cools a little';
+    case 'pair-near-save': return 'Their corner can still break the count. No change to who’s legal';
+    case 'pair-screen-save': return 'Your spare cuts off their spare. Finish with the same wrestler legal';
+    case 'pair-bait-save': return 'Sell the fake to pull him in. Your own corner gets less warning';
     case 'pair-simple': return 'Keep the booked result · +1 base Rep · Skip the full sequence';
     default: return '';
   }
@@ -2662,6 +2749,24 @@ function workTag(b, move, delivery = null) {
   const tag = () => { t.legal = you ? 'johnny' : 'you'; t.lane = false; };
   let text, motion = 'lock', result = null;
   switch (move) {
+    case 'pair-near-save':
+      spend(1); b.heat+=2; t.save='broken'; motion='near-opp';
+      text=(you?'You hold both shoulders down.':'Robby holds both shoulders down.')+
+        ' The ref counts two. Just as the hand comes down again, their spare slides in and breaks the cover. The same wrestlers are still legal.';
+      break;
+    case 'pair-screen-save':
+    case 'pair-bait-save': {
+      const screen=move==='pair-screen-save';
+      if (screen) { if (you) t.wind--; else b.wind--; t.sync++; b.heat++; }
+      else { spend(1); t.sync--; b.heat+=2; }
+      const won=b.finish==='win';
+      motion=won?'pin-win':'pin-loss'; result={won,rep:screen?3:2};
+      text=screen
+        ? (you?'Robby steps across the spare’s path.':'You step across the spare’s path for Robby.')+' The ref has a clean view. '
+        : 'The spare dives on the fake. The ref sends him back before there’s a real cover. ';
+      text+=won?'Your legal wrestler gets the agreed three.':'Their legal wrestler turns the exchange into the agreed three.';
+      break;
+    }
     case 'pair-encore':
       t.legal = 'johnny'; t.lane = true; t.sync++;
       b.heat++;

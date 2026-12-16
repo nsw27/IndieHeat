@@ -2155,6 +2155,10 @@
                     <ellipse id="coverPressShadow" fill="#29201f" opacity=".40"/>
                     <g id="coverPress"><image id="coverPressArt" preserveAspectRatio="xMidYMax meet"/></g>
                     <image id="coverPairArt" preserveAspectRatio="xMidYMax meet"/>
+                    <g id="coverTagRush" aria-hidden="true">
+                      <image id="coverTagOpponent" x="283" y="50" width="69" height="91" preserveAspectRatio="xMidYMax meet"/>
+                      <image id="coverTagTeammate" x="235" y="50" width="68" height="91" preserveAspectRatio="xMidYMax meet"/>
+                    </g>
                   </g>
                 </g>
                 <g id="boutActionFX" aria-hidden="true">
@@ -6126,7 +6130,7 @@ function hintOf(k, v){
   if (k === 'bod') return v < 30 ? 'no lifts' : v < 45 ? 'short match' : v < 65 ? 'lifts cost more' : v < 75 ? 'ready' : 'full night';
   if (k === 'rp') return v < MATCH_STAT_THRESHOLDS.rep ? 'no cue yet' : v < FEATURE_THRESHOLDS.rep ? 'can ask for the cue' : 'featured ready';
   if (k === 'sk') return v < RING_SKILL.redirect ? 'learning' : v < RING_SKILL.chain ? 'can redirect' : 'can chain';
-  if (k === 'ca') return v < MATCH_STAT_THRESHOLDS.crowd ? 'no chant yet' : v < FEATURE_THRESHOLDS.crowd ? 'can start the chant' : 'featured ready';
+  if (k === 'ca') return v < MATCH_STAT_THRESHOLDS.crowd ? 'no chant yet' : v < FEATURE_THRESHOLDS.crowd ? 'can start the chant' : v>=45 && curStage()>=4 ? 'booked stronger' : 'featured ready';
   return v < 8 ? 'just an idea' : v < 20 ? 'a plan' : v < 32 ? 'real interest' : 'ready to run';
 }
 function fmt(k, v){ return k === 'mon' ? (v < 0 ? '-$' + Math.abs(v) : '$' + v) : String(v); }
@@ -7438,7 +7442,33 @@ function promoterOf(v, vague){
   const c = CAST[V.who];
   return { who:V.who, nm:V.nm || c.name, role:V.role || c.role, p:PNAME[V.who] || 'the promoter' };
 }
-function winChance(){ return Math.max(0.25, Math.min(0.75, 0.3 + s.rp / 200 - (s.bod < 40 ? 0.1 : 0))); }
+function winChance(state=s){ return Math.max(0.25, Math.min(0.75, 0.3 + state.rp / 200 - (state.bod < 40 ? 0.1 : 0))); }
+function scheduledPinOdds(state,stage,venue) {
+  const local=SHOW_CARDS[venue]?.production==='local';
+  const base=local?0:winChance(state);
+  if (state.circuit || stage<4 || venue==='bcw') return {base,draw:base};
+  // A draw can command stronger booking, not an automatic win or a title.
+  // The away-town booker only breaks his locals-first habit for a real draw.
+  const bonus=Math.min(.38,Math.max(0,(state.ca||0)-10)*.007);
+  const draw=local?Math.min(.58,Math.max(0,(state.ca||0)-39)*.012):Math.min(.92,base+bonus);
+  return {base,draw};
+}
+function bookedShowPin(state,stage,venue,booking,random=Math.random) {
+  if (booking.carny==='party' || booking.cup) return {won:true,byDraw:false};
+  if (booking.traineeLead || booking.rookie || booking.grudge || booking.format==='timed')
+    return {won:false,byDraw:false};
+  const {base,draw}=scheduledPinOdds(state,stage,venue);
+  const chance=booking.format==='rumble'?base:draw;
+  if (!chance) return {won:false,byDraw:false};
+  const roll=random();
+  return {won:roll<chance,byDraw:roll>=base && roll<chance};
+}
+function bookedWinCanBeStolen(state,b,offer,w) {
+  return !state.circuit && b.ropeRunEnabled && b.finish==='win' && !b.carny && !b.tag && !b.rookie &&
+    !b.storySpot && !b.politics && !b.liberty && !b.heelCut && !b.reelAgenda && !b.interruptions &&
+    ['showboat','bully'].includes(b.caller) && ['standard','feature',null,undefined].includes(b.format) &&
+    (state.monthN+w)%3===1 && !offer.traineeLead && !offer.rematch && !offer.vague;
+}
 
 const PROMISED_PAY = 35;
 function payBalance(v, state = s) {
@@ -10274,6 +10304,7 @@ function lockerPolitics(o, w, format, finish) {
 }
 function settlePolitics(bout, approach) {
   const b = bout.b, opp = bout.opp, v = bout.venue;
+  if (b.politics==='finish' && b.sixBeat && b.format==='feature') b.skippedNearFall=true;
   const rel = n => { s.rel[v] = Math.max(-4, (s.rel[v] || 0) + n); };
   const burn = () => { if (Object.hasOwn(OPP_CALLERS, opp)) s.peers[opp] = 'burned'; };
   if (approach === 'do-finish') {
@@ -13340,7 +13371,8 @@ function genShow(w){
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const cup = !s.circuit && o.carny==='carnival' && o.name==='Showground Carnival Cup' && !s.f.carnivalCupWon;
-  const bookedWin = party || cup || !o.traineeLead && !rookie && o.rematch?.plan !== 'grudge' && house.production !== 'local' && format !== 'timed' && Math.random() < winChance();
+  const booking=bookedShowPin(s,curStage(),o.v,{carny:o.carny,cup,traineeLead:o.traineeLead,rookie,grudge:o.rematch?.plan==='grudge',format});
+  const bookedWin=booking.won;
   const bg = room || ctx.bg;
   const bout = makeBout({
     opp, caller:tag ? 'veteran' : OPP_CALLERS[opp], finish:format === 'timed' ? 'draw' : bookedWin ? 'win' : 'loss',
@@ -13376,6 +13408,7 @@ function genShow(w){
   if (tag) startTag(bout.b, s.tagTeam.sync, s.tagTeam.plan, s.tagTeam.shortcut);
   bout.b.politics = !party && !cup && (s.circuit || o.v!=='widebay') ? lockerPolitics(o, w, format, bout.b.finish) : null;
   if (bout.b.politics) bout.b.finish = 'loss';
+  if (booking.byDraw && (!bout.b.politics || bout.b.politics==='finish')) bout.b.drawBooking=true;
   if (!recall && !cup && !tag && !rookie && !o.rematch && format !== 'rumble' && o.carny !== 'party' && !bout.b.politics && s.monthN >= 2 && (s.monthN + w) % 2 === 1) bout.b.liberty = true;
   // Most of them protect their own time. A trusted partner is the exception.
   if (!s.circuit && (bout.b.caller === 'bully' || bout.b.caller === 'veteran') &&
@@ -13392,6 +13425,7 @@ function genShow(w){
     if(recall==='threat')bout.b.trust=Math.min(1,bout.b.trust);
     else if(history!=='burned')bout.b.trust=Math.max(3,bout.b.trust);
   }
+  if (bookedWinCanBeStolen(s,bout.b,o,w)) bout.b.finishSwerve=true;
   const prep = matchPrepFor(mo.cal, w);
   applyBankedWeekPrep(bout.b,prep);
   if (!s.circuit && prep.scout && !tag && !rookie && !bout.b.politics && !bout.b.interruptions && !bout.b.storySpot && format!=='rumble') {
@@ -13660,7 +13694,7 @@ function showCallChoiceRead(it, approach) {
     'reel-all':'Give him his footage · Save his Trust, not your legs',
     'reel-trade':'Plan one moment each · He might keep the camera on himself',
     'reel-no':'Keep the booked match · Start with less Trust',
-    'do-finish':'Take the booked loss · Gain Rep and Trust',
+    'do-finish':b.politics==='finish'?'Agree to change your win to a loss · Gain Rep and Trust':'Agree to take the loss · Gain Rep and Trust',
     'old-finish':canCall ? 'Keep the booked win · Gain Rep, but start with little Trust' : 'They can ignore the call · Risks Rep',
     'see-promoter':canCall ? 'Hold the win · Gain Pull but cost Rep and goodwill' : 'You don’t have the pull to change it · Costs Rep',
     'put-champ':'Lose as agreed · Gain Rep, Crowd Appeal and goodwill',
@@ -13808,7 +13842,7 @@ function renderShowCall(it){
     : rumble
     ? 'It’s a rumble. They put your name down so the ring didn’t look empty. In the locker room everyone is calling their own spot. Yours was meant to be a shine. Nobody is listening.'
     : politics === 'finish'
-    ? opp + ' already spoke to the promoter. The finish you agreed is gone. He gets the pin.' + (hasPull() ? ' You have enough pull to hold this one finish. You still won’t be there when they make the next one.' : ' You can argue. You don’t have any pull here, and you have to be home.')
+    ? opp + ' sits back down with his boots on. “I’m not losing. Put me over or go find somebody else.” The opener’s music has already played twice. The promoter asks you to change the finish to get the show moving.' + (hasPull() ? ' You have enough pull to hold this one finish. You still won’t be there when they make the next one.' : ' You can argue. You don’t have any pull here, and you have to be home.')
     : politics === 'favour'
     ? opp + ' finds you before you tape up. “You’re the one they listen to. Give me the pin tonight. I’ll remember it.”' + (hasPull() ? ' You can hold the booked finish. He’ll still ask again.' : ' You don’t have the pull to move it. He still expects you to try.')
     : politics === 'title'
@@ -13830,6 +13864,9 @@ function renderShowCall(it){
     : b.reelRecall==='useful'
     ? ' Shane got you onto the match sheet. His favour comes with a shot list. “Same as last time, yeah? My mate’s already set up.”'
     : ' '+opp+' runs through the moves he wants for his reel. You ask where your comeback goes. He says the crowd can get behind you on the next card. Tonight he’s got someone filming.';
+  if (canDrive && b.drawBooking) message += politics==='finish'
+    ? ' You were booked to win because people bought tickets to see you. He knows that too.'
+    : ' The booker points out people waiting in your shirts. “They came for you. You’re getting the pin tonight.”';
   if (canDrive && b.tapeScout) message += ' You saw this regular’s opening on tape. If he sticks to the match, you’ll have a chance to read his first cutoff.';
   if (canDrive && b.bumpFatigue) message += ' The falls are still with you. You start with one less Stamina.';
   if (canDrive && b.weekFatigue) message += ' ' + ROUTINE_LINES[b.weekFatigue];
@@ -13851,7 +13888,7 @@ function renderShowCall(it){
     ['feed', 'Let them plan it. Agree to take the first elimination.'],
     ['hog', 'Take the spot that gets the pop']
   ] : politics === 'finish' ? [
-    ['do-finish', 'Do his finish. You don’t have the pull to move it.'],
+    ['do-finish', 'Give him the pin and get the show moving'],
     ['old-finish', hasPull() ? 'Hold the finish that was booked' : 'Tell them what was booked. They don’t have to listen.'],
     ['see-promoter', hasPull() ? 'You have the pull. Use it.' : 'Go to the promoter. You don’t have any pull yet.']
   ] : politics === 'favour' ? [
@@ -13916,7 +13953,8 @@ function renderShowCall(it){
       return row;
     };
     if (booked) add('Booked finish',booked.replace('Agreed ending: ',''),'finish').classList.add('starting-finish');
-    else if (politics) add('Finish','Under discussion','disputed');
+    else if (politics) add('Finish',politics==='finish'?'Originally your win · He refuses to go out':'Under discussion','disputed');
+    if (b.drawBooking) add('Crowd Appeal','Your fans got you booked to win','pressure');
     if (call) add('Booker’s call',call,'request');
     if (canDrive && b.reelAgenda && !politics && !rumble) add('His ask',b.reelRecall==='threat'?'He wants control of the comeback':b.reelRecall==='useful'?'His favour: set up his clip again':'Get his moves on camera','pressure');
     if (extra) add(rematch ? 'Rematch' : 'Format',extra);
@@ -14429,7 +14467,12 @@ function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed
   const body = s.bod - (overbooked ? 18 : 0);
   const b = startBout({ body, finish, caller, drill, tutorial, agreed });
   b.sixBeat = !s.circuit;
-  if (b.sixBeat && !drill && w!=null && curStage()>=4) b.ropeRunEnabled=true;
+  if (b.sixBeat && !drill && w!=null && curStage()>=4) {
+    b.ropeRunEnabled=true;
+    if (['pcyc','backyard','country','widebay'].includes(venue)) b.familyRail=true;
+  }
+  if (b.sixBeat && !drill && opp==='Shane Danger' && curStage()>=4) b.ringPersona='shane';
+  if (b.sixBeat && !drill && opp==='Cleric Declan') b.ringPersona='declan';
   if (b.sixBeat) {
     if (!drill) b.skill = s.sk || 0;
     if (!drill && venue==='country' && opp==='Damian') b.damianSuplex=true;
@@ -14503,7 +14546,7 @@ function composeVenueSpectators(key) {
     }
     return;
   }
-  const family=key==='oval'||key==='carnival'||key==='yard';
+  const family=['oval','carnival','yard','club','country','coast'].includes(key);
   const library=key==='convention'?[...ADULT_RINGSIDE,'expo-fan']:ADULT_RINGSIDE;
   for(const [count,depth,ground,height] of [[rear,'rear',71,30],[front,'front',75,41]]){
     if(!count)continue;
@@ -14645,6 +14688,8 @@ function crowdLine(b) {
     if(b.last?.move==='slow-ash') return 'The front row leans in.';
     if(b.last?.move==='show-ash-boos') return 'BOO! BOO!';
   }
+  if (crowdRallyCue(b) || b.last?.move==='crowd-ride') return billedName().split(' ')[0].toUpperCase()+'!';
+  if (b.last?.move==='crowd-breathe') return 'The chant fades.';
   if (b.storySpot === 'recoveryHeel') return b.heat >= 4 ? 'The front row is shouting at the ref.' : b.heat >= 2 ? 'They’re booing you. They want Tex to catch you.' : 'They’re waiting to see what you’ll try.';
   if (b.mask) return ['', '', 'Boo.', 'BOO.', 'GET HIM OUT.', 'WHO IS THAT.', maskLabel().toUpperCase() + '. BOO.'][b.heat] || '';
   const name = billedName().split(' ')[0].toUpperCase();
@@ -14741,7 +14786,8 @@ function bodyRead(b) {
   return bits.join(' ');
 }
 function ringsideCall(b) {
-  if (warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming') return boutCue(b);
+  if (warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming' || opponentTell(b) || b.tag?.save==='broken' || threatensBookedFinish(b)) return boutCue(b);
+  if (crowdRallyCue(b)) return 'One kid starts your chant. The next seats pick it up. Come up now or use the moment to breathe?';
   if (daybreakShowdown(b)) return {
     0:'Leroy’s still looking at his mates. Get the room on your side or set a pace you can keep.',
     1:'He’s trying to milk the moment. Catch him looking away or make him start clean.',
@@ -14866,6 +14912,7 @@ function ringsideReaction(b) {
   if (last.result?.extraSpot === 'missed') return 'The extra spot falls apart · the room cools';
   if (last.result?.draw) return 'Time expires';
   if (last.move==='war-give-the-nearfall') return 'Nate nearly gets three';
+  if (last.move==='pair-near-save') return 'Partner breaks the count · still only two';
   if (warRookieMatch(b) && last.result) return 'Nate Vale gets the three';
   if (ropeFalseFinish(last)) return 'Rope break at two · the match goes on';
   if (last.motion === 'rope-break') return 'Rope break · no fall';
@@ -16054,6 +16101,7 @@ function clearRingCover() {
   delete art.dataset.coverStyle;
   delete art.dataset.coverTease;
   delete art.dataset.coverRelease;
+  delete art.dataset.tagSave;
   $('ringCoverRelease').hidden=true;
 }
 function layoutRingCover() {
@@ -16112,6 +16160,12 @@ function layoutRingCover() {
   art.dataset.coverSide=side;
   art.dataset.coverState=phase;
   art.dataset.coverGear=winner;
+  if(state.tagAction && it.b.tag){
+    const team=tagTeamArt(it);
+    $('coverTagOpponent').setAttribute('href',artworkURL(team.oppApron));
+    $('coverTagTeammate').setAttribute('href',artworkURL(it.b.tag.legal==='you'?'assets/robby/robby-ring.webp':team.youApron));
+    art.dataset.tagSave=state.tagAction;
+  }
 }
 function beginRingCover(it,side,mode,rope=false) {
   clearRingCover();
@@ -16148,12 +16202,13 @@ function releaseRingCover() {
   delete $('ringFrame').dataset.counting;
   delete $('boutArt').dataset.coverTease;
   const stamp=$('ringCoverRelease');
-  stamp.dataset.release=state.rope?'rope':'shoulder';
+  if (state.it.b.last?.move==='pair-near-save') { state.tagAction='break'; state.phase='cover'; }
+  stamp.dataset.release=state.tagAction==='break'?'tag':state.rope?'rope':'shoulder';
   $('boutArt').dataset.coverRelease=stamp.dataset.release;
-  stamp.textContent=state.rope?'ROPE BREAK!':'ONLY TWO · SHOULDER UP!';
+  stamp.textContent=stamp.dataset.release==='tag'?'SAVE AT TWO!':state.rope?'ROPE BREAK!':'ONLY TWO · SHOULDER UP!';
   stamp.hidden=false;
   layoutRingCover();
-  playCues(state.rope?['ropes','ringRise']:[state.it.b.heat>=4?'cheer':'clap']);
+  playCues(state.tagAction==='break'?['mat','ringRise']:state.rope?['ropes','ringRise']:[state.it.b.heat>=4?'cheer':'clap']);
 }
 function stopPinVictory() {
   cancelChallengeJob(pinVictoryTimer);
@@ -16204,6 +16259,7 @@ function queueCrowdInsert(it,{contact=0,nearResolved=false}={}) {
   const current=()=>s.q?.[s.qi]===it && it.b.last===last && $('vn').classList.contains('in-bout');
   insert.dataset.scene=boos?'boos':party?'birthday':'front-row';
   insert.dataset.call=birthdayTurn?'birthday-turn':boos?'boo':near?'two':'rally';
+  insert.querySelector('img').onerror=null;
   insert.querySelector('img').src=artworkURL('assets/crowd-inserts/'+insert.dataset.scene+'.webp');
   insert.querySelector('figcaption').textContent=birthdayTurn?'COME ON!':boos?'BOOO!':near?'THAT WAS CLOSE!':'COME ON!';
   const show=()=>{
@@ -16329,6 +16385,10 @@ function runPinFinish(it,pose,impact,won) {
       dialogue.textContent=impact==='chokeslam' ? 'The chokeslam shakes the canvas. Merc covers and the ref drops to count.' : 'The heel kick lands. Bushido covers and the referee drops to count.';
     }
     beginRingCover(it,won?'over':'under','finish');
+    if (['pair-screen-save','pair-bait-save'].includes(it.b.last?.move) && activeRingCover(ringCoverScene)) {
+      ringCoverScene.tagAction=it.b.last.move==='pair-screen-save'?'screen':'bait';
+      layoutRingCover();
+    }
     pinVictoryTimer=delayChallenge(count,()=>tick(1),reduced?0:cover==='heavy'?245:165);
   };
   pinVictoryTimer=delayChallenge(count,setCover,signature ? (reduced?470:Math.round(MOVE_BEATS[impact].coverAt*1000)) : impact==='slam' && !reduced ? MOVE_BEATS.slam.delay*1000+245 : 0);
@@ -16435,9 +16495,13 @@ function namedExchangePanel(opponent,b) {
     return {kind:'tex', path:'assets/wrestlers/tex-exchange-close.webp', words:'Your turn after this.'};
   if(opponent==='Cal Mercer' && last.move==='retry-spot' && !b.fullSpotSaved)
     return {kind:'cal', path:'assets/wrestlers/cal-exchange-close.webp', words:'Leave it.'};
+  if(opponent==='Shane Danger' && ['shane-feed-focus','shane-steal-focus'].includes(last.move))
+    return {kind:'shane-tell',path:'assets/wrestlers/shane-ring-taunt-close.webp',words:last.move==='shane-steal-focus'?'That was my bit.':'Now. Your turn.'};
+  if(opponent==='Cleric Declan' && last.move==='declan-read-finish')
+    return {kind:'declan',path:'assets/wrestlers/declan-boos-close.webp',words:'I wasn’t finished.'};
   if(opponent==='Cleric Declan' && last.move==='show-ash-boos')
     return {kind:'declan',path:'assets/wrestlers/declan-boos-close.webp',words:'What’s your problem?'};
-  if(opponent==='Cleric Declan' && last.move==='give-ash-finisher')
+  if(opponent==='Cleric Declan' && ['give-ash-finisher','declan-yield-finish'].includes(last.move))
     return {kind:'declan-quiet',path:'assets/crowd-inserts/declan-one-clap.webp',words:'Another one?',speaker:'Front row'};
   if (opponent==='Leroy' && last.move==='daybreak-bait')
     return {kind:'leroy-bait',path:castArt('leroy','s'),words:'Easy! I was only having a laugh!'};
@@ -16693,6 +16757,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const STAGE_NAME = warRookieMatch(b) ? {0:'Opening',1:'Build Nate up',3:'Finish'} : daybreakShowdown(b) ? {0:'Opening',1:'Turnaround',2:'Fightback',3:'Finish'} : b.storySpot==='daybreakDebut' ? {0:'Opening',1:'Turnaround',3:'Finish'} : b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
   exchange.hidden = false;
   exchange.textContent = result ? (b.drill ? 'Practice complete' : 'Match complete') : b.controlLostAt===b.phase ? 'Cut off · Out of stamina' : heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
+    : last?.move==='pair-near-save' ? 'Partner breaks the count at two'
     : ropeFalseFinish(last) ? 'Rope break at two · keep wrestling'
     : partyOpen ? 'On the lawn'
     : (b.mask ? maskLabel() + ' · ' : '') + (STAGE_JOB[b.phase] || 'The match');
@@ -16711,7 +16776,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   if(partyPin && b.heat>=4)outcome.textContent='Three count · The lawn’s on its feet';
   if(warRookieMatch(b) && result && !result.method && !showFinishCount) outcome.textContent='Nate Vale wins · As agreed';
   if (!turn && ending === 'pin') {
-    if (result.changedFinish) outcome.textContent += ' · Finish changed';
+    if (result.opponentChanged) outcome.textContent += ' · He changed the finish';
+    else if (result.changedFinish) outcome.textContent += ' · Finish changed';
     else if (result.extraSpot === 'landed') outcome.textContent += ' · Extra spot lands';
     else if (result.fumbled) outcome.textContent += ' · Finish broke down';
     else if (['safe','safe-singles','pair-simple'].includes(last.move)) outcome.textContent += ' · Quick finish';
@@ -17098,6 +17164,14 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   showMatchPayoff(it);
   drawExchangePanel(it,opponent,who,animate,moveBeat,kickout && (countShown || !animate || FAST));
   if(animate)queueCrowdInsert(it,{contact:moveBeat?.delay||0,nearResolved:kickout && countShown});
+  if (!last && crowdRallyCue(b)) {
+    const rail=$('crowdInsert'), img=rail.querySelector('img');
+    rail.dataset.call='kid-chant';
+    img.onerror=()=>{img.onerror=null;img.src=artworkURL('assets/crowd-inserts/front-row.webp');};
+    img.src=artworkURL('assets/crowd-inserts/kid-chant.webp');
+    rail.querySelector('figcaption').textContent=billedName().split(' ')[0]+'! '+billedName().split(' ')[0]+'!';
+    rail.hidden=false;
+  }
   const disruption = {
     dog:'Dog in the ring', spectator:'Spectator down', gate:'Spectator on the apron'
   }[art.dataset.interruption];
@@ -17179,7 +17253,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : b.carny==='party' ? 'Step down to the lawn' : 'Through the curtain';
     if (last.result?.method==='medical' && last.injuryPressure && !b.medicalAccount) {
       appendMedicalAccountChoices(it,choices);
-    } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='rebound-send' ? 'Read the rebound' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='rebound-send' ? 'Read the rebound' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
     if (countedFinish && animate) runPinFinish(it,pose,impact,pinVictory);
     else if ((kickout || ropeSave) && !turn && animate && !countShown) runNearFallReplay(it,last.motion!=='near-opp',ropeSave);
@@ -17199,7 +17273,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.className = 'choice-btn';
     button.dataset.tactic = key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    const rookieInk={'two-rope':'ropes','rebound-send':'ropes','rebound-catch':'lock','rebound-dropkick':'rush','kick-settle':'lock','kick-play-rail':'lock','kick-keep-cue':'breath','kick-sell-turn':'sell','kick-booked-pin':'bushido-360','war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
+    const rookieInk={'swerve-counter':'technical-cover','swerve-witness':'go-home','swerve-give':'give-two','pair-near-save':'take-two','pair-screen-save':'pair-stop-shortcut','pair-bait-save':'take-two',
+      'crowd-ride':'flash','crowd-breathe':'breath','shane-steal-focus':'catch-showboat','shane-feed-focus':'lock',
+      'declan-read-finish':'flash','declan-yield-finish':'give-ash-finisher','two-rope':'ropes','rebound-send':'ropes','rebound-catch':'lock','rebound-dropkick':'rush','kick-settle':'lock','kick-play-rail':'lock','kick-keep-cue':'breath','kick-sell-turn':'sell','kick-booked-pin':'bushido-360','war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
     const actionInk=ComicHud.moveArt(suplex?'suplex':rookieInk||key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear));
     const reboundArt={'rebound-send':'rebound-run','rebound-catch':'rebound-brake','rebound-dropkick':'dropkick'}[key];
     if(reboundArt){
@@ -17500,6 +17576,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
 // Playable calls stay on one board. The disclosure is only for unavailable
 // moves; their number keys still expose their reasons without advancing play.
 const COMPACT_MATCH_CALLS={
+  'swerve-counter':'Counter into your pin','swerve-witness':'Let the ref see it','swerve-give':'Take the changed finish',
+  'pair-near-save':'Try a close cover','pair-screen-save':'Cut off the spare','pair-bait-save':'Bait the save',
+  'shane-steal-focus':'Catch Shane posing','shane-feed-focus':'Give Shane his pose','declan-read-finish':'Counter the repeat',
+  'declan-yield-finish':'Give him the finisher','crowd-ride':'Come up on the chant','crowd-breathe':'Breathe; lose the chant',
   flash:'Quick escape',slam:'Big slam','catch-showboat':'Cut in on his pose',
   'wait-crowd':'Stay down and breathe','steady-comeback':'Simple turnaround',
   'body-rebound':'Jumping side kick','merc-powerbomb':'Sit-out powerbomb','expo-crossbody':'Top-rope crossbody','skill-chain':'Chain the wrist escape',
@@ -17626,6 +17706,7 @@ function comicFrameKind(last,b) {
   if (last.motion==='slam' && last.move==='slam' && isDamianSuplex(b)) return 'suplex';
   const action=matchMoveBeat(last,b);
   if (Object.hasOwn(COMIC_PANEL_TITLE,action)) return action;
+  if (last.move==='pair-near-save') return '';
   return ({'rope-break':'rope','near-you':'kickout','near-opp':'kickout',tag:'tag'})[last.motion] || '';
 }
 function recordComicPanel(it) {
@@ -17768,6 +17849,9 @@ function briefSatisfied(b) {
 function houseFeedback(it, result) {
   const { b, venue } = it;
   if (!b.production) return null;
+  if (result.opponentChanged) return {text:b.last.move==='swerve-witness'
+    ? 'The referee tells the booker what he heard before the count. The result stands, but he knows who refused to do the job.'
+    : 'The booker saw his hand raised. He doesn’t ask which of you changed the finish.',rep:0};
   if (result.changedFinish) {
     s.rel[venue] = Math.max(-4, (s.rel[venue] || 0) - 2);
     return { text:(b.carny === 'party' ? 'The booker takes you aside by the driveway.' : 'The booker waits until you’re through the curtain.') + ' “I need to know you’ll stick to the finish next time.”', rep:0 };
@@ -18023,7 +18107,7 @@ function finishBout(it, result) {
   const featureDelivered = !!featured?.ready;
   const drawCost = !b.drill && !b.mask && s.ca >= CROWD_BEHIND.roar.ca && b.heat < 4 && !result.changedFinish;
   const savedCalSpot=it.opp==='Cal Mercer' && b.fullSpotSaved && !result.changedFinish && !result.fumbled && !result.method && won===(b.finish==='win');
-  const rep = (result.changedFinish && !result.method ? surprisePinRep(won) : result.rep) + (featureDelivered ? 2 : 0)
+  const rep = (result.changedFinish && !result.opponentChanged && !result.method ? surprisePinRep(won) : result.rep) + (featureDelivered ? 2 : 0)
     + (savedCalSpot ? 1 : 0) + (drawCost ? -1 : 0);
   const expo = b.storySpot === 'expo';
   const expoWonOver = expo && !result.changedFinish && !result.method && !result.fumbled && b.heat >= 4;
@@ -18048,6 +18132,8 @@ function finishBout(it, result) {
   else if (b.carny === 'party') text = birthdayCleanPin(b,result,matchEnding(b,result))
     ? 'You step off the ring stairs onto the lawn. A kid in a paper hat is waiting by the steps.'
     : 'You step off the ring stairs onto the lawn. The parent calls the kids over for cake while the booker waits by the driveway.';
+  else if (result.opponentChanged) text = it.opp+' took the three that was booked for you. The announcer reads his name. There’s no reset and no second take.';
+  else if (b.last?.move==='swerve-counter') text = 'You got the booked result, but he didn’t give it to you. He walks straight through the curtain without waiting.';
   else if (result.changedFinish) text = 'The bell goes. The argument makes it through the curtain before you do.';
   else if (behind) text = CROWD_BEHIND_TEXT[behind];
   else if (appeal >= 2) text = 'You can still hear the front row from behind the curtain. Someone on the next match leans out to see what happened. You leave with a room that already knows you.';
@@ -18215,6 +18301,8 @@ function finishBout(it, result) {
     b.last?.move==='merc-chokeslam' ? 'Chokeslam · Won as agreed' :
     resultIsHeelKick(b.last) ? '360° flying heel kick · Won as agreed' : b.last?.move==='bushido-360' ? 'Short cover · Booked result kept' :
     b.last?.move==='daybreak-stiff' ? 'Won by pinfall · Made it personal' : b.last?.move==='daybreak-outwork' ? 'Won by pinfall · Outwrestled Leroy' :
+    result.opponentChanged ? 'Opponent took the pin · Booked finish broken' :
+    b.last?.move==='swerve-counter' ? 'Countered his attempt · Booked win kept' :
     result.changedFinish ? 'Finish changed in the ring' : result.fumbled ? 'The planned finish broke down' :
     b.controlLostAt!=null ? 'Cut short · Booked result kept' : ['safe-singles','pair-simple','injury-adjust'].includes(b.last?.move) ? 'Simpler cover · Booked result kept' : b.tagFinishReset && !result.changedFinish && !result.fumbled && !result.extraSpot ? 'Finish reset · Booked result kept' :
     repairWorked ? 'You earned back his trust' : result.extraSpot === 'landed' ? 'Extra spot landed · Booked result kept' : draw ? 'Kept the agreed draw' : won ? 'Won as agreed' : 'Lost as agreed · the promoter can count on you';
@@ -18268,7 +18356,8 @@ function finishBout(it, result) {
     return [recap];
   }
   if (Object.hasOwn(OPP_CALLERS, it.opp)) {
-    if (result.changedFinish) s.peers[it.opp] = 'burned';
+    if (result.opponentChanged || b.last?.move==='swerve-counter') s.peers[it.opp]=b.last.move==='swerve-witness'?'reported-pressure':'overruled';
+    else if (result.changedFinish) s.peers[it.opp] = 'burned';
     else if (b.spotResponse === 'take-spot') s.peers[it.opp] = 'overruled';
     else if (repairWorked || b.spotResponse === 'shorten-spot') s.peers[it.opp] = 'trusted';
     else if (!b.rookie && !b.ringTrade && rep >= 3 && b.trust >= 3) s.peers[it.opp] = 'trusted';
@@ -19536,7 +19625,8 @@ function validRematch(value) {
 function validTag(tag) {
   return !!tag && ['you','johnny'].includes(tag.legal)
     && Number.isInteger(tag.wind) && tag.wind >= 0 && tag.wind <= 6
-    && Number.isInteger(tag.sync) && tag.sync >= 0 && tag.sync <= 4 && typeof tag.lane === 'boolean';
+    && Number.isInteger(tag.sync) && tag.sync >= 0 && tag.sync <= 4 && typeof tag.lane === 'boolean'
+    && (tag.save==null || tag.save==='broken');
 }
 function validBout(it) {
   const b = it.b;
@@ -19584,6 +19674,12 @@ function validBout(it) {
     && (!(b.storySpot==='daybreakDebut' || daybreakShowdown(b)) || it.venue==='johnny' && it.opp===(daybreakShowdown(b)?'Leroy':'Lucky Lachlan') && b.format==='sprint' &&
       b.finish==='win' && !b.tag && !b.drill && !b.mask)
     && (b.ropeRunEnabled==null || b.ropeRunEnabled===true && b.sixBeat && !b.drill)
+    && (b.familyRail==null || b.familyRail===true && b.ropeRunEnabled===true && ['pcyc','backyard','country','widebay'].includes(it.venue))
+    && (b.rallySpent==null || b.rallySpent===true && b.familyRail===true)
+    && (b.finishSwerve==null || b.finishSwerve===true && b.ropeRunEnabled && it.w!=null && b.finish==='win' && !b.tag && !b.drill)
+    && (b.drawBooking==null || b.drawBooking===true && b.ropeRunEnabled && it.w!=null)
+    && (b.ringPersona==null || b.sixBeat && !b.drill && ((b.ringPersona==='shane' && it.opp==='Shane Danger') || (b.ringPersona==='declan' && it.opp==='Cleric Declan')))
+    && (b.tag?.save==null || b.sixBeat && !b.firstTag && !b.johnnyAngle && !b.drill && b.phase===3)
     && (b.reboundRun==null || b.ropeRunEnabled===true && ['incoming','spent'].includes(b.reboundRun) && (b.reboundRun==='spent' || b.phase===2 && !b.last?.result))
     && (!kickIncidentMatch(b) || it.venue==='av' && it.opp==='The Big Guy' && b.format==='sprint' && b.finish==='win' && !b.tag && !b.mask && !b.drill)
     && (!warRookieMatch(b) || it.venue==='johnny' && it.opp==='Nate Vale' && b.format==='sprint' &&
@@ -19655,11 +19751,14 @@ function validBout(it) {
             || b.phase===2 && b.reboundRun==='incoming' && hasRopeRun(b) && b.last.move==='rebound-send' && b.last.motion==='lock'
             || b.faceCoach && b.phase === 1 && b.rookieReset === 'lost' && b.last.move === 'mentor-full-call' && b.last.motion === 'lock'
             || b.heelLed && b.phase === 2 && b.heelWaited === true && b.last.move === 'heel-listen' && b.last.motion === 'lock'
+            || b.phase===2 && b.rallySpent===true && b.comebackWaited===true && b.last.move==='crowd-breathe' && b.last.motion==='lock'
             || canReadComeback(b) && b.comebackWaited === true && b.last.move === 'wait-crowd' && b.last.motion === 'lock'
             || heelMayCut(b) && b.cutoffState === 'cut' && ['call-comeback','give-hope','sell-through'].includes(b.last.move) && b.last.motion === 'bump'))
         : b.phase !== 3 ? b.last.result === null : typeof b.last.result?.won === 'boolean' && Number.isInteger(b.last.result.rep)
           && (b.last.result.method == null || ['countout','dq'].includes(b.last.result.method) && !b.last.result.won && !b.last.result.draw && b.last.result.changedFinish === true
             || b.last.result.method==='medical' && b.inRingInjury?.kind==='stop' && !b.last.result.won && !b.last.result.draw && !b.last.result.changedFinish)
+          && (b.last.result.opponentChanged==null || b.last.result.opponentChanged===true && b.finishSwerve===true
+            && ['swerve-witness','swerve-give'].includes(b.last.move) && !b.last.result.won && b.last.result.changedFinish)
           && (b.last.result.extraSpot == null || ['landed','missed'].includes(b.last.result.extraSpot)))));
 }
 function validState(x){
