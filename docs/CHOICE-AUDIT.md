@@ -22,3 +22,5 @@ Baseline: `503d306`. This is a source and targeted playtest pass, not a full cam
 | Promos and footage | The paid clip, podcast, both and taking the night off trade cash, exposure, Rep and Body. The original reel clip shows the same Crowd Appeal, followers and views as the actual export before committing; the edited reel keeps its separate goals and private option. |
 
 `tools/check-choice-audit.cjs` checks the authored menu inventory and plays representative choices through the real browser entry points at 1366×768, 1024×576 and 390×844. It verifies costs and transitions rather than just looking for card labels. `tools/check-reel-cut.cjs` additionally checks 360×640. Existing targeted checks cover recovery, match events, payday, the birthday show and the player’s first tag. Changes to cash figures apply going forward; no save format change.
+
+On short desktop windows, dense match cards now span the full bottom strip. Eight legal calls fit at 1024×576 without shrinking the type or opening a second page; locked calls still open on demand.
