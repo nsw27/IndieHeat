@@ -611,6 +611,33 @@ function opponentTell(b) {
   if (b.ringPersona==='declan' && b.phase===1 && (!b.storySpot || b.storySpot==='ash') && b.heat<4) return 'declan';
   return '';
 }
+function liveOpponentTactics(b) {
+  return b.liveRingTactics===true && usesRingTrades(b) &&
+    !b.inRingInjury && !b.careerAccess?.restricted && !b.reboundRun &&
+    b.controlLostAt==null && !b.recoverySpar;
+}
+function ropePressureOpponent(b) {return ['rocco','pressure'].includes(b.ringPersona);}
+function pressureReply(b) {
+  if (!liveOpponentTactics(b)) return '';
+  if (b.ringPersona==='declan' && b.phase===1 && b.declanRepeat==='pending') return 'declan';
+  if (ropePressureOpponent(b) && b.phase===2 && b.roccoCutRing==='pending') return 'rocco';
+  return '';
+}
+function pressureCalls(b) {
+  const reply=pressureReply(b);
+  if(reply==='declan') return [
+    ['declan-break','Get to the rope and call the ref in'],
+    ['declan-reverse','Turn it around before he gets the lift'],
+    ['declan-give','Give him a second lift, then get out of there']
+  ];
+  if(reply==='rocco') return [
+    ['rocco-switch','Slip past him while he blocks the rope'],
+    ['rocco-talk','Stay put and call the short comeback'],
+    ['rocco-stand','Stand your ground and take his best shot']
+  ];
+  return [];
+}
+function shaneLiveRead(b) {return liveOpponentTactics(b) && opponentTell(b)==='shane';}
 function crowdRallyCue(b) {
   return b.familyRail===true && hasRopeRun(b) && b.phase===2 && !b.careerAccess?.restricted &&
     !b.rallySpent && !b.comebackWaited && !b.reboundRun && !boutExchange(b) && b.heat>=2 && b.heat<=3;
@@ -668,6 +695,8 @@ function boutCue(b) {
     return 'You give Leroy half a step. He uses it. Before you’ve got both feet under you, he’s rolled you into a cover near the ropes. The ref drops low. His mates start counting with him, and the rest of the room goes quiet.';
   if (b.tag) return tagCue(b);
   if (threatensBookedFinish(b)) return 'He was meant to take your cover. He pulls you in for his instead. “I’m not losing to you.” The referee is moving into position.';
+  if (pressureReply(b)==='declan') return 'Declan reaches for another lift before you can get to your feet. He’s not waiting for the call this time. The bottom rope is close enough for the ref to see.';
+  if (pressureReply(b)==='rocco') return (b.ringPersona==='rocco'?'Rocco':'He')+' remembers where you went to catch your breath. He blocks your route to the rope. Centre ring is open behind him.';
   if (opponentTell(b)==='declan') return 'The claps die out. Declan reaches for the same big finish again. He’s looking at the front row, not at you.';
   if (opponentTell(b)==='shane') return 'Shane cups a hand to his ear and turns his back. He’s waiting for his own cheer instead of watching for your comeback.';
   if (b.format === 'rumble') {
@@ -965,6 +994,10 @@ function matchMoveRequirements(b, key) {
   if (key==='swerve-counter') { wind(2);skill(8); }
   if (['shane-steal-focus','declan-read-finish','crowd-ride'].includes(key)) wind(1);
   if (['declan-yield-finish','shane-feed-focus'].includes(key)) wind(2);
+  if (key==='declan-reverse') { wind(1); skill(5); }
+  if (key==='declan-give') wind(1);
+  if (key==='rocco-switch') wind(1);
+  if (key==='rocco-stand') wind(2);
   if (key==='declan-yield-finish' && (b.restricted || a?.restricted)) missing.push('injury: avoid another bump');
   if (key==='rebound-send') {
     wind(1);trust(1);
@@ -1198,6 +1231,12 @@ function boutOptions(b, {includeLocked = false} = {}) {
     if (missing.length) return includeLocked ? [[...letGo,[]],[...reclaim,missing]] : [letGo];
     return includeLocked ? [[...reclaim,[]],[...letGo,[]]] : [reclaim,letGo];
   }
+  const reply=pressureCalls(b);
+  if(reply.length) {
+    const rows=reply.map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
+    return includeLocked ? rows.sort((a,z)=>Number(!!a[2].length)-Number(!!z[2].length))
+      : rows.filter(([, ,missing])=>!missing.length).map(row=>row.slice(0,2));
+  }
   const options = baseBoutOptions(b);
   const tell=opponentTell(b);
   if (tell==='shane') options.unshift(['shane-steal-focus','Catch Shane while he’s posing'],['shane-feed-focus','Give Shane his pose, then take the cue']);
@@ -1346,6 +1385,12 @@ function matchChoiceHint(b, key) {
     case 'two-rope': return 'Make the room believe the pin, then force a break without another bump';
     case 'shane-steal-focus': return 'Steal his spotlight while he’s looking the other way';
     case 'shane-feed-focus': return 'He gets the spotlight. You get a partner who follows your cue';
+    case 'declan-break': return 'Ref forces a break. No new fall · You stay by the ropes';
+    case 'declan-reverse': return 'Take control without another fall · Make him follow your lead';
+    case 'declan-give': return 'Fastest way to get him back on the plan · Another hard landing';
+    case 'rocco-switch': return 'Use his feet against him · Escape to centre without taking a fall';
+    case 'rocco-talk': return 'Keep the next call simple and catch your breath · Stay near the ropes';
+    case 'rocco-stand': return 'Biggest crowd reaction · Take the extra fall and take over';
     case 'declan-read-finish': return 'Turn the repeat into a believable escape without lifting him';
     case 'declan-yield-finish': return 'Give him the big spot he wants, even if the room has had enough';
     case 'crowd-ride': return 'Turn the child’s chant into your comeback without another bump';
@@ -1827,7 +1872,16 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     const steal=move==='shane-steal-focus';
     b.wind-=steal?1:2; b.heat+=steal?3:1; b.trust+=steal?-1:2;
     b.position='centre'; motion=steal?'strike':'lock';
-    text=steal?'Shane cups his ear and turns away. You take the space he left and come back on your feet. They cheer you before he can turn around. “That was my bit,” he says.'
+    const missed=steal && delivery?.kind==='shane-tell' && ['early','late'].includes(delivery.quality);
+    if(missed) {
+      b.heat=heatBefore-1;b.position='corner';motion='lock';
+      text=delivery.quality==='early'
+        ? 'You move on his first glance. He turns straight back and walks you into the corner. He saw it coming, and the lawn goes quiet.'
+        : 'You leave it a beat too late. Shane turns back, cuts off your comeback and walks you into the corner. His cheer fades before you get another opening.';
+    } else if(steal && delivery?.kind==='shane-tell' && delivery.quality==='steady'){
+      b.heat=heatBefore+1;
+      text='You wait until Shane is looking at the rail and take a short opening. It gets a few cheers. Shane still knows you cut in.';
+    } else text=steal?'Shane cups his ear and turns away. You take the space he left and come back on your feet. They cheer you before he can turn around. “That was my bit,” he says.'
       :'You give Shane the extra beat to play to the rail. A few cheer for him. He finally turns, gives you the agreed opening and listens when you call the next hold.';
   } else if (move==='declan-read-finish') {
     b.wind--; b.heat+=3; b.trust--; b.position='centre'; motion='strike';
@@ -1835,7 +1889,37 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   } else if (move==='declan-yield-finish') {
     b.wind-=2;b.heat--;b.trust+=2;b.wear+=2;motion='bump';
     if (b.opponentStyle==='declan') npcAction='slam';
-    text='You give him the big finish again. You hear one clap and then the room goes quiet. Declan squeezes your wrist: he’ll listen to your next call. Your body has to pay for that.';
+    const repeats=liveOpponentTactics(b) && !b.declanRepeat && heatBefore<=3;
+    if(repeats){ b.declanRepeat='pending'; b.position='ropes';holdPhase=true; }
+    text=repeats
+      ? 'The slam gets one clap. Declan hears the silence and follows you towards the ropes instead of letting you get up.'
+      : 'You give him the big finish again. You hear one clap and then the room goes quiet. Declan squeezes your wrist: he’ll listen to your next call. Your body has to pay for that.';
+  } else if (move==='declan-break' || move==='declan-reverse' || move==='declan-give') {
+    b.declanRepeat='spent';
+    if(move==='declan-break'){
+      b.wind++;b.trust--;b.heat--;b.position='ropes';motion='rope-break';
+      text='The ref sees the rope and separates you. You keep him from taking another lift, but the scattered claps die out before Declan lets go.';
+    } else if(move==='declan-reverse'){
+      b.wind--;b.trust--;b.heat+=3;b.position='centre';motion='strike';
+      text='You turn the exchange back to centre before he can lift. The front row finally has something new to react to. Declan has to follow you.';
+    } else {
+      b.wind--;b.wear+=2;b.trust++;b.heat--;motion='bump';
+      if(b.opponentStyle==='declan')npcAction='slam';
+      text='He takes his second lift. The canvas shakes, but nobody gets up. He calls the next spot at last. You’ll feel both landings tomorrow.';
+    }
+  } else if (move==='rocco-switch' || move==='rocco-talk' || move==='rocco-stand') {
+    b.roccoCutRing='spent';
+    if(move==='rocco-switch'){
+      b.wind--;b.heat+=2;b.trust--;b.position='centre';motion='strike';
+      text='He steps towards the ropes before you do. You go the other way and catch him looking the wrong way. The front row laughs. He doesn’t.';
+    } else if(move==='rocco-talk'){
+      b.wind++;b.heat--;b.trust++;b.position='ropes';motion='reset';
+      text='You call the short version while you’re close enough to be heard. He gets the better position, but you get a breath and he agrees to bring it home.';
+    } else {
+      b.wind-=2;b.wear+=2;b.heat+=3;b.trust++;b.position='centre';motion='bump';
+      if(b.opponentStyle && NPC_RING_STYLES[b.opponentStyle]?.strike)npcAction='strike';
+      text='You give him his shot and come straight back up. He follows you into centre. The front row is up with you, but you took the full bump to get there.';
+    }
   } else if (move==='crowd-ride' || move==='crowd-breathe') {
     b.rallySpent=true;
     if (move==='crowd-ride') {
@@ -2604,6 +2688,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       'He stays on top of you. You’ll have to find your own opening.';
     text='You sell the '+NPC_RING_STYLES[b.opponentStyle].strike+' and go down. '+tail;
   }
+  if (move==='ropes' && b.phase===1 && liveOpponentTactics(b) && ropePressureOpponent(b) && boutPhaseOrder(b).includes(2) && !b.roccoCutRing)
+    b.roccoCutRing='pending';
   if(tradeResponse) b.ringTrade=tradeResponse;
   b.echoMove = move === 'slam' && motion !== 'slam' ? 'missed-slam' : move;
   // Crowd streak: back-to-back exchanges that raise the crowd. It never changes the result, only the match rating.

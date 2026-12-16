@@ -5901,8 +5901,8 @@ function matchReactionArt(b,opponent) {
   // The betrayal is a separate story beat, never a preview on the tag apron.
   if (b.turnDisplayed) return b.johnnyAngle && opponent==='Robby' ? art.robbyTurn : '';
   if (b.tag || b.drill || b.last?.result) return '';
-  if (opponent==='Rocco Steel' && !b.last && b.phase===1 && b.caller==='bully') return art.roccoPressure;
-  if (opponent==='Shane Danger' && !b.last && reelComebackRead(b)==='stolen') return art.shaneCamera;
+  if (opponent==='Rocco Steel' && !b.last && (pressureReply(b)==='rocco' || b.phase===1 && b.caller==='bully')) return art.roccoPressure;
+  if (opponent==='Shane Danger' && !b.last && (shaneLiveRead(b) || reelComebackRead(b)==='stolen')) return art.shaneCamera;
   if (opponent==='Tex Wilde' && !b.last && (veteranAsks(b) || b.phase===1 && b.storySpot==='veteran')) return art.texPressure;
   if (opponent==='Nate Vale' && b.rookieReset==='lost' && b.phase===1) return art.nateReset;
   if (opponent==='Cal Mercer' && !b.last && b.botchedSpot && b.phase===1) return art.calStumble;
@@ -11954,6 +11954,62 @@ function runTuckRead(box, it, onDone) {
   btn.focus({preventScroll:true});
 }
 
+/* A real opening, not a timing bar. Shane looks over once before he
+   actually turns away. Taking the safe call is possible before committing. */
+function runShaneTurn(box,onDone,onBack) {
+  const panel=document.createElement('section');
+  panel.className='nearfall-beat tuck-beat shane-turn';
+  panel.dataset.tell='ready';
+  panel.innerHTML='<p id="shane-tell-how">Wait until Shane turns away. A glance isn’t the opening.</p>'
+    +'<div class="tuck-panel" aria-hidden="true"><span class="tuck-angle">SHANE DANGER</span>'
+    +'<img class="tuck-opp" alt="" draggable="false"><b class="tuck-word">WATCH HIS SHOULDERS</b></div>'
+    +'<div class="nearfall-status" role="status"></div><span class="shane-stakes">Catch him: +3 Crowd · Miss: −1 Crowd</span>';
+  panel.style.setProperty('--tuck-venue','url("'+($('arenaBackdrop').getAttribute('href') || artworkURL('assets/minigames/rope-break.webp'))+'")');
+  const img=panel.querySelector('img'), word=panel.querySelector('.tuck-word');
+  const fresh=artworkURL('assets/wrestlers/shane-camera-pose.webp');
+  const turned=artworkURL('assets/wrestlers/shane-ring-taunt-close.webp');
+  img.src=fresh;new Image().src=turned;
+  const status=panel.querySelector('[role=status]');
+  const btn=document.createElement('button');btn.className='choice-btn timing-hit';
+  btn.textContent='Watch Shane';btn.setAttribute('aria-describedby','shane-tell-how');
+  const untimed=addUntimedButton(panel,()=>finish('untimed'));
+  untimed.textContent='Take a steady opening';
+  const back=document.createElement('button');back.type='button';back.className='choice-btn untimed-choice';
+  back.textContent='Back to your calls';back.onclick=()=>{if(!started){clear();onBack();}};
+  panel.append(btn,back);
+  let started=false,done=false,opened=null;
+  const jobs=[];
+  const after=(fn,ms)=>jobs.push(delayChallenge(panel,fn,ms));
+  const clear=()=>jobs.forEach(cancelChallengeJob);
+  const show=(tell,line)=>{
+    panel.dataset.tell=tell;word.textContent=line;status.textContent=line;
+  };
+  const finish=quality=>{
+    if(done || !panel.isConnected) return;
+    done=true;clear();btn.disabled=untimed.disabled=back.disabled=true;
+    if(quality==='untimed'){onDone('steady');return;}
+    show(quality==='hit'?'caught':'missed',quality==='hit'?'YOU CAUGHT HIM!':'HE SAW IT COMING');
+    if(quality==='hit')playCues(['strike','ringRise']);
+    else playCues(['blockedMove']);
+    after(()=>onDone(quality),FAST?50:440);
+  };
+  btn.onclick=()=>{
+    if(done || document.hidden || $('careerNotebook').open)return;
+    if(started){
+      finish(opened===null?'early':challengeNow()-opened<=(FAST?1250:780)?'hit':'late');return;
+    }
+    started=true;back.hidden=true;untimed.hidden=true;btn.textContent='Take the opening';
+    show('waiting','HE’S STILL WATCHING');
+    after(()=>show('fake','JUST A GLANCE'),FAST?170:370);
+    after(()=>{
+      img.src=turned;opened=challengeNow();show('open','TURNED AWAY · NOW!');
+      playCues(['clap']);
+      after(()=>finish('late'),FAST?1250:780);
+    },FAST?540:1200);
+  };
+  box.replaceChildren(panel);btn.focus({preventScroll:true});panel.scrollIntoView({block:'nearest'});
+}
+
 /* The referee's count is its own clock. The actual pictured number is the
    decision state, so a slow frame or a paused game cannot turn four into five. */
 function runTagFiveCount(box,it,onDone,onBack) {
@@ -14476,6 +14532,9 @@ function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed
   }
   if (b.sixBeat && !drill && opp==='Shane Danger' && curStage()>=4) b.ringPersona='shane';
   if (b.sixBeat && !drill && opp==='Cleric Declan') b.ringPersona='declan';
+  if (b.sixBeat && !drill && w!=null && curStage()>=4 && caller==='bully')
+    b.ringPersona=opp==='Rocco Steel'?'rocco':'pressure';
+  if (b.ringPersona && (w!=null && curStage()>=4 || b.ringPersona==='declan')) b.liveRingTactics=true;
   if (b.sixBeat) {
     if (!drill) b.skill = s.sk || 0;
     if (!drill && venue==='country' && opp==='Damian') b.damianSuplex=true;
@@ -14789,7 +14848,7 @@ function bodyRead(b) {
   return bits.join(' ');
 }
 function ringsideCall(b) {
-  if (warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming' || opponentTell(b) || b.tag?.save==='broken' || threatensBookedFinish(b)) return boutCue(b);
+  if (warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming' || pressureReply(b) || opponentTell(b) || b.tag?.save==='broken' || threatensBookedFinish(b)) return boutCue(b);
   if (crowdRallyCue(b)) return 'One kid starts your chant. The next seats pick it up. Come up now or use the moment to breathe?';
   if (daybreakShowdown(b)) return {
     0:'Leroy’s still looking at his mates. Get the room on your side or set a pace you can keep.',
@@ -14894,9 +14953,9 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
-  team:['rebound-send','war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
-  safe:['two-rope','rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
+  push:['declan-give','rocco-stand','rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
+  team:['rocco-talk','shane-feed-focus','rebound-send','war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
+  safe:['declan-break','two-rope','rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
 
 function matchEnding(b, result) {
@@ -15473,6 +15532,7 @@ function showMatchPayoff(it) {
 /* Comic sound words over the ring. They only decorate the exchange that just
    happened; they change nothing and skip themselves when motion is reduced. */
 const MOVE_BEATS = {
+  'live-counter':{delay:.18,x:-20,y:72,jolt:[5,3],scale:1,sound:'clothesline',words:['GOT HIM!'],line:'You take the opening'},
   'rebound-run':{delay:.28,duration:.72,x:-18,y:56,jolt:[2,0],scale:.83,sound:"ropes",words:['TWANG!'],line:'He hits the far ropes'},
   'rebound-brake':{delay:.26,duration:.65,x:-44,y:92,jolt:[0,0],scale:.75,line:'Catch and turn'},
   dropkick:{delay:.20,x:-17,y:67,jolt:[9,2],scale:1.02,sound:'dropkick',words:['DROP KICK!'],line:'Dropkick lands'},
@@ -15492,6 +15552,7 @@ function matchMoveBeat(last, b) {
   if (!last) return '';
   const {move,motion}=last;
   if(move==='rebound-send')return 'rebound-run';
+  if(['rocco-switch','declan-reverse','shane-steal-focus'].includes(move) && motion==='strike')return 'live-counter';
   if(move==='rebound-catch')return 'rebound-brake';
   if(move==='rebound-dropkick')return 'dropkick';
   if (move==='merc-chokeslam' && last.result?.won) return 'chokeslam';
@@ -16499,15 +16560,19 @@ function namedExchangePanel(opponent,b) {
   if(opponent==='Cal Mercer' && last.move==='retry-spot' && !b.fullSpotSaved)
     return {kind:'cal', path:'assets/wrestlers/cal-exchange-close.webp', words:'Leave it.'};
   if(opponent==='Shane Danger' && ['shane-feed-focus','shane-steal-focus'].includes(last.move))
-    return {kind:'shane-tell',path:'assets/wrestlers/shane-ring-taunt-close.webp',words:last.move==='shane-steal-focus'?'That was my bit.':'Now. Your turn.'};
+    return {kind:'shane-tell',path:'assets/wrestlers/shane-ring-taunt-close.webp',words:last.move==='shane-steal-focus'?(last.motion==='strike'?'That was my bit.':'Too slow, mate.'):'Now. Your turn.'};
   if(opponent==='Cleric Declan' && last.move==='declan-read-finish')
     return {kind:'declan',path:'assets/wrestlers/declan-boos-close.webp',words:'I wasn’t finished.'};
   if(opponent==='Cleric Declan' && last.move==='show-ash-boos')
     return {kind:'declan',path:'assets/wrestlers/declan-boos-close.webp',words:'What’s your problem?'};
+  if(opponent==='Cleric Declan' && last.move==='declan-yield-finish' && b.declanRepeat==='pending')
+    return {kind:'declan',path:'assets/wrestlers/declan-boos-close.webp',words:'Again.'};
   if(opponent==='Cleric Declan' && ['give-ash-finisher','declan-yield-finish'].includes(last.move))
     return {kind:'declan-quiet',path:'assets/crowd-inserts/declan-one-clap.webp',words:'Another one?',speaker:'Front row'};
   if (opponent==='Leroy' && last.move==='daybreak-bait')
     return {kind:'leroy-bait',path:castArt('leroy','s'),words:'Easy! I was only having a laugh!'};
+  if(opponent==='Rocco Steel' && last.move==='rocco-switch')
+    return {kind:'rocco',path:'assets/wrestlers/rocco-exchange-close.webp',words:'Stay still.'};
   if(opponent==='Rocco Steel' && b.caller==='bully' && last.motion==='bump')
     return {kind:'rocco', path:'assets/wrestlers/rocco-exchange-close.webp', words:'On your feet.'};
   return null;
@@ -17134,7 +17199,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const dialogue = $('dialogue'), choices = $('choices'), ringCue = $('ringCue');
   const headline = last ? ringsideReaction(b) : ringsideCall(b);
   $('matchPrompt').hidden = !!last && !turn;
-  const read = canUseScoutedRead(b);
+  const read = !pressureReply(b) && !shaneLiveRead(b) && canUseScoutedRead(b);
   $('matchPrompt').textContent = turn ? 'The winner gets first claim on a title shot.' : last ? '' : read ? {
     veteran:'You saw his opening earlier. Make his '+(calledVeteranStrike(b)||'forearm')+' look convincing and give the crowd time to boo.',
     bully:'From the opener: take the rope where the referee can see your boot.',
@@ -17199,6 +17264,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   }[art.dataset.interruption];
   ringCue.textContent = result ? '' : last ? (incoming==='strike' && NPC_RING_STYLES[b.opponentStyle] ?
     (b.opponentStyle==='bull' ? moveBeat.line : 'His '+NPC_RING_STYLES[b.opponentStyle].strike+' lands') : ringMoveBeat(matchMoveBeat(last,b),b)?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
+  const liveCue=!last && !turn ? ({declan:'HE WANTS ANOTHER LIFT',rocco:'HE’S CUT OFF THE ROPES'})[pressureReply(b)] : '';
+  if(liveCue) ringCue.textContent=liveCue;
+  ringCue.toggleAttribute('data-tactic-cue',!!liveCue);
   if (!comicExchangeDesktop.matches && firstTagInset && !$('boutArt').dataset.interruption)
     ringCue.textContent=firstTagInset.words;
   if (last && !result && b.controlLostAt===b.phase) ringCue.textContent=headline;
@@ -17275,9 +17343,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : b.carny==='party' ? 'Step down to the lawn' : 'Through the curtain';
     if (last.result?.method==='medical' && last.injuryPressure && !b.medicalAccount) {
       appendMedicalAccountChoices(it,choices);
-    } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='rebound-send' ? 'Read the rebound' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='rebound-send' ? 'Read the rebound' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.move==='declan-yield-finish' && b.declanRepeat==='pending' ? 'He goes again' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
-    if (ordinaryQuickExchange(b,last)) {
+    if (ordinaryQuickExchange(b,last) && !pressureReply(b)) {
       const nextCall=choices.querySelector('button[data-primary=cont]');
       const receipt=Array.from(payoff.children,node=>node.textContent);
       const remember=()=>advanceBout(it,{receipt});
@@ -17317,6 +17385,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.dataset.move = key;
     const rookieInk={'swerve-counter':'technical-cover','swerve-witness':'go-home','swerve-give':'give-two','pair-near-save':'take-two','pair-screen-save':'pair-stop-shortcut','pair-bait-save':'take-two',
       'crowd-ride':'flash','crowd-breathe':'breath','shane-steal-focus':'catch-showboat','shane-feed-focus':'lock',
+      'declan-break':'ropes','declan-reverse':'flash','declan-give':'give-ash-finisher','rocco-switch':'flash','rocco-talk':'lock','rocco-stand':'sell',
       'declan-read-finish':'flash','declan-yield-finish':'give-ash-finisher','two-rope':'ropes','rebound-send':'ropes','rebound-catch':'lock','rebound-dropkick':'rush','kick-settle':'lock','kick-play-rail':'lock','kick-keep-cue':'breath','kick-sell-turn':'sell','kick-booked-pin':'bushido-360','war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
     const actionInk=ComicHud.moveArt(suplex?'suplex':rookieInk||key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear));
     const reboundArt={'rebound-send':'rebound-run','rebound-catch':'rebound-brake','rebound-dropkick':'dropkick'}[key];
@@ -17427,7 +17496,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     const carry=careerTradeNote(s,it,key);
     const readout=matchChoiceReadout(b,key,matchWearScenarios(b,timing));
     const {risk,impacts,regional,body}=['hot-tag','five-count'].includes(timing)
-      ? {...readout,risk:null,impacts:[],regional:null} : readout;
+      ? {...readout,risk:null,impacts:[],regional:null} : timing==='shane-tell'
+      ? {...readout,impacts:readout.impacts.filter(impact=>impact.name!=='Crowd')} : readout;
     if (cost || risk || impacts.length || timing || regional || body || carry) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
@@ -17450,11 +17520,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
           timing === 'nearfall' ? (key === 'take-two' ? 'Optional mat-level count · Clean timing saves 1 Stamina' : 'Optional mat-level count · Up to +1 Crowd') :
           timing === 'heel360' ? 'On beat: +2 Crowd, +4 base Rep · Miss: simple cover, same winner, −1 Crowd, +1 base Rep' :
           timing === 'timing' && key==='booked' ? 'Time the pin · On beat: +1 Crowd · Miss: −1 Crowd' :
+          timing === 'shane-tell' ? 'Timed: +3 Crowd · Miss: −1 Crowd · Steady: +1 Crowd' :
           timing === 'party-clap' ? 'Clap on GO: bigger chant · Miss: the chant falls apart · Untimed: steady chant' :
           timing === 'clap' && controlCutoffEnabled(b) ? 'Optional timing · Up to +1 Crowd · Off the beat: −1 Crowd' : 'Optional timing · Up to +1 Crowd';
         const compactCue=document.createElement('span');compactCue.className='match-call-timing-tag';
         compactCue.textContent=({lift:'Lift challenge',chain:'Combo challenge',nearfall:'Time the count',tuck:'Read the tell','hot-tag':'Tag challenge',
-          'five-count':'Ref count challenge',rope:'Rope challenge',clap:'Clap timing','party-clap':'Lead the chant'})[timing]||(key==='booked'?'Time the pin':'Timing challenge');
+          'five-count':'Ref count challenge',rope:'Rope challenge',clap:'Clap timing','party-clap':'Lead the chant','shane-tell':'Read the turn'})[timing]||(key==='booked'?'Time the pin':'Timing challenge');
         note.append(extra,compactCue);
         if (controlCutoffEnabled(b) && (timing==='chain' && b.wind<=(key==='skill-chain'?3:2) || timing==='clap' && b.wind<=1)) {
           const warning=document.createElement('span'); warning.className='stamina-risk';
@@ -17604,6 +17675,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         }, { merc:!!b.mask, taps: b.wind <= 2 ? 12 : b.wind <= 4 ? 10 : 8 });
         return;
       }
+      if (timingKind === 'shane-tell') {
+        runShaneTurn(choices, quality=>go({kind:'shane-tell',quality}),returnToCall);
+        return;
+      }
       if (timingKind === 'party-clap') {
         runComebackClap(choices, quality => go({kind:'party-clap',quality}), {party:true});
         return;
@@ -17624,6 +17699,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
 // Playable calls stay on one board. The disclosure is only for unavailable
 // moves; their number keys still expose their reasons without advancing play.
 const COMPACT_MATCH_CALLS={
+  'declan-break':'Get to the rope','declan-reverse':'Turn the lift around','declan-give':'Give him another lift',
+  'rocco-switch':'Slip past him','rocco-talk':'Call it short','rocco-stand':'Take his shot',
   'swerve-counter':'Counter into your pin','swerve-witness':'Let the ref see it','swerve-give':'Take the changed finish',
   'pair-near-save':'Try a close cover','pair-screen-save':'Cut off the spare','pair-bait-save':'Bait the save',
   'shane-steal-focus':'Catch Shane posing','shane-feed-focus':'Give Shane his pose','declan-read-finish':'Counter the repeat',
@@ -17714,7 +17791,7 @@ function matchWearScenarios(b,timing) {
   if(timing==='five-count') return [3,4,5].map(count=>({kind:timing,count}));
   if(timing==='hot-tag') return [...hotTagApproaches(b).filter(r=>!r.locked).map(r=>r.key),
     ...(hotTagBlockedRoute(b)?['blocked']:[])].map(route=>({kind:timing,route}));
-  const outcomes={'party-clap':['hit','late'],rope:['hit','late'],lift:['hit','late'],chain:['hit','miss'],clap:['perfect','miss'],
+  const outcomes={'shane-tell':['hit','late'],'party-clap':['hit','late'],rope:['hit','late'],lift:['hit','late'],chain:['hit','miss'],clap:['perfect','miss'],
     nearfall:['hit','miss'],tuck:['hit','miss'],timing:['hit','miss'],heel360:['hit','miss'],crossbody:['hit','early','late']};
   return (outcomes[timing]||[]).map(quality=>({kind:timing,quality}));
 }
@@ -17723,6 +17800,7 @@ function matchTimingKind(b,key) {
   if (key === 'eat-stiff' && tuckReadReady(b)) return 'tuck';
   if (key === 'expo-crossbody') return 'crossbody';
   if (key === 'party-chant') return 'party-clap';
+  if (key === 'shane-steal-focus' && shaneLiveRead(b)) return 'shane-tell';
   if (key === 'bushido-360') return 'heel360';
   if (b.tag) return key === 'pair-hot' && b.phase === 2 ? 'hot-tag' : key==='pair-double' && tagFiveCountReady(b) ? 'five-count' : '';
   if (b.phase === 1 && key === 'ropes' || b.heelLed && b.phase === 4 && key === 'heel-crawl-rope') return 'rope';
@@ -17878,6 +17956,7 @@ function advanceBout(it, {receipt} = {}) {
   else {
     const nextPhase = holdPhase ? b.phase : nextBoutPhase(b);
     if (b.format === 'feature' && b.phase === 2 && nextPhase === 3) b.skippedNearFall = true;
+    if (nextPhase!==1 && b.declanRepeat==='pending') b.declanRepeat='spent';
     b.phase = nextPhase;
     b.last = null;
   }
@@ -19729,7 +19808,10 @@ function validBout(it) {
     && (b.rallySpent==null || b.rallySpent===true && b.familyRail===true)
     && (b.finishSwerve==null || b.finishSwerve===true && b.ropeRunEnabled && it.w!=null && b.finish==='win' && !b.tag && !b.drill)
     && (b.drawBooking==null || b.drawBooking===true && b.ropeRunEnabled && it.w!=null)
-    && (b.ringPersona==null || b.sixBeat && !b.drill && ((b.ringPersona==='shane' && it.opp==='Shane Danger') || (b.ringPersona==='declan' && it.opp==='Cleric Declan')))
+    && (b.ringPersona==null || b.sixBeat && !b.drill && ((b.ringPersona==='shane' && it.opp==='Shane Danger') || (b.ringPersona==='declan' && it.opp==='Cleric Declan') || (b.ringPersona==='rocco' && it.opp==='Rocco Steel') || (b.ringPersona==='pressure' && b.caller==='bully')))
+    && (b.liveRingTactics==null || b.liveRingTactics===true && !!b.ringPersona && (it.w!=null || b.ringPersona==='declan'))
+    && (b.declanRepeat==null || b.liveRingTactics && b.ringPersona==='declan' && ['pending','spent'].includes(b.declanRepeat) && (b.declanRepeat==='spent' || b.phase===1))
+    && (b.roccoCutRing==null || b.liveRingTactics && ropePressureOpponent(b) && ['pending','spent'].includes(b.roccoCutRing))
     && (b.tag?.save==null || b.sixBeat && !b.firstTag && !b.johnnyAngle && !b.drill && b.phase===3)
     && (b.reboundRun==null || b.ropeRunEnabled===true && ['incoming','spent'].includes(b.reboundRun) && (b.reboundRun==='spent' || b.phase===2 && !b.last?.result))
     && (!kickIncidentMatch(b) || it.venue==='av' && it.opp==='The Big Guy' && b.format==='sprint' && b.finish==='win' && !b.tag && !b.mask && !b.drill)
@@ -19799,6 +19881,7 @@ function validBout(it) {
           : (!b.drill || b.tutorial && b.last.move === 'wait-crowd')
           && (b.phase === 3 && (b.last.move === 'centre-cover' || b.last.move === 'booked' && b.last.motion === 'rope-break')
             || (b.phase === 1 || b.phase === 2) && b.audibleUsed === true && b.last.move === 'audible' && b.last.motion === 'reset'
+            || b.phase===1 && b.declanRepeat==='pending' && b.last.move==='declan-yield-finish' && b.last.motion==='bump'
             || b.phase===2 && b.reboundRun==='incoming' && hasRopeRun(b) && b.last.move==='rebound-send' && b.last.motion==='lock'
             || b.faceCoach && b.phase === 1 && b.rookieReset === 'lost' && b.last.move === 'mentor-full-call' && b.last.motion === 'lock'
             || b.heelLed && b.phase === 2 && b.heelWaited === true && b.last.move === 'heel-listen' && b.last.motion === 'lock'

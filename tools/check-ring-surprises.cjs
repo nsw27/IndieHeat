@@ -26,6 +26,8 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
       match.b.tag.legal=alt?'johnny':'you';
     }
     if(mode==='declan' && !alt)match.b.storySpot='ash';
+    // Keep this suite covering earlier saves without the live reads.
+    if(mode==='shane'||mode==='declan')delete match.b.liveRingTactics;
     if(!validBout(match))throw new Error('Illegal test match: '+mode);
     s.q=[match];s.qi=0;showScreen('play');updateBars();buildTimeline();renderQ();finishTyping();save();
     return boutOptions(match.b).map(row=>row[0]);
