@@ -2827,6 +2827,7 @@ function expoOvertime(state) {
   return {shifts, earned:shifts*EXPO_OT_NET, body:Math.min(state.bod,shifts*EXPO_OT_BODY)};
 }
 function attendedExpo(state) { return !!(state.f.supa || state.f.expoOvertime); }
+const WAR_HALL_DEPOSIT=80, WAR_RING_HIRE=75, WAR_RING_BUY=1200;
 const LATE_STORY_PLATES = Object.freeze({
   footage:{loc:'The Line',place:'Daybreak · Putting a match on tape',bg:'daybreakCameraTerms'},
   loadin:{loc:'The Line',place:'Charity card · Four hours to doors',bg:'daybreakMissingLights'},
@@ -4022,21 +4023,21 @@ const story = [
         preview:"You pay her. Everyone keeps their match.", if:s=>s.mon>=90, f:'warOwned', e:{mon:-90, ow:3, rp:2},
         res:"You pay the $90 before she sets the tripod. She hands you the card at the end. Robby gets a copy. So does everyone who worked. They start asking when the charity card is." },
       { t:"Let Marlowe cover the camera. He keeps the masters.", f:'warMarloweCut', e:{rp:-2, ow:-1, ca:3},
-        preview:'The whole show gets filmed properly for free. Marlowe owns the footage.',
-        res:"Marlowe pays her in the car park and takes the card. He says he’ll cut a trailer. The wrestlers who showed up start asking you when they’ll see their match. You don’t have it." },
+        preview:'No camera bill. Marlowe owns the footage and can withhold access. Wrestlers can refuse future cards he films.',
+        res:"Marlowe takes the card. Tex asks for his match. Marlowe tells him to fill an unpaid opener next Saturday and then he can have the file. ‘Send me the price of the file, not the price of saying no,’ Tex says. The link never comes." },
       { t:"Ask the boys to chip in and film the finish on a phone.",
         preview:"You ask them to chip in. Someone films it on a phone.", f:'warSplit', e:{ca:2},
         res:"Two of them send ten each. The rest say they’ll share it if they look good. You film the finish on a phone. It’s watchable. It isn’t something a booker can drop on a poster." }
     ]},
     { who:'narr', txt:"The show you’re both trying to get up is a breast cancer charity card. The venue quotes $600 and keeps the bar. Robby has put down the deposit; he’ll cover the hall with the local sponsor. Marlowe says he’ll bring the ring and the lights. Without that, there’s nothing for either of you to run." },
-    { who:'narr', ctx:LATE_STORY_PLATES.loadin, txt:"Load-in. The ring posts are in Marlowe’s van. The light bar isn’t. He says the rest is in his lockup, and it comes out if the footage arrangement still stands." },
+    { who:'narr', ctx:LATE_STORY_PLATES.loadin, txt:"Load-in. Most of the ring is up, but the last two posts and the light bar are still in Marlowe’s van. He won’t open it until you give him the masters. ‘Use your own camera if you like,’ he says. ‘Don’t use my ring.’" },
     { who:'you', choice:true, label:"The missing lights", ctx:LATE_STORY_PLATES.loadin, prompt:"Doors are in four hours. The ring is half up. Marlowe has the rest of it, and he knows you know that.", options:[
       { t:"Hire lights and borrow posts. Take his van out of it.",
         preview:"You get the lights another way. His van stays out of it.", if:s=>s.mon>=80, f:'charitySalvaged', e:{mon:-80, ow:4, rp:2, bod:-2},
         res:"You pay $80 for a light bar and a spare set of posts. Marlowe takes his van. The show happens without his name on the door. The charity gets the door. The venue still takes the bar." },
       { t:"Let him bring the lights. He keeps the footage.",
         preview:"He brings the lights. He keeps the footage.", f:'charityLeverage', e:{ow:-2, rp:-1},
-        res:"The lights arrive an hour later. So does a hard drive with his name on it. He doesn’t ask again. The card runs, and he leaves with the footage." },
+        res:"The van opens. A wrestler asks for a clean copy to send to a booker. Marlowe shows him a freeze-frame from a blown rehearsal and asks if that’s what he wants other bookers to see. The wrestler puts his phone back in his pocket. The charity gets its show. Marlowe leaves with the drive." },
       { t:"Tell the venue the ring isn’t coming.",
         preview:"You tell them. The show doesn’t happen.", f:'charityCalled', e:{rp:-2, ow:-1},
         res:"You call it before doors. The venue keeps the deposit. Robby rings the boys himself. Marlowe still has the posts in the van when you leave." }
@@ -4115,25 +4116,34 @@ const story = [
     { who:'narr', favourBeat:'share', beats:cardCalls },
     { who:'wife', mood:'n', txt:"Put the venue deposit down first. Then insurance, the ring and the host. Don’t tell me we’ll make the wages back on the door. I want to know what we do if the door’s quiet." },
     { who:'you', mood:'d', txt:s=>cardSupportText(s, true) },
-    { if:warNeedsDeposit, who:'narr', txt:"You’re short of the deposit. You can work the extra shifts and take a later Saturday. Then Marlowe hears the first date might fall through." },
-    { if:warNeedsDeposit, who:'av', mood:'h', txt:"I can hold the date for you. I pay the deposit. I get the masters and everything you shoot, even the stuff between matches." },
-    { if:warNeedsDeposit, who:'you', mood:'a', txt:"Last time it was ‘just a clip’. You were still bringing it up months later." },
-    { if:warNeedsDeposit, who:'narr', txt:"The deadline is Friday. One of the wrestlers you called asks who’s on camera before they agree to put their name on the poster." },
-    { who:'you', choice:true, label:"Marlowe’s offer", prompt:s=>warNeedsDeposit(s)
-      ? "Work the extra shifts and book later, or keep this date on Marlowe’s terms?"
-      : "You can cover the venue deposit yourself. Keep the booking and the footage independent.", options:[
-      { t:"Book the hall yourself.",
-        preview:s=>"Pay the $80 deposit. The wrestlers keep their footage. "+warCashAfter(s,80), if:s=>!warNeedsDeposit(s), e:{mon:-80, ow:8, rp:3}, f:'clean',
-        res:"You transfer the deposit yourself. On the call sheet you put it in writing: everyone goes home with their own match. Marlowe isn’t on the production list." },
+    { who:'narr', txt:"A gym up the coast is selling its spare ring. You can also hire one from a retired crew chief who doesn’t film. Neither of them needs a say in your card." },
+    { if:warNeedsMarlowe, who:'av', mood:'h', txt:"I can hold the date. My ring, my trailer, and I’ll cover the deposit. I get every camera file, even the walk-throughs. None of it goes out until I say so." },
+    { if:warNeedsMarlowe, who:'you', mood:'a', txt:"You’ve got people working for a copy of a match they already wrestled. I know exactly what that deal buys you." },
+    { who:'narr', txt:"The gym will sell you its used ring outright. The quote includes a haul, an independent inspection and the first month of lockup space. The crew still get paid to put it up." },
+    { who:'you', choice:true, label:"Marlowe’s offer", prompt:s=>warNeedsMarlowe(s)
+      ? "You can’t cover the smallest independent card today. You can hire independently and save the rest, or keep the date on Marlowe’s terms."
+      : "You can open without Marlowe. Hire a ring for this card or buy one outright and keep it for the next.",
+      options:[
+      { t:"Book the hall yourself. Hire the ring independently.",
+        preview:s=>"Pay the $80 hall deposit now. The $75 dry hire is in your show-night budget. "+warCashAfter(s,WAR_HALL_DEPOSIT), if:s=>s.mon>=WAR_HALL_DEPOSIT, e:{mon:-WAR_HALL_DEPOSIT, ow:8, rp:3}, f:'clean',
+        res:s=>{s.f.warRingHire=true; return "You transfer the deposit yourself. The crew chief holds the ring for your date. He sends an invoice, not a footage agreement."; } },
       { t:"Turn Marlowe down. Work until you can pay the deposit.",
-        preview:s=>"Earn the missing $"+(80-s.mon)+" first. Take a later Saturday and keep the footage. The extra shifts cost 4 Body.",
-        if:warNeedsDeposit, e:s=>({mon:-s.mon,bod:-4,ow:8,rp:3}), f:'clean',
-        res:"You tell Marlowe no and ask the hall for a later Saturday. The extra shifts leave you sore, but you transfer the full eighty yourself. Nobody has to ask Marlowe for their own match." },
-      { t:"Last resort: let Marlowe pay the deposit.",
-        if:warNeedsDeposit, preview:warMarlowePreview, f:'marloweShowRights', e:{rp:-4, ow:-3},
+        preview:s=>"Earn the missing $"+(WAR_HALL_DEPOSIT-s.mon)+" first. Take a later Saturday. Ring hire is still $75. The extra shifts cost 4 Body.",
+        if:s=>s.mon<WAR_HALL_DEPOSIT, e:s=>({mon:-s.mon,bod:-4,ow:8,rp:3}), f:'clean',
+        res:s=>{s.f.warRingHire=true; return "You tell Marlowe no and ask the hall for a later Saturday. The extra shifts leave you sore, but you transfer the full eighty yourself. Nobody has to ask Marlowe for their own match."; } },
+      { t:"Buy the gym’s used ring outright.",
+        preview:s=>"$1,200 for the inspected ring, haul and first month of storage. $80 for the hall. "+warCashAfter(s,WAR_RING_BUY+WAR_HALL_DEPOSIT)+" Crew and envelopes still due.",
+        if:s=>warRingShort(s)===0, e:{mon:-WAR_RING_BUY-WAR_HALL_DEPOSIT,ow:8,rp:3}, f:'clean', res:warBuyRing },
+      { t:"Take extra shifts and buy the used ring.",
+        preview:s=>"Work "+warRingShifts(s)+" extra shifts. Cover the $1,200 ring, $80 deposit and a paid small card. −"+(3*warRingShifts(s))+" Body.",
+        if:s=>warRingShifts(s)>0&&warRingShifts(s)<=6,
+        e:s=>({mon:warRingShifts(s)*OVERTIME_CASH-WAR_RING_BUY-WAR_HALL_DEPOSIT,bod:-3*warRingShifts(s),ow:8,rp:3}), f:'clean',
+        res:s=>{s.f.warRingSaved=true;return "You keep the later Saturday and leave the overtime in a separate account until the ring and a paid card are both covered. "+warBuyRing(s); } },
+      { t:"Last resort: let Marlowe pay the deposit and supply the ring.",
+        if:warNeedsMarlowe, preview:warMarlowePreview, f:'marloweShowRights', e:{rp:-4, ow:-3},
         res:s=>{
           const losses=ownCardPlan(s).lostToMarlowe;
-          return "Marlowe transfers the deposit. The date is safe, but he wants every file. " +
+          return "Marlowe holds the date and puts his trailer on the call sheet. He wants every file before he takes the ring home. " +
             (losses.length ? losses.join(', ') + (losses.length===1 ? " crosses their name off the running order. " : " cross their names off the running order. ") : "") +
             "The charity host won’t work a Marlowe show. You have to find someone else for the mic.";
         } }
@@ -4180,16 +4190,16 @@ const story = [
     { if:s=>s.f.rebookPending, who:'narr', txt:"For the next few weeks it’s the day job and every extra shift going. Each payday a little goes in the envelope marked ‘hall’. You stop answering the group chat about Saturdays." },
     { if:s=>s.f.rebookPending, who:'you', choice:true, label:"Saving for the hall", rewind:'Show night', prompt:s=>{
         const plan = ownCardPlan(s);
-        return 'The hall has another Saturday free. The smaller card needs $' + plan.smallCost + (plan.confirmed.length >= 2 ? ' and the full card $' + plan.fullCost : '') + '. You have $' + s.mon + '. How long do you keep working before you book it?';
+        return 'The hall has another Saturday free. You need a new $80 deposit. After that the smaller card needs $' + plan.smallCost + (plan.confirmed.length >= 2 ? ' and the full card $' + plan.fullCost : '') + '. You have $' + s.mon + '. How long do you keep working before you book it?';
       }, options:[
       { t:"Work until the smaller card is covered, then book it.",
-        preview:"You work until you can cover the small card. Then you book it.", f:'rebookSmall',
+        preview:"Earn a new $80 deposit and cover the smaller card. The deposit is paid when you book.", f:'rebookSmall',
         e:s=>({ mon:Math.max(40, ownCardPlan(s).smallCost - s.mon + 30), bod:-3 }),
-        res:"You book the first Saturday you can pay for. The card will be shorter, but it’ll be paid for before doors." },
+        res:"You pay the new $80 deposit out of the extra shifts. The card will be shorter, but it’ll be paid for before doors." },
       { t:"Keep working until you can pay for the full card.",
-        preview:"You keep working. You book the full card when you can pay for it.", if:s=>ownCardPlan(s).confirmed.length >= 2, f:'rebookFull',
+        preview:"Earn a new $80 deposit and keep working until the full card is covered.", if:s=>ownCardPlan(s).confirmed.length >= 2, f:'rebookFull',
         e:s=>({ mon:Math.max(70, ownCardPlan(s).fullCost - s.mon + 30), bod:-6 }),
-        res:"You work a few more weeks than you’d like and take the later Saturday. By the time you ring the card again, the money for every envelope is already in the tin." }
+        res:"You work a few more weeks than you’d like. You pay the new $80 deposit, and by the time you ring the card again the money for every envelope is already in the tin." }
     ]},
     { if:warLiveShow, who:'you', choice:true, label:"At the door", prompt:"The rival’s old flyer has a different start time. A dad at the door asks if the show’s even on. The host is almost ready and a rookie on the card is waiting at the curtain. How do you get everyone on the same page?", options:[
       { t:"Go to the queue. Tell them what's changed.",
@@ -4567,9 +4577,10 @@ function ownCardPlan(state) {
   const body = injuryRestrictions(state);
   const crewCost = crew ? 0 : body.noLifting ? 45 : 25;
   const shaneGuarantee=state.f.favour_share==='guarantee'?20:0;
-  const smallCost = 30 + crewCost + shaneGuarantee + (confirmed.length ? 0 : 20);
-  const fullCost = 90 + crewCost + shaneGuarantee;
-  return { crew, crewCost, confirmed, lostToEarlierFootage, lostToMarlowe, smallCost, fullCost,
+  const ringCost = state.f.warRingHire && !state.f.warRingOwned ? WAR_RING_HIRE : 0;
+  const smallCost = 30 + ringCost + crewCost + shaneGuarantee + (confirmed.length ? 0 : 20);
+  const fullCost = 90 + ringCost + crewCost + shaneGuarantee;
+  return { crew, crewCost, ringCost, confirmed, lostToEarlierFootage, lostToMarlowe, smallCost, fullCost,
     canRunFull:confirmed.length >= 2 && state.mon >= fullCost };
 }
 function warVisionBeats() {
@@ -4640,11 +4651,23 @@ function cardSupportText(state, initial = false) {
   if (initial && state.f.favour_share==='no') notes.push('Shane hasn’t shared the flyer since you said there wasn’t a spot in it for him.');
   return notes.join(' ');
 }
-function warNeedsDeposit(state) { return state.mon < 80; }
+function warNeedsMarlowe(state) {
+  const plan=ownCardPlan({...state,f:{...state.f,warRingHire:true}});
+  return state.mon < WAR_HALL_DEPOSIT+plan.smallCost;
+}
+function warRingShort(state) {
+  const plan=ownCardPlan({...state,f:{...state.f,warRingOwned:true}});
+  return Math.max(0,WAR_RING_BUY+WAR_HALL_DEPOSIT+plan.smallCost-state.mon);
+}
+function warRingShifts(state) { return Math.ceil(warRingShort(state)/OVERTIME_CASH); }
+function warBuyRing(state) {
+  state.f.warRingOwned=true;
+  return "The gym gives you a signed receipt for the ring. A separate crew checks it before you take delivery. You pay the hall deposit and leave the first card’s wages untouched. When the next booker asks whose ring it is, you can say WAR’s.";
+}
 function warWorksWithMarlowe(state) { return state.f.marloweShowRights || state.f.keptShowCopies; }
 function warMarlowePreview(state) {
   const plan=ownCardPlan({...state, f:{...state.f, marloweShowRights:true}});
-  return "Pay $0 now. Give Marlowe the masters and raw footage. Lose the charity host" +
+  return "Pay $0 for the deposit or ring. Give Marlowe the masters and raw footage. Lose the charity host" +
     (plan.lostToMarlowe.length ? ' and ' + plan.lostToMarlowe.join(', ') : '') + '.' +
     (plan.confirmed.length < 2 ? ' Smaller card only.' : '');
 }
@@ -4660,6 +4683,9 @@ function cardDecisionPrompt(state) {
   const plan=ownCardPlan(state);
   const notes=['These are the remaining costs before doors. Don’t count on ticket money to pay the card.'];
   if (plan.crewCost) notes.push('Ring crew is included ($'+plan.crewCost+').');
+  if (plan.ringCost) notes.push('Independent ring hire is included ($'+plan.ringCost+').');
+  if (state.f.warRingOwned) notes.push('WAR owns the ring. No hire charge.');
+  if (state.f.marloweShowRights) notes.push('Marlowe supplies the ring. You still pay the people working the show.');
   if (state.f.favour_share==='guarantee') notes.push('Shane’s extra $20 is included.');
   if (plan.confirmed.length<2) notes.push('The full card needs two confirmed wrestlers.');
   if (canPostponeWarCard(state) && state.mon>=plan.smallCost) notes.push('You can run smaller now or save for the full card.');
@@ -4676,7 +4702,7 @@ function showWarChoiceBudget(box,state,label) {
   const cells=label==='Marlowe’s offer' ? [
       ['Cash on hand','$'+state.mon,'Before this decision'],
       ['Your deposit','$80',quote(80)],
-      warNeedsDeposit(state) ? ['Marlowe’s deposit','$0','He keeps the footage'] : ['Footage rights','Yours','Wrestlers keep their matches']]
+      ['Used ring','$1,200',warRingShort(state) ? '$'+warRingShort(state).toLocaleString('en-AU')+' short incl. first card' : 'First paid card covered']]
     : [
       ['Cash on hand','$'+state.mon,'Ticket sales not counted'],
       ['Smaller card','$'+plan.smallCost,quote(plan.smallCost)],
@@ -4685,7 +4711,7 @@ function showWarChoiceBudget(box,state,label) {
     const cell=document.createElement('span');
     const title=document.createElement('small'),value=document.createElement('b'),note=document.createElement('span');
     title.textContent=name;value.textContent=number;note.textContent=detail;
-    if (detail.endsWith(' short') || detail.startsWith('Needs ')) cell.dataset.short='true';
+    if (detail.includes(' short') || detail.startsWith('Needs ')) cell.dataset.short='true';
     cell.append(title,value,note);budget.append(cell);
   }
   box.append(budget);
@@ -4699,7 +4725,10 @@ function cardNightResult(state, full) {
   const loadIn = plan.crew ? plan.crew.name + ' gets the ring up. ' : 'The hired crew put the ring up. ';
   const firstMatch = plan.confirmed.length ? plan.confirmed[0] + ' is dressed and ready before doors. '
     : 'The local wrestlers you found at short notice make it in. ';
-  return loadIn + firstMatch + (full ? 'You keep the full running order, even after the posters go missing. '
+  const ring=state.f.warRingOwned ? 'Your ring comes off the trailer. ' :
+    state.f.warRingHire ? 'The ring hire is paid. No camera conditions. ' :
+    state.f.marloweShowRights ? 'Marlowe keeps the keys to the ring trailer. ' : '';
+  return ring + loadIn + firstMatch + (full ? 'You keep the full running order, even after the posters go missing. '
     : 'You cut the running order down and stop trying to fill every gap. ') +
     'The envelopes are ready in the tin. On the other side of the doors, the queue’s already comparing the flyers.';
 }
@@ -4810,10 +4839,12 @@ function endingFor(state){
     if (state.f.showRebooked) costs.push('The first date fell through. Extra shifts paid for the booking you actually ran.');
     if (state.f.smallOwnCard) costs.push('A shorter first card kept the envelopes covered.');
     if (state.f.forcedRetirement) costs.push('You ran the card from the floor, without putting your boots back on.');
-    if (state.f.marloweShowRights) costs.push('Marlowe paid part of the hire and kept the footage.');
+    if (state.f.marloweShowRights) costs.push('Marlowe covered the deposit and supplied the ring. He kept the footage.');
     else if (state.f.keptShowCopies) costs.push('Marlowe helped with the hall; the wrestlers still got copies of their matches.');
     else if (state.f.clean) costs.push('You paid for the room yourself and kept the footage with the wrestlers.');
   }
+  if (state.f.warRingOwned) costs.push('You own the inspected ring. The $1,200 included the haul and first month of storage; future cards still need their crew and storage paid.');
+  else if (state.f.warRingHire && !state.f.cancelledShow) costs.push('You hired the ring without selling anyone’s footage. You can put the next show’s savings towards a used ring.');
   if (unpaid) costs.push(`There’s still $${unpaid} in unpaid envelopes on your list.`);
   if (state.mon < 0) costs.push(`You’re $${-state.mon} in the hole. Your wages will have to cover it.`);
   const notes = [injuries.join(' '), costs.join(' ')].filter(Boolean).join(' ');
@@ -4822,11 +4853,12 @@ function endingFor(state){
   if (ranShow) return epilogue('Your Own Show','Ending · W.A.R.','ending-own-show',
     'Bushido hands a sealed envelope to a member of the crew while the ring comes down behind them.',
     (state.f.marloweShowRights
-      ? 'At Wrestling Amongst Revolution, the main event helps pack the ring and everyone gets paid. But the charity host and the wrestlers who walked aren’t there to see it. When a rookie asks for their match, you have to give them Marlowe’s number. On the quote for the next show, you circle the deposit. This time it has to come out of your pocket.'
+      ? 'At Wrestling Amongst Revolution, the main event helps pack the ring and everyone gets paid. But the charity host and the wrestlers who walked aren’t there to see it. When a rookie asks for their match, you have to give them Marlowe’s number. Marlowe offers the trailer for next month if you give him the files again. You don’t answer. You ask the independent crew chief when his ring is free.'
       : 'At Wrestling Amongst Revolution, the main event helps pack the ring. Everyone gets paid before the trailer leaves. A rookie and a veteran film a promo and keep their own clip. Next month the crowd quotes it back at them.') +
     (state.f.marloweShowRights
       ? '\n\nTwo familiar faces offer to bring their boys if they can write the next card. “Nah, we’re good.” You know what the first favour cost you.'
       : '\n\nTwo familiar faces offer to bring their boys if they can write the card. “Nah, we’re good. Nobody brings their own card here.”') +
+    (state.f.warRingOwned ? '\n\nAt the lockup you put your own padlock on the door. The next promoter who asks for a ring gets a hire price in writing. Their camera stays theirs.' : '') +
     '\n\nA booker up the road borrows the idea. In his next clip, a trainee gets an entrance of her own. She’s got no mates on the committee. She’s just good. You watch her whole match.');
   if (state.f.cancelledShow) return epilogue('The Room Stays Dark','Ending · Called off the show','ending-room-dark',
     'Bushido takes down the flyer at the locked hall on a rainy evening.',

@@ -30,9 +30,9 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    assert.equal(await btn(/^Book the hall yourself/).count(),0);
    assert.match(await btn(/^Last resort/).textContent(),/Lose the charity host and Mara Holt.*Smaller card only/);
    await checkFit();
-   assert.match(await budget.textContent(),/Cash on hand\$18.*Your deposit\$80\$62 short.*Marlowe’s deposit\$0He keeps the footage/s);
+   assert.match(await budget.textContent(),/Cash on hand\$18.*Your deposit\$80\$62 short.*Used ring\$1,200\$1,292 short/s);
    const earn=btn(/^Turn Marlowe down\. Work until/);
-   assert.match(await earn.textContent(),/Earn the missing \$62.*keeps?|Earn the missing \$62.*keep the footage/);
+   assert.match(await earn.textContent(),/Earn the missing \$62.*Ring hire is still \$75/);
    await earn.click();
    assert.match(await words(),/later Saturday.*transfer the full eighty.*Nobody has to ask Marlowe/s);
    assert.deepEqual(await page.evaluate(()=>[s.mon,s.bod,s.f.clean,!!s.f.marloweShowRights]),[0,76,true,false]);
@@ -57,7 +57,23 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    await seed('Your Own Card','Marlowe’s offer',100);
    assert.match(await btn(/^Book the hall yourself/).textContent(),/\$20 left after paying/);
    assert.equal(await btn(/^Turn Marlowe down\. Work until/).count(),0);
+   assert.equal(await btn(/^Last resort/).count(),1); // Can pay deposit, not ring and card.
+   await seed('Your Own Card','Marlowe’s offer',190);
    assert.equal(await btn(/^Last resort/).count(),0);
+   await btn(/^Book the hall yourself/).click();
+   assert.deepEqual(await page.evaluate(()=>[s.mon,s.f.warRingHire,ownCardPlan(s).smallCost,ownCardPlan(s).fullCost]),[110,true,105,165]);
+   await seed('Your Own Card','Marlowe’s offer',1240);
+   assert.equal(await btn(/^Buy the gym/).count(),0); // No spending the pay envelopes on the ring.
+   assert.match(await btn(/^Take extra shifts/).textContent(),/2 extra shifts.*−6 Body/s);
+   await btn(/^Take extra shifts/).click();
+   assert.match(await words(),/signed receipt for the ring/);
+   assert.deepEqual(await page.evaluate(()=>[s.mon,s.bod,s.f.warRingOwned,ownCardPlan(s).ringCost]),[60,74,true,0]);
+   await page.reload();await page.locator('#contBtn').click();
+   assert.deepEqual(await page.evaluate(()=>[s.mon,s.bod,s.f.warRingOwned]),[60,74,true]);
+   await seed('Your Own Card','Marlowe’s offer',1400);
+   await btn(/^Buy the gym/).click();
+   assert.deepEqual(await page.evaluate(()=>[s.mon,s.f.warRingOwned,ownCardPlan(s).ringCost,ownCardPlan(s).canRunFull]),[120,true,0,true]);
+   assert.match(await page.evaluate(()=>endingFor({...s, f:{...s.f,showPath:true}}).text),/Their camera stays theirs/);
    const plan=await seed('Your Show Night','Show night',45);
    assert.ok(plan.confirmed.length>=2 && plan.smallCost<=45 && plan.fullCost>45);
    await checkFit();
@@ -72,7 +88,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    assert.equal(await btn(/^Run it/).isEnabled(),true);
    assert.match(await budget.textContent(),/Full card\$90\$30 left/);
    assert.deepEqual(errors,[]);
-   console.log(width+'×'+height+': cash shortfalls, independent funding, reload, and postponing for the full card');
+   console.log(width+'×'+height+': Marlowe gate, dry hire, ring purchase and overtime, save and reload, postponement');
    await page.close();
   }
  } finally {await browser.close();}
