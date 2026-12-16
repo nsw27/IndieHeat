@@ -12,22 +12,34 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto(url);
    const design=await page.evaluate(()=>{
-    s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,bod:86,sk:20});
+    s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,bod:72,sk:0});
     s.scene=story.findIndex(sc=>sc.stage===5);s.stageSeen=5;
     const it=makeBout({opp:'Tex Wilde',caller:'veteran',finish:'win',venue:'awf',ctx:{loc:'WAL',place:'The finish',bg:'walHall'}});
-    Object.assign(it.b,{phase:3,format:'feature',wind:5,heat:4,trust:3,position:'centre',ring:'standard',careerAccess:{condition:82,crowd:true,rep:true,body:true,restricted:false}});
+    Object.assign(it.b,{phase:3,format:'feature',wind:3,heat:1,trust:1,conditioningSlip:true,position:'centre',ring:'standard',careerAccess:{condition:72,crowd:false,rep:false,body:true,restricted:false}});
     const key='bushido-360';
-    const requirements=matchMoveRequirements({...it.b,skill:5,wind:2,trust:1,heat:1,position:'ropes',regional:{knee:6}},key);
-    const excluded=[{finish:'loss'},{format:'sprint'},{mask:true},{tag:{}},{storySpot:'hero'},{drill:true},{awardCard:'cup'}]
+    const requirements=matchMoveRequirements({...it.b,skill:5,wind:1,trust:1,heat:1,position:'ropes',regional:{knee:6}},key);
+    const excluded=[{finish:'loss'},{format:'timed'},{mask:true},{tag:{}},{storySpot:'hero'},{drill:true},{awardCard:'cup'}]
       .every(change=>!bushidoHeelKickCall({...it.b,...change}));
+    const calls=other=>boutOptions(other).map(row=>row[0]);
+    const normal=calls(it.b);
+    const shortcuts=[{wind:1},{regional:{hamstring:5}},{production:'curfew'},{careerAccess:{condition:32}}]
+      .map(issue=>calls({...it.b,...issue}));
+    const sprint=calls({...it.b,format:'sprint'})[0];
     const preview=matchChoiceReadout(it.b,key,[{kind:'heel360',quality:'hit'},{kind:'heel360',quality:'early'}]);
     s.q=[it];s.qi=0;showScreen('play');updateBars();buildTimeline();renderQ();finishTyping();
-    return {requirements,excluded,preview};
+    return {requirements,excluded,preview,normal,shortcuts,sprint};
    });
    assert.equal(design.excluded,true);
-   assert.match(design.requirements.join(' '),/Knee strain.*Skill 5\/18.*Stamina 2\/3.*Trust 1\/2.*Crowd 1\/3.*move to centre ring/);
+   assert.deepEqual(design.normal.slice(0,2),['bushido-360','safe-singles']);
+   assert.ok(!design.normal.includes('booked'));
+   for(const calls of design.shortcuts){
+    assert.equal(calls[0],'safe-singles');
+    assert.ok(!calls.includes('bushido-360'));
+   }
+   assert.equal(design.sprint,'bushido-360');
+   assert.match(design.requirements.join(' '),/Knee strain.*Stamina 1\/2.*move to centre ring/);
    assert.deepEqual(design.preview.body,{min:2,max:2});
-   assert.ok(design.preview.impacts.some(x=>x.name==='Stamina' && x.value===-3));
+   assert.ok(design.preview.impacts.some(x=>x.name==='Stamina' && x.value===-2));
    assert.ok(await page.getByRole('button',{name:/simple cover/i}).isVisible(),'Low-wear option remains available');
    await page.evaluate(async()=>{
     for(const name of ['heel360','heel360-launch','heel360-spin']){
@@ -54,7 +66,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     return {win:b.last.result.won,kick:!!b.last.result.heelKick,rep:b.last.result.rep,wind:b.wind,heat:b.heat,
      wear:b.wear,strain:b.strain?.hamstring,saved:stored?.s.q[stored.s.qi].b.last.result.won};
    });
-   assert.deepEqual(result,{win:true,kick:hit,rep:hit?4:1,wind:2,heat:hit?6:3,wear:2,strain:hit?1:2,saved:true});
+   assert.deepEqual(result,{win:true,kick:hit,rep:hit?4:1,wind:1,heat:hit?3:0,wear:2,strain:hit?1:2,saved:true});
    if(hit){
     assert.equal(await page.locator('#boutArt').getAttribute('data-action-pose'),'heel360');
     for(const id of ['heel360LaunchArt','heel360SpinArt','boutActionArt'])

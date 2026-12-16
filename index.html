@@ -2109,6 +2109,7 @@
                   <g id="boutActionFigure" aria-hidden="true">
                     <image id="heel360LaunchArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="heel360SpinArt" preserveAspectRatio="xMidYMax meet"/>
+                    <image id="mercChokeslamLiftArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="boutActionArt" preserveAspectRatio="xMaxYMax meet"/>
                   </g>
                   <g id="boutResultPose">
@@ -14521,6 +14522,15 @@ function ringsideCall(b) {
   if (b.phase === 4) return b.wind < 2 || !b.trust ? 'You’re out of step. There’s still time to take it home.' : 'He’s checking whether you want one more near fall.';
   if (b.format === 'timed') return 'The timekeeper is about to ring the bell.';
   if (b.phase === 3 && nearRopes(b)) return 'The ropes can stop the count. Move to the middle before the pin.';
+  if (mercChokeslamCall(b) && !b.inRingInjury)
+    return matchMoveRequirements(b,'merc-chokeslam').length
+      ? 'Merc’s pin is booked. Save the chokeslam for another night and use the simple cover.'
+      : 'Merc’s pin is booked. Chokeslam, cover, three.';
+  if (bushidoHeelKickCall(b) && b.controlLostAt==null && !missedPartnerRetry(b) && !b.inRingInjury) {
+    if (b.production==='curfew') return 'You’re booked to win. The ref wants it now. Take the quick cover.';
+    if (matchMoveRequirements(b,'bushido-360').length) return 'You’re booked to win. Save the big kick for another night and use the simple cover.';
+    return 'You’re booked to win. Take it home with your heel kick and the pin, or call a quick cover.';
+  }
   if (!b.trust && !b.drill) return 'The ref wants the finish. Your opponent won’t meet your eye.';
   const winner = b.finish === 'win' ? 'You’re booked to win.' : 'He’s booked to win.';
   if (!bookedFinishReady(b)) return winner + ' You’re struggling to put the finish together. Adding another move makes it harder.';
@@ -15112,6 +15122,7 @@ function showMatchPayoff(it) {
 const MOVE_BEATS = {
   dropkick:{delay:.20,x:-17,y:67,jolt:[9,2],scale:1.02,sound:'dropkick',words:['DROP KICK!'],line:'Dropkick lands'},
   sidekick:{delay:.27,x:-14,y:67,jolt:[10,4],scale:1.09,sound:'dropkick',words:['SIDE KICK!'],line:'Jumping side kick lands'},
+  chokeslam:{delay:.51,recoil:.13,coverAt:.92,duration:1.12,x:-12,y:123,jolt:[5,12],scale:1.04,words:['CHOKESLAM!'],line:'Merc lands the chokeslam'},
   heel360:{delay:.52,recoil:.24,coverAt:1.02,duration:1.16,x:-11,y:61,jolt:[13,5],scale:1.18,sound:'dropkick',words:['360° HEEL KICK!'],line:'Bushido lands the 360° heel kick'},
   bigboot:{delay:.22,x:-14,y:73,jolt:[7,7],scale:1.13,sound:'strike',words:['BIG BOOT!'],line:'Merc cuts them off with the big boot'},
   powerbomb:{delay:.44,x:-14,y:121,jolt:[6,14],scale:1.17,sound:'slam',words:['POWERBOMB!'],line:'The sit-out powerbomb lands'},
@@ -15125,6 +15136,7 @@ const MOVE_BEATS = {
 function matchMoveBeat(last, b) {
   if (!last) return '';
   const {move,motion}=last;
+  if (move==='merc-chokeslam' && last.result?.won) return 'chokeslam';
   if (resultIsHeelKick(last)) return 'heel360';
   if (motion==='bump' && NPC_RING_STYLES[b?.opponentStyle] && ['strike','slam'].includes(last.npcAction))
     return 'npc-'+last.npcAction;
@@ -15151,7 +15163,7 @@ function ringMoveBeat(impact,b) {
   return base;
 }
 const matchPoseReady={};
-const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin'],merc:['ready','reach','guard','kneel','seated','slam','clothesline','dropkick','bigboot']};
+const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin'],merc:['ready','reach','guard','kneel','seated','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift']};
 function combatPoseKey(gear,move){ return gear+'-'+move; }
 function preloadMatchPoses() {
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
@@ -15327,8 +15339,8 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const beat = MOVE_BEATS[impact];
-  const timed = impact==='heel360' && animate && !reduced && !FAST;
-  const delay = reduced || FAST || !beat ? 0 : Math.round((beat.delay+(beat.recoil||0))*1000) + (['slam','heel360'].includes(impact) ? 0 : 105);
+  const timed = ['heel360','chokeslam'].includes(impact) && animate && !reduced && !FAST;
+  const delay = reduced || FAST || !beat ? 0 : Math.round((beat.delay+(beat.recoil||0))*1000) + (['slam','heel360','chokeslam'].includes(impact) ? 0 : 105);
   const now = timed ? challengeNow() : performance.now();
   clearOpponentDown();
   const state = liveOpponentDown = {entry,item:it,last,timed,mode:pin?'pin':'impact',bounce:timed || animate && impact==='slam' && !reduced && !FAST,starts:timed?Infinity:now+delay,ends:pin?Infinity:now+delay+1140};
@@ -15348,7 +15360,7 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
     const fallback=delayChallenge(art,land,delay+650);
     state.cancelLanding=()=>{stop.abort();cancelChallengeJob(fallback);};
     opponent.addEventListener('animationend',event=>{
-      if(event.target===opponent && event.animationName==='heel360-recoil')land();
+      if(event.target===opponent && event.animationName===(impact==='chokeslam'?'merc-chokeslam-sell':'heel360-recoil'))land();
     },{signal:stop.signal});
   }else if (delay) setTimeout(refresh,delay + 5);
   if (!pin) setTimeout(refresh,delay+1145);
@@ -15421,6 +15433,19 @@ function layoutMoveAccent(art) {
   const view=art.viewBox.baseVal;
   const reach=pose==='slam'?center-6:['sidekick','bigboot','heel360'].includes(pose)?center+8:center+3;
   const floor=141;
+  if (pose==='chokeslam') {
+    const lift=matchPoseReady['merc-chokeslam-lift'];
+    const h=92,w=h*sprite.aspect;
+    setSvgArt(image,'assets/action-poses/merc-chokeslam.webp',{x:center-8-w,y:floor-h,width:w,height:h});
+    if(lift?.aspect){
+      const lh=109,lw=lh*lift.aspect;
+      setSvgArt($('mercChokeslamLiftArt'),'assets/action-poses/merc-chokeslam-lift.webp',{x:center-9-lw,y:floor-lh,width:lw,height:lh});
+    }
+    shadow.setAttribute('cx',center-8-w*.52);
+    shadow.setAttribute('cy',floor-1);
+    shadow.setAttribute('rx',w*.34);
+    return;
+  }
   const span=Math.min(airborne?(pose==='heel360'?155:pose==='sidekick'?140:146):116, reach-view.x-16);
   const height=airborne?span/sprite.aspect:Math.min(pose==='slam'?107:113,span/sprite.aspect);
   const width=height*sprite.aspect;
@@ -15465,6 +15490,7 @@ function ringSfx(frame, impact, playerHit, opponentHit) {
 }
 function ringImpact(b, last, turn) {
   if (turn) return 'turn';
+  if (last.move==='merc-chokeslam' && last.result?.won) return 'chokeslam';
   if (resultIsHeelKick(last)) return 'heel360';
   if (last.result && !last.result.draw && !last.result.method && !last.result.extraSpot) return 'pin';
   const called = matchMoveBeat(last,b);
@@ -15518,7 +15544,7 @@ function matchCrowdAppeal(b, result) {
 function finishChoiceNote(it, key) {
   const { b } = it;
   if (key === 'safe-singles' || key === 'pair-simple') return 'Keep the booked result · +1 base Rep'+(b.flare && INJURIES[b.flare] ? ' · Protect your '+INJURIES[b.flare].name.toLowerCase() : '');
-  if (key === 'bushido-360') return 'Bushido’s signature finish · Keep the booked winner';
+  if (key === 'bushido-360') return 'Your usual finish · Hit the kick, then cover for the booked three';
   if (key === 'daybreak-outwork') return 'Win by pinfall · +3 base Rep · More crowd reward with 18+ Skill';
   if (key === 'daybreak-stiff') return 'Win by pinfall · No base Rep · Hits harder but costs you';
   if (key === 'technical-cover') return 'Keep the booked result · +2 base Rep · No big fall';
@@ -15945,10 +15971,11 @@ function runPinFinish(it,pose,impact,won) {
   if (FAST) { present(true); return; }
   pinVictoryPending = it;
   outcome.hidden = true;
-  exchange.textContent = impact==='heel360' && !reduced ? 'Bushido takes flight' : 'Referee counting';
+  const signature=['heel360','chokeslam'].includes(impact);
+  exchange.textContent = signature && !reduced ? (impact==='chokeslam' ? 'Merc has them up' : 'Bushido takes flight') : 'Referee counting';
   const cover=won ? '' : NPC_RING_STYLES[coverOpponent(it)]?.cover;
   const lateral=cover==='lateral' && ringCoverCache['nate-'+coverPlayer(it)+'-lateral']?.aspect;
-  dialogue.textContent = impact==='heel360' && !reduced ? 'Bushido turns in the air. Watch for the heel kick, then the count.' : cover==='quick' ? 'He slides straight across for the cover. The ref drops to count.' :
+  dialogue.textContent = impact==='chokeslam' && !reduced ? 'Merc holds them up just long enough for the back row to see.' : impact==='heel360' && !reduced ? 'Bushido turns in the air. Watch for the heel kick, then the count.' : cover==='quick' ? 'He slides straight across for the cover. The ref drops to count.' :
     cover==='heavy' ? 'The Duke drops across your shoulders. The ref slides in low.' :
     lateral ? 'Nate covers chest to chest. The ref drops to count.' :
     'The referee drops to the mat and counts.';
@@ -15965,19 +15992,19 @@ function runPinFinish(it,pose,impact,won) {
   };
   const setCover=()=>{
     if(pinVictoryPending!==it || !active())return;
-    if(impact==='heel360'){
+    if(signature){
       const fall=liveOpponentDown;
       if (fall?.timed && fall.item===it && fall.last===it.b.last && challengeNow()-fall.starts<190) {
         pinVictoryTimer=delayChallenge(count,setCover,45);
         return;
       }
       exchange.textContent='Referee counting';
-      dialogue.textContent='The heel kick lands. Bushido covers and the referee drops to count.';
+      dialogue.textContent=impact==='chokeslam' ? 'The chokeslam shakes the canvas. Merc covers and the ref drops to count.' : 'The heel kick lands. Bushido covers and the referee drops to count.';
     }
     beginRingCover(it,won?'over':'under','finish');
     pinVictoryTimer=delayChallenge(count,()=>tick(1),reduced?0:cover==='heavy'?245:165);
   };
-  pinVictoryTimer=delayChallenge(count,setCover,impact==='heel360' ? (reduced?470:Math.round(MOVE_BEATS.heel360.coverAt*1000)) : impact==='slam' && !reduced ? MOVE_BEATS.slam.delay*1000+245 : 0);
+  pinVictoryTimer=delayChallenge(count,setCover,signature ? (reduced?470:Math.round(MOVE_BEATS[impact].coverAt*1000)) : impact==='slam' && !reduced ? MOVE_BEATS.slam.delay*1000+245 : 0);
 }
 
 const PARTY_REACTIONS = {
@@ -17243,13 +17270,14 @@ const COMIC_SIGNATURE_PLATES = Object.freeze({
 });
 const COMIC_PANEL_TITLE = Object.freeze({
   powerbomb:'Sit-out powerbomb',crossbody:'Top-rope crossbody',
-  suplex:'Snap suplex', dropkick:'Dropkick', sidekick:'Jumping side kick', heel360:'360° flying heel kick', bigboot:'Big boot',
+  suplex:'Snap suplex', dropkick:'Dropkick', sidekick:'Jumping side kick', heel360:'360° flying heel kick', chokeslam:'Chokeslam', bigboot:'Big boot',
   slam:'Slam hits the canvas', clothesline:'Clothesline', 'npc-strike':'The cutoff',
   'npc-slam':'The counter slam', rope:'Rope break', kickout:'Shoulder up!',
   tag:'Fresh wrestler in', pin:'Three count', bell:'After the bell'
 });
 function comicFrameKind(last,b) {
   if (resultIsHeelKick(last)) return 'heel360';
+  if (last.move==='merc-chokeslam' && last.result?.won) return 'chokeslam';
   if (last.result) return !last.result.method && !last.result.draw && !last.result.extraSpot && b.format!=='rumble' ? 'pin' : 'bell';
   if (last.motion==='slam' && last.move==='slam' && isDamianSuplex(b)) return 'suplex';
   const action=matchMoveBeat(last,b);
@@ -17271,7 +17299,7 @@ function recordComicPanel(it) {
     ...(kind==='pin' ? {under:!last.result.won} : kind==='kickout' ? {under:last.motion==='near-you'} : {})};
   if (panels.length>=6) panels.shift();
   panels.push(panel);
-  if(kind==='heel360'){
+  if(['heel360','chokeslam'].includes(kind)){
     if(panels.length>=6)panels.shift();
     panels.push({...panel,kind:'pin',under:false});
   }
@@ -17302,6 +17330,7 @@ function comicActors(frame) {
     return [['left-low',PIN_POSES[partner+'-down']],['rival-action',src]];
   }
   if(kind==='heel360')return [['strike','assets/action-poses/bushido-heel360.webp'],['right-low',fallen]];
+  if(kind==='chokeslam')return [['strike','assets/action-poses/merc-chokeslam.webp'],['right-low',fallen]];
   const matching=partner!=='robby' && COMBAT_POSE_GEARS[partner].includes(kind);
   return [[matching?'strike':'left',matching?'assets/action-poses/'+partner+'-'+kind+'.webp':ready],
     [kind==='slam'?'right-low':'right',kind==='slam'?fallen:opponent]];
@@ -17771,7 +17800,8 @@ function finishBout(it, result) {
   }
   if (it.overbooked) text += ' ' + T.overbook;
   const jobbedHood = b.mask && !result.changedFinish && !won;
-  if (!b.drill && !b.lastLocal && (!b.mask || jobbedHood)) {
+  const bookedHoodWin = b.mask && b.finish==='win' && won && !result.changedFinish && !result.fumbled;
+  if (!b.drill && !b.lastLocal && (!b.mask || jobbedHood || bookedHoodWin)) {
     s.f.ring = (s.f.ring || 0) + 1;
   }
   if (b.mask) {
@@ -17783,6 +17813,8 @@ function finishBout(it, result) {
       } else if (b.heelCharacter) {
         text += '\n\nThe referee saw every shortcut. The crowd didn’t. The booker only thanks you for filling the spot.';
       }
+    } else if (bookedHoodWin) {
+      text = 'You come through the curtain under a wall of boos. The booker taps the running order. “That’s the pin I asked for.” The hood comes off out of sight. Same envelope, two matches.';
     } else {
       s.f.mercBurn = s.monthN;
       text = 'The hood comes off. You didn’t put their guy over. The promoter sees your face. That match doesn’t count, and the envelope is still the one from the first bell.';
@@ -17815,6 +17847,7 @@ function finishBout(it, result) {
     draw ? 'Time-limit draw' : won ? 'Win by pinfall' : 'Loss by pinfall';
   const finishLine = ending === 'elimination' ? (won ? 'Last wrestler left in the ring · Booked elimination changed' : 'Over the top rope · Booked elimination kept') :
     ending === 'countout' ? 'You walked out on the booked finish' : result.method === 'dq' ? 'The referee ended the match' :
+    b.last?.move==='merc-chokeslam' ? 'Chokeslam · Won as agreed' :
     resultIsHeelKick(b.last) ? '360° flying heel kick · Won as agreed' : b.last?.move==='bushido-360' ? 'Short cover · Booked result kept' :
     b.last?.move==='daybreak-stiff' ? 'Won by pinfall · Made it personal' : b.last?.move==='daybreak-outwork' ? 'Won by pinfall · Outwrestled Leroy' :
     result.changedFinish ? 'Finish changed in the ring' : result.fumbled ? 'The planned finish broke down' :
@@ -17830,7 +17863,7 @@ function finishBout(it, result) {
     ...(expo ? {expoRingside:true} : b.carny === 'party' ? {partyRingside:true} : {}),
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',
       line:(award ? award.name+' · '+finishLine : savedReel && !won && !draw ? 'Lost as agreed' : finishLine)+(savedReel ? ' · Clip ready for your next free weeknight' : ''), ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
-    e:b.mask ? { bod:-wear, rp:jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
+    e:b.mask ? { bod:-wear, rp:bookedHoodWin ? 2 : jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   const carry=finishRingTrade(s,it,result);
   if(carry) recap.txt+='\n\n'+carry;
@@ -18170,7 +18203,7 @@ function renderDuty(it) {
     ? (done >= 3
       ? 'He doesn’t even hold the hood up anymore. It’s on the table. Two matches, one envelope, and you get home after the little one is down.'
       : s.f.heelRegular
-      ? 'The booker remembers the boos you got last time. “Have you got the hood? I can give you more time out there, but it’s still the other wrestler’s finish.”'
+      ? 'The booker remembers the boos you got last time. “Have you got the hood? I can give you more time. I might even give you the pin once in a while.”'
       : 'He’s short a heel for the second half. The hood is on the table. Same pay as the match you already worked.')
     : 'The promoter is short a heel. He holds up a hood. “Give them somebody to boo and let the babyface pin you. No extra money. Interested?”');
 }
@@ -18193,14 +18226,16 @@ function takeDuty(it, take) {
   const useRocco = heelCharacter && it.v==='bcw' && it.opp!=='Rocco Steel' && !s.f.redgumMercRocco;
   const opp = useRocco ? 'Rocco Steel' : maskOpp(it.opp);
   if (useRocco) s.f.redgumMercRocco=true;
-  const bout = makeBout({ opp, caller:OPP_CALLERS[opp], finish:'loss', venue:it.v, vague:it.vague, w:it.w, ctx:{ ...it.ctx, place:'Second half · ' + mercName() } });
+  const putMercOver = heelCharacter && !!s.f.heelRegular && s.f.mercCount%3===0;
+  const bout = makeBout({ opp, caller:OPP_CALLERS[opp], finish:putMercOver?'win':'loss', venue:it.v, vague:it.vague, w:it.w, ctx:{ ...it.ctx, place:'Second half · ' + mercName() } });
   bout.b.mask = true;
   if (useRocco) { bout.b.ring=VENUES.bcw.ring; bout.b.production=SHOW_CARDS.bcw.production; }
   bout.b.format = heelCharacter ? (s.f.heelRegular ? 'feature' : undefined) : 'sprint';
   bout.b.wind = Math.max(1, (bout.b.wind || 2) - 2);
   if (heelCharacter) Object.assign(bout.b, { heelCharacter:true, heelLed:true, heelSupport:0, heat:1, wear:1 });
-  s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'The hood', txt:heelCharacter
-    ? 'The announcer has the name ' + mercName() + '. You tell the babyface to take the opening. You’ll take over, give them a glimpse of an escape, then cut it off. You’ll listen for the crowd and call the real comeback yourself. Their pin is booked; how you get there is your job.'
+  s.q.splice(s.qi, 1, R({ speaker:'The Promoter', head:'The hood', txt:putMercOver
+    ? 'The announcer has the name '+mercName()+'. The booker stops you at the curtain. “This one’s yours. Give them enough of a comeback to make them believe, then shut it down. Chokeslam, cover, three.”'
+    : heelCharacter ? 'The announcer has the name ' + mercName() + '. You tell the babyface to take the opening. You’ll take over, give them a glimpse of an escape, then cut it off. You’ll listen for the crowd and call the real comeback yourself. Their pin is booked; how you get there is your job.'
     : 'The announcer has the name ' + mercName() + '. The locker room knows who’s under the hood. The crowd doesn’t. Give the babyface the booked pin.', e:{}, mood:'a', w:it.w, ctx:it.ctx, look:'wrestler' }), ...entranceMicQueue(bout), bout);
   renderQ();
 }

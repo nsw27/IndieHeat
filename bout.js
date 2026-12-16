@@ -444,6 +444,13 @@ function heelLedExchange(b) {
         text:'You call it before either of you rushes. The ref passes it on. Your partner gets to set their feet for the finish.'}
     }
   };
+  if (b.phase === 3 && b.finish==='win') return {
+    cue:'Your pin is booked. Put them down with the chokeslam, or take a quick cover if you’re running on empty.',
+    moves:{
+      'merc-chokeslam':{label:'Chokeslam into the pin'},
+      'safe-singles':{label:'Use a simple cover'}
+    }
+  };
   if (b.phase === 3) return {
     cue:'The comeback’s done. You called it, they took over, and now the pin belongs to them.',
     moves:{
@@ -724,12 +731,16 @@ function canUseScoutedRead(b) {
 function scoutedReadLabel(b) {
   return {veteran:'Give him the forearm you spotted',bully:'Get a boot to the rope before he crowds you',showboat:'Catch him turning to the front row'}[b.caller];
 }
-// A low-impact finish is a normal wrestling call, not an emergency exit.
+// The signature is the normal booked win; authored finishes still take precedence.
 function bushidoHeelKickCall(b) {
   return b.phase===3 && b.sixBeat && b.finish==='win' && !b.tag && !b.drill && !b.mask && !b.heelLed &&
     !b.faceCoach && !b.storySpot && !b.carny && !b.politics && !b.awardCard && !b.lastLocal &&
-    !b.interruptions && !b.reelAgenda && b.bushidoGear!==false && b.agreed!==false &&
-    !['timed','rumble','sprint'].includes(b.format);
+    !b.interruptions && b.bushidoGear!==false && b.agreed!==false && !boutExchange(b) &&
+    !['timed','rumble'].includes(b.format);
+}
+function mercChokeslamCall(b) {
+  return b.phase===3 && b.mask && b.finish==='win' && !b.tag && !b.drill && !b.storySpot &&
+    !b.politics && !b.carny && b.agreed!==false && !['timed','rumble'].includes(b.format);
 }
 function canSimplifySingles(b) {
   return b.phase===3 && !b.tag && !b.drill && !b.politics
@@ -778,7 +789,7 @@ function skillMoves(b) {
 }
 // Apply the same gate to the buttons, number shortcuts and move resolver.
 const REGIONAL_MOVES = Object.freeze({
-  'expo-crossbody':'knee','merc-powerbomb':'back','bushido-360':'hamstring',
+  'expo-crossbody':'knee','merc-powerbomb':'back','merc-chokeslam':'back','bushido-360':'hamstring',
   'eat-stiff':'head', 'fire-stiff':'head', 'cover-up':'head',
   'give-ash-finisher':'neck', 'retry-spot':'neck',
   rush:'knee', 'turn-counter':'knee',
@@ -800,6 +811,7 @@ function regionalMoveLoad(b,move,{windBefore,wearBefore,motion,delivery}) {
   if (move==='eat-stiff' || move==='fire-stiff') return b.libertyDealt ? {site,load:3} : null;
   if (move==='cover-up' && b.format==='rumble') return {site,load:2};
   if (move==='give-ash-finisher' && (b.storySpot==='ash'||b.interruptions==='ash')) return {site,load:3};
+  if (move==='merc-chokeslam') return {site,load:1};
   if (move==='bushido-360') return {site,load:delivery?.kind==='heel360' && ['early','late','miss'].includes(delivery.quality)?2:1};
   if (move==='retry-spot') return motion==='bump' && !b.fullSpotSaved ? {site,load:2} : null;
   if (move==='party-big-bump') return b.partyRough ? {site,load:2} : null;
@@ -882,12 +894,23 @@ function matchMoveRequirements(b, key) {
     wind(3); trust(1);
     if (nearRopes(b)) missing.push('move away from ropes');
   }
+  if (key==='merc-chokeslam') {
+    wind(2);
+    if(a?.restricted || b.restricted) missing.push('recover from injury');
+    else if(ready!=null && ready<35) missing.push('Body '+ready+'/35');
+    if (b.production==='curfew') missing.push('The ref is rushing the finish');
+    if (nearRopes(b) || b.position==='floor') missing.push('move to centre ring');
+    for(const site of ['shoulder','back']){
+      const load=Math.min(12,(b.regional?.[site]||0)+(b.strain?.[site]||0));
+      if(load>=5) missing.push(REGION_LABEL[site]+' strain '+load+'/12 · let it settle below 5');
+    }
+    if(b.ring==='soft' && !b.checked) missing.push('check the soft mat');
+  }
   if (key==='bushido-360') {
-    skill(RING_SKILL.chain); wind(3); trust(2);
-    if(b.heat<3) missing.push('Crowd '+b.heat+'/3');
-    if(a?.restricted) missing.push('recover from injury');
-    else if(ready!=null && ready<55) missing.push('Match-ready Body '+ready+'/55');
-    if(b.conditioningSlip) missing.push('conditioning slipped · do mobility, footwork or an active gym session');
+    wind(2);
+    if(a?.restricted || b.restricted) missing.push('recover from injury');
+    else if(ready!=null && ready<35) missing.push('Body '+ready+'/35');
+    if(b.production==='curfew') missing.push('The ref is rushing the finish');
     if(nearRopes(b) || b.position==='floor') missing.push('move to centre ring');
     if(b.ring==='soft' && !b.checked) missing.push('check the soft mat');
   }
@@ -1040,10 +1063,19 @@ function boutOptions(b, {includeLocked = false} = {}) {
     return includeLocked ? [[...reclaim,[]],[...letGo,[]]] : [reclaim,letGo];
   }
   const options = baseBoutOptions(b);
-  options.push(...matchStatOptions(b),...skillMoves(b));
-  if (bushidoHeelKickCall(b)) {
+  if (mercChokeslamCall(b) && !options.some(([key])=>key==='merc-chokeslam')) {
     const booked=options.findIndex(([key])=>key==='booked');
-    options.splice(booked<0?0:booked+1,0,['bushido-360','360° flying heel kick']);
+    if(booked>=0 && !nearRopes(b)) options.splice(booked,1);
+    options.unshift(['merc-chokeslam','Chokeslam into the pin']);
+  }
+  if (mercChokeslamCall(b) && !options.some(([key])=>key==='safe-singles'))
+    options.splice(1,0,['safe-singles','Use a simple cover']);
+  options.push(...matchStatOptions(b),...skillMoves(b));
+  const signature = bushidoHeelKickCall(b);
+  if (signature) {
+    const booked=options.findIndex(([key])=>key==='booked');
+    if (booked>=0 && !nearRopes(b)) options.splice(booked,1);
+    options.unshift(['bushido-360','360° flying heel kick into the pin']);
   }
   if (canCallMercPowerbomb(b)) options.unshift(['merc-powerbomb','Plant Rocco with the sit-out powerbomb']);
   if (canCallExpoCrossbody(b)) options.unshift(['expo-crossbody','Go up for the top-rope crossbody']);
@@ -1051,11 +1083,12 @@ function boutOptions(b, {includeLocked = false} = {}) {
   if (reelRead==='open') options.unshift(['trade-his-reel','Take the comeback you agreed on']);
   if (b.comebackRehearsed && canReadComeback(b) && b.wind>0 && comebackCrowd(b)==='building') options.push(['rehearsed-comeback','Use the cue you rehearsed']);
   if (canUseScoutedRead(b)) options.push(['read-opening',scoutedReadLabel(b)]);
-  if (canSimplifySingles(b)) {
+  if (canSimplifySingles(b) && !mercChokeslamCall(b)) {
     // On small screens the viable exit belongs alongside the planned finish,
     // not on the page after the walkout or a high-risk add-on.
     const booked = options.findIndex(([key]) => key==='booked');
-    const slot = booked<0 ? 0 : booked + Number(bookedFinishReady(b));
+    const slot = signature ? (matchMoveRequirements(b,'bushido-360').length ? 0 : 1)
+      : booked<0 ? 0 : booked + Number(bookedFinishReady(b));
     options.splice(slot,0,['safe-singles','Use a simple cover']);
     if (b.trust>=2 && b.wind>=1) options.splice(slot+1,0,['technical-cover','Counter into a grounded pin']);
   }
@@ -1103,6 +1136,7 @@ function matchChoiceHint(b, key) {
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
     case 'lock': return partyBooking(b) ? 'Set the pace together and build Trust' : 'Settle him into a hold so he follows your next call';
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Hard on a sore knee';
+    case 'merc-chokeslam': return 'Merc’s signature · Big boos and the booked pin';
     case 'merc-powerbomb': return '−4 Stamina · −2 Body · +4 Crowd · Give Rocco room for his comeback';
     case 'expo-crossbody': return '−3 Stamina · Hit the timing for +3 Crowd. Early or late: lose 1 Body and the pop.';
     case 'heel-heat-slam': return 'Big Crowd reaction · Costs 3 Stamina and 1 Body · Leaves room for their comeback';
@@ -1596,9 +1630,13 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.heat+=2; b.wind--; motion='strike';
       text='He turns to mug at the front row. You catch the opening just as you saw earlier. The crowd comes with you. It costs you a step to get there.';
     }
+  } else if (move==='merc-chokeslam') {
+    b.wind-=2; b.wear+=2; b.heat+=2; b.position='centre';
+    result={won:true,rep:4}; motion='pin-win';
+    text='You hold them up just long enough for the back row to see. The chokeslam shakes the canvas. You cover and the ref counts three. The room boos the result, just like the booker wanted.';
   } else if (move==='bushido-360') {
     const onBeat=delivery?.kind==='heel360' && ['hit','perfect'].includes(delivery.quality);
-    b.wind-=3; b.wear+=2;
+    b.wind-=2; b.wear+=2;
     if (delivery) b.heat+=onBeat?2:-1;
     motion='pin-win';
     result={won:true,rep:onBeat?4:1,...(onBeat?{heelKick:true}:{})};

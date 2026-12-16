@@ -118,6 +118,12 @@ const ComicHud = (() => {
     return Object.keys(keys).find(id=>keys[id].test(key)) || null;
   }
   function moveArt(key,bout,storyBushido=false) {
+    if(key==='merc-chokeslam'){
+      const tile=artStrip('lift');
+      tile.firstElementChild.src=artworkURL('assets/action-poses/merc-chokeslam-lift.webp');
+      tile.firstElementChild.style.objectFit='contain';
+      return tile;
+    }
     if(key==='bushido-360'){
       const tile=artStrip('side-kick');
       tile.dataset.heelFinisher='';
