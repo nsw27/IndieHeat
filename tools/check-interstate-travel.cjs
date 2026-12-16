@@ -246,3 +246,15 @@ assert.match(carouselCSS,/grid-template-rows:auto minmax\(0,1fr\);/);
 assert.match(carouselCSS,/move-slide-confirm \{\s*grid-area:2\/2;justify-self:start;align-self:end/);
 assert.doesNotMatch(carouselCSS,/grid-area:3\/2/);
 console.log('Choose Move overlays the art cell without a third row.');
+
+const arrange=sliced('function arrangeMatchCalls(box)', 'function matchWearScenarios(');
+const openPicker=sliced('  if (moveCards.some(', '// Playable calls stay on one board');
+assert.match(arrange,/mountCallCarousel\(box,heading,count,open,locked\)/);
+assert.match(openPicker,/arrangeMatchCalls\(choices\);/);
+assert.doesNotMatch(openPicker,/carousel:|circuit.*drill|interstate/);
+assert.doesNotMatch(arrange,/dataset.count=/);
+assert.match(src,/meters.toggleAttribute\('data-guide',true\)/);
+assert.match(src,/bout-meter:has\(#boutHeat\) \{ --meter-ink: #ffc076; \}/);
+assert.match(src,/drawMatchMeter\('boutHeat',b.heat,6/);
+assert.match(sliced('function mountRingPayoff','function carouselIndex'),/carousel\?\.reveal\(card\)/);
+console.log('All bout modes use the shared picker and standard Crowd meter.');

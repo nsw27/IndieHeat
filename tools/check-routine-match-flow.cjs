@@ -1,3 +1,4 @@
+const {previewMove,confirmMove,chooseMove}=require('./move-picker-test.cjs');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {resolve}=require('node:path');
@@ -15,7 +16,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     Object.assign(it.b,{wind:4,trust:3,heat:3,phase:1,format:'sprint',ring:'standard',...patch});
     s.q=[it];s.qi=0;showScreen('play');updateBars();buildTimeline();renderQ();finishTyping();
   },patch);
-  const choose=k=>p.locator('#choices [data-move="'+k+'"]').click();
+  const choose=k=>chooseMove(p,k);
   const read=()=>p.evaluate(()=>({phase:s.q[s.qi].b.phase,last:s.q[s.qi].b.last?.move,has:!!loadSave()}));
   await setup({});
   await choose('turn-centre');

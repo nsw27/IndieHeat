@@ -1,3 +1,4 @@
+const {previewMove,confirmMove,chooseMove}=require('./move-picker-test.cjs');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
@@ -26,7 +27,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     const box=await el.boundingBox();
     assert.ok(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1,'Action must fit the window');
    }
-   const act=async k=>{await button(k).scrollIntoViewIfNeeded();await fits(button(k));await button(k).click();};
+   const act=async k=>{await previewMove(p,k);await fits(p.locator('#choices .move-slide-confirm'));await confirmMove(p);};
    const next=()=>p.locator('#choices button[data-primary=cont]').click();
    const prompt=()=>p.locator('#matchPrompt').innerText();
    const state=()=>p.evaluate(()=>{

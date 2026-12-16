@@ -1,3 +1,4 @@
+const {previewMove,confirmMove,chooseMove}=require('./move-picker-test.cjs');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
@@ -22,7 +23,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
      s.q=[it];s.qi=0;showScreen('play');updateBars();buildTimeline();renderQ();finishTyping();
     },fields);
    }
-   const choose=key=>p.locator('#choices [data-move="'+key+'"]').click();
+   const choose=key=>chooseMove(p,key);
    const snap=()=>p.evaluate(()=>{let b=s.q[s.qi].b;return {phase:b.phase,heat:b.heat,trust:b.trust,wind:b.wind,wear:b.wear,finish:b.finish};});
    const reachable=async sel=>{
      const box=await p.locator(sel).boundingBox();

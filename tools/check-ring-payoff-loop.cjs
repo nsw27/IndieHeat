@@ -1,3 +1,4 @@
+const {previewMove,confirmMove,chooseMove}=require('./move-picker-test.cjs');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
@@ -30,7 +31,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    async function headToComeback(open){
     assert.equal(await setup(),true);
     assert.match(await call(open).textContent(),/Sets up an? |Starts a chant/);
-    await call(open).click();await next();
+    await chooseMove(p,open);await next();
     await p.evaluate(()=>{
       const it=s.q[s.qi],b=it.b;
       // Pass the middle using real calls; free up test time without crossing a UI clock.
@@ -60,17 +61,19 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    await spot('payoff-wrist').waitFor();
    const wrist=await state();
    await spot('payoff-wrist').click();
+   assert.deepEqual(await state(),wrist,'Ring hotspot is a preview');
+   await confirmMove(p);
    assert.deepEqual(Object.assign({},await state(),{saved:true}),{...wrist,heat:Math.min(6,wrist.heat+1),wind:wrist.wind-1,
        trust:Math.min(4,wrist.trust+1),position:'centre',motion:'lock',saved:true});
    await next();assert.equal((await state()).phase,4,'The escape is not a pin and leaves the separate near-fall phase');
-   await call('go-home').click();await next();assert.equal((await state()).phase,3);
-   await call('safe-singles').click();
+   await chooseMove(p,'go-home');await next();assert.equal((await state()).phase,3);
+   await chooseMove(p,'safe-singles');
    assert.equal((await state()).result,true);
    await headToComeback('rush');
    assert.equal((await state()).thread,'ropes');
    await p.evaluate(()=>{s.q[s.qi].b.wind=3;renderQ();});
    const rope=await state();
-   await spot('payoff-ropes').click();
+   await spot('payoff-ropes').click();await confirmMove(p);
    let b=await state();
    assert.equal(b.position,'ropes');assert.equal(b.wear,rope.wear+1);assert.equal(b.wind,rope.wind-2);
    await headToComeback('play');
@@ -78,13 +81,13 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    await p.evaluate(()=>{const b=s.q[s.qi].b;b.wind=0;b.heat=3;renderQ();});
    assert.equal(await spot('payoff-crowd').getAttribute('aria-disabled'),'true');
    assert.equal(await spot('payoff-ground').getAttribute('aria-disabled'),'false');
-   await p.getByRole('button',{name:'Full move details',exact:true}).click();
-   await expectVisible(call('payoff-ground'));
    await p.keyboard.press('3');
+   await expectVisible(p.locator('#choices .move-slide-confirm:not(:disabled)'));
+   await confirmMove(p);
    b=await state();
    assert.equal(b.wind,1);assert.equal(b.heat,2);assert.equal(b.motion,'reset');
    await setup({phase:2,matchThread:'crowd',heat:3});
-   await spot('payoff-crowd').click();
+   await spot('payoff-crowd').click();await confirmMove(p);
    assert.equal((await state()).heat,6);
    assert.equal((await state()).finish,'win');
    assert.deepEqual(errors,[]);

@@ -1,3 +1,4 @@
+const {previewMove,confirmMove,chooseMove}=require('./move-picker-test.cjs');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {resolve}=require('node:path');
@@ -34,9 +35,10 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    },{mode,alt,gate});
    const move=k=>p.locator('button[data-move="'+k+'"]');
    async function click(button){
-    await button.scrollIntoViewIfNeeded();
-    const r=await button.boundingBox();assert.ok(r&&r.y>=0&&r.y+r.height<=height+1);
-    await button.click();await p.evaluate(()=>finishTyping());
+    const key=await button.getAttribute('data-move');
+    await previewMove(p,key);
+    const r=await p.locator('#choices .move-slide-confirm').boundingBox();assert.ok(r&&r.y>=0&&r.y+r.height<=height+1);
+    await confirmMove(p);await p.evaluate(()=>finishTyping());
    }
    const values=()=>p.evaluate(()=>{const b=s.q[s.qi].b;return [b.heat,b.wind,b.trust,b.wear,b.phase,b.last?.result?.won??null,!!parseSave(localStorage.getItem(SAVE_KEY))]});
    assert.ok(!(await seed('tag',true)).includes('pair-near-save'));

@@ -17493,7 +17493,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   $('boutCrowd').style.opacity = 0.61 + b.heat * 0.06;
   $('boutUpperCrowd').style.opacity = 0.42 + b.heat * 0.07;
   const meters = $('supportMeter').parentElement, support = !!b.heelLed;
-  meters.toggleAttribute('data-guide',guide);
+  // The standard segmented ring meters are shared even where the phase guide is off.
+  meters.toggleAttribute('data-guide',true);
   meters.toggleAttribute('data-support',support);
   meters.style.setProperty('--meter-count',support ? '4' : '3');
   $('supportMeter').hidden = !support;
@@ -17501,7 +17502,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const statDelta = (value,old) => animate && Number.isFinite(old) ? value-old : 0;
   drawMatchMeter('boutHeat',b.heat,6,b.drill ? 'Watching the drill' : support && !b.heelCued
     ? ['Quiet','Watching','Stirring','Boos','Loud boos','On their feet','Roaring'][b.heat]
-    : ['Quiet','Watching','Stirring','Clapping','Loud','On their feet','Roaring'][b.heat],guide,statDelta(b.heat,last?.heatBefore));
+    : ['Quiet','Watching','Stirring','Clapping','Loud','On their feet','Roaring'][b.heat],true,statDelta(b.heat,last?.heatBefore));
   const crowdState = comebackCrowd(b);
   const why = $('meterWhy');
   if (why) why.textContent = crowdState === 'quiet'
@@ -17509,10 +17510,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     : crowdState === 'building'
     ? 'Building. The clap can spread. This is the window.'
     : 'They’re up. A rest now costs heat. Spend it on the comeback.';
-  drawMatchMeter('boutWind',b.wind,6,b.wind >= 4 ? 'Ready' : b.wind >= 2 ? 'Fading' : b.wind === 1 ? 'Gassed' : 'Spent',guide,statDelta(b.wind,last?.windBefore));
-  drawMatchMeter('boutTrust',b.trust,4,['Gone','Low','Fair','Good','Strong'][b.trust],guide,statDelta(b.trust,last?.trustBefore));
+  drawMatchMeter('boutWind',b.wind,6,b.wind >= 4 ? 'Ready' : b.wind >= 2 ? 'Fading' : b.wind === 1 ? 'Gassed' : 'Spent',true,statDelta(b.wind,last?.windBefore));
+  drawMatchMeter('boutTrust',b.trust,4,['Gone','Low','Fair','Good','Strong'][b.trust],true,statDelta(b.trust,last?.trustBefore));
   if (support) drawMatchMeter('boutSupport',b.heelSupport,4,
-    {quiet:'Quiet',building:'Clapping',ready:'Ready for comeback'}[heelCrowdRead(b)],guide,statDelta(b.heelSupport,last?.supportBefore));
+    {quiet:'Quiet',building:'Clapping',ready:'Ready for comeback'}[heelCrowdRead(b)],true,statDelta(b.heelSupport,last?.supportBefore));
   ComicHud.render(it,s,openRingInjuries,showFinishCount,animate);
   const ropeBreak = last?.motion === 'rope-break';
   const chant = ropeBreak ? 'On the rope!' : crowdLine(b);
@@ -17748,7 +17749,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       };
       choices.append(option);
     }
-    arrangeMatchCalls(choices,{carousel:true});
+    arrangeMatchCalls(choices);
     syncExchangeScore();updateBoutCamera();
     return;
   }
@@ -17764,9 +17765,15 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         'Play one more exchange before the finish · Stamina −1 · Rep −1 after the bell.']
     ]) {
       const option=document.createElement('button');
-      option.type='button';option.className='choice-btn';
-      option.textContent=label;option.disabled=key==='extra' && b.wind<2;
-      appendChoicePreview(option,preview);
+      option.type='button';option.className='choice-btn';option.dataset.move='clock-'+key;
+      option.setAttribute('aria-label',label);
+      const unavailable=key==='extra' && b.wind<2;
+      if(unavailable){option.disabled=true;option.dataset.locked='true';}
+      const ink=document.createElement('span');ink.className='comic-move-art';ink.setAttribute('aria-hidden','true');
+      const img=document.createElement('img');img.alt='';img.src=artworkURL('assets/story-moments/'+(key==='extra'?'saltline-front-row':'saltline-tag-reach')+'.webp');ink.append(img);
+      const copy=document.createElement('span');copy.className='bout-action-copy';
+      const name=document.createElement('strong');name.className='match-call-full-name';name.textContent=label;
+      copy.append(name);appendChoicePreview(copy,preview);option.append(ink,copy);
       option.onclick=()=>{
         if (!option.isConnected || !callSaltlineClock(it,key)) return;
         save();
@@ -17775,7 +17782,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       };
       choices.append(option);
     }
-    choices.firstElementChild?.focus({preventScroll:true});
+    arrangeMatchCalls(choices);
+    syncExchangeScore();updateBoutCamera();
     return;
   }
   if (!last && b.saltlineOvertime && b.saltlineOvertime!=='pending' && b.phase===3) {
@@ -18131,7 +18139,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     choices.append(button);
   }
   if (moveCards.some(([, , missing]) => missing.length)) choices.append(rejection);
-  arrangeMatchCalls(choices,{ringBoard:inRingPayoff(b),carousel:!s.circuit && !b.drill && it.venue==='interstate'});
+  arrangeMatchCalls(choices);
   if(inRingPayoff(b)) mountRingPayoff(it,choices);
   syncExchangeScore();
   updateBoutCamera();
@@ -18203,10 +18211,11 @@ function mountRingPayoff(it,box) {
     const hint=document.createElement('kbd');hint.textContent=String(n+1);hint.setAttribute('aria-hidden','true');
     const where=document.createElement('span');where.textContent=lane;
     const name=document.createElement('b');name.textContent=label;
+    const carousel=box.querySelector('.match-call-pages');
     const benefit=document.createElement('small');
-    benefit.textContent=locked?card.querySelector('.match-lock-requirements')?.innerText?.trim() || 'Not enough room for this move' : plan;
+    benefit.textContent=locked?carousel?.detailsFor(card)?.querySelector('.match-lock-requirements')?.textContent?.trim() || 'Not enough room for this move' : plan;
     target.append(hint,where,name,benefit);
-    target.onclick=()=>{if(card.isConnected && s.q?.[s.qi]===it)card.click();};
+    target.onclick=()=>{if(card.isConnected && s.q?.[s.qi]===it)carousel?.reveal(card);};
     board.append(target);
   }
   stage.append(board);
@@ -18220,18 +18229,7 @@ function mountRingPayoff(it,box) {
   const pic=document.createElement('img');pic.src=artworkURL(art);pic.alt='';
   strip.append(from,pic);$('dbox').append(strip);
   const heading=box.querySelector('.match-call-heading');
-  const caption=heading.querySelector('b');caption.textContent='Work the ring';
-  heading.querySelector('span').textContent='Pick a spot in the ring · 1–3';
-  const expand=document.createElement('button');
-  expand.type='button';expand.className='match-call-details';expand.textContent='Full move details';expand.setAttribute('aria-expanded','false');
-  const collapse=on=>{
-    box.toggleAttribute('data-ring-board-folded',on);
-    expand.setAttribute('aria-expanded',String(!on));expand.textContent=on?'Full move details':'Hide move details';
-    cards.forEach(card=>{card.hidden=on;});
-  };
-  expand.onclick=()=>collapse(!box.hasAttribute('data-ring-board-folded'));
-  collapse(true);
-  heading.append(expand);
+  if(heading) heading.querySelector('b').textContent='Work the ring';
 }
 
 function carouselIndex(index,step,length) {
@@ -18309,6 +18307,7 @@ function mountCallCarousel(box,heading,count,open,locked) {
     if(previewFocused)previews.get(list[index])?.focus({preventScroll:true});
     return true;
   };
+  nav.detailsFor=el=>previews.get(el);
   nav.reveal=(el)=>{
     const list=locked.includes(el)?locked:open;
     if(!list.includes(el))return;
@@ -18319,66 +18318,18 @@ function mountCallCarousel(box,heading,count,open,locked) {
   if(open.length && locked.length)nav.append(locks);
   heading.append(nav);draw();
 }
-function arrangeMatchCalls(box,{ringBoard=false,carousel=false}={}) {
+function arrangeMatchCalls(box) {
   const cards=[...box.querySelectorAll('button[data-move]')];
   const open=cards.filter(el=>!el.hasAttribute('data-locked'));
   const locked=cards.filter(el=>el.hasAttribute('data-locked'));
   const heading=document.createElement('div');
   heading.className='match-call-heading';
-  heading.dataset.count=String(open.length);
+  // Do not switch to the old three-card Crowd sidebar based on move count.
+  heading.dataset.availableMoves=String(open.length);
   const name=document.createElement('b');name.textContent='Your call';
   const count=document.createElement('span');heading.append(name,count);
   box.prepend(heading);
-  if(ringBoard) {
-    count.textContent=open.length+' available';
-    return;
-  }
-  if(carousel) {
-    mountCallCarousel(box,heading,count,open,locked);
-    return;
-  }
-  // Compact pages for training and Circuit.
-  const hand=3, pageCount=Math.max(1,Math.ceil(open.length/hand));
-  let page=0, expanded=false, showingLocks=false;
-  box.dataset.callDeck='quick';
-  const nav=document.createElement('div');nav.className='match-call-pages';
-  const more=document.createElement('button');more.type='button';
-  const why=document.createElement('button');why.type='button';why.className='match-call-details';
-  const lockToggle=document.createElement('button');lockToggle.type='button';
-  function draw() {
-    count.textContent=showingLocks?'Unavailable calls':pageCount>1 ? ('Page '+(page+1)+' of '+pageCount) : open.length+' available';
-    more.textContent=page===0?'More calls ›':page===pageCount-1?'First calls ↺':'More calls ›';
-    why.textContent=expanded?'Less detail':'Details';
-    why.setAttribute('aria-expanded',String(expanded));
-    lockToggle.textContent=showingLocks?'Hide locked calls':'Show locked calls ('+locked.length+')';
-    lockToggle.setAttribute('aria-expanded',String(showingLocks));
-    heading.toggleAttribute('data-locks-open',showingLocks);
-    box.dataset.callDeck=expanded?'full':'quick';
-    open.forEach((el,i)=>{el.hidden=showingLocks || (i<page*hand || i>=page*hand+hand);});
-    locked.forEach((el,i)=>{el.hidden=!showingLocks || i<page*hand || i>=page*hand+hand;});
-    more.hidden=showingLocks?locked.length<=hand:pageCount<=1;
-    more.textContent=showingLocks?(page+1>=Math.ceil(locked.length/hand)?'First locked calls ↺':'More locked calls ›'):more.textContent;
-    box.scrollTop=0;
-  }
-  for(const el of cards) {
-    const title=el.querySelector('.match-call-full-name');
-    if(title)title.textContent=title.textContent.replace(/\s*·.*$/,'');
-  }
-  more.onclick=()=>{
-    const available=showingLocks?locked:open;
-    page=(page+1)%Math.max(1,Math.ceil(available.length/hand));
-    draw();
-  };
-  why.onclick=()=>{expanded=!expanded;draw();};
-  lockToggle.onclick=()=>{showingLocks=!showingLocks;page=0;draw();};
-  nav.reveal=(el,activate=false)=>{
-    showingLocks=locked.includes(el);page=Math.max(0,Math.floor((showingLocks?locked:open).indexOf(el)/hand));draw();
-    el.focus({preventScroll:true});
-    if(activate&&!showingLocks)el.click();
-  };
-  nav.append(more,why);
-  if(locked.length)nav.append(lockToggle);
-  heading.append(nav);draw();
+  mountCallCarousel(box,heading,count,open,locked);
 }
 
 function matchWearScenarios(b,timing) {
@@ -22060,8 +22011,7 @@ document.addEventListener('keydown', ev => {
       $('choices').querySelector('[aria-keyshortcuts="' + ev.key + '"]');
     if (option) {
       ev.preventDefault();
-      if (moveCarousel) moveCarousel.reveal(option,false);
-      else if (option.hidden) $('choices').querySelector('.match-call-pages')?.reveal(option,true);
+      if (moveCarousel && !option.matches('.ring-target')) moveCarousel.reveal(option);
       else option.click();
     }
     return;
