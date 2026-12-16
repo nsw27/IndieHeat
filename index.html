@@ -3710,7 +3710,7 @@ const story = [
     ]}
   ]},
   { stage:5, loc:'The Kitchen', place:'Redgum · The next poster’s show', bg:'kitchen', steps:[
-    { who:'pwife', redgumPressCounter:true, mood:'n', txt:"You’re on kitchen tonight. Serving food. We need the help." },
+    { who:'pwife', redgumPressCounter:true, redgumFlyer:'original', mood:'n', txt:"You’re on kitchen tonight. Serving food. We need the help." },
     { who:'you', mood:'s', txt:"…The kitchen." },
     { who:'narr', ctx:{loc:'The Kitchen',place:'Redgum · At the counter',bg:'redgumCanteen'}, txt:s=>s.f.redgumPressPitch
       ? "A bloke unfolds the paper on the counter. He taps your photo, looks up and asks what time you’re on. His daughter has already spotted the apron."
@@ -6298,6 +6298,7 @@ function renderLine(st, onCont){
     const entries=st.mail.map(({id,...mail})=>addCareerMail(id,null,mail));
     box.prepend(messagesButton(entries[0]));
   }
+  if (st.redgumFlyer) box.prepend(redgumFlyerPanel(st.redgumFlyer));
   if (st.reveal) dl.dataset.reveal = 'poster';
   const variant = st.byFlag && Object.keys(st.byFlag).find(key => s.f[key]);
   typeText(dl, variant ? st.byFlag[variant] : typeof st.txt === 'function' ? st.txt(s) : st.txt, null, st.slow, !s.circuit && curStage() === 0);
@@ -8258,6 +8259,7 @@ function renderQRes(it){
     }
     if (fresh) { const pc = $('pcard'); pc.classList.remove('slump'); void pc.offsetWidth; pc.classList.add('slump'); }
   }
+  if (it.kind==='social-poster-chef') extra=redgumFlyerPanel('chef');
   if (it.paySlip) extra = showEnvelopeReceipt(it);
   if (it.kind === 'bills' && s.mo && !s.circuit) extra = monthLedger();
   if (it.matchCard) {
@@ -8553,6 +8555,8 @@ function openCareerInbox(selected,onClose) {
     byline.append(labelled('b','','From: '+mail.sender));
     if(mail.badge)byline.append(labelled('span','inbox-badge',mail.badge));
     reader.append(stamp,subject,byline,labelled('p','inbox-body-copy',mail.body));
+    if(mail.id==='ternhaven-comeback-offer' && billedName().toLowerCase()==='bushido')
+      reader.append(promotionFlyer({...PROMOTION_FLYERS.widebay,label:'Attached: Ternhaven comeback flyer'}));
     if(mail.aside){
       const aside=labelled('details','inbox-aside','');
       aside.append(labelled('summary','','What they’ve said before'),labelled('p','',mail.aside));reader.append(aside);
@@ -12148,33 +12152,77 @@ function renderEntranceRib(it) {
   typeText(dl,'The chorus is about to come round again. The crowd can see you both from the aisle.');
 }
 const REDGUM_POST_CTX={loc:'Your wrestling page',place:'After the Redgum show · At home',bg:'home'};
+function redgumFlyerPanel(variant='original') {
+  const chef=variant==='chef';
+  const view=document.createElement('figure');
+  view.className='redgum-post-art';view.dataset.redgumFlyer=variant;
+  const print=document.createElement('div');print.className='redgum-print';
+  const make=(tag,cls,copy,parent=print)=>{
+    const node=document.createElement(tag);node.className=cls;node.textContent=copy;parent.append(node);return node;
+  };
+  make('strong','redgum-print-title','REDGUM WRESTLING');
+  const face=make('div','redgum-print-face','');
+  const portrait=make('img','redgum-print-bushido','',face);
+  portrait.alt='';portrait.src=artworkURL('assets/bushido/wrestler/before-the-bell.webp');
+  const local=make('img','redgum-print-local','');
+  local.alt='';local.src=artworkURL('assets/wrestlers/bcw-brace.png');
+  if (chef) {
+    const hat=make('span','redgum-print-hat','',face);
+    hat.setAttribute('aria-hidden','true');
+    hat.innerHTML='<svg viewBox="0 0 100 64"><path fill="#fffefa" stroke="#202634" stroke-width="4" d="M26 42C2 44-2 16 14 9c7-4 14-1 21 3C45-2 61-3 72 11c14-7 26 1 26 14 0 10-8 16-20 17l-2 16H25z"/><path d="M25 47h53M42 25l2 15m16-16-2 15" stroke="#5d6471" stroke-width="2" fill="none"/></svg>';
+  }
+  const ringName=billedName();
+  const billing=make('strong','redgum-print-name',ringName);
+  billing.style.fontSize='clamp(12px,'+Math.min(8.4,116/Math.max(1,Array.from(ringName).length))+'cqw,49px)';
+  make('small','redgum-print-local-name','ROCCO STEEL');
+  make('b','redgum-print-footer','SATURDAY · AT THE SHED');
+  view.append(print);
+  const copy=document.createElement('figcaption');copy.className='redgum-post-caption';
+  make('small','redgum-post-status',chef?'Your wrestling page · Shared post':'Redgum · Original event flyer',copy);
+  make('strong','redgum-post-title',chef?'Same poster. One edit.':'Big name. No booked match.',copy);
+  make('span','redgum-post-copy',chef
+    ? 'You left the photo and the billing alone. The chef’s hat is the only change.'
+    : 'They used your face to sell the show. The running order has you behind the counter.',copy);
+  if(chef && s.q?.[s.qi]?.kind==='social-poster-chef') {
+    make('span','redgum-post-reaction','A fan: “Chips were fine. Still wanted to see you wrestle.”',copy);
+    make('span','redgum-post-reaction','Redgum: Take it down.',copy);
+  }
+  view.append(copy);
+  return view;
+}
 function renderRedgumPosterReply(it) {
   hideRight(); setLeft('d'); setAccent(CAST.you.rim); showStoryBeat(null,false);
   const dl=$('dialogue'), box=$('choices');
   $('speaker').textContent='A message from the crowd'; $('speaker').className='speaker';
-  dl.className='dialogue'; box.replaceChildren();
+  dl.className='dialogue'; box.replaceChildren(redgumFlyerPanel());
+  const grid=document.createElement('div');grid.className='redgum-poster-actions';box.append(grid);
   for (const [key,label] of [['chef','Put a chef’s hat on the poster and apologise'],['plain','Apologise without reposting the poster']]) {
     const btn=document.createElement('button'); btn.type='button'; btn.className='choice-btn'; btn.textContent=label;
+    btn.dataset.posterReply=key;
+    const goodwill=s.rel.bcw||0, pushback=key==='chef' && goodwill>-4;
+    appendChoiceImpacts(btn, key==='chef'?[...(s.ca<100?['+1 Crowd Appeal']:[]),...(pushback?['−1 Redgum goodwill']:[])]:['Redgum goodwill unchanged']);
+    appendChoicePreview(btn,key==='chef'?'Fans see the joke. Redgum sees you making them look foolish.':'Answer the fans without sending the misleading flyer around again.');
     btn.onclick=()=>{
       if (busy || !btn.isConnected || it!==s.q[s.qi]) return;
       if (typing) {finishTyping();return;}
       busy=true;
       const chef=key==='chef';
       s.f.redgumPosterReply=key;
+      if(chef)s.rel.bcw=Math.max(-4,(s.rel.bcw||0)-1);
       s.log.push({stage:curStage(),loc:it.ctx.loc,t:label});
       const lines=[
         L('narr',chef
           ? 'You edit the poster, keeping the same photo and giant ring name. The only thing you add is a tall white chef’s hat, tilted over one eyebrow. You post it on your own wrestling page.'
-          : 'You leave the poster alone. You write a short post on your own page so anyone who bought a ticket can see it.',null,{ctx:it.ctx}),
+          : 'You leave the poster alone. You write a short post on your own page so anyone who bought a ticket can see it.',null,{ctx:it.ctx,...(chef?{redgumFlyer:'chef'}:{})}),
         L('you',chef
           ? 'Sorry to anyone who came expecting to see me wrestle. The poster gave you that impression and I helped spread it. Thanks for coming anyway. Hope the chips were all right.'
           : 'Sorry if you bought a ticket expecting a match from me. I shared the poster and I should’ve made it clearer that I wasn’t booked for a match. Thanks for coming and asking for me.', 'n',{ctx:it.ctx}),
-        R({speaker:'Your wrestling page',head:chef?'The chef poster gets shared':'The fans get an answer',ctx:it.ctx,e:chef?{ca:1}:{},
-          txt:chef?'The dad from the counter comments, “Chips were fine. Still wanted to see you wrestle.” Redgum asks you to take the picture down. You leave it up.':'The dad from the counter replies that he’s glad someone explained. He asks you to share the next date once you know you’re actually on.'})
+        R({kind:chef?'social-poster-chef':'social-poster-plain',speaker:'Your wrestling page',head:chef?'The chef poster gets shared':'The fans get an answer',ctx:it.ctx,e:chef?{ca:1}:{},
+          txt:chef?'You leave it up.'+(pushback?' Redgum goodwill falls by 1.':' Things with Redgum were already as bad as they could get.'):'The dad from the counter replies that he’s glad someone explained. He asks you to share the next date once you know you’re actually on.'})
       ];
       s.q.splice(s.qi,1,...lines); busy=false; renderQ();
     };
-    box.append(btn);
+    grid.append(btn);
   }
   typeText(dl,'People paid for a ticket after reading your story. What do you tell them?');
 }

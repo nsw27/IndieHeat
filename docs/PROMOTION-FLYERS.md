@@ -25,3 +25,9 @@ These five alternate handbills leave Bushido, Robby and the bookers off the art 
 - **Interstate:** Cleric Declan takes up most of the handbill and advertises his entrance. Appears only after his story introduction.
 
 These are promotion samples, not guarantees about the next card or its booking order. They don't use the player-name gate.
+
+## Poster as a story prop
+
+The Redgum canteen scene now shows the misleading original flyer. At home, the player can see it again before deciding how to answer the fans. The chef option visibly edits the same composite and shows both the fan and Redgum's reactions. It earns one Crowd Appeal while costing one Redgum goodwill (within the existing caps); the plain apology does neither. The poster uses the current ring name, not fixed lettering baked into an image.
+
+Ternhaven's authored comeback message can show its actual flyer as an optional attachment. It never appears before the booker replies and doesn't promise a match outside the existing offer. The stock Bushido flyer remains hidden for other ring names.
