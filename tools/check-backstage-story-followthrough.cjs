@@ -68,7 +68,7 @@ const game=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html'
    assert.match(echoes[0],/new boards/);
    assert.match(echoes[1],/after you called about the scan/);
    assert.match(echoes[2],/No point spending money/);
-   assert.match(echoes[3],/finally won the main belt.*Kip sends me/s);
+   assert.match(echoes[3],/got the singles belt at last.*Kip and I went down/s);
    assert.match(echoes[4],/old chef-hat poster/);
 
    const pat=await p.evaluate(()=>{

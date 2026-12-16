@@ -637,6 +637,11 @@ function lastCallEcho(b) {
   return line ? line + ' ' : '';
 }
 function boutCue(b) {
+  if (kickIncidentMatch(b)) return ({
+    0:'He’s a lot bigger up close. Keep the opening clear for the audience and for each other.',
+    1:'The timekeeper glances at the running order. You’ve got time for one more exchange before the finish.',
+    3:'He gives you the agreed cue. Keep the finish you talked through before doors.'
+  })[b.phase];
   if (warRookieMatch(b)) return {
     0:'The crowd knows your name. Nate has to give them a reason to learn his.',
     1:b.heat>=3 ? 'The clapping starts on his side of the ring. He looks to you for the nod.' : 'The room goes quiet on Nate’s first try. He looks at you. He’s waiting for the cue, not for you to take over.',
@@ -1080,6 +1085,18 @@ function ringInjuryFor(b,delta) {
 }
 function daybreakShowdown(b) { return b.storySpot === 'daybreakLeroy'; }
 function warRookieMatch(b) { return b.storySpot === 'warRookie'; }
+function kickIncidentMatch(b) { return b.storySpot === 'kickIncident'; }
+function kickIncidentCalls(b) {
+  if (b.phase===0) return [
+    ['kick-settle','Open with a hold and establish the pace'],
+    ['kick-play-rail','Give the front row a reason to watch']
+  ];
+  if (b.phase===1) return [
+    ['kick-keep-cue','Wait for the agreed cue'],
+    ['kick-sell-turn','Let him take the lead for one more exchange']
+  ];
+  return [['kick-booked-pin','Work the agreed finish']];
+}
 function warRookieCalls(b) {
   if (b.phase===0) return [
     ['war-let-lead','Give Nate the first hold'],
@@ -1108,6 +1125,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
       .filter(([key])=>b.phase!==3 && !matchMoveRequirements(b,key).length);
     return (b.controlLostAt==null ? [exit,...choices] : [exit]).map(row=>includeLocked?[...row,[]]:row);
   }
+  if (kickIncidentMatch(b)) return kickIncidentCalls(b).map(row=>includeLocked?[...row,[]]:row);
   if (warRookieMatch(b)) return warRookieCalls(b).map(row=>includeLocked?[...row,[]]:row);
   if (daybreakShowdown(b)) return (DAYBREAK_CALLS[b.phase] || []).map(row=>includeLocked?[...row,[]]:row);
   if (b.phase===3 && (b.controlLostAt!=null || missedPartnerRetry(b))) return includeLocked ? [['safe-singles','Work the short finish',[]]] : [['safe-singles','Work the short finish']];
@@ -1172,6 +1190,11 @@ function matchChoiceHint(b, key) {
       ...(b.heat > 0 ? ['Crowd cools'] : [])].join(' · ');
   }
   switch (key) {
+    case 'kick-settle': return 'Build Trust without spending breath';
+    case 'kick-play-rail': return 'A bigger opening reaction · Costs 1 Stamina';
+    case 'kick-keep-cue': return 'Save your breath and keep the pace settled';
+    case 'kick-sell-turn': return 'Build Crowd and Trust · Costs 1 Stamina and a bump';
+    case 'kick-booked-pin': return 'Keep the agreed winner · No timing input';
     case 'war-let-lead': return 'Give him control early · Build Trust without a fall';
     case 'war-show-the-room': return 'A bigger opening reaction · Spend a breath';
     case 'war-find-the-cue': return 'Get your breath back · Give Nate time to reset';
@@ -1499,6 +1522,24 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     motion=result.won?'pin-win':'pin-loss';
     text=result.won ? 'Your opponent takes a simple cover and gives you the booked win without another fall.'
       : 'You call off the big spots and give your partner the booked pin from a simple hold.';
+  } else if (kickIncidentMatch(b)) {
+    if (move==='kick-settle') {
+      b.trust++; b.heat++;
+      text='You settle into the first hold. The front row goes quiet long enough to see him wrench control away. You can both hear the calls.';
+    } else if (move==='kick-play-rail') {
+      b.heat+=2; b.wind--;
+      text='Someone in the front row calls him too big for you. You turn and say “I noticed.” By the time he steps in, the people behind them are looking too.';
+    } else if (move==='kick-keep-cue') {
+      b.wind++; b.trust++;
+      text='You give him a moment and look up. He gives you the nod you talked about backstage.';
+    } else if (move==='kick-sell-turn') {
+      b.wind--; b.heat+=2; b.trust++; motion='bump';
+      text='He gets one more moment to look in charge. The people calling for you are loud enough now that he can hear them too. He gives you the cue.';
+    } else {
+      b.position='centre'; motion='pin-win'; b.heat++; b.wind--;
+      result={won:true,rep:2,heelKick:true};
+      text='You work the kick and cover him. The referee counts three and calls for the bell. You get to your feet and make room for the next match.';
+    }
   } else if (warRookieMatch(b)) {
     if (move==='war-let-lead') {
       b.heat++; b.trust++;

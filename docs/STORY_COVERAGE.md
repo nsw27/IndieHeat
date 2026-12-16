@@ -20,8 +20,11 @@ This is a route checklist, not a retelling of the opening or a claim that every 
 - The road, petrol, setup, crew problems and family-friendly birthday finish; Robby's banter, turn and Daybreak betrayal; Leroy's surprise match on the stay route; WAR's hiring/buying a ring and putting Nate over.
 - Declan's crew drive further than Bushido, dodge setup, refuse rehearsal and waste the crowd's time. Dennis abandoning his own count to run the raffle is a complete, short comic scene.
 
-## Still thinner than the other arcs
+## Promoted from recap to scenes
 
-- **The Kick:** the accident, ambulance and immediate fallout still work mainly as dialogue and aftermath, not a full playable bout. Any future match version should preserve the medical stop and avoid making the accident a prize for timing well.
-- **Ternhaven's takeover:** the title win, quick loss and outsiders replacing locals are still seen from a distance. Mara now sends the new poster on the paths that earned her trust; the title changes themselves aren’t playable.
+- **The Kick:** play the match through the normal three-count. The memory loss is only noticed backstage, after Bushido initially takes the repeated question as a joke. The ambulance and the group-chat rumour follow in order. The player still chooses how to respond to the rumour and whether to buy access to the original footage; there is no referee stoppage or in-ring injury reward.
+- **Ternhaven's takeover:** a title clip and a new running order show the promoter's short reign and his loss of control. The visitors put their own names on the card. If Bushido trained the locals, Mara explains why she and Kip handed back the keys. Bushido does not retake control or rewrite the title outcome.
+
+## Intentionally short
+
 - **Promoter follow-through:** the backyard raffle organiser remains a short-form contact. Dennis and Wade are intentionally one-night experiences, not unfinished friendship arcs.

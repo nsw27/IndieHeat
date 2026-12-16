@@ -3522,11 +3522,11 @@ const story = [
   ]},
   { stage:4, loc:'The Kick', place:'Marlowe’s show · Later that year', bg:'show', steps:[
     { who:'narr', txt:"A big guy says he’ll take your spinning hook kick as the finish." },
-    { who:'narr', txt:"You go over it more than once. Hand up. Protect the face. You can’t fully pull a spinning kick." },
+    { who:'narr', txt:"You check the finish more than once. He’s happy to take it. The timekeeper wants the two of you at the curtain." },
     { who:'opp', nm:'The Big Guy', role:'Says he’s got it', mood:'h', txt:"Brother. I’ve got it." },
-    { who:'narr', txt:"On the night, he doesn’t cover." },
-    { who:'narr', txt:"He’s concussed. He doesn’t remember the match. He leaves in an ambulance." },
-    { who:'narr', txt:"Within a week people are saying you’re unsafe." },
+    { who:'narr', bout:'kickIncident' },
+    { who:'narr', beats:kickIncidentBackstage },
+    { who:'narr', beats:kickIncidentRumour },
     { who:'you', choice:true, label:"Unsafe", prompt:"The rumour is moving faster than the truth. What do you do?", options:[
       { t:"Ask him to tell people what actually happened.",
         preview:"Get his account in the group chat. Pressing him for an answer costs some locker-room goodwill.", e:{rp:3,ow:-1},
@@ -3542,7 +3542,7 @@ const story = [
         ],
         res:"You pay for the original angle and show it privately to the people who ask. There’s enough in the timing to explain why you stopped. It clears things up with a couple of bookers, not everyone. Marlowe keeps the master." }
     ]},
-    { who:'narr', post:{ venue:'av', win:true, quiet:true } },
+    { who:'narr', beats:kickIncidentPay },
     { who:'narr', month:true }
   ]},
 
@@ -4260,7 +4260,7 @@ const story = [
     } },
     { if:s=>!s.f.cancelledShow, who:'narr', txt:"Somebody’s nan is still in the car park, telling a heel exactly what she thinks of him." },
     { if:s=>!s.f.cancelledShow, who:'you', mood:'h', txt:"Twelve hours, easy. At least nobody had to ask twice for petrol money." },
-    { if:s=>s.f.cancelledShow, who:'narr', txt:"You take the last flier down on the way home. Someone’s stuck another show over half of it. Doors at six. Different number at the bottom." },
+    { if:s=>s.f.cancelledShow, who:'narr', beats:warPackDownNews },
     { if:s=>!s.f.cancelledShow, who:'narr', beats:warPackDownNews }
   ]},
   { stage:7, promotes:false, loc:'One More Saturday', place:'Kitchen table · Thursday night', bg:'home', steps:[
@@ -4547,7 +4547,7 @@ function careerEcho(which,state) {
         : 'You show them where they can actually see past the front row. The girl picks two seats, then moves one so her dad isn’t blocking the smaller kid behind him.',null,{ctx})
     ];
   }
-  const coastAfterYou = which==='localDoors' && f.walked ? ternhavenAfterYou(state) : [];
+  const coastAfterYou = which==='localDoors' && canHearTernhavenNews(state) ? ternhavenAfterYou(state) : [];
   if (which==='localDoors' && (f.redgumPressPitch || f.fanHeadbands)) {
     const ctx={loc:'Outside the chemist',place:'A Thursday · On the way home',bg:'street'};
     return [
@@ -4564,16 +4564,25 @@ function careerEcho(which,state) {
   }
   return coastAfterYou;
 }
+function canHearTernhavenNews(state) {
+  const f=state.f;
+  // Older careers can reach the split without the newer tape-pitch flags.
+  return !!(coastPitchDone(state) || f.walked || f.madeDrop || f.leftDrop || f.builtLocals || f.localWarning);
+}
 function ternhavenAfterYou(state) {
-  const ctx={loc:'News from Ternhaven',place:'A few months after you stopped taking the coast dates',bg:'home'};
-  const local='You look for the names from the hall. The local trainees aren’t on it. The people who started writing the card have given the slots to their own wrestlers.';
+  const loc='News from Ternhaven';
+  const title={loc,place:'On your phone · The title clip',bg:'ternhavenSelfCrown'};
+  const takeover={loc,place:'On your phone · Next card',bg:'ternhavenNewRunningOrder'};
   return [
-    L('narr','Months after you left, a photo comes through. The Ternhaven promoter finally won the main belt. You remember how long he waited for that shot, and how short a match he could get through when you were still there.', 'n',{ctx}),
-    L('narr','The next time you see the belt it’s already round someone else’s waist. It was a short reign. The wrestlers who’d taken over the running order are deciding who works, who gets a title match, and who doesn’t come back.', 'n',{ctx}),
+    L('narr', (state.f.walked ? 'Months after you walked out of Ternhaven, ' : 'Months after your last Ternhaven date, ') +
+      'their page posts a clip. The promoter’s got the singles belt at last. The person filming starts to pan to the seats. “Get the belt, mate,” he says. The camera goes straight back to him.',null,{ctx:title}),
+    L('narr','The very next card, one of the visitors has the belt. In the clip after the show, he’s crossing names off the running order with the other travellers. The promoter’s still got the hall keys. Nobody asks him who’s on next month.',null,{ctx:takeover}),
     state.f.builtLocals
-      ? L('mara','Kip sends me the second poster. We’re not on it. We used to get there early to carry the chairs, even the nights we didn’t have a match. Now they’re asking if we can still do doors.', 's',
-        {ctx,nm:'Mara Holt',mail:[{id:'ternhaven-mara-new-card',channel:'dm',sender:'Mara Holt',subject:'The new Ternhaven card',body:'Kip sent me the poster. Our match is gone. They asked if we could still do doors.'}]})
-      : L('narr',local,'n',{ctx})
+      ? L('mara','Kip and I went down to ask about the opener. He was standing right there and told us to ask the bloke with the belt. They’d already given both spots to their mates. Said we could still do doors. We left the spare keys on the table. We’ll work out our next date ourselves.','d',
+        {ctx:{...takeover,place:'Mara’s message · After the new card'},nm:'Mara Holt',mail:[{id:'ternhaven-mara-new-card',channel:'dm',sender:'Mara Holt',subject:'The new Ternhaven card',body:'Kip and I asked about the opener. They’d put their own people in it. We handed the keys back. We haven’t booked anything else yet.'}]})
+      : L('narr',state.f.localWarning
+        ? 'You open the old message with Kip and Mara’s names. Neither is on the new sheet. The two visiting wrestlers you recognise were already booked for the main.'
+        : 'The local trainees have disappeared from the sheet. You recognise the new names from the other crew’s poster down south.',null,{ctx:takeover})
   ];
 }
 function charityIntervalBeats(state) {
@@ -4769,6 +4778,34 @@ function countryRingReturn(state) {
         : [];
   return [...callback,L('narr','There’s a bloke in the change room who has to be over sixty. Knees wrapped. Elbows wrapped. He still puts the old entrance jacket on like it fits.',null,{ctx})];
 }
+function kickIncidentBackstage() {
+  const bench={loc:'The Kick',place:'Framehouse · Behind the curtain',bg:'kickIncidentBench'};
+  const night={...bench,place:'Framehouse · By the service door',bg:'kickIncidentAmbulance'};
+  return [
+    L('opp','We on next, mate?','n',{ctx:bench,nm:'The Big Guy'}),
+    L('you','Not unless they’re paying you twice. We just went on.','h',{ctx:bench}),
+    L('opp','No, seriously. Are we on next?','s',{ctx:bench,nm:'The Big Guy'}),
+    L('narr','You wait for the punchline. It doesn’t come. He’s still got his wrist tape on, ready to go out. You catch the crew’s eye. Somebody calls an ambulance.',null,{ctx:bench}),
+    L('narr','He leaves with the ambulance crew. You watch the lights go past the loading bay. The next match’s music is still going inside.',null,{ctx:night})
+  ];
+}
+function kickIncidentRumour() {
+  const ctx={loc:'The Kick',place:'Home · A week later',bg:'home'};
+  return [
+    L('narr','You hear later it was a concussion. You haven’t put the clip up. Somebody else has already cut the finish down to a few seconds and posted it without either of you.',null,{ctx,
+      mail:[{id:'framehouse-kick-rumour',channel:'dm',sender:'A wrestler from Framehouse',subject:'A clip from Saturday',body:'Heads up. Someone’s sharing the finish in the group chat. They’re saying they won’t work with you now. Nobody’s asked what happened backstage.'}]}),
+    L('narr','A booker who was going to send a date asks if the story is true. Another one just stops answering.',null,{ctx})
+  ];
+}
+function kickIncidentPay() {
+  const ctx={loc:'The Kick',place:'Framehouse · The envelope',bg:'backstage'};
+  const pay=promoterPay('av',false,'quiet',{}).filter(beat=>beat.t!=='line');
+  return [
+    R({speaker:'Show costs',head:'What the night cost',txt:'You add up what it took to get to the show. The envelope isn’t going to cover all of it.',
+      e:{mon:-Math.min(s.mon,offerFare({v:'av'}))},ctx,mood:'tired'}),
+    ...pay.map(beat=>({...beat,ctx}))
+  ];
+}
 function redgumBackRoom(state) {
   const ctx=REDGUM_BACK_ROOM;
   const desk={...ctx,place:'The shed · At the bookings table',bg:'redgumBookingRoom'};
@@ -4789,8 +4826,10 @@ function warDoorMemory(state) {
 }
 function warPackDownNews(state) {
   const ctx={loc:'Pack-Down',place:'Home · A week after WAR',bg:'home'};
-  const next=L('narr','A week later the hall texts about another Saturday. You leave the message open. There’s a shift in the morning and you still haven’t sat down to count what the first show cost you.',null,{ctx});
-  return coastPitchDone(state) ? [next,...ternhavenAfterYou(state)] : [next];
+  const next=state.f.cancelledShow
+    ? L('narr','You take the last flier down on the way home. Someone’s stuck another show over half of it. Doors at six. Different number at the bottom.',null,{ctx:{...ctx,place:'Car park · On the way home',bg:'street'}})
+    : L('narr','A week later the hall texts about another Saturday. You leave the message open. There’s a shift in the morning and you still haven’t sat down to count what the first show cost you.',null,{ctx});
+  return canHearTernhavenNews(state) ? [next,...ternhavenAfterYou(state)] : [next];
 }
 function warRookieOpener(state) {
   const ctx={loc:'Your Show Night',place:'WAR · The first match',bg:'ownHall'};
@@ -5455,6 +5494,8 @@ const MOMENTS = {
   declanEntrance:{src:'assets/story-moments/declan-entrance.webp',room:'interstateHall',alt:'Cleric Declan gives a mock blessing in the aisle as the crowd loses interest in his entrance.',panel:'#301925',edge:'#ed7859',ink:'#fff1da',pos:'center',bill:'Cleric Declan',impact:'Twelve minutes later…'},
   daybreakCameraTerms:{src:'assets/story-moments/daybreak-camera-terms.webp',room:'backstage',decisionRoom:'backstage',alt:'A single video camera and a memory card sit beside an empty wrestling ring.',panel:'#1a2530',edge:'#d4a269',ink:'#fff0d1',pos:'center',impact:'One camera. Who keeps the footage?'},
   maraCharityBackstage:{src:'assets/story-moments/mara-marlowe-charity.webp',room:'backstage',decisionRoom:'backstage',alt:'Mara steps back with her notes while Marlowe gestures towards his camera case.',panel:'#211b28',edge:'#53c7c3',ink:'#fff0d8',pos:'center',impact:'During the interval'},
+  kickIncidentBench:{src:'assets/story-moments/kick-incident-bench.webp',room:'backstage',decisionRoom:'backstage',alt:'Bushido’s smile fades when the other wrestler asks again when their match is on.',panel:'#26202a',edge:'#dcb666',ink:'#fff0d3',pos:'center',impact:'Behind the curtain'},
+  kickIncidentAmbulance:{src:'assets/story-moments/kick-incident-ambulance.webp',room:'street',decisionRoom:'street',alt:'The ambulance crew are at the service door while Bushido stands back.',panel:'#171e30',edge:'#83aeea',ink:'#fff0d3',pos:'center',impact:'Outside Framehouse'},
   redgumBookingRoom:{src:'assets/story-moments/redgum-booking-room.webp',room:'backstage',decisionRoom:'backstage',alt:'Tara strikes a name off the running order while Cal watches across the booking table.',panel:'#251c23',edge:'#eb7057',ink:'#fff0d3',pos:'center',impact:'Redgum · Who gets booked'},
   warNateHandRaise:{src:'assets/story-moments/war-nate-hand-raise.webp',room:'ownHall',decisionRoom:'backstage',alt:'The referee raises Nate Vale’s hand while Bushido lets him take in the crowd.',panel:'#261a27',edge:'#f4bd63',ink:'#fff0d8',pos:'center',impact:'WAR · The first win'},
   daybreakMissingLights:{src:'assets/story-moments/daybreak-missing-lights.webp',room:'backstage',decisionRoom:'backstage',alt:'An empty light case sits beside the unfinished ring before the charity show.',panel:'#24212b',edge:'#cf915e',ink:'#ffedd3',pos:'center',impact:'Four hours to doors'},
@@ -5480,6 +5521,8 @@ const MOMENTS = {
   debutReplay: {src:'assets/story-moments/debut-replay.webp',room:'home',alt:'Andrew holds up his phone to show his grandfather the Kestrel match. His grandfather watches with his arms folded.',panel:'#282229',edge:'#daaa72',ink:'#ffead0',pos:'center'},
   bedtimeBook: {src:'assets/story-moments/bedtime-dragon.webp',room:'home',alt:'Andrew reads a picture book about a dragon with his daughters by the light of a bedside lamp.',panel:'#302334',edge:'#df9970',ink:'#ffeacb',pos:'center'},
   firstShirtTable: {src:'assets/story-moments/first-shirt-table.webp',room:'shed',alt:'The first small pile of wrestling shirts sits next to a pay envelope and a battered gear bag.',panel:'#2b222a',edge:'#d79663',ink:'#fce6ca',pos:'center'},
+  ternhavenSelfCrown: {src:'assets/story-moments/ternhaven-self-crown.webp',room:'home',alt:'The Ternhaven promoter grins with his singles belt while spectators start to leave.',panel:'#27212d',edge:'#e4ae55',ink:'#fff0d1',pos:'center',impact:'The title clip'},
+  ternhavenNewRunningOrder: {src:'assets/story-moments/ternhaven-new-running-order.webp',room:'home',alt:'A visiting wrestler has the singles belt and changes the running order. The promoter holds the hall keys as a local wrestler looks on.',panel:'#20252c',edge:'#63b9ad',ink:'#fff0d1',pos:'center',impact:'The next card'},
   ternhavenBelts: {src:'assets/story-moments/ternhaven-tag-belts.webp',room:'coastHall',alt:'Two tag-team belts with blank nameplates lie on a scuffed gear trunk beside the curtain.',panel:'#211d22',edge:'#dca968',ink:'#ffe9c5',pos:'center'},
   redgumExterior: { src:'assets/moments/redgum-shed-exterior.webp', room:'street', alt:'Redgum’s rusty training shed, with the roller door open and long grass outside.', panel:'#282020', edge:'#cd935f', ink:'#f7e0c4', pos:'center' },
   partyLocalRoad: { src:'assets/moments/party-local-drive.webp', room:'road', alt:'A car tows the ring trailer through local suburban streets on Saturday morning.', panel:'#182636', edge:'#e5aa78', ink:'#f6e4cb', pos:'center' },
@@ -5939,7 +5982,7 @@ const PLAYER_OUTFIT_BY_PLATE = Object.freeze({
   partySetup:'casual', partyCrew:'casual', partyPack:'casual', loadIn:'casual', countryRingCheck:'casual',
   oneOffRingReturn:'casual', interstateLoadoutShared:'casual', interstateLoadoutLeft:'casual',
   framehouseTapeReview:'casual', oneOffPayTable:'casual', gabeSideDoor:'casual', redgumExterior:'casual',
-  redgumBookingRoom:'casual', warNateHandRaise:'wrestler', maraCharityBackstage:'casual', daybreakCameraTerms:'casual', daybreakMissingLights:'casual', daybreakReplacement:'casual', daybreakLastCall:'casual', daybreakTagMemory:'casual', yourShowBudget:'casual',
+  ternhavenSelfCrown:'casual', ternhavenNewRunningOrder:'casual', kickIncidentBench:'wrestler', kickIncidentAmbulance:'casual', redgumBookingRoom:'casual', warNateHandRaise:'wrestler', maraCharityBackstage:'casual', daybreakCameraTerms:'casual', daybreakMissingLights:'casual', daybreakReplacement:'casual', daybreakLastCall:'casual', daybreakTagMemory:'casual', yourShowBudget:'casual',
   trainingYard:'training', trainingHall:'training', switchyard:'training', redgumTraining:'training',
   expoWaiting:'prep', curtainNerves:'prep', redgumBell:'prep', oneOffBoots:'prep', framehouseCameraCorner:'prep',
   garageSoloPromo:'wrestler', paidPromoShoot:'wrestler', garagePromoShoot:'wrestler',
@@ -6428,6 +6471,14 @@ function show(){
     return renderQ();
   }
   if (st.bout) {
+    if (st.bout === 'kickIncident') {
+      s.step++;
+      const ctx={loc:'The Kick',place:'Framehouse · In the ring',bg:'framehouse'};
+      const match=makeBout({opp:'The Big Guy',caller:'veteran',finish:'win',venue:'av',ctx});
+      Object.assign(match.b,{storySpot:'kickIncident',format:'sprint',ring:'standard'});
+      s.q=[match];s.qi=0;
+      return renderQ();
+    }
     if (st.bout === 'torch') {
       s.step++;
       const ctx={loc:'One More With Crimson',place:'WAL · In the ring',bg:'walHall'};
@@ -14671,7 +14722,7 @@ function bodyRead(b) {
   return bits.join(' ');
 }
 function ringsideCall(b) {
-  if (warRookieMatch(b)) return boutCue(b);
+  if (warRookieMatch(b) || kickIncidentMatch(b)) return boutCue(b);
   if (daybreakShowdown(b)) return {
     0:'Leroy’s still looking at his mates. Get the room on your side or set a pace you can keep.',
     1:'He’s trying to milk the moment. Catch him looking away or make him start clean.',
@@ -15383,7 +15434,7 @@ function matchMoveBeat(last, b) {
   if (motion==='bump' && ['slam','extra-finish'].includes(move)) return 'blocked-lift';
   return '';
 }
-function resultIsHeelKick(last) { return last?.move==='bushido-360' && last?.result?.heelKick===true; }
+function resultIsHeelKick(last) { return ['bushido-360','kick-booked-pin'].includes(last?.move) && last?.result?.heelKick===true; }
 function ringMoveBeat(impact,b) {
   const base=MOVE_BEATS[impact];
   if(impact==='npc-strike' && b.opponentStyle==='bull')
@@ -16590,6 +16641,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     0:'Four-minute singles · Get their attention',1:'Turnaround · Set up the finish',
     3:'Go home · Take the agreed win'
   });
+  if (kickIncidentMatch(b)) Object.assign(STAGE_JOB,{
+    0:'Get the room watching',1:'Listen for the cue',3:'The agreed finish'
+  });
   if (warRookieMatch(b)) Object.assign(STAGE_JOB,{
     0:'Let Nate get them watching',1:'Give Nate a reason to believe',3:'The agreed finish · Nate gets the pin'
   });
@@ -17100,7 +17154,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.className = 'choice-btn';
     button.dataset.tactic = key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    const rookieInk={'war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
+    const rookieInk={'kick-settle':'lock','kick-play-rail':'lock','kick-keep-cue':'breath','kick-sell-turn':'sell','kick-booked-pin':'bushido-360','war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
     button.append(ComicHud.moveArt(suplex?'suplex':rookieInk||key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear)));
     button.id = 'matchCall' + index;
     if (index < 9) button.setAttribute('aria-keyshortcuts', String(index + 1));
@@ -17898,6 +17952,17 @@ function finishMedicalBout(it,result) {
     .map(beat=>({...beat,w,look:'wrestler'}))];
 }
 function finishBout(it, result) {
+  if (kickIncidentMatch(it.b)) {
+    const {b,ctx}=it, wear=matchBodyBill(b,{result});
+    recordStoryVenue(it.venue,'Won the match');
+    s.f.publicMatchWorked=true;
+    s.lastSinglesOpponent=it.opp;
+    s.log.push({stage:curStage(),loc:ctx.loc,t:'Won the Framehouse match by pinfall'});
+    return [R({kind:'match',speaker:'After the bell',head:'Win by pinfall',mood:'n',look:'wrestler',
+      txt:'The referee raises your hand. Your opponent sits up, then follows you through the curtain. From the seats it looks like the end of any other match.',
+      ctx,matchCard:{opp:it.opp,tone:'win',line:'Won as agreed · Referee counted three'},
+      e:{bod:-wear},bumps:b.takenBumps||0,comicPanels:b.comicPanels?.slice()})];
+  }
   if (result.method==='medical') return finishMedicalBout(it,result);
   const { b, ctx, w } = it, { won, draw } = result;
   if (!b.drill && !b.tag && !b.mask) s.lastSinglesOpponent = it.opp;
@@ -19467,6 +19532,7 @@ function validBout(it) {
       && Object.values(LIVE_MICS).some(mic=>mic.name===it.opp))
     && (!(b.storySpot==='daybreakDebut' || daybreakShowdown(b)) || it.venue==='johnny' && it.opp===(daybreakShowdown(b)?'Leroy':'Lucky Lachlan') && b.format==='sprint' &&
       b.finish==='win' && !b.tag && !b.drill && !b.mask)
+    && (!kickIncidentMatch(b) || it.venue==='av' && it.opp==='The Big Guy' && b.format==='sprint' && b.finish==='win' && !b.tag && !b.mask && !b.drill)
     && (!warRookieMatch(b) || it.venue==='johnny' && it.opp==='Nate Vale' && b.format==='sprint' &&
       b.finish==='loss' && !b.tag && !b.drill && !b.mask)
     && (b.firstTag == null || b.firstTag===true && it.venue==='oneoff' && !!b.tag && b.format==='tag' && !b.drill && !b.mask)
@@ -19474,7 +19540,8 @@ function validBout(it) {
     && (b.last?.tagCount == null || b.last.move==='pair-double' && b.sixBeat && !!b.tag && b.phase===2
       && Number.isInteger(b.last.tagCount) && b.last.tagCount>=1 && b.last.tagCount<=5 && !b.last.result)
     && (b.fullSpotSaved == null || b.fullSpotSaved===true && !!b.botchedSpot && b.spotResponse==='retry-spot')
-    && (b.last?.result?.heelKick == null || b.last.result.heelKick===true && b.last.move==='bushido-360' && b.last.result.won===true && bushidoHeelKickCall(b))
+    && (b.last?.result?.heelKick == null || b.last.result.heelKick===true && b.last.result.won===true &&
+      (b.last.move==='bushido-360' && bushidoHeelKickCall(b) || b.last.move==='kick-booked-pin' && kickIncidentMatch(b) && b.phase===3))
     && (b.last?.result?.finishFlare == null || b.last.move==='booked' && b.last.result.finishFlare===b.flare && Object.hasOwn(INJURIES,b.flare))
     && (b.partyGentle==null || b.partyGentle===true && b.carny==='party' && !b.tag && !b.drill)
     && (b.ringTrade==null || ['shared','took','paced'].includes(b.ringTrade) && usesRingTrades(b))
@@ -19512,7 +19579,7 @@ function validBout(it) {
        b.awardCard==='cup' && b.carny==='carnival' && !b.tag ||
        b.awardCard==='tag' && it.venue==='widebay' && !!b.tag))
     && (b.contenderBilled == null || b.contenderBilled===true && b.storySpot==='johnny')
-    && (b.storySpot == null || b.storySpot==='daybreakDebut' || warRookieMatch(b) || daybreakShowdown(b) || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
+    && (b.storySpot == null || b.storySpot==='daybreakDebut' || warRookieMatch(b) || kickIncidentMatch(b) || daybreakShowdown(b) || Object.hasOwn(STORY_EXCHANGES, b.storySpot))
     && (b.production == null || b.production === SHOW_CARDS[it.venue]?.production || b.carny==='party' && b.production==='curfew')
     && (b.format == null || (!b.drill && Object.hasOwn(BOUT_FORMATS, b.format)))
     && (b.format === 'tag' ? validTag(b.tag) : b.tag == null)
