@@ -4113,47 +4113,38 @@ const story = [
     { who:'narr', favourBeat:'share', beats:cardCalls },
     { who:'wife', mood:'n', txt:"Put the venue deposit down first. Then insurance, the ring and the host. Don’t tell me we’ll make the wages back on the door. I want to know what we do if the door’s quiet." },
     { who:'you', mood:'d', txt:s=>cardSupportText(s, true) },
-    { who:'narr', txt:"Marlowe hears about it. He offers to cover part of the venue cost if he gets the footage to sell." },
-    { who:'narr', txt:"A few wrestlers quietly warn you. He keeps early matches, the bad ones, and uses them later to keep people in line." },
-    { if:s=>s.f.avtape, who:'you', mood:'a', txt:"You remember how many times he mentioned he was ‘helping you’ with that clip." },
-    { who:'av', mood:'h', txt:"I’m just trying to help the scene. You know that." },
-    { who:'you', choice:true, label:"Marlowe’s offer", prompt:"He’ll cover part of the venue. In return he wants the footage. What do you do?", options:[
-      { t:"Turn Marlowe down. Fund it yourself.",
-        preview:s=>"Pay the $80 deposit now. Everyone keeps their footage. "+warCashAfter(s,80), e:{mon:-80, ow:8, rp:3}, f:'clean',
-        res:"Marlowe starts sending messages about who owes him. The wrestlers find out you paid for the room yourself and will let them keep their matches. You tell them everyone will get a copy of their own match." },
+    { if:warNeedsDeposit, who:'narr', txt:"You’re short of the deposit. You can work the extra shifts and take a later Saturday. Then Marlowe hears the first date might fall through." },
+    { if:warNeedsDeposit, who:'av', mood:'h', txt:"I can hold the date for you. I pay the deposit. I get the masters and everything you shoot, even the stuff between matches." },
+    { if:warNeedsDeposit, who:'you', mood:'a', txt:"Last time it was ‘just a clip’. You were still bringing it up months later." },
+    { if:warNeedsDeposit, who:'narr', txt:"The deadline is Friday. One of the wrestlers you called asks who’s on camera before they agree to put their name on the poster." },
+    { who:'you', choice:true, label:"Marlowe’s offer", prompt:s=>warNeedsDeposit(s)
+      ? "Work the extra shifts and book later, or keep this date on Marlowe’s terms?"
+      : "You can cover the venue deposit yourself. Keep the booking and the footage independent.", options:[
+      { t:"Book the hall yourself.",
+        preview:s=>"Pay the $80 deposit. The wrestlers keep their footage. "+warCashAfter(s,80), if:s=>!warNeedsDeposit(s), e:{mon:-80, ow:8, rp:3}, f:'clean',
+        res:"You transfer the deposit yourself. On the call sheet you put it in writing: everyone goes home with their own match. Marlowe isn’t on the production list." },
       { t:"Turn Marlowe down. Work until you can pay the deposit.",
-        preview:s=>"Earn the missing $"+(80-s.mon)+" first. Pay the $80 deposit in full and keep the footage yours. The extra shifts cost Body.",
-        if:s=>s.mon<80, e:s=>({mon:-s.mon,bod:-4,ow:8,rp:3}), f:'clean',
-        res:"You tell Marlowe no. You work until the last of the deposit is in the account, then transfer the full eighty to the hall yourself. The late shifts leave you sore, but nobody has to ask Marlowe for their own match." },
-      { t:"Take Marlowe’s offer, but film your own copies and give them away free.",
-        preview:s=>"Marlowe pays his share. You pay $40 for your own camera and keep copies for the wrestlers. "+warCashAfter(s,40), f:'keptShowCopies', e:{mon:-40, ow:4, rp:2},
-        res:"He pays his share straight to the venue. You cover the second camera. Every wrestler gets their match free the week after. Marlowe finds out at the venue. His face does something you’ll remember." },
-      { t:"Take it. Deal with the footage later.",
-        preview:"No cash out today. Marlowe gets the masters and raw takes; some wrestlers may pull out.", f:'marloweShowRights', e:{rp:-4, ow:-3},
-        res:"He pays the venue directly and asks for every file, including the raw takes. You have to tell the wrestlers what you agreed to." }
+        preview:s=>"Earn the missing $"+(80-s.mon)+" first. Take a later Saturday and keep the footage. The extra shifts cost 4 Body.",
+        if:warNeedsDeposit, e:s=>({mon:-s.mon,bod:-4,ow:8,rp:3}), f:'clean',
+        res:"You tell Marlowe no and ask the hall for a later Saturday. The extra shifts leave you sore, but you transfer the full eighty yourself. Nobody has to ask Marlowe for their own match." },
+      { t:"Last resort: let Marlowe pay the deposit.",
+        if:warNeedsDeposit, preview:warMarlowePreview, f:'marloweShowRights', e:{rp:-4, ow:-3},
+        res:s=>{
+          const losses=ownCardPlan(s).lostToMarlowe;
+          return "Marlowe transfers the deposit. The date is safe, but he wants every file. " +
+            (losses.length ? losses.join(', ') + (losses.length===1 ? " crosses their name off the running order. " : " cross their names off the running order. ") : "") +
+            "The charity host won’t work a Marlowe show. You have to find someone else for the mic.";
+        } }
+
     ]}
   ]},
   { stage:7, promotes:true, loc:'The Host', place:'Two weeks out', bg:'home', steps:[
-    { who:'narr', txt:s => s.f.hostBacked
-        ? "You ask the host from the charity card back. She says yes if Marlowe stays out of the room. You pass on the condition when you send the final call sheet."
-        : s.f.hostAsked ? "You ask the charity host back. She would rather not. The person she recommends has never worked with Marlowe."
-        : s.f.hostSwapped ? "The host you replaced at the charity show doesn’t reply. You book somebody else and tell her who’ll be in the building."
-        : "You book a host. She asks who’s on the door and who she calls if she needs a hand." },
-    { who:'narr', txt:s=>s.f.hostBacked
-        ? "Marlowe messages her anyway. She sends you a screenshot and asks if you meant what you put on the call sheet."
-        : "Marlowe starts messaging the host directly. Comments about how she looks. Offers to ‘help her career’. She saves the messages and sends them to you." },
-    { who:'narr', txt:"She’s uncomfortable and thinking about pulling out. You can change who is allowed backstage, not what’s already in her inbox." },
-    { who:'you', choice:true, label:"The host", prompt:"It’s your show. What do you do?", options:[
-      { t:"Tell Marlowe to stop. Keep him out of the dressing room.",
-        preview:"You tell him to stop. He stays out of the dressing room.", f:'ownHostBacked', e:{rp:4, ow:4},
-        res:"You put it in writing, tell the door staff, and ask if she still wants the job. She does, now she knows who’ll back her. Marlowe posts something vague about loyalty. Nobody likes it." },
-      { t:"Ask her if she wants off it. No hard feelings.",
-        preview:"You ask her. No hard feelings either way.", f:'ownHostAsked', e:{rp:1},
-        res:"She wants to stay, but she doesn’t want him given her number again. You tell everyone on the card to go through you, not her, about changes to the show." },
-      { t:"Swap in someone else quietly so there’s no drama.",
-        preview:"You swap someone in. Nobody makes a scene.", f:'ownHostSwapped', e:{rp:-5},
-        res:"You replace her without asking what would let her stay. A couple of the women on the card stop answering your messages. You’re going over the mic notes with somebody new just when you should be checking the ring." }
-    ]},
+    { if:s=>!warWorksWithMarlowe(s), who:'narr', txt:s=>s.f.hostBacked
+        ? "The host from the charity show sees the call sheet. Marlowe isn’t on it. She agrees to come back and asks if she can introduce the rookie herself."
+        : "You book an independent host. You give her the running order and the door contact. Nobody else gets her number." },
+    { if:warWorksWithMarlowe, who:'narr', txt:"You tell the charity host who’s filming. ‘Last time I sent you the screenshots,’ she says. ‘I’m not doing another one with him.’ You take her off the sheet and keep her number private." },
+    { if:warWorksWithMarlowe, who:'narr', txt:"You find a replacement. She’s never worked a wrestling show, so you spend soundcheck walking her through the cues. Marlowe gets a seat by the camera, not a pass to the dressing room." },
+    { if:warWorksWithMarlowe, who:'narr', txt:"You print another running order. The host circles the opening match and asks you which name to call first." },
     { who:'narr', month:true }
   ]},
   { stage:7, promotes:true, loc:'Your Show Night', place:'Function room · Show week', bg:'ownHall', steps:[
@@ -4163,8 +4154,8 @@ const story = [
           ? "The charity card never opened. You’ve gone back to the same venue for a separate booking, under your own name. This time you’re there to put on a show and pay the wrestlers."
           : "It’s your first card. The venue gets paid first, then the ring crew and the wrestlers. You haven’t promised the ticket money to anybody else." },
     { who:'narr', ctx:LATE_STORY_PLATES.budget, txt:"The hall keeps the bar. Part of the hire is covered through the venue deal, but the rest is on you. Write down what’s still needed for the card, the crew, and the wrestlers’ envelopes." },
-    { who:'narr', txt:"Rival promotions find out Marlowe was ever involved. The posters you put up start getting ripped down." },
-    { if:s=>!s.f.clean, who:'narr', txt:"One rival promoter is telling people the whole thing is a scam." },
+    { who:'narr', txt:s=>warWorksWithMarlowe(s) ? "The rival promoters hear who backed the date. They start putting their flyers over yours." : "Someone from a rival promotion starts putting their flyers over yours. They don’t need Marlowe as an excuse." },
+    { if:warWorksWithMarlowe, who:'narr', txt:"One rival promoter is telling people the whole thing is a scam." },
     { who:'wife', mood:'d', txt:s=>cardSupportText(s) },
     { who:'you', choice:true, label:"Show night", ctx:LATE_STORY_PLATES.budget, prompt:cardDecisionPrompt, options:[
       { t:"Run it. Pay people. Give them their matches.",
@@ -4552,15 +4543,19 @@ function ownCardPlan(state) {
   if (state.f.favour_share==='guarantee') wrestlers.push('Shane Danger');
   if (stoodUpToJohnny(state)) wrestlers.push('Lucky Lachlan');
   if (stoodUpToJohnny(state) || state.f.veteranRoom) wrestlers.push('Tex Wilde');
-  const lostToFootage = (state.f.marloweShowRights || state.f.charityLeverage || state.f.warMarloweCut)
-    ? wrestlers.filter(name => ['Dazza Blaze', 'Nate Vale', 'Tex Wilde'].includes(name)) : [];
-  const confirmed = wrestlers.filter(name => !lostToFootage.includes(name));
+  const uniqueWrestlers = [...new Set(wrestlers)];
+  const lostToEarlierFootage = (state.f.charityLeverage || state.f.warMarloweCut)
+    ? uniqueWrestlers.filter(name => ['Dazza Blaze', 'Nate Vale', 'Tex Wilde'].includes(name)) : [];
+  const lostToMarlowe = state.f.marloweShowRights
+    ? uniqueWrestlers.filter(name => !lostToEarlierFootage.includes(name) && ['Dazza Blaze', 'Nate Vale', 'Tex Wilde', 'Mara Holt'].includes(name)) : [];
+  const lostToFootage = [...lostToEarlierFootage, ...lostToMarlowe];
+  const confirmed = uniqueWrestlers.filter(name => !lostToFootage.includes(name));
   const body = injuryRestrictions(state);
   const crewCost = crew ? 0 : body.noLifting ? 45 : 25;
   const shaneGuarantee=state.f.favour_share==='guarantee'?20:0;
   const smallCost = 30 + crewCost + shaneGuarantee + (confirmed.length ? 0 : 20);
   const fullCost = 90 + crewCost + shaneGuarantee;
-  return { crew, crewCost, confirmed, lostToFootage, smallCost, fullCost,
+  return { crew, crewCost, confirmed, lostToEarlierFootage, lostToMarlowe, smallCost, fullCost,
     canRunFull:confirmed.length >= 2 && state.mon >= fullCost };
 }
 function warVisionBeats() {
@@ -4620,12 +4615,9 @@ function cardSupportText(state, initial = false) {
       : 'You’ll need to pay for an extra pair of hands.'));
   }
   if (plan.confirmed.length) notes.push(plan.confirmed.join(', ') + (plan.confirmed.length === 1 ? ' says yes to a paid match.' : ' all say yes to a paid match.'));
-  if (!initial && state.f.keptShowCopies) notes.push('You show them the message promising everyone a copy. The names stay on the running order.');
-  if (plan.lostToFootage.length) notes.push(plan.lostToFootage.join(', ') + ' won’t work' +
-    (state.f.marloweShowRights ? ' while Marlowe has the rights to this card.' : ' after what happened with the earlier footage.'));
-  if (!initial && state.f.ownHostBacked) notes.push('Door staff have the access list. Marlowe is not on it.');
-  if (!initial && state.f.ownHostAsked) notes.push('The host is still on. Changes to the show go through the booker, not her.');
-  if (!initial && state.f.ownHostSwapped) notes.push('There’s a new name on the mic. She’s still going over the sheet before doors.');
+  if (plan.lostToEarlierFootage.length) notes.push(plan.lostToEarlierFootage.join(', ') + ' won’t work after what happened with the earlier footage.');
+  if (plan.lostToMarlowe.length) notes.push(plan.lostToMarlowe.join(', ') + ' pulled out because Marlowe has the rights to this card.');
+  if (!initial && warWorksWithMarlowe(state)) notes.push('The charity host declined. Her replacement is on the mic, and Marlowe has no backstage pass.');
   if (initial && ['bumped','burned'].includes(state.peers['Dazza Blaze'])) notes.push('Dazza says he still remembers who took his spot. He leaves you to find someone else.');
   if (initial && state.peers['Cal Mercer'] === 'overruled') notes.push('Cal asks who would get to call his match. The conversation ends there.');
   if (initial && state.f.warOwned) notes.push('You already paid for the webseries camera and gave them their matches.');
@@ -4633,6 +4625,14 @@ function cardSupportText(state, initial = false) {
   if (state.f.favour_share==='guarantee') notes.push('Shane is on the card. His extra $20 is in the budget. The petrol money he owes hasn’t come back.');
   if (initial && state.f.favour_share==='no') notes.push('Shane hasn’t shared the flyer since you said there wasn’t a spot in it for him.');
   return notes.join(' ');
+}
+function warNeedsDeposit(state) { return state.mon < 80; }
+function warWorksWithMarlowe(state) { return state.f.marloweShowRights || state.f.keptShowCopies; }
+function warMarlowePreview(state) {
+  const plan=ownCardPlan({...state, f:{...state.f, marloweShowRights:true}});
+  return "Pay $0 now. Give Marlowe the masters and raw footage. Lose the charity host" +
+    (plan.lostToMarlowe.length ? ' and ' + plan.lostToMarlowe.join(', ') : '') + '.' +
+    (plan.confirmed.length < 2 ? ' Smaller card only.' : '');
 }
 function warCashAfter(state,cost) {
   return '$'+Math.max(0,state.mon-cost)+' left after paying.';
@@ -4662,7 +4662,7 @@ function showWarChoiceBudget(box,state,label) {
   const cells=label==='Marlowe’s offer' ? [
       ['Cash on hand','$'+state.mon,'Before this decision'],
       ['Your deposit','$80',quote(80)],
-      ['Your camera','$40',quote(40)]]
+      warNeedsDeposit(state) ? ['Marlowe’s deposit','$0','He keeps the footage'] : ['Footage rights','Yours','Wrestlers keep their matches']]
     : [
       ['Cash on hand','$'+state.mon,'Ticket sales not counted'],
       ['Smaller card','$'+plan.smallCost,quote(plan.smallCost)],
@@ -4807,8 +4807,12 @@ function endingFor(state){
   const ranShow = state.f.showPath && !state.f.cancelledShow;
   if (ranShow) return epilogue('Your Own Show','Ending · W.A.R.','ending-own-show',
     'Bushido hands a sealed envelope to a member of the crew while the ring comes down behind them.',
-    'At Wrestling Amongst Revolution, the main event helps pack the ring. Everyone gets paid before the trailer leaves. A rookie and a veteran film a promo and keep their own clip. Next month the crowd quotes it back at them.' +
-    '\n\nTwo familiar faces offer to bring their boys if they can write the card. “Nah, we’re good. Nobody brings their own card here.”' +
+    (state.f.marloweShowRights
+      ? 'At Wrestling Amongst Revolution, the main event helps pack the ring and everyone gets paid. But the charity host and the wrestlers who walked aren’t there to see it. When a rookie asks for their match, you have to give them Marlowe’s number. On the quote for the next show, you circle the deposit. This time it has to come out of your pocket.'
+      : 'At Wrestling Amongst Revolution, the main event helps pack the ring. Everyone gets paid before the trailer leaves. A rookie and a veteran film a promo and keep their own clip. Next month the crowd quotes it back at them.') +
+    (state.f.marloweShowRights
+      ? '\n\nTwo familiar faces offer to bring their boys if they can write the next card. “Nah, we’re good.” You know what the first favour cost you.'
+      : '\n\nTwo familiar faces offer to bring their boys if they can write the card. “Nah, we’re good. Nobody brings their own card here.”') +
     '\n\nA booker up the road borrows the idea. In his next clip, a trainee gets an entrance of her own. She’s got no mates on the committee. She’s just good. You watch her whole match.');
   if (state.f.cancelledShow) return epilogue('The Room Stays Dark','Ending · Called off the show','ending-room-dark',
     'Bushido takes down the flyer at the locked hall on a rainy evening.',
