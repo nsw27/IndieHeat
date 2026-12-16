@@ -2935,8 +2935,15 @@ function workSaltlineOvertime(it,call) {
   if (it.venue!=='interstate' || !b.tag || b.phase!==3 || b.last || b.inRingInjury ||
       b.saltlineClock!=='extra' || b.saltlineOvertime!=='pending' || !['crowd','corner'].includes(call)) return false;
   b.saltlineOvertime=call;
-  if (call==='crowd' && b.heat>=2) b.heat=Math.min(6,b.heat+1);
-  if (call==='corner') b.tag.sync=Math.min(4,b.tag.sync+1);
+  if (call==='crowd') {
+    if(b.heat>=2) b.heat=Math.min(6,b.heat+1);
+    if(b.tag.legal==='you') b.wear=Math.min(12,(b.wear||0)+1);
+    else b.tag.wind=Math.max(0,b.tag.wind-1);
+  }
+  if (call==='corner') {
+    b.tag.sync=Math.min(4,b.tag.sync+1);
+    b.trust=Math.min(4,b.trust+1);
+  }
   return true;
 }
 const INTERSTATE_ROAD={loc:SALTLINE,place:'Eight hours later · At the loading door',bg:'saltlineArrival'};
@@ -7753,6 +7760,7 @@ function genPost(cfg, scene){
     if(cfg.venue==='interstate') {
       it.ctx={...it.ctx,loc:SALTLINE,place:'Before the bell · Tag match'};
       it.b.heat=1;
+      it.b.tagFullArc=true;
       if(s.f.interstateRoadShared || s.f.interstateRoadSolo) {
         const loss=s.f.interstateRoadSolo?2:1;
         it.b.wind=Math.max(1,it.b.wind-loss);it.b.tag.wind=Math.max(1,it.b.tag.wind-1);
@@ -17092,7 +17100,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   steps.setAttribute('aria-label','Match beats');
   const STAGE_JOB = b.mask && b.heelCharacter
     ? { 0:'Shine · give the babyface the first exchange', 1:'Heat · take control and listen', 5:'Hope · leave a small opening', 6:'Cutoff · take control again', 2:'Comeback · call it for the babyface', 4:'Near fall · decide if they need a close count', 3:'Finish · give them the booked pin' }
-    : b.tag ? {0:'Opening · Decide who starts',1:'Cutoff · Get the ref on your corner',2:'Hot tag · Bring the fresh partner in',3:'Finish · Check who’s legal'}
+    : b.tag ? b.tagFullArc
+      ? {0:'Shine · Decide who starts',1:'Heat · Work from their corner',5:'Hope · Show the crowd a gap',6:'Cut-off · They take it back',2:'Comeback · Bring in the fresh partner',3:'Finish · Check who’s legal'}
+      : {0:'Opening · Decide who starts',1:'Cut-off · Get the ref on your corner',2:'Hot tag · Bring the fresh partner in',3:'Finish · Check who’s legal'}
     : b.format === 'rumble'
     ? { 0:'They promised you a shine', 1:'Someone throws it for real', 3:'The pop was never yours' }
     : b.heelCharacter ? { 0:'Opening · give them someone to back', 1:'Heat · take over and listen', 5:'Hope · leave a small opening', 6:'Cutoff · take control again', 2:'Comeback · cue the babyface', 4:'Near fall · make them believe', 3:'Finish · give them the booked pin' }
@@ -17122,7 +17132,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   if (warRookieMatch(b)) Object.assign(STAGE_JOB,{
     0:'Let Nate get them watching',1:'Give Nate a reason to believe',3:'The agreed finish · Nate gets the pin'
   });
-  const STAGE_NAME = warRookieMatch(b) ? {0:'Opening',1:'Build Nate up',3:'Finish'} : daybreakShowdown(b) ? {0:'Opening',1:'Turnaround',2:'Fightback',3:'Finish'} : b.storySpot==='daybreakDebut' ? {0:'Opening',1:'Turnaround',3:'Finish'} : b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? { 0:'Opening', 1:'Cutoff', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
+  const STAGE_NAME = warRookieMatch(b) ? {0:'Opening',1:'Build Nate up',3:'Finish'} : daybreakShowdown(b) ? {0:'Opening',1:'Turnaround',2:'Fightback',3:'Finish'} : b.storySpot==='daybreakDebut' ? {0:'Opening',1:'Turnaround',3:'Finish'} : b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? b.tagFullArc ? {0:'Shine',1:'Heat',5:'Hope',6:'Cut-off',2:'Comeback',3:'Finish'} : { 0:'Opening', 1:'Cut-off', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
   exchange.hidden = false;
   exchange.textContent = result ? (b.drill ? 'Practice complete' : 'Match complete') : b.controlLostAt===b.phase ? 'Cut off · Out of stamina' : heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
     : last?.move==='pair-near-save' ? 'Partner breaks the count at two'
@@ -17670,9 +17680,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     $('matchPrompt').hidden=false;
     $('matchPrompt').textContent='The ref gives you two more minutes. Robby points to the front row.';
     if (!job.hidden) job.querySelector('strong').textContent='Play one more exchange before the agreed finish.';
-    for (const [key,label,preview,asset] of [
-      ['crowd','Let the front row set the pace', b.heat>=2 ? '+1 Crowd if the meter isn’t full. No extra Stamina.' : 'The room’s too quiet for a chant. No extra Stamina.', 'saltline-front-row'],
-      ['corner','Run one clean exchange with Robby','+1 Teamwork if not full. No extra Stamina.','saltline-tag-reach']
+    const you=b.tag.legal==='you';
+    for (const [key,label,now,after,asset] of [
+      ['crowd','Let the front row set the pace', (b.heat>=2 && b.heat<6 ? '+1 Crowd' : 'Crowd unchanged')+
+        (you ? '' : b.tag.wind ? ' · −1 Robby Stamina' : ' · Robby’s spent'), you && b.wear<12 ? '−1 Body' : '0 extra Body', 'saltline-front-row'],
+      ['corner','Run one clean exchange with Robby',(b.tag.sync<4 ? '+1 Teamwork' : 'Teamwork full')+
+        (b.trust<4 ? ' · +1 Trust' : ' · Trust full'),'0 extra Body','saltline-tag-reach']
     ]) {
       const option=document.createElement('button');
       option.type='button';option.className='choice-btn';option.dataset.move='saltline-'+key;
@@ -17681,7 +17694,13 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const img=document.createElement('img');img.alt='';img.src=artworkURL('assets/story-moments/'+asset+'.webp');ink.append(img);
       const copy=document.createElement('span');copy.className='bout-action-copy';
       const name=document.createElement('strong');name.className='match-call-full-name';name.textContent=label;
-      const note=document.createElement('span');note.className='bout-action-cost';note.textContent=preview;
+      const note=document.createElement('span');note.className='bout-action-cost';
+      for(const [when,detail] of [['Now',now],['After bell',after+' · −1 Rep for running long']]){
+        const row=document.createElement('span');row.className='bout-impact-readout';
+        const stamp=document.createElement('small');stamp.className='bout-impact-when';stamp.textContent=when;
+        const stat=document.createElement('strong');stat.dataset.impact=detail.startsWith('+')?'gain':detail.startsWith('−')?'cost':'neutral';
+        stat.textContent=detail;row.append(stamp,stat);note.append(row);
+      }
       copy.append(name,note);option.append(ink,copy);
       option.onclick=()=>{
         if (!option.isConnected || !workSaltlineOvertime(it,key)) return;
@@ -17739,14 +17758,14 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.className = 'choice-btn';
     button.dataset.tactic = key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    const rookieInk={'swerve-counter':'technical-cover','swerve-witness':'go-home','swerve-give':'give-two','pair-near-save':'take-two','pair-screen-save':'pair-stop-shortcut','pair-bait-save':'take-two',
+    const rookieInk={'pair-cutoff-sell':'sell','pair-cutoff-ground':'breath','swerve-counter':'technical-cover','swerve-witness':'go-home','swerve-give':'give-two','pair-near-save':'take-two','pair-screen-save':'pair-stop-shortcut','pair-bait-save':'take-two',
       'crowd-ride':'flash','crowd-breathe':'breath','shane-steal-focus':'catch-showboat','shane-feed-focus':'lock',
       'gabe-catch':'flash','gabe-wait':'ropes','gabe-reset':'breath',
       'payoff-wrist':'lock','payoff-ropes':'rush','payoff-crowd':'flash','payoff-push':'rush','payoff-ground':'breath',
       'declan-break':'ropes','declan-reverse':'flash','declan-give':'give-ash-finisher','rocco-switch':'flash','rocco-talk':'lock','rocco-stand':'sell',
       'declan-read-finish':'flash','declan-yield-finish':'give-ash-finisher','two-rope':'ropes','rebound-send':'ropes','rebound-catch':'lock','rebound-dropkick':'rush','kick-settle':'lock','kick-play-rail':'lock','kick-keep-cue':'breath','kick-sell-turn':'sell','kick-booked-pin':'bushido-360','war-let-lead':'lock','war-show-the-room':'lock','war-find-the-cue':'breath','war-give-the-nearfall':'give-two','war-cradle':'safe-singles','war-payoff':'safe-singles'}[key];
     const actionInk=ComicHud.moveArt(suplex?'suplex':rookieInk||key,b,!s.circuit && !b.mask && !!(s.babyfaceNamed||b.bushidoGear));
-    if (it.venue==='interstate' && key==='pair-hot') {
+    if (it.venue==='interstate' && ['pair-hot','pair-hope-reach','pair-hope-signal'].includes(key)) {
       const art=actionInk.querySelector('img');
       if(art)art.src=artworkURL('assets/story-moments/saltline-tag-reach.webp');
     }
@@ -17900,7 +17919,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
           note.append(warning);
         }
       }
-      const immediate=impacts.filter(i=>i.name!=='Body wear');
+      const immediate=impacts.filter(i=>i.name!=='Body wear' && i.name!=='Base Rep');
+      const careerImpacts=impacts.filter(i=>i.name==='Base Rep');
       const short=document.createElement('span');short.className='match-quick-stakes';short.id='matchQuick'+index;
       const gain=immediate.find(i=>i.value>0);
       const costHit=immediate.find(i=>i.value<0);
@@ -17934,7 +17954,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         note.append(strip);
       };
       if(immediate.length) effects('Now',immediate);
-      if(body&&!b.drill||regional) effects('After bell',[],regional);
+      if(body&&!b.drill||regional||careerImpacts.length) effects('After bell',careerImpacts,regional);
       if(carry) {
         const outlook=document.createElement('span');outlook.className='match-career-outlook';
         const when=document.createElement('small');when.textContent='Career';
@@ -18738,7 +18758,7 @@ function finishBout(it, result) {
   const drawCost = !b.drill && !b.mask && s.ca >= CROWD_BEHIND.roar.ca && b.heat < 4 && !result.changedFinish;
   const savedCalSpot=it.opp==='Cal Mercer' && b.fullSpotSaved && !result.changedFinish && !result.fumbled && !result.method && won===(b.finish==='win');
   const rep = (result.changedFinish && !result.opponentChanged && !result.method ? surprisePinRep(won) : result.rep) + (featureDelivered ? 2 : 0)
-    + (savedCalSpot ? 1 : 0) + (drawCost ? -1 : 0) - Number(b.saltlineClock==='extra');
+    + (savedCalSpot ? 1 : 0) + (drawCost ? -1 : 0) - Number(b.saltlineClock==='extra') + (b.tagCraftRep||0);
   const expo = b.storySpot === 'expo';
   const expoWonOver = expo && !result.changedFinish && !result.method && !result.fumbled && b.heat >= 4;
   const behind = crowdBehind(b, result);
@@ -20346,6 +20366,8 @@ function validBout(it) {
     && (b.partyGentle==null || b.partyGentle===true && b.carny==='party' && !b.tag && !b.drill)
     && (b.ringTrade==null || ['shared','took','paced'].includes(b.ringTrade) && usesRingTrades(b))
     && (b.partyOpenedWithKid == null || b.partyOpenedWithKid===true && b.carny==='party' && !b.tag && !b.drill)
+    && (b.tagFullArc==null || b.tagFullArc===true && it.venue==='interstate' && !!b.tag && b.sixBeat===true)
+    && (b.tagCraftRep==null || b.tagFullArc===true && b.tagCraftRep===1)
     && (b.saltlineOvertime==null || b.saltlineClock==='extra' && ['pending','crowd','corner'].includes(b.saltlineOvertime))
     && (b.saltlineClock==null || it.venue==='interstate' && !!b.tag && b.phase===3 && ['on-time','extra'].includes(b.saltlineClock))
     && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
@@ -20391,7 +20413,7 @@ function validBout(it) {
     && (b.format === 'timed' ? b.finish === 'draw' : ['win','loss'].includes(b.finish))
     && (b.sixBeat == null || typeof b.sixBeat === 'boolean')
     && Number.isInteger(b.phase) && (b.phase >= 0 && b.phase <= (b.format === 'feature' ? 4 : 3)
-      || hasPlannedCutoff(b) && (b.phase === 5 || b.phase === 6))
+      || (hasPlannedCutoff(b)||b.tagFullArc) && (b.phase === 5 || b.phase === 6))
     && [['heat',6],['wind',6],['trust',4],['wear',12]].every(([k, max]) => Number.isInteger(b[k]) && b[k] >= 0 && b[k] <= max)
     && (b.last == null || (typeof b.last.text === 'string'
       && (b.last.holdPhase === true
@@ -20871,7 +20893,7 @@ function recapGoal(state) {
     const it=q.t==='call'?q.bout:q, b=it.b;
     if (q.t==='call' && q.fare>state.mon) return ['Get to the booking','You’re '+fmt('mon',q.fare-state.mon)+' short for travel. Decide whether to ride with the crew or call the promoter.',where];
     if (b.last?.result) return ['After the bell','Read how the match ended, then see what it means backstage.',where];
-    const phase=b.tag?TAG_PHASES[b.phase]:b.format==='rumble'?'Rumble':BOUT_PHASES[b.phase];
+    const phase=b.tag?(b.tagFullArc && b.phase===1?'The heat':TAG_PHASES[b.phase]):b.format==='rumble'?'Rumble':BOUT_PHASES[b.phase];
     return [q.t==='call'?'Before the bell':phase||'In the ring',
       q.t==='call'?'Set your approach for the match with '+it.opp+'.':'Work the next exchange with '+it.opp+'.',where];
   }

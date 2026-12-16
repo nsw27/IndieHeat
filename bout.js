@@ -19,7 +19,7 @@ const BOUT_CALLERS = {
 };
 
 const BOUT_PHASES = ['The shine', 'The heat', 'The comeback', 'The finish', 'The near fall', 'The hope spot', 'The cutoff'];
-const TAG_PHASES = ['First man in', 'Cut off', 'The hot tag', 'The finish'];
+const TAG_PHASES = ['First man in', 'Cut off', 'The hot tag', 'The finish', null, 'The hope spot', 'The cutoff'];
 const INTERRUPTION_CALLS = {
   'call-owner': { trust:1, wind:1, text:'You call to the owners. One finally comes over with the leash. Your partner gets up when you nod. At least neither of you had to guess when the match had stopped.' },
   'reset-dog': { trust:2, text:'You help your partner to the corner. One of the trainees holds the ropes while the owner calls the dog down. Your partner asks you where you want to start again.' },
@@ -198,6 +198,7 @@ function hasPlannedCutoff(b) {
 function boutPhaseOrder(b) {
   if (daybreakShowdown(b)) return [0,1,2,3];
   if (warRookieMatch(b)) return [0,1,3];
+  if (b.tag && b.tagFullArc) return [0,1,5,6,2,3];
   if (b.format === 'sprint' || b.format === 'rumble') return [0,1,3];
   return [0,1,...(hasPlannedCutoff(b) ? [5,6] : []),2,
     ...(b.format === 'feature' && (!b.skippedNearFall || b.controlLostAt!=null) ? [4] : []),3];
@@ -1037,6 +1038,11 @@ function matchMoveRequirements(b, key) {
   if (['shane-steal-focus','declan-read-finish','crowd-ride'].includes(key)) wind(1);
   if (['declan-yield-finish','shane-feed-focus'].includes(key)) wind(2);
   if (key==='declan-reverse') { wind(1); skill(5); }
+  if (key==='pair-hope-reach' || key==='pair-cutoff-sell') {
+    const legal=b.tag?.legal==='johnny'?b.tag.wind:b.wind;
+    if (legal<1) missing.push((b.tag?.legal==='johnny'?'Robby’s Stamina ':'Stamina ')+legal+'/1');
+    if (b.careerAccess?.restricted && key==='pair-cutoff-sell') missing.push('injury: keep it grounded');
+  }
   if (key==='gabe-catch') wind(1);
   if (key==='declan-give') wind(1);
   if (key==='rocco-switch') wind(1);
@@ -1706,6 +1712,7 @@ function isDamianSuplex(b) { return b.damianSuplex===true && !b.mask && !b.tag &
 function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null} = {}) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
+  const tagRepBefore=b.tagCraftRep||0;
   const tradeResponse=ringTradeResponse(b,move);
   const playerLegal = !b.tag || b.tag.legal === 'you';
   const tagBefore = b.tag ? {partnerWindBefore:b.tag.wind, syncBefore:b.tag.sync} : {};
@@ -2675,7 +2682,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       Stamina:Math.min(6,b.wind)-windBefore, Crowd:boutLimit(b.heat,6)-heatBefore, Trust:boutLimit(b.trust,4)-trustBefore,
       'Robby Stamina':b.tag ? Math.min(6,b.tag.wind)-tagBefore.partnerWindBefore : 0,
       Teamwork:b.tag && !risk?.partner ? boutLimit(b.tag.sync,4)-tagBefore.syncBefore : 0,
-      'Body wear':-(b.wear-wearBefore)
+      'Body wear':-(b.wear-wearBefore),
+      ...(b.tagFullArc?{'Base Rep':(b.tagCraftRep||0)-tagRepBefore+(result?.rep||0)}:{})
     }};
   }
   if (preview) return risk;
@@ -2803,6 +2811,10 @@ function tagCue(b) {
     : 'The ref asks who’s starting. Robby’s got one boot through the ropes and is waiting for your call.';
   if (b.phase === 1) return (you ? 'They’ve cut you off.' : 'They’ve cut Robby off.') +
     (t.lane ? ' The ref is facing your corner. A tag now would count.' : ' Their spare man has the ref arguing on the far side. A hand slap won’t count if the ref can’t see it.');
+  if (b.tagFullArc && b.phase===5) return you
+    ? 'Robby reaches. You’ve got a gap, not a tag yet.'
+    : 'Robby reaches across the ring. He’s close enough to give them hope, not close enough to tag you.';
+  if (b.tagFullArc && b.phase===6) return 'Their fresh wrestler steps between you and your corner. Show them what that costs, then get your chance to come back.';
   if (b.phase === 2) return (t.lane ? 'The ref is watching your corner. '
     : 'The ref is looking across the ring. ') + (you ? 'Robby motions to come in without waiting for the tag.'
     : 'Robby signals for you to step in and distract the ref.') +
@@ -2834,6 +2846,14 @@ function tagOptions(b) {
     ['pair-reach', b.tag.lane ? (you ? 'Tag Robby in' : 'Take the tag from Robby') : 'Reach anyway, out of the ref’s sight'],
     ['pair-ref', b.tag.lane ? 'Catch a breath instead of tagging' : 'Get the ref watching your corner'],
     ['pair-wait', b.firstTag ? 'Work the front row and let the tag build' : 'Let the legal wrestler sell a little longer']
+  ];
+  if (b.tagFullArc && b.phase===5) return [
+    ['pair-hope-reach','Make them believe you can reach the corner'],
+    ['pair-hope-signal','Show Robby where you need him']
+  ];
+  if (b.tagFullArc && b.phase===6) return [
+    ['pair-cutoff-sell','Let the cutoff land and sell it'],
+    ['pair-cutoff-ground','Keep it grounded and get your breath']
   ];
   if (b.phase === 2) return [
     ['pair-hot', you ? 'Make the hot tag to Robby' : 'Take the hot tag from Robby'],
@@ -2868,6 +2888,10 @@ function tagFiveCountReady(b) {
 function tagChoiceRead(b, move) {
   const t=b.tag, own=t.legal==='you', stamina=own?b.wind:t.wind;
   switch(move) {
+    case 'pair-hope-reach': return 'The gap opens just long enough for the front row to think you’ll make it. No tag yet.';
+    case 'pair-hope-signal': return 'Call the corner quietly. Build Teamwork without asking for another bump.';
+    case 'pair-cutoff-sell': return 'The other team takes it back. Give the crowd a reason to want your comeback.';
+    case 'pair-cutoff-ground': return 'Keep it close to the mat and save your breath. The room cools a little.';
     case 'pair-encore': return 'Robby starts · +1 Crowd and Teamwork · Ref watches your corner';
     case 'pair-start': return 'You start · Builds Teamwork · Ref watches your corner';
     case 'pair-johnny': return 'Robby starts · Spends 1 of his stamina';
@@ -2934,6 +2958,30 @@ function workTag(b, move, delivery = null) {
   const tag = () => { t.legal = you ? 'johnny' : 'you'; t.lane = false; };
   let text, motion = 'lock', result = null;
   switch (move) {
+    case 'pair-hope-reach':
+      spend(1); b.heat+=2; t.lane=false;
+      if(you) b.wear++;
+      motion='lock';
+      text=you?'You get a palm’s width from Robby. Someone in the front row is already standing. Their spare calls the ref away before your hands meet.':
+        'Robby gets a palm’s width from you. Someone in the front row stands up. Their spare looks for the ref before your hands can meet.';
+      break;
+    case 'pair-hope-signal':
+      t.sync++; b.heat--;
+      text='The legal wrestler looks up and shows an open palm. Your corner knows where the next tag will be. Nobody has switched yet.';
+      break;
+    case 'pair-cutoff-sell':
+      spend(1); b.heat++; b.trust++; t.lane=true;
+      b.tagCraftRep=(b.tagCraftRep||0)+1;
+      if(you) b.wear+=2;
+      motion=you?'bump':'lock';
+      text=you?'They shut the gap and put you back down. You give their cutoff a beat to register. The ref follows you toward the corner and sees Robby waiting.':
+        'They put Robby back down. He lets the room take it in, then rolls toward your corner with the ref following. Your hand is in view.';
+      break;
+    case 'pair-cutoff-ground':
+      if(you) b.wind++; else t.wind++;
+      b.heat--; t.lane=false;
+      text='You call it on the mat and get a breath. The other corner still has the ring cut in half, but you know where the next opening is.';
+      break;
     case 'pair-near-save':
       spend(1); b.heat+=2; t.save='broken'; motion='near-opp';
       text=(you?'You hold both shoulders down.':'Robby holds both shoulders down.')+

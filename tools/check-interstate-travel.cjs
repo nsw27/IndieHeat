@@ -171,3 +171,49 @@ assert.equal(prev.disabled,true,'No cycling controls needed for one locked move'
 nav.children[0].click();assert.equal(active(),0);
 for(const f of ['saltline-tag-reach','saltline-front-row'])assert.equal(readFileSync(resolve(__dirname,'../assets/story-moments/'+f+'.webp')).toString('ascii',8,12),'WEBP');
 console.log('Carousel controls, separate confirmation, locked moves and the two extra exchanges passed.');
+
+const engine=vm.createContext({out:null});
+vm.runInContext(readFileSync(resolve(__dirname,'../bout.js'),'utf8')+
+  ';out={startBout,startTag,boutPhaseOrder,nextBoutPhase,boutOptions,wrestleBeat,matchChoiceReadout,matchBodyBill};',engine);
+const E=engine.out;
+const tagBout=(full=true)=>{
+  const b=E.startBout({body:80,finish:'loss',caller:'veteran'});
+  Object.assign(b,{sixBeat:true,heat:1,wind:6,tagFullArc:full,careerAccess:{condition:80}});
+  E.startTag(b,2,'none','none');return b;
+};
+const full=tagBout();
+assert.deepEqual(Array.from(E.boutPhaseOrder(full)),[0,1,5,6,2,3]);
+assert.deepEqual(Array.from(E.boutPhaseOrder(tagBout(false))),[0,1,2,3], 'Old tag saves keep their old phase order');
+const impact=(b,key,name)=>E.matchChoiceReadout(b,key).impacts.find(i=>i.name===name)?.value;
+let shape=[];
+for(const [phase,move] of [[0,'pair-start'],[1,'pair-ref'],[5,'pair-hope-reach'],[6,'pair-cutoff-sell'],[2,'pair-hot'],[3,'pair-simple']]){
+  assert.equal(full.phase,phase);shape.push(phase);
+  assert.ok(E.boutOptions(full).some(([id])=>id===move));
+  if(phase===5) {
+    assert.equal(impact(full,move,'Stamina'),-1);
+    assert.equal(E.matchChoiceReadout(full,move).body.max,1);
+  }
+  if(phase===6) {
+    assert.equal(impact(full,move,'Base Rep'),1);
+    assert.equal(E.matchChoiceReadout(full,move).body.max,2);
+    assert.equal(E.matchChoiceReadout(full,'pair-cutoff-ground').body.max,0);
+    assert.equal(impact(full,'pair-cutoff-ground','Crowd'),-1);
+  }
+  assert.equal(E.wrestleBeat(full,move,{random:()=>.95}),true);
+  if(phase!==3) {
+    assert.equal(full.last.result,null,'An actual cover is needed to earn a count');
+    full.phase=E.nextBoutPhase(full);full.last=null;
+  }
+}
+assert.deepEqual(shape,[0,1,5,6,2,3]);assert.equal(full.tagCraftRep,1);
+assert.equal(full.last.result.won,false);assert.ok(E.matchBodyBill(full)>=5);
+const floor=clockBout({tag:{legal:'you',sync:2,wind:4},heat:3,trust:2,wear:2});
+assert.equal(callSaltlineClock(floor,'extra'),true);
+assert.equal(c.output.workSaltlineOvertime(floor,'crowd'),true);
+assert.equal(floor.b.heat,4);assert.equal(floor.b.wear,3);
+const safe=clockBout({tag:{legal:'you',sync:2,wind:4},heat:3,trust:2,wear:2});
+assert.equal(callSaltlineClock(safe,'extra'),true);
+assert.equal(c.output.workSaltlineOvertime(safe,'corner'),true);
+assert.equal(safe.b.trust,3);assert.equal(safe.b.tag.sync,3);assert.equal(safe.b.wear,2);
+assert.match(src,/careerImpacts.length\) effects\('After bell',careerImpacts/);
+console.log('Real six-beat tag progression, Body/Rep previews, and booked result passed.');
