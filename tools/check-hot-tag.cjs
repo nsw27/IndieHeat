@@ -1,102 +1,67 @@
-const assert=require('node:assert/strict');
-const {chromium}=require('playwright');
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const {resolve}=require('node:path');
-const {pathToFileURL}=require('node:url');
-
-(async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
- try{
-  for(const [width,height] of [[1366,768],[1024,576],[390,844],[360,640]]){
-   const p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
-   const errors=[];p.on('pageerror',e=>errors.push(e.message));
-   await p.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast');
-   const begin=input=>p.evaluate(x=>{
-    s=freshState();const scene=story.findIndex(y=>y.stage===6);
-    Object.assign(s,{name:'Andrew',ringName:'Bushido',mercName:'Merc',babyfaceNamed:true,stageSeen:6,scene,mon:175,bod:75,mode:'story'});
-    const it=makeBout({opp:'WAL Regular',caller:'veteran',finish:x.finish||'win',venue:'awf',ctx:{loc:'Hall',place:'Ring',bg:'hall'}});
-    startTag(it.b,x.sync,'steady');
-    Object.assign(it.b,{phase:2,heat:x.heat,wind:4,trust:3,pinRoll:0,position:'centre',mask:!!x.mask});
-    Object.assign(it.b.tag,{legal:x.legal,wind:x.wind,lane:x.lane});
-    s.q=[it];s.qi=0;showScreen('play');buildTimeline();updateBars();show();finishTyping();
-   },input);
-   const state=()=>p.evaluate(()=>{
-    const b=s.q[0].b;
-    return [b.wind,b.tag.wind,b.heat,b.tag.sync,b.tag.legal,b.last?.motion??null];
-   });
-   const game=p.locator('.hot-tag-beat');
-   const open=async()=>{
-    await p.locator('[data-move="pair-hot"]').click();
-    await game.getByText('THE HOT TAG',{exact:true}).waitFor();
-    await game.locator('img').evaluateAll(images=>Promise.all(images.map(i=>i.decode())));
-   };
-   async function visible(){
-    const hidden=await game.locator('button').evaluateAll(buttons=>buttons.filter(el=>{
-     const b=el.getBoundingClientRect(), c=el.closest('#choices').getBoundingClientRect();
-     return b.bottom>innerHeight+1 || b.bottom>c.bottom+1 || b.top<c.top-1 || b.width<10;
-    }).map(el=>el.innerText));
-    assert.deepEqual(hidden,[],'Hot-tag buttons clipped at '+width+'×'+height);
+const source=fs.readFileSync(resolve(__dirname,'../index.html'),'utf8');
+class El {
+ constructor(tag='div'){this.tag=tag;this.dataset={};this.attrs={};this.style={setProperty(){}};this.children=[];this.isConnected=true;this.hidden=false;this.slots=new Map();}
+ append(...es){this.children.push(...es);}
+ replaceChildren(...es){for(const e of this.children) e.isConnected=false;this.children=es;}
+ querySelector(s){const direct=this.children.find(x=>x.tag===s);if(direct)return direct;if(!this.slots.has(s))this.slots.set(s,new El(s));return this.slots.get(s);}
+ querySelectorAll(s){return this.children.filter(e=>e.tag===s);}
+ focus(){} scrollIntoView(){}
+ removeAttribute(k){delete this.attrs[k];} setAttribute(k,v){this.attrs[k]=v;} getAttribute(k){return k==='src'?this.src:this.attrs[k];}
+ toggleAttribute(k,t){this.attrs[k]=t;}
+ set textContent(t){this.t=t;} get textContent(){return (this.t||'')+this.children.map(e=>e.textContent).join(' ');}
+}
+let time=0, jobs=[];
+const c=vm.createContext({FAST:false,document:{hidden:false,createElement:t=>new El(t)},Image:class{},
+ challengePausedAt:null,$:()=>({open:false}),activeRingBilling:()=> 'Bushido',artworkURL:p=>p,
+ playCues:()=>{},challengeNow:()=>time,tagTeamArt:()=>({oppLegal:'opponent.webp'}),
+ delayChallenge:(el,f,ms)=>{const job={due:time+ms,f,el};jobs.push(job);return job;},
+ cancelChallengeJob:job=>{job.cancel=true;}});
+vm.runInContext(fs.readFileSync(resolve(__dirname,'../bout.js'),'utf8')+
+ source.slice(source.indexOf('function runHotTag('),source.indexOf('/* Comeback clap'))+
+ '\napi={startBout,startTag,runHotTag,wrestleBeat,hotTagApproaches};',c);
+const api=c.api, arr=[];
+function run(outcome){
+ time=0;jobs=[];
+ const b=api.startBout({body:80,finish:'win',caller:'veteran'});Object.assign(b,{phase:2,wind:4,heat:2,trust:3,pinRoll:60,sixBeat:true});
+ api.startTag(b,3,outcome==='averted'?'none':'signal');
+ if(outcome==='capped')b.heat=5;
+ const box=new El();
+ function tick(to){while(true){jobs.sort((a,b)=>a.due-b.due);if(!jobs[0]||jobs[0].due>to)break;const j=jobs.shift();time=j.due;if(!j.cancel&&j.el.isConnected)j.f();}time=to;}
+ let n=0;function report(route){assert.equal(++n,1);assert.ok(api.wrestleBeat(b,'pair-hot',{delivery:{kind:'hot-tag',route}}));arr.push({outcome,stage:'result',heat:b.heat,wind:b.wind,wear:b.wear,sync:b.tag.sync,legal:b.tag.legal,text:b.last.text});}
+ api.runHotTag(box,{b},report,()=>{});
+ const panel=box.children[0], options=panel.querySelector('.hot-tag-options');
+ function read(){arr.push({outcome,stage:panel.dataset.stage,palm:panel.dataset.palm,heat:b.heat,wind:b.wind,text:panel.querySelector('.hot-tag-read p').textContent,opts:options.children.filter(e=>e.tag==='button').map(btn=>({label:btn.children[0].textContent,all:btn.textContent})),signal:panel.querySelector('.hot-tag-sign').textContent});}
+ read();
+ assert.deepEqual(options.children.map(e=>e.children[0].textContent),['Plain tag','Timed tag','Back to match choices']);
+ if(outcome==='capped'){
+   assert.equal(options.children[1].disabled,true);
+   return;
+ }
+ if(outcome==='direct'||outcome==='averted'){
+   options.children[0].onclick();read();tick(610);
+   assert.equal(b.heat,outcome==='direct'?4:2);assert.equal(b.wind,4);
+ }else{
+   options.children[1].onclick();read();
+   const tag=options.children[0];
+   assert.equal(tag.children[0].textContent,'Wait…');
+   assert.equal(panel.dataset.palm,'down');
+   tick(500);tag.onclick();assert.equal(n,0,'Early presses do not punish the player');
+   tick(950);read();
+   assert.equal(panel.dataset.palm,'up');assert.equal(tag.children[0].textContent,'TAG NOW!');
+   assert.equal(options.children.filter(b=>b.tag==='button').length,1);
+   if(outcome==='lunge'){
+     tick(3200);tag.onclick();tag.onclick();read();tick(3780);
+     assert.equal(b.heat,5);assert.equal(b.wind,3);assert.equal(b.wear,1);
+   }else{
+     tick(3751);read();tick(4305);
+     assert.equal(b.heat,2);assert.equal(b.wind,3);assert.equal(b.wear,2);
+     assert.ok(arr.at(-2).text.includes('Robby is legal.'));
    }
-   await begin({legal:'johnny',lane:false,sync:2,wind:0,heat:2});
-   await open(); await visible();
-   const initial=await state();
-   const locked=game.getByRole('button',{name:/Fake the reach/});
-   assert.equal(await locked.getAttribute('aria-disabled'),'true');
-   await p.keyboard.press('3');
-   assert.match(await game.locator('[role="status"]').textContent(),/Needs 3 Teamwork/);
-   assert.deepEqual(await state(),initial);
-   await game.getByRole('button',{name:/Call the ref/}).click();
-   assert.equal(await game.getAttribute('data-eye'),'yes');
-   await game.getByRole('button',{name:'Change approach'}).click();
-   assert.equal(await game.getAttribute('data-eye'),'no');
-   await game.getByRole('button',{name:'Back to match choices'}).click();
-   assert.deepEqual(await state(),initial);
-   await open();
-   await p.keyboard.press('2');
-   await game.getByRole('button',{name:/Slap hands/}).waitFor();
-   await visible(); await p.keyboard.press('Enter');
-   await p.waitForFunction(()=>s.q[0].b.last);
-   assert.deepEqual(await state(),[4,0,2,3,'you','tag']);
-   await p.evaluate(()=>{const b=s.q[0].b;b.phase=3;b.last=null;wrestleBeat(b,'pair-finish');});
-   assert.equal(await p.evaluate(()=>s.q[0].b.last.result.won),true);
-   await begin({legal:'you',lane:true,sync:3,wind:4,heat:1,finish:'loss',mask:width===390});
-   await open();await visible();
-   await game.getByRole('button',{name:/Fake the reach/}).click();
-   assert.match(await game.locator('.hot-tag-lanes [data-guard="true"]').textContent(),/Inside · Blocked/);
-   await visible();await game.getByRole('button',{name:/Fake by the ropes/}).click();
-   assert.match(await game.locator('[role="status"]').textContent(),/Gap inside/);
-   await visible();
-   if(process.env.SHOTS && width===1024) await p.screenshot({path:'/tmp/ih-hot-tag-ready.png'});
-   await game.getByRole('button',{name:/Dive inside/}).click();
-   await p.waitForFunction(()=>s.q[0].b.last);
-   assert.deepEqual(await state(),[3,4,4,4,'johnny','tag']);
-   await p.evaluate(()=>{const b=s.q[0].b;b.phase=3;b.last=null;wrestleBeat(b,'pair-finish');});
-   assert.equal(await p.evaluate(()=>s.q[0].b.last.result.won),false);
-   if(width===1024){
-    await begin({legal:'you',lane:true,sync:3,wind:4,heat:1});
-    await p.evaluate(()=>{s.q[0].b.position='ropes';s.q[0].b.pinRoll=1;show();finishTyping();});await open();
-    await game.getByRole('button',{name:/Fake the reach/}).click();
-    assert.match(await game.locator('.hot-tag-lanes [data-guard="true"]').textContent(),/By the ropes · Blocked/);
-    await game.getByRole('button',{name:/Fake inside/}).click();
-    await game.getByRole('button',{name:/Dive inside/}).click();
-    assert.deepEqual(await state(),[4,4,1,3,'you',null],'no cost until the legal tag');
-    await game.getByRole('button',{name:/Make the plain tag/}).click();
-    await p.waitForFunction(()=>s.q[0].b.last);
-    assert.deepEqual(await state(),[3,4,1,4,'johnny','tag'],'the failed run costs a breath but earns no Crowd');
-    await begin({legal:'you',lane:true,sync:3,wind:4,heat:1});await open();
-    await game.getByRole('button',{name:/Fake the reach/}).click();
-    await game.getByRole('button',{name:/Fake inside/}).click();
-    await game.getByRole('button',{name:/Make the plain tag/}).click();
-    await p.waitForFunction(()=>s.q[0].b.last);
-    assert.deepEqual(await state(),[4,4,3,4,'johnny','tag'],'an unconvincing fake falls back to a straight tag');
-    await begin({legal:'johnny',lane:false,sync:3,wind:4,heat:1});await open();
-    await game.getByRole('button',{name:/Work an exchange/}).click();
-    await game.getByRole('button',{name:/Slap hands/}).click();
-    await p.waitForFunction(()=>s.q[0].b.last);
-    assert.deepEqual(await state(),[4,3,2,4,'you','tag']);
-   }
-   assert.deepEqual(errors,[]);
-   console.log(width+'×'+height+': tag both ways, locked/exhausted route, keyboard, changed approach, finish unchanged');
-   await p.close();
-  }
- }finally{await browser.close();}
-})().catch(e=>{console.error(e);process.exitCode=1;});
+ }
+ assert.equal(b.tag.legal,'johnny');assert.equal(b.tag.sync,4);assert.equal(n,1);
+}
+for(const s of ['direct','lunge','miss','averted','capped'])run(s);
+if(process.argv.includes('--trace'))process.stdout.write(JSON.stringify(arr,null,2));
+else console.log('Plain tag, ref looking away, early input, one-press timed tag, miss and full-Crowd lock passed.');

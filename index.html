@@ -1794,6 +1794,19 @@
   }
   #game .hot-tag-beat[data-palm=up] .hot-tag-sign {color:#f9ffcc;border-color:#f6cc58;}
   #game .hot-tag-cam > :is(b,i,strong) {z-index:2;}
+  #game #vn #choices .hot-tag-commit[aria-disabled="true"] {
+    background:#2e2631;color:#e4d2b0;border-color:#ab8961;
+  }
+  #game #vn #choices .hot-tag-beat[data-stage="ready"] .hot-tag-commit {
+    border-color:#fff2b4;box-shadow:inset 0 0 0 2px #fff0a5;
+  }
+  #game #vn #choices .hot-tag-beat:is([data-stage="wait"],[data-stage="ready"]) .hot-tag-options {
+    grid-template-columns:minmax(0,1fr);
+  }
+  #game #vn #choices .hot-tag-beat:is([data-stage="wait"],[data-stage="ready"]) .hot-tag-commit {
+    justify-content:center;min-height:42px;text-align:center;
+  }
+
   #game #vn.in-bout #choices[data-call-deck=carousel] > .move-slide-card .bout-key,
   #game #vn.in-bout #choices[data-call-deck=carousel] .match-call-short-name,
   #game #vn.in-bout #choices[data-call-deck=carousel] .match-quick-stakes,
@@ -12421,7 +12434,7 @@ function runCrossbodyCue(box,it,onDone,onBack) {
   hit.focus({preventScroll:true});
 }
 
-/* Read the corner, then time the dive or make the plain tag. */
+/* Take the plain tag, or press once when the palm turns up. */
 function runHotTag(box, it, onDone, onBack) {
   const b = it.b, t = b.tag, own = t.legal === 'you';
   const routes = hotTagApproaches(b);
@@ -12431,7 +12444,7 @@ function runHotTag(box, it, onDone, onBack) {
   panel.innerHTML = '<div class="hot-tag-head"><strong>THE HOT TAG</strong><span></span></div>'
     + '<div class="hot-tag-cam" aria-hidden="true"><img class="hot-tag-comic" alt="" draggable="false">'
     + '<b></b><em class="hot-tag-sign"></em><i></i><strong>TAG!</strong></div>'
-    + '<div class="hot-tag-read"><p></p><span></span></div><div class="hot-tag-lanes" hidden aria-hidden="true"></div><div class="hot-tag-options"></div>';
+    + '<div class="hot-tag-read"><p></p><span></span></div><div class="hot-tag-options"></div>';
   const name = activeRingBilling(it);
   panel.dataset.from = own ? 'you' : 'robby';
   const outgoing = own ? name : 'Robby', incoming = own ? 'Robby' : name;
@@ -12444,7 +12457,7 @@ function runHotTag(box, it, onDone, onBack) {
   }));
   const showTagStage = stage => {
     panel.dataset.stage=stage;
-    const ready=['lane','ready','blocked','contact'].includes(stage);
+    const ready=['ready','contact'].includes(stage);
     panel.dataset.palm=ready?'up':'down';
     const art=pictures[ready?'cue':'wait'];
     if(tagComic.getAttribute('src')!==art)tagComic.src=art;
@@ -12458,7 +12471,6 @@ function runHotTag(box, it, onDone, onBack) {
   };
   const read = panel.querySelector('.hot-tag-read p');
   const stats = panel.querySelector('.hot-tag-read span');
-  const laneBoard=panel.querySelector('.hot-tag-lanes');
   read.setAttribute('role','status');
   stats.textContent = outgoing+' '+(own?b.wind:t.wind)+'/6 stamina · '+incoming+' '+(own?t.wind:b.wind)+'/6 incoming · Teamwork '+t.sync+'/4';
   const options = panel.querySelector('.hot-tag-options');
@@ -12483,123 +12495,75 @@ function runHotTag(box, it, onDone, onBack) {
     options.append(btn);
     return btn;
   };
-  const laneName={inside:'Inside',ropes:'By the ropes'};
   const commit = route => {
     if(delivered || !panel.isConnected || challengePausedAt!==null || $('careerNotebook').open || document.hidden)return;
     delivered=true;
+    setSight(true);
     showTagStage('contact');
     panel.toggleAttribute('data-hot-slap',route.crowd>=2 && b.heat+route.crowd>=4);
     read.textContent=(route.key==='blocked'?'Cut off. The ref resets the exchange, then sees the tag. ':'Clean tag. ')+incoming+' is legal.';
     options.querySelectorAll('button').forEach(el=>el.disabled=true);
     delayChallenge(panel,()=>onDone(route.key),FAST?80:550);
   };
-  const lanes = ['inside','ropes'];
-  const rivalArt = artworkURL(tagTeamArt(it).oppLegal);
-  const drawLanes = blocked => {
-    laneBoard.hidden = false;
-    laneBoard.replaceChildren(...lanes.map(lane => {
-      const tile = document.createElement('span');
-      tile.dataset.guard = String(lane === blocked);
-      if (lane === blocked) {
-        const guard = document.createElement('img');
-        guard.src = rivalArt; guard.alt = ''; guard.draggable = false; tile.append(guard);
-      }
-      const label = document.createElement('b');
-      label.textContent = laneName[lane] + (lane === blocked ? ' · Blocked' : ' · Open');
-      tile.append(label); return tile;
-    }));
-  };
-  const safeReset = (readout, route) => {
-    showTagStage('blocked'); laneBoard.hidden=true;
-    read.textContent=readout;
+  const timed = routes.find(route=>route.key==='lunge');
+  const plain = routes.find(route=>route.key===(t.lane?'direct':'call'));
+  const startTimed = () => {
+    if(delivered || !panel.isConnected || timed.locked)return;
     options.replaceChildren();
-    const reset=addButton('Make the plain tag',()=>commit(route),'hot-tag-commit','1');
-    reset.append(effects(route)); reset.focus({preventScroll:true});
-  };
-  const chooseLunge = (route,i) => {
-    // Stable for this exchange (Back/Save can't reroll it), but not given away by ring position.
-    const start=lanes[((b.pinRoll || 0) + (b.phase || 0) + (own ? 0 : 1)) % 2];
-    const other=lanes.find(lane=>lane!==start);
-    showTagStage('fake'); setSight(!!t.lane); drawLanes(start);
-    read.textContent='Your partner’s palm stays down. Fake to the open side, then look for it to turn up.';
-    options.replaceChildren();
-    for(const [n,lane] of lanes.entries())addButton('Fake '+laneName[lane].toLowerCase(),()=>{
-      if(!panel.isConnected || delivered || challengePausedAt!==null || document.hidden)return;
-      if(lane===start){
-        const plain=routes.find(r=>r.key==='direct'&&!r.locked);
-        safeReset('He holds his ground. Take the plain tag instead.',plain);
-        return;
-      }
-      showTagStage('lane'); setSight(true); drawLanes(other);
-      read.textContent='Your partner turns their palm up. Gap '+laneName[start].toLowerCase()+'! Dive now.';
+    showTagStage('wait');
+    read.textContent='Wait for the palm to turn up.';
+    let until=null, close;
+    const miss=()=>{
+      commit(hotTagBlockedRoute(b));
+    };
+    const tagButton=addButton('Wait…',()=>{
+      if(!tagButton.isConnected || delivered || until==null ||
+         challengePausedAt!==null || document.hidden || $('careerNotebook').open)return;
+      cancelChallengeJob(close);
+      if(challengeNow()>=until)miss();
+      else commit(timed);
+    },'hot-tag-commit','1');
+    const label=tagButton.querySelector('strong');
+    tagButton.setAttribute('aria-disabled','true');
+    const clock=document.createElement('progress');
+    clock.className='hot-tag-window';clock.hidden=true;
+    clock.setAttribute('aria-label','Time left to tag');
+    options.append(clock);
+    tagButton.focus({preventScroll:true});
+    delayChallenge(panel,()=>{
+      if(!tagButton.isConnected || delivered)return;
+      const windowMs=FAST?3200:2800;
+      until=challengeNow()+windowMs;
+      showTagStage('ready');
+      setSight(true);
+      label.textContent='TAG NOW!';
+      read.textContent='Palm up. Press Tag now!';
+      tagButton.removeAttribute('aria-disabled');
+      clock.max=windowMs;clock.value=windowMs;clock.hidden=false;
       playCues(['lock']);
-      options.replaceChildren();
-      const windowMs=FAST?2600:1650, until=challengeNow()+windowMs;
-      const miss=()=>safeReset('He shuts the gap. The ref can still see a plain tag after the reset.',hotTagBlockedRoute(b));
-      const close=delayChallenge(panel,miss,windowMs);
-      for(const [j,path] of lanes.entries()) {
-        const btn=addButton('Dive '+laneName[path].toLowerCase(),()=>{
-          if(!panel.isConnected || delivered || challengePausedAt!==null || document.hidden)return;
-          cancelChallengeJob(close);
-          if(challengeNow()>=until || path!==start) miss();
-          else commit(route);
-        },'hot-tag-route',String(j+1));
-        btn.dataset.open=String(path===start);
-      }
-      const clock=document.createElement('progress');
-      clock.className='hot-tag-window'; clock.max=windowMs; clock.value=windowMs;
-      clock.setAttribute('aria-label','Time before the gap closes'); options.append(clock);
       const tick=()=>{
-        if(!clock.isConnected||delivered)return;
+        if(!tagButton.isConnected || delivered)return;
         clock.value=Math.max(0,until-challengeNow());
         if(clock.value)delayChallenge(panel,tick,55);
       };
+      close=delayChallenge(panel,miss,windowMs);
       delayChallenge(panel,tick,55);
-      // Don't focus the answer. Move focus to the equivalent physical button.
-      options.querySelectorAll('button')[n]?.focus({preventScroll:true});
-    },'hot-tag-route',String(n+1));
-    addButton('Change approach',()=>showRoutes(i),'hot-tag-back');
-    options.querySelector('button')?.focus({preventScroll:true});
+    },FAST?450:950);
   };
-  const choose = (route, i) => {
-    if(route.key==='lunge'){chooseLunge(route,i);return;}
-    laneBoard.hidden=true;
-    showTagStage('ready');
-    setSight(true);
-    read.textContent = route.key === 'call' ? 'The ref comes around. He can see both hands now.'
-      : route.key === 'lunge' ? 'They follow the fake. Your corner is open.'
-      : t.lane ? 'Your partner’s palm turns up. The ref can see both hands.'
-      : 'One more exchange gets the ref in place. Now he can see the tag.';
-    options.replaceChildren();
-    const hit = addButton('Slap hands',()=>commit(route),'hot-tag-commit','1');
-    hit.append(effects(route));
-    addButton('Change approach',()=>showRoutes(i),'hot-tag-back');
-    hit.focus({preventScroll:true});
-  };
-  const showRoutes = (focus = routes.findIndex(r=>!r.locked)) => {
-    showTagStage('read');
-    laneBoard.hidden=true;
-    setSight(!!t.lane);
-    read.textContent = t.lane ? 'The ref can see the tag. How do you open the lane?'
-      : 'The ref is watching the other corner. How do you get him to see the tag?';
-    const inWind=own?t.wind:b.wind;
-    if(inWind<2) read.textContent += ' '+incoming+' is gassed. You can go back and stay legal.';
-    options.replaceChildren();
-    routes.forEach((route,i)=>{
-      const btn=addButton(route.label,()=>{
-        if (!btn.isConnected) return;
-        if (route.locked) {read.textContent=route.locked+'.';playCues(['blockedMove']);return;}
-        choose(route,i);
-      },'hot-tag-route',String(i+1));
-      const note=document.createElement('span');
-      note.textContent=route.locked || route.copy; btn.append(note,effects(route));
-      if (route.locked) { btn.dataset.locked='true';btn.setAttribute('aria-disabled','true'); }
-    });
-    addButton('Back to match choices',onBack,'hot-tag-back');
-    options.querySelectorAll('button')[Math.max(0,focus)]?.focus({preventScroll:true});
-  };
+  const plainButton=addButton('Plain tag',()=>commit(plain),'hot-tag-route','1');
+  plainButton.append(effects(plain));
+  const timedButton=addButton('Timed tag',startTimed,'hot-tag-route','2');
+  if(timed.locked){
+    timedButton.dataset.locked='true';
+    timedButton.disabled=true;
+    const note=document.createElement('span');note.textContent=timed.locked;timedButton.append(note);
+  } else timedButton.append(effects(timed));
+  addButton('Back to match choices',onBack,'hot-tag-back');
   box.replaceChildren(panel);
-  showRoutes();
+  showTagStage('read');
+  setSight(!!t.lane);
+  read.textContent='Take the plain tag, or time it for a bigger cheer.';
+  plainButton.focus({preventScroll:true});
   panel.scrollIntoView({block:'nearest'});
 }
 
@@ -17971,7 +17935,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         extra.textContent = timing === 'rope' ?
           (key === 'heel-crawl-rope' ? 'Clean crawl: +1 extra Stamina · Risk a hit' : 'Optional rope challenge · Keep Crowd or risk a hit') :
           timing === 'tuck' ? 'Optional: read his tell · Clean dodge: 2 less Body lost · Flinch at a fake: −1 Crowd' :
-          timing === 'hot-tag' ? 'Read the corner · Choose how to make a legal tag' :
+          timing === 'hot-tag' ? 'Plain tag or press on the palm-up cue' :
           timing === 'five-count' ? 'Leave early, or hit the bigger move on four' :
           timing === 'lift' ? 'Tap to lift · Clean: +1 Stamina back · Too slow: no slam, −1 Stamina' + (controlCutoffEnabled(b) ? ', −1 Crowd' : '') :
           timing === 'chain' ? 'Watch, then copy · Clean: +1 Stamina back' + (controlCutoffEnabled(b) ? ' · Miss: −1 Stamina, −1 Crowd' : '') :
@@ -18359,7 +18323,7 @@ function arrangeMatchCalls(box) {
 
 function matchWearScenarios(b,timing) {
   if(timing==='five-count') return [3,4,5].map(count=>({kind:timing,count}));
-  if(timing==='hot-tag') return [...hotTagApproaches(b).filter(r=>!r.locked).map(r=>r.key),
+  if(timing==='hot-tag') return [...hotTagApproaches(b).filter(r=>!r.locked && (r.key==='lunge' || r.key===(b.tag.lane?'direct':'call'))).map(r=>r.key),
     ...(hotTagBlockedRoute(b)?['blocked']:[])].map(route=>({kind:timing,route}));
   const outcomes={'shane-tell':['hit','late'],'party-clap':['hit','late'],rope:['hit','late'],lift:['hit','late'],chain:['hit','miss'],clap:['perfect','miss'],
     nearfall:['hit','miss'],tuck:['hit','miss'],timing:['hit','miss'],heel360:['hit','miss'],crossbody:['hit','early','late']};

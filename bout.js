@@ -2933,7 +2933,7 @@ function hotTagApproaches(b) {
       cleanView ? 'The ref has a clear view of your corner.' : 'Bring the ref around first.',
       directCost,directCrowd,stamina < directCost ? 'Legal wrestler needs 1 Stamina' : ''),
     ...(!cleanView ? [route('call','Call the ref over','Save your breath. No extra cheer.',0,0)] : []),
-    route('lunge','Fake the reach, then dive','Read the open side and beat the closing gap. A cut-off spends the Stamina without the cheer.',
+    route('lunge','Timed tag','Press when the palm turns up for a bigger cheer.',
       lungeCost,3,t.sync < 3 ? 'Needs 3 Teamwork' : stamina < lungeCost ? 'Legal wrestler needs '+lungeCost+' Stamina' :
         room <= directCrowd ? 'A straight tag gets the same Crowd' : '')
   ];
@@ -3054,11 +3054,11 @@ function workTag(b, move, delivery = null) {
         else t.wind -= approach.cost;
         b.heat += approach.crowd;
         text = approach.key === 'blocked'
-          ? 'They cut the dive off. The ref steps in and watches a plain tag after the reset. You got your partner in, but you spent the breath and lost the big reaction.'
+          ? 'You miss the opening. The ref steps in and watches a plain tag. Your partner still gets in, but you spent the breath and lost the big reaction.'
           : approach.key === 'call'
           ? (you ? 'Robby calls the ref over from the apron.' : 'You call the ref over from the apron.') + ' The other team holds its ground, but when the ref turns, he sees both hands meet. The legal wrestler gets out without spending another breath.'
           : approach.key === 'lunge'
-          ? 'The other wrestler bites at the first reach. The legal wrestler cuts back and dives for the corner. The ref points as your hands slap together. The front row comes up with the fresh wrestler.'
+          ? 'The palm turns up and you hit the tag on cue. The ref points as your hands slap together. The front row comes up with the fresh wrestler.'
           : t.lane ? 'Your hands meet where the ref is already looking. He points at the tag and the fresh wrestler comes straight through the ropes.'
           : 'You make the other team follow one more exchange. The ref comes round with them and catches the hand slap this time.';
       } else if (!t.lane) {

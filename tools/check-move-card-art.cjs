@@ -72,8 +72,8 @@ const tagView=vm.createContext({
 });
 vm.runInContext(stage+';stageView=showTagStage;',tagView);
 for(const [name,palm,asset,label] of [
-  ['read','down','WAIT_ART','PALM DOWN · WAIT'],['fake','down','WAIT_ART','PALM DOWN · WAIT'],
-  ['lane','up','CUE_ART','PALM UP · GO'],['ready','up','CUE_ART','PALM UP · GO'],
+  ['read','down','WAIT_ART','PALM DOWN · WAIT'],['wait','down','WAIT_ART','PALM DOWN · WAIT'],
+  ['ready','up','CUE_ART','PALM UP · GO'],
   ['contact','up','CUE_ART','TAG MADE']
 ]){
   assert.match(timing,new RegExp("showTagStage\\('"+name+"'\\)"));
@@ -83,7 +83,11 @@ for(const [name,palm,asset,label] of [
   assert.equal(tagView.tagComic.src,asset);
   assert.equal(tagView.palmSign.textContent,label);
 }
-assert.match(timing,/turns their palm up.*Dive now/);
+assert.match(timing,/Palm up\. Press Tag now/);
+assert.match(timing,/FAST\?3200:2800/);
+assert.match(timing,/until==null/);
+assert.match(timing,/commit\(hotTagBlockedRoute\(b\)\)/);
+assert.doesNotMatch(timing,/Fake to|Dive inside|hot-tag-lanes/);
 assert.doesNotMatch(timing,/rope-hand-|robby-tag-hand/);
 assert.match(index,/comic-move-art\[data-call-art="scene"\] img \{\s*height:100%;object-fit:cover/);
 requiredAssets.add('assets/comic-moves/hot-tag-wait.webp');
