@@ -2643,6 +2643,7 @@ const CAST = {
   vet:    { name:'The Veteran', role:'Twenty years on the circuit', skin:'#a8724e', hair:'shaved', hairC:'#2a1c14', beard:'full', beardC:'#2a1c14', outfit:'#262626', acc:['scar'], rim:'#ff8a3b' },
   heavy:  { name:'The Heavyweight', role:'Tonight’s opponent', skin:'#ba835b', hair:'bald', hairC:'#503b31', beard:'goatee', beardC:'#432f27', outfit:'#473126', acc:['scar'], rim:'#eb8364' },
   opp:    { name:'Your Opponent', role:'Calls it in the ring', skin:'#d8a682', hair:'long', hairC:'#2a2018', beard:'stubble', beardC:'#2a2018', outfit:'#161616', acc:['tattoo'], rim:'#b05aff' },
+  bigLeagueKid:{name:'The trainee',role:'Sixteen · Big plans',skin:'#e7ba8f',hair:'short',hairC:'#785637',outfit:'#263952',acc:[],rim:'#9ec87b'},
   trainee: { name:'Training Partner', role:'Practice partner', skin:'#e0b090', hair:'short', hairC:'#6a3a22', outfit:'#efe6d2', rim:'#e07050' },
   promo:  { name:'The Promoter', role:'Runs the card', skin:'#e2b48e', hair:'side', hairC:'#4a3a2a', outfit:'#2d4a3a', acc:['glasses','lanyard'], rim:'#5fe08a' },
   ref:    { name:'Referee', role:'The third person in the ring', skin:'#c9a07a', hair:'short', hairC:'#9a9a9a', outfit:'#111', rim:'#f2f2f2' },
@@ -2905,7 +2906,7 @@ const story = [
   /* ---------------- 2. TRAINING ---------------- */
   { stage:1, loc:'WAL', intro:['awf'], place:'Training backyard · Sunday morning', bg:'trainingYard', steps:[
     { who:'narr', paidIntro:true, txt:"WAL trains out of a backyard. The ring takes up most of it. Mats are stacked against the fence. You get a whiff of old canvas and Deep Heat before you’re through the side gate." },
-    { who:'narr', txt:"A dozen people in different wrestlers’ shirts. Most of them look about sixteen. Two are already pulling at the ropes as if that might get things started quicker." },
+    { who:'narr', bigLeagueKid:true, txt:"A dozen people in different wrestlers’ shirts. Most of them look about sixteen. Two are already pulling at the ropes as if that might get things started quicker." },
     { who:'tnt', mood:'n', txt:"You’re not sixteen. That’s fine. Sixteen-year-olds don’t listen.",
       byFlag:{
         calledTonight:"You’re the one who helped with the boards. Good. Grab a chair. You’re not sixteen. That’s fine. Sixteen-year-olds don’t listen.",
@@ -2919,7 +2920,7 @@ const story = [
     { who:'narr', beats:trainingPayBeats }
   ]},
   { stage:1, loc:'The Bumps', place:'WAL · Weeks two to six', bg:'trainingYard', steps:[
-    { who:'you', choice:true, label:"A week in the yard",
+    { who:'you', choice:true, controlLesson:true, label:"A week in the yard",
       prompt:s => hasCoaching(s)
         ? "Five three-hour sessions are on the board. Crimson says he’ll open the yard for a sixth if there are enough pairs. That’s fifteen hours, eighteen if you do them all, before the drive home. You’ve already promised the kids breakfast on the sixth day. There’s time to do both if breakfast doesn’t turn into another session. Petrol for the week is $24 on top of the block you already paid, and work wants an answer about an extra shift."
         : "The coached group is already paired. You didn’t pay for a block, so Sunday open practice is what’s left. Two hours, no partner saved, and the bus fare is yours. Work wants that day for an extra shift.",
@@ -4740,7 +4741,7 @@ function finishTyping(){
 function stopTyping(){ clearTimeout(typeTimer); typing = false; typeDone = null; }
 
 /* ---------- Screens ---------- */
-function showScreen(id){ document.querySelectorAll('.screen').forEach(e => e.classList.remove('active')); $(id).classList.add('active'); if (id === 'play') applyLight(curBg); else document.body.dataset.light = ''; }
+function showScreen(id){ if(id!=='play')dismissPosterSplash(); document.querySelectorAll('.screen').forEach(e => e.classList.remove('active')); $(id).classList.add('active'); if (id === 'play') applyLight(curBg); else document.body.dataset.light = ''; }
 function presentRoom(){
   if (!$('play').classList.contains('active')) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -5327,6 +5328,7 @@ const CAST_ART = {
   leroy: { folder:'leroy', n:'Charlie’s Sly Wrestling Portrait.png', h:'Charlie’s Smug Stage Whisper.png', s:'Wrestling heel begging for mercy.png' },
   johnny: { folder:'robby', n:'neutral.webp', d:'ready.webp', a:'angry.webp', h:'laughing.webp', s:'worried.webp', hurt:'worried.webp', tired:'worried.webp' },
   opp: { folder:'opponent', n:'red.jpg' },
+  bigLeagueKid:{folder:'story-cast',n:'big-league-trainee.webp',h:'big-league-trainee.webp',s:'big-league-trainee-quiet.webp'},
   trainee: { folder:'trainee', n:'ready.png', a:'ready.png', d:'ready.png', h:'ready.png', s:'scared.png', hurt:'scared.png', tired:'scared.png' },
   ref: { folder:'referee', n:'neutral.jpg' },
   wife: { folder:'wife', n:'smile.png', h:'cheer.png', d:'concerned.png', a:'frustrated.png', s:'concerned.png', hurt:'concerned.png', tired:'concerned.png' }
@@ -5658,6 +5660,7 @@ function paintCard(side, who, mood, nm, role, hurt, handprint, outfit){
       if (robbyVs) art.dataset.vsBust='robby';
       else frameArt(art, path);
       if (facingVs) art.dataset.vsBust=facingVs;
+      if (!L && who==='bigLeagueKid') art.dataset.authoredInward='';
       el.replaceChildren(art);
     } else {
       el.innerHTML = portraitSVG(c, mood, hurt);
@@ -5912,6 +5915,7 @@ function makeTrainingDebut(){
 }
 
 function show(){
+  dismissPosterSplash();
   ComicHud.screenIssue('story');
   syncCareerBilling();
   busy = false;
@@ -5953,6 +5957,33 @@ function show(){
   if (st.paidIntro && !s.f.paidTntIntro) {
     s.q = [{t:'tnt-intro', ctx:{loc:sc.loc,place:'At the side gate · Before the seminar',bg:sc.bg}}];
     s.qi = 0;
+    return renderQ();
+  }
+  if(st.bigLeagueKid && !s.f.bigLeagueKidSeen){
+    s.f.bigLeagueKidSeen=true;
+    const ctx={loc:'WAL',place:'Sunday seminar · By the side gate',bg:'trainingYard'};
+    s.q=[
+      L('narr','A skinny kid of sixteen tells you he’s already worked out what to do once he’s trained. He’s brought a school notebook with his ideas for an entrance written inside.',null,{ctx}),
+      L('bigLeagueKid','Nah, I’m not doing indie shows unless you want me to win the championship. I’ll do my training here, then go straight to the big leagues.','h',{ctx}),
+      L('tnt','Who do you reckon teaches you to hold a crowd while you’re waiting on that call?', 'n',{ctx}),
+      L('bigLeagueKid','I figured you’d show me that here.', 'n',{ctx}),
+      L('narr','Crimson points at the stack of chairs. “I can show you a hold. A room full of people teaches you what to do with it.” The kid picks up a chair. He’s still got the notebook tucked under his arm.',null,{ctx})
+    ];
+    s.qi=0;
+    return renderQ();
+  }
+  if(st.controlLesson && s.f.bigLeagueKidSeen && !s.f.crimsonControlLessonSeen){
+    s.f.crimsonControlLessonSeen=true;
+    const ctx={loc:'WAL',place:'Early practice · At the ropes',bg:'trainingYard'};
+    s.q=[
+      L('narr','The sixteen-year-old is in the ring with Crimson, learning how to make a punch look real without hurting anyone. One lands too hard. Before the kid can say anything, Crimson hits him back. Then he does it again. Nobody by the ropes moves.',null,{ctx}),
+      L('tnt','It’s meant to be controlled. This is my livelihood. You hurt my face or my neck, I miss the show. I don’t get paid. The bills still come, and I’ve told a whole room of people I’ll be there.', 'a',{ctx}),
+      L('bigLeagueKid','I’m sorry. I didn’t mean to hurt you.', 's',{ctx}),
+      L('narr','Crimson turns to the rest of you. You hear what he’s saying. The kid made a mistake. Crimson had time to stop, and he chose not to. Those aren’t the same thing.',null,{ctx}),
+      L('you','Come sit down a minute. You don’t have to get back in there to prove you’re all right.', 'n',{ctx}),
+      L('narr','The kid takes the chair. You think about that soft handshake from the first day. You want the people in the ring with you to be able to trust you, especially when something goes wrong.',null,{ctx})
+    ];
+    s.qi=0;
     return renderQ();
   }
   if (st.favourBeat && !s.f['favour_'+st.favourBeat] && (st.favourBeat==='tape' ||
@@ -6274,6 +6305,82 @@ function showStoryBeat(key, line){
   if (line) $('vn').dataset.payoff = 'milestone';
   return nextLabel;
 }
+const POSTER_SCENE_REVEALS=Object.freeze({
+  oneOffFlyer:['wade-flyer','One Night Only'],
+  redgumFrontPage:['redgum-paper','The Daily Chronicle · Front page']
+});
+function dismissPosterSplash(){
+  document.getElementById('posterSplash')?.dismiss?.();
+}
+function posterCanMove(){
+  return !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+function posterFirstLook(key) {
+  if(s.circuit || !key)return false;
+  const field='posterSeen_'+key;
+  if(s.f[field])return false;
+  s.f[field]=true;
+  save();
+  return true;
+}
+function posterCopy(source){
+  const art=source.cloneNode(true);
+  art.removeAttribute('id');
+  art.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
+  art.querySelectorAll('.poster-reader-open').forEach(node=>node.remove());
+  art.classList.add('poster-reveal-copy');
+  return art;
+}
+function revealPosterOnce(key,title,source){
+  if(!source?.isConnected || !posterFirstLook(key) || !posterCanMove() || document.querySelector('dialog[open]'))return;
+  dismissPosterSplash();
+  const splash=document.createElement('aside');
+  const panel=document.createElement('div'), kicker=document.createElement('span');
+  const sheet=document.createElement('div'), art=posterCopy(source);
+  splash.id='posterSplash';splash.setAttribute('aria-hidden','true');
+  panel.className='poster-splash-stage';kicker.className='poster-splash-kicker';
+  sheet.className='poster-splash-sheet';kicker.textContent=title;
+  sheet.append(art);panel.append(sheet,kicker);splash.append(panel);
+  const listeners=new AbortController();
+  const cleanup=()=>{listeners.abort();clearTimeout(timer);splash.remove();};
+  const timer=setTimeout(cleanup,1690);
+  splash.dismiss=cleanup;
+  const dismissKey=ev=>{
+    cleanup();
+    if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();}
+  };
+  document.addEventListener('pointerdown',cleanup,{capture:true,once:true,signal:listeners.signal});
+  document.addEventListener('keydown',dismissKey,{capture:true,once:true,signal:listeners.signal});
+  $('game').append(splash);
+}
+function openPosterReader(key,title,source){
+  if(!source?.isConnected || document.getElementById('posterReader')?.open)return;
+  dismissPosterSplash();
+  const origin=document.activeElement,dialog=document.createElement('dialog'), bar=document.createElement('form');
+  const heading=document.createElement('h2'),close=document.createElement('button'),body=document.createElement('div');
+  dialog.id='posterReader';dialog.setAttribute('aria-labelledby','posterReaderTitle');
+  bar.method='dialog';heading.id='posterReaderTitle';heading.textContent=title;
+  close.type='submit';close.textContent='Close poster';close.autofocus=true;bar.append(heading,close);
+  body.className='poster-reader-body';body.append(posterCopy(source));dialog.append(bar,body);$('game').append(dialog);
+  const animate=posterFirstLook(key)&&posterCanMove();
+  dialog.toggleAttribute('data-turn',animate);
+  dialog.addEventListener('close',()=>{dialog.remove();if(origin?.isConnected)origin.focus({preventScroll:true});},{once:true});
+  dialog.showModal();close.focus({preventScroll:true});
+}
+function posterReaderButton(key,title,source){
+  const button=document.createElement('button');button.type='button';button.className='poster-reader-open';
+  button.textContent='Read full size';button.setAttribute('aria-haspopup','dialog');
+  button.onclick=()=>openPosterReader(key,title,source);
+  return button;
+}
+function daybreakRevealCard(){
+  const print=document.createElement('figure');print.className='daybreak-reveal-art';
+  const badge=document.createElement('b'),title=document.createElement('strong'),name=document.createElement('span');
+  badge.textContent='Updated bill';title.textContent='Daybreak Wrestling';name.textContent='Leroy added to the card';
+  const portrait=document.createElement('img');portrait.alt='';
+  portrait.src=artworkURL('assets/leroy/Charlie’s Smug Stage Whisper.png');
+  print.append(portrait,badge,title,name);return print;
+}
 function renderLine(st, onCont){
   ComicHud.screenIssue('line');
   const who = st.who, narr = who === 'narr', you = who === 'you';
@@ -6298,7 +6405,21 @@ function renderLine(st, onCont){
     const entries=st.mail.map(({id,...mail})=>addCareerMail(id,null,mail));
     box.prepend(messagesButton(entries[0]));
   }
-  if (st.redgumFlyer) box.prepend(redgumFlyerPanel(st.redgumFlyer));
+  const visual=st.redgumFlyer ? [st.redgumFlyer==='chef'?'redgum-canteen-chef':'redgum-canteen-flyer',st.redgumFlyer==='chef'?'The chef poster':'Redgum · Show flyer']
+    : st.sceneBeat==='daybreakPoster' ? ['daybreak-new-bill','Daybreak · The new poster'] : POSTER_SCENE_REVEALS[curBg];
+  if(visual) {
+    let art;
+    if(st.redgumFlyer){
+      const panel=redgumFlyerPanel(st.redgumFlyer);box.prepend(panel);
+      art=panel.querySelector('.redgum-print');
+    } else if(st.sceneBeat==='daybreakPoster') {art=daybreakRevealCard();box.prepend(art);}
+    else if(!$('momentPanel').hidden) art=$('momentPanel').querySelector('img');
+    if(art) {
+      const [key,title]=visual;
+      box.append(posterReaderButton(key,title,art));
+      revealPosterOnce(key,title,art);
+    }
+  }
   if (st.reveal) dl.dataset.reveal = 'poster';
   const variant = st.byFlag && Object.keys(st.byFlag).find(key => s.f[key]);
   typeText(dl, variant ? st.byFlag[variant] : typeof st.txt === 'function' ? st.txt(s) : st.txt, null, st.slow, !s.circuit && curStage() === 0);
@@ -8004,6 +8125,7 @@ function renderCal(){
 
 /* ---------- Queue rendering ---------- */
 function renderQ(){
+  dismissPosterSplash();
   document.querySelector(".promo-vf")?.remove(); $("vn")?.classList.remove("promo-live");
   let it = s.q[s.qi];
   if (it.t === 'gap' || it.t === 'monthEnd') {
@@ -8259,7 +8381,10 @@ function renderQRes(it){
     }
     if (fresh) { const pc = $('pcard'); pc.classList.remove('slump'); void pc.offsetWidth; pc.classList.add('slump'); }
   }
-  if (it.kind==='social-poster-chef') extra=redgumFlyerPanel('chef');
+  if (it.kind==='social-poster-chef') {
+    extra=redgumFlyerPanel('chef');
+    extra.querySelector('figcaption').append(posterReaderButton('redgum-canteen-chef','The chef poster',extra.querySelector('.redgum-print')));
+  }
   if(it.kind==='recovery-hold' && s.mo) {
     const dates=s.mo.cal.flatMap((cell,i)=>{
       const offer=cell.recoveryWithdrawn && i>=it.w && i<it.w+2 && s.mo.offers.find(o=>o.id===cell.show);
@@ -12473,8 +12598,14 @@ function renderRecoveryWeek(it){
   image.className='recovery-week-art';
   image.alt=early?'At home after surgery, the ring gear stays packed away.':'The office where Andrew can take client calls from his desk.';
   image.src=artworkURL(early?MOMENTS.recoveryKettle.src:'assets/venues/day-job-office.webp');
-  poster.prepend(early?revisedRecoveryCard():image);
+  const revision=early?revisedRecoveryCard():null;
+  poster.prepend(revision||image);
   box.append(poster);
+  if(revision) {
+    const title='Ternhaven · Line-up changed';
+    revision.append(posterReaderButton('ternhaven-revision',title,revision));
+    revealPosterOnce('ternhaven-revision',title,revision);
+  }
   if(s.f.gymMember || gymDues())box.append(gymMembershipPanel(()=>{
     renderQ();$('choices').querySelector('[data-recovery-week]')?.focus({preventScroll:true});
   },true));
@@ -19492,7 +19623,8 @@ function promotionFlyer(flyer){
   detail.addEventListener('toggle',()=>{
     if(!detail.open || detail.querySelector('img'))return;
     const art=document.createElement('img');
-    art.alt=flyer.alt;art.src=artworkURL('assets/promotion-posters/'+flyer.file);detail.append(art);
+    art.alt=flyer.alt;art.src=artworkURL('assets/promotion-posters/'+flyer.file);
+    detail.append(art,posterReaderButton('gallery-'+flyer.file,caption.textContent,art));
   });
   return detail;
 }
@@ -20172,7 +20304,7 @@ $('dbox').addEventListener('click', ev => {
 });
 $('inboxFromPause').onclick=()=>openCareerInbox();
 document.addEventListener('keydown', ev => {
-  if ($('careerInbox').open) return;
+  if ($('careerInbox').open || $('posterReader')?.open) return;
   if (ev.key === 'Escape' && !$('careerNotebook').open && !filesDialog.open
     && ($('play').classList.contains('active') || $('chapter').classList.contains('active'))) {
     ev.preventDefault();

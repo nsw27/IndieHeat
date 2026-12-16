@@ -31,3 +31,9 @@ These are promotion samples, not guarantees about the next card or its booking o
 The Redgum canteen scene now shows the misleading original flyer. At home, the player can see it again before deciding how to answer the fans. The chef option visibly edits the same composite and shows both the fan and Redgum's reactions. It earns one Crowd Appeal while costing one Redgum goodwill (within the existing caps); the plain apology does neither. The poster uses the current ring name, not fixed lettering baked into an image.
 
 Ternhaven's authored comeback message can show its actual flyer as an optional attachment. It never appears before the booker replies and doesn't promise a match outside the existing offer. The stock Bushido flyer remains hidden for other ring names.
+
+## Newspaper reveal
+
+Wade's flyer, the Daily Chronicle, the Redgum original and chef edit, the revised Ternhaven card and Daybreak's changed bill now use a one-time newspaper spin. The animation enlarges the printed piece at screen centre and gives it a readable beat before returning to the normal page. It does not stop the story: a click or key dismisses it, and Escape dismisses the animation without opening Pause. The durable reveal flag is separate from any story reward.
+
+Read full size reopens the actual art in a dismissible, keyboard-accessible viewer. Gallery and inbox art uses the same viewer; it spins on first enlargement only. Reduced motion skips the animation without skipping the art or the story. The layout and keyboard paths are covered by `tools/check-poster-reveals.cjs`.

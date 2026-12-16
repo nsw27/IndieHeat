@@ -47,6 +47,7 @@ def main():
         list(assets.rglob("*.png"))
         + list((assets / "wrestlers").glob("*-pose.webp"))
         + list((assets / "robby").glob("*.webp"))
+        + list((assets / "story-cast").glob("big-league-trainee*.webp"))
         + [path for group in ("casual", "training", "wrestler") for path in (assets / "bushido" / group).glob("*.webp")]
     )
     for path in sorted(sources):

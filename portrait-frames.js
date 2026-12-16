@@ -60,6 +60,8 @@ const PORTRAIT_FRAMES = {
   "assets/robby/robby-ring.webp": [0.0587, 0.031, 0.84, 0.928, 1.3333],
   "assets/robby/robby-turn-pose.webp": [0.0241, 0.022, 0.9517, 0.978, 1.4205],
   "assets/robby/worried.webp": [0.0212, 0.0573, 0.9576, 0.9427, 1.3333],
+  "assets/story-cast/big-league-trainee-quiet.webp": [0.2092, 0.0071, 0.6611, 0.9929, 1.5008],
+  "assets/story-cast/big-league-trainee.webp": [0.0397, 0.0041, 0.8809, 0.9959, 1.5008],
   "assets/story-cast/clw-happy.png": [0.0076, 0.0035, 0.9849, 0.993, 2.1739],
   "assets/story-cast/clw-worried.png": [0.0069, 0.0035, 0.9863, 0.993, 1.9726],
   "assets/story-cast/connor-casual.png": [0.0085, 0.0035, 0.983, 0.993, 2.4468],
