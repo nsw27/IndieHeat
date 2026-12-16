@@ -7,8 +7,8 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
  try{
-  for(const [width,height,hit] of [[1366,768,true],[1024,576,false]]){
-   const page=await browser.newPage({viewport:{width,height},reducedMotion:'no-preference'});
+  for(const [width,height,hit,reducedMotion] of [[1366,768,true,'no-preference'],[1024,576,false,'no-preference'],[1024,576,true,'reduce']]){
+   const page=await browser.newPage({viewport:{width,height},reducedMotion});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto(url);
    const design=await page.evaluate(()=>{
@@ -59,7 +59,39 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     assert.equal(await page.locator('#boutArt').getAttribute('data-action-pose'),'heel360');
     for(const id of ['heel360LaunchArt','heel360SpinArt','boutActionArt'])
       assert.match(await page.locator('#'+id).getAttribute('href'),/bushido-heel360/);
-    await page.waitForFunction(()=>$('boutArt').dataset.opponentDownKey==='tex-ready');
+    if(reducedMotion==='no-preference'){
+     const watch=await page.evaluate(async()=>{
+      const art=$('boutArt'),begin=performance.now();
+      const phase=(id,name)=>$(id).getAnimations().find(a=>a.animationName===name);
+      const recoil=()=>phase('paintedOpponent','heel360-recoil');
+      const contact=()=>phase('boutActionArt','heel360-impact');
+      const cap=art.closest('.ring-frame').querySelector('.ring-sfx[data-impact="heel360"]');
+      const pop=cap?.getAnimations().find(a=>a.animationName==='sfx-pop');
+      const delays=[recoil()?.effect.getTiming().delay,pop?.effect.getTiming().delay,phase('boutActionArt','heel360-impact')?.effect.getTiming().duration];
+      const notebook=$('careerNotebook');
+      notebook.showModal();syncChallengePause();
+      await new Promise(requestAnimationFrame);
+      const pausedAt=contact()?.currentTime;
+      await new Promise(r=>setTimeout(r,850));
+      const frozen=!art.dataset.opponentDown && !art.dataset.coverScene && pausedAt===contact()?.currentTime;
+      notebook.close();syncChallengePause();
+      let sold=false, landed=false, covering=false, bounce=false;
+      while(performance.now()-begin<2800 && !covering){
+       if(!art.dataset.opponentDown && recoil()?.effect.getComputedTiming().progress>0.12) sold=true;
+       if(art.dataset.opponentDownKey==='tex-ready' && !art.dataset.coverScene){
+        landed=true;
+        bounce=art.dataset.downLanding==='slam';
+       }
+       covering=!!art.dataset.coverScene;
+       if(!covering) await new Promise(requestAnimationFrame);
+      }
+      return {delays,frozen,sold,landed,covering,bounce};
+     });
+     assert.deepEqual(watch,{delays:[520,520,1160],frozen:true,sold:true,landed:true,covering:true,bounce:true});
+    }else{
+     await page.waitForFunction(()=>$('boutArt').dataset.opponentDownKey==='tex-ready');
+     assert.equal(await page.locator('#boutArt').getAttribute('data-down-landing'),null);
+    }
    }else{
     assert.equal(await page.locator('#boutArt').getAttribute('data-action-pose'),null);
    }
@@ -68,7 +100,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    await page.evaluate(()=>recordComicPanel(s.q[s.qi]));
    assert.deepEqual(await page.evaluate(()=>s.q[s.qi].b.comicPanels.map(p=>p.kind)),hit?['heel360','pin']:['pin']);
    assert.deepEqual(errors,[]);
-   console.log(width+'×'+height+': '+(hit?'three poses, canvas fall, pin and highlight':'miss falls back to booked cover'));
+   console.log(width+'×'+height+': '+(hit?(reducedMotion==='reduce'?'static contact and cover':'pause-safe takeoff, recoil, landing, cover and highlight'):'miss falls back to booked cover'));
    await page.close();
   }
  }finally{await browser.close();}

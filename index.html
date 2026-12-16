@@ -14657,7 +14657,7 @@ function showLeroyAfterCount(it, wait=0) {
   if (!daybreakShowdown(it.b) || !it.b.last?.result?.won) return;
   const apply=()=>{
     if(s.q?.[s.qi]!==it || !$('vn').classList.contains('in-bout') || pinVictoryPending===it)return;
-    liveOpponentDown=null;
+    clearOpponentDown();
     syncOpponentDown();
     const pose=it.b.last.move==='daybreak-stiff'?'welts':'recover';
     $('boutArt').dataset.leroyRingPose=pose;
@@ -15112,7 +15112,7 @@ function showMatchPayoff(it) {
 const MOVE_BEATS = {
   dropkick:{delay:.20,x:-17,y:67,jolt:[9,2],scale:1.02,sound:'dropkick',words:['DROP KICK!'],line:'Dropkick lands'},
   sidekick:{delay:.27,x:-14,y:67,jolt:[10,4],scale:1.09,sound:'dropkick',words:['SIDE KICK!'],line:'Jumping side kick lands'},
-  heel360:{delay:.52,duration:1.16,x:-11,y:61,jolt:[13,5],scale:1.18,sound:'dropkick',words:['360° HEEL KICK!'],line:'Bushido lands the 360° heel kick'},
+  heel360:{delay:.52,recoil:.24,coverAt:1.02,duration:1.16,x:-11,y:61,jolt:[13,5],scale:1.18,sound:'dropkick',words:['360° HEEL KICK!'],line:'Bushido lands the 360° heel kick'},
   bigboot:{delay:.22,x:-14,y:73,jolt:[7,7],scale:1.13,sound:'strike',words:['BIG BOOT!'],line:'Merc cuts them off with the big boot'},
   powerbomb:{delay:.44,x:-14,y:121,jolt:[6,14],scale:1.17,sound:'slam',words:['POWERBOMB!'],line:'The sit-out powerbomb lands'},
   crossbody:{delay:.31,x:-14,y:70,jolt:[11,7],scale:1.04,sound:'dropkick',words:['CROSSBODY!'],line:'The top-rope crossbody lands'},
@@ -15235,6 +15235,10 @@ const OPPONENT_DOWN_CONTACT = {
 };
 const opponentDownCache = new Map();
 let liveOpponentDown = null, ringDownEntry = null;
+function clearOpponentDown() {
+  liveOpponentDown?.cancelLanding?.();
+  liveOpponentDown=null;
+}
 function opponentDownKey(stance) { return OPPONENT_DOWN_BY_STANCE[stance?.replace(/^assets\//,'')]; }
 let leroyAirborneEntry;
 function leroyAirborne() {
@@ -15295,7 +15299,7 @@ function layoutOpponentDown(art, entry, mode) {
 }
 function syncOpponentDown() {
   const art = $('boutArt'), state = liveOpponentDown;
-  const now = performance.now();
+  const now = state?.timed ? challengeNow() : performance.now();
   if (!state?.entry.aspect || s.q?.[s.qi] !== state.item || state.item.b.last !== state.last ||
       !$('play').classList.contains('active') || !$('vn').classList.contains('in-bout') ||
       now < state.starts || now >= state.ends) {
@@ -15313,7 +15317,7 @@ function syncOpponentDown() {
 function renderOpponentDown(it, stance, pin, impact, animate) {
   const entry = preloadOpponentDown(stance), last = it.b.last;
   if (!entry || !last || !(pin || !last.result && ['slam','dropkick','clothesline','sidekick','bigboot'].includes(impact) && animate)) {
-    if (!entry || liveOpponentDown?.item !== it || liveOpponentDown?.last !== last) liveOpponentDown=null;
+    if (!entry || liveOpponentDown?.item !== it || liveOpponentDown?.last !== last) clearOpponentDown();
     syncOpponentDown();
     return;
   }
@@ -15323,11 +15327,30 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const beat = MOVE_BEATS[impact];
-  const delay = reduced || FAST || !beat ? 0 : Math.round(beat.delay*1000) + (['slam','heel360'].includes(impact) ? 0 : 105);
-  const now = performance.now();
-  const state = liveOpponentDown = {entry,item:it,last,mode:pin?'pin':'impact',bounce:animate && impact==='slam' && !reduced && !FAST,starts:now+delay,ends:pin?Infinity:now+delay+1140};
+  const timed = impact==='heel360' && animate && !reduced && !FAST;
+  const delay = reduced || FAST || !beat ? 0 : Math.round((beat.delay+(beat.recoil||0))*1000) + (['slam','heel360'].includes(impact) ? 0 : 105);
+  const now = timed ? challengeNow() : performance.now();
+  clearOpponentDown();
+  const state = liveOpponentDown = {entry,item:it,last,timed,mode:pin?'pin':'impact',bounce:timed || animate && impact==='slam' && !reduced && !FAST,starts:timed?Infinity:now+delay,ends:pin?Infinity:now+delay+1140};
   const refresh = () => { if (liveOpponentDown === state) syncOpponentDown(); };
-  if (delay) setTimeout(refresh,delay + 5);
+  if (timed) {
+    // The rendered recoil can start a frame (or one slow paint) after renderBout.
+    // Let that animation finish before swapping to the separate mat sprite.
+    const art=$('boutArt'), opponent=$('paintedOpponent');
+    const stop=new AbortController();
+    const land=()=>{
+      state.cancelLanding();
+      if (liveOpponentDown !== state || s.q?.[s.qi] !== it || it.b.last !== last) return;
+      state.starts=challengeNow();
+      refresh();
+      if (art.dataset.opponentDown) playCues(['mat']);
+    };
+    const fallback=delayChallenge(art,land,delay+650);
+    state.cancelLanding=()=>{stop.abort();cancelChallengeJob(fallback);};
+    opponent.addEventListener('animationend',event=>{
+      if(event.target===opponent && event.animationName==='heel360-recoil')land();
+    },{signal:stop.signal});
+  }else if (delay) setTimeout(refresh,delay + 5);
   if (!pin) setTimeout(refresh,delay+1145);
   syncOpponentDown();
 }
@@ -15942,11 +15965,19 @@ function runPinFinish(it,pose,impact,won) {
   };
   const setCover=()=>{
     if(pinVictoryPending!==it || !active())return;
-    if(impact==='heel360'){exchange.textContent='Referee counting';dialogue.textContent='The heel kick lands. Bushido covers and the referee drops to count.';}
+    if(impact==='heel360'){
+      const fall=liveOpponentDown;
+      if (fall?.timed && fall.item===it && fall.last===it.b.last && challengeNow()-fall.starts<190) {
+        pinVictoryTimer=delayChallenge(count,setCover,45);
+        return;
+      }
+      exchange.textContent='Referee counting';
+      dialogue.textContent='The heel kick lands. Bushido covers and the referee drops to count.';
+    }
     beginRingCover(it,won?'over':'under','finish');
     pinVictoryTimer=delayChallenge(count,()=>tick(1),reduced?0:cover==='heavy'?245:165);
   };
-  pinVictoryTimer=delayChallenge(count,setCover,impact==='heel360' ? (reduced?470:1160) : impact==='slam' && !reduced ? MOVE_BEATS.slam.delay*1000+245 : 0);
+  pinVictoryTimer=delayChallenge(count,setCover,impact==='heel360' ? (reduced?470:Math.round(MOVE_BEATS.heel360.coverAt*1000)) : impact==='slam' && !reduced ? MOVE_BEATS.slam.delay*1000+245 : 0);
 }
 
 const PARTY_REACTIONS = {
@@ -16590,6 +16621,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     ringFrame.style.setProperty('--sfx-scale', ((moveBeat?.scale || punch) * room).toFixed(2));
     if(moveBeat)ringFrame.style.setProperty('--move-contact',moveBeat.delay+'s');
     else ringFrame.style.removeProperty('--move-contact');
+    if(moveBeat?.recoil)ringFrame.style.setProperty('--move-recoil',moveBeat.recoil+'s');
+    else ringFrame.style.removeProperty('--move-recoil');
     if(moveBeat?.duration)ringFrame.style.setProperty('--incoming-duration',moveBeat.duration+'s');
     else ringFrame.style.removeProperty('--incoming-duration');
     if (impact) {
