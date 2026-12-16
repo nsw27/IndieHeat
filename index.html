@@ -1738,6 +1738,48 @@
   }
 </style>
 <link rel="stylesheet" href="ui.css">
+<style id="ring-sprite-reactions">
+@media (prefers-reduced-motion:no-preference) {
+  #game #boutArt[data-sprite-beat="tie-up"] :is(#boutBushido,#trainTrainee,#paintedPlayerShadow),
+  #game #boutArt[data-sprite-beat="tie-up"][data-legal="johnny"] #boutJohnny {animation:ih-tie-near .78s ease-in-out both}
+  #game #boutArt[data-sprite-beat="tie-up"] :is(#paintedOpponent,#paintedContact,.arena-visitor .bout-opp) {animation:ih-tie-far .78s ease-in-out both}
+  #game #boutArt[data-sprite-beat="break"] :is(#paintedOpponent,#paintedContact,.arena-visitor .bout-opp,#trainTrainee) {animation:ih-give-break .68s ease-out both}
+  #game #boutArt[data-sprite-beat="tag-to-robby"] #boutJohnny {animation:ih-tag-in .68s ease-out both}
+  #game #boutArt[data-sprite-beat="tag-to-you"]:not([data-action-pose]) :is(#boutBushido,#paintedPlayerShadow) {animation:ih-tag-in .68s ease-out both}
+  #game #boutArt[data-sprite-beat="tag-to-you"] #boutJohnny {animation:ih-tag-out .55s ease-out both}
+  #game #boutArt:is([data-sprite-beat^="tag-to"],[data-sprite-beat="arm-drag"]) .arena-ref-illustration {animation:ih-ref-follow .64s ease-out both}
+  #game #boutArt[data-action-pose="arm-drag"] #boutActionFigure {animation:ih-arm-drag .78s ease-out both}
+  #game #boutArt[data-sprite-beat="arm-drag"] :is(#paintedOpponent,#paintedContact,.arena-visitor .bout-opp,#trainTrainee) {
+    transform-origin:var(--move-opp-x,323px) 122px;
+    animation:ih-arm-drag-sell .72s ease-out both
+  }
+  #game #boutArt[data-opponent-down] #paintedContact,
+  #game #boutArt[data-opponent-down] #trainTrainee {visibility:hidden}
+  #game #boutArt[data-sprite-beat="tie-up"] #trainTrainee {animation-name:ih-tie-far}
+  @keyframes ih-tie-near { 0%,100% {transform:none} 32% {transform:translateX(27px)} 53% {transform:translateX(33px)} 70% {transform:translateX(21px)} }
+  @keyframes ih-tie-far { 0%,100% {transform:none} 32% {transform:translateX(-26px)} 53% {transform:translateX(-35px)} 70% {transform:translateX(-18px)} }
+  @keyframes ih-give-break { 0%,100% {transform:none} 32% {transform:translate(14px,-1px)} 58% {transform:translate(24px,1px)} }
+  @keyframes ih-tag-in { from {translate:-32px 0} 50% {translate:7px 0} to {translate:0 0} }
+  @keyframes ih-tag-out { from {translate:29px 3px} to {translate:0 0} }
+  @keyframes ih-ref-follow { 0%,100% {transform:none} 35%,62% {transform:translateX(-13px)} }
+  @keyframes ih-arm-drag {
+    0%,8% {opacity:0;transform:translate(-48px,0)}
+    12% {opacity:1;transform:translate(-42px,1px)}
+    37% {opacity:1;transform:translate(-1px,2px)}
+    62%,88% {opacity:1;transform:translate(-11px,6px) rotate(-5deg)}
+    90%,100% {opacity:0;transform:translate(-13px,3px)}
+  }
+  @keyframes ih-arm-drag-sell {
+    0%,23%,100% {transform:none}
+    43% {transform:translate(-22px,-5px) rotate(-25deg)}
+    63% {transform:translate(-39px,5px) rotate(-64deg)}
+    90% {transform:translate(-35px,7px) rotate(-69deg)}
+  }
+  body:has(#careerNotebook[open]) #game #boutArt[data-sprite-beat] *,
+  body[data-challenge-hidden] #game #boutArt[data-sprite-beat] * {animation-play-state:paused}
+}
+</style>
+
 <style>
   #game #vn.in-bout .main > #choices[data-call-deck=carousel] {
     display:grid;grid-template-columns:clamp(36px,5vw,72px) minmax(0,1fr) clamp(36px,5vw,72px);
@@ -15837,6 +15879,7 @@ function showMatchPayoff(it) {
 /* Comic sound words over the ring. They only decorate the exchange that just
    happened; they change nothing and skip themselves when motion is reduced. */
 const MOVE_BEATS = {
+  'arm-drag':{delay:.44,x:-23,y:119,jolt:[2,4],scale:.80,sound:'mat',line:'Arm drag sends him to the mat'},
   'live-counter':{delay:.18,x:-20,y:72,jolt:[5,3],scale:1,sound:'clothesline',words:['GOT HIM!'],line:'You take the opening'},
   'rebound-run':{delay:.28,duration:.72,x:-18,y:56,jolt:[2,0],scale:.83,sound:"ropes",words:['TWANG!'],line:'He hits the far ropes'},
   'rebound-brake':{delay:.26,duration:.65,x:-44,y:92,jolt:[0,0],scale:.75,line:'Catch and turn'},
@@ -15858,6 +15901,7 @@ function matchMoveBeat(last, b) {
   const {move,motion}=last;
   if (move==='pair-hot' && b?.tag?.hotRun==='ready' && motion==='tag') return 'clothesline';
   if (move==='pair-hot-kick') return 'dropkick';
+  if (move==='pair-hot-drag' && motion==='lock') return 'arm-drag';
   if (move==='gabe-catch')return 'clothesline';
   if (move==='payoff-ropes'||move==='payoff-push' && b.matchThread!=='ropes')return 'dropkick';
   if (move==='payoff-crowd'||move==='payoff-push')return 'clothesline';
@@ -15880,6 +15924,16 @@ function matchMoveBeat(last, b) {
   if (motion==='bump' && ['slam','extra-finish'].includes(move)) return 'blocked-lift';
   return '';
 }
+// Only layer these beats onto resolved, non-finish exchanges. Counts and
+// special finishes keep their dedicated sprites and timing.
+function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
+  if (!animate || turn || quiet || !last || last.result || last.injuryAlert || last.injuryPressure) return '';
+  if (last.motion==='tag' && b.tag && ['you','johnny'].includes(b.tag.legal))
+    return b.tag.legal==='johnny' ? 'tag-to-robby' : 'tag-to-you';
+  if (last.motion==='rope-break') return 'break';
+  if (last.motion==='lock' && last.move==='pair-hot-drag') return 'arm-drag';
+  return last.motion==='lock' && ['lock','heel-lock','kick-settle','party-gentle'].includes(last.move) ? 'tie-up' : '';
+}
 function resultIsHeelKick(last) { return ['bushido-360','kick-booked-pin'].includes(last?.move) && last?.result?.heelKick===true; }
 function ringMoveBeat(impact,b) {
   const base=MOVE_BEATS[impact];
@@ -15893,7 +15947,7 @@ function ringMoveBeat(impact,b) {
 }
 const matchPoseReady={};
 const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin','rebound-run','rebound-brake'],merc:['ready','reach','guard','kneel','seated','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift']};
-function combatPoseKey(gear,move){ return gear+'-'+move; }
+function combatPoseKey(gear,move){ return move==='arm-drag' && gear==='bushido' ? 'bushido-rebound-brake' : gear+'-'+move; }
 function preloadMatchPoses() {
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
     const key=combatPoseKey(gear,move);
@@ -16057,7 +16111,7 @@ function syncOpponentDown() {
 }
 function renderOpponentDown(it, stance, pin, impact, animate) {
   const entry = preloadOpponentDown(stance), last = it.b.last;
-  if (!entry || !last || !(pin || !last.result && ['slam','dropkick','clothesline','sidekick','bigboot'].includes(impact) && animate)) {
+  if (!entry || !last || !(pin || !last.result && ['slam','dropkick','clothesline','sidekick','bigboot','arm-drag'].includes(impact) && animate)) {
     if (!entry || liveOpponentDown?.item !== it || liveOpponentDown?.last !== last) clearOpponentDown();
     syncOpponentDown();
     return;
@@ -16068,13 +16122,14 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const beat = MOVE_BEATS[impact];
-  const timed = ['heel360','chokeslam'].includes(impact) && animate && !reduced && !FAST;
+  const live = animate && !reduced && !FAST;
+  const finishLanding = ['heel360','chokeslam'].includes(impact) && live;
   const delay = reduced || FAST || !beat ? 0 : Math.round((beat.delay+(beat.recoil||0))*1000) + (['slam','heel360','chokeslam'].includes(impact) ? 0 : 105);
-  const now = timed ? challengeNow() : performance.now();
+  const now = challengeNow();
   clearOpponentDown();
-  const state = liveOpponentDown = {entry,item:it,last,timed,mode:pin?'pin':'impact',bounce:timed || animate && impact==='slam' && !reduced && !FAST,starts:timed?Infinity:now+delay,ends:pin?Infinity:now+delay+1140};
+  const state = liveOpponentDown = {entry,item:it,last,timed:true,mode:pin?'pin':'impact',bounce:finishLanding || live && ['slam','arm-drag'].includes(impact),starts:finishLanding?Infinity:now+delay,ends:pin?Infinity:now+delay+1140};
   const refresh = () => { if (liveOpponentDown === state) syncOpponentDown(); };
-  if (timed) {
+  if (finishLanding) {
     // The rendered recoil can start a frame (or one slow paint) after renderBout.
     // Let that animation finish before swapping to the separate mat sprite.
     const art=$('boutArt'), opponent=$('paintedOpponent');
@@ -16091,8 +16146,12 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
     opponent.addEventListener('animationend',event=>{
       if(event.target===opponent && event.animationName===(impact==='chokeslam'?'merc-chokeslam-sell':'heel360-recoil'))land();
     },{signal:stop.signal});
-  }else if (delay) setTimeout(refresh,delay + 5);
-  if (!pin) setTimeout(refresh,delay+1145);
+  } else {
+    const jobs=[];
+    if (delay) jobs.push(delayChallenge($('boutArt'),refresh,delay+5));
+    if (!pin) jobs.push(delayChallenge($('boutArt'),refresh,delay+1145));
+    state.cancelLanding=()=>jobs.forEach(cancelChallengeJob);
+  }
   syncOpponentDown();
 }
 
@@ -17094,7 +17153,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   $('speaker').className = 'speaker';
   setAccent('#ac494b');
   const playerHit = last && ['bump','near-you','pin-loss'].includes(last.motion);
-  const opponentHit = last && ['strike','slam','near-opp','pin-win'].includes(last.motion);
+  const opponentHit = last && (['strike','slam','near-opp','pin-win'].includes(last.motion) || last.move==='pair-hot-drag' && last.motion==='lock');
   const partnerMood = johnny && playerHit ? 'hurt' : 'd';
   if (b.tag && !turn) setRingPartnerMood(partnerMood);
   if (turn) setLeft('hurt');
@@ -17388,6 +17447,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   delete art.dataset.slamTrail;
   delete art.dataset.npcPose;
   delete art.dataset.npcKit;
+  delete art.dataset.spriteBeat;
+  const spriteBeat=ringSpriteBeat(b,last,{animate,turn,quiet:FAST || matchMedia('(prefers-reduced-motion: reduce)').matches});
+  if (spriteBeat) art.dataset.spriteBeat=spriteBeat;
   if (!b.drill && (b.mask || b.bushidoGear !== false)) preloadMatchPoses();
   const impact=animate && last ? ringImpact(b,last,turn) : '';
   const moveBeat=ringMoveBeat(impact,b);
