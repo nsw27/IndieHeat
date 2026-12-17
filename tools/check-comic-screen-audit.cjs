@@ -11,6 +11,7 @@ const fixtures={
  'career-name':['name','#nameIn'],
  'chapter-card':['chapter','#chBtn'],
  'story-dialogue':['line','#choices button'],
+ 'career-meters-unlocked':['line-pull','#choices button'],
  'story-choice':['choice','#choices button'],
  'training-intro':['tnt-intro','#choices button'],
  'coaching-prices':['course','.course-board'],
@@ -71,7 +72,7 @@ async function seed(page,kind){
   const offers=[{id:'first',v:'pcyc',name:'Showground Carnival Cup',carny:'carnival',w:0},{id:'second',v:'bcw',name:'Redgum Hall',w:1},
    {id:'third',v:'widebay',name:'Ternhaven weekend card',w:2}];
   s.mo={n:4,wk:0,stage:5,offers,picked:['first'],played:1,cal:[{show:'first'},{},{},{}]};
-  busy=false;stopTyping();showScreen('play');buildTimeline();updateBars();
+  busy=false;stopTyping();showScreen('play');resetPlayUI();buildTimeline();updateBars();
   const queue=(...items)=>{s.q=items;s.qi=0;renderQ();finishTyping();};
   const bout=(tag=false)=>{
    const it=makeBout({opp:'Lucky Lachlan',caller:'showboat',finish:'loss',venue:'bcw',w:0,ctx});
@@ -85,6 +86,9 @@ async function seed(page,kind){
    case 'circuit':openCircuitMenu();return;
    case 'name':toName('real');return;
    case 'chapter':s.stageSeen=-1;s.scene=0;s.step=0;s.q=null;show();return;
+   case 'line-pull':
+    s.ow=5;s.owSeen=true;resetPlayUI();updateBars();
+    // Fall through into the same dialogue with all Career meters enabled.
    case 'line':queue(L('tnt','Get your gear out of the rain. We can talk after the session.','n',{ctx}));return;
    case 'choice':s.q=null;s.scene=story.findIndex(sc=>sc.steps.some(st=>st.choice&&Array.isArray(st.options)&&st.options.length>=3));
     s.step=story[s.scene].steps.findIndex(st=>st.choice&&Array.isArray(st.options)&&st.options.length>=3);
@@ -193,7 +197,7 @@ async function seed(page,kind){
       const visible=effects.filter(effect=>state.modal?effect.dialog===state.modal:effect.screen===state.screen);
       assert.ok(visible.length>0,'No comic entrance cue on '+name+': '+JSON.stringify(effects));
      }
-     const enforceFit=width>=1024&&height>=480&&/^(story-dialogue|story-choice|coaching-prices|booking-board|week-planner|running-order|recovery-choice|day-job-receipt|overtime|singles-match|tag-match|pin-timing)$/.test(name);
+     const enforceFit=width>=1024&&height>=480&&/^(story-dialogue|career-meters-unlocked|story-choice|coaching-prices|booking-board|week-planner|running-order|recovery-choice|day-job-receipt|overtime|singles-match|tag-match|pin-timing)$/.test(name);
      if(enforceFit || process.env.ISSUE_FIT) {
       const clipped=await p.evaluate(()=>{
        if(document.querySelector('dialog[open]'))return [];
@@ -232,6 +236,11 @@ async function seed(page,kind){
       }
 
      }
+     if((kind==='line'||kind==='wage') && width===1366 && height===768) {
+      await p.waitForFunction(()=>document.getElementById('monBar').parentElement.offsetHeight>=12,
+       null,{timeout:1600});
+     }
+     if(kind==='line-pull') assert.ok(await p.locator('#row-ow').isVisible());
      if(kind==='line'&&width>=1024){
       const layout=await p.evaluate(()=>{
        const panel=$('storyRoomPrint'), copy=$('dbox'), card=$('dialogue');
