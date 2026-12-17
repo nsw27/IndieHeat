@@ -13,6 +13,7 @@ let reduced=false;
 const c=vm.createContext({
  s:null,FAST:false,liveOpponentDown:null,ringOpponentPath:null,
  challengeNow:()=>0,matchMedia:()=>({matches:reduced}),$:k=>nodes[k],
+ ROBBY_RING:{reel:'assets/wrestlers/robby-sell.webp'},
  LEROY_RING:{ready:'assets/leroy/ring-ready.webp'},
  MOVE_BEATS:{slam:{delay:.40},clothesline:{delay:.13}},
  warmRingPersona:p=>({naturalWidth:p.includes('missing')?0:320}),
@@ -73,7 +74,22 @@ for(const f of ['bushido-sell-recoil','bushido-sell-rise','merc-sell-recoil','me
  assert.match(html,new RegExp(f.includes('rise')?'sell-rise':'sell-recoil'));
  assert.ok(read('assets/action-poses/'+f+'.webp').slice(8,12)==='WEBP');
 }
-for(const f of ['gabe','shane','leroy','tex','declan','cal'])assert.ok(read('assets/wrestlers/'+f+'-sell.webp').slice(8,12)==='WEBP');
+for(const f of ['gabe','shane','leroy','tex','declan','cal','robby','damian','crimson','nate'])assert.ok(read('assets/wrestlers/'+f+'-sell.webp').slice(8,12)==='WEBP');
+for(const [stance,billed,sprite] of [
+ ['assets/wrestlers/crimson-star-ring.webp','Crimson Star','crimson'],
+ ['assets/wrestlers/nate-ready.png','Nate Vale','nate'],
+ ['assets/robby/robby-ring.webp','Robby','robby'],
+ ['assets/wrestlers/mismatched-punk.png','Damian','damian'],
+ ['assets/wrestlers/mismatched-punk.png','The Mismatch','']
+]){
+ const bout=setup('strike');bout.opp=billed;
+ A.playOpponentSelling(bout,stance,stance,'strike',true,false);
+ clock[0].fn();
+ assert.equal(swaps[0],sprite?'assets/wrestlers/'+sprite+'-sell.webp':undefined);
+ clock[1].fn();
+ if(sprite)assert.equal(swaps[1],stance);
+}
+assert.match(html,/lightTagHit\?'reel':partnerMood/);
 assert.match(html,/!ownerArt\)return false; \/\/ Don't swap another billed wrestler/);
 for(const [,js] of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(js);
 console.log('Light/forceful hits, grounded recovery, named sprites, same-kit fallback, tag opponents, pin/injury isolation and stale jobs passed.');

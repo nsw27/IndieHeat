@@ -15687,8 +15687,8 @@ function showLeroyAfterCount(it, wait=0) {
   if(wait)delayChallenge($('pinCount'),apply,wait);
   else apply();
 }
-const ROBBY_RING = Object.freeze({ready:'assets/robby/robby-ring.webp', hurt:'assets/robby/robby-ring-hurt.webp'});
-function robbyArenaArt(mood) { return mood==='hurt' ? ROBBY_RING.hurt : ROBBY_RING.ready; }
+const ROBBY_RING = Object.freeze({ready:'assets/robby/robby-ring.webp', hurt:'assets/robby/robby-ring-hurt.webp', reel:'assets/wrestlers/robby-sell.webp'});
+function robbyArenaArt(mood) { return ROBBY_RING[mood] || ROBBY_RING.ready; }
 function setRingPartnerMood(mood) {
   const path=robbyArenaArt(mood);
   const href = artworkURL(path);
@@ -16489,14 +16489,20 @@ const OPPONENT_SELL_ART=Object.freeze({
   leroy:'assets/wrestlers/leroy-sell.webp',
   tex:'assets/wrestlers/tex-sell.webp',
   declan:'assets/wrestlers/declan-sell.webp',
-  cal:'assets/wrestlers/cal-sell.webp'
+  cal:'assets/wrestlers/cal-sell.webp',
+  robby:ROBBY_RING.reel,
+  damian:'assets/wrestlers/damian-sell.webp',
+  crimson:'assets/wrestlers/crimson-sell.webp',
+  nate:'assets/wrestlers/nate-sell.webp'
 });
 function opponentSellKind(last,impact) {
   if(!last || last.result || last.injuryAlert || last.injuryPressure)return '';
   if(last.motion==='slam' || ['dropkick','sidekick','bigboot','arm-drag','crossbody','powerbomb','clothesline'].includes(impact))return 'heavy';
   return last.motion==='strike' ? 'standing' : '';
 }
-function opponentSellingArt(stance) {
+function opponentSellingArt(stance,billed) {
+  // Damian shares his original stance with a Circuit entry; don't extend that alias to bespoke reactions.
+  if(stance==='assets/wrestlers/mismatched-punk.png' && billed==='Damian')return OPPONENT_SELL_ART.damian;
   if(stance===LEROY_RING.ready)return OPPONENT_SELL_ART.leroy;
   const exact={
     'assets/wrestlers/shane-ring.png':'shane',
@@ -16504,7 +16510,10 @@ function opponentSellingArt(stance) {
     'assets/wrestlers/gabe-ready.webp':'gabe',
     'assets/wrestlers/tex-ready.png':'tex',
     'assets/wrestlers/declan-ready.webp':'declan',
-    'assets/wrestlers/cal-ready.png':'cal'
+    'assets/wrestlers/cal-ready.png':'cal',
+    'assets/robby/robby-ring.webp':'robby',
+    'assets/wrestlers/crimson-star-ring.webp':'crimson',
+    'assets/wrestlers/nate-ready.png':'nate'
   };
   return OPPONENT_SELL_ART[exact[stance]] || '';
 }
@@ -16516,7 +16525,7 @@ function clearOpponentSelling() {
 }
 function playOpponentSelling(it,stance,idle,impact,animate,turn) {
   const b=it.b,last=b.last, kind=turn?'':opponentSellKind(last,impact), art=$('boutArt');
-  const path=opponentSellingArt(stance), still=path && warmRingPersona(path);
+  const path=opponentSellingArt(stance,it.opp), still=path && warmRingPersona(path);
   if(!kind || !animate || FAST || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const state=s, down=liveOpponentDown?.last===last && liveOpponentDown?.item===it && liveOpponentDown.mode==='impact' ? liveOpponentDown : null;
   const current=()=>s===state && s.q?.[s.qi]===it && it.b.last===last && $('vn').classList.contains('in-bout');
@@ -17623,7 +17632,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const playerHit = last && (['bump','near-you','pin-loss'].includes(last.motion) || !!matSell);
   const opponentHit = last && (['strike','slam','near-opp','pin-win'].includes(last.motion) || last.move==='pair-hot-drag' && last.motion==='lock');
   const partnerMood = johnny && playerHit ? 'hurt' : 'd';
-  if (b.tag && !turn) setRingPartnerMood(partnerMood);
+  if (b.tag && !turn) {
+    // Keep Robby's mat art for heavier landings and all counts. A standing
+    // sell is only visible while he is legal and the resolved hit was light.
+    const lightTagHit=johnny && !matSell && playerSellPlan(b,last)==='recoil';
+    setRingPartnerMood(lightTagHit?'reel':partnerMood);
+  }
   if (turn) setLeft('hurt');
   else if (b.tag?.legal === 'johnny') paintCard('L','johnny',partnerMood,'Robby','Legal wrestler');
   else setLeft(result && !result.won && !result.draw ? 'hurt' : result?.won && !showVictoryCount ? 'win' : playerHit && !b.mask ? 'a' : b.drill ? 'n' : 'd');
@@ -17651,7 +17665,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     setRingOpponent(b.drill ? null : team ? team.oppLegal : reactionArt ||
       (isRobby ? robbyArenaArt(mood) : opponentArtwork(opponent, who, mood)));
   }
-  const opponentSellPath=opponentSellingArt(baseOpponentStance);
+  const opponentSellPath=opponentSellingArt(baseOpponentStance,opponent);
   if(opponentSellPath)warmRingPersona(opponentSellPath);
   ringDownEntry=preloadOpponentDown(baseOpponentStance);
   b.opponentStyle = turn ? '' : npcStyleForStance(baseOpponentStance);

@@ -8,3 +8,7 @@ The ring's cosmetics follow resolved choices. A short hit can leave the wrestler
 - **Priority:** counts, injury signals, turn reveals and reduced-motion preferences take priority over supplemental reactions. Pause freezes scheduled beats; pending changes do not jump onto the next exchange.
 
 Automated checks cover identity routing, the phase schedule and save-independent visuals. Windows fullscreen at both cameras and exact art registration on the live mat remain playtest checks.
+
+## Expressive roster pass
+
+Robby sells in exaggerated disbelief, Damian loses his swagger, Crimson plants his feet and grits his teeth, and Nate scrambles for his balance. These are distinct full-body reactions, not portrait crops; their gear is taken from the matching in-ring reference. Robby's standing sell also appears when he's the legal partner on a light hit, not when he's on the apron or taking a count. Damian's custom reaction is restricted to his billing because a Circuit entry shares the idle image. Captions, choices, costs, and results are unchanged.
