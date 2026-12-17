@@ -1149,6 +1149,7 @@ function matchMoveRequirements(b, key) {
   }
   if (key==='two-rope') { wind(1); trust(1); }
   if (key==='party-test-strength') wind(2);
+  if (key==='chest-chop') wind(1);
   if (key==='swerve-counter') { wind(2);skill(8); }
   if (['shane-steal-focus','declan-read-finish','crowd-ride'].includes(key)) wind(1);
   if (['declan-yield-finish','shane-feed-focus'].includes(key)) wind(2);
@@ -1532,6 +1533,7 @@ function matchChoiceHint(b, key) {
     case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
     case 'lock': return partyBooking(b) ? 'Set the pace together and build Trust' : 'Settle him into a hold so he follows your next call';
+    case 'chest-chop': return 'Stay on your feet · Hit the cue for a bigger crowd reaction';
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Hard on a sore knee';
     case 'merc-chokeslam': return 'Merc’s signature · Big boos and the booked pin';
     case 'merc-powerbomb': return '−4 Stamina · −2 Body · +4 Crowd · Give Rocco room for his comeback';
@@ -1750,6 +1752,7 @@ function baseBoutOptions(b) {
   if (partyBooking(b)) return partyMoves(b);
   if (b.phase === 0) return [
     ['lock', 'Lock up and work the hold'],
+    ...(b.chopEnabled && !b.mask && !b.drill && !b.heelLed && !b.heelCut && b.bushidoGear!==false ? [['chest-chop','Call the chest chop']] : []),
     ...(b.lastLocal && b.restricted ? [] : [['rush', 'Go straight to the dropkick']]),
     b.production === 'local' ? (b.mask ? ['heel', 'Give his corner a reason to boo'] : ['play', (openingCrowdGain(b) ? 'Play to the front row' : 'Catch your breath')]) :
       b.production === 'camera' && b.format === 'sprint' ? ['frame-open', 'Work the opening into the lit corner'] :
@@ -1857,6 +1860,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const supportBefore = b.heelLed ? b.heelSupport : undefined;
   let text, motion = 'lock', result = null, holdPhase = false, challengeMiss = false, npcAction = '';
   const npcOpening=npcStrikeSpot(b);
+  const chopOnBeat=move==='chest-chop' && delivery?.kind==='chop' && ['hit','perfect'].includes(delivery.quality);
   const exchange = boutExchange(b)?.moves[move];
   const liftPlan = move==='slam' && delivery?.kind==='lift' ? liftChallengePlan(b) : null;
   // Read the tell: only the first stiff shot of a liberty or rumble exchange.
@@ -2459,6 +2463,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     if (move === 'lock') {
       b.heat++; b.trust++; if (usesRingTrades(b)) b.wind--;
       text = 'You trade holds until the front row starts following the hands. He relaxes his grip. You can work with that.';
+    } else if (move === 'chest-chop') {
+      b.wind--;b.heat+=chopOnBeat?2:1;b.position='centre';motion='strike';
+      text=chopOnBeat
+        ? 'The chop cracks on cue. He staggers, freezes, then looks down. The front row winces in unison.'
+        : 'The chop lands. He rocks back, takes a beat to shake it off, then comes up ready again.';
     } else if (move === 'rush') {
       b.heat += 3; b.wind -= 2; motion = 'strike';
       text = 'The dropkick takes him off his feet. The front row barks. You’ve spent your biggest surprise inside thirty seconds.';
@@ -2977,7 +2986,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const streakBefore = b.streak || 0;
   b.streak = move==='rebound-send' ? streakBefore : b.heat > heatBefore ? Math.min(30, (b.streak || 0) + 1) : 0;
   b.bestStreak = Math.max(b.bestStreak || 0, b.streak);
-  b.last = { text, motion, result, ...(npcAction?{npcAction}:{}), heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(injuryAlert?{injuryAlert}:{}), ...(injuryPressure?{injuryPressure:true}:{}), ...(forcedSpot?{forcedSpotWear:forcedSpot.wear}:{}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
+  b.last = { text, motion, result, ...(npcAction?{npcAction}:{}), ...(chopOnBeat?{chopOnBeat:true}:{}), heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(injuryAlert?{injuryAlert}:{}), ...(injuryPressure?{injuryPressure:true}:{}), ...(forcedSpot?{forcedSpotWear:forcedSpot.wear}:{}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }

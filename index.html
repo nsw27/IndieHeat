@@ -12577,7 +12577,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   beat.querySelector('p').textContent = prompt;
   const zone = beat.querySelector('.timing-zone'), marker = beat.querySelector('.timing-marker');
   const track = beat.querySelector('.timing-track'), isPromo=opts.tag==='promo';
-  const isPin=opts.tag==='pin', isHeel=opts.tag==='heel360', pressTimed=isPin||isHeel;
+  const isPin=opts.tag==='pin', isHeel=opts.tag==='heel360', isChop=opts.tag==='chop', pressTimed=isPin||isHeel||isChop;
   const coverMatch=isPin ? opts.match : null;
   let origin=0, shown=0, frame;
   const markerPosition=()=>{
@@ -12592,7 +12592,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     const ready=shown>=lo&&shown<=hi;
     beat.toggleAttribute('data-hit-window',ready);
     if(pressTimed) {
-      const label=ready?(isHeel?'KICK NOW':'PIN NOW'):'Wait for gold';
+      const label=ready?(isHeel?'KICK NOW':isChop?'CHOP NOW':'PIN NOW'):'Wait for gold';
       if(btn.textContent!==label)btn.textContent=label;
     }
     frame=requestAnimationFrame(showNeedle);
@@ -12604,7 +12604,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   btn.type = 'button';
   btn.className = 'choice-btn timing-hit';
   const action = opts.button || 'Hit it';
-  btn.textContent = isHeel?'Start the spin':isPin?'Start the count':'Start timing';
+  btn.textContent = isHeel?'Start the spin':isPin?'Start the count':isChop?'Raise arm':'Start timing';
   beat.querySelector('p').id = 'timing-instruction';
   btn.setAttribute('aria-describedby', 'timing-instruction');
   const settle = (hit,quality) => {
@@ -12612,13 +12612,14 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     beat.removeAttribute('data-hit-window');
     btn.disabled = true;
     if(secondary) secondary.disabled=true;
-    delayChallenge(beat, () => onDone(hit,quality), FAST ? 60 : 640);
+    delayChallenge(beat, () => onDone(hit,quality), FAST ? 60 : isChop ? 95 : 640);
   };
   const press = () => {
     if (btn.disabled || !beat.isConnected || document.hidden || $('careerNotebook').open) return;
     if (beat.dataset.ready === 'false') {
       beat.dataset.ready = 'true';
       btn.textContent = pressTimed?'Wait for gold':action;
+      opts.onStart?.();
       origin=challengeNow();shown=0;frame=requestAnimationFrame(showNeedle);
       return;
     }
@@ -15917,6 +15918,7 @@ function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed
   const body = s.bod - (overbooked ? 18 : 0);
   const b = startBout({ body, finish, caller, drill, tutorial, agreed });
   b.sixBeat = !s.circuit || circuitYear(s);
+  if(!s.circuit && !drill && curStage()>=4 && ['av','bcw'].includes(venue)) b.chopEnabled=true;
   if (!s.circuit && !drill && opp==='Mister Clean') b.cleanStrength=true;
   if(b.sixBeat && !drill && w!=null && curStage()>=2)b.payoffLoop=true;
   if (b.sixBeat && !drill && w!=null && curStage()>=4) {
@@ -17133,6 +17135,7 @@ function showMatchPayoff(it) {
 /* Comic sound words over the ring. They only decorate the exchange that just
    happened; they change nothing and skip themselves when motion is reduced. */
 const MOVE_BEATS = {
+  chop:{delay:.27,duration:.96,x:-10,y:65,jolt:[3,1],scale:.86,sound:'strike',words:['CHOP!'],line:'Chest chop lands'},
   'arm-drag':{delay:.44,x:-23,y:119,jolt:[2,4],scale:.80,sound:'mat',line:'Arm drag sends him to the mat'},
   'live-counter':{delay:.18,x:-20,y:72,jolt:[5,3],scale:1,sound:'clothesline',words:['GOT HIM!'],line:'You take the opening'},
   'rebound-run':{delay:.28,duration:.72,x:-18,y:56,jolt:[2,0],scale:.83,sound:"ropes",words:['TWANG!'],line:'He hits the far ropes'},
@@ -17153,6 +17156,7 @@ const MOVE_BEATS = {
 function matchMoveBeat(last, b) {
   if (!last) return '';
   const {move,motion}=last;
+  if (move==='chest-chop' && motion==='strike')return 'chop';
   if (move==='pair-hot' && b?.tag?.hotRun==='ready' && motion==='tag') return 'clothesline';
   if (move==='pair-hot-kick') return 'dropkick';
   if (move==='pair-hot-drag' && motion==='lock') return 'arm-drag';
@@ -17204,6 +17208,8 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
 function resultIsHeelKick(last) { return ['bushido-360','kick-booked-pin'].includes(last?.move) && last?.result?.heelKick===true; }
 function ringMoveBeat(impact,b) {
   const base=MOVE_BEATS[impact];
+  if(impact==='chop' && b.last?.chopOnBeat)
+    return {...base,jolt:[7,2],scale:1.07,line:'The chop lands on the cue'};
   if(impact==='clothesline' && b.last?.move==='flash' && !b.mask && !b.drill && !circuitRingRoster() && b.bushidoGear!==false && matchPoseReady['bushido-wrist-setup']?.aspect)
     return {...base,delay:.36,duration:.89,line:'Wrist escape into the quick clothesline'};
   if(impact==='npc-strike' && b.opponentStyle==='bull')
@@ -17215,7 +17221,7 @@ function ringMoveBeat(impact,b) {
   return base;
 }
 const matchPoseReady={};
-const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin','rebound-run','rebound-brake','arm-drag','wrist-setup','sell-recoil','sell-rise'],merc:['ready','reach','guard','kneel','seated','sell-recoil','sell-rise','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift']};
+const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin','rebound-run','rebound-brake','arm-drag','wrist-setup','chop','chop-windup','sell-recoil','sell-rise'],merc:['ready','reach','guard','kneel','seated','sell-recoil','sell-rise','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift']};
 function combatPoseKey(gear,move){ return gear+'-'+move; }
 function preloadMatchPoses() {
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
@@ -17458,7 +17464,10 @@ function playOpponentSelling(it,stance,idle,impact,animate,turn) {
   }
   const delay=(fn,ms)=>opponentSellJobs.push(delayChallenge(art,()=>{if(current())fn();},ms));
   const contact=Math.round((ringMoveBeat(impact,b)?.delay ?? .18)*1000);
-  if(kind==='heavy' && down?.entry.aspect) {
+  if(impact==='chop'){
+    delay(()=>{swapped=swap();put(last.chopOnBeat?'chop-stun':'chop-reel');},contact);
+    delay(restore,contact+(last.chopOnBeat?960:650));
+  }else if(kind==='heavy' && down?.entry.aspect) {
     // Strong moves fall onto the matched mat figure first; let that beat
     // finish before using their own standing figure for the rise.
     const rise=Math.max(0,down.ends-challengeNow())+20;
@@ -17569,7 +17578,33 @@ function layoutNpcMove(art) {
     setSvgArt(lift,down,{x:132,y:105,width:133,height:36});
   }
 }
+function layoutChestChop(art,center,aim=false) {
+  const load=(id,key,h,reach)=>{
+    const sprite=matchPoseReady['bushido-'+key];
+    if(!sprite?.aspect)return 0;
+    const width=h*sprite.aspect;
+    setSvgArt($(id),'assets/action-poses/bushido-'+key+'.webp',{x:reach-width,y:139-h,width,height:h});
+    return width;
+  };
+  // Both cels stay on one canvas line and in the same SVG group as the
+  // wrestler. The foreground ropes still paint above them.
+  const setupReach=center-32,setupH=Math.min(116,139-art.viewBox.baseVal.y-2);
+  const setupWidth=load('boutSetupArt','chop-windup',setupH,setupReach);
+  const width=aim?setupWidth:load('boutActionArt','chop',108,center+15);
+  const shadow=$('boutKickShadow');
+  shadow.setAttribute('cx',aim?setupReach-width*.48:center+15-width*.60);shadow.setAttribute('cy',139);
+  shadow.setAttribute('rx',width*.27);
+}
+function stageChestChop(){
+  if(!matchPoseReady['bushido-chop-windup']?.aspect)return;
+  const art=$('boutArt');
+  art.toggleAttribute('data-chop-aim',true);updateBoutCamera();
+}
 function layoutMoveAccent(art) {
+  if(art.hasAttribute('data-chop-aim')) {
+    layoutChestChop(art,art.dataset.oppArt==='true'?323:326,true);
+    return;
+  }
   if(!art.dataset.actionFx || art.dataset.actionFx.startsWith('npc-'))return;
   const move=art.dataset.actionFx;
   const beat=MOVE_BEATS[move];
@@ -17593,6 +17628,7 @@ function layoutMoveAccent(art) {
   } else $('boutActionFX').setAttribute('transform','translate('+(center+beat.x)+' '+beat.y+')');
   for(const id of ['paintedOpponent','paintedContact','boutBushido'])$(id).style.setProperty('--move-opp-x',center+'px');
   const pose=art.dataset.actionPose;
+  if(pose==='chop'){layoutChestChop(art,center);return;}
   const sprite=matchPoseReady[combatPoseKey(art.dataset.actionGear,pose)];
   if(!pose || !sprite?.aspect)return;
   const image=$('boutActionArt'), shadow=$('boutKickShadow');
@@ -19273,6 +19309,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   delete art.dataset.actionFx;
   delete art.dataset.actionPose;
   delete art.dataset.moveSetup;
+  art.removeAttribute('data-chop-aim');
   delete art.dataset.actionGear;
   delete art.dataset.slamInsert;
   delete art.dataset.slamTrail;
@@ -19297,6 +19334,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     if (!roster && !b.drill && b.tag?.legal !== 'johnny' && (merc || b.bushidoGear !== false) && matchPoseReady[key]?.aspect) {
       art.dataset.actionGear = merc ? 'merc' : 'bushido';
       art.dataset.actionPose = impact;
+      if(!merc && impact==='chop' && matchPoseReady['bushido-chop-windup']?.aspect)art.dataset.moveSetup='chop';
       if(!merc && impact==='arm-drag' && matchPoseReady['bushido-rebound-brake']?.aspect)art.dataset.moveSetup='arm-drag';
       if(!merc && impact==='clothesline' && last.move==='flash' && matchPoseReady['bushido-wrist-setup']?.aspect)art.dataset.moveSetup='wrist';
     }
@@ -19906,6 +19944,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
           timing === 'lift' ? 'Tap to lift · Clean: +1 Stamina back · Too slow: no slam, −1 Stamina' + (controlCutoffEnabled(b) ? ', −1 Crowd' : '') :
           timing === 'chain' ? 'Watch, then copy · Clean: +1 Stamina back' + (controlCutoffEnabled(b) ? ' · Miss: −1 Stamina, −1 Crowd' : '') :
           timing === 'nearfall' ? (key === 'take-two' ? 'Optional mat-level count · Clean timing saves 1 Stamina' : 'Optional mat-level count · Up to +1 Crowd') :
+          timing === 'chop' ? 'Hit gold for a bigger sell. It still lands if you miss.' :
           timing === 'heel360' ? 'On beat: +2 Crowd, +4 base Rep · Miss: simple cover, same winner, −1 Crowd, +1 base Rep' :
           timing === 'timing' && key==='booked' ? 'Time the pin · On beat: +1 Crowd · Miss: −1 Crowd' :
           timing === 'shane-tell' ? shaneTurnStakes(b.heat) :
@@ -20062,6 +20101,13 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       }
       if (timingKind === 'nearfall') {
         runNearFall(choices, quality => go({kind:'nearfall',quality}, quality !== 'untimed'), {underCover:key === 'give-two',it});
+        return;
+      }
+      if (timingKind === 'chop') {
+        runTimingBeat(choices,'Raise your arm, then press on gold for a bigger sell.',
+          (hit,quality)=>go({kind:'chop',quality}),
+          {tag:'chop',speed:1.5,zone:[.37,.63],onStart:stageChestChop,onBack:returnToCall,
+            bought:{hit:'+1 Crowd bonus',miss:'Chop still lands'}});
         return;
       }
       if (timingKind === 'heel360') {
@@ -20336,7 +20382,7 @@ function matchWearScenarios(b,timing) {
   if(timing==='hot-tag') return [...hotTagApproaches(b).filter(r=>!r.locked && (r.key==='lunge' || r.key===(b.tag.lane?'direct':'call'))).map(r=>r.key),
     ...(hotTagBlockedRoute(b)?['blocked']:[])].map(route=>({kind:timing,route}));
   const outcomes={'shane-tell':['hit','late'],'party-clap':['hit','late'],rope:['hit','late'],lift:['hit','late'],chain:['hit','miss'],clap:['perfect','miss'],
-    nearfall:['hit','miss'],tuck:['hit','miss'],timing:['hit','miss'],heel360:['hit','miss'],crossbody:['hit','early','late']};
+    chop:['hit','miss'],nearfall:['hit','miss'],tuck:['hit','miss'],timing:['hit','miss'],heel360:['hit','miss'],crossbody:['hit','early','late']};
   return (outcomes[timing]||[]).map(quality=>({kind:timing,quality}));
 }
 function matchTimingKind(b,key) {
@@ -20345,6 +20391,7 @@ function matchTimingKind(b,key) {
   if (key === 'eat-stiff' && tuckReadReady(b)) return 'tuck';
   if (key === 'expo-crossbody') return 'crossbody';
   if (key === 'party-chant') return 'party-clap';
+  if (key === 'chest-chop') return 'chop';
   if (key === 'shane-steal-focus' && shaneLiveRead(b)) return 'shane-tell';
   if (key === 'bushido-360') return 'heel360';
   if (b.tag) return key === 'pair-hot' && b.phase === 2 ? 'hot-tag' : key==='pair-double' && tagFiveCountReady(b) ? 'five-count' : '';
@@ -20367,7 +20414,7 @@ const COMIC_SIGNATURE_PLATES = Object.freeze({
 const COMIC_PANEL_TITLE = Object.freeze({
   powerbomb:'Sit-out powerbomb',crossbody:'Top-rope crossbody',
   suplex:'Snap suplex', dropkick:'Dropkick', sidekick:'Jumping side kick', heel360:'360° flying heel kick', chokeslam:'Chokeslam', bigboot:'Big boot',
-  slam:'Slam hits the canvas', clothesline:'Clothesline', 'npc-strike':'The cutoff',
+  slam:'Slam hits the canvas', chop:'Chest chop', clothesline:'Clothesline', 'npc-strike':'The cutoff',
   'npc-slam':'The counter slam', rope:'Rope break', kickout:'Shoulder up!',
   tag:'Fresh wrestler in', pin:'Three count', bell:'After the bell'
 });
@@ -22465,6 +22512,8 @@ function validBout(it,state) {
     && (b.finishSwerve==null || b.finishSwerve===true && b.ropeRunEnabled && it.w!=null && b.finish==='win' && !b.tag && !b.drill)
     && (b.drawBooking==null || b.drawBooking===true && b.ropeRunEnabled && it.w!=null)
     && (b.ringPersona==null || b.sixBeat && !b.drill && ((b.ringPersona==='shane' && it.opp==='Shane Danger') || (b.ringPersona==='declan' && it.opp==='Cleric Declan') || (b.ringPersona==='rocco' && it.opp==='Rocco Steel') || (b.ringPersona==='lucky' && it.opp==='Lucky Lachlan') || (b.ringPersona==='pressure' && b.caller==='bully')))
+    && (b.chopEnabled==null || b.chopEnabled===true && !b.drill && ['av','bcw'].includes(it.venue))
+    && (b.last?.chopOnBeat==null || b.last.chopOnBeat===true && b.chopEnabled===true && b.last.move==='chest-chop' && b.last.motion==='strike')
     && (b.payoffLoop==null || b.payoffLoop===true && b.sixBeat && !b.drill && it.w!=null)
     && (b.matchThread==null || b.payoffLoop===true && ['wrist','ropes','crowd'].includes(b.matchThread))
     && (b.liveRingTactics==null || b.liveRingTactics===true && !!b.ringPersona && (it.w!=null || b.ringPersona==='declan'))
