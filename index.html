@@ -2444,6 +2444,7 @@
                   </g>
                   <ellipse id="boutKickShadow" cy="129" rx="24" ry="4" fill="#1a101f" opacity=".43" aria-hidden="true"/>
                   <g id="boutActionFigure" aria-hidden="true">
+                    <image id="boutSetupArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="heel360LaunchArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="heel360SpinArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="mercChokeslamLiftArt" preserveAspectRatio="xMidYMax meet"/>
@@ -16801,7 +16802,8 @@ function updateBoutCamera() {
     if (art.dataset.oppArt === 'true') {
       const full = glow.dataset.fullFigure === 'true';
       const frame = wide ? 125 : 123;
-      const sellHeight=ringOpponentPath===OPPONENT_SELL_ART.gabe?82:ringOpponentPath===OPPONENT_SELL_ART.leroy?88:0;
+      const sellHeight=ringOpponentPath===OPPONENT_SELL_ART.gabe?82:ringOpponentPath===OPPONENT_SELL_ART.leroy?88:
+        Object.values(OPPONENT_RISE_ART).includes(ringOpponentPath)?68:0;
       const height = full ? (sellHeight || LEROY_FIGURE_HEIGHT[ringOpponentPath===RING_PERSONA_POSES.leroy?'ready':leroyPicture(ringOpponentPath)] || 100) : 123;
       const center = art.dataset.legal ? 340 : art.dataset.position === 'corner' ? 293 : art.dataset.position === 'ropes' ? 304 : 323;
       const aspect = Number(glow.dataset.naturalAspect) || .67;
@@ -17073,6 +17075,8 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
 function resultIsHeelKick(last) { return ['bushido-360','kick-booked-pin'].includes(last?.move) && last?.result?.heelKick===true; }
 function ringMoveBeat(impact,b) {
   const base=MOVE_BEATS[impact];
+  if(impact==='clothesline' && b.last?.move==='flash' && !b.mask && !b.drill && !circuitRingRoster() && b.bushidoGear!==false && matchPoseReady['bushido-wrist-setup']?.aspect)
+    return {...base,delay:.36,duration:.89,line:'Wrist escape into the quick clothesline'};
   if(impact==='npc-strike' && b.opponentStyle==='bull')
     return {...base,delay:.14,duration:.50,jolt:[-8,2],line:'Brayden cuts you off'};
   if(impact==='npc-slam' && b.opponentStyle==='duke')
@@ -17082,8 +17086,8 @@ function ringMoveBeat(impact,b) {
   return base;
 }
 const matchPoseReady={};
-const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin','rebound-run','rebound-brake','sell-recoil','sell-rise'],merc:['ready','reach','guard','kneel','seated','sell-recoil','sell-rise','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift']};
-function combatPoseKey(gear,move){ return move==='arm-drag' && gear==='bushido' ? 'bushido-rebound-brake' : gear+'-'+move; }
+const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin','rebound-run','rebound-brake','arm-drag','wrist-setup','sell-recoil','sell-rise'],merc:['ready','reach','guard','kneel','seated','sell-recoil','sell-rise','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift']};
+function combatPoseKey(gear,move){ return gear+'-'+move; }
 function preloadMatchPoses() {
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
     const key=combatPoseKey(gear,move);
@@ -17249,6 +17253,10 @@ const OPPONENT_SELL_ART=Object.freeze({
   clean:'assets/wrestlers/mister-clean-sell.webp',
   mick:'assets/wrestlers/mick-sell.webp'
 });
+const OPPONENT_RISE_ART=Object.freeze({
+  [OPPONENT_SELL_ART.rocco]:'assets/wrestlers/rocco-rise.webp',
+  [OPPONENT_SELL_ART.shane]:'assets/wrestlers/shane-rise.webp'
+});
 function opponentSellKind(last,impact) {
   if(!last || last.result || last.injuryAlert || last.injuryPressure)return '';
   if(last.motion==='slam' || ['dropkick','sidekick','bigboot','arm-drag','crossbody','powerbomb','clothesline'].includes(impact))return 'heavy';
@@ -17302,9 +17310,12 @@ function playOpponentSelling(it,stance,idle,impact,animate,turn) {
   const state=s, down=liveOpponentDown?.last===last && liveOpponentDown?.item===it && liveOpponentDown.mode==='impact' ? liveOpponentDown : null;
   const current=()=>s===state && s.q?.[s.qi]===it && it.b.last===last && $('vn').classList.contains('in-bout');
   const inRing=!!idle && !b.drill, ready=inRing && warmRingPersona(idle);
-  const swap=()=>{
+  const risePath=OPPONENT_RISE_ART[path], riseArt=risePath && warmRingPersona(risePath);
+  let shownPath='';
+  const swap=(rising=false)=>{
     if(inRing && still?.naturalWidth && ready?.naturalWidth && (kind==='heavy' || path!==OPPONENT_SELL_ART.gabe)) {
-      setRingOpponent(path,still);
+      shownPath=rising && riseArt?.naturalWidth?risePath:path;
+      setRingOpponent(shownPath,shownPath===risePath?riseArt:still);
       return true;
     }
     return false;
@@ -17313,16 +17324,16 @@ function playOpponentSelling(it,stance,idle,impact,animate,turn) {
   const put=(phase)=>{if(current())art.dataset.opponentSell=phase;};
   function restore(){
     if(!current())return;
-    if(swapped && ringOpponentPath===path)setRingOpponent(idle,ready);
+    if(swapped && ringOpponentPath===shownPath)setRingOpponent(idle,ready);
     delete art.dataset.opponentSell;
   }
   const delay=(fn,ms)=>opponentSellJobs.push(delayChallenge(art,()=>{if(current())fn();},ms));
-  const contact=Math.round((MOVE_BEATS[impact]?.delay ?? .18)*1000);
+  const contact=Math.round((ringMoveBeat(impact,b)?.delay ?? .18)*1000);
   if(kind==='heavy' && down?.entry.aspect) {
     // Strong moves fall onto the matched mat figure first; let that beat
     // finish before using their own standing figure for the rise.
     const rise=Math.max(0,down.ends-challengeNow())+20;
-    delay(()=>{swapped=swap();put('rise');},rise);
+    delay(()=>{swapped=swap(true);put('rise');},rise);
     delay(restore,rise+650);
   } else {
     // At venues without a matched mat image, keep the live opponent's own
@@ -17360,7 +17371,7 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
     return;
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const beat = MOVE_BEATS[impact];
+  const beat = ringMoveBeat(impact,it.b);
   const live = animate && !reduced && !FAST;
   const finishLanding = ['heel360','chokeslam'].includes(impact) && live;
   const delay = reduced || FAST || !beat ? 0 : Math.round((beat.delay+(beat.recoil||0))*1000) + (['slam','heel360','chokeslam'].includes(impact) ? 0 : 105);
@@ -17478,6 +17489,14 @@ function layoutMoveAccent(art) {
   const width=height*sprite.aspect;
   setSvgArt(image,'assets/action-poses/'+combatPoseKey(art.dataset.actionGear,pose)+'.webp',
     {x:reach-width,y:airborne?beat.y-height*(pose==='sidekick'?.34:pose==='heel360'?.23:.42):floor-height,width,height});
+  const setupKey=art.dataset.moveSetup==='arm-drag'?'bushido-rebound-brake':
+    art.dataset.moveSetup==='wrist'?'bushido-wrist-setup':'';
+  if(setupKey && matchPoseReady[setupKey]?.aspect){
+    const h=109,w=h*matchPoseReady[setupKey].aspect;
+    setSvgArt($('boutSetupArt'),'assets/action-poses/'+setupKey+'.webp',
+      {x:reach-w-(setupKey==='bushido-rebound-brake'?7:3),y:floor-h,width:w,height:h});
+  }
+
   if(pose==='heel360'){
     const frames=[['heel360LaunchArt','heel360-launch',reach-width*.86,98],['heel360SpinArt','heel360-spin',reach-width*.58,92]];
     for(const [id,key,cx,h] of frames){
@@ -19069,6 +19088,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   delete art.dataset.cheer;
   delete art.dataset.actionFx;
   delete art.dataset.actionPose;
+  delete art.dataset.moveSetup;
   delete art.dataset.actionGear;
   delete art.dataset.slamInsert;
   delete art.dataset.slamTrail;
@@ -19093,6 +19113,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     if (!roster && !b.drill && b.tag?.legal !== 'johnny' && (merc || b.bushidoGear !== false) && matchPoseReady[key]?.aspect) {
       art.dataset.actionGear = merc ? 'merc' : 'bushido';
       art.dataset.actionPose = impact;
+      if(!merc && impact==='arm-drag' && matchPoseReady['bushido-rebound-brake']?.aspect)art.dataset.moveSetup='arm-drag';
+      if(!merc && impact==='clothesline' && last.move==='flash' && matchPoseReady['bushido-wrist-setup']?.aspect)art.dataset.moveSetup='wrist';
     }
   }
   void art.getBoundingClientRect();
@@ -24019,7 +24041,8 @@ const KAYFABE_SIGNATURES=Object.freeze({
   bushido:'assets/action-poses/bushido-heel360.webp',merc:'assets/action-poses/merc-chokeslam.webp'
 });
 const KAYFABE_RISE=Object.freeze({
-  bushido:'assets/action-poses/bushido-sell-rise.webp',merc:'assets/action-poses/merc-sell-rise.webp',leroy:'assets/leroy/ring-recover.webp'
+  bushido:'assets/action-poses/bushido-sell-rise.webp',merc:'assets/action-poses/merc-sell-rise.webp',leroy:'assets/leroy/ring-recover.webp',
+  rocco:'assets/wrestlers/rocco-rise.webp',shane:'assets/wrestlers/shane-rise.webp'
 });
 const KAYFABE_DOWN_KEYS=Object.freeze({
   cal:'cal-ready',shane:'shane-ring',tex:'tex-ready',cleric:'declan',robby:'robby',damian:'mismatched-punk',
@@ -24507,6 +24530,7 @@ function renderKayfabe(){
   const step=(sound=[])=>{if(sound.length)playCues(sound);kayfabeSave(run);renderKayfabe();};
   const star=(key,side,pose='ready')=>{const a=KAYFABE_CAST[key],v=el('figure','ktv-star');v.dataset.corner=side;v.dataset.pose=pose;
     if(pose==='sell')v.dataset.reel='';
+    if(pose==='rise' && (key==='rocco'||key==='shane'))v.dataset.kneeling='';
     const img=el('img');img.alt='';
     const art=kayfabePose(key,pose);
     // Painted cels own their orientation. A right-facing Rocco charge
@@ -24517,7 +24541,7 @@ function renderKayfabe(){
       img.classList.toggle('ktv-face-inward',!!run&&!finish&&side!=='gold'&&state!=='down'&&looksLeft!==(side==='red'));
     };
     img.src=artworkURL(art);faceInward(art,pose);
-    if(pose!=='ready')img.onerror=()=>{img.onerror=null;img.src=artworkURL(a.art);faceInward(a.art,'ready');delete v.dataset.pose;};
+    if(pose!=='ready')img.onerror=()=>{img.onerror=null;img.src=artworkURL(a.art);faceInward(a.art,'ready');delete v.dataset.pose;delete v.dataset.kneeling;};
     v.append(img,el('figcaption','',a.name));return v;};
   const table=el('div','ktv-board');
   const feed=kayfabePackage(run,kayfabeIntro), packageArt=KAYFABE_PACKAGES[feed];
@@ -24630,10 +24654,11 @@ function renderKayfabe(){
       controls.append(pick('Next month on Heat Sports',()=>{if(kayfabeNext(run))step();}));
     } else {
       const tell=kayfabePressure(run),ready=kayfabeChoices(run).includes('pin');
+      const kickedOut=run.lastVisual==='kickout' && run.escapeSide==='rival';
       const position=run.position==='ropes'?'At the ropes':'Centre ring';
-      panel.append(header(card.name+' · '+position,run.cover?'Two count!':ready?'He’s down!':'In the ring',
+      panel.append(header(card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ready?'He’s down!':'In the ring',
         run.cover?(kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.'):
-        ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell),
+        kickedOut?'They broke the first cover. You can try again.':ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell),
         el('p','ktv-callout',run.log));
       const stats=el('div','ktv-score');
       stats.setAttribute('role','status');

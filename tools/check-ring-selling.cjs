@@ -15,7 +15,7 @@ const c=vm.createContext({
  challengeNow:()=>0,matchMedia:()=>({matches:reduced}),$:k=>nodes[k],
  ROBBY_RING:{reel:'assets/wrestlers/robby-sell.webp'},
  LEROY_RING:{ready:'assets/leroy/ring-ready.webp'},
- MOVE_BEATS:{slam:{delay:.40},clothesline:{delay:.13}},
+ ringMoveBeat:(impact)=>({slam:{delay:.40},clothesline:{delay:.13}}[impact]),
  warmRingPersona:p=>({naturalWidth:p.includes('missing')?0:320}),
  setRingOpponent:p=>{swaps.push(p);c.ringOpponentPath=p;},
  delayChallenge:(_,fn,ms)=>{const t={fn,ms,cancelled:false};clock.push(t);return t;},
@@ -51,6 +51,16 @@ A.playOpponentSelling(it,gabe,gabe,'slam',true,false);
 assert.equal(clock[0].ms,1420,'The standing sell cannot cover the downed image');
 clock[0].fn();assert.equal(nodes.boutArt.dataset.opponentSell,'rise');
 assert.match(swaps[0],/gabe-sell\.webp/);clock[1].fn();assert.equal(swaps[1],gabe);
+for(const [stance,billed,name] of [
+ [shane,'Shane Danger','shane'],
+ ['assets/wrestlers/bcw-brace.png','Rocco Steel','rocco']
+]){
+ it=setup('slam');it.opp=billed;c.liveOpponentDown={last:it.b.last,item:it,mode:'impact',entry:{aspect:2},ends:1300};
+ A.playOpponentSelling(it,stance,stance,'slam',true,false);
+ assert.equal(clock[0].ms,1320);
+ clock[0].fn();assert.equal(swaps[0],'assets/wrestlers/'+name+'-rise.webp');
+ clock[1].fn();assert.equal(swaps[1],stance);
+}
 const leroy='assets/leroy/ring-ready.webp';
 it=setup('strike');
 A.playOpponentSelling(it,leroy,leroy,'strike',true,false);clock[0].fn();
