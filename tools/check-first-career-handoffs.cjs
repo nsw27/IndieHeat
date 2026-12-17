@@ -17,6 +17,7 @@ vm.runInContext(part('const KESTREL_TUNEUP_COST','const KITCHEN_TABLE')
  +part('const BOOKER_ROUTES','function interstateTapeQuality')
  +part('function snubAsk(','function familyJab')
  +part('const FIRST_RECAP_STAT_GUIDE','function finishBout(')
+ +part('const CIRCUIT_MONTHS','const CIRCUIT_ROSTER')
  +part('function circuitRunRead','/* =====================================================================')
  +';api={kestrelTrialPrompt,doGap,reelNextStep,reelPreviewQueueOK,commitReelWeek,returnFromReelPreview,markFirstPublicRecap,earnsReelGoodwill,circuitRunRead,circuitEnding};',c);
 const E=c.api;
