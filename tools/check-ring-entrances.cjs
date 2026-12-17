@@ -24,10 +24,10 @@ const c=vm.createContext({FAST:false,matchMedia:()=>({matches:false}),performanc
  setTimeout:(f,d)=>{const id=next++;timers.set(id,{f,d});return id;},clearTimeout:id=>timers.delete(id),
  setInterval:(f,d)=>{const id=next++;intervals.set(id,{f,d});return id;},clearInterval:id=>intervals.delete(id)
 });
-vm.runInContext(html.slice(from,to)+'\nthis.api={WALKOUT_PORTRAITS,entranceFighter,entranceClock,entranceOrganBuffer,playRingEntrance,dismissRingEntrance};',c);
+vm.runInContext(html.slice(from,to)+'\nthis.api={WALKOUT_PORTRAITS,WALKOUT_SALUTES,entranceFighter,entranceClock,entranceOrganBuffer,playRingEntrance,dismissRingEntrance};',c);
 const api=c.api, ring=()=>{bells++;};
-const sprites=Object.values(api.WALKOUT_PORTRAITS);
-assert.equal(new Set(sprites).size,18);
+const sprites=[...Object.values(api.WALKOUT_PORTRAITS),...Object.values(api.WALKOUT_SALUTES)];
+assert.equal(new Set(sprites).size,36);
 for(const sprite of sprites)assert.equal(fs.readFileSync(path.join(__dirname,'..',sprite)).subarray(8,12).toString(),'WEBP',sprite);
 
 const leroy=api.entranceFighter('leroy','Leroy Read');
@@ -37,8 +37,16 @@ for(const mode of ['story','circuit','tv']){
  api.playRingEntrance({left:leroy,right:other,mode,heelLeft:true},ring);
  assert.equal(modal.dataset.presentation,mode);
  assert.equal(modal.children[1].children[0].dataset.heel,'true');
- assert.equal(modal.children[1].children[0].children[0].src,'assets/entrances/leroy-front.webp');
- assert.equal(modal.children[1].children[1].children[0].src,'assets/entrances/robby-front.webp');
+ const [blue,red]=modal.children[1].children, [art,plate]=blue.children;
+ assert.equal(art.className,'ring-walkout-art');
+ assert.equal(plate.tag,'figcaption');assert.equal(plate.children[0].textContent,'Leroy Read');
+ const actor=art.children[0], partner=red.children[0].children[0];
+ assert.equal(actor.children[0].src,'assets/entrances/leroy-front.webp');
+ assert.equal(actor.children[1].src,'assets/entrances/leroy-pose.webp');
+ actor.children[1].onload();assert.equal(actor.dataset.poseReady,'true');
+ actor.children[1].onerror();assert.ok(!actor.dataset.poseReady&&!actor.children[0].hidden);
+ assert.equal(partner.children[0].src,'assets/entrances/robby-front.webp');
+ assert.equal(partner.children[1].src,'assets/entrances/robby-pose.webp');
  assert.equal([...timers.values()][0].d,2550);
  modal.children.at(-1).children.at(-1).onclick();
  assert.ok(!modal.open&&!modal.isConnected&&timers.size===0);
@@ -62,4 +70,4 @@ c.FAST=true;api.playRingEntrance({left:cleric,right:leroy,mode:'tv'},ring);asser
 const sample=api.entranceOrganBuffer(c.actx).getChannelData(0);
 assert.equal(sample[0],0);assert.equal(sample.at(-1),0);assert.ok(sample.some(v=>Math.abs(v)>.1));
 assert.ok(sample.every(v=>Number.isFinite(v)&&Math.abs(v)<.9));assert.ok(touched>0&&cues.includes('boo'));
-console.log('Walkout lanes, custom art, reduced motion, 12-minute clock, skip/Escape, one bell, and looping organ lifecycle passed.');
+console.log('Two entrance cels per wrestler, separate nameplates, custom art, reduced motion, 12-minute clock, skip/Escape, one bell, and looping organ lifecycle passed.');

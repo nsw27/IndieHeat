@@ -18073,12 +18073,17 @@ const WALKOUT_GIMMICKS=Object.freeze({
 const WALKOUT_PORTRAITS=Object.freeze(Object.fromEntries(
   Object.keys(WALKOUT_GIMMICKS).map(key=>[key,'assets/entrances/'+key+'-front.webp'])
 ));
+const WALKOUT_SALUTES=Object.freeze(Object.fromEntries(
+  Object.keys(WALKOUT_GIMMICKS).map(key=>[key,'assets/entrances/'+key+'-pose.webp'])
+));
 const WALKOUT_LENGTH=Object.freeze({fast:2550,still:1400,sermon:720000});
 let entranceRun=null;
 const entranceOrganCache=new WeakMap();
 function entranceFighter(key,name,partnerKey='') {
   const [line,style]=Object.hasOwn(WALKOUT_GIMMICKS,key)?WALKOUT_GIMMICKS[key]:['Heads to the ring','veteran'];
-  return {key,name,portrait:WALKOUT_PORTRAITS[key]||'',partner:WALKOUT_PORTRAITS[partnerKey]||'',line,style};
+  const art=(bank,k)=>Object.hasOwn(bank,k)?bank[k]:'';
+  return {key,name,portrait:art(WALKOUT_PORTRAITS,key),salute:art(WALKOUT_SALUTES,key),partner:art(WALKOUT_PORTRAITS,partnerKey),
+    partnerSalute:art(WALKOUT_SALUTES,partnerKey),line,style};
 }
 function entranceKeyForArt(art,billing){
   // The generic roster pool can reuse a kit. Match the billed wrestler as
@@ -18129,7 +18134,7 @@ function syncEntranceOrgan(){
 function dismissRingEntrance(ringBell=true){entranceRun?.finish(ringBell);}
 function playRingEntrance({left,right,mode,venue,crowd='clap',heelLeft=false},onBell){
   dismissRingEntrance(false);
-  if(FAST || document.hidden || document.querySelector('dialog[open]') || (!left.portrait && !right.portrait)){onBell();return;}
+  if(FAST || document.hidden || document.querySelector('dialog[open]') || (!left.portrait && !right.portrait && !left.partner && !right.partner)){onBell();return;}
   const priest=[left,right].find(x=>x.style==='sermon'), sermon=!!priest;
   const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const duration=sermon?WALKOUT_LENGTH.sermon:quiet?WALKOUT_LENGTH.still:WALKOUT_LENGTH.fast;
@@ -18145,15 +18150,28 @@ function playRingEntrance({left,right,mode,venue,crowd='clap',heelLeft=false},on
   const stage=node('div','ring-walkout-stage');
   for(const [side,fighter] of [['blue',left],['red',right]]){
     const lane=node('figure','ring-walkout-lane');lane.dataset.corner=side;lane.dataset.style=fighter.style;lane.dataset.heel=String((side==='blue')===heelLeft);
-    lane.dataset.hasPortrait=String(!!fighter.portrait);
-    const img=(cls,src)=>{
-      const i=node('img',cls);i.alt='';i.src=artworkURL(src);
-      i.onerror=()=>{i.hidden=true;if(cls==='walkout-pose')lane.dataset.hasPortrait='false';};return i;
+    lane.dataset.hasPortrait=String(!!(fighter.portrait||fighter.partner));
+    const art=node('div','ring-walkout-art');
+    const drawPair=(side,step,pose)=>{
+      if(!step)return;
+      const actor=node('div','walkout-actor');
+      actor.dataset.slot=side;
+      const first=node('img','walkout-arrive'), second=node('img','walkout-salute');
+      first.alt='';first.src=artworkURL(step);
+      first.onerror=()=>{first.hidden=true;};
+      actor.append(first);
+      if(pose){
+        second.alt='';
+        second.onload=()=>{actor.dataset.poseReady='true';};
+        second.onerror=()=>{second.hidden=true;delete actor.dataset.poseReady;};
+        second.src=artworkURL(pose);actor.append(second);
+      }
+      art.append(actor);
     };
-    if(fighter.portrait)lane.append(img('walkout-pose',fighter.portrait));
-    if(fighter.partner)lane.append(img('walkout-partner',fighter.partner));
+    drawPair('partner',fighter.partner,fighter.partnerSalute);
+    drawPair('lead',fighter.portrait,fighter.salute);
     const cap=node('figcaption','ring-walkout-name');
-    cap.append(node('strong','',fighter.name),node('small','',fighter.line));lane.append(cap);stage.append(lane);
+    cap.append(node('strong','',fighter.name),node('small','',fighter.line));lane.append(art,cap);stage.append(lane);
   }
   const footer=node('footer','ring-walkout-footer'), status=node('span','ring-walkout-status');
   const time=node('span','ring-walkout-time'), gag=node('span','ring-walkout-gag');
