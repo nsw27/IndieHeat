@@ -74,7 +74,7 @@ for(const f of ['bushido-sell-recoil','bushido-sell-rise','merc-sell-recoil','me
  assert.match(html,new RegExp(f.includes('rise')?'sell-rise':'sell-recoil'));
  assert.ok(read('assets/action-poses/'+f+'.webp').slice(8,12)==='WEBP');
 }
-for(const f of ['gabe','shane','leroy','tex','declan','cal','robby','damian','crimson','nate','rocco','lucky','connor','duke'])assert.ok(read('assets/wrestlers/'+f+'-sell.webp').slice(8,12)==='WEBP');
+for(const f of ['gabe','shane','leroy','tex','declan','cal','robby','damian','crimson','nate','rocco','lucky','connor','duke','bull','accountant','mister-clean','mick'])assert.ok(read('assets/wrestlers/'+f+'-sell.webp').slice(8,12)==='WEBP');
 for(const [stance,billed,sprite] of [
  ['assets/wrestlers/crimson-star-ring.webp','Crimson Star','crimson'],
  ['assets/wrestlers/nate-ready.png','Nate Vale','nate'],
@@ -85,7 +85,13 @@ for(const [stance,billed,sprite] of [
  ['assets/wrestlers/bcw-thumbs.png','Lucky Lachlan','lucky'],
  ['assets/wrestlers/connor-ring.png','Connor','connor'],
  ['assets/wrestlers/bcw-scarred.png','Al “The Duke” Mercer','duke'],
- ['assets/wrestlers/bcw-scarred.png','An unnamed wrestler','']
+ ['assets/wrestlers/bcw-scarred.png','An unnamed wrestler',''],
+ ['assets/wrestlers/arrogant-red-white.png','Brayden "The Bull" Hart','bull'],
+ ['assets/wrestlers/arrogant-red-white.png','Nico Voss',''],
+ ['assets/wrestlers/royal-purple.png','The Accountant','accountant'],
+ ['assets/wrestlers/royal-purple.png','Brother Cade',''],
+ ['assets/wrestlers/k-crouch.png','Mister Clean','mister-clean'],
+ ['assets/wrestlers/roaring-purple.png','Mick “The Rig” Doyle','mick']
 ]){
  const bout=setup('strike');bout.opp=billed;
  A.playOpponentSelling(bout,stance,stance,'strike',true,false);
