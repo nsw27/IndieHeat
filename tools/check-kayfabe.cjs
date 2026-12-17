@@ -6,7 +6,7 @@ const c=vm.createContext({localStorage:{setItem:(k,v)=>memory.set(k,v),getItem:k
 vm.runInContext(cut('const CIRCUIT_ROSTER','const CIRCUIT_UNLOCK_KEY')+
  cut('function circuitWrestlerStand','function circuitWrestlerDown')+
  cut('const KAYFABE_SAVE','/* Title screen backdrop')+
- '\napi={KAYFABE_CAST,KAYFABE_EPISODES,newKayfabe,kayfabeBell,kayfabeTell,kayfabeChoices,kayfabeCall,kayfabeNext,kayfabeSignOff,kayfabeCard,kayfabeAngle,kayfabeAngleKeys,kayfabeSave,kayfabeRead,kayfabePackage,kayfabeMeters,kayfabeFollowers,kayfabeKickCost,kayfabeMoveRead,KAYFABE_PACKAGES};',c);
+ '\napi={KAYFABE_CAST,KAYFABE_EPISODES,newKayfabe,kayfabeBell,kayfabeTell,kayfabeChoices,kayfabeCall,kayfabeNext,kayfabeSignOff,kayfabeCard,kayfabeAngle,kayfabeAngleKeys,kayfabeSave,kayfabeRead,kayfabePackage,kayfabeMeters,kayfabeFollowers,kayfabeKickCost,kayfabeMoveRead,KAYFABE_PACKAGES,kayfabePose,kayfabeRingPoses};',c);
 const A=c.api, counter={rush:'counter',brace:'hold',pose:'strike'};
 assert.equal(Object.keys(A.KAYFABE_CAST).length,17);
 assert.equal(A.KAYFABE_EPISODES.length,12);
@@ -22,6 +22,29 @@ for(const {art} of Object.values(A.KAYFABE_PACKAGES)){
  const p=path.resolve(__dirname,'..',art);
  assert.equal(fs.readFileSync(p).subarray(8,12).toString(),'WEBP');
 }
+
+// Every wrestler keeps his own playable art in both ring lanes.
+const sightlines=['spotlight','sell','down','rise','signature'];
+for(const pose of sightlines){
+ const arts=Object.keys(A.KAYFABE_CAST).map(k=>A.kayfabePose(k,pose));
+ assert.equal(new Set(arts).size,17,pose+' uses only roster-specific art');
+ for(const art of arts) {
+   const buf=fs.readFileSync(path.resolve(__dirname,'..',art));
+   assert.equal(buf.subarray(8,12).toString(),'WEBP',art);
+ }
+}
+const seeing=A.newKayfabe('bushido',0);
+assert.ok(A.kayfabeAngle(seeing,'focus'));
+assert.ok(A.kayfabeBell(seeing));
+const expectPose=(left,right)=>assert.equal(Array.from(A.kayfabeRingPoses(seeing)).join(','),left+','+right);
+assert.ok(A.kayfabeCall(seeing,counter[A.kayfabeTell(seeing)]));expectPose('spotlight','sell');
+Object.assign(seeing,{wind:4,body:1});const bad=['hold','counter','strike'].find(k=>k!==counter[A.kayfabeTell(seeing)]);
+assert.ok(A.kayfabeCall(seeing,bad));expectPose('down','ready');
+assert.ok(A.kayfabeCall(seeing,'kickout'));expectPose('rise','ready');
+Object.assign(seeing,{wind:4,other:1,momentum:3,position:'centre'});
+assert.ok(A.kayfabeCall(seeing,'pin'));expectPose('ready','rise');
+assert.ok(A.kayfabeCall(seeing,'pin'));expectPose('spotlight','down');
+assert.ok(A.kayfabeNext(seeing));expectPose('ready','ready');
 
 for(const player of Object.keys(A.KAYFABE_CAST)){
  const r=A.newKayfabe(player,11);
