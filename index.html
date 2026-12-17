@@ -158,6 +158,8 @@
   .namecard label { display: block; color: #e6c5b2; font-size: 13px; margin-bottom: 6px; }
   .namecard label:not(:first-of-type) { margin-top: 12px; }
   .namecard label small { color: var(--dim); }
+  #circuitPath { width:100%; padding:.65rem; background:#261826; color:#fff5df; border:1px solid #dcb773; border-radius:4px; font:inherit; }
+  #circuitPathHelp { margin:.55rem 0 0; color:#f2cc9c; font-size:.9rem; }
   .namecard .name-error { color: #ffa9a0; margin-bottom: 0; }
   .namecard .titlebtns { justify-content: flex-start; gap: 10px; margin-top: 18px; }
   input[type=text] { background: #120f11; border: 1px solid #8c6b65; color: #fff; padding: 12px; font-size: 19px; width: 100%; border-radius: 5px; font-family: inherit; outline: none; box-shadow: inset 0 2px 8px #0009; }
@@ -2064,7 +2066,7 @@
   <div id="circuitMenu" class="screen title">
     <div class="namecard circuit-roster-card">
       <h2>The Circuit</h2>
-      <p>Three months on the local cards. You’ve got gear, a match on tape and $140 for the road. Work at least four shows across three venues. Finish the third month out of debt and with at least 35 Body.</p>
+      <p>Three months to earn a WAR tryout. Work four shows across three venues, prove your style with two different opponents, and finish with your bills paid and at least 35 Body. You start with $140 and a match on tape.</p>
       <p class="circuit-offer" id="circuitSaveNote" hidden></p>
       <h3 id="circuitRosterTitle">Choose your wrestler</h3>
       <p id="circuitRosterProgress" class="circuit-roster-progress"></p>
@@ -2085,6 +2087,13 @@
       <div id="circuitRingName" hidden>
         <label for="ringNameIn">Ring name <small>(optional)</small></label>
         <input type="text" id="ringNameIn" maxlength="22" autocomplete="off">
+        <label for="circuitPath">What do you want to be known for?</label>
+        <select id="circuitPath" aria-describedby="circuitPathHelp" onchange="updateCircuitPathHelp()">
+          <option value="craft">Technician · Trust</option>
+          <option value="heat">Showstopper · Crowd</option>
+          <option value="grit">Workhorse · Body</option>
+        </select>
+        <p id="circuitPathHelp" role="status"></p>
       </div>
       <p class="name-error" id="nameError" role="status" hidden></p>
       <div class="titlebtns">
@@ -5498,6 +5507,21 @@ function presentRoom(){
 }
 let startingCircuit = false, identityPrompt = null;
 const CIRCUIT_MONTHS = 3;
+const CIRCUIT_PATHS=Object.freeze({
+  craft:{name:'Technician',target:'Finish with Trust 3+',pass:b=>b.trust>=3},
+  heat:{name:'Showstopper',target:'Finish with Crowd 4+',pass:b=>b.heat>=4},
+  grit:{name:'Workhorse',target:'Finish with no more than 4 Body wear',pass:(_b,wear)=>wear<=4}
+});
+const CIRCUIT_TRIALS=Object.freeze({
+  bushido:{name:'Bushido',caller:'veteran',finish:'loss',target:'Trust 3+',art:'assets/action-poses/bushido-ready.webp',
+    pitch:'Bushido’s pin is booked. Keep your timing and make both of you look good.',pass:b=>b.trust>=3},
+  merc:{name:'Merc',caller:'bully',finish:'win',target:'Crowd 4+',art:'assets/action-poses/merc-ready.webp',
+    pitch:'Your pin is booked. Merc will make you fight for the room. Keep the crowd and stick to the finish.',pass:b=>b.heat>=4}
+});
+function updateCircuitPathHelp(){
+  const path=CIRCUIT_PATHS[$('circuitPath').value];
+  $('circuitPathHelp').textContent=path.target+' and keep the booked finish. Do it with two different opponents. A booked loss counts.';
+}
 const CIRCUIT_ROSTER=Object.freeze({
   original:{name:'Create your own',type:'Start with your own name',starter:true},
   nate:{name:'Nate Vale',type:'Technical rookie',file:'nate-ready.png',style:'nate',starter:true},
@@ -5581,9 +5605,9 @@ function drawCircuitRoster(current) {
   }
   select(circuitPick);
 }
-function startCircuitRun(name,ringName='',wrestler='original'){
+function startCircuitRun(name,ringName='',wrestler='original',path='craft'){
   s=freshState();
-  Object.assign(s,{name,ringName,mon:140,rp:18,ca:8,circuit:{shows:0,venues:[],wrestler},known:{bcw:true,av:true},stageSeen:6,babyfaceNamed:true});
+  Object.assign(s,{name,ringName,mon:140,rp:18,ca:8,circuit:{shows:0,venues:[],wrestler,path,marks:[],worked:[]},known:{bcw:true,av:true},stageSeen:6,babyfaceNamed:true});
   s.f.hallMatchOnTape=true;
   $('nm').textContent=s.name;resetPlayUI();updateBars(null);buildTimeline();show();
 }
@@ -5602,6 +5626,7 @@ function toName(kind = 'start'){
     : startingCircuit ? 'Enter a name and, if you want, a separate ring name for the booking board.' : 'What should people call you away from the ring?';
   $('nameLabel').textContent = kind === 'face' ? 'Ring name' : kind === 'hood' ? 'Masked ring name' : 'Name';
   $('circuitRingName').hidden = kind !== 'start' || !startingCircuit;
+  if(startingCircuit && kind==='start')updateCircuitPathHelp();
   $('nameIn').required = kind !== 'face';
   $('nameIn').maxLength = namedPick ? Math.max(22,namedPick.name.length) : 22;
   $('beginBtn').textContent = kind === 'face' ? 'Start practice match' : kind === 'hood' ? 'Set the masked name' : 'Continue';
@@ -5669,7 +5694,7 @@ function start(){
   }
   if (startingCircuit) {
     if (!confirmReplacement(CIRCUIT_SAVE_KEY, 'Replace your current Circuit run?', $('nameError'))) return;
-    return startCircuitRun(name,$('ringNameIn').value.trim(),circuitPick);
+    return startCircuitRun(name,$('ringNameIn').value.trim(),circuitPick,$('circuitPath').value);
   }
   s = freshState();
   s.name = name;
@@ -6326,6 +6351,8 @@ function namedWrestlerArt(opp, mood, casual = false) {
   return casual && art.casual ? 'assets/story-cast/' + art.casual : 'assets/wrestlers/' + (art[mood] || art.n);
 }
 function opponentArtwork(opp, who = 'opp', mood = 'n') {
+  if(opp==='Bushido')return CIRCUIT_TRIALS.bushido.art;
+  if(opp==='Merc')return CIRCUIT_TRIALS.merc.art;
   if (opp==='Crimson Star') return 'assets/wrestlers/crimson-star-ring.webp';
   if (who === 'trainee') return castArt('trainee', mood);
   const namedArt = namedWrestlerArt(opp, mood);
@@ -6720,7 +6747,13 @@ function show(){
   if (s.q && s.qi < s.q.length) return renderQ();
   if (s.q) { s.q = null; s.qi = 0; s.qctx = null; if (s.mode === 'month') closeMonth(); }
   if (s.circuit) {
-    if (s.monthN >= CIRCUIT_MONTHS) return ending();
+    if (s.monthN >= CIRCUIT_MONTHS) {
+      if(s.circuit.war==null && circuitRunRead(s).goalMet) {
+        s.circuit.war='invited';s.q=[{t:'circuit-war',ctx:circuitWarContext()}];s.qi=0;
+        return renderQ();
+      }
+      return ending();
+    }
     openMonth();
     return show();
   }
@@ -7633,7 +7666,7 @@ function ending(){
   $('endKick').textContent = en.kick; $('endTitle').textContent = en.title;
   const hero=$('endHero'), heroImg=$('endHeroArt'), notes=$('endCareerNotes');
   hero.hidden=!en.art;
-  showWarMark($('endWarMark'),!s.circuit && s.f.showPath && !s.f.cancelledShow && en.title==='Your Own Show');
+  showWarMark($('endWarMark'),s.circuit?.war==='signed' || !s.circuit && s.f.showPath && !s.f.cancelledShow && en.title==='Your Own Show');
   $('end').toggleAttribute('data-illustrated',!!en.art);
   if(en.art) {
     heroImg.src=artworkURL(en.art);heroImg.alt=en.artAlt || '';
@@ -7676,21 +7709,100 @@ function ending(){
 }
 
 function circuitRunRead(state) {
-  const {shows,venues}=state.circuit;
+  const {shows,venues,path,marks}=state.circuit;
+  const style=path && CIRCUIT_PATHS[path];
+  const credit=marks?.length||0;
   return {
-    goalMet:shows>=4 && venues.length>=3 && state.mon>=0 && state.bod>=35,
+    goalMet:shows>=4 && venues.length>=3 && state.mon>=0 && state.bod>=35 && (!style || credit>=2),
+    styleLine:style?style.name+' '+credit+'/2 · '+style.target+' and keep the finish':'',
     progress:shows+'/4 shows · '+venues.length+'/3 venues · Body '+state.bod+' (35 needed)'
   };
+}
+function circuitKeptFinish(b,result) {
+  return !result.fumbled && !result.changedFinish && !result.method &&
+    (b.finish==='draw'?!!result.draw:!result.draw && !!result.won===(b.finish==='win'));
+}
+function circuitRecordProof(run,it,result,wear) {
+  if(!run.path)return '';
+  if(!run.worked.includes(it.opp))run.worked.push(it.opp);
+  const style=CIRCUIT_PATHS[run.path];
+  if(run.marks.length>=2 || run.marks.includes(it.opp) || !circuitKeptFinish(it.b,result) || !style.pass(it.b,wear))return '';
+  run.marks.push(it.opp);
+  return style.name+' proof '+run.marks.length+'/2 · '+it.opp+' match accepted towards a WAR tryout.';
+}
+function circuitWarContext() {
+  return {loc:'Wrestling Amongst Revolution',place:'WAR · Invitation card',bg:'ownHall'};
+}
+function makeCircuitTrial(key,ctx=circuitWarContext()) {
+  const trial=CIRCUIT_TRIALS[key];
+  const it=makeBout({opp:trial.name,caller:trial.caller,finish:trial.finish,venue:'johnny',ctx});
+  Object.assign(it.b,{warTrial:key,sixBeat:true,format:'feature',ropeRunEnabled:true,skill:s.sk||0,
+    wind:storyBaseStamina(s.bod),regional:{...s.injuries},
+    careerAccess:matchStatAccess({crowd:s.ca,rep:s.rp,body:s.bod,restricted:injuryRestrictions(s).shortMatch})});
+  return it;
+}
+function renderCircuitWar(it) {
+  hideRight();setLeft('d');
+  const choices=$('choices');choices.replaceChildren();
+  $('dialogue').className='dialogue';
+  setDesk('phone','The WAR invitation');
+  $('speaker').className='speaker';$('speaker').textContent='The WAR booker';
+  typeText($('dialogue'),'You made your dates and gave us something worth watching. One match. A paid spot on the next card if you deliver. You don’t have to win to earn it.');
+  const select=key=>{
+    if(s.q?.[s.qi]!==it || s.circuit.war!=='invited')return;
+    if(!key) {s.circuit.war='declined';return ending();}
+    s.circuit.war='wrestling';s.circuit.trial=key;
+    s.q.splice(s.qi,1,makeCircuitTrial(key,it.ctx));renderQ();
+  };
+  for(const [key,trial] of Object.entries(CIRCUIT_TRIALS)) {
+    const button=document.createElement('button');
+    button.type='button';button.className='choice-btn';button.textContent=trial.name+' · '+trial.pitch;
+    appendChoiceImpacts(button,[trial.target,'Keep the booked finish']);
+    button.onclick=()=>select(key);choices.append(button);
+  }
+  const pass=document.createElement('button');
+  pass.type='button';pass.className='choice-btn';pass.textContent='Pass on WAR and stay on the locals';
+  pass.onclick=()=>select('');choices.append(pass);
+}
+function circuitTrialRecap(state,it,result,wear) {
+  const trial=CIRCUIT_TRIALS[it.b.warTrial];
+  const signed=circuitKeptFinish(it.b,result) && trial.pass(it.b);
+  state.circuit.war=signed?'signed':'passed-over';
+  const call=result.method==='medical'?'The referee stops it. The booker tells you to get seen to before talking about another date.'
+    :signed?'The booker writes your ring name on the next running order. Not in pencil this time.'
+    :'The booker thanks you for making the date, but doesn’t offer a return slot. One card, one chance.';
+  return R({ctx:it.ctx,speaker:'The WAR booker',head:signed?'Your name on the WAR card':'After the WAR tryout',
+    txt:call,e:{bod:-wear,rp:signed?3:0},bumps:it.b.takenBumps||0});
+}
+function validCircuitRoad(run,state) {
+  const names=(list,limit)=>Array.isArray(list) && list.length<=limit && new Set(list).size===list.length &&
+    list.every(name=>typeof name==='string' && name.length>0 && name.length<=80);
+  if(run.path==null ? run.marks!=null || run.worked!=null :
+    !Object.hasOwn(CIRCUIT_PATHS,run.path) || !names(run.worked,run.shows) || !names(run.marks,2) ||
+    run.marks.some(name=>!run.worked.includes(name)))return false;
+  if(run.war==null)return run.trial==null;
+  if(state.monthN!==CIRCUIT_MONTHS || state.mode || !['invited','wrestling','signed','passed-over','declined'].includes(run.war))return false;
+  if(['invited','declined'].includes(run.war))return run.trial==null;
+  return Object.hasOwn(CIRCUIT_TRIALS,run.trial);
 }
 function circuitEnding(){
   const {shows, venues} = s.circuit;
   const goals = circuitRunRead(s).goalMet;
+  if(s.circuit.war==='signed' || s.circuit.war==='passed-over') {
+    const signed=s.circuit.war==='signed', trial=CIRCUIT_TRIALS[s.circuit.trial];
+    return {kick:'The road to WAR',title:signed?'Booked at WAR':'The locals aren’t done with you',
+      art:'assets/story-moments/ending-circuit-booked.webp',artAlt:'A new date beside a gear bag at a local venue.',
+      notes:'WAR tryout against '+trial.name+' · '+trial.target+' and keep the finish.',
+      text:signed?'The next date comes with a fee and a spot on the card. You write it down under the name you chose. The first three months got you through the door. What you do there is yours.':
+        'The WAR date didn’t come through. Back home, a booker asks about next month. You can answer as someone who’s worked those rooms, not someone asking for a first shot.'};
+  }
   const numbers=shows+' '+(shows===1?'show':'shows')+' across '+venues.length+' '+(venues.length===1?'venue':'venues')+'.';
   const short=[
     shows<4 ? 'Four shows needed' : '',
     venues.length<3 ? 'Three venues needed' : '',
     s.mon<0 ? 'You finished $'+(-s.mon)+' in the red' : '',
-    s.bod<35 ? 'Body below 35' : ''
+    s.bod<35 ? 'Body below 35' : '',
+    s.circuit.path && s.circuit.marks.length<2 ? 'Two style proofs needed' : ''
   ].filter(Boolean);
   return {
     kick:'Three months on the road',title:goals?'Still getting booked':'End of the run',
@@ -7823,7 +7935,10 @@ function lastSinglesOpponent(state) {
   }
   return '';
 }
-function chooseFreshOpponent(pool, previous) {
+function chooseFreshOpponent(pool, previous, worked=[]) {
+  const pastArt=worked.map(name=>opponentArtwork(name));
+  const fresh=pool.filter(name=>!worked.includes(name) && !pastArt.includes(opponentArtwork(name)));
+  if(fresh.length)pool=fresh;
   const old = previous && opponentArtwork(previous);
   const others = pool.filter(name => name !== previous);
   const distinct = others.filter(name => opponentArtwork(name) !== old);
@@ -7836,7 +7951,10 @@ function bookingOpponentPool(state, venue) {
   const names=[...OPPS];
   if(state.peers['Nate Vale']==='trusted')names.push('Nate Vale');
   if(state.peers['Cal Mercer'])names.push('Cal Mercer');
-  if(state.circuit)return names.filter(opp=>!circuitMirror(opp,state));
+  if(state.circuit) {
+    if(state.monthN>=2)names.push('Al “The Duke” Mercer','Connor');
+    return names.filter(opp=>!circuitMirror(opp,state));
+  }
   const visited=location=>story.some((scene,index)=>scene.loc===location&&index<state.scene);
   // Offer these as ordinary singles dates only after their story introduction.
   // No scripted winners, new championship stakes or promotion reveals.
@@ -8668,6 +8786,8 @@ function renderBoard(){
     progress.className = 'booking-notices';
     progress.textContent = `Circuit record · ${s.circuit.shows} of 4 shows · ${s.circuit.venues.length} of 3 venues · Finish with bills paid and Body 35+`;
     messages.append(progress);
+    const read=circuitRunRead(s);
+    if(read.styleLine){const style=document.createElement('p');style.className='booking-notices';style.textContent='Road to WAR · '+read.styleLine;messages.append(style);}
     for (const text of mo.circuitMail || []) {
       const message = document.createElement('p'); message.className = 'booking-notices'; message.textContent = text; messages.append(message);
     }
@@ -8957,7 +9077,7 @@ function updateBoardUI(){
   if (s.circuit) {
     const left=cash-total, bills=forecastBills();
     const travel=picked.length ? '$'+total+' in fares. '+(left<0?'$'+(-left)+' short for travel.':'$'+left+' left before bills.') : 'No dates selected. No travel charge.';
-    $('boardPlanNote').textContent=travel+' This month’s bills: $'+bills+'. '+circuitRunRead(s).progress+'.';
+    $('boardPlanNote').textContent=travel+' This month’s bills: $'+bills+'. '+circuitRunRead(s).progress+'. '+circuitRunRead(s).styleLine;
   } else {
     const {reserve,firstShort}=bookingCashSchedule(picked,cash), extras=reserve-total;
     $('boardReserve').textContent = fmt('mon',reserve);
@@ -9181,6 +9301,7 @@ function renderQ(){
   else if (it.t === 'merch-table') renderMerchTable(it);
   else if (it.t === 'canteen-shift') renderCanteenShift(it);
   else if (it.t === 'self-promo') renderSelfPromo(it);
+  else if (it.t === 'circuit-war') renderCircuitWar(it);
   else if (it.t === 'circuit-standby' || it.t === 'circuit-crew') renderCircuitStandby(it);
   else if (it.t === 'bout') {
     const b = it.b;
@@ -13988,7 +14109,7 @@ function genShow(w){
   const called = proposed && circuitMirror(proposed) ? '' : proposed;
   const sharedFootage = !o.vague && !o.carny && !o.publicShow && !o.rumble && !o.earnedFeature
     && backstageArcForShow(s,o.v,curStage()) === 'finisher';
-  const opp = tag ? 'Ternhaven Challengers' : recall ? 'Shane Danger' : called || (sharedFootage && !circuitMirror('Damian') ? 'Damian' : chooseFreshOpponent(opponents, previous));
+  const opp = tag ? 'Ternhaven Challengers' : recall ? 'Shane Danger' : called || (sharedFootage && !circuitMirror('Damian') ? 'Damian' : chooseFreshOpponent(opponents,previous,s.circuit?.worked));
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const cup = !s.circuit && o.carny==='carnival' && o.name==='Showground Carnival Cup' && !s.f.carnivalCupWon;
@@ -14245,6 +14366,7 @@ function opponentFace(b, opp){
 }
 
 function boutLabel(b){
+  if(b.warTrial)return 'WAR Tryout · '+CIRCUIT_TRIALS[b.warTrial].target+' · '+(b.finish==='win'?'Your pin is booked':'Their pin is booked');
   if (b.drill) return earlyYardDrill(b)?.title || 'Practice';
   if (b.storySpot==='torch') return 'One More With Crimson · Exhibition';
   if (b.format === 'rumble') return 'Rumble · Your shine was never written down';
@@ -15753,7 +15875,7 @@ function setRingOpponent(path, decoded=null) {
     glow.setAttribute('href', href);
     // The roster cut-outs have boots. Story portraits may end at the thigh;
     // keep those in a near-camera crop, not hovering above a false shadow.
-    glow.dataset.fullFigure = String(path.startsWith('assets/wrestlers/') || Object.values(ROBBY_RING).includes(path) || !!leroyPicture(path));
+    glow.dataset.fullFigure = String(path.startsWith('assets/wrestlers/') || Object.values(CIRCUIT_TRIALS).some(trial=>trial.art===path) || Object.values(ROBBY_RING).includes(path) || !!leroyPicture(path));
     glow.dataset.naturalAspect = String(image.naturalWidth / image.naturalHeight);
     glow.dataset.ready = 'true';
     updateBoutCamera();
@@ -19385,6 +19507,7 @@ function markFirstPublicRecap(state,b) {
   return first && !b.mask;
 }
 function finishBout(it, result) {
+  if(it.b.warTrial)return [circuitTrialRecap(s,it,result,matchBodyBill(it.b,{result}))];
   if(earlyYardDrill(it.b))return [
     ...(it.opp==='Ollie Pike' ? [L('ollie','I heard the ref from down there. Three sounds a lot louder when you’re in it.', 'h',{ctx:it.ctx})] : []),
     R({speaker:'Crimson Star',head:'Practice complete',ctx:it.ctx,txt:yardDrillTip(it.b),e:{},mood:'n'})
@@ -19422,6 +19545,7 @@ function finishBout(it, result) {
     s.circuit.shows++;
     if (!s.circuit.venues.includes(it.venue)) s.circuit.venues.push(it.venue);
   }
+  const circuitProof=s.circuit && !b.drill && !b.mask ? circuitRecordProof(s.circuit,it,result,wear) : '';
   let text;
   if (b.drill) text = b.trust >= 2
     ? 'Your partner gives you a tap on the shoulder. Crimson Star saw you give him space to work.'
@@ -19440,6 +19564,7 @@ function finishBout(it, result) {
   else if (behind) text = CROWD_BEHIND_TEXT[behind];
   else if (appeal >= 2) text = 'You can still hear the front row from behind the curtain. Someone on the next match leans out to see what happened. You leave with a room that already knows you.';
   else text = 'The ring announcer is already calling the next match by the time you get off the apron. The booker still saw you do the job.';
+  if(circuitProof)text+='\n\n'+circuitProof;
   if (b.letHim && !result.changedFinish && !result.fumbled) {
     text += '\n\nYou let him have it. The booker saw who wouldn’t share. A couple of the regulars are already saying he made himself look stupid.';
   }
@@ -20995,6 +21120,9 @@ function validBout(it) {
       && Object.values(LIVE_MICS).some(mic=>mic.name===it.opp))
     && (!(b.storySpot==='daybreakDebut' || daybreakShowdown(b)) || it.venue==='johnny' && it.opp===(daybreakShowdown(b)?'Leroy':'Lucky Lachlan') && b.format==='sprint' &&
       b.finish==='win' && !b.tag && !b.drill && !b.mask)
+    && (b.warTrial==null || Object.hasOwn(CIRCUIT_TRIALS,b.warTrial) && it.venue==='johnny' && it.opp===CIRCUIT_TRIALS[b.warTrial].name &&
+      b.finish===CIRCUIT_TRIALS[b.warTrial].finish && b.caller===CIRCUIT_TRIALS[b.warTrial].caller && b.sixBeat===true &&
+      b.format==='feature' && !b.mask && !b.drill && !b.tag && it.w==null)
     && (b.ropeRunEnabled==null || b.ropeRunEnabled===true && b.sixBeat && !b.drill)
     && (b.familyRail==null || b.familyRail===true && b.ropeRunEnabled===true && ['pcyc','backyard','country','widebay'].includes(it.venue))
     && (b.rallySpent==null || b.rallySpent===true && b.familyRail===true)
@@ -21106,11 +21234,12 @@ function validState(x){
         Number.isSafeInteger(v.delta) && v.delta!==0 && Number.isSafeInteger(v.total))))) return false;
   if (x.circuit !== undefined) {
     const run = x.circuit;
-    if (!run || !Number.isInteger(x.monthN) || x.monthN < 1 || x.monthN > CIRCUIT_MONTHS || (!x.mode && !x.completed)
+    if (!run || !Number.isInteger(x.monthN) || x.monthN < 1 || x.monthN > CIRCUIT_MONTHS || (!x.mode && !x.completed && !(run.war && x.q?.length && x.monthN===CIRCUIT_MONTHS))
       || !Number.isInteger(run.shows) || run.shows < 0 || run.shows > CIRCUIT_MONTHS * SLOTS
       || run.wrestler != null && (typeof run.wrestler!=='string' || !Object.hasOwn(CIRCUIT_ROSTER,run.wrestler))
       || run.standbyOffered != null && typeof run.standbyOffered !== 'boolean'
       || run.traineeHelped != null && !Object.hasOwn(CIRCUIT_TRAINEES, run.traineeHelped)
+      || !validCircuitRoad(run,x)
       || !Array.isArray(run.venues) || run.venues.length > run.shows || new Set(run.venues).size !== run.venues.length
       || !run.venues.every(v => Object.hasOwn(SHOW_CARDS, v))) return false;
   }
@@ -21247,7 +21376,8 @@ function validState(x){
         && ['promised','gross','withheld'].every(key=>Number.isSafeInteger(i.paySlip[key]) && i.paySlip[key]>=0)
         && i.paySlip.withheld<=i.paySlip.gross))
       && (i.debt == null || (Object.hasOwn(VENUES, i.debt.v) && Number.isSafeInteger(i.debt.change))))
-      || ((i.t === 'gap' || i.t === 'ot' || i.t === 'show') && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && !!x.mo) || (i.t === 'monthEnd' && !!x.mo) || (i.t === 'bout' && validBout(i))
+      || ((i.t === 'gap' || i.t === 'ot' || i.t === 'show') && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && !!x.mo) || (i.t === 'monthEnd' && !!x.mo) || (i.t === 'bout' && validBout(i) && (!i.b.warTrial || x.circuit?.war==='wrestling' && x.circuit.trial===i.b.warTrial))
+      || (i.t==='circuit-war' && ['invited','declined'].includes(x.circuit?.war) && i.ctx?.bg==='ownHall')
       || (['circuit-standby','circuit-crew'].includes(i.t) && !!x.circuit && !!i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4
         && x.mo?.offers.some(o => o.id === x.mo.cal[i.w].show && o.standby))
       || (i.t === 'party-crew' && !x.circuit && !!x.mo && i.ctx?.bg==='partySetup'
@@ -21544,6 +21674,7 @@ function recapGoal(state) {
     const ch=STAGES[state.chapterPending];
     return [ch.name,ch.goal+' when you’re ready to begin the chapter.', 'Chapter '+(state.chapterPending+1)];
   }
+  if(q?.t==='circuit-war')return ['Choose your WAR tryout','Pick your opponent and read what you’ll be judged on. You can decline and stay on the locals.',where];
   if (state.res || q?.t==='res') return [q?.head || state.res.head,'Read the outcome of the choice you just made. Continue from there.',where];
   if (q?.t==='pay') return q.carny==='party'
     ? ['After the show','The party pays regardless of this choice. Decide whether to head home, help the crew, or stay for photos.',where]
