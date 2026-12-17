@@ -12,3 +12,5 @@ Automated checks cover identity routing, the phase schedule and save-independent
 ## Expressive roster pass
 
 Robby sells in exaggerated disbelief, Damian loses his swagger, Crimson plants his feet and grits his teeth, and Nate scrambles for his balance. These are distinct full-body reactions, not portrait crops; their gear is taken from the matching in-ring reference. Robby's standing sell also appears when he's the legal partner on a light hit, not when he's on the apron or taking a count. Damian's custom reaction is restricted to his billing because a Circuit entry shares the idle image. Captions, choices, costs, and results are unchanged.
+
+Rocco Steel, Lucky Lachlan, Connor and Al “The Duke” Mercer now have distinct standing sales. When the booking uses a shared base sprite, the dedicated sell requires the named wrestler to be the one in the ring. Cutoffs after the opponents' tag don't inherit the opener's dedicated reaction.

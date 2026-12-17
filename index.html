@@ -16493,7 +16493,11 @@ const OPPONENT_SELL_ART=Object.freeze({
   robby:ROBBY_RING.reel,
   damian:'assets/wrestlers/damian-sell.webp',
   crimson:'assets/wrestlers/crimson-sell.webp',
-  nate:'assets/wrestlers/nate-sell.webp'
+  nate:'assets/wrestlers/nate-sell.webp',
+  rocco:'assets/wrestlers/rocco-sell.webp',
+  lucky:'assets/wrestlers/lucky-sell.webp',
+  connor:'assets/wrestlers/connor-sell.webp',
+  duke:'assets/wrestlers/duke-sell.webp'
 });
 function opponentSellKind(last,impact) {
   if(!last || last.result || last.injuryAlert || last.injuryPressure)return '';
@@ -16501,8 +16505,16 @@ function opponentSellKind(last,impact) {
   return last.motion==='strike' ? 'standing' : '';
 }
 function opponentSellingArt(stance,billed) {
-  // Damian shares his original stance with a Circuit entry; don't extend that alias to bespoke reactions.
-  if(stance==='assets/wrestlers/mismatched-punk.png' && billed==='Damian')return OPPONENT_SELL_ART.damian;
+  // These ready sprites may also be used by generic billed wrestlers. The
+  // custom sell only belongs to its named wrestler when both identity and art match.
+  const named={
+    'assets/wrestlers/mismatched-punk.png':['Damian','damian'],
+    'assets/wrestlers/bcw-brace.png':['Rocco Steel','rocco'],
+    'assets/wrestlers/bcw-thumbs.png':['Lucky Lachlan','lucky'],
+    'assets/wrestlers/connor-ring.png':['Connor','connor'],
+    'assets/wrestlers/bcw-scarred.png':['Al “The Duke” Mercer','duke']
+  }[stance];
+  if(named)return billed===named[0]?OPPONENT_SELL_ART[named[1]]:'';
   if(stance===LEROY_RING.ready)return OPPONENT_SELL_ART.leroy;
   const exact={
     'assets/wrestlers/shane-ring.png':'shane',
@@ -16517,6 +16529,11 @@ function opponentSellingArt(stance,billed) {
   };
   return OPPONENT_SELL_ART[exact[stance]] || '';
 }
+function opponentSellBilling(it) {
+  // After the opening, the other team's second wrestler is legal. Their
+  // exact cutout is still authoritative, but the opening wrestler's name isn't.
+  return it.b.tag && it.b.phase!==0 ? '' : it.opp;
+}
 let opponentSellJobs=[];
 function clearOpponentSelling() {
   opponentSellJobs.forEach(cancelChallengeJob);
@@ -16525,7 +16542,7 @@ function clearOpponentSelling() {
 }
 function playOpponentSelling(it,stance,idle,impact,animate,turn) {
   const b=it.b,last=b.last, kind=turn?'':opponentSellKind(last,impact), art=$('boutArt');
-  const path=opponentSellingArt(stance,it.opp), still=path && warmRingPersona(path);
+  const path=opponentSellingArt(stance,opponentSellBilling(it)), still=path && warmRingPersona(path);
   if(!kind || !animate || FAST || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const state=s, down=liveOpponentDown?.last===last && liveOpponentDown?.item===it && liveOpponentDown.mode==='impact' ? liveOpponentDown : null;
   const current=()=>s===state && s.q?.[s.qi]===it && it.b.last===last && $('vn').classList.contains('in-bout');
@@ -17665,7 +17682,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     setRingOpponent(b.drill ? null : team ? team.oppLegal : reactionArt ||
       (isRobby ? robbyArenaArt(mood) : opponentArtwork(opponent, who, mood)));
   }
-  const opponentSellPath=opponentSellingArt(baseOpponentStance,opponent);
+  const opponentSellPath=opponentSellingArt(baseOpponentStance,opponentSellBilling(it));
   if(opponentSellPath)warmRingPersona(opponentSellPath);
   ringDownEntry=preloadOpponentDown(baseOpponentStance);
   b.opponentStyle = turn ? '' : npcStyleForStance(baseOpponentStance);

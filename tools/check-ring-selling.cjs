@@ -74,13 +74,18 @@ for(const f of ['bushido-sell-recoil','bushido-sell-rise','merc-sell-recoil','me
  assert.match(html,new RegExp(f.includes('rise')?'sell-rise':'sell-recoil'));
  assert.ok(read('assets/action-poses/'+f+'.webp').slice(8,12)==='WEBP');
 }
-for(const f of ['gabe','shane','leroy','tex','declan','cal','robby','damian','crimson','nate'])assert.ok(read('assets/wrestlers/'+f+'-sell.webp').slice(8,12)==='WEBP');
+for(const f of ['gabe','shane','leroy','tex','declan','cal','robby','damian','crimson','nate','rocco','lucky','connor','duke'])assert.ok(read('assets/wrestlers/'+f+'-sell.webp').slice(8,12)==='WEBP');
 for(const [stance,billed,sprite] of [
  ['assets/wrestlers/crimson-star-ring.webp','Crimson Star','crimson'],
  ['assets/wrestlers/nate-ready.png','Nate Vale','nate'],
  ['assets/robby/robby-ring.webp','Robby','robby'],
  ['assets/wrestlers/mismatched-punk.png','Damian','damian'],
- ['assets/wrestlers/mismatched-punk.png','The Mismatch','']
+ ['assets/wrestlers/mismatched-punk.png','The Mismatch',''],
+ ['assets/wrestlers/bcw-brace.png','Rocco Steel','rocco'],
+ ['assets/wrestlers/bcw-thumbs.png','Lucky Lachlan','lucky'],
+ ['assets/wrestlers/connor-ring.png','Connor','connor'],
+ ['assets/wrestlers/bcw-scarred.png','Al “The Duke” Mercer','duke'],
+ ['assets/wrestlers/bcw-scarred.png','An unnamed wrestler','']
 ]){
  const bout=setup('strike');bout.opp=billed;
  A.playOpponentSelling(bout,stance,stance,'strike',true,false);
@@ -88,6 +93,13 @@ for(const [stance,billed,sprite] of [
  assert.equal(swaps[0],sprite?'assets/wrestlers/'+sprite+'-sell.webp':undefined);
  clock[1].fn();
  if(sprite)assert.equal(swaps[1],stance);
+}
+const rocco='assets/wrestlers/bcw-brace.png';
+for(const phase of [0,1]){
+ const bout=setup('strike',{tag:{legal:'you'},phase});bout.opp='Rocco Steel';
+ A.playOpponentSelling(bout,rocco,rocco,'strike',true,false);
+ clock[0].fn();
+ assert.equal(swaps[0],phase===0?'assets/wrestlers/rocco-sell.webp':undefined);
 }
 assert.match(html,/lightTagHit\?'reel':partnerMood/);
 assert.match(html,/!ownerArt\)return false; \/\/ Don't swap another billed wrestler/);
