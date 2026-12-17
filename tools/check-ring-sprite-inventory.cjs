@@ -26,7 +26,8 @@ const rise=value(index,'OPPONENT_RISE_ART',{OPPONENT_SELL_ART});
 add('Named standing sells and mat rises',[
  ...Object.values(OPPONENT_SELL_ART),...Object.values(rise)]);
 add('Separate anticipation and impact cels',Object.entries(value(index,'NPC_STRIKE_FRAMES')).flatMap(([name,frames])=>
- Object.values(frames).map(cel=>'assets/wrestlers/action/'+name+'-'+cel+'.webp')));
+ [frames.prep,frames.contact].filter(Boolean).map(cel=>'assets/wrestlers/action/'+name+'-'+cel+'.webp')));
+add('Retained alternate contact cel',['assets/wrestlers/action/shane-strike-contact.webp']);
 add('Named ground poses',Object.values(value(index,'OPPONENT_DOWN_BY_STANCE')).map(p=>'assets/wrestlers/downed/'+p+'.webp'));
 const own=value(index,'OWN_RING_KIT_BY_STANCE');
 add('Billed alternate wrestler kits',Object.entries(own).flatMap(([ready,key])=>[ready,'assets/wrestlers/action/'+key+'-cover.webp']));

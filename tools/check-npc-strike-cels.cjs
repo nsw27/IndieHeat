@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const profiles=[
- {name:'Rocco Steel',key:'rocco',venue:'bcw',prep:'strike-prep',impact:'strike',width:1366,height:768},
- {name:'Shane Danger',key:'shane',venue:'av',prep:'strike',impact:'strike-contact',width:1366,height:768},
- {name:'Shane Danger',key:'shane',venue:'av',prep:'strike',impact:'strike-contact',width:1280,height:480},
+ {name:'Rocco Steel',key:'rocco',venue:'bcw',prep:'strike-prep',impact:'strike',matY:141,width:1366,height:768},
+ {name:'Shane Danger',key:'shane',venue:'av',prep:'strike',impact:'strike-contact-pivot',matY:133,width:1366,height:768},
+ {name:'Shane Danger',key:'shane',venue:'av',prep:'strike',impact:'strike-contact-pivot',matY:133,width:1280,height:480},
 ];
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
@@ -38,7 +38,7 @@ const profiles=[
    assert.deepEqual([actual.pose,actual.kit,actual.move,actual.finish,actual.delay],['strike',profile.key,'sell','loss','0.42s']);
    assert.ok(actual.prep.endsWith(profile.key+'-'+profile.prep+'.webp'),actual.prep);
    assert.ok(actual.impact.endsWith(profile.key+'-'+profile.impact+'.webp'),actual.impact);
-   assert.deepEqual(actual.floor,[141,141]);
+   assert.deepEqual(actual.floor,[profile.matY,profile.matY]);
    assert.ok(actual.fore,'Action cels must paint before the foreground rope layer');
    for(const [time,expected,label] of [[150,[1,0,0],'windup'],[420,[0,1,0],'contact'],[900,[0,0,1],'recovery']]){
     const opacity=await page.evaluate(ms=>{
@@ -46,6 +46,41 @@ const profiles=[
      return ['npcStrikePrepArt','npcActionArt','paintedOpponent','npcPrepFootprints','npcContactFootprints'].map(k=>+getComputedStyle($(k)).opacity);
     },time);
     assert.deepEqual(opacity,[...expected,expected[0],expected[1]],`${profile.name}: at ${time}ms`);
+    if(label==='contact' && profile.key==='shane'){
+     const clearance=await page.evaluate(async()=>{
+      // Compare the actual visible alpha silhouettes, not rectangles:
+      // the shoulder/elbow should be able to overlap without the boots doing it.
+      const bootPixels=async(id,start)=>{
+       const element=$(id), bbox=element.getBoundingClientRect(), img=new Image();
+       img.src=element.getAttribute('href');
+       await img.decode();
+       const scale=Math.min(bbox.width/img.naturalWidth,bbox.height/img.naturalHeight);
+       const width=img.naturalWidth*scale,height=img.naturalHeight*scale;
+       const canvas=document.createElement('canvas');
+       canvas.width=innerWidth;canvas.height=innerHeight;
+       const ctx=canvas.getContext('2d',{willReadFrequently:true});
+       const x=bbox.left+(bbox.width-width)/2;
+       const y=bbox.top+(element.getAttribute('preserveAspectRatio').includes('YMax')?bbox.height-height:0);
+       ctx.drawImage(img,0,img.naturalHeight*start,img.naturalWidth,img.naturalHeight*(1-start),
+        x,y+height*start,width,height*(1-start));
+       return ctx.getImageData(0,0,canvas.width,canvas.height).data;
+      };
+      const recoil=$('boutArt').dataset.playerSell==='painted-recoil';
+      const player=recoil?'boutResultArt':'bushidoGuard';
+      const mark=$('npcContactFootprints').firstElementChild;
+      const fore=recoil?$('boutResultShadow'):$('paintedPlayerShadow').lastElementChild;
+      const depth=+fore.getAttribute('cy')-+mark.getAttribute('cy');
+      const [blue,white]=await Promise.all([bootPixels(player,.80),bootPixels('npcActionArt',.925)]);
+      let shared=0,whiteCount=0,blueCount=0;
+      for(let i=3;i<blue.length;i+=4) {
+       if(white[i]>180)whiteCount++;
+       if(blue[i]>180){blueCount++;if(white[i]>180)shared++;}
+      }
+      return {shared,whiteCount,blueCount,depth,player};
+     });
+     assert.ok(clearance.whiteCount>30 && clearance.blueCount>30,'Both boots remain visible: '+JSON.stringify(clearance));
+     assert.ok(clearance.shared===0 && clearance.depth>=7,'Contact boot silhouettes cross or share the same mat lane: '+JSON.stringify(clearance));
+    }
     if(process.env.SHOT_DIR&&label!=='recovery')await page.screenshot({path:process.env.SHOT_DIR+'/'+profile.key+'-'+label+'-'+profile.width+'x'+profile.height+'.png',animations:'allow'});
    }
    assert.deepEqual(errors,[]);

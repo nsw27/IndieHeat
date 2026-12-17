@@ -17727,7 +17727,7 @@ const NPC_POSE_CACHE = Object.create(null);
 const NPC_STRIKE_FRAMES = Object.freeze({
   lucky:{prep:'strike-prep'},
   rocco:{prep:'strike-prep'},
-  shane:{prep:'strike',contact:'strike-contact'}
+  shane:{prep:'strike',contact:'strike-contact-pivot',matY:133}
 });
 function preparedNpcStrike(key) {
   const frames=NPC_STRIKE_FRAMES[key], set=NPC_POSE_CACHE[key];
@@ -17752,11 +17752,15 @@ function layoutNpcMove(art) {
   const staged=pose==='strike' && !!art.dataset.npcSetup && preparedNpcStrike(key);
   const sprite=sprites?.[staged && frames.contact ? frames.contact : pose];
   if (!sprite?.aspect) return;
-  const slam=pose==='slam', floor=141, view=art.viewBox.baseVal;
+  const slam=pose==='slam', view=art.viewBox.baseVal;
   const near=art.dataset.position==='corner'||art.dataset.position==='ropes';
   const prepared=staged && key!=='lucky';
+  // Sell the arm at shoulder height while the attacker pivots on the
+  // farther mat plane. The two wrestlers must not share a planted boot lane.
+  const floor=prepared ? frames.matY ?? 141 : 141;
+  const maxHeight=prepared ? 110-(141-floor) : 110;
   const start=(near ? 196 : 205)-(prepared ? 29 : 0);
-  const width=Math.min(slam?127:121,(view.x+view.width-11)-start,110*sprite.aspect);
+  const width=Math.min(slam?127:121,(view.x+view.width-11)-start,maxHeight*sprite.aspect);
   const height=width/sprite.aspect;
   const actor=$('npcActionArt'), shadow=$('npcActionShadow');
   if(actor.getAttribute('href')!==sprite.url) actor.setAttribute('href',sprite.url);
@@ -17780,7 +17784,7 @@ function layoutNpcMove(art) {
       };
       const rocco=key==='rocco';
       footprints('npcPrepFootprints',prepLeft,w,h,rocco?[[.095,.999,.090],[.918,.956,.080]]:[[.128,.996,.095],[.884,.987,.105]]);
-      footprints('npcContactFootprints',start,width,height,rocco?[[.115,.998,.081],[.929,.927,.068]]:[[.100,.998,.093],[.890,.987,.101]]);
+      footprints('npcContactFootprints',start,width,height,rocco?[[.115,.998,.081],[.929,.927,.068]]:[[.330,.997,.104],[.538,.969,.068]]);
     }
   }
   for (const [attr,val] of Object.entries({cx:start+width*.64,cy:floor-1,rx:width*.28,ry:3.8})) shadow.setAttribute(attr,val);
