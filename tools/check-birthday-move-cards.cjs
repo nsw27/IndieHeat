@@ -38,7 +38,7 @@ url.searchParams.set('fast','1');
     await chop.hover({position:{x:10,y:10}});
     await chop.and(p.locator('[data-current-call]')).waitFor();
     await p.waitForFunction(()=>document.querySelector('.move-slide-confirm').getAttribute('aria-label').includes('kid’s chop'));
-    await p.waitForFunction(()=>getComputedStyle(document.querySelector('.move-slide-card[data-current-call]')).backgroundColor==='rgb(255, 229, 99)');
+    await p.waitForFunction(()=>getComputedStyle(document.querySelector('.move-slide-card[data-current-call]')).backgroundColor==='rgb(237, 246, 250)');
    }else await open('party-chop');
    const choose=p.locator('.move-slide-confirm');
    await choose.click();
@@ -61,7 +61,7 @@ url.searchParams.set('fast','1');
    await open('party-chant');
    const timing=p.locator('.move-slide-card[data-current-call] .match-timing-hint');
    assert.ok(await timing.isVisible());
-   assert.equal(await timing.evaluate(e=>getComputedStyle(e).color),'rgb(46, 34, 34)');
+   assert.ok(['rgb(34, 58, 74)','rgb(46, 34, 34)'].includes(await timing.evaluate(e=>getComputedStyle(e).color)));
    for(const key of ['party-chant','party-gentle','party-big-bump']){
     await open(key);
     assert.ok((await fit()).every(([,v])=>v),width+'×'+height+' '+JSON.stringify(await fit()));

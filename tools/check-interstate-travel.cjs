@@ -8,6 +8,7 @@ const sliced=(s,e)=>{
   return src.slice(i,j);
 };
 const c=vm.createContext({
+  window:{addEventListener(){}}, matchMedia:()=>({matches:false}),
   venueRoom:()=> 'interstateHall',winChance:()=>1,startTag:b=>{b.tag={wind:4};},
   makeBout:props=>({t:'bout',...props,b:{wind:4,heat:3}}),
   L:(who,txt,mood,extra)=>({t:'line',who,txt,...extra}),output:null,MOMENTS:{},busy:false,save:()=>{},recordStatReceipt:()=>{},tallyMonth:()=>{},updateBars:()=>{},
@@ -141,7 +142,7 @@ assert.ok(src.includes("Number(b.saltlineClock==='extra')"),'Running long counts
 console.log('Protected main events and both Robby clock decisions passed.');
 
 class Element {
- constructor(){this.children=[];this.dataset={};this.attrs={};this.hidden=false;this.isConnected=true;this.clicks=0;}
+ constructor(){this.children=[];this.dataset={};this.attrs={};this.hidden=false;this.isConnected=true;this.clicks=0;this.style={setProperty(){}};}
  get childNodes(){return this.children;}
  append(...nodes){for(const n of nodes){n.remove();this.children.push(n);n.parent=this;}}
  before(node){const parent=this.parent;node.remove();parent.children.splice(parent.children.indexOf(this),0,node);node.parent=parent;}
@@ -156,7 +157,8 @@ class Element {
  click(){if(!this.disabled){this.clicks++;this.onclick?.();}}
  focus(){c.document.activeElement=this;}
 }
-c.document={createElement:(tag)=>Object.assign(new Element(),{tagName:tag}),activeElement:null};
+c.ComicHud={sceneMotion(){}};
+c.document={fonts:{ready:Promise.resolve()},createElement:(tag)=>Object.assign(new Element(),{tagName:tag}),activeElement:null};
 const box=new Element(),heading=new Element(),count=new Element();
 const choices=[new Element(),new Element(),new Element()],lock=new Element();
 const opener=choices[0];
@@ -174,7 +176,7 @@ const confirm=box.children.find(el=>el.className==='move-slide-confirm');
 const views=box.children.filter(el=>el.className==='move-slide-card');
 const nav=heading.children.at(-1);
 const active=()=>views.findIndex(card=>!card.hidden);
-assert.equal(active(),0);assert.equal(count.textContent,'Move 1 of 3');
+assert.equal(active(),0);assert.equal(count.textContent,'Move 1 of 3 · Browse ‹ ›');
 assert.ok(choices.every(card=>card.hidden),'The underlying action buttons must not be clickable in the card');
 const statLine=views[0].querySelectorAll('.move-slide-stats')[0];
 assert.deepEqual(statLine.children.map(el=>el.textContent),['+1 Crowd','−1 Body','−1 Rep']);
@@ -201,7 +203,7 @@ vm.runInContext(readFileSync(resolve(__dirname,'../bout.js'),'utf8')+
 const E=engine.out;
 const tagBout=(full=true)=>{
   const b=E.startBout({body:80,finish:'loss',caller:'veteran'});
-  Object.assign(b,{sixBeat:true,heat:1,wind:6,tagFullArc:full,careerAccess:{condition:80}});
+  Object.assign(b,{sixBeat:full,heat:1,wind:6,tagFullArc:full,careerAccess:{condition:80}});
   E.startTag(b,2,'none','none');return b;
 };
 const full=tagBout();

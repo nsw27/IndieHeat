@@ -2502,9 +2502,10 @@
                   </g>
                   <g id="birthdaySpot" aria-hidden="true">
                     <ellipse cx="327" cy="133" rx="25" ry="2.7" fill="#382a26" opacity=".43"/>
-                    <image id="birthdayRivalKnee" preserveAspectRatio="none"/>
+                    <image id="birthdayRivalKnee" preserveAspectRatio="xMidYMax meet"/>
+                    <image id="birthdayPlayerSetup" preserveAspectRatio="xMidYMax meet"/>
                     <g id="birthdayKid">
-                      <ellipse cx="289" cy="133" rx="13" ry="2.4" fill="#382a26" opacity=".44"/>
+                      <ellipse cx="313" cy="133" rx="13" ry="2.4" fill="#382a26" opacity=".44"/>
                       <image id="birthdayKidReady" preserveAspectRatio="none"/>
                       <image id="birthdayKidChop" preserveAspectRatio="none"/>
                     </g>
@@ -3650,9 +3651,9 @@ const story = [
       { t:"Keep the gym and eat properly.", e:{mon:-30, bod:6},
         preview:"$30 to look after yourself · Keep the Kestrel date.",
         res:"Real food. Proper sleep. Your shoulder stops clicking. You still miss a Saturday with them, and there’s thirty dollars less in the bank." },
-      { t:"Only take shows close to home.",
-        preview:"You stay local. You miss the longer trips.", e:{rp:-2},
-        res:"You turn down the four-hour drives. The money stays in the household account. Two Saturdays that would’ve been spent on the highway are yours again. The booker fills the dates with someone who can keep making the trip." }
+      { t:"Turn down the next two long drives.",
+        preview:"Two Saturdays at home to recover. The booker fills those dates.", e:{rp:-2,bod:8},
+        res:"You pass on the next two long drives. The booker fills those dates with someone else. Two Saturdays at home help you feel like yourself again." }
     ]}
   ]},
 
@@ -3700,8 +3701,8 @@ const story = [
       { t:"Just say you’re going to win.", if:s=>!s.f.missedKestrelShift, e:{rp:-3, ca:2},
         preview:"The crowd likes the swagger. The locker room doesn’t like a promise you can’t book yourself.",
         res:"You promised the victory. A couple of the boys look at you. One of them mutters that you shouldn’t do that unless it’s locked." },
-      { t:"Keep it short: “See you Saturday.”", if:s=>!s.f.missedKestrelShift, e:{rp:1},
-        preview:"Safe and quick. It doesn’t give anyone much of a reason to come.",
+      { t:"Keep it short: “See you Saturday.”", if:s=>!s.f.missedKestrelShift, f:"shortHallPromo", e:{rp:1},
+        preview:"Keep your warm-up time: +1 Starting Stamina, but less buzz for the show.",
         res:"The promoter keeps the clip because it has the date. But it doesn’t say who you’re facing or why anyone should buy a ticket to see you." }
     ]}
   ]},
@@ -3958,20 +3959,20 @@ const story = [
     { if:s=>!s.f.oneOffReturnedRing, who:'heavy', nm:'Mick “The Rig” Doyle', mood:'s', txt:"Bit embarrassing, brother. I can get the boot on, but I can’t bend far enough to get at the laces. You got a minute?" },
     { who:'you', choice:true, label:"Lace up", promptTitle:s=>s.f.oneOffReturnedRing ? 'Cal’s run-through' : 'Lace up',
       prompt:s=>s.f.oneOffReturnedRing ? "Cal’s waiting by the curtain. Run the timing together or save your breath for the match?" : "The Rig can’t reach his boots over his belly. You’re on after him. Cal is waiting to go over his big spot with you.", options:[
-      { if:s=>s.f.oneOffReturnedRing, t:"Walk the timing with Cal.",f:'rehearsedCal',e:{},preview:'Unlock a rehearsed comeback.',
+      { if:s=>s.f.oneOffReturnedRing, t:"Walk the timing with Cal.",f:'rehearsedCal',e:{},preview:'Rehearse Cal’s big spot so you can save it if he slips.',
         res:"You walk it once at half pace. Cal points to the bit of canvas he needs clear before you both go back to your bags." },
-      { if:s=>s.f.oneOffReturnedRing, t:"Keep the plan short and save your breath.",e:{},preview:'Agree the finish but leave the big spot for the ring.',
+      { if:s=>s.f.oneOffReturnedRing, t:"Keep the plan short and save your breath.",f:"calSavedBreath",e:{},preview:'+1 Starting Stamina. Call his big spot in the ring.',
         res:"Cal calls the finish and marks the corner with a look. You hear the rest on the fly." },
       { if:s=>!s.f.oneOffReturnedRing, t:"Tie his boots and catch Cal at the curtain.",
         preview:"You help Mick. You catch Cal at the curtain. His big spot gets called in the ring.", f:'lacedBoots', e:{rp:1},
         lines:[{ who:'heavy', nm:'Mick “The Rig” Doyle', mood:'n', txt:"Double knot, if you can. Last time it came undone on the stairs and the kid on lighting had to get the ref." }],
         res:"Mick thanks you quietly and makes it to the curtain. Cal has time to tell you the finish, but his big spot will have to be called in the ring." },
       { if:s=>!s.f.oneOffReturnedRing, t:"Get the guy in his corner and use the time with Cal.", f:'rehearsedCal', e:{},
-        preview:'Walk the timing with Cal. Unlocks a rehearsed comeback in your match.',
+        preview:'Rehearse Cal’s big spot so you can save it if he slips.',
         lines:[{ who:'you', mood:'n', txt:"I’ll get the bloke who walked in with you. Cal, show me where you want me when you hit the ropes." }],
         res:"The guy with Mick sorts the boots. You and Cal walk the timing once before doors." },
       { if:s=>!s.f.oneOffReturnedRing, t:"Tell him you need the time for your own match.",
-        preview:"You keep the time for your match. Mick finds someone else.", e:{},
+        preview:"+1 Starting Stamina. You leave the big spot for the ring.", f:"calSavedBreath", e:{},
         lines:[{ who:'heavy', nm:'Mick “The Rig” Doyle', mood:'s', txt:"No worries. I’ll wait till someone comes through." }],
         res:"You get to tape your wrists in peace. Mick has to ask again when the referee comes looking for him." }
     ]},
@@ -4821,6 +4822,14 @@ function injurySeverity(value){
   return value>=9?'Severe':value>=INJURY_THRESHOLD?'Lingering':value>0?'Sore':'Clear';
 }
 const PHYSIO_FEE = 45;
+const PHYSIO_BODY = 3;
+function physioAvailable(state) {
+  return (!state.circuit || circuitYear(state)) && !state.f.mustWork &&
+    Object.keys(injuryRecoveryPlan(state,'physio')).length>0;
+}
+function circuitContactReady(state) {
+  return state.bod>=48 && !lingeringInjuries(state).length;
+}
 function injuryRecoveryPlan(state, activity) {
   const sore = Object.keys(INJURIES).filter(site => (state.injuries?.[site] || 0) > 0);
   if (activity === 'physio') {
@@ -4828,7 +4837,7 @@ function injuryRecoveryPlan(state, activity) {
     return site ? {[site]:Math.min(4, state.injuries[site])} : {};
   }
   return Object.fromEntries(sore.filter(site=>!((site==='head' || site===state.f?.ringMedicalSite) && state.injuries[site]>=INJURY_THRESHOLD) && (activity==='rest' || activity==='mobility' && state.injuries[site]<INJURY_THRESHOLD))
-    .map(site=>[site, Math.min(state.injuries[site], activity==='rest'?2:1)]));
+    .map(site=>[site, Math.min(state.injuries[site], activity==='rest' && state.injuries[site]<INJURY_THRESHOLD?2:1)]));
 }
 function injuryChanges(before, after) {
   return Object.keys(INJURIES).map(site=>[site,before[site]||0,after[site]||0]).filter(([,from,to])=>from!==to);
@@ -7391,6 +7400,7 @@ function show(){
     if (resetDrill) Object.assign(match.b, {storySpot:'reset', rehearsed:!!s.f.trainingSix});
     if (st.bout === 'debut') {
       match.b.hallAudition = true;
+      if(s.f.shortHallPromo) match.b.wind=boutLimit(match.b.wind+1,6);
       match.b.kestrelPlanTalked = !!s.f.debutPlan;
       if (s.f.paidBookingPhoto && !s.f.missedKestrelShift) match.b.heat = 1;
       match.b.trust = boutLimit(match.b.trust + (s.f.extraPractice ? 1 : 0) - (s.f.rushedDebut ? 1 : 0) + (s.f.kestrelMakeupPractice ? 1 : 0), 4);
@@ -7402,7 +7412,7 @@ function show(){
     if (redo) Object.assign(match.b, { botchedSpot:true, ring:'tight', production:'camera',
       cobraReset:!!s.f.trainedWithCobra, rehearsed:!!s.f.rehearsedCal,
       heat:s.f.photoTan ? 1 : 0,
-      wind:boutLimit(match.b.wind + (s.f.photoSinglet ? 1 : 0), 6) });
+      wind:boutLimit(match.b.wind + Number(!!s.f.photoSinglet) + Number(!!s.f.calSavedBreath), 6) });
     s.q = redo ? [framehouseExpenses(ctx), match] : st.bout==='drill' ? [
       L('ollie','If I lose my place, just say “hold”. I can find it again from there.', 'n',{ctx,nm:'Ollie Pike'}), match
     ] : [match];
@@ -7727,7 +7737,8 @@ function renderChoice(st){
   showStoryBeat(st.sceneBeat,false);
   hideRight(); setLeft('d');
   const sp = $('speaker'), dl = $('dialogue');
-  sp.textContent = 'Your Call'; sp.className = 'speaker'; setAccent(CAST.you.rim);
+  const visibleOptions=st.options.map((option,index)=>({option,index})).filter(({option})=>!option.if || option.if(s));
+  sp.textContent = visibleOptions.length===1 ? 'Next Step' : 'Your Call'; sp.className = 'speaker'; setAccent(CAST.you.rim);
   dl.className = 'dialogue';
   const box = $('choices'); box.innerHTML = '';
   const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = st.promptTitle ? st.promptTitle(s) : st.label;
@@ -7736,8 +7747,7 @@ function renderChoice(st){
   const extraStats=[];
   let hasExtraStats=false;
   showWarChoiceBudget(box,s,st.label);
-  st.options.forEach((o,index) => {
-    if (o.if && !o.if(s)) return;
+  visibleOptions.forEach(({option:o,index}) => {
     // Authored dynamic costs are pure quotes: use the same one the choice applies.
     const effects = typeof o.e === 'function' ? o.e(s) : o.e;
     const cost = effects?.mon < 0 ? -effects.mon : 0;
@@ -7964,7 +7974,8 @@ function showResultView(o){
     dl.setAttribute('role','region');
     dl.setAttribute('aria-label','After the bell story');
   }
-  const chips = document.createElement('div'); chips.className = poster ? 'chips recap-rewards' : 'chips';
+  const ordinary=!o.extra && !o.payday && !o.matchPay;
+  const chips = document.createElement('div'); chips.className = poster ? 'chips recap-rewards' : ordinary ? 'chips story-receipt-rewards' : 'chips';
   const noCash = ['<span class="chip flat">No cash</span>', '<span class="chip flat">No cash · a feed</span>'];
   const cashShown=o.payday || o.matchPay;
   chips.toggleAttribute('data-stat-reveal',!!o.fresh);
@@ -7974,14 +7985,15 @@ function showResultView(o){
     chip.textContent='No extra Body wear';
     chips.replaceChildren(chip);
   }
-  if (!cashShown || STAT_KEYS.some(key => key !== 'mon' && o.real?.[key])) (poster ? box : summary).append(chips);
+  if (chips.childElementCount && (!cashShown || STAT_KEYS.some(key => key !== 'mon' && o.real?.[key]))) ((poster || ordinary) ? box : summary).append(chips);
   const autoInjury = !s.circuit && o.fresh && shouldShowInjuryAlert(o.injuryChanges);
   let injuryLink;
   if (!s.circuit && o.injuryChanges?.length) {
     const changes=o.injuryChanges.map(([site,from,to])=>INJURIES[site].name+' '+from+' → '+to).join(' · ');
     const link=injuryLink=document.createElement('button');
     link.type='button';link.className='injury-result-link';
-    link.textContent=changes+' · Open injury map';
+    link.textContent=ordinary && o.injuryChanges.length>2 ? 'Injury map' : changes+' · Injury map';
+    link.setAttribute('aria-label',changes+' · Open injury map');
     link.setAttribute('aria-haspopup','dialog');
     link.onclick=()=>openNotebook('injuries',{returnFocus:link});
     box.append(link);
@@ -9992,7 +10004,8 @@ function renderQRes(it){
     if (!s.circuit) it.txt += applyCareerNumbers(it) + recordBookingMedia(it.kind);
     const beforeInjuries={...s.injuries};
     const beforeFitness={bod:old.bod,injuries:beforeInjuries};
-    it.txt += recordImpact(it.impact) + recordInjuryRecovery(it.injuryRecovery) + recordBumps(it.bumps, it.bumpRecovery || 0, it.kind === 'match' ? 4 : 0);
+    const recovery=recordInjuryRecovery(it.injuryRecovery);
+    it.txt += recordImpact(it.impact) + (s.circuit ? recovery : '') + recordBumps(it.bumps, it.bumpRecovery || 0, it.kind === 'match' ? 4 : 0);
     if (it.injuryRecovery && s.f.ringMedicalSite && !lingeringInjuries(s).includes(s.f.ringMedicalSite)) {
       delete s.f.ringMedicalSite;
       it.txt += ' Your follow-up clears the contact restriction on the record. You still sit out the dates the booker took off the calendar.';
@@ -10376,7 +10389,7 @@ function snubAsk(ask, beats) {
   s.f['errandNo_' + ask.who] = (s.f['errandNo_' + ask.who] || 0) + 1;
   const hit = s.f['errandNo_' + ask.who] >= 2 ? 2 : 1;
   if (line && typeof line.txt === 'string') {
-    line.txt += ' ' + ask.snub;
+    line.txt += '\n\nYou passed on ' + ask.name + '’s errand. ' + ask.snub;
     line.e = Object.assign({}, line.e || {}, { rp:(line.e && line.e.rp || 0) - hit });
   }
   return beats;
@@ -10508,7 +10521,8 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
     weights:'Build Body and maintain conditioning. No falls.',
     mobility:'Free light movement. Maintains conditioning, not wrestling timing.',
     light:'Work your footwork and calls. Maintains conditioning and timing.',
-    rest:carried.rested ? 'Recover again. Stamina bonus already banked.' : 'Shake off shift and gym fatigue.',
+    rest:carried.rested ? 'Recover again. Match Stamina bonus already banked.' :
+      lingeringInjuries(s).length ? 'Recover general fatigue. Lingering strains settle slowly.' : 'Recover fatigue and ease minor soreness for free.',
     promo:carried.promo ? 'Grow your following. Opening bonus already banked.' : 'Build a following for your next show.',
     media:s.f.matchHighlights === 'clip' ? 'Post for fans or pitch a booker.' : 'Post your best ringside photo.'
   }[k];
@@ -10524,8 +10538,13 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
       recovery:weekInjuryForecast(s.injuries,after)};
   }
   if (k === 'physio') {
-    return {fitness:recoveryForecast(s,k,[3]),d:'Treat the worst injury.',recovery,
-      hits:['−$'+PHYSIO_FEE+' Cash',...(capped(3,'bod')?[body(capped(3,'bod'))]:[])]};
+    const target=recovery[0];
+    const rest=target ? (injuryRecoveryPlan(s,'rest')[target.site]||0) : 0;
+    return {fitness:recoveryForecast(s,k,[PHYSIO_BODY]),
+      d:target ? 'Treat lingering '+INJURIES[target.site].name.toLowerCase()+' strain: '+target.from+' → '+target.to+'. Rest: '+target.from+' → '+(target.from-rest)+'.' : 'No lingering injury to treat.',
+      recovery:[],
+      hits:[...(target?[INJURIES[target.site].name+' −'+(target.from-target.to)+' strain']:[]),
+        '−$'+PHYSIO_FEE+' Cash',...(capped(PHYSIO_BODY,'bod')?[body(capped(PHYSIO_BODY,'bod'))]:[])]};
   }
   if (k === 'rest') {
     const [min,max] = STORY_REST_GAIN.map(n => capped(n,'bod'));
@@ -10559,19 +10578,20 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
 }
 function circuitWeekPreview(k,w,next,carried) {
   if (k==='gym') {
-    const hurt=lingeringInjuries(s).length>0 || s.bod<48;
-    return {d:hurt ? 'You can’t take a full session. Rest is free.' : 'Get noticed in a full session, but it costs cash and leaves strain.',
-      hits:choiceStatLabels({mon:-CIRCUIT_RING_FEE,bod:hurt?-1:-2,rp:hurt?0:2,sk:!hurt && circuitYear(s)?1:0}).concat(hurt?[]:['+2 regional strain'])};
+    const site=s.injuries.elbow>=INJURY_THRESHOLD?'back':'elbow';
+    return {d:'Earn Rep in a full session. Timing practice is free and adds no wear.',
+      hits:choiceStatLabels({mon:-CIRCUIT_RING_FEE,bod:-2,rp:2,sk:circuitYear(s)?1:0})
+        .concat(INJURIES[site].name+' +2 strain')};
   }
   if (k==='work') return {d:'Keep the next date affordable. A paid shift uses this weeknight.',hits:choiceStatLabels({mon:WEEKLY_WORK_CASH,bod:-1})};
+  if (k==='physio') return storyWeekPreview('physio',w,next,carried);
   if (k==='rest') {
-    const [min,max]=STORY_REST_GAIN.map(g=>Math.min(100-s.bod,g));
-    return {d:'Protect your body instead of earning cash tonight.',hits:[
-      max ? '+'+(min===max?max:min+'–'+max)+' Body':'Body already full',
-      ...(next>=0&&!carried.rested?['+1 Starting Stamina']:[]),...(bumpFatigue()?['Ease bump strain']:[])]};
+    const result=storyWeekPreview('rest',w,next,carried);
+    const hits=result.hits.filter(label=>label!=='Ease bump strain');
+    return circuitYear(s)?{...result,hits}:{...result,hits,recovery:[],fitness:[]};
   }
-  if (k==='light') return {d:'Keep the calls fresh without losing money or taking falls.',hits:[
-    ...(circuitYear(s) && s.sk<30?['+1 Skill']:[]), next>=0&&!carried.timing ? '+1 Starting Trust' : 'No extra Trust banked',...(bumpFatigue()?['Ease bump strain']:[])]};
+  if (k==='light') return {d:'Rehearse your calls for free. No falls or extra strain.',hits:[
+    ...(circuitYear(s) && s.sk<30?['+1 Skill']:[]), next>=0&&!carried.timing ? '+1 Starting Trust' : 'No extra Trust banked']};
   if (k==='promo') return storyWeekPreview('promo',w,next,carried);
   return null;
 }
@@ -10894,8 +10914,15 @@ function renderGap(it){
       ...(strength ? [{k:'weights',t:'Lift at the gym'}] : []),
       ...(duty!=='leave' ? [{k:'mobility',t:'Move at home'}] : []),
       ...(!offContact && (!carried.timing || !routine.ring) ? [{...ACTS[2],t:'Rehearse timing'}] : []));
-    if (Object.keys(injuryRecoveryPlan(s,'physio')).length) acts.splice(acts.findIndex(a=>a.k==='rest')+1,0,{k:'physio',t:'Book a physio appointment'});
     if (carried.promo && s.ca >= 100) acts.splice(acts.findIndex(a => a.k === 'promo'),1);
+  }
+  if (!fundsFirst && physioAvailable(s)) acts.splice(acts.findIndex(a=>a.k==='rest')+1,0,{k:'physio',t:'Book physio for a lingering injury'});
+  if (s.circuit && !fundsFirst) {
+    // Paying for a full session you can't work is never better than free practice or rest.
+    const useful = a => a.k==='gym' ? circuitContactReady(s) :
+      a.k==='light' ? (circuitYear(s) && s.sk<30) || (next>=0 && !carried.timing) :
+      a.k==='promo' ? s.ca<100 || (next>=0 && !carried.promo) : true;
+    for(let i=acts.length-1;i>=0;i--) if(!useful(acts[i]))acts.splice(i,1);
   }
   if (!s.circuit && injuryRestrictions(s).forced && !injuryHold(it.w)) {
     acts.splice(1,0,{k:'medical-review',t:'Book a medical review',
@@ -10932,7 +10959,7 @@ function renderGap(it){
       a.k === 'weights' ? (gymDues()||s.f.gymSettledMonth===s.monthN?0:WEIGHTS_DUES) : a.k === 'comeback' ? COMEBACK_CLINIC_FEE : a.k === 'physio' ? PHYSIO_FEE : 0;
     const gymShort = fee > 0 && s.mon < fee;
     const cashChange = a.k==='work' ? (duty==='leave'?0:WEEKLY_WORK_CASH) : -fee;
-    const trip = routine && !gymShort && nextOffer && !bookerHold(nextOffer.v) && !injuryHold(next) ? weekTripImpact(nextOffer,a.k==='weights'?0:cashChange) : '';
+    const trip = !gymShort && nextOffer && (s.circuit || !bookerHold(nextOffer.v) && !injuryHold(next)) ? weekTripImpact(nextOffer,a.k==='weights'?0:cashChange) : '';
     b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span>';
     b.querySelector('.ico').innerHTML = (['media','drought-clip'].includes(a.k) ? ACT_ICON.promo : ACT_ICON[a.k==='physio'?'rest':a.k]) || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
     const mark = document.createElement('i'); mark.className = 'act-mark'; mark.setAttribute('aria-hidden','true');
@@ -11014,7 +11041,8 @@ function renderGap(it){
   }
 }
 function doGap(it, k, creditor){
-  if (busy || s.q?.[s.qi] !== it || k === 'physio' && (s.circuit || s.f.mustWork || s.mon<PHYSIO_FEE || !Object.keys(injuryRecoveryPlan(s,'physio')).length)) return;
+  if (busy || s.q?.[s.qi] !== it || k === 'physio' && (!physioAvailable(s) || s.mon<PHYSIO_FEE) ||
+      k === 'gym' && s.circuit && !circuitContactReady(s)) return;
   if (k==='outreach' && (s.f.mustWork || !canAskWrestlers(s,curStage()))) return;
   if (k==='post-tape' && (s.f.mustWork || !canPostArchive(s,curStage()))) return;
   if (k==='drought-clip' && !canShootDroughtClip(it.w)) return;
@@ -11208,9 +11236,11 @@ function genGap(k, w){
     txt:'You post the full bout, not just the bit where you looked good. The ring audio stays in. The booker can see how you give the other wrestler room and get to the finish.',e:{ca:2},w,ctx:weekCtx(w,'Your wrestling page','home'),mood:'n'})];
   if (k==='physio') {
     const recovery=injuryRecoveryPlan(s,k), site=Object.keys(recovery)[0];
+    const before=s.injuries[site], after=before-recovery[site];
     return [R({kind:'physio',speaker:'Recovery',head:'An evening off the mat',
-      txt:'You point to the '+INJURIES[site].name.toLowerCase()+' that’s been holding you back. You hadn’t mentioned it to the booker. You decide the big spots can wait until it settles. There’s a receipt where the training money was. Saturday is a short match until this clears. Rest or another physio night is how you get the lifts back.',
-      e:{mon:-PHYSIO_FEE,bod:3},injuryRecovery:recovery,w,ctx:weekCtx(w,'Recovery','physioConsult'),mood:'n'})];
+      txt:'You get the '+INJURIES[site].name.toLowerCase()+' looked at instead of taking falls. '+INJURIES[site].name+' strain: '+before+' → '+after+'. '+
+        (after<INJURY_THRESHOLD ? 'That injury is no longer lingering. Other restrictions still apply.' : 'It’s eased, but it’s still limiting what you can call.'),
+      e:{mon:-PHYSIO_FEE,bod:PHYSIO_BODY},injuryRecovery:recovery,w,ctx:weekCtx(w,'Recovery','physioConsult'),mood:'n'})];
   }
   if(k==='comeback'){
     const ctx=weekCtx(w,'Comeback timing','trainingHall');
@@ -12585,7 +12615,7 @@ function cancelChallengeJobs() {
 function addUntimedButton(container, onClick) {
   const button = document.createElement('button');
   button.type = 'button'; button.className = 'choice-btn untimed-choice';
-  button.textContent = 'Continue without timing';
+  button.textContent = 'Back';
   button.onclick = onClick;
   container.append(button);
   return button;
@@ -12644,6 +12674,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     if (btn.disabled || !beat.isConnected || document.hidden || $('careerNotebook').open) return;
     if (beat.dataset.ready === 'false') {
       beat.dataset.ready = 'true';
+      if(secondary) secondary.hidden=true;
       btn.textContent = pressTimed?'Wait for gold':action;
       opts.onStart?.();
       origin=challengeNow();shown=0;frame=requestAnimationFrame(showNeedle);
@@ -12691,15 +12722,10 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     });
   }
   beat.append(btn);
-  const secondary = pressTimed ? addMatchBack(beat, () => {
-    cancelAnimationFrame(frame);opts.onBack?.();
-  }) : addUntimedButton(beat, () => {
-    if (btn.disabled) return;
-    marker.style.animation = 'none';
-    marker.hidden = true;
-    btn.textContent = 'Untimed';
-    settle(null,'untimed');
-  });
+  const secondary = addMatchBack(beat,opts.onBack ? () => {
+    if (beat.dataset.ready==='true') return;
+    cancelAnimationFrame(frame);opts.onBack();
+  } : null);
   box.append(beat);
   if(coverMatch && s.q?.[s.qi]===coverMatch){
     beginRingCover(coverMatch,coverMatch.b.finish==='win'?'over':'under','setup');
@@ -12768,7 +12794,7 @@ function runLiftChallenge(box, plan, onDone, onBack) {
     if(done || !wrap.isConnected)return;
     done=true; cancelChallengeJob(tickJob);
     if(quality==='untimed'){onDone(quality);return;}
-    tap.disabled=skip.disabled=true;
+    tap.disabled=true;
     wrap.dataset.result=quality;
     readout.setAttribute('role','status');
     readout.textContent=quality==='hit'?'+1 Stamina saved':'Set him down';
@@ -12799,7 +12825,6 @@ function runLiftChallenge(box, plan, onDone, onBack) {
     if(taps>=plan.taps)finish('hit');
     else if(taps===1)tick();
   };
-  const skip=addUntimedButton(controls,()=>finish('untimed'));
   const back=addMatchBack(controls,()=>{
     if(done||started!==null||!wrap.isConnected)return;
     done=true;
@@ -12839,8 +12864,6 @@ function runChainChallenge(box, sequence, onDone, onBack) {
   const sounds={turn:'clap',break:'ropes',wrist:'mat',hold:'lock'};
   let phase='ready', done=false, n=0, job=null;
   const buttons={};
-  const skip=addUntimedButton(controls,()=>finish('untimed'));skip.textContent='Skip';
-  skip.setAttribute('aria-label','Use the standard chain');
   const back=addMatchBack(controls,()=>{
     if(done||phase!=='ready'||!wrap.isConnected)return;
     done=true;
@@ -12899,7 +12922,7 @@ function runChainChallenge(box, sequence, onDone, onBack) {
     setPhase('watch','Watch');
     ready.hidden=true;
     if(back) back.hidden=true;
-    skip.focus({preventScroll:true});
+    wrap.tabIndex=-1;wrap.focus({preventScroll:true});
     later(()=>demo(0),FAST?100:220);
   };
   wrap.append(keys,controls);box.append(wrap);
@@ -12960,7 +12983,7 @@ function runRopeBreak(box, onDone, opts = {}) {
     wrap.querySelector('.rope-impact').textContent = resultWord;
     wrap.querySelector('.rope-burst').textContent = resultWord;
     if (reached) readout.textContent=taps+' / '+need+' pulls · Rope reached';
-    btn.disabled = true; skip.disabled = true; btn.textContent = reached ? 'Made it' : 'Too slow';
+    btn.disabled = true; btn.textContent = reached ? 'Made it' : 'Too slow';
     pop(reached ? 'BREAK!' : 'WHAM!', reached ? 'rope' : 'shot');
     stage?.classList.remove('rope-danger');
     if (reached) kick(ropes, 'rope-wobble'); else if (!quiet) kick(stage, 'rope-wham');
@@ -12974,7 +12997,7 @@ function runRopeBreak(box, onDone, opts = {}) {
   };
   btn.onclick = () => {
     if (done) return;
-    if (t0 === null) { t0 = challengeNow(); tickJob = delayChallenge(wrap,tick,24); }
+    if (t0 === null) { if(back) back.hidden=true; t0 = challengeNow(); tickJob = delayChallenge(wrap,tick,24); }
     if (challengeNow() - t0 >= time) { drawClock(); finish(false); return; }
     if (grab === 'on') {
       // He has your boot: pulling now only drags you back.
@@ -13006,11 +13029,10 @@ function runRopeBreak(box, onDone, opts = {}) {
     if (taps % 2 === 1) playCues(['mat']);
     if (taps >= need) finish(true);
   };
-  const skip = addUntimedButton(wrap, () => {
-    if (done) return;
-    done = true; cancelChallengeJob(tickJob); stage?.classList.remove('rope-danger');
-    if (box.contains(wrap)) onDone(null);
-  });
+  const back=addMatchBack(wrap,opts.onBack ? () => {
+    if(done || t0!==null)return;
+    done=true;stage?.classList.remove('rope-danger');opts.onBack();
+  } : null);
   wrap.querySelector('p').textContent = 'You’re down on the canvas. Tap fast to crawl. When he grabs your boot, stop until GO, or you slide back.';
   btn.focus({ preventScroll:true });
 }
@@ -13132,7 +13154,7 @@ function runNearFall(box, onDone, {underCover,it} = {}) {
 }
 
 /* Read the tell in the comic panel. A clean read reduces the hit’s wear; it never changes the booked result. */
-function runTuckRead(box, it, onDone) {
+function runTuckRead(box, it, onDone, onBack) {
   const beat = document.createElement('section');
   beat.className = 'nearfall-beat tuck-beat';
   beat.dataset.live = 'false';
@@ -13149,7 +13171,7 @@ function runTuckRead(box, it, onDone) {
   const img = beat.querySelector('.tuck-opp'), word = beat.querySelector('.tuck-word');
   const status = beat.querySelector('.tuck-status'), burst = beat.querySelector('.tuck-pop');
   img.src = artworkURL(art);
-  status.textContent = 'Optional · Clean dodge: 2 less Body lost · Flinch at a fake: −1 Crowd';
+  status.textContent = 'Clean dodge: 2 less Body lost · Flinch at a fake: −1 Crowd';
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'choice-btn timing-hit tuck-hit';
   btn.textContent = 'Watch the opponent';
@@ -13169,7 +13191,7 @@ function runTuckRead(box, it, onDone) {
   const settle = () => {
     if (done) return;
     done = true; clear();
-    btn.disabled = skip.disabled = true;
+    btn.disabled = true;
     beat.dataset.live = 'false';
     const q = quality || 'late';
     beat.dataset.result = q === 'hit' ? 'hit' : 'miss';
@@ -13201,7 +13223,7 @@ function runTuckRead(box, it, onDone) {
   btn.onclick = () => {
     if (done || document.hidden || $('careerNotebook').open) return;
     if (!started) {
-      started = true; btn.textContent = 'Slip the shot';
+      started = true; if(back)back.hidden=true; btn.textContent = 'Slip the shot';
       sequence();
       return;
     }
@@ -13217,10 +13239,7 @@ function runTuckRead(box, it, onDone) {
     }
     settle();
   };
-  const skip = addUntimedButton(beat, () => {
-    if (done) return;
-    done = true; clear(); onDone('untimed');
-  });
+  const back=addMatchBack(beat,onBack ? () => {if(!started && !done){clear();onBack();}} : null);
   box.replaceChildren(beat);
   beat.scrollIntoView({block:'nearest'});
   btn.focus({preventScroll:true});
@@ -13229,7 +13248,7 @@ function runTuckRead(box, it, onDone) {
 /* A real opening, not a timing bar. Shane looks over once before he
    actually turns away. Taking the safe call is possible before committing. */
 function shaneTurnStakes(crowd) {
-  return 'Timed: +'+Math.min(3,6-crowd)+' Crowd · Miss: '+(crowd?'−1 Crowd':'no Crowd gain')+' · Steady: +'+Math.min(1,6-crowd)+' Crowd';
+  return 'Timed: +'+Math.min(3,6-crowd)+' Crowd · Miss: '+(crowd?'−1 Crowd':'no Crowd gain');
 }
 function runShaneTurn(box,onDone,onBack) {
   const panel=document.createElement('section');
@@ -13248,11 +13267,8 @@ function runShaneTurn(box,onDone,onBack) {
   const status=panel.querySelector('[role=status]');
   const btn=document.createElement('button');btn.className='choice-btn timing-hit';
   btn.textContent='Watch Shane';btn.setAttribute('aria-describedby','shane-tell-how');
-  const untimed=addUntimedButton(panel,()=>finish('untimed'));
-  untimed.textContent='Take a steady opening';
-  const back=document.createElement('button');back.type='button';back.className='choice-btn untimed-choice';
-  back.textContent='Back to your calls';back.onclick=()=>{if(!started){clear();onBack();}};
-  panel.append(btn,back);
+  panel.append(btn);
+  const back=addMatchBack(panel,()=>{if(!started){clear();onBack();}});
   let started=false,done=false,opened=null;
   const jobs=[];
   const after=(fn,ms)=>jobs.push(delayChallenge(panel,fn,ms));
@@ -13262,8 +13278,7 @@ function runShaneTurn(box,onDone,onBack) {
   };
   const finish=quality=>{
     if(done || !panel.isConnected) return;
-    done=true;clear();btn.disabled=untimed.disabled=back.disabled=true;
-    if(quality==='untimed'){onDone('steady');return;}
+    done=true;clear();btn.disabled=back.disabled=true;
     show(quality==='hit'?'caught':'missed',quality==='hit'?'YOU CAUGHT HIM!':'HE SAW IT COMING');
     if(quality==='hit')playCues(['strike','ringRise']);
     else playCues(['blockedMove']);
@@ -13274,7 +13289,7 @@ function runShaneTurn(box,onDone,onBack) {
     if(started){
       finish(opened===null?'early':challengeNow()-opened<=(FAST?1250:780)?'hit':'late');return;
     }
-    started=true;back.hidden=true;untimed.hidden=true;btn.textContent='Take the opening';
+    started=true;back.hidden=true;btn.textContent='Take the opening';
     show('waiting','HE’S STILL WATCHING');
     after(()=>show('fake','JUST A GLANCE'),FAST?170:370);
     after(()=>{
@@ -13334,11 +13349,10 @@ function runTagFiveCount(box,it,onDone,onBack) {
   const main=button('Start the double-team',()=>{
     if(!live()||done)return;
     if(started){finish(Math.max(1,tick));return;}
-    started=true;back.hidden=safe.hidden=true;
+    started=true;back.hidden=true;
     main.textContent=exit+' out!';
     count();
   },'five-count-action');
-  const safe=button('Untimed: leave early',()=>finish(3),'five-count-secondary');
   const back=button('Back to calls',()=>{if(live()&&!started&&!done)onBack();},'five-count-secondary');
   main.addEventListener('keydown',e=>{
     if(e.key!==' '&&e.key!=='Enter')return;
@@ -13563,18 +13577,30 @@ function runComebackClap(box, onDone, opts = {}) {
   const gap = opts.gap ?? 500, lead = 3, quiet = FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap = document.createElement('div');
   wrap.className = 'clap-beat';
-  wrap.innerHTML = '<p>Follow the claps. Hit Fire up on GO!</p><div class="clap-row"></div><span class="timing-burst clap-burst" aria-live="polite"></span>';
-  if(opts.party) wrap.querySelector('p').textContent='The kids clap three times. Clap with them on GO to start the chant.';
+  wrap.dataset.phase='ready';
+  wrap.innerHTML='<figure class="clap-print" aria-hidden="true"></figure><header><b></b>'
+    +'<p id="clap-how">Press Ready. Wait through three claps. Press the same button <strong>once</strong> when it says <strong>GO!</strong></p></header>'
+    +'<div class="clap-row" aria-hidden="true"></div><div class="clap-status" role="status"></div><footer></footer>';
+  wrap.querySelector('header b').textContent=opts.party?'START THE CHANT':'FIRE UP THE CROWD';
   const row = wrap.querySelector('.clap-row');
-  wrap.style.setProperty('--clap-comic','url("'+artworkURL('assets/minigames/ringside-clap.webp')+'")');
+  const b=s.q?.[s.qi]?.b;
+  const party=opts.party || b?.carny==='party';
+  const crowd=b ? ComicHud.matchCrowd(b) : null;
+  const insert=party ? 'assets/crowd-inserts/birthday.webp' :
+    (crowd && ComicHud.crowdArt(crowd,wrap,'hall')) || 'assets/minigames/ringside-clap.webp';
+  wrap.style.setProperty('--clap-comic','url("'+artworkURL(insert)+'")');
   for (let i = 0; i <= lead; i++) {
     const tile = document.createElement('i');
-    tile.innerHTML = comicMiniMark(i < lead ? 'clap' : 'go')+'<b>'+(i < lead ? 'CLAP '+(i+1) : 'GO!')+'</b>';
+    tile.innerHTML = comicMiniMark(i < lead ? 'clap' : 'go')+'<b>'+(i < lead ? (i+1) : 'GO!')+'</b>';
     row.append(tile);
   }
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'choice-btn timing-hit clap-go';
-  wrap.append(btn); box.append(wrap);
+  btn.setAttribute('aria-describedby','clap-how');
+  const status=wrap.querySelector('.clap-status'), controls=wrap.querySelector('footer');
+  controls.append(btn);
+  const back=addMatchBack(controls,opts.onBack);
+  box.append(wrap);
   wrap.scrollIntoView({ block:'nearest' });
   const stage = document.querySelector('#vn .bout-stage');
   const pop = (word, kind) => {
@@ -13599,27 +13625,24 @@ function runComebackClap(box, onDone, opts = {}) {
     if (done) return; done = true;
     cancelChallengeJob(timer);
     wrap.dataset.quality = quality; wrap.dataset.result = quality === 'perfect' || quality === 'hit' ? 'hit' : 'miss';
-    const burst = wrap.querySelector('.clap-burst');
-    burst.textContent = { perfect:'ON THE CLAP!', hit:'WITH THEM!', early:'TOO SOON!', late:'MISSED IT!' }[quality];
-    btn.disabled = true; skip.disabled = true;
+    wrap.dataset.phase='done';
+    status.textContent = {perfect:'Right on cue!',hit:'The crowd joins in!',early:'Too soon. Wait for GO.',late:'Missed it. Press on GO.'}[quality];
+    btn.disabled = true;
     btn.textContent = { perfect:'Perfect', hit:'With the crowd', early:'Early', late:'Late' }[quality];
     if (wrap.dataset.result === 'hit') { pop(opts.party ? 'BUSHIDO!' : quality === 'perfect' ? 'FIRED UP!' : 'HERE WE GO!', 'go'); playCues(['clapRoom','cheer']); kick(you, 'clap-fired'); }
     else playCues(['blockedMove']);
     calm();
     delayChallenge(wrap, () => onDone(quality), FAST ? 60 : 590);
   };
-  const skip = addUntimedButton(wrap, () => {
-    if (done) return;
-    done = true; cancelChallengeJob(timer); calm();
-    if (box.contains(wrap)) onDone('untimed');
-  });
   let started = false;
   btn.textContent = 'Ready';
-  btn.onclick = () => {
-    if (done) return;
+  const press = () => {
+    if (done || document.hidden || $('careerNotebook').open) return;
     if (!started) {
-      started = true;
-      btn.textContent = 'Wait for GO';
+      started = true; wrap.dataset.phase='counting';
+      if(back)back.hidden=true;
+      btn.textContent = 'Wait…';
+      status.textContent='Listen to the count-in.';
       stage?.classList.add('clap-on');
       timer = delayChallenge(wrap, () => beat(0), 200);
       return;
@@ -13628,17 +13651,28 @@ function runComebackClap(box, onDone, opts = {}) {
     const dt = challengeNow() - goAt;
     finish(dt <= 130 ? 'perfect' : dt <= openFor ? 'hit' : 'late');
   };
+  btn.onclick=e=>{if(e.detail===0)press();};
+  btn.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary)return;
+    e.preventDefault();btn.focus({preventScroll:true});press();
+  });
+  btn.addEventListener('keydown',e=>{
+    if(e.key!==' '&&e.key!=='Enter')return;
+    e.preventDefault();e.stopPropagation();if(!e.repeat)press();
+  });
   const beat = i => {
     if (done || !box.contains(wrap)) return;
     const c = row.children[i];
     c.classList.add('on');
     if (i < lead) {
+      status.textContent='Clap '+(i+1)+' of 3. Wait.';
       playCues([crowdClaps[i]]); pop('CLAP!', 'clap');
       kick(stage, 'clap-pulse'); kick(you, 'clap-stomp');
       timer = delayChallenge(wrap, () => beat(i+1), gap);
     } else {
       goAt = challengeNow();
-      btn.textContent = opts.party ? 'GO! Lead the chant' : 'GO! Fire up';
+      wrap.dataset.phase='go';
+      btn.textContent = 'GO! PRESS NOW'; status.textContent='Press now!';
       wrap.classList.add('go-now');
       playCues(['clapRoom']);
       timer = delayChallenge(wrap, () => finish('late'), openFor);
@@ -14686,11 +14720,11 @@ function genShow(w){
   if (o.standby) return [{t:'circuit-standby', w, ctx:{...ctx, bg:'home'}}];
   const reply = BOOKING_REPLIES[o.reply];
   const tag = !party && isJohnnyTagBooking(o);
-  const recall=shaneReelReturn(s,o,tag);
+  const recall=party ? null : shaneReelReturn(s,o,tag);
   const format = tag ? 'tag' : recall ? (o.earnedFeature?'feature':null) : party ? 'sprint' : chooseMatchFormat(house,o);
-  const opponents = bookingOpponentPool(s,o.v);
+  const opponents = party ? ['Damian','Shane Danger','Lucky Lachlan'].filter(name=>!circuitMirror(name)) : bookingOpponentPool(s,o.v);
   const previous = lastSinglesOpponent(s);
-  const proposed = o.rematch?.opp || reply?.opponent || (o.circuitCard ? 'Rocco Steel' : '');
+  const proposed = party ? '' : o.rematch?.opp || reply?.opponent || (o.circuitCard ? 'Rocco Steel' : '');
   const called = proposed && circuitMirror(proposed) ? '' : proposed;
   const sharedFootage = !o.vague && !o.carny && !o.publicShow && !o.rumble && !o.earnedFeature
     && backstageArcForShow(s,o.v,curStage()) === 'finisher';
@@ -14698,7 +14732,7 @@ function genShow(w){
   const opp = tag ? 'Ternhaven Challengers' : recall ? 'Shane Danger' : called || returnOpponent ||
     (sharedFootage && !o.headline && !circuitMirror('Damian') ? 'Damian' :
       chooseFreshOpponent(opponents,previous,s.circuit?.worked,o.headline?circuitDice(s,1500+s.monthN):undefined));
-  const rookie = reply?.arc === 'rookie';
+  const rookie = !party && reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const cup = !s.circuit && o.carny==='carnival' && o.name==='Showground Carnival Cup' && !s.f.carnivalCupWon;
   const booking=bookedShowPin(s,curStage(),o.v,{carny:o.carny,cup,traineeLead:o.traineeLead,rookie,grudge:o.rematch?.plan==='grudge',format},o.headline?circuitDice(s,1600+s.monthN):undefined);
@@ -16901,10 +16935,25 @@ function paintBirthdaySpot(it,stance,animate,turn) {
   const custom=it.opp==='Damian' ? 'assets/party-ring/damian-knee.webp' : OPPONENT_RISE_ART[sell] || '';
   art.toggleAttribute('data-birthday-rival-cel',!!custom);
   const image=$('birthdayRivalKnee');
-  if(custom)setSvgArt(image,custom,{x:294,y:64,width:66,height:69});
+  if(custom)setSvgArt(image,custom,{x:307,y:62,width:70,height:71});
   else image.removeAttribute('href');
-  setSvgArt($('birthdayKidReady'),'assets/party-ring/kid-windup.webp',{x:274,y:74,width:24,height:59});
-  setSvgArt($('birthdayKidChop'),'assets/party-ring/kid-chop.webp',{x:273,y:74,width:38.4,height:59});
+  const player=art.dataset.bushidoGear==='true' && !b.mask && !circuitRingRoster();
+  art.toggleAttribute('data-birthday-player-cel',player);
+  if(player)setSvgArt($('birthdayPlayerSetup'),'assets/action-poses/bushido-chop.webp',{x:220,y:38,width:111,height:95});
+  setSvgArt($('birthdayKidReady'),'assets/party-ring/kid-windup-v2.webp',{x:302,y:74,width:35.9,height:59});
+  setSvgArt($('birthdayKidChop'),'assets/party-ring/kid-chop-v2.webp',{x:302,y:74,width:35.9,height:59});
+  if(!made || !animate)return;
+  const live=()=>s.q?.[s.qi]===it && $('play').classList.contains('active') && art.hasAttribute('data-birthday-spot-motion');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hits=reduced ? [120,390,660] : [1040,1370,1700];
+  if(!reduced)setTimeout(()=>{if(live())playCues(['lock']);},350);
+  for(const delay of hits)setTimeout(()=>{
+    if(!live())return;
+    playCues(['strike']);
+    ringSfx($('ringFrame'),'chop',false,true);
+  },delay);
+  setTimeout(()=>{if(live())playCues([ComicHud.matchCrowd(b).cue||'ringRise']);},hits.at(-1)+120);
+
 }
 
 function updateBoutCamera() {
@@ -18613,6 +18662,7 @@ new MutationObserver(()=>{
   if(live){
     choices.removeAttribute('data-call-deck');
     choices.removeAttribute('data-single-call');
+    choices.removeAttribute('data-browse-moves');
     vn.removeAttribute('data-print-sheet');
   }
   vn.toggleAttribute('data-match-beat-board',live);
@@ -20139,10 +20189,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
           timing === 'chain' ? 'Watch, then copy · Clean: +1 Stamina back' + (controlCutoffEnabled(b) ? ' · Miss: −1 Stamina, −1 Crowd' : '') :
           timing === 'nearfall' ? (key === 'take-two' ? 'Optional mat-level count · Clean timing saves 1 Stamina' : 'Optional mat-level count · Up to +1 Crowd') :
           timing === 'chop' ? 'Hit gold for a bigger sell. It still lands if you miss.' :
+          timing === 'crossbody' ? 'Leap on GO for the pop. Miss: knee strain.' :
           timing === 'heel360' ? 'On beat: +2 Crowd, +4 base Rep · Miss: simple cover, same winner, −1 Crowd, +1 base Rep' :
           timing === 'timing' && key==='booked' ? 'Time the pin · On beat: +1 Crowd · Miss: −1 Crowd' :
           timing === 'shane-tell' ? shaneTurnStakes(b.heat) :
-          timing === 'party-clap' ? 'Clap on GO for a louder chant · Miss: lose Crowd · Untimed: steady chant' :
+          timing === 'party-clap' ? 'Wait through three claps. Press on GO · Miss: lose Crowd' :
           timing === 'clap' && controlCutoffEnabled(b) ? 'Optional timing · Up to +1 Crowd · Off the beat: −1 Crowd' : 'Optional timing · Up to +1 Crowd';
         const compactCue=document.createElement('span');compactCue.className='match-call-timing-tag';
         compactCue.textContent=({lift:'Lift challenge',chain:'Combo challenge',nearfall:'Time the count',tuck:'Read the tell','hot-tag':'Tag challenge',
@@ -20190,6 +20241,14 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         note.append(strip);
       };
       if(immediate.length) effects('Now',immediate);
+      if(readout.crowdRange && timing && !['hot-tag','five-count','shane-tell','party-clap','heel360','timing'].includes(timing)){
+        const [low,high]=readout.crowdRange;
+        const signed=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
+        const strip=document.createElement('span');strip.className='bout-impact-readout';
+        const chip=document.createElement('strong');chip.dataset.impact='neutral';
+        chip.textContent=signed(low)+' to '+signed(high)+' Crowd';
+        strip.append(chip);note.append(strip);
+      }
       if(body&&!b.drill||regional||careerImpacts.length) effects('After bell',careerImpacts,regional);
       if(nextBeat){
         const route=document.createElement('span');route.className='move-next-beat';
@@ -20248,7 +20307,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
         : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
       const cameraCue = ['trade-his-reel','reel-take-back'].includes(move) ? ['cameraSnap'] : [];
-      playCues([...cue, ...cameraCue, ...crowdCue], moveBeat && !matchMedia('(prefers-reduced-motion: reduce)').matches ? moveBeat.delay : 0);
+      if(!(b.carny==='party' && (move==='party-chop' || move==='party-kid-help' && b.partyKid==='hero')))
+        playCues([...cue, ...cameraCue, ...crowdCue], moveBeat && !matchMedia('(prefers-reduced-motion: reduce)').matches ? moveBeat.delay : 0);
       renderBout(it, true, {countShown});
       choices.querySelector('button')?.focus({ preventScroll:true });
       };
@@ -20290,7 +20350,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         return;
       }
       if (timingKind === 'tuck') {
-        runTuckRead(choices, it, quality => go({kind:'tuck',quality}));
+        runTuckRead(choices, it, quality => go({kind:'tuck',quality}),returnToCall);
         return;
       }
       if (timingKind === 'nearfall') {
@@ -20316,13 +20376,13 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
           : 'Press the button as the needle crosses gold. Clean timing can add +1 Crowd.';
         runTimingBeat(choices, prompt, (hit,quality) => {
           go({kind:'timing',quality});
-        },pin?{tag:'pin',match:it,onBack:returnToCall,bought:{hit:'+1 Crowd',miss:'−1 Crowd · Same winner'},...(earlyYardDrill(b)?{speed:1.8,zone:[.33,.67]}:{})}:{});
+        },pin?{tag:'pin',match:it,onBack:returnToCall,bought:{hit:'+1 Crowd',miss:'−1 Crowd · Same winner'},...(earlyYardDrill(b)?{speed:1.8,zone:[.33,.67]}:{})}:{onBack:returnToCall});
         return;
       }
       if (timingKind === 'rope') {
         runRopeBreak(choices, reached => {
           go({kind:'rope',quality:reached === null ? 'untimed' : reached ? 'hit' : 'late'});
-        }, { merc:!!b.mask, taps:earlyYardDrill(b)?5:b.wind<=2?12:b.wind<=4?10:8, ...(earlyYardDrill(b)?{time:5200}:{}) });
+        }, { onBack:returnToCall, merc:!!b.mask, taps:earlyYardDrill(b)?5:b.wind<=2?12:b.wind<=4?10:8, ...(earlyYardDrill(b)?{time:5200}:{}) });
         return;
       }
       if (timingKind === 'shane-tell') {
@@ -20330,11 +20390,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         return;
       }
       if (timingKind === 'party-clap') {
-        runComebackClap(choices, quality => go({kind:'party-clap',quality}), {party:true});
+        runComebackClap(choices, quality => go({kind:'party-clap',quality}), {party:true,onBack:returnToCall});
         return;
       }
       if (timingKind === 'clap') {
-        runComebackClap(choices, quality => go({kind:'clap',quality}));
+        runComebackClap(choices, quality => go({kind:'clap',quality}), {onBack:returnToCall});
         return;
       }
       go();
@@ -20504,6 +20564,8 @@ function mountCallCarousel(box,heading,count,open,locked) {
     const print=allowSpread && !showingLocks && list.length>=2 && list.length<=3 && contactSheet.matches &&
       $('vn').hasAttribute('data-print-sheet');
     box.toggleAttribute('data-move-spread',print);
+    box.toggleAttribute('data-browse-moves',!print && list.length>1);
+    if(!print && list.length>1) count.textContent+=' · Browse ‹ ›';
     for(const [card,view] of previews){
       const slot=list.indexOf(card);
       view.hidden=card!==active && (!print || slot<0);
@@ -20583,9 +20645,9 @@ function arrangeMatchCalls(box) {
 
 function matchWearScenarios(b,timing) {
   if(timing==='five-count') return [3,4,5].map(count=>({kind:timing,count}));
-  if(timing==='hot-tag') return [...hotTagApproaches(b).filter(r=>!r.locked && (r.key==='lunge' || r.key===(b.tag.lane?'direct':'call'))).map(r=>r.key),
+  if(timing==='hot-tag') return [...hotTagApproaches(b).filter(r=>!r.locked).map(r=>r.key),
     ...(hotTagBlockedRoute(b)?['blocked']:[])].map(route=>({kind:timing,route}));
-  const outcomes={'shane-tell':['hit','late'],'party-clap':['hit','late'],rope:['hit','late'],lift:['hit','late'],chain:['hit','miss'],clap:['perfect','miss'],
+  const outcomes={'shane-tell':['hit','late'],'party-clap':['hit','late'],rope:['hit','late'],lift:['hit','late'],chain:['hit','miss'],clap:['perfect','late'],
     chop:['hit','miss'],nearfall:['hit','miss'],tuck:['hit','miss'],timing:['hit','miss'],heel360:['hit','miss'],crossbody:['hit','early','late']};
   return (outcomes[timing]||[]).map(quality=>({kind:timing,quality}));
 }
@@ -24504,13 +24566,13 @@ const KAYFABE_ANGLES=Object.freeze({
  crowd:{name:'Rally the crowd',line:'If you’ve got a voice left, I want to hear it when he tries to put me down.',benefit:'+1 opening Momentum'},
  heel:{name:'Dare them to boo',line:'Keep booing. I want him to hear you when the referee gets to three.',benefit:'+2 Momentum · −1 Stamina'},
  focus:{name:'Let your wrestling answer',line:'Leave the mic on the desk. There’s nothing left to say out here.',benefit:'+1 opening Stamina'},
- ally:{name:'Take their corner help',line:'Stay where I can see you. We walk out of here together.',benefit:'+1 starting Body this match'},
-  solo:{name:'Tell them to stay out of it',line:'I put my name on that contract, not yours.',benefit:'+1 opening Momentum'},
-  recruit:{name:'Promise your recruit a shot at the gold',line:'Carry my banner and I will put your name on the championship card.',benefit:'+1 Body here · A promise they will remember'},
+ ally:{name:'Take their corner help',line:'Stay where I can see you. We walk out of here together.',benefit:'+1 opening Health · They join your corner'},
+  solo:{name:'Tell them to stay out of it',line:'I put my name on that contract, not yours.',benefit:'+1 opening Momentum · No ally in your corner'},
+  recruit:{name:'Promise your recruit a shot at the gold',line:'Carry my banner and I will put your name on the championship card.',benefit:'+1 opening Health · A promise they will remember'},
   enthrall:{name:'Take a follower who can’t say no',line:'There’s no contract for what I’m offering. There’s only the mask.',benefit:'+2 Momentum on your first show together'},
   alone:{name:'Refuse a second',line:'The congregation can wait. I want you to see what I can do alone.',benefit:'+1 opening Stamina'},
   honour:{name:'Give your recruit the chance you promised',line:'You earned a place on this card. Stand beside me while I name you the next challenger.',benefit:'+1 opening Momentum · Your recruit stays loyal'},
-  grow:{name:'Bring a second wrestler into the congregation',line:'Stand under the light. Let them count how many of us there are now.',benefit:'+1 opening Body · Add a second follower'},
+  grow:{name:'Bring a second wrestler into the congregation',line:'Stand under the light. Let them count how many of us there are now.',benefit:'+1 opening Health · Add a second follower'},
   protect:{name:'Keep the circle closed',line:'There’s room for only one other voice out here tonight.',benefit:'+1 opening Stamina'},
   hoard:{name:'Turn the spotlight back on yourself',line:'You can stand with me, but you won’t stand over me. The gold stays with the congregation.',benefit:'+2 opening Momentum · Your recruit may turn'},
   appeal:{name:'Bring out the tape and appeal the count',line:'Your honour, pause it. Not there. The frame before that.',benefit:'+1 opening Momentum'},
@@ -24610,7 +24672,8 @@ function newKayfabe(player,seed=0) {
     saga:{freed:false,returnedBelt:false}};
 }
 function kayfabePossessed(run) {
-  return run.angles[3]==='ally' ? run.ally : run.field.find(key=>key!==run.rival && key!==run.initialChampion && key!=='cleric');
+  // Keep the face already established in older saves; new decisions store their target.
+  return run.saga?.possessed || run.ally;
 }
 function kayfabeFollowers(run) {
   if(run.player!=='cleric' || !run.saga)return [];
@@ -24637,7 +24700,9 @@ function kayfabeCard(run) {
   }
   if(i===3 && villain)return {...b,story:'Marlowe thinks he’s here to witness a contract. You’ve slipped a black envelope under it. '+who(run.ally)+' is waiting to hear what you offer.'};
   if(i===4)return {...b,story:villain?'The lights go out before the cage comes down. When they come back, there’s an empty chair where your next follower was sitting. Marlowe locks the door anyway.':
-    'The entrance music starts. Nobody walks out. Replay catches a robed shape at the curtain. '+who(target)+' is gone. Marlowe gets you into the cage before the crowd can follow the light.'};
+    (run.angles[3]==='ally' ? 'Your corner is empty. '+who(target)+' never made it from the curtain. ' :
+      'You kept your corner empty. Now '+who(target)+' misses their entrance too. ')+
+    'Replay catches a robed shape at the curtain. Marlowe gets you into the cage before you can follow.'};
   if(i===5) {
     if(villain)return {...b,opponent:opposition,story:run.angles[3]==='alone'?
       who(opposition)+' calls your empty corner proof that nobody will follow you. You ask the camera to stay on the vacant chair.':
@@ -24692,7 +24757,20 @@ function kayfabePlainCard(run) {
 function kayfabeAngle(run,key) {
   const allowed=kayfabeAngleKeys(run);
   if(run.phase!=='card'||run.angles[run.round]||!allowed.includes(key))return false;
-  run.angles[run.round]=key;return true;
+  run.angles[run.round]=key;
+  if(run.saga && run.player!=='leroy' && run.player!=='cleric' && run.round===3){
+    run.saga.possessed=key==='solo' ? run.field.find(name=>![run.rival,run.ally,run.initialChampion,'cleric'].includes(name))||run.ally : run.ally;
+  }
+  return true;
+}
+function kayfabeAngleCopy(run,key) {
+  const common=KAYFABE_ANGLES[key];
+  if(key==='grow' && run.angles[3]==='alone')return {...common,
+    name:'Bring in your first follower',line:'I left that chair empty once. Tonight someone is going to sit in it.',
+    benefit:'+1 opening Health · Add your first follower'};
+  if(key==='protect' && run.angles[3]==='alone')return {...common,
+    name:'Keep your corner empty',line:'I don’t need anyone else on this camera.'};
+  return common;
 }
 function kayfabeAngleKeys(run){
   if(run.saga && run.round===6)return ['appeal','ignore'];
@@ -24760,12 +24838,12 @@ const KAYFABE_EXCHANGES=Object.freeze({
     strike:{foe:4,own:2,target:'ribs',hurt:'ribs',place:'ropes',pose:'trade',reason:'Hit harder, but give up the ropes',line:'You stand and trade. You hurt him more than he hurt you, but he’s ended up by the ropes.'}
   },
   brace:{
-    counter:{foe:1,heat:1,place:'centre',pose:'rival',reason:'Build momentum without taking a hit',line:'You won’t charge straight in. You draw him out and take a step toward the middle.'},
+    counter:{foe:0,heat:1,cost:0,place:'centre',pose:'recover',reason:'Build Momentum without spending Stamina',line:'You don’t bite. You circle off, take the middle and save your breath.'},
     hold:{foe:2,heat:1,target:'shoulder',hold:true,place:'centre',pose:'hold',reason:'Work the shoulder and build momentum',line:'You take the centre with a hold and make him fight out.'},
     strike:{foe:3,own:1,target:'ribs',hurt:'shoulder',place:'ropes',pose:'trade',reason:'More damage, but he gets a shot in',line:'You land the harder exchange. He catches your shoulder on the way back and gives ground to the ropes.'}
   },
   pose:{
-    counter:{foe:1,heat:1,place:'centre',pose:'rival',reason:'Take centre and deny a rope break',line:'While he plays to the front row, you take him back to the middle.'},
+    counter:{foe:0,heat:1,cost:0,place:'centre',pose:'recover',reason:'Take centre without spending Stamina',line:'While he plays to the front row, you take the middle and leave him to his pose.'},
     hold:{foe:1,target:'shoulder',hold:true,place:'centre',pose:'hold',reason:'Set up a submission',line:'You cut the pose short with a hold and leave him nowhere near the ropes.'},
     strike:{foe:3,heat:1,target:'ribs',place:'ropes',pose:'rival',reason:'Land a clean shot while he showboats',line:'He turns away. You make him pay and send him staggering to the ropes.'}
   }
@@ -24789,6 +24867,7 @@ function kayfabeMovePreview(run,key) {
   record('Rival Health',next.other-run.other,next.other<run.other);
   record('Momentum',next.momentum-run.momentum);
   const exchange=KAYFABE_EXCHANGES[kayfabeTell(run)]?.[key];
+  const result=next.results.length>run.results.length ? next.results.at(-1) : null;
   let reason=exchange?.reason||KAYFABE_CALL_REASON[key];
   if((next.holds||0)>(run.holds||0) && (run.holds||0)<2 && run.active.rule!=='cage' && !run.active.thrall)
     effects.push({text:'Submission '+Math.min(2,next.holds)+'/2',tone:'gain'});
@@ -24800,10 +24879,13 @@ function kayfabeMovePreview(run,key) {
   if(key==='pin' || key==='submit'){
     if(next.lastVisual==='ropes')effects.push({text:'Rope break',tone:'cost'});
     else if(next.lastVisual==='kickout')effects.push({text:'Kickout at two',tone:'neutral'});
-    else if(next.phase!=='match')effects.push({text:key==='pin'?'Decisive cover':'Submission attempt',tone:'gain'});
+    else if(result?.won)effects.push({text:key==='pin'?'Wins if the ref counts three':'Finishes by submission',tone:'gain'});
   }
   if(key==='pin'||key==='submit')if(kayfabeRivalRope(run))reason='They can grab the rope';
-  if(key==='recover' && next.wind===run.wind)reason='Stamina already full';
+  if(key==='recover' && next.wind===run.wind)reason='Already at full Stamina';
+  if(key==='stay')reason=kayfabeChoices(run).length>1?'Take the loss instead of escaping':'No escape left';
+  if(result && !result.won && result.method!=='sacrifice')
+    effects.push({text:'You lose this match',tone:'cost'});
   if(key==='recover' && next.body<run.body)reason+=' · Rival closes in';
   if(key==='strike' && exchange?.foe>run.other && kayfabeTell(run)==='rush')reason='Build extra Momentum and work the ribs, but take a hit';
   if(key==='rope'||key==='kickout')if(!effects.some(e=>e.text.includes('Stamina')))effects.push({text:'No Stamina cost',tone:'neutral'});
@@ -24820,8 +24902,11 @@ function kayfabeChoices(run) {
     ...(run.active.rule!=='cage' && !run.active.thrall && (run.holds||0)>=2?['submit']:[]),
     ...(kayfabeRivalRope(run) && run.wind>=1?['centre']:[]),
     ...(run.other>0&&run.wind>=2&&run.momentum>=2&&!run.signature?['signature']:[]),'recover'];
-  const cappedCharge=kayfabeTell(run)==='rush' && run.other<=3 && run.momentum>=3 && (run.theirDamage?.ribs||0)>=3;
-  return [...(run.wind?['counter','hold',...(!cappedCharge?['strike']:[])]:[]),
+  const tell=kayfabeTell(run);
+  const cappedCharge=tell==='rush' && run.other<=3 && run.momentum>=3 && (run.theirDamage?.ribs||0)>=3;
+  const circle=tell!=='rush' && (run.momentum<3 || run.position!=='centre');
+  return [...(circle || tell==='rush' && run.wind?['counter']:[]),
+    ...(run.wind?['hold',...(!cappedCharge?['strike']:[])]:[]),
     ...(run.wind>=2&&run.momentum>=2&&!run.signature?['signature']:[]),
     ...(run.wind&&run.active.rule==='nodq'&&!run.shortcut?['shortcut']:[]),'recover'];
 }
@@ -24905,7 +24990,7 @@ function kayfabeCall(run,key) {
       if(press)run.position='centre';
     }
   } else {
-    run.wind-=KAYFABE_MOVES[key].cost;
+    run.wind-=KAYFABE_EXCHANGES[kayfabeTell(run)]?.[key]?.cost ?? KAYFABE_MOVES[key].cost;
     if(key==='signature'||key==='shortcut'){
       if(key==='signature')run.signature=true;
       else {run.shortcut=true;run.body=Math.max(0,run.body-1);}
@@ -25005,6 +25090,7 @@ function kayfabeRead(){
       x.results.length!==x.round+Number(x.phase==='recap'||x.phase==='finale') ||
       !x.results.every(row=>row && has(row.opponent) && row.opponent!==x.player && typeof row.won==='boolean' && typeof row.belt==='boolean') ||
       !x.angles || Object.entries(x.angles).some(([month,key])=>!/^(?:[0-9]|1[01])$/.test(month) || !Object.hasOwn(KAYFABE_ANGLES,key)))return null;
+    if(x.saga?.possessed!=null && !x.field.includes(x.saga.possessed))return null;
     if(x.phase!=='card' && (!x.active || !has(x.active.opponent) || x.active.opponent===x.player))return null;
     if(x.phase==='match' && [x.body,x.maxBody,x.other,x.maxOther,x.wind,x.momentum,x.turn].some(n=>!Number.isInteger(n)||n<0))return null;
     if(x.player==='leroy'){
@@ -25208,11 +25294,14 @@ function renderKayfabe(){
     if(run.phase==='card'){
       const angle=run.angles[run.round];
       panel.append(header(card.belt?'THE SHOWDOWN TITLE IS ON THE LINE':card.rule==='cage'?'STEEL CAGE · PINFALL ONLY':card.rule==='nodq'?'NO DISQUALIFICATION':'GM MARLOWE · TONIGHT’S CARD',card.name,card.story));
-      if(angle)panel.append(el('p','ktv-angle',KAYFABE_CAST[run.player].name+': “'+KAYFABE_ANGLES[angle].line+'”'));
+      if(angle)panel.append(el('p','ktv-angle',KAYFABE_CAST[run.player].name+': “' +kayfabeAngleCopy(run,angle).line+'”'));
       const followers=kayfabeFollowers(run);
       if(followers.length)panel.append(el('p','ktv-tag','CONGREGATION · '+followers.map(key=>KAYFABE_CAST[key].name).join(' / ')));
       const choices=kayfabeAngleKeys(run);
-      if(!angle&&choices.length)for(const key of choices)controls.append(pick(KAYFABE_ANGLES[key].name+' · '+KAYFABE_ANGLES[key].benefit,()=>{if(kayfabeAngle(run,key))step();}));
+      if(!angle&&choices.length)for(const key of choices){
+        const copy=kayfabeAngleCopy(run,key);
+        controls.append(pick(copy.name+' · '+copy.benefit,()=>{if(kayfabeAngle(run,key))step();}));
+      }
       else controls.append(pick('Start match',()=>{
         if(!kayfabeBell(run))return;
         step();

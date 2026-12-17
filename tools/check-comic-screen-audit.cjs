@@ -8,6 +8,7 @@ const fixtures={
  'title':['title','#startBtn'],
  'kayfabe-title':['kayfabe','#ktvControls button'],
  'kayfabe-live':['kay-match','#ktvControls button[data-move]'],
+ 'rest-with-art-and-rewards':['rest-with-art','#choices button[data-primary=cont]'],
  'long-story-receipt':['long-receipt','#choices button[data-primary=cont]'],
  'circuit-roster':['circuit','#circuitRoster button'],
  'career-name':['name','#nameIn'],
@@ -87,6 +88,13 @@ async function seed(page,kind){
    case 'kayfabe':openKayfabe();return;
    case 'kay-match':openKayfabe();kayfabeRun=newKayfabe('bushido',1);
     kayfabeAngle(kayfabeRun,'focus');kayfabeBell(kayfabeRun);renderKayfabe();return;
+   case 'rest-with-art':{
+    s.injuries={elbow:2,back:6};
+    const beat=genGap('rest',0)[0];
+    beat.txt='Nothing. Glorious, guilty nothing. You read the kids their bedtime book. Your eldest does the wizard; you do the grumpy dragon. Nobody asks what the finish is. They just want another page.';
+    snubAsk({who:'tnt',name:'Crimson Star',snub:'He packs the ropes himself. You hear about it on Sunday.'},[beat]);
+    queue(beat);return;
+   }
    case 'long-receipt':queue(R({kind:'interstate-packdown',speaker:'Ring crew',head:'The venue has emptied out',
     txt:'The last family leaves while you shoulder the boards. The booker asks you to stay, but the driver has already handed you the keys. '.repeat(5),
     ctx:{loc:'Milepost',place:'After the show',bg:'show'},e:{bod:-2}}));return;
@@ -230,6 +238,12 @@ async function seed(page,kind){
       }));
       assert.deepEqual(style,{ink:'rgb(35, 26, 32)',paper:'rgb(255, 253, 246)'});
      }
+     if(kind==='rest-with-art'){
+      assert.equal(await p.locator('#dbox .chips').count(),0);
+      assert.ok(await p.locator('#choices .story-receipt-rewards .chip').first().isVisible());
+      assert.match(await p.locator('#choices .injury-result-link').innerText(),/back 6 → 5/i);
+      if(height>=720) assert.equal(await p.locator('#dbox').evaluate(n=>n.scrollHeight>n.clientHeight+3),false,'This receipt does not need to scroll at desktop height');
+     }
      if(kind==='long-receipt'){
       const button=p.locator(anchor).first();
       assert.equal(await button.evaluate(n=>{const b=n.getBoundingClientRect();return n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));}),true);
@@ -261,7 +275,7 @@ async function seed(page,kind){
         ring:document.querySelector('#ringFrame').getBoundingClientRect().toJSON(),deck:box.getBoundingClientRect().toJSON()};
       });
       assert.equal(layout.challenge,true,'Timing layout not active');assert.equal(layout.oldDeck,false,'Inherited an out-of-date carousel');
-      if(['hot-tag','five-count'].includes(kind)){
+      if(['hot-tag','five-count','clap'].includes(kind)){
        // Tag timing has its own side panel; protect both panels and the
        // ring's height rather than requiring two overlapping full-width panels.
        assert.ok(layout.ring.width>=width*.50 && layout.ring.height>=100,'Tag ring collapsed '+JSON.stringify(layout));
@@ -308,7 +322,7 @@ async function seed(page,kind){
       await p.screenshot({path:resolve(process.env.ISSUE_SHOTS,name+'.jpg'),type:'jpeg',quality:78});
      }
      report.pass.push({name,...state});
-    }catch(e){if(/crashed/i.test(e.message))seeded=0;report.fail.push({name,error:String(e.message).split('\n')[0]});console.log(width,name,'FAIL',e.message.split('\n')[0]);}
+    }catch(e){if(/crashed/i.test(e.message))seeded=0;report.fail.push({name,error:String(e.message).split('\n')[0]});console.log(width,name,'FAIL',e.message);}
    }
    console.log(width+'×'+height+': '+report.pass.length+'/'+(report.pass.length+report.fail.length)+' screens rendered');
   }

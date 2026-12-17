@@ -423,7 +423,7 @@ function partyMoves(b) {
   const moves = PARTY_MOVES[b.phase].map(m => [...m]);
   if (!b.mask && b.phase === 0) {
     const hat = moves.findIndex(m => m[0] === 'party-hat');
-    if (hat >= 0) moves[hat] = ['party-chop', 'Set up the kid’s chop'];
+    if (hat >= 0) moves[hat] = ['party-chop', 'Set up the kid’s chop flurry'];
   }
   if(b.phase===1 && b.partyOpenedWithKid) moves[0]=['party-chant','Let the kids lead a chant'];
   if (b.phase===1 && b.checked) moves.push(['party-rope-break','Take a clean rope break']);
@@ -1004,7 +1004,7 @@ function scoutedReadLabel(b) {
 // The signature is the normal booked win; authored finishes still take precedence.
 function bushidoHeelKickCall(b) {
   return b.phase===3 && b.sixBeat && b.finish==='win' && !b.tag && !b.drill && !b.mask && !b.heelLed &&
-    !b.faceCoach && !b.storySpot && !b.carny && !b.politics && !b.awardCard && !b.lastLocal &&
+    !b.faceCoach && !b.storySpot && (!b.carny || b.carny==='party') && !b.politics && !b.awardCard && !b.lastLocal &&
     !b.interruptions && b.bushidoGear!==false && b.agreed!==false && !boutExchange(b) &&
     !['timed','rumble'].includes(b.format);
 }
@@ -1154,6 +1154,15 @@ function matchMoveRequirements(b, key) {
   const trust = n => { if (b.trust < n) missing.push('Trust '+b.trust+'/'+n); };
   const wind = n => { if (b.wind < n) missing.push('Stamina '+b.wind+'/'+n); };
   const skill = n => { if (!(b.skill >= n)) missing.push('Skill '+(b.skill || 0)+'/'+n); };
+  if(key==='extra-finish' && b.tag) {
+    wind(2);
+    if(b.tag.wind<2)missing.push('Robby’s Stamina '+b.tag.wind+'/2');
+    if(b.tag.sync<2)missing.push('Teamwork '+b.tag.sync+'/2');
+  } else if(key==='extra-finish') {
+    wind(3);trust(2);
+    if(nearRopes(b))missing.push('move to centre ring');
+    if(b.ring==='soft' && !b.checked)missing.push('check the soft mat');
+  }
   if (b.conditioningSlip && ['rush','body-rebound','heel-call-big'].includes(key))
     missing.push('Conditioning slipped · do mobility, footwork or an active gym session');
   if (key==='pair-hot-kick') {
@@ -1233,7 +1242,7 @@ function matchMoveRequirements(b, key) {
     wind(2);
     if(a?.restricted || b.restricted) missing.push('recover from injury');
     else if(ready!=null && ready<35) missing.push('Body '+ready+'/35');
-    if(b.production==='curfew') missing.push('The ref is rushing the finish');
+    if(b.production==='curfew' && b.carny!=='party') missing.push('The ref is rushing the finish');
     if(nearRopes(b) || b.position==='floor') missing.push('move to centre ring');
     if(b.ring==='soft' && !b.checked) missing.push('check the soft mat');
   }
@@ -1475,7 +1484,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
   const signature = bushidoHeelKickCall(b);
   if (signature) {
     const booked=options.findIndex(([key])=>key==='booked');
-    if (booked>=0 && !nearRopes(b)) options.splice(booked,1);
+    if (booked>=0 && !nearRopes(b) && b.carny!=='party') options.splice(booked,1);
     options.unshift(['bushido-360','360° flying heel kick into the pin']);
   }
   if (canCallMercPowerbomb(b)) options.unshift(['merc-powerbomb','Plant Rocco with the sit-out powerbomb']);
@@ -1562,7 +1571,7 @@ function matchChoiceHint(b, key) {
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Hard on a sore knee';
     case 'merc-chokeslam': return 'Merc’s signature · Big boos and the booked pin';
     case 'merc-powerbomb': return '−4 Stamina · −2 Body · +4 Crowd · Give Rocco room for his comeback';
-    case 'expo-crossbody': return '−3 Stamina · Hit the timing for +3 Crowd. Early or late: lose 1 Body and the pop.';
+    case 'expo-crossbody': return 'Wait for the turn. A clean leap draws a big cheer; a miss risks your knee.';
     case 'heel-heat-slam': return 'Big Crowd reaction · Costs 3 Stamina and 1 Body · Leaves room for their comeback';
     case 'play': return usesRingTrades(b) ? 'Save your breath · He has to wait for the call' : 'Save your breath for the next exchange';
     case 'heel': return 'Draw boos from his corner · Costs 1 Stamina';
@@ -1844,24 +1853,27 @@ function staminaOverreach(b, move) {
 }
 
 function matchChoiceReadout(b,move,deliveries=[]) {
-  // Compare both ends of the roll range. Only show effects shared by both,
-  // and never read the concealed roll from the live match.
-  const preview = (pinRoll,delivery=null) => wrestleBeat({...JSON.parse(JSON.stringify(b)),pinRoll},move,{preview:'choice',delivery});
-  const low=preview(0), high=preview(99);
-  if (!low || !high) return {risk:null, impacts:[], regional:null, body:null, next:''};
-  const impacts = Object.entries(low.delta).filter(([key,value])=>value && high.delta[key]===value)
+  // A selected timing challenge can land or miss. Show only effects that
+  // survive every available response; never substitute the default miss for
+  // a timed choice or look at the concealed roll on the live bout.
+  const preview = (pinRoll,delivery) => wrestleBeat({...JSON.parse(JSON.stringify(b)),pinRoll},move,{preview:'choice',delivery});
+  const choices=(deliveries.length?deliveries:[null]).flatMap(d=>[preview(0,d),preview(99,d)]).filter(Boolean);
+  if (!choices.length) return {risk:null,impacts:[],regional:null,body:null,next:'',crowdRange:null};
+  const first=choices[0];
+  const impacts=Object.entries(first.delta).filter(([key,value])=>value && choices.every(c=>c.delta[key]===value))
     .map(([name,value])=>({name,value}));
-  const risk=low.risk && high.risk
-    ? low.risk.chance >= high.risk.chance ? low.risk : high.risk : low.risk || high.risk || null;
-  const regional=low.regional && high.regional && low.regional.site===high.regional.site
-    ? {...low.regional,load:Math.min(low.regional.load,high.regional.load)} : (low.regional||high.regional) && {...(low.regional||high.regional),conditional:true};
-  const choices=[low,high,...deliveries.flatMap(d=>[preview(0,d),preview(99,d)]).filter(Boolean)];
-  const wear=choices.map(choice=>-choice.delta['Body wear']).sort((a,z)=>a-z);
-  const next = choices.every(choice=>choice.next===low.next) ? low.next || '' : '';
+  const risk=choices.reduce((worst,c)=>!worst || c.risk && c.risk.chance>worst.chance?c.risk:worst,null);
+  const regions=choices.map(c=>c.regional).filter(Boolean).sort((a,b)=>b.load-a.load);
+  const top=regions[0];
+  const regional=top ? {...top,conditional:choices.some(c=>c.regional?.site!==top.site || c.regional.load!==top.load)} : null;
+  const wear=choices.map(choice=>-choice.delta['Body wear']);
+  const crowd=choices.map(choice=>choice.delta.Crowd);
+  const next=choices.every(choice=>choice.next===first.next)?first.next||'':'';
   const curfew=b.production==='curfew' && choices.some(choice=>choice.finish)
     ? choices.every(choice=>choice.madeCurfew) ? 'met' : choices.some(choice=>choice.madeCurfew) ? 'risk' : 'missed'
     : '';
-  return {impacts,risk,regional,body:{min:wear[0],max:wear.at(-1)},next,curfew};
+  return {impacts,risk,regional,body:{min:Math.min(...wear),max:Math.max(...wear)},next,curfew,
+    crowdRange:Math.min(...crowd)!==Math.max(...crowd)?[Math.min(...crowd),Math.max(...crowd)]:null};
 }
 
 function canCallMercPowerbomb(b) {
@@ -2298,6 +2310,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     if (delivery) b.heat+=onBeat?2:-1;
     motion='pin-win';
     result={won:true,rep:onBeat?4:1,...(onBeat?{heelKick:true}:{})};
+    if(b.carny==='party' && b.production==='curfew')b.delivered=true;
     text=onBeat
       ? 'Your boots leave the mat. For one beat the room sees your back, then your blue headband whips around and the heel kick sends him flat. You land and cover. The referee counts three.'
       : 'You miss the opening for the kick. The front row sees you abandon the turn and take the short cover instead. The referee still counts the booked three.';
@@ -2464,7 +2477,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text = 'You pluck the paper hat off the birthday kid and put it on yourself. Twenty children scream at once. Your opponent points at you like a sheriff, and now the whole lawn knows what this match is about.';
     } else if (move === 'party-chop') {
       b.heat += 3; b.wind--;b.partyOpenedWithKid=true;
-      text = 'You guide him down onto one knee and wave the birthday kid through. The kid mimes a chop. Your opponent throws his head back and the lawn erupts. One big moment is enough.';
+      text = 'You take him down to one knee and wave the birthday kid through. Three little chops, three enormous reactions. The lawn erupts.';
     } else if (move === 'party-high-five') {
       b.heat -= heatBefore>=4 ? 1 : 0; b.wind+=2; b.trust--;
       text = 'You walk the apron slapping every small hand that reaches up. You get your breath back.'
@@ -2474,7 +2487,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.partyKid = partyKidReady(b) ? 'hero' : 'froze';
       if (b.partyKid === 'hero') {
         b.heat += 3; b.wind--; motion = 'strike';
-        text = 'You wave the birthday kid up onto the apron. He swings a tiny forearm at your opponent, and your opponent flies backwards like the kid hit him with a car. The lawn loses its mind. His mum is filming with both hands.';
+        text = 'You bring your opponent down to one knee and wave the birthday kid in. The kid lets three little chops fly. Your opponent sells each one bigger than the last. His mum is filming with both hands.';
       } else {
         b.heat--; b.wind--; holdPhase = false;
         text = 'You wave the birthday kid over. He looks at the ring, looks at your opponent, and hides behind his mum’s legs. Nobody had warmed him up to it. The spot dies and you get up again.';
