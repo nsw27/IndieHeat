@@ -2600,6 +2600,9 @@
           <div class="story-detail-art" aria-hidden="true"></div>
           <figcaption></figcaption>
         </figure>
+        <figure id="exchangeCrowdPanel" class="match-crowd-panel" hidden>
+          <img alt=""><figcaption></figcaption><strong hidden></strong>
+        </figure>
         <figure id="exchangePanel" class="exchange-panel" hidden>
           <img alt="">
           <blockquote></blockquote>
@@ -15960,6 +15963,8 @@ function showBoutLayout(visible) {
     clearCrowdInsert();
     delete $('ringFrame').dataset.partyComic;
     $('vn').removeAttribute('data-print-sheet');
+    $('vn').removeAttribute('data-payoff-strip');
+    $('exchangeCrowdPanel').hidden=true;
     $('matchCrowdPanel').hidden=true;
     $('matchPlateArt').hidden=true;
     $('ringFrame').removeAttribute('data-party-tie-up');
@@ -18264,7 +18269,8 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   const shane=who==='shane' || opponent==='Shane Danger';
   const partyTurn=!ref && birthdayCrowdTurn(b);
   const named=!ref && (partyTurn ? {kind:'birthday-turn',path:'assets/crowd-inserts/birthday.webp',words:'Come on!',speaker:'Front row · The lawn joins in'} : namedExchangePanel(opponent,b));
-  const useOpponent=!!named || tookHit || last.move==='reel-let-go' || last.move==='concede-cut';
+  const cleanGrapple=$('vn').hasAttribute('data-payoff-strip');
+  const useOpponent=cleanGrapple || !!named || tookHit || last.move==='reel-let-go' || last.move==='concede-cut';
   const closeTaunt=shane && useOpponent && last.move!=='reel-let-go';
   // Cheating earns a heel cut-in only when the audience actually reacts.
   // If the babyface catches Merc, their reply keeps the panel instead.
@@ -18283,7 +18289,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   const breathing=homeGear && !useOpponent && !ref && !comeback &&
     (last.move==='breath' || last.move==='wait-crowd' || b.wind<=1);
   const refArt=$('boutArt').dataset.refArt==='hall'?'hall':'club';
-  const path=ref ? 'assets/referee/'+refArt+(onlyTwo?'-two-close.webp':'-break-close.webp')
+  const path=cleanGrapple ? 'assets/wrestlers/k-crouch.png' : ref ? 'assets/referee/'+refArt+(onlyTwo?'-two-close.webp':'-break-close.webp')
     : named ? named.path
     : useOpponent ? closeTaunt ? 'assets/wrestlers/shane-ring-taunt-close.webp' : shane ? NAMED_WRESTLER_REACTIONS.shaneCamera : opponentArtwork(opponent,who,'a')
     : mercHeat ? 'assets/merc/'+(mercHandshake?'heel-handshake-close.webp':'heel-heat-close.webp')
@@ -18291,7 +18297,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
     : comeback ? 'assets/wrestlers/bushido-comeback-close.webp'
     : breathing ? 'assets/action-poses/bushido-seated.webp'
     : portraitPath('you',landed?'a':b.wind<=1?'hurt':'d',b.mask?'mask':'wrestler',false,player);
-  const words=ref ? (onlyTwo ? 'Only two!' : last.move==='booked' ? 'Foot on the rope!' : 'Rope! Break it up!') : named ? named.words : useOpponent
+  const words=cleanGrapple ? (b.trust>last.trustBefore ? 'I’ll follow your lead.' : 'Keep it moving.') : ref ? (onlyTwo ? 'Only two!' : last.move==='booked' ? 'Foot on the rope!' : 'Rope! Break it up!') : named ? named.words : useOpponent
     ? shane ? last.move==='reel-let-go' ? 'Keep that camera on me.' : 'Can’t hear ya!'
       : b.opponentStyle==='bull' ? 'You’re not going anywhere.' : 'Up you get.'
     : mercHeat ? (mercHandshake ? 'Too slow.' : 'Boo louder!')
@@ -18311,7 +18317,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   panel.dataset.speaker=ref?'ref':partyTurn?'crowd':useOpponent?'other':'you';
   panel.dataset.beat=motion || 'exchange';
   panel.toggleAttribute('data-closeup',partyTurn || closeTaunt || comeback || mercHeat || named?.kind?.startsWith('declan'));
-  panel.dataset.reaction=onlyTwo?'two':ref?'ref':mercHeat?(mercHandshake?'merc-handshake':'merc-heat'):named?named.kind:closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
+  panel.dataset.reaction=cleanGrapple?'clean-grapple':onlyTwo?'two':ref?'ref':mercHeat?(mercHandshake?'merc-handshake':'merc-heat'):named?named.kind:closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
   panel.style.setProperty('--reaction-delay',animate?(moveBeat?.delay ?? (tookHit ? .26 : 0))+'s':'0s');
   panel.classList.remove('exchange-reveal');
   panel.hidden=false;
@@ -19039,6 +19045,18 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const partyTieUp=b.carny==='party' && !b.drill && !b.tag && !b.mask && !b.heelLed && last?.move==='lock' && !result;
   const partyStrength=b.carny==='party' && !result && last?.move==='party-test-strength';
   setBirthdaySplash(it, partyOpen || partyTieUp || partyStrength, opponent, partyStrength);
+  const printPayoff=(partyTieUp || partyStrength) && !$('matchPlateArt').hidden && !last.injuryAlert && !turn;
+  $('vn').toggleAttribute('data-payoff-strip',printPayoff);
+  const cut=$('exchangeCrowdPanel');
+  cut.hidden=!printPayoff;
+  if(printPayoff){
+    cut.querySelector('img').src=crowdSrc;
+    cut.querySelector('figcaption').textContent=partyStrength && b.heat>last.heatBefore?'Push back!':chant || 'Eyes on the ring.';
+    const streak=cut.querySelector('strong');
+    streak.hidden=!(b.streak>=2);
+    streak.textContent=b.streak>=2?'×'+b.streak+' Crowd streak':'';
+  }
+
   ringFrame.toggleAttribute('data-party-tie-up',(partyTieUp || partyStrength) && !$('matchPlateArt').hidden);
   ringFrame.toggleAttribute('data-party-strength',partyStrength && !$('matchPlateArt').hidden);
   const signWord = b.mask ? ['','','BOO','BOO','OUT','BOO','NO'][b.heat]
@@ -19116,6 +19134,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     : last ? firstTagInset?.line || last.text : boutCue(b);
   renderFinishBudget(it);
   showMatchPayoff(it);
+  if(printPayoff){
+    const title=document.createElement('strong');
+    title.className='exchange-paper-title';
+    title.textContent=b.heat===6?'The lawn erupts!':b.heat===5?'They’re on their feet!':b.heat>=3?'The lawn joins in.':'They’re watching.';
+    dialogue.prepend(title);
+  }
   drawExchangePanel(it,opponent,who,animate,moveBeat,kickout && (countShown || !animate || FAST));
   playRingPersona(it,baseOpponentStance,animate);
   if(animate)queueCrowdInsert(it,{contact:moveBeat?.delay||0,nearResolved:kickout && countShown});
@@ -19209,6 +19233,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     payoff.toggleAttribute('data-exchange-reveal',!!animate && !showFinishCount);
     [...payoff.children].forEach((chip,i)=>chip.style.setProperty('--stat-delay',Math.min(i,5)*55+'ms'));
     if (payoff.childElementCount && result?.method!=='medical') choices.append(payoff);
+    if(printPayoff && animate && [...payoff.children].every(chip=>/^(Crowd|Stamina|Trust) [-+−]\d+$/.test(chip.textContent)))payoff.dataset.meterReceipt='';
+
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : b.carny==='party' ? 'Step down to the lawn' : 'Through the curtain';
     if (last.result?.method==='medical' && last.injuryPressure && !b.medicalAccount) {
       appendMedicalAccountChoices(it,choices);

@@ -78,7 +78,7 @@ url.searchParams.set('fast','1');
     assert.equal(await page.locator('#arenaCanvas path').count(),0,'Canvas must not use a drawn grid');
     assert.equal(await page.locator('.match-body-blocks i').count(),10);
     assert.equal(await page.locator('.match-body-blocks i').nth(1).evaluate(el=>el.style.getPropertyValue('--pip-portion')),'30%');
-    const crowdBubble=page.locator('.match-crowd-panel figcaption');
+    const crowdBubble=page.locator('#matchCrowdPanel figcaption');
     assert.ok(parseFloat(await crowdBubble.evaluate(el=>getComputedStyle(el).fontSize))>=19,'Crowd reaction is too small');
     await page.locator('#boutCamera').click();
     assert.ok(!(await page.locator('#matchPlateArt').isVisible()));
@@ -112,7 +112,21 @@ url.searchParams.set('fast','1');
     assert.deepEqual(outcome,['party-test-strength',2,-2,1,0,false,true]);
     await page.waitForFunction(()=>document.querySelector('#matchPlateArt[src*="party-clean-strength"]')?.naturalWidth>0);
     assert.ok(await page.locator('#matchPlateArt').isVisible());
+    if(height>=620){
+      await page.waitForFunction(()=>getComputedStyle(document.querySelector('#exchangeCrowdPanel')).display!=='none');
+      await inView('#exchangeCrowdPanel');
+      await inView('#exchangePanel');
+      await inView('#choices button[data-primary=cont]');
+      await inView('.comic-damage');
+      assert.equal(await page.locator('#exchangeCrowdPanel figcaption').textContent(),'Push back!');
+      assert.equal(await page.locator('#exchangeCrowdPanel strong').textContent(),'×2 Crowd streak');
+      assert.equal(await page.locator('#exchangePanel figcaption').textContent(),'Mister Clean');
+      assert.equal(await page.locator('.exchange-paper-title').textContent(),'They’re on their feet!');
+    } else assert.equal(await page.locator('#exchangeCrowdPanel').isVisible(),false);
     await shot('birthday-strength');
+    await page.locator('#choices button[data-primary=cont]').click();
+    assert.equal(await page.locator('#vn').getAttribute('data-payoff-strip'),null);
+
 
 
    }
