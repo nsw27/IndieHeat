@@ -39,7 +39,7 @@ assert.ok(A.kayfabeBell(seeing));
 const expectPose=(left,right)=>assert.equal(Array.from(A.kayfabeRingPoses(seeing)).join(','),left+','+right);
 assert.ok(A.kayfabeCall(seeing,counter[A.kayfabeTell(seeing)]));expectPose('spotlight','sell');
 Object.assign(seeing,{wind:4,body:1});const bad=['hold','counter','strike'].find(k=>k!==counter[A.kayfabeTell(seeing)]);
-assert.ok(A.kayfabeCall(seeing,bad));expectPose('down','ready');
+assert.ok(A.kayfabeCall(seeing,bad));expectPose('down','cover');
 assert.ok(A.kayfabeCall(seeing,'kickout'));expectPose('rise','ready');
 Object.assign(seeing,{wind:4,other:1,momentum:3,position:'centre'});
 assert.ok(A.kayfabeCall(seeing,'pin'));expectPose('ready','rise');

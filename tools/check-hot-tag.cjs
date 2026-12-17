@@ -17,7 +17,7 @@ const c=vm.createContext({s:{},FAST:false,document:{hidden:false,createElement:t
  challengePausedAt:null,$:()=>({open:false}),activeRingBilling:()=> 'Bushido',artworkURL:p=>p,
  playCues:()=>{},challengeNow:()=>time,tagTeamArt:()=>({oppLegal:'opponent.webp'}),
  delayChallenge:(el,f,ms)=>{const job={due:time+ms,f,el};jobs.push(job);return job;},
- cancelChallengeJob:job=>{job.cancel=true;}});
+ cancelChallengeJob:job=>{if(job)job.cancel=true;}});
 vm.runInContext(fs.readFileSync(resolve(__dirname,'../bout.js'),'utf8')+
  source.slice(source.indexOf('function hasBushidoMatchArt('),source.indexOf('/* Comeback clap'))+
  '\napi={startBout,startTag,runHotTag,wrestleBeat,boutOptions,nextBoutPhase,matchChoiceReadout,hotTagApproaches};',c);
@@ -37,32 +37,43 @@ function run(outcome){
  assert.deepEqual(options.children.map(e=>e.children[0].textContent),['Plain tag','Timed tag','Back to match choices']);
  if(outcome==='capped'){
    assert.equal(options.children[1].disabled,true);
+   assert.match(panel.querySelector('.hot-tag-read p').textContent,/Timed tag unavailable/);
+   assert.doesNotMatch(panel.querySelector('.hot-tag-read p').textContent,/bigger cheer/);
    return;
  }
  if(outcome==='direct'||outcome==='averted'){
    options.children[0].onclick();read();tick(610);
    assert.equal(b.heat,outcome==='direct'?4:2);assert.equal(b.wind,4);
  }else{
+   assert.match(options.children[1].textContent,/Miss: 0 Crowd · −1 Your Stamina · −2 Body/);
    options.children[1].onclick();read();
    const tag=options.children[0];
-   assert.equal(tag.children[0].textContent,'Wait…');
+   assert.equal(tag.children[0].textContent,'Tag (wait for palm up)');
    assert.equal(panel.dataset.palm,'down');
-   tick(500);tag.onclick();assert.equal(n,0,'Early presses do not punish the player');
-   tick(950);read();
-   assert.equal(panel.dataset.palm,'up');assert.equal(tag.children[0].textContent,'TAG NOW!');
-   assert.equal(options.children.filter(b=>b.tag==='button').length,1);
-   if(outcome==='lunge'){
-     tick(3200);tag.onclick();tag.onclick();read();tick(3780);
-     assert.equal(b.heat,5);assert.equal(b.wind,3);assert.equal(b.wear,1);
-   }else{
-     tick(3751);read();tick(4305);
+   if(outcome==='early'){
+     tick(500);tag.onclick();tag.onclick();read();
+     assert.equal(panel.dataset.stage,'blocked');
+     assert.match(panel.querySelector('.hot-tag-sign').textContent,/TOO EARLY/);
+     tick(1500);
      assert.equal(b.heat,2);assert.equal(b.wind,3);assert.equal(b.wear,2);
-     assert.ok(arr.at(-2).text.includes('Robby is legal.'));
+   }else{
+     tick(950);read();
+     assert.equal(panel.dataset.palm,'up');assert.equal(tag.children[0].textContent,'TAG NOW!');
+     assert.equal(options.children.filter(b=>b.tag==='button').length,1);
+     if(outcome==='lunge'){
+       tick(3200);tag.onclick();tag.onclick();read();tick(3780);
+       assert.equal(b.heat,5);assert.equal(b.wind,3);assert.equal(b.wear,1);
+     }else{
+       tick(3751);read();tick(4705);
+       assert.equal(b.heat,2);assert.equal(b.wind,3);assert.equal(b.wear,2);
+       assert.match(arr.at(-2).text,/Robby still gets in/);
+       assert.match(arr.at(-2).signal,/TOO LATE/);
+     }
    }
  }
  assert.equal(b.tag.legal,'johnny');assert.equal(b.tag.sync,4);assert.equal(n,1);
 }
-for(const s of ['direct','lunge','miss','averted','capped'])run(s);
+for(const s of ['direct','early','lunge','miss','averted','capped'])run(s);
 function incoming(route,move,opts={}){
  const b=api.startBout({body:80,finish:'loss',caller:'veteran'});
  Object.assign(b,{phase:2,wind:4,heat:2,trust:3,pinRoll:60,sixBeat:true,...opts});
@@ -122,6 +133,10 @@ route.phase=api.nextBoutPhase(route);route.last=null;
 assert.match(api.boutOptions(route).find(row=>row[0]==='pair-wait')[1],/your hot tag/);
 assert.ok(api.wrestleBeat(route,'pair-wait'));assert.equal(route.tag.legal,'johnny');
 route.phase=api.nextBoutPhase(route);route.last=null;
+for(const [phase,move] of [[5,'pair-hope-signal'],[6,'pair-cutoff-ground']]){
+  assert.equal(route.phase,phase);assert.ok(api.wrestleBeat(route,move));
+  route.phase=api.nextBoutPhase(route);route.last=null;
+}
 assert.equal(route.phase,2);
 assert.match(api.boutOptions(route).find(row=>row[0]==='pair-hot')[1],/Take the hot tag from Robby/);
 const weak=api.startBout({body:80,finish:'win',caller:'veteran'});

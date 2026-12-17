@@ -5866,7 +5866,7 @@ function toName(kind = 'start'){
   if(namedPick)$('nameIn').value=namedPick.name;
   $('nameTitle').textContent = kind === 'face' ? 'Your first billing' : kind === 'hood' ? 'Name the masked wrestler' : 'Your Name';
   $('nameIntro').textContent = kind === 'face'
-    ? 'Crimson Star’s about to call you in for your first practice match. You’re the babyface, the one the crowd roots for. What name goes on the running order?'
+    ? 'Crimson Star needs a ring name for the running order. You’re the babyface, the one the crowd roots for. What name goes on the card?'
     : kind === 'hood'
     ? 'You’ve agreed to take the second match. The announcer needs a name for the person under the hood. The crowd doesn’t need to know it’s you.'
     : namedPick ? 'Keep the original name or change it for this run. This won’t change Story Mode.'
@@ -13195,16 +13195,13 @@ function runTagFiveCount(box,it,onDone,onBack) {
   panel.className='five-count-beat';panel.dataset.count='0';
   panel.setAttribute('aria-label','Referee’s five-count');
   panel.innerHTML='<header><strong>THE REF’S FIVE-COUNT</strong><span></span></header>'
-    +'<div class="five-count-view" aria-hidden="true"><img alt="" draggable="false"><b>READY</b> <i></i></div>'
+    +'<div class="five-count-view" aria-hidden="true"><b>READY</b><span>WATCH THE LIVE RING</span></div>'
     +'<div class="five-count-stakes"><span>1–3 · +1 Crowd / −1 Stamina</span><span>4 · +3 Crowd / −2 Stamina</span><span>5 · Warning / −1 Crowd / −1 Teamwork / −1 Stamina</span></div>'
     +'<p class="sr-only" role="status"></p><footer></footer>';
   const own=it.b.tag.legal==='you', legal=own?activeRingBilling(it):'Robby';
   const exit=own?'Robby':activeRingBilling(it);
   panel.querySelector('header span').textContent=legal+' stays legal';
-  if(own)panel.querySelector('.five-count-stakes span:nth-child(2)').textContent+=' / −1 Body later';
-  panel.querySelector('img').src=artworkURL('assets/referee/hall.webp');
-  const bg=$('arenaBackdrop').getAttribute('href')||artworkURL('assets/minigames/rope-break.webp');
-  panel.style.setProperty('--count-venue','url("'+bg+'")');
+  if(own)panel.querySelector('.five-count-stakes span:nth-child(2)').textContent+=' / −1 Body';
   const number=panel.querySelector('.five-count-view b'), call=panel.querySelector('[role=status]');
   const controls=panel.querySelector('footer');
   let tick=0, started=false, done=false, job=null;
@@ -13216,6 +13213,7 @@ function runTagFiveCount(box,it,onDone,onBack) {
   function finish(n) {
     if(!live()||done)return;
     done=true;cancelChallengeJob(job);
+    delete $('boutArt').dataset.tagFiveCount;
     panel.dataset.result=n===5?'warning':n===4?'big':'clean';
     number.textContent=n===5?'WARNING':n===4?'OUT AT FOUR':'CLEAR';
     call.textContent=n===5?'Five. The referee breaks it up.':exit+' clears the ring.';
@@ -13225,6 +13223,7 @@ function runTagFiveCount(box,it,onDone,onBack) {
   function count(){
     if(!live()||done)return;
     ++tick;panel.dataset.count=String(tick);
+    $('boutArt').dataset.tagFiveCount=String(tick);
     number.textContent=tick===4?'4!':String(tick);
     call.textContent=tick===4?'Four. Get out now.':String(tick);
     playCues(tick===5?['blockedMove']:['count']);
@@ -13359,7 +13358,7 @@ function runHotTag(box, it, onDone, onBack) {
     for (const [label,kind] of [[route.cost ? '−'+route.cost+' '+route.who : 'No Stamina cost',route.cost?'cost':'neutral'],
       [route.crowd ? '+'+route.crowd+' Crowd' : 'Crowd unchanged',route.crowd?'gain':'neutral'],
       ...(route.teamwork ? [['+'+route.teamwork+' Teamwork','gain']] : []),
-      [route.wear?'−1 Body · −2 if cut off':'0 extra Body lost',route.wear?'cost':'neutral']]) {
+      [route.wear?'−1 Body':'0 extra Body lost',route.wear?'cost':'neutral']]) {
       const chip = document.createElement('b');
       chip.dataset.impact=kind; chip.textContent=label; effect.append(chip);
     }
@@ -13374,42 +13373,51 @@ function runHotTag(box, it, onDone, onBack) {
     options.append(btn);
     return btn;
   };
-  const commit = route => {
-    if(delivered || !panel.isConnected || challengePausedAt!==null || $('careerNotebook').open || document.hidden)return;
+  const commit = (route, mistake) => {
+    if(!route || delivered || !panel.isConnected || challengePausedAt!==null || $('careerNotebook').open || document.hidden)return;
     delivered=true;
     setSight(true);
-    showTagStage('contact');
-    panel.toggleAttribute('data-hot-slap',route.crowd>=2 && b.heat+route.crowd>=4);
-    read.textContent=(route.key==='blocked'?'Cut off. The ref resets the exchange, then sees the tag. ':'Clean tag. ')+incoming+' is legal.';
+    showTagStage(mistake?'blocked':'contact');
+    panel.toggleAttribute('data-hot-slap',!mistake && route.crowd>=2 && b.heat+route.crowd>=4);
+    if(mistake) {
+      palmSign.textContent=mistake==='early'?'TOO EARLY':'TOO LATE';
+      read.textContent='Missed: 0 Crowd, −'+route.cost+' '+route.who+'. The ref resets it; '+incoming+' still gets in.';
+      playCues(['blockedMove']);
+    } else read.textContent='Clean tag. '+incoming+' is legal.';
     options.querySelectorAll('button').forEach(el=>el.disabled=true);
-    delayChallenge(panel,()=>onDone(route.key),FAST?80:550);
+    delayChallenge(panel,()=>onDone(route.key),FAST?80:mistake?920:550);
   };
   const timed = routes.find(route=>route.key==='lunge');
   const plain = routes.find(route=>route.key===(t.lane?'direct':'call'));
+  const blocked=timed.locked?null:hotTagBlockedRoute(b);
+  const missText=blocked?'Miss: 0 Crowd · −'+blocked.cost+' '+blocked.who+(blocked.wear?' · −'+blocked.wear+' Body':''):'';
+  let readyJob;
   const startTimed = () => {
     if(delivered || !panel.isConnected || timed.locked)return;
     options.replaceChildren();
     showTagStage('wait');
     read.textContent='Wait for the palm to turn up.';
     let until=null, close;
-    const miss=()=>{
-      commit(hotTagBlockedRoute(b));
-    };
-    const tagButton=addButton('Wait…',()=>{
-      if(!tagButton.isConnected || delivered || until==null ||
-         challengePausedAt!==null || document.hidden || $('careerNotebook').open)return;
+    const miss=mistake=>{
+      cancelChallengeJob(readyJob);
       cancelChallengeJob(close);
-      if(challengeNow()>=until)miss();
-      else commit(timed);
+      commit(blocked,mistake);
+    };
+    const tagButton=addButton('Tag (wait for palm up)',()=>{
+      if(!tagButton.isConnected || delivered ||
+         challengePausedAt!==null || document.hidden || $('careerNotebook').open)return;
+      if(until==null)return miss('early');
+      if(challengeNow()>=until)return miss('late');
+      cancelChallengeJob(close);
+      commit(timed);
     },'hot-tag-commit','1');
     const label=tagButton.querySelector('strong');
-    tagButton.setAttribute('aria-disabled','true');
     const clock=document.createElement('progress');
     clock.className='hot-tag-window';clock.hidden=true;
     clock.setAttribute('aria-label','Time left to tag');
     options.append(clock);
     tagButton.focus({preventScroll:true});
-    delayChallenge(panel,()=>{
+    readyJob=delayChallenge(panel,()=>{
       if(!tagButton.isConnected || delivered)return;
       const windowMs=FAST?3200:2800;
       until=challengeNow()+windowMs;
@@ -13417,7 +13425,6 @@ function runHotTag(box, it, onDone, onBack) {
       setSight(true);
       label.textContent='TAG NOW!';
       read.textContent='Palm up. Press Tag now!';
-      tagButton.removeAttribute('aria-disabled');
       clock.max=windowMs;clock.value=windowMs;clock.hidden=false;
       playCues(['lock']);
       const tick=()=>{
@@ -13425,7 +13432,7 @@ function runHotTag(box, it, onDone, onBack) {
         clock.value=Math.max(0,until-challengeNow());
         if(clock.value)delayChallenge(panel,tick,55);
       };
-      close=delayChallenge(panel,miss,windowMs);
+      close=delayChallenge(panel,()=>miss('late'),windowMs);
       delayChallenge(panel,tick,55);
     },FAST?450:950);
   };
@@ -13436,12 +13443,16 @@ function runHotTag(box, it, onDone, onBack) {
     timedButton.dataset.locked='true';
     timedButton.disabled=true;
     const note=document.createElement('span');note.textContent=timed.locked;timedButton.append(note);
-  } else timedButton.append(effects(timed));
+  } else {
+    timedButton.append(effects(timed));
+    const warning=document.createElement('span');warning.className='hot-tag-miss';
+    warning.textContent=missText;timedButton.append(warning);
+  }
   addButton('Back to match choices',onBack,'hot-tag-back');
   box.replaceChildren(panel);
   showTagStage('read');
   setSight(!!t.lane);
-  read.textContent='Take the plain tag, or time it for a bigger cheer.';
+  read.textContent=timed.locked?'Take the plain tag. Timed tag unavailable: '+timed.locked+'.':'Take the plain tag, or wait for palm up to earn the bigger cheer.';
   plainButton.focus({preventScroll:true});
   panel.scrollIntoView({block:'nearest'});
 }
@@ -16798,12 +16809,16 @@ function updateBoutCamera() {
   const pose = art.dataset.actionPose ? 'stance' : motion === 'bump' ? 'guard' : ['strike', 'slam'].includes(motion) || (motion==='lock' && art.hasAttribute('data-fightback-pose')) ? 'reach' : motion==='lock' ? 'stance' : art.dataset.exchange === 'pressure' ? 'guard' : 'stance';
   if (training) {
     const acting = ['lock', 'strike', 'slam', 'bump'].includes(motion);
-    art.dataset.trainPose = acting ? 'open' : 'fist';
+    const yard=s.q?.[s.qi]?.b?.last?.move;
+    art.dataset.trainPose = yard==='play' || yard==='sell' ? 'fist' : acting || yard==='ropes' ? 'open' : 'fist';
+    if(['lock','play','sell','ropes'].includes(yard))art.dataset.yardVisual=yard;
+    else delete art.dataset.yardVisual;
     syncTraineeSprite(s.q?.[s.qi],art);
     delete art.dataset.bushidoPose;
     delete art.dataset.oppArt;
   } else {
     delete art.dataset.trainPose;
+    delete art.dataset.yardVisual;
     delete art.dataset.trainee;
     // Coming through for a tag switches the legal figure, not the art style.
     const painted = bushidoGear && art.dataset.turn !== 'true' && art.dataset.legal !== 'johnny' &&
@@ -17008,6 +17023,7 @@ function matchPayoff(it) {
   return ringside;
 }
 
+function rushedDebutRep(base) { return Math.min(0,base-3); }
 function showMatchPayoff(it) {
   const box = $('boutPayoff');
   const lines = matchPayoff(it);
@@ -18302,6 +18318,7 @@ new MutationObserver(()=>{
     vn.removeAttribute('data-print-sheet');
   }
   vn.toggleAttribute('data-match-beat-board',live);
+  vn.toggleAttribute('data-tag-challenge',live && !!choices.querySelector(':scope > :is(.hot-tag-beat,.five-count-beat)'));
   const near=live && choices.querySelector(':scope > .nearfall-beat:not(.tuck-beat)');
   vn.toggleAttribute('data-near-comic',!!near);
   const pin=live && choices.querySelector(':scope > .timing-beat[data-tag="pin"]');
@@ -18324,7 +18341,10 @@ new MutationObserver(()=>{
     $('matchLeftBill').textContent=$('pname').textContent;
     $('matchRightBill').textContent=$('rname').textContent;
   }
-  if(live)syncExchangeScore();
+  if(live){
+    syncExchangeScore();
+    if(vn.hasAttribute('data-tag-challenge'))updateBoutCamera();
+  }
 
 }).observe($('choices'),{childList:true});
 
@@ -18997,6 +19017,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   art.dataset.legal = b.tag?.legal || '';
   art.dataset.turn = String(turn);
   drawTagAprons(it,team);
+  delete art.dataset.tagFiveCount;
   art.toggleAttribute('data-tag-double',!!team && !!animate && last?.move==='pair-double' && last.motion==='strike');
   art.toggleAttribute('data-takeover',!!last && !result && b.controlLostAt===b.phase);
   art.dataset.bushidoGear = 'true';
@@ -19769,7 +19790,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         extra.textContent = timing === 'rope' ?
           (key === 'heel-crawl-rope' ? 'Clean crawl: +1 extra Stamina · Risk a hit' : 'Optional rope challenge · Keep Crowd or risk a hit') :
           timing === 'tuck' ? 'Optional: read his tell · Clean dodge: 2 less Body lost · Flinch at a fake: −1 Crowd' :
-          timing === 'hot-tag' ? 'Plain tag or press on the palm-up cue' :
+          timing === 'hot-tag' ? (() => {
+            const timed=hotTagApproaches(b).find(route=>route.key==='lunge');
+            const miss=hotTagBlockedRoute(b);
+            return miss?'Timed miss: 0 Crowd · −'+miss.cost+' '+miss.who+(miss.wear?' · −'+miss.wear+' Body':'')
+              : 'Plain tag · '+(timed?.locked||'timed tag unavailable');
+          })() :
           timing === 'five-count' ? 'Leave early, or hit the bigger move on four' :
           timing === 'lift' ? 'Tap to lift · Clean: +1 Stamina back · Too slow: no slam, −1 Stamina' + (controlCutoffEnabled(b) ? ', −1 Crowd' : '') :
           timing === 'chain' ? 'Watch, then copy · Clean: +1 Stamina back' + (controlCutoffEnabled(b) ? ' · Miss: −1 Stamina, −1 Crowd' : '') :
@@ -19790,7 +19816,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         }
       }
       const immediate=impacts.filter(i=>i.name!=='Body wear' && i.name!=='Base Rep');
-      const careerImpacts=impacts.filter(i=>i.name==='Base Rep');
+      const rushedFinish=b.trainingDebut && s.f.rushedDebut && b.phase===3 && impacts.some(i=>i.name==='Base Rep');
+      const careerImpacts=impacts.filter(i=>i.name==='Base Rep').map(i=>rushedFinish?{name:'Rep',value:rushedDebutRep(i.value)}:i);
       const short=document.createElement('span');short.className='match-quick-stakes';short.id='matchQuick'+index;
       const gain=immediate.find(i=>i.value>0);
       const costHit=immediate.find(i=>i.value<0);
@@ -19805,8 +19832,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         const strip=document.createElement('span');strip.className='bout-impact-readout';
         const title=document.createElement('small');title.className='bout-impact-when';title.textContent=caption;strip.append(title);
         for (const {name,value} of list) {
-          const chip=document.createElement('strong');chip.dataset.impact=value>0?'gain':'cost';
-          chip.textContent=(value>0?'+':'−')+Math.abs(value)+' '+(name==='Body wear'?'Body':name);
+          const chip=document.createElement('strong');chip.dataset.impact=value>0?'gain':value<0?'cost':'neutral';
+          chip.textContent=(value>0?'+':value<0?'−':'')+Math.abs(value)+' '+(name==='Body wear'?'Body':name)+(rushedFinish && name==='Rep'?' · Rushed debut':'');
           strip.append(chip);
         }
         if(caption==='After bell' && body && !b.drill){
@@ -19888,7 +19915,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       };
       if (timingKind === 'five-count') {
         runTagFiveCount(choices,it,count=>go({kind:'five-count',count}),()=>{
-          renderBout(it); choices.querySelector('[data-move="pair-double"]')?.focus({preventScroll:true});
+          renderBout(it);
+          const countCard=choices.querySelector('[data-move="pair-double"]');
+          if(countCard?.hidden)choices.querySelector('.match-call-pages')?.reveal(countCard);
+          else countCard?.focus({preventScroll:true});
         });
         return;
       }
@@ -20258,7 +20288,7 @@ function recordComicPanel(it) {
   if (!kind) return;
   const panels=b.comicPanels ||= [];
   const arena=EVENT_ARENA[b.carny] || (b.interruptions==='public' ? 'street' : VENUE_ARENA[it.venue]) || 'hired';
-  const partner=coverPlayer(it), opponent=pinnedOpponentStance(it);
+  const partner=circuitReplayPartner(s) || coverPlayer(it), opponent=pinnedOpponentStance(it);
   if (!validComicArt(opponent)) return;
   const style=kind==='pin' || kind==='kickout' ? npcStyleForStance(opponent) : b.opponentStyle;
   const add=(beat,under)=>{
@@ -20277,10 +20307,19 @@ function recordComicPanel(it) {
 function validComicArt(path) {
   return typeof path==='string' && /^assets\/[a-zA-Z0-9_ \/'().-]+\.(?:png|webp|jpe?g)$/.test(path) && !path.includes('..');
 }
-function validComicPanels(list) {
+// A Circuit avatar on a replay uses its roster style, not a free-form asset path.
+function circuitReplayPartner(state) {
+  const key=state?.circuit?.wrestler;
+  if (!Object.hasOwn(CIRCUIT_ROSTER,key) || key==='original') return '';
+  return CIRCUIT_ROSTER[key].style || key;
+}
+function circuitReplayEntry(style) {
+  return Object.entries(CIRCUIT_ROSTER).find(([key,entry])=>key!=='original' && (entry.style||key)===style)?.[1];
+}
+function validComicPanels(list, state=s) {
   return list==null || Array.isArray(list) && list.length<=6 && list.every(p=>p
     && Object.hasOwn(COMIC_PANEL_TITLE,p.kind) && Object.hasOwn(ARENA_ART,p.arena)
-    && ['bushido','merc','robby'].includes(p.partner) && validComicArt(p.opponent)
+    && (['bushido','merc','robby'].includes(p.partner) || typeof p.partner==='string' && p.partner===circuitReplayPartner(state)) && validComicArt(p.opponent)
     && (p.style==null || Object.hasOwn(NPC_RING_STYLES,p.style)) && (p.under==null || typeof p.under==='boolean')
     && (p.namedTag==null || p.kind==='tag' && typeof p.namedTag==='boolean'));
 }
@@ -20288,21 +20327,28 @@ function comicActors(frame) {
   const {kind,partner,opponent,under,style}=frame;
   const down=OPPONENT_DOWN_BY_STANCE[opponent.slice(7)];
   const fallen=down ? 'assets/wrestlers/downed/'+down+'.webp' : opponent;
-  const ready=partner==='robby' ? ROBBY_RING.ready : 'assets/action-poses/'+partner+'-ready.webp';
+  const avatar=circuitReplayEntry(partner);
+  const ready=partner==='robby' ? ROBBY_RING.ready
+    : Object.hasOwn(COMBAT_POSE_GEARS,partner) ? 'assets/action-poses/'+partner+'-ready.webp'
+    : circuitWrestlerStand(avatar);
+  const playerDown=PIN_POSES[partner+'-down'] || (avatar ? circuitWrestlerDown(avatar) : '') || ready;
+  const playerCover=PIN_POSES[partner+'-cover'] ||
+    (NPC_RING_STYLES[partner] ? 'assets/wrestlers/action/'+partner+'-cover.webp' : PIN_POSES['visitor-cover']);
   if (kind==='pin' || kind==='kickout') {
-    if (under && style==='nate' && kind==='pin')
-      return [['pair',PIN_POSES['nate-'+partner+'-lateral']],['ref',PIN_POSES['ref-slap']]];
-    const cover=under ? (style ? 'assets/wrestlers/action/'+style+'-cover.webp' : opponent) : PIN_POSES[partner+'-cover'];
-    if (under) return [['left-low',PIN_POSES[partner+(kind==='kickout'?'-escape':'-down')]],['cover-right',cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
+    const pair=PIN_POSES['nate-'+partner+'-lateral'];
+    if (under && style==='nate' && kind==='pin' && pair)
+      return [['pair',pair],['ref',PIN_POSES['ref-slap']]];
+    const cover=under ? (style ? 'assets/wrestlers/action/'+style+'-cover.webp' : opponent) : playerCover;
+    if (under) return [['left-low',(kind==='kickout' && PIN_POSES[partner+'-escape']) || playerDown],['cover-right',cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
     return [['right-low',fallen],['cover-left',cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
   }
   if (kind==='npc-strike' || kind==='npc-slam') {
     const src=style ? 'assets/wrestlers/action/'+style+(kind==='npc-slam'?'-slam':'-strike')+'.webp' : opponent;
-    return [['left-low',PIN_POSES[partner+'-down']],['rival-action',src]];
+    return [['left-low',playerDown],['rival-action',src]];
   }
   if(kind==='heel360')return [['strike','assets/action-poses/bushido-heel360.webp'],['right-low',fallen]];
   if(kind==='chokeslam')return [['strike','assets/action-poses/merc-chokeslam.webp'],['right-low',fallen]];
-  const matching=partner!=='robby' && COMBAT_POSE_GEARS[partner].includes(kind);
+  const matching=COMBAT_POSE_GEARS[partner]?.includes(kind);
   return [[matching?'strike':'left',matching?'assets/action-poses/'+partner+'-'+kind+'.webp':ready],
     [kind==='slam'?'right-low':'right',kind==='slam'?fallen:opponent]];
 }
@@ -20928,7 +20974,7 @@ function finishBout(it, result) {
     plate:storyMatchPayoffPlate(b,result,matchEnding(b,result),s.circuit)||undefined,
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',job:jobVerdict(b,result),
       line:(award ? award.name+' · '+finishLine : savedReel && !won && !draw ? 'Lost as agreed' : finishLine)+(savedReel ? ' · Clip ready for your next free weeknight' : ''), ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
-    e:b.mask ? { bod:-wear, ...(doubleCash?{mon:doubleCash}:{}), rp:bookedHoodWin ? 2 : jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
+    e:b.mask ? { bod:-wear, ...(doubleCash?{mon:doubleCash}:{}), rp:bookedHoodWin ? 2 : jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? rushedDebutRep(rep) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     faceVictory:won && !b.drill && !b.mask && !b.heelCharacter && b.circuitPersona!=='heel' && !mercRingLook(b),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   const carry=finishRingTrade(s,it,result);
@@ -22267,7 +22313,7 @@ function validBout(it,state) {
     && (b.damianSuplex==null || b.damianSuplex===true && it.venue==='country' && it.opp==='Damian')
     && (b.expoCrossbody==null || b.expoCrossbody===true && it.venue==='tntInter' && it.opp==='Damian')
     && (b.mercPowerbomb==null || b.mercPowerbomb===true && it.venue==='bcw' && it.opp==='Rocco Steel')
-    && validComicPanels(b.comicPanels)
+    && validComicPanels(b.comicPanels,state)
     && (b.pinRoll == null || Number.isInteger(b.pinRoll) && b.pinRoll >= 0 && b.pinRoll <= 99)
     && (b.rideFuelRoll == null || it.venue==='country' && Number.isInteger(b.rideFuelRoll) && b.rideFuelRoll>=0 && b.rideFuelRoll<=99)
     && (b.skill == null || Number.isInteger(b.skill) && b.skill >= 0 && b.skill <= 30)
@@ -22542,7 +22588,7 @@ function validState(x){
       && (i.injuryRecovery == null || typeof i.injuryRecovery==='object' && !Array.isArray(i.injuryRecovery)
         && Object.entries(i.injuryRecovery).every(([site,amount])=>Object.hasOwn(INJURIES,site) && Number.isInteger(amount) && amount>0 && amount<=4))
       && (i.bumpRecovery == null || Number.isInteger(i.bumpRecovery) && i.bumpRecovery>=0 && i.bumpRecovery<=22)
-      && (i.comicPanels==null || i.kind==='match' && validComicPanels(i.comicPanels))
+      && (i.comicPanels==null || i.kind==='match' && validComicPanels(i.comicPanels,x))
       && (i.matchCard == null || i.kind === 'match' && typeof i.matchCard.opp === 'string' && typeof i.matchCard.line === 'string'
         && typeof i.matchCard.tag === 'boolean' && (i.matchCard.masked == null || typeof i.matchCard.masked === 'boolean')
         && ['', 'win','changed'].includes(i.matchCard.tone)
@@ -22749,6 +22795,22 @@ function migrateDamianBilling(state) {
     }
   }
 }
+// Repair cosmetic fields omitted or left behind by older game versions.
+function repairSavedMatchPresentation(state) {
+  const crimson=state?.circuit?.wrestler==='crimson';
+  const restore=list=>{
+    if (crimson && Array.isArray(list)) for (const panel of list)
+      if (panel && typeof panel==='object' && !Object.hasOwn(panel,'partner')) panel.partner='crimson';
+  };
+  for (const item of [...(Array.isArray(state?.q) ? state.q : []),state?.res]) {
+    const bout=item?.t==='bout'?item.b:item?.t==='call'?item.bout?.b:null;
+    // Older matches spent rest on their first bump but kept the already-
+    // credited stamina receipt. Discard only that stale 0/1 display value.
+    if (bout?.prep?.rested===false && [0,1].includes(bout.prep.staminaGain)) delete bout.prep.staminaGain;
+    restore(bout?.comicPanels);
+    if (item?.t==='res' && item.kind==='match') restore(item.comicPanels);
+  }
+}
 function parseSave(raw) {
   const data = JSON.parse(raw);
   if (!data || data.v !== SAVE_V) throw new Error('bad save');
@@ -22758,6 +22820,7 @@ function parseSave(raw) {
     if (item?.t==='call' && item.bout?.venue==='country' && [35,55].includes(item.fare)) item.fare+=COUNTRY_PURSE.fuel-35;
   }
   removeSavedTrialMirror(data.s);
+  repairSavedMatchPresentation(data.s);
   if (!validState(data.s)) throw new Error('bad save');
   const state = data.s;
   if (state.layout !== 1) {
@@ -24123,8 +24186,13 @@ const KAYFABE_DOWN_KEYS=Object.freeze({
   crimson:'crimson-star',nate:'nate-ready',rocco:'bcw-brace',lucky:'bcw-thumbs',connor:'connor-ring',
   duke:'bcw-scarred',bull:'arrogant-red-white',accountant:'royal-purple',clean:'k-crouch',leroy:'leroy'
 });
+const KAYFABE_NPC_CELS=Object.freeze({rocco:'rocco',shane:'shane',tex:'tex',cal:'cal',nate:'nate',lucky:'lucky',connor:'connor',duke:'duke',bull:'bull',accountant:'accountant',clean:'clean',cleric:'declan',damian:'venom'});
 function kayfabePose(key,pose='ready') {
   let art;
+  if(pose==='grip')art=key==='bushido'?'assets/action-poses/bushido-wrist-setup.webp':KAYFABE_SPOTLIGHT[key];
+  if(pose==='cover')art=KAYFABE_NPC_CELS[key]?'assets/wrestlers/action/'+KAYFABE_NPC_CELS[key]+'-cover.webp':
+    ['bushido','merc','robby'].includes(key)?'assets/action-poses/pin/'+key+'-cover.webp':KAYFABE_SELLS[key];
+  if(pose==='charge')art=KAYFABE_NPC_CELS[key]?'assets/wrestlers/action/'+KAYFABE_NPC_CELS[key]+'-strike.webp':KAYFABE_SPOTLIGHT[key];
   if(pose==='sell')art=KAYFABE_SELLS[key];
   if(pose==='spotlight')art=KAYFABE_SPOTLIGHT[key];
   if(pose==='signature')art=KAYFABE_SIGNATURES[key]||KAYFABE_SPOTLIGHT[key];
@@ -24142,7 +24210,10 @@ function kayfabeRingPoses(run) {
     return result?.won?['spotlight','down']:['down','spotlight'];
   }
   if(run.phase!=='match')return ['ready','ready'];
-  if(run.cover)return ['down','ready'];
+  if(run.cover)return ['down','cover'];
+  if(run.lastVisual==='hold')return ['grip','sell'];
+  if(run.lastVisual==='rival-charge')return ['sell','charge'];
+  if(run.lastVisual==='counter')return ['spotlight',run.other<=0?'down':'sell'];
   if(['kickout','ropes'].includes(run.lastVisual)){
     if(run.escapeSide==='player')return ['rise','ready'];
     return run.escapeSide==='rival'?['ready','rise']:['ready','ready'];
@@ -24266,7 +24337,7 @@ function kayfabeBell(run) {
     momentum:['heel','enthrall','hoard'].includes(angle)?2:['crowd','solo','honour','appeal'].includes(angle)?1:0,
     turn:0,signature:false,shortcut:false,lastVisual:'',escapeSide:null,log:'There’s the bell.',
     damage:{ribs:0,legs:0,shoulder:0},theirDamage:{ribs:0,legs:0,shoulder:0},position:'centre',
-    nearFall:false,escaped:false,cover:false,holds:0});
+    nearFall:false,escaped:false,cover:false,holds:0,retreat:0,rivalResolve:card.belt?2:1});
   return true;
 }
 function kayfabeTell(run) {
@@ -24307,18 +24378,18 @@ function kayfabeRivalRope(run) {
 // generic mistake. You can work toward a tap, a damaging trade or a pin.
 const KAYFABE_EXCHANGES=Object.freeze({
   rush:{
-    counter:{foe:3,heat:1,target:'legs',place:'centre',pose:'rival',reason:'Safely stop the charge',line:'You catch the charge and stop him in the middle.'},
-    hold:{foe:1,own:1,target:'shoulder',hold:true,place:'centre',pose:'rival',reason:'Set up a submission under pressure',line:'The charge catches you first, but you turn it into a hold and keep him in the middle.'},
+    counter:{foe:3,heat:1,target:'legs',place:'centre',pose:'counter',reason:'Safely stop the charge',line:'You catch the charge and stop him in the middle.'},
+    hold:{foe:1,own:1,target:'shoulder',hold:true,place:'centre',pose:'hold',reason:'Set up a submission under pressure',line:'The charge catches you first, but you turn it into a hold and keep him in the middle.'},
     strike:{foe:4,own:2,target:'ribs',hurt:'ribs',place:'ropes',pose:'trade',reason:'Hit harder, but give up the ropes',line:'You stand and trade. You hurt him more than he hurt you, but he’s ended up by the ropes.'}
   },
   brace:{
     counter:{foe:1,heat:1,place:'centre',pose:'rival',reason:'Build momentum without taking a hit',line:'You won’t charge straight in. You draw him out and take a step toward the middle.'},
-    hold:{foe:2,heat:1,target:'shoulder',hold:true,place:'centre',pose:'rival',reason:'Work the shoulder and build momentum',line:'You take the centre with a hold and make him fight out.'},
+    hold:{foe:2,heat:1,target:'shoulder',hold:true,place:'centre',pose:'hold',reason:'Work the shoulder and build momentum',line:'You take the centre with a hold and make him fight out.'},
     strike:{foe:3,own:1,target:'ribs',hurt:'shoulder',place:'ropes',pose:'trade',reason:'More damage, but he gets a shot in',line:'You land the harder exchange. He catches your shoulder on the way back and gives ground to the ropes.'}
   },
   pose:{
     counter:{foe:1,heat:1,place:'centre',pose:'rival',reason:'Take centre and deny a rope break',line:'While he plays to the front row, you take him back to the middle.'},
-    hold:{foe:1,target:'shoulder',hold:true,place:'centre',pose:'rival',reason:'Set up a submission',line:'You cut the pose short with a hold and leave him nowhere near the ropes.'},
+    hold:{foe:1,target:'shoulder',hold:true,place:'centre',pose:'hold',reason:'Set up a submission',line:'You cut the pose short with a hold and leave him nowhere near the ropes.'},
     strike:{foe:3,heat:1,target:'ribs',place:'ropes',pose:'rival',reason:'Land a clean shot while he showboats',line:'He turns away. You make him pay and send him staggering to the ropes.'}
   }
 });
@@ -24344,12 +24415,20 @@ function kayfabeMovePreview(run,key) {
   let reason=exchange?.reason||KAYFABE_CALL_REASON[key];
   if((next.holds||0)>(run.holds||0) && (run.holds||0)<2 && run.active.rule!=='cage' && !run.active.thrall)
     effects.push({text:'Submission '+Math.min(2,next.holds)+'/2',tone:'gain'});
-  const target=exchange?.target;
-  if(target && (next.theirDamage?.[target]||0)>(run.theirDamage?.[target]||0))
-    effects.push({text:'+1 Rival '+KAYFABE_DAMAGE[target].label,tone:'gain'});
+  for(const [part,zone] of Object.entries(KAYFABE_DAMAGE)){
+    record(zone.label+' damage',(next.damage?.[part]||0)-(run.damage?.[part]||0),false);
+    record('Rival '+zone.label,(next.theirDamage?.[part]||0)-(run.theirDamage?.[part]||0),true);
+  }
+  if(next.cover && !run.cover)effects.push({text:'Rival goes for the pin',tone:'cost'});
+  if(key==='pin' || key==='submit'){
+    if(next.lastVisual==='ropes')effects.push({text:'Rope break',tone:'cost'});
+    else if(next.lastVisual==='kickout')effects.push({text:'Kickout at two',tone:'neutral'});
+    else if(next.phase!=='match')effects.push({text:key==='pin'?'Decisive cover':'Submission attempt',tone:'gain'});
+  }
   if(key==='pin'||key==='submit')if(kayfabeRivalRope(run))reason='They can grab the rope';
   if(key==='recover' && next.wind===run.wind)reason='Stamina already full';
-  if(key==='recover' && next.body<run.body)reason+=' · Exposed to the charge';
+  if(key==='recover' && next.body<run.body)reason+=' · Rival closes in';
+  if(key==='strike' && exchange?.foe>run.other && kayfabeTell(run)==='rush')reason='Build extra Momentum and work the ribs, but take a hit';
   if(key==='rope'||key==='kickout')if(!effects.some(e=>e.text.includes('Stamina')))effects.push({text:'No Stamina cost',tone:'neutral'});
   if(!effects.length && key==='recover')effects.push({text:'No Stamina gained',tone:'neutral'});
   return {reason,effects};
@@ -24362,8 +24441,10 @@ function kayfabeChoices(run) {
   if(run.other<=2 && run.momentum>=2)return ['pin',
     ...(run.active.thrall && !run.saga?.freed?['release']:[]),
     ...(run.active.rule!=='cage' && !run.active.thrall && (run.holds||0)>=2?['submit']:[]),
-    ...(kayfabeRivalRope(run) && run.wind>=1?['centre']:[]),'recover'];
-  return [...(run.wind?['counter','hold','strike']:[]),
+    ...(kayfabeRivalRope(run) && run.wind>=1?['centre']:[]),
+    ...(run.other>0&&run.wind>=2&&run.momentum>=2&&!run.signature?['signature']:[]),'recover'];
+  const cappedCharge=kayfabeTell(run)==='rush' && run.other<=3 && run.momentum>=3 && (run.theirDamage?.ribs||0)>=3;
+  return [...(run.wind?['counter','hold',...(!cappedCharge?['strike']:[])]:[]),
     ...(run.wind>=2&&run.momentum>=2&&!run.signature?['signature']:[]),
     ...(run.wind&&run.active.rule==='nodq'&&!run.shortcut?['shortcut']:[]),'recover'];
 }
@@ -24392,6 +24473,7 @@ function kayfabeCall(run,key) {
   if(!kayfabeChoices(run).includes(key))return false;
   const name=KAYFABE_CAST[run.active.opponent].name;
   run.lastVisual='';run.escapeSide=null;
+  if(key!=='recover')run.retreat=0;
   if(run.cover) {
     run.cover=false;
     if(key==='stay'){
@@ -24399,7 +24481,7 @@ function kayfabeCall(run,key) {
       kayfabeFinish(run,false);return true;
     }
     if(key==='kickout')run.wind-=kayfabeKickCost(run);
-    run.escaped=true;run.body=2;run.momentum=Math.min(3,run.momentum+1);
+    run.escaped=true;run.body=Math.max(2,run.body);run.momentum=Math.min(3,run.momentum+1);
     run.position=key==='rope'?'ropes':'centre';
     run.log=key==='rope'?'Fingers on the bottom rope! The referee breaks the cover.':
       'TWO! You get one shoulder up. The front row thought that was it.';
@@ -24418,8 +24500,10 @@ function kayfabeCall(run,key) {
       run.log='The ref spots a hand on the rope. No fall! You drag the match back to the middle.';
       run.lastVisual='ropes';run.escapeSide='rival';return true;
     }
-    if(key==='pin' && !run.nearFall && (run.other>0 || run.active.belt || run.active.opponent==='cleric')){
-      run.nearFall=true;run.other=1;run.momentum=Math.max(2,run.momentum-1);
+    const resolve=run.rivalResolve ?? (run.nearFall?0:run.active.belt?2:1);
+    const finishStrength=run.momentum+Number((run.theirDamage?.ribs||0)>=2)+Number(run.signature);
+    if(key==='pin' && resolve>0 && run.other>0 && finishStrength<(run.other===2?5:4)){
+      run.nearFall=true;run.rivalResolve=resolve-1;run.other=1;run.momentum=Math.max(2,run.momentum-1);
       run.log='ONE! TWO! Shoulder up. Even the announcer thought that was three.';
       run.lastVisual='kickout';run.escapeSide='rival';return true;
     }
@@ -24432,7 +24516,17 @@ function kayfabeCall(run,key) {
     run.log=run.active.rule==='cage'?'The cage takes away your space. You cover up and steal one breath.':
       'You give away the centre but catch your breath. '+name+' is still right there.';
     run.lastVisual='recover';
-    if(kayfabeTell(run)==='rush'){run.body--;kayfabeMark(run,'damage','ribs');run.lastVisual='player';}
+    run.retreat=(run.retreat||0)+1;
+    const tell=kayfabeTell(run);
+    if(tell==='rush' || run.retreat>=2){
+      const press=run.retreat>=3 || run.body<=3;
+      const part=run.retreat%2===0?'legs':'ribs';
+      run.body=Math.max(0,run.body-(press?3:run.retreat>=2?2:1));
+      kayfabeMark(run,'damage',part);
+      run.lastVisual='rival-charge';
+      run.log=press?name+' cuts off your retreat and takes you down.':name+' follows you to the ropes and catches you while you breathe.';
+      if(press)run.position='centre';
+    }
   } else {
     run.wind-=KAYFABE_MOVES[key].cost;
     if(key==='signature'||key==='shortcut'){
@@ -24446,20 +24540,31 @@ function kayfabeCall(run,key) {
     } else {
       const exchange=KAYFABE_EXCHANGES[kayfabeTell(run)][key];
       const cost=(exchange.own||0)+(exchange.own && run.active.rule==='cage'?1:0);
+      const heavyFinish=key==='strike' && kayfabeTell(run)==='rush' && run.other<=3;
       run.body=Math.max(0,run.body-cost);
       run.other=Math.max(0,run.other-exchange.foe);
       if(exchange.hold)run.holds=(run.holds||0)+1;
       if(exchange.target)kayfabeMark(run,'theirDamage',exchange.target);
       if(exchange.hurt)kayfabeMark(run,'damage',exchange.hurt);
       run.position=exchange.place;
-      run.momentum=Math.min(3,run.momentum+(exchange.heat||0));
+      run.momentum=Math.min(3,run.momentum+(heavyFinish?2:(exchange.heat||0)));
       run.lastVisual=exchange.pose;
       run.log=exchange.line;
     }
   }
   run.turn++;
-  if(run.body<=0){
-    if(!run.escaped && (run.wind>=kayfabeKickCost(run) || kayfabeRopeAvailable(run))){
+  // A rival can seize a tired opening even when you are not choosing Rest.
+  const unsound=run.other>2 && run.body>0 && run.wind<=1 && run.turn%3===0 &&
+    (key==='strike' && run.lastVisual==='trade' || key==='counter' && run.lastVisual==='rival');
+  if(unsound){
+    run.body=Math.max(0,run.body-1);
+    kayfabeMark(run,'damage','shoulder');
+    run.lastVisual='rival-charge';
+    run.log+=' '+name+' surges back while you’re out of breath.';
+  }
+  const rivalCover=run.lastVisual==='rival-charge' && (unsound || run.retreat>=2) && run.body<=3;
+  if(run.body<=0 || rivalCover){
+    if(!run.escaped && (rivalCover || run.wind>=kayfabeKickCost(run) || kayfabeRopeAvailable(run))){
       run.cover=true;
       run.log=name+' has you covered. ONE! TWO! Get out before the ref counts three.';
       run.lastVisual='undercount';
@@ -24611,6 +24716,7 @@ function renderKayfabe(){
     // must be mirrored in the red corner just like Merc's ready stance.
     const faceInward=(path,state)=>{
       const looksLeft=path===a.art?WALKOUT_IDLE_LEFT.has(key)&&key!=='rocco':
+        state==='cover' && /-cover\.webp$/.test(path) ? key!=='robby' :
         (key==='shane'&&path===KAYFABE_SPOTLIGHT.shane);
       img.classList.toggle('ktv-face-inward',!!run&&!finish&&side!=='gold'&&state!=='down'&&looksLeft!==(side==='red'));
     };
@@ -24732,7 +24838,7 @@ function renderKayfabe(){
       const position=run.position==='ropes'?'At the ropes':'Centre ring';
       panel.append(header(card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ready?'He’s down!':'In the ring',
         run.cover?(kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.'):
-        kickedOut?'They broke the first cover. You can try again.':ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell),
+        kickedOut?'They broke the cover. You can try again or use another opening.':ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell),
         el('p','ktv-callout',run.log));
       const stats=el('div','ktv-score');
       stats.setAttribute('role','status');
@@ -24755,7 +24861,9 @@ function renderKayfabe(){
       }
       panel.append(stats);
       const moment=run.cover?'ONE… TWO!':run.lastVisual==='kickout'?'SHOULDER UP!':run.lastVisual==='ropes'?'ROPE BREAK!':
-        run.lastVisual==='signature'?'SIGNATURE!':run.lastVisual==='trade'?'TRADING SHOTS!':ready?(card.thrall?'BREAK THE SPELL?':'COVER HIM!'):run.lastVisual==='player'?'COUNTERED!':'';
+        run.lastVisual==='signature'?'SIGNATURE!':run.lastVisual==='trade'?'TRADING SHOTS!':
+        run.lastVisual==='hold'?'HOLD APPLIED!':run.lastVisual==='counter'?'CHARGE STOPPED!':
+        run.lastVisual==='rival-charge'?'RIVAL CUTS YOU OFF!':ready?(card.thrall?'BREAK THE SPELL?':'COVER HIM!'):run.lastVisual==='player'?'YOU TOOK A HIT!':'';
       const parts=Object.entries(run.damage||{}).filter(([,n])=>n>0);
       const hurts=Object.entries(run.theirDamage||{}).filter(([,n])=>n>=2).map(([p])=>p);
       if(parts.length || hurts.length){

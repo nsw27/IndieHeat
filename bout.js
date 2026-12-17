@@ -2820,6 +2820,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   }
   if (b.prep?.rested && b.wear > wearBefore) {
     b.prep.rested = false;
+    delete b.prep.staminaGain;
     b.wear--;
     text += ' The rest paid off. You shake it off without carrying the whole knock into tomorrow.';
   }

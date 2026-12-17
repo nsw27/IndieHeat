@@ -8,11 +8,11 @@ url.searchParams.set('fast','1');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
   try {
-    for(const [width,height] of [[1920,1080],[1366,768],[1024,576],[1280,480]]){
+    for(const [width,height] of (process.env.BROADCAST_SIZE?[process.env.BROADCAST_SIZE.split('x').map(Number)]:[[1920,1080],[1366,768],[1024,576],[1280,480]])){
       const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
-      const shot=async name=>{if(process.env.SHOT_DIR && width===1366)await page.screenshot({path:resolve(process.env.SHOT_DIR,name+'.png')});};
+      const shot=async name=>{if(process.env.SHOT_DIR && !process.env.NO_BROADCAST_SHOTS && width===1366)await page.screenshot({path:resolve(process.env.SHOT_DIR,name+'.png')});};
       await page.goto(url.href);
       await page.locator('#kayfabeBtn').click();
       const panel=page.locator('#ktvContent');
