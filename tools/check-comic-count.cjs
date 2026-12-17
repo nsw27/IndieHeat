@@ -17,6 +17,9 @@ const {resolve}=require('node:path');
     const pin=$('pinCount'); window.liveSlaps=[];
     new MutationObserver(()=>{if(!pin.hidden && pin.dataset.comicCount==='')window.liveSlaps.push(pin.dataset.beat);})
       .observe(pin,{attributes:true,attributeFilter:['data-beat']});
+    const release=$('ringCoverRelease');window.liveRelease=null;
+    new MutationObserver(()=>{if(!release.hidden)window.liveRelease=[release.querySelector('strong')?.textContent,release.querySelector('small')?.textContent];})
+      .observe(release,{attributes:true,attributeFilter:['hidden']});
    });
    const give=page.locator('button[data-move=give-two]');
    const current=await give.evaluate(el=>document.querySelector('.match-call-pages').detailsFor(el).id);
@@ -41,10 +44,8 @@ const {resolve}=require('node:path');
    }
    if(reducedMotion==='no-preference' && process.env.COUNT_SHOTS)await page.screenshot({path:resolve(process.env.COUNT_SHOTS,'two-count.png')});
    // Let the input window settle. A missed cue still gives the booked false finish.
-   const release=page.locator('#ringCoverRelease');
-   await release.waitFor();
-   assert.equal(await release.locator('strong').textContent(),'SHOULDER UP!');
-   assert.equal(await release.locator('small').textContent(),'NO FALL');
+   await page.waitForFunction(()=>window.liveRelease!==null);
+   assert.deepEqual(await page.evaluate(()=>window.liveRelease),['SHOULDER UP!','NO FALL']);
    assert.deepEqual(await page.evaluate(()=>window.liveSlaps),['1','2']);
    await page.waitForFunction(()=>s.q[s.qi].b.last?.motion==='near-you');
    assert.equal(await page.evaluate(()=>s.q[s.qi].b.last?.result||null),null);
