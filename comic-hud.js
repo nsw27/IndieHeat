@@ -163,17 +163,36 @@ const ComicHud = (() => {
     const family=weekArt[key]||key;
     button.append(artStrip(family,'comic-career-art'));
   }
+  // Heat is engagement, not approval. The beat tells us what that
+  // engagement looks like; the rating tells us how much of the room joins in.
+  function crowdMood(rating,{heel=false,under=false,counted=false,party=false,cooling=false}={}) {
+    const heat=Math.min(6,Math.max(0,Number(rating)||0));
+    const level=heat<=1?'quiet':heat<=3?'building':heat<=4?'loud':'roar';
+    const panel='assets/crowd-inserts/', hands=pose=>base+'gesture-'+pose+'.webp';
+    if(under && !heel) return {level,pose:'watch',art:panel+(heat>=2?'worried.webp':'declan-one-clap.webp'),detail:hands('watch'),
+      text:counted?(heat>=4?'They go quiet.':heat>=2?'A crestfallen front row.':'A quiet finish.'):
+      heat>=5?'KICK OUT!':heat>=3?'COME ON…':heat>=2?'They hold their breath.':'Eyes on the count.',cue:null};
+    if(cooling && !heel && heat>=2) return {level,pose:'down',art:panel+'declan-one-clap.webp',detail:hands('down'),
+      text:'The noise fades.',cue:null};
+    if(heat<=1) return {level,pose:'watch',art:panel+'declan-one-clap.webp',detail:hands('watch'),
+      text:'Eyes on the ring.',cue:null};
+    if(heel) return {level,pose:'down',art:panel+'boos.webp',detail:hands('down'),
+      text:heat>=4?'BOOO!':'A few jeers.',cue:heat>=4?'boo':null};
+    return {level,pose:heat>=4?'up':'clap',art:panel+(party?'birthday.webp':'front-row.webp'),detail:hands(heat>=4?'up':'clap'),
+      text:heat>=5?'ON THEIR FEET!':heat>=4?'LET’S GO!':heat===3?'The rail comes alive.':'A few hands go up.',
+      cue:heat>=5?'ringRoar':heat>=4?'ringRise':heat===3?'clap':null};
+  }
+  function matchCrowd(b,{under=false,counted=false}={}) {
+    const heel=!!(b.mask || b.heelLed || b.heelCharacter || b.circuitPersona==='heel');
+    const hit=b.last, cooling=b.heat<(hit?.heatBefore??b.heat);
+    if(hit?.result?.method==='medical')return {...crowdMood(0),text:'The room goes quiet.'};
+    if(hit?.result?.method==='countout')return crowdMood(b.heat,{heel,cooling:true});
+    if(heel && b.heelCued && !under) return crowdMood(b.heelSupport,{party:b.carny==='party'});
+    return crowdMood(b.heat,{heel,under,counted,party:b.carny==='party',cooling:!under && cooling});
+  }
   function crowdRead(b) {
-    const hit=b.last, delta=hit ? (b.heat-(hit.heatBefore??b.heat)) : 0;
-    if (hit?.result?.method==='medical') return ['watch','The room goes quiet'];
-    if (hit?.result?.method==='countout') return ['down','Crowd let down'];
-    if (b.mask && b.heat>=2 && !(b.heelCued && b.heelSupport>=2)) return ['down','They’re booing the heel'];
-    if (hit?.move==='bushido-360' && !hit.result?.heelKick && delta<0) return ['down','The room cools at the short cover'];
-    if (hit?.result?.won && !hit.result.fumbled) return ['up','They’re behind you'];
-    if (delta<0) return ['down','Crowd let down'];
-    if (delta>0 && b.heat>=4 || b.heat>=5) return ['up','They’re behind you'];
-    if (delta>0 || b.heat>=2) return ['clap','Claps are building'];
-    return ['watch','The crowd is watching'];
+    const mood=matchCrowd(b);
+    return [mood.pose,mood.text];
   }
   let vsShown=null, lastCue=null;
   function render(it, state, openInjuries, pendingCount=false, animate=false) {
@@ -189,8 +208,9 @@ const ComicHud = (() => {
       const caption=document.createElement('strong'); caption.className='comic-crowd-caption';caption.setAttribute('aria-live','polite');
       crowd.append(title,count,art,stack,caption);ring.append(crowd);
     }
-    const [pose,caption]=pendingCount ? ['watch','Waiting for the count'] : crowdRead(b);
-    const reactionChanged=crowd.dataset.reaction!==pose;
+    const pinMood=pendingCount ? matchCrowd(b,{under:b.last?.result?.won===false}) : null;
+    const [pose,caption]=pinMood ? [pinMood.pose,pinMood.text] : crowdRead(b);
+    const reactionChanged=crowd.dataset.reaction!==pose || crowd.querySelector('.comic-crowd-caption').textContent!==caption;
     crowd.dataset.reaction=pose;
     crowd.querySelector('.comic-crowd-count').textContent=b.heat+'/6';
     const chant=document.getElementById('crowdBar');
@@ -260,6 +280,6 @@ const ComicHud = (() => {
       badge.classList.remove('comic-vs-pop');void badge.offsetWidth;badge.classList.add('comic-vs-pop');vsShown=it;
     }
   }
-  return {moveArt,moveInk,movePicture,careerArt,crowdRead,render,badge,mountStatusArt,screenIssue};
+  return {moveArt,moveInk,movePicture,careerArt,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue};
 })();
 

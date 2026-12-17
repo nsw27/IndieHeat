@@ -7,7 +7,8 @@ const {resolve}=require('node:path');
   for(const [width,height] of [[1366,768],[1024,576],[1280,480]]){
    const p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
-   await p.goto((process.env.GAME_URL||'http://localhost:8897/index.html')+'?fast');
+   const live=width===1366 && !!process.env.PIN_LIVE;
+   await p.goto((process.env.GAME_URL||'http://localhost:8897/index.html')+(live?'':'?fast'));
    await p.evaluate(()=>{
     s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,bod:74,stageSeen:5,scene:story.findIndex(sc=>sc.stage===5)});
     showScreen('play');s.mode='';
@@ -29,6 +30,17 @@ const {resolve}=require('node:path');
    assert.equal(await p.locator('#pinComicAside').isVisible(),height>=620&&width>=1120);
    assert.equal(await p.locator('#choices [data-tag=pin]').getAttribute('data-ready'),'false');
    assert.equal(await p.locator('#boutArt').getAttribute('data-cover-side'),'under');
+   const worried=p.locator('#pinComicAside .pin-comic-crowd img');
+   await worried.evaluate(img=>img.decode());
+   assert.match(await worried.getAttribute('src'),/worried\.webp/);
+   assert.equal(await p.locator('#pinComicAside').getAttribute('data-crowd-mood'),'worried');
+   assert.equal(await p.locator('#pinComicAside figcaption').textContent(),'COME ON…');
+   assert.ok(await p.evaluate(()=>Number($('coverRefArt').getAttribute('x'))<Number($('coverVictimArt').getAttribute('x'))),'Ref counts toward the player’s shoulders from the clear side');
+   assert.equal(await p.evaluate(()=>Number($('coverBackContact').getAttribute('cy'))<Number($('coverVictimArt').getAttribute('y'))+Number($('coverVictimArt').getAttribute('height'))),true);
+   const outcomes=await p.evaluate(()=>[0,3,6].map(heat=>ComicHud.matchCrowd({heat},{under:true})));
+   assert.deepEqual(outcomes.map(m=>m.text),['Eyes on the count.','COME ON…','KICK OUT!']);
+   assert.ok(outcomes.every(m=>!m.cue));
+   assert.equal(await p.evaluate(()=>ComicHud.matchCrowd({heat:6,mask:true},{under:true}).pose),'down');
    for(const el of [pin,back]){
     const b=await el.boundingBox();assert.ok(b&&b.x>=0&&b.y>=0&&b.x+b.width<=width+1&&b.y+b.height<=height+1,JSON.stringify(b));
    }
@@ -44,6 +56,12 @@ const {resolve}=require('node:path');
    await pin.press('Space');
    await p.waitForFunction(()=>s.q[s.qi].b.last?.result?.won===false);
    assert.equal(await p.evaluate(()=>s.q[s.qi].b.last.move),'booked');
+   if(live){
+    const cut=p.locator('#crowdInsert[data-call=pin-tension]:not([hidden])');
+    await cut.waitFor();
+    assert.match(await cut.locator('img').getAttribute('src'),/worried[.]webp/);
+    await cut.waitFor({state:'hidden'});
+   }
    assert.deepEqual(errors,[]);
    await p.close();
    console.log(width+'×'+height+': real cover and ref, Back cancels preview, pin scores and keeps the booked loss');

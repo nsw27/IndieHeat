@@ -2488,6 +2488,7 @@
                     <ellipse id="coverRefShadow" fill="#2a201e" opacity=".33"/>
                     <image id="coverRefArt" preserveAspectRatio="xMidYMax meet"/>
                     <ellipse id="coverVictimShadow" fill="#29201f" opacity=".59"/>
+                    <ellipse id="coverBackContact" fill="#2d211e" opacity=".35"/>
                     <image id="coverVictimArt" preserveAspectRatio="xMidYMax meet"/>
                     <ellipse id="coverPressShadow" fill="#29201f" opacity=".40"/>
                     <g id="coverPress"><image id="coverPressArt" preserveAspectRatio="xMidYMax meet"/></g>
@@ -16048,7 +16049,7 @@ function crowdLine(b) {
   if (b.storySpot === 'recoveryHeel') return b.heat >= 4 ? 'The front row is shouting at the ref.' : b.heat >= 2 ? 'They’re booing you. They want Tex to catch you.' : 'They’re waiting to see what you’ll try.';
   if (b.mask) return ['', '', 'Boo.', 'BOO.', 'GET HIM OUT.', 'WHO IS THAT.', maskLabel().toUpperCase() + '. BOO.'][b.heat] || '';
   const name = billedName().split(' ')[0].toUpperCase();
-  return ['', 'They’re watching.', 'Come on.', 'Clap. Clap. Clap.', 'LET’S GO.', 'ON THEIR FEET.', name.length > 16 ? name + '!' : name + '. ' + name + '.'][b.heat] || '';
+  return b.heat===6 ? name+'!' : ComicHud.matchCrowd(b).text;
 }
 function bookedResultLine(b) {
   if (b.format==='rumble') return '';
@@ -16733,7 +16734,7 @@ function updateBoutCamera() {
     delete art.dataset.plate;
     art.dataset.shot = wide ? 'wide' : 'depth';
     art.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    const base = pinSetup ? 105 : wide ? 142 : 139;
+    const base = pinSetup ? 98 : wide ? 142 : 139;
     const pixelW = art.clientWidth, pixelH = art.clientHeight;
     const ratio = pixelW > 0 && pixelH > 0 ? pixelW / pixelH : 2.3;
     const comic = matchMedia('(min-width:980px)').matches &&
@@ -16749,7 +16750,7 @@ function updateBoutCamera() {
     // A tall window shows the raked seats above the ring instead of empty dark.
     const height = Math.min(base + 100, Math.max(base, width / ratio));
     art.toggleAttribute('data-tall', height > base + 6);
-    const x = (pinSetup?(ringCoverScene.side==='over'?269:238):250) - width / 2, y = 155 - height;
+    const x = (pinSetup?(ringCoverScene.side==='over'?269:197):250) - width / 2, y = 155 - height;
     art.setAttribute('viewBox', [x,y,width,height].join(' '));
     // Keep the illustrated apron partner inside the wide/tag camera edge.
     const apronX=Math.min(140,Math.max(62,x+25));
@@ -17764,6 +17765,7 @@ function activeRingCover(state) {
 }
 function clearRingCover() {
   if (ringCoverScene) cancelChallengeJob(ringCoverScene.refJob);
+  hidePinCrowd();
   ringCoverScene=null;
   const art=$('boutArt');
   delete art.dataset.coverScene;
@@ -17811,7 +17813,11 @@ function layoutRingCover() {
     for(const [k,v] of Object.entries({cx,cy,rx,ry})) $(id).setAttribute(k,v);
   }
   setImage('coverVictimArt',victim,{x:opponentCut,y:mat+1-vh,width:vw,height:vh});
-  shade('coverVictimShadow',opponentCut+vw*.47,mat-3,vw*.43,3.9);
+  // Concentrate the darkest contact below the shoulder blades. The
+  // existing flat cel's foreground glove is lower than the back.
+  const backY=under && player==='bushido' && !escaped ? mat+1-vh*.27 : mat-4;
+  shade('coverVictimShadow',opponentCut+vw*.50,backY-1,vw*.44,3);
+  shade('coverBackContact',opponentCut+vw*.29,backY,vw*.22,2.4);
   setImage('coverPressArt',press,{x:coverRight-cw,y:mat-ch,width:cw,height:ch});
   const presser=$('coverPressArt');
   if(under && winner==='robby') presser.setAttribute('transform','translate('+(coverRight*2-cw)+' 0) scale(-1 1)');
@@ -17821,13 +17827,17 @@ function layoutRingCover() {
     const width=Math.min(148,pair.aspect*72),height=width/pair.aspect;
     setImage('coverPairArt',pair,{x:opponentCut+2,y:mat+1-height,width,height});
     shade('coverVictimShadow',opponentCut+width*.49,mat-2,width*.45,4.5);
+    shade('coverBackContact',opponentCut+width*.37,mat-3,width*.20,2.5);
   }
   if(style) art.dataset.coverStyle=style;
   else delete art.dataset.coverStyle;
-  const refX=(under?247:207)-rw*.37;
-  const refMat=mat-27;
+  // Place the count to the left of the shoulders, with the counting
+  // hand pointing in and the referee's face clear of the cover wrestler.
+  const shoulderX=opponentCut+(under?36:31);
+  const refX=shoulderX-rw*(state.refStrike?.91:.94);
+  const refMat=mat-(under?19:16);
   setImage('coverRefArt',ref,{x:refX,y:refMat-rh,width:rw,height:rh});
-  shade('coverRefShadow',refX+rw*.46,refMat-1,rw*.4,3.3);
+  shade('coverRefShadow',refX+rw*.43,refMat-2,rw*.36,2.6);
   art.dataset.coverScene=state.mode;
   art.dataset.coverSide=side;
   art.dataset.coverState=phase;
@@ -17845,6 +17855,21 @@ function beginRingCover(it,side,mode,rope=false) {
   ringCoverScene={it,side,mode,rope,phase:'cover',refStrike:false,refJob:null};
   updateBoutCamera();
 }
+function hidePinCrowd() {
+  const rail=$('crowdInsert');
+  if(rail.dataset.call==='pin-tension')rail.hidden=true;
+}
+function showPinCrowd(state, counted) {
+  if(state.side!=='under' || state.it.b.drill)return;
+  const mood=ComicHud.matchCrowd(state.it.b,{under:true,counted});
+  if(mood.pose!=='watch' || mood.level==='quiet')return;
+  const rail=$('crowdInsert'), image=rail.querySelector('img'), src=artworkURL(mood.art);
+  rail.dataset.call='pin-tension';rail.dataset.scene='worried';
+  image.onerror=()=>{if(rail.dataset.call==='pin-tension')rail.hidden=true;};
+  if(image.getAttribute('src')!==src)image.src=src;
+  rail.querySelector('figcaption').textContent=mood.text;
+  rail.hidden=false;
+}
 function showRingCoverCount(n) {
   const state=ringCoverScene,count=$('pinCount');
   count.hidden=false;
@@ -17854,6 +17879,7 @@ function showRingCoverCount(n) {
   count.dataset.beat=String(n);
   playCues(['pinSlap']);
   if (!activeRingCover(state))return;
+  if(n===1 || n===3)showPinCrowd(state,n===3);
   cancelChallengeJob(state.refJob);
   state.refStrike=true;
   layoutRingCover();
@@ -17870,6 +17896,7 @@ function releaseRingCover() {
   if (!activeRingCover(state)) return;
   cancelChallengeJob(state.refJob);
   state.refStrike=false;state.phase='escape';
+  hidePinCrowd();
   $('pinCount').hidden=true;
   delete $('ringFrame').dataset.counting;
   delete $('boutArt').dataset.coverTease;
@@ -17880,7 +17907,7 @@ function releaseRingCover() {
   stamp.textContent=stamp.dataset.release==='tag'?'SAVE AT TWO!':state.rope?'ROPE BREAK!':'ONLY TWO · SHOULDER UP!';
   stamp.hidden=false;
   layoutRingCover();
-  playCues(state.tagAction==='break'?['mat','ringRise']:state.rope?['ropes','ringRise']:[state.it.b.heat>=4?'cheer':'clap']);
+  playCues(state.tagAction==='break'?['mat','ringRise']:state.rope?['ropes',...(state.it.b.heat>=4?['ringRise']:[])]:[ComicHud.matchCrowd(state.it.b).cue].filter(Boolean));
 }
 function stopPinVictory() {
   cancelChallengeJob(pinVictoryTimer);
@@ -18023,7 +18050,8 @@ function runPinFinish(it,pose,impact,won) {
       const party=birthdayCleanPin(it.b,it.b.last.result,'pin');
       const partySplash=party && it.b.heat>=4;
       if (!it.b.drill && (!party || partySplash)) finishStamp({won},'pin',line,{party:partySplash});
-      playCues(['bell', it.b.drill || (party && !partySplash) ? 'clap' : warRookieMatch(it.b) ? (it.b.heat>=5?'ringRoar':'clap') : won || behind==='roar' ? 'ringRoar' : 'boo']);
+      const support=ComicHud.matchCrowd(it.b,{under:!won,counted:true});
+      playCues(support.cue?['bell',support.cue]:['bell']);
       if (!party || partySplash) {
         art.dataset.cheer = 'true';
         frame.dataset.pop = 'true';
@@ -18183,11 +18211,12 @@ new MutationObserver(()=>{
   aside.hidden=!pin;
   if(pin){
     const item=s.q?.[s.qi], b=item?.b;
-    const reaction=b ? ComicHud.crowdRead(b)[0] : 'watch';
-    const path='assets/crowd-inserts/'+(reaction==='down'?'boos':b?.carny==='party'?'birthday':'front-row')+'.webp';
-    const image=aside.querySelector('img'), src=artworkURL(path);
+    const mood=b ? ComicHud.matchCrowd(b,{under:b.finish==='loss'}) : ComicHud.crowdMood(0);
+    const image=aside.querySelector('img'), src=artworkURL(mood.art);
+    aside.dataset.crowdLevel=mood.level;
+    aside.dataset.crowdMood=b?.finish==='loss' && mood.pose==='watch' && mood.level!=='quiet'?'worried':mood.pose;
     if(image.getAttribute('src')!==src)image.src=src;
-    aside.querySelector('figcaption').textContent=b ? crowdLine(b) || 'Eyes on the ring.' : 'Eyes on the ring.';
+    aside.querySelector('figcaption').textContent=mood.text;
     aside.querySelector('.pin-comic-read strong').textContent=b?.finish==='loss'?'Sell the pin!':'Take the pin!';
     const prompt=pin.querySelector('p');
     if(prompt)prompt.textContent='Start the count. Press again when the marker hits gold.';
@@ -18253,8 +18282,8 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
     const corner=b.saltlineOvertime==='corner', loud=b.heat>=3;
     const picture=panel.querySelector('img');
     picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
-    picture.src=artworkURL(corner?'assets/comic-moves/lock-up.webp':'assets/story-moments/saltline-front-row.webp');
-    panel.querySelector('blockquote').textContent=corner?'I’VE GOT YOU.':loud?'ONE MORE!':'CLAP. CLAP.';
+    picture.src=artworkURL(corner?'assets/comic-moves/lock-up.webp':loud?'assets/story-moments/saltline-front-row.webp':ComicHud.matchCrowd(b).art);
+    panel.querySelector('blockquote').textContent=corner?'I’VE GOT YOU.':loud?'ONE MORE!':'THEY’RE WATCHING…';
     panel.querySelector('figcaption').textContent=corner?'Robby · Back in step':loud?'The front row joins in':'Still a quiet room';
     panel.dataset.speaker=corner?'you':'crowd';
     panel.dataset.beat='exchange';panel.dataset.reaction='saltline-overtime';
@@ -18447,7 +18476,7 @@ function syncEntranceOrgan(){
   } catch {}
 }
 function dismissRingEntrance(ringBell=true){entranceRun?.finish(ringBell);}
-function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'hall',crowd='clap',heelLeft=false,heelRight=!heelLeft},onBell){
+function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'hall',crowdRating=2,heelLeft=false,heelRight=!heelLeft},onBell){
   dismissRingEntrance(false);
   if(FAST || document.hidden || document.querySelector('dialog[open]') || (!left.portrait && !right.portrait && !left.partner && !right.partner)){onBell();return;}
   const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18555,10 +18584,25 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
       }
       art.append(actor);
     }
-    art.append(front);
+    const referee=node('img','walkout-ref');
+    referee.alt='';referee.src=artworkURL('assets/referee/'+(walkoutVenue==='yard'?'club':'hall')+'.webp');
+    referee.onerror=()=>{referee.hidden=true;};
+    const camera=node('div','walkout-camera');
+    camera.append(...art.children,referee,front);
+    art.replaceChildren(camera);
     const cap=node('figcaption','ring-walkout-name');
     cap.append(node('strong','',fighter.name),node('small','',fighter.line));lane.append(art,cap);
-    stage.replaceChildren(lane);
+    const mood=ComicHud.crowdMood(crowdRating,{heel:fighter.heel,party:walkoutVenue==='yard'});
+    const reactions=node('aside','walkout-reactions');
+    reactions.dataset.level=mood.level;reactions.dataset.pose=mood.pose;
+    const close=node('figure','walkout-reaction-close'), cut=node('figure','walkout-reaction-hands');
+    const shot=node('img');shot.alt='';shot.src=artworkURL(mood.art);
+    const hands=node('img');hands.alt='';hands.src=artworkURL(mood.detail);
+    const cheer=!fighter.heel && Number(crowdRating)>=5 ? fighter.name.toUpperCase()+'!' : mood.text;
+    close.append(shot,node('figcaption','',cheer));
+    cut.append(hands,node('figcaption','',mood.pose==='down'?'THUMBS DOWN':mood.pose==='up'?'FRONT ROW APPROVAL':mood.pose==='clap'?'A LITTLE APPLAUSE':'WAITING FOR THE BELL'));
+    reactions.append(close,cut);
+    stage.replaceChildren(lane,reactions);
     music.hidden=!run.sermon;if(run.sermon)labelMusic();
     next.hidden=index===order.length-1;
     if(next.hidden && document.activeElement===next)skip.focus({preventScroll:true});
@@ -18571,7 +18615,7 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
     };
     tick();timer=setTimeout(takeSpotlight,duration);
     if(run.sermon)clock=setInterval(tick,1000);
-    playCues([fighter.heel?'boo':crowd==='boo'?'cheer':crowd]);
+    if(mood.cue)playCues([mood.cue]);
     syncEntranceOrgan();
   };
   next.onclick=takeSpotlight;
@@ -18849,7 +18893,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         left:entranceFighter(johnny?'robby':entryKey,johnny?'Robby':activeRingBilling(it),team?(johnny?entryKey:'robby'):'',johnny?activeRingBilling(it):'Robby'),
         right:entranceFighter(rightKey,opponent),
         mode:s.circuit?'circuit':'story',venue:it.ctx?.loc||'Tonight’s card',walkoutVenue:b.carny==='party'?'yard':'hall',heelLeft:mercRingLook(b)||b.circuitPersona==='heel'||!!b.heelCharacter,
-        crowd:it.venue==='pcyc'||b.carny==='party'?'clap':b.mask||b.heelCharacter?'boo':b.heat>=3?'cheer':'clap'
+        crowdRating:b.heat
       },bell);
     }
   }
@@ -19098,7 +19142,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const statDelta = (value,old) => animate && Number.isFinite(old) ? value-old : 0;
   drawMatchMeter('boutHeat',b.heat,6,b.drill ? 'Watching the drill' : support && !b.heelCued
     ? ['Quiet','Watching','Stirring','Boos','Loud boos','On their feet','Roaring'][b.heat]
-    : ['Quiet','Watching','Stirring','Clapping','Loud','On their feet','Roaring'][b.heat],true,statDelta(b.heat,last?.heatBefore));
+    : ['Quiet','Watching','Stirring','Engaged','Loud','On their feet','Roaring'][b.heat],true,statDelta(b.heat,last?.heatBefore));
   const crowdState = comebackCrowd(b);
   const why = $('meterWhy');
   if (why) why.textContent = crowdState === 'quiet'
@@ -19121,8 +19165,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   $('matchLeftBill').textContent=$('pname').textContent;
   $('matchRightBill').textContent=$('rname').textContent;
   const reaction=$('matchCrowdPanel'), crowdShot=reaction.querySelector('img');
-  const crowdPath=b.carny==='party'?'birthday':b.mask||b.heelLed?'boos':'front-row';
-  const crowdSrc=artworkURL('assets/crowd-inserts/'+crowdPath+'.webp');
+  const crowdSrc=artworkURL(ComicHud.matchCrowd(b).art);
   if(crowdShot.getAttribute('src')!==crowdSrc){
     crowdShot.src=crowdSrc;
     crowdShot.onerror=()=>{reaction.hidden=true;};
@@ -19668,10 +19711,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const ending = matchEnding(b,result);
       const pin = ending === 'pin';
       const kick = motion === 'near-you' || motion === 'near-opp' || ropeFalseFinish(b.last);
-      const crowdCue = move==='give-ash-finisher' && !result ? ['clap'] : move==='show-ash-boos' && !result && b.heat>b.last.heatBefore ? ['boo']
-        : !result && !kick && b.heat > b.last.heatBefore
-        ? b.heelLed && b.heelCued ? (b.heelSupport >= 3 ? ['ringRoar'] : ['clap']) : b.mask ? ['boo'] : b.heat >= 4 ? ['ringRoar'] : b.heat >= 2 ? ['ringRise'] : []
-        : [];
+      const responseCue=ComicHud.matchCrowd(b).cue;
+      const crowdCue=!result && !kick && b.heat>b.last.heatBefore && responseCue ? [responseCue] : [];
       const cue = ending === 'elimination' ? (result.won ? ['mat','bell','ringRoar'] : ['mat'])
         : pin ? ((motion==='slam'||resultIsHeelKick(b.last)) && actionCue ? [actionCue] : [])
         : kick ? []
@@ -24165,14 +24206,14 @@ function kayfabeCall(run,key) {
       kayfabeMark(run,'theirDamage','ribs');run.position='centre';
       run.momentum=Math.min(3,run.momentum+1);run.lastVisual=key==='signature'?'signature':'rival';
       run.log=key==='shortcut'?'The referee can’t disqualify you tonight. The crowd lets you know exactly what they thought of that.':
-        (run.player==='bushido'?'The 360 heel kick lands!':run.player==='merc'?'Merc lands the chokeslam!':'The signature lands!')+' The room comes up as one.';
+        (run.player==='bushido'?'The 360 heel kick lands!':run.player==='merc'?'Merc lands the chokeslam!':'The signature lands!')+(kayfabeCrowdRating(run)>=4?' The room comes alive.':'');
     } else if(KAYFABE_TELLS[kayfabeTell(run)].counter===key){
       run.other=Math.max(0,run.other-(key==='counter'?3:2));
       if(key==='hold')run.holds=(run.holds||0)+1;
       kayfabeMark(run,'theirDamage',key==='hold'?'shoulder':key==='counter'?'legs':'ribs');
       run.position=key==='strike'?'ropes':'centre';
       run.momentum=Math.min(3,run.momentum+1);run.lastVisual='rival';
-      run.log=key==='counter'?'You catch him coming in! The crowd is on its feet.':
+      run.log=key==='counter'?('You catch him coming in!'+(kayfabeCrowdRating(run)>=4?' The room comes alive.':'')):
         key==='hold'?'Nowhere to go. You take the centre and make him fight out.':'He turned his back and you made him pay for it!';
     } else {
       run.body=Math.max(0,run.body-(run.active.rule==='cage'?3:2));
@@ -24287,6 +24328,16 @@ function kayfabePackage(run,attract) {
   if(run.round===5 && run.phase==='card')return 'replay';
   const card=run.active||kayfabeCard(run);
   return card.rule==='cage'?'cage':card.belt?'title':'';
+}
+// TV has no Story Crowd meter. Use the broadcast angle and recent form
+// for the opening reception, then let momentum lift the room during the bout.
+function kayfabeHeel(run) {
+  return run.angles?.[run.round]==='heel' || ['merc','leroy','cleric','rocco','bull','accountant'].includes(run.player);
+}
+function kayfabeCrowdRating(run) {
+  const angle=run.angles?.[run.round];
+  const form=(run.results||[]).slice(-3).filter(r=>r.won).length;
+  return Math.min(6,1+form+Math.max(run.momentum||0,angle==='crowd'||angle==='heel'?2:0));
 }
 function kayfabeMeters(run) {
   return [['Health',run.body,run.maxBody,'body'],['Stamina',run.wind,5,'wind'],
@@ -24424,7 +24475,7 @@ function renderKayfabe(){
         const tvFighter=(key,name)=>entranceFighter(key,name||KAYFABE_CAST[key].name);
         const heels=['merc','leroy','cleric','rocco','bull','accountant'];
         playRingEntrance({left:tvFighter(run.player),right:tvFighter(rival,card.thrall?'The Hollow Enforcer':''),
-          mode:'tv',venue:card.name,heelLeft:angle==='heel' || heels.includes(run.player),heelRight:!!card.thrall || heels.includes(rival),crowd:'cheer'},()=>playCues(['bell']));
+          mode:'tv',venue:card.name,heelLeft:kayfabeHeel(run),heelRight:!!card.thrall || heels.includes(rival),crowdRating:kayfabeCrowdRating(run)},()=>playCues(['bell']));
       }));
     } else if(run.phase==='recap'){
       const last=run.results.at(-1);
@@ -24458,6 +24509,9 @@ function renderKayfabe(){
         panel.append(strip);
       }
       if(moment)table.append(el('strong','ktv-impact',moment));
+      const tvMood=ComicHud.crowdMood(kayfabeCrowdRating(run),{under:run.cover,heel:kayfabeHeel(run)});
+      const rail=el('div','ktv-rail',tvMood.text);rail.dataset.reaction=tvMood.pose;
+      const gesture=el('img');gesture.alt='';gesture.src=artworkURL(tvMood.detail);rail.prepend(gesture);table.append(rail);
       for(const key of kayfabeChoices(run)){
         const label=key==='signature'?(run.player==='bushido'?'360 heel kick':run.player==='merc'?'Chokeslam':KAYFABE_MOVES[key].label):KAYFABE_MOVES[key].label;
         const call=pick(({counter:'Catch the charge',hold:'Catch them in a hold',recover:'Catch your breath'})[key]||label,

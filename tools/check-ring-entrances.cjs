@@ -25,6 +25,7 @@ const c=vm.createContext({FAST:false,matchMedia:()=>({matches:false}),performanc
  setTimeout:(f,d)=>{const id=next++;timers.set(id,{f,d});return id;},clearTimeout:id=>timers.delete(id),
  setInterval:(f,d)=>{const id=next++;intervals.set(id,{f,d});return id;},clearInterval:id=>intervals.delete(id)
 });
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../comic-hud.js'),'utf8'),c);
 vm.runInContext(html.slice(from,to)+'\nthis.api={WALKOUT_PORTRAITS,WALKOUT_SALUTES,entranceFighter,entranceKeyForArt,entranceClock,entranceOrganBuffer,playRingEntrance,dismissRingEntrance};',c);
 const api=c.api, ring=()=>{bells++;};
 assert.equal(api.entranceKeyForArt('assets/wrestlers/gabe-ready.webp','Gabe Ward'),'gabe');
@@ -43,10 +44,10 @@ const name=()=>lane().children[1].children[0].textContent;
 const advance=()=>[...timers.values()][0].f();
 const footer=()=>modal.children.at(-1).children;
 for(const mode of ['story','circuit','tv']){
- api.playRingEntrance({left:leroy,right:bushido,mode,heelLeft:true},ring);
- assert.equal(modal.dataset.presentation,mode);assert.equal(modal.children[1].children.length,1);
+ api.playRingEntrance({left:leroy,right:bushido,mode,heelLeft:true,crowdRating:5},ring);
+ assert.equal(modal.dataset.presentation,mode);assert.equal(modal.children[1].children.length,2);
  assert.equal(lane().dataset.heel,'true');assert.equal(name(),'Leroy Read');
- const [,actor]=lane().children[0].children;
+ const [,actor]=lane().children[0].children[0].children;
  assert.equal(actor.children[0].src,'assets/entrances/leroy-front.webp');
  assert.equal(actor.children[1].src,'assets/entrances/leroy-pose.webp');
  actor.children[1].onload();assert.equal(actor.dataset.poseReady,'true');
@@ -54,7 +55,7 @@ for(const mode of ['story','circuit','tv']){
  assert.equal([...timers.values()][0].d,2400);
  const before=bells;
  advance();assert.equal(name(),'Bushido');assert.equal(lane().dataset.heel,'false');
- assert.equal(modal.children[1].children.length,1);assert.equal(bells,before);
+ assert.equal(modal.children[1].children.length,2);assert.equal(bells,before);
  advance();assert.equal(bells,before+1);
  assert.ok(!modal.open&&!modal.isConnected&&timers.size===0);
 }

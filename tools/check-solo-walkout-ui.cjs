@@ -14,6 +14,10 @@ const {resolve}=require('node:path');
    await page.locator('#ktvContent [data-fighter=bushido]').click();
    await page.getByRole('button',{name:'Go live as Bushido'}).click();
    await page.getByRole('button',{name:/Let your wrestling answer/}).click();
+   if(width===1366 && process.env.ENTRANCE_SHOTS){
+    // A fixture with three prior wins lets us capture a strong reception too.
+    await page.evaluate(()=>{kayfabeRun.results=[{won:true},{won:true},{won:true}];});
+   }
    await page.getByRole('button',{name:'Start match',exact:true}).click();
    const entry=page.locator('.ring-walkout[open]');
    const caption=entry.locator('.ring-walkout-name strong');
@@ -28,6 +32,16 @@ const {resolve}=require('node:path');
    assert.ok(whole.width>=width-1&&whole.height>=height-1&&whole.x<=1&&whole.y<=1,JSON.stringify(whole));
    assert.notEqual(await caption.textContent(),'Bushido');
    await inView(skip);
+   const rail=entry.locator('.walkout-reactions');
+   assert.ok(await rail.isVisible());
+   await inView(rail);
+   await entry.locator('.walkout-ref').evaluate(img=>img.decode());
+   assert.ok(await entry.locator('.walkout-ref').isVisible());
+   const motion=await rail.locator('.walkout-reaction-hands img').evaluate(el=>getComputedStyle(el).animationName);
+   if(width!==1366) assert.equal(motion,'none','Reduced motion uses static panels');
+   const moods=await page.evaluate(()=>[0,2,4,6].map(rating=>ComicHud.crowdMood(rating)));
+   assert.deepEqual(moods.map(m=>m.pose),['watch','clap','up','up']);
+   assert.deepEqual(moods.map(m=>m.cue),[null,null,'ringRise','ringRoar']);
    const ring=entry.locator('.walkout-ring');
    assert.equal(await ring.locator('.walkout-rope').count(),3,'Three closed ropes at four corners in the fallback');
    assert.ok((await ring.locator('.walkout-rope').evaluateAll(paths=>paths.every(p=>p.getAttribute('d').endsWith('Z')))));
@@ -43,14 +57,14 @@ const {resolve}=require('node:path');
     const near=entry.locator('.walkout-foreground');
     assert.notEqual(await near.evaluate(el=>getComputedStyle(el).maskImage),'none');
     const scale=await actor.evaluate(el=>el.offsetHeight/el.parentElement.clientHeight);
-    assert.ok(scale>=.39&&scale<=.43,'TV wrestler height is tied to the ring at the standing mark: '+scale);
+    assert.ok(scale>=.49&&scale<=.53,'TV wrestler height is tied to the ring at the standing mark: '+scale);
    }
 
    const shot=async name=>{
     const dir=process.env.ENTRANCE_SHOTS;
     if(dir&&width===1366){
      await page.waitForFunction(()=>document.querySelector('.ring-walkout [data-pose-ready] .walkout-salute')?.naturalWidth>0);
-     await page.waitForTimeout(1320);
+     await page.waitForTimeout(1420);
      await page.screenshot({path:resolve(dir,name+'.png')});
     }
    };
@@ -75,6 +89,7 @@ const {resolve}=require('node:path');
     assert.equal(await entry.getAttribute('data-presentation'),'story');
     assert.notEqual(await caption.textContent(),'Bushido');
     assert.match(await entry.locator('.walkout-venue-plate').getAttribute('src'),/venue-yard/);
+    assert.equal(await rail.getAttribute('data-level'),'building');
     await shot('spotlight-birthday');
     await skip.click();
     assert.equal(await entry.count(),0);
