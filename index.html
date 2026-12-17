@@ -1192,7 +1192,7 @@
   /* The camera is over the near-side canvas, not outside the apron. */
   .bout-art[data-canvas-shot] :is(.arena-wash, .arena-apron, .arena-name, .arena-decor) { display: none; }
   .bout-art[data-canvas-shot] .canvas-foreground { display: inline; }
-  .bout-art[data-canvas-shot] .painted-pair { clip-path: url(#arenaCameraClip); }
+  .bout-art[data-canvas-shot] :is(.painted-pair,#tagRefLane) { clip-path: url(#arenaCameraClip); }
   .bout-art[data-canvas-shot][data-opp-art="true"] .ring-feet-hidden { display: none; }
   .canvas-foreground, .painted-contact { display: none; }
   .bout-art[data-canvas-shot="down"] .canvas-foreground { opacity: .86; }
@@ -2416,17 +2416,19 @@
                   <path d="M-4 7v12m4-13v13m4-12v12m-9-10-6 9m16-8 8 8" stroke="#d4c9bf" fill="none" stroke-width="1.6"/>
                   <path d="M-5 9-18 5M5 9l13-4" class="ref-rope-break"/>
                 </g>
+                <g id="tagApronActors" aria-hidden="true">
+                  <g id="tagApronHome"><g class="tag-apron-depth"><image id="tagApronHomeArt" preserveAspectRatio="xMidYMax meet"/></g></g>
+                  <g id="tagApronAway"><g class="tag-apron-depth"><image id="tagApronAwayArt" preserveAspectRatio="xMidYMax meet"/></g></g>
+                  <use class="tag-rear-rail" href="#tagRearRope" aria-hidden="true"/>
+                </g>
+                <g id="tagRefLane"/>
+                <g id="tagHomeForeground" aria-hidden="true"/>
                 <g class="tag-you"><g id="boutYou" class="bout-fighter bout-player"><use class="wide-only" href="#boutWrestler" x="142" y="25" width="70" height="95"/><use class="depth-only" href="#boutWrestlerBack" x="124" y="4" width="98" height="122"/></g></g>
                 <g class="tag-johnny tag-extra"><g id="boutJohnny" class="bout-fighter">
                   <use href="#boutWrestler" x="142" y="25" width="70" height="95"/>
                   <ellipse id="robbyPartnerShadow" cx="166" cy="141" rx="26" ry="3.8" fill="#201925" opacity=".56"/>
                   <image id="robbyPartnerArt" preserveAspectRatio="xMidYMax meet"/>
                 </g></g>
-                <g id="tagApronActors" aria-hidden="true">
-                  <g id="tagApronHome"><g class="tag-apron-depth"><image id="tagApronHomeArt" preserveAspectRatio="xMidYMax meet"/></g></g>
-                  <g id="tagApronAway"><g class="tag-apron-depth"><image id="tagApronAwayArt" preserveAspectRatio="xMidYMax meet"/></g></g>
-                  <use class="tag-rear-rail" href="#tagRearRope" aria-hidden="true"/>
-                </g>
                 <g class="arena-visitor"><g class="bout-fighter bout-opp"><use href="#boutWrestler" transform="translate(358 25) scale(-1 1)" width="70" height="95"/></g></g>
                 <g class="painted-pair">
                   <g class="arena-ref arena-ref-illustration">
@@ -13214,6 +13216,7 @@ function runTagFiveCount(box,it,onDone,onBack) {
     if(!live()||done)return;
     done=true;cancelChallengeJob(job);
     delete $('boutArt').dataset.tagFiveCount;
+    layerTagHelper(false);
     panel.dataset.result=n===5?'warning':n===4?'big':'clean';
     number.textContent=n===5?'WARNING':n===4?'OUT AT FOUR':'CLEAR';
     call.textContent=n===5?'Five. The referee breaks it up.':exit+' clears the ring.';
@@ -13223,6 +13226,7 @@ function runTagFiveCount(box,it,onDone,onBack) {
   function count(){
     if(!live()||done)return;
     ++tick;panel.dataset.count=String(tick);
+    if(tick===1)layerTagHelper(true);
     $('boutArt').dataset.tagFiveCount=String(tick);
     number.textContent=tick===4?'4!':String(tick);
     call.textContent=tick===4?'Four. Get out now.':String(tick);
@@ -16748,6 +16752,9 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
   return true;
 }
 function renderRingReferee(b, venue) {
+  const referee=$('boutRefArt').parentElement;
+  const layer=b.tag && !b.turnDisplayed?$('tagRefLane'):$('boutArt').querySelector('.painted-pair');
+  if(referee.parentElement!==layer)layer.prepend(referee);
   const art=$('boutArt'), key=b.drill ? 'training' : ['pcyc','awf','widebay'].includes(venue) ? 'hall' : 'club';
   const [x,y,width,height]=b.drill ? [224,65,38,73] : b.tag && !b.turnDisplayed ? [219,34,56,78] : [224,37,44,61];
   setSvgArt($('boutRefArt'),'assets/referee/'+key+'.webp',{x,y,width,height});
@@ -18238,6 +18245,10 @@ function tagApronPaths(it,team) {
     mercRingLook(b)?'assets/action-poses/merc-ready.webp':'assets/action-poses/bushido-ready.webp',
     away:team.oppApron};
 }
+function layerTagHelper(inRing) {
+  const helper=$('tagApronHome'), lane=$(inRing?'tagHomeForeground':'tagApronActors');
+  if(helper.parentElement!==lane)lane.prepend(helper);
+}
 function drawTagAprons(it,team) {
   const paths=team?tagApronPaths(it,team):{};
   for(const [side,cx,flip] of [['home',75,false],['away',425,true]]){
@@ -19019,6 +19030,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   drawTagAprons(it,team);
   delete art.dataset.tagFiveCount;
   art.toggleAttribute('data-tag-double',!!team && !!animate && last?.move==='pair-double' && last.motion==='strike');
+  const helperEnters=art.hasAttribute('data-tag-double') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  layerTagHelper(helperEnters);
+  if(helperEnters) $('tagApronHome').addEventListener('animationend',()=>{
+    if(art.hasAttribute('data-tag-double') && !art.hasAttribute('data-tag-five-count'))layerTagHelper(false);
+  },{once:true});
   art.toggleAttribute('data-takeover',!!last && !result && b.controlLostAt===b.phase);
   art.dataset.bushidoGear = 'true';
   const roster=circuitRingRoster();
