@@ -21370,6 +21370,7 @@ const SOUND_CUES = {
   blockedMove:{ notes:[240,155], wave:'triangle', gap:.085, length:.10, level:.08 },
   bell:   { notes:[756,1048], wave:'sine', gap:.088, length:.25, level:.06 },
   count:  { notes:[988], wave:'sine', gap:0, length:.42, level:.11, hold:.62 },
+  sacrificeCut:{ notes:[93,67],wave:'sine',gap:.15,length:.32,level:.085 },
   cameraSnap:{ noise:true, freq:2280, q:1.7, length:.054, level:.038 },
   pinSlap:{ noise:true, freq:430, q:.77, length:.16, level:.125 },
   clap:   { noise:true, freq:1800, q:.68, length:.095, level:.07 },
@@ -23462,6 +23463,8 @@ function kayfabeCard(run) {
   // Each role is separate from billing. Nobody is a second copy of the playable character.
   if(run.player==='leroy'){
     if(i===3)return {...b,story:'Marlowe slides the contract over. You initial the purse and skip the last page. Under the desk, a black envelope is already waiting with your name on it.'};
+    if(i===7)return {...b,name:'One Line in the Contract',
+      story:'Marlowe points to the small print. The title match is off the table tonight. Win this one, and he’ll have to live with the last date written on the contract.'};
     if(i===9)return {...b,story:'Cleric stops beside you on his way to the altar. “You’ve spent the year deciding who pays.” He taps the black envelope. Marlowe stops the camera before you can open it.'};
     if(i===10)return {...b,name:'A Place at the Altar',opponent:'cleric',
       story:'You ask Cleric what your name is doing on the envelope. He doesn’t answer. Behind him, Marlowe is already taking your photo off next season’s poster.'};
@@ -23501,9 +23504,11 @@ function kayfabeCard(run) {
 }
 function kayfabePlainCard(run) {
   const i=run.round,[name,rule,intro]=KAYFABE_EPISODES[i],won=run.results.filter(row=>row.won).length;
-  const title=rule==='title' && (run.champion===run.player || run.wonQualifier || (i===7?won>=4:won>=5));
-  const defense=i===8 && run.champion===run.player;
-  const championAway=run.champion===run.player;
+  // In Leroy's story there can only be one real title shot: the finale.
+  const leroy=run.player==='leroy';
+  const title=rule==='title' && (!leroy || i===11) && (run.champion===run.player || run.wonQualifier || (i===7?won>=4:won>=5));
+  const defense=i===8 && run.champion===run.player && !leroy;
+  const championAway=run.champion===run.player && !leroy;
   const opponent=title && !championAway ? run.champion : defense ? (run.lastChampion || run.initialChampion) :
     [0,1,2,4,8,11].includes(i) ? run.rival :
       i===5 ? (run.angles[3]==='ally'?run.ally:run.rival) : run.field[(i+1)%run.field.length];
@@ -23602,8 +23607,17 @@ function kayfabeChoices(run) {
 }
 function kayfabeFinish(run,won,method='pin'){
  const {opponent,belt}=run.active;
+ if(run.player==='leroy' && run.round===11){
+   if(won){
+     run.log=method==='submit'?'The referee reaches to call it. The lights cut before he can.':
+       'ONE! TWO! The lights cut before the referee’s hand can hit three.';
+     run.results.push({opponent,won:false,belt,method:'sacrifice'});
+   } else run.results.push({opponent,won:false,belt,method});
+   run.phase='finale';
+   return;
+ }
  run.results.push({opponent,won,belt,method});
- if(belt && ((won&&run.champion!==run.player)||(!won&&run.champion===run.player))){
+ if(run.player!=='leroy' && belt && ((won&&run.champion!==run.player)||(!won&&run.champion===run.player))){
    run.lastChampion=run.champion;run.champion=won?run.player:opponent;
  }
  if([6,10].includes(run.round) && won)run.wonQualifier=true;
@@ -23705,12 +23719,12 @@ function kayfabeSignOff(run) {
   if(run.phase!=='finale')return null;
   const last=run.results.at(-1);
   if(run.player==='leroy')return {
-    heading:'The last name on the card',hero:'leroy',sacrifice:true,
-    ticker:'SEASON FINALE · THE SACRIFICE',
-    outro:(last?.won?'They can’t take the three-count off the tape. You won. ':
-      'The referee calls it. You’re on your feet before Marlowe climbs through the ropes. ')+
-      (run.champion==='leroy'?'Marlowe declares the title vacant. You set it on the apron before he can reach for it. ':'')+
-      'Cleric holds up the black envelope. “The offering’s been accepted.” The lights cut. When the picture comes back, your corner is empty and your name has been pulled from the roster. Marlowe is already plugging next season.'
+    heading:'The sacrifice',hero:'cleric',sacrifice:true,
+    ticker:'HEAT SPORTS · SIGNAL RESTORED',
+    outro:(last?.method==='sacrifice'?(run.log||'The referee never gets to make the call.')+
+      (last.belt?' No contest. The champion keeps the belt. ':' No contest. '):
+      'The bell sounds, but before Leroy can leave the ring, the lights go out. ')+
+      'When the picture comes back, Leroy is gone. Cleric stands beside a coffin in the middle of the ring. “I took him before the bell. He’s the offering.” He sets the coffin alight. The hard camera holds on the flames. There’s no closing music.'
   };
   if(run.player==='cleric' && run.saga && run.champion===run.player)return {
     heading:'The congregation has its champion',outro:run.angles[9]==='hoard'
@@ -23749,6 +23763,16 @@ function kayfabeRead(){
       !x.angles || Object.entries(x.angles).some(([month,key])=>!/^(?:[0-9]|1[01])$/.test(month) || !Object.hasOwn(KAYFABE_ANGLES,key)))return null;
     if(x.phase!=='card' && (!x.active || !has(x.active.opponent) || x.active.opponent===x.player))return null;
     if(x.phase==='match' && [x.body,x.maxBody,x.other,x.maxOther,x.wind,x.momentum,x.turn].some(n=>!Number.isInteger(n)||n<0))return null;
+    if(x.player==='leroy'){
+      if(x.champion==='leroy')x.champion=has(x.lastChampion)&&x.lastChampion!=='leroy'?x.lastChampion:x.initialChampion;
+      if(x.active?.belt && x.round<11){x.active.belt=false;x.active.rule='standard';}
+      for(const [i,row] of x.results.entries()){
+        if(i<11&&row.won)row.belt=false;
+        if(i===11&&row.won){
+          row.won=false;row.method='sacrifice';x.log='ONE! TWO! The lights cut before the referee’s hand can hit three.';
+        }
+      }
+    }
     return x;
   }catch{return null;}
 }
@@ -23762,7 +23786,7 @@ const KAYFABE_PACKAGES=Object.freeze({
   replay:{art:'assets/kayfabe/blackout-replay.webp',bug:'REPLAY · BACKSTAGE FEED'},
   title:{art:'assets/kayfabe/title-night.webp',bug:'MAIN EVENT · TITLE ON THE LINE'},
   finale:{art:'assets/kayfabe/title-night.webp',bug:'SEASON FINALE · SIGN-OFF'},
-  sacrifice:{art:'assets/kayfabe/cleric-altar.webp',bug:'CUT TO BLACK · END OF CONTRACT'},
+  sacrifice:{art:'assets/kayfabe/leroy-coffin.webp',bug:'LIVE · THE SACRIFICE'},
   intro:{art:'assets/kayfabe/title-night.webp',bug:'HEAT SPORTS · LIVE FROM THE ARENA'}
 });
 function kayfabePackage(run,attract) {
@@ -23795,6 +23819,7 @@ function renderKayfabe(){
   const panel=$('ktvContent'), run=kayfabeRun;
   const finish=run && kayfabeSignOff(run);
   panel.replaceChildren();panel.dataset.episode=run?.phase || 'intro';
+  panel.toggleAttribute('data-sacrifice',!!finish?.sacrifice);
   const el=(tag,klass,copy)=>{const node=document.createElement(tag);if(klass)node.className=klass;if(copy)node.textContent=copy;return node;};
   const pick=(caption,click)=>{const b=el('button','ktv-call',caption);b.type='button';b.onclick=click;return b;};
   const step=(sound=[])=>{if(sound.length)playCues(sound);kayfabeSave(run);renderKayfabe();};
@@ -23840,9 +23865,16 @@ function renderKayfabe(){
   } else if(finish){
     panel.append(header(finish.ticker,finish.heading,finish.outro));
     const results=el('ol','ktv-results');
-    run.results.forEach((row,i)=>results.append(el('li','',(i+1)+'. '+(row.won?'Won · ':'Lost · ')+KAYFABE_CAST[row.opponent].name+
+    run.results.forEach((row,i)=>results.append(el('li','',(i+1)+'. '+(row.method==='sacrifice'?'No contest · ':row.won?'Won · ':'Lost · ')+KAYFABE_CAST[row.opponent].name+
       (row.method==='submit'?' · Submission':'')+(row.belt?' · Title match':''))));
-    table.append(star(finish.hero,!finish.sacrifice && run.champion===run.player?'gold':'red',finish.sacrifice?'spotlight':'ready'),results);panel.append(table,el('p','ktv-tag','FOR HEAT SPORTS, GOOD NIGHT.'));
+    table.append(star(finish.hero,!finish.sacrifice && run.champion===run.player?'gold':'red',finish.sacrifice?'spotlight':'ready'));
+    if(finish.sacrifice){
+      const ledger=el('details','ktv-sacrifice-ledger');
+      ledger.append(el('summary','','Season results'),results);
+      panel.append(table,ledger,el('p','ktv-tag','END OF FEED.'));
+    } else {
+      table.append(results);panel.append(table,el('p','ktv-tag','FOR HEAT SPORTS, GOOD NIGHT.'));
+    }
     controls.append(pick('Back to the broadcast menu',openKayfabe));
   } else {
     const card=run.active||kayfabeCard(run), rival=card.opponent;
@@ -23896,7 +23928,7 @@ function renderKayfabe(){
       if(moment)table.append(el('strong','ktv-impact',moment));
       for(const key of kayfabeChoices(run)){
         const label=key==='signature'?(run.player==='bushido'?'360 heel kick':run.player==='merc'?'Chokeslam':KAYFABE_MOVES[key].label):KAYFABE_MOVES[key].label;
-        controls.append(pick(label+kayfabeMoveRead(run,key),()=>{if(kayfabeCall(run,key))step(run.phase!=='match'?['bell']:
+        controls.append(pick(label+kayfabeMoveRead(run,key),()=>{if(kayfabeCall(run,key))step(run.phase==='finale'&&run.player==='leroy'?['sacrificeCut']:run.phase!=='match'?['bell']:
           run.lastVisual==='kickout'||run.cover?['pinSlap']:key==='rope'?['ropes']:key==='recover'?[]:['mat']);}));
       }
     }

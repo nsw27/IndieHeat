@@ -26,7 +26,7 @@ Heat Sports chooses the sprite for each corner from the last resolved exchange, 
 
 ### Leroy Read: The Sacrifice
 
-Leroy is a Kayfabe pick with his own approved ring kit. The unsigned page and black envelope set up his final booking. The final match plays normally and its result stays on the record: win or lose, Cleric's sacrifice angle writes Leroy out of the promotion. If he ends the match as champion, Marlowe declares the belt vacant on air rather than pretending he lost the match. Earlier TV seasons keep their saved field; Story and Circuit are unchanged.
+Leroy is a Kayfabe pick with his own approved ring kit. Gold Rush is a non-title showcase for him; he can earn one title shot, in the finale. If he reaches the decisive cover or submission, the lights cut before the call. The record shows a no contest, not a win or a belt transfer. A loss still counts as a loss. On the restored TV feed Leroy is gone, and Cleric sets fire to the closed coffin in his place. Earlier seasons keep their saved field; Story and Circuit are unchanged.
 
 ### Before the bell: entrances
 
