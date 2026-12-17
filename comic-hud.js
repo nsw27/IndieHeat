@@ -362,6 +362,31 @@ const ComicHud = (() => {
       badge.classList.remove('comic-vs-pop');void badge.offsetWidth;badge.classList.add('comic-vs-pop');vsShown=it;
     }
   }
-  return {sceneMotion,screenMotion,storyMotion,moveArt,moveInk,movePicture,careerArt,crowdArt,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue};
+  // One bounded burst, no random game state, no input interception and no
+  // frozen particles when reduced motion is active.
+  function celebrate(target, kind) {
+    if ((kind!=='entrance' && kind!=='victory') ||
+        !target?.classList || typeof matchMedia!=='function' ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const layer=document.createElement('div');
+    layer.className='comic-confetti';
+    layer.dataset.cue=kind;
+    layer.setAttribute('aria-hidden','true');
+    const colors=['#ffc743','#fff1a0','#41c6ff','#ff6f84','#ed83d9'];
+    for(let n=0;n<24;n++){
+      const piece=document.createElement('i');
+      const t=(n*37)%101;
+      piece.style.setProperty('--x',(7+(n*31)%86)+'%');
+      piece.style.setProperty('--drift',((n*27)%103-51)+'px');
+      piece.style.setProperty('--twist',(170+(n*49)%460)*(n%2?-1:1)+'deg');
+      piece.style.setProperty('--wait',(n===23?550:t*4)+'ms');
+      piece.style.setProperty('--fall',(n===23?1450:1020+t*4)+'ms');
+      piece.style.setProperty('--chip',colors[n%colors.length]);
+      if(n===23)piece.addEventListener('animationend',()=>layer.remove(),{once:true});
+      layer.append(piece);
+    }
+    target.append(layer);
+  }
+  return {celebrate,sceneMotion,screenMotion,storyMotion,moveArt,moveInk,movePicture,careerArt,crowdArt,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue};
 })();
 

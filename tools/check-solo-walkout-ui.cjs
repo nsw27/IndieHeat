@@ -14,7 +14,7 @@ const {resolve}=require('node:path');
    await page.locator('#ktvContent [data-fighter=bushido]').click();
    await page.getByRole('button',{name:'Go live as Bushido'}).click();
    await page.getByRole('button',{name:/Let your wrestling answer/}).click();
-   if(width===1366 && process.env.ENTRANCE_SHOTS){
+   {
     // A fixture with three prior wins lets us capture a strong reception too.
     await page.evaluate(()=>{kayfabeRun.results=[{won:true},{won:true},{won:true}];});
    }
@@ -31,6 +31,8 @@ const {resolve}=require('node:path');
    const whole=await entry.boundingBox();
    assert.ok(whole.width>=width-1&&whole.height>=height-1&&whole.x<=1&&whole.y<=1,JSON.stringify(whole));
    assert.notEqual(await caption.textContent(),'Bushido');
+   if(['merc','leroy','cleric','rocco','bull','accountant'].includes(rival))
+    assert.equal(await entry.locator('.comic-confetti').count(),0,'No confetti on a heel');
    await inView(skip);
    const rail=entry.locator('.walkout-reactions');
    assert.ok(await rail.isVisible());
@@ -82,6 +84,16 @@ const {resolve}=require('node:path');
    await entry.getByRole('button',{name:'Next wrestler'}).click();
    assert.equal(await entry.locator('.ring-walkout-lane').count(),1);
    assert.equal(await caption.textContent(),'Bushido');
+   assert.equal(await entry.locator('.comic-confetti[data-cue=entrance]').count(),width===1366?1:0);
+   assert.ok(await rail.locator('.walkout-reaction-close').evaluate(el=>{
+    const [art,caption]=el.children;
+    // offset coordinates ignore the one-shot camera push.
+    return art.offsetTop+art.offsetHeight<=caption.offsetTop+1;
+   }),'Reaction captions must not sit over the illustration');
+   if(width===1366){
+    const piece=entry.locator('.comic-confetti i').last();
+    assert.equal(await piece.evaluate(el=>getComputedStyle(el).animationName),'comic-confetti-drop');
+   }
    const billing=entry.locator('.ring-walkout-name'), lane=entry.locator('.ring-walkout-lane');
    const bounds=await lane.boundingBox(), nameBounds=await billing.evaluate(el=>{
     const area=el.parentElement.getBoundingClientRect();
@@ -92,12 +104,12 @@ const {resolve}=require('node:path');
    assert.ok(nameBounds.y+nameBounds.height<bounds.y+bounds.height);
    assert.equal(await billing.evaluate(el=>getComputedStyle(el).animationName),width===1366?'entry-name-hit':'none');
    assert.equal(await entry.locator('.ring-walkout-lane').getAttribute('data-heel'),'false');
-   if(width===1366 && process.env.ENTRANCE_SHOTS){
+   {
     const fan=rail.locator('.walkout-reaction-hands img');
     assert.match(await fan.getAttribute('src'),/fan-thumbs-up[.]webp/);
     await fan.evaluate(img=>img.decode());
     assert.equal(await fan.evaluate(img=>getComputedStyle(img).objectFit),'contain');
-    assert.equal(await fan.evaluate(img=>getComputedStyle(img).animationName),'entry-fan-arrive');
+    assert.equal(await fan.evaluate(img=>getComputedStyle(img).animationName),width===1366?'entry-fan-arrive':'none');
    }
    await shot('spotlight-second');
    const parked=entry.locator('.walkout-parked[data-corner=red] img');
@@ -148,6 +160,8 @@ const {resolve}=require('node:path');
     await entry.waitFor();
     assert.equal(await entry.getAttribute('data-presentation'),'story');
     assert.notEqual(await caption.textContent(),'Bushido');
+   if(['merc','leroy','cleric','rocco','bull','accountant'].includes(rival))
+    assert.equal(await entry.locator('.comic-confetti').count(),0,'No confetti on a heel');
     assert.match(await entry.locator('.walkout-venue-plate').getAttribute('src'),/venue-yard/);
     assert.equal(await rail.getAttribute('data-level'),'building');
     await shot('spotlight-birthday');

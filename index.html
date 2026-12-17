@@ -2057,7 +2057,7 @@
         <div class="titlebtns" role="group" aria-labelledby="coverModeHeading">
           <button id="startBtn" class="mode-panel" type="button" onclick="newGame()" aria-labelledby="startLabel" aria-describedby="startModeDesc"><img alt="" data-menu-art="title-career"><span class="cover-mode-caption"><small>01 · Story career</small><strong id="startLabel">Start Career</strong><span id="startModeDesc">From your first lesson to your own legacy.</span></span></button>
           <button id="circuitBtn" class="mode-panel" type="button" onclick="openCircuitMenu()" aria-labelledby="circuitModeName" aria-describedby="circuitModeDesc"><img alt="" data-menu-art="title-circuit"><span class="cover-mode-caption"><small>02 · Career challenge</small><strong id="circuitModeName">The Circuit</strong><span id="circuitModeDesc">Pick a wrestler. Chase twelve headline shows.</span></span></button>
-          <button id="kayfabeBtn" class="mode-panel" type="button" onclick="openKayfabe()" aria-labelledby="kayfabeModeName" aria-describedby="kayfabeModeDesc"><img alt="" data-menu-art="assets/kayfabe/title-night.webp"><span class="cover-mode-caption"><small>03 · TV season</small><strong id="kayfabeModeName">Kayfabe</strong><span id="kayfabeModeDesc">Fight through a season of wrestling television.</span></span></button>
+          <button id="kayfabeBtn" class="mode-panel" type="button" onclick="openKayfabe()" aria-labelledby="kayfabeModeName" aria-describedby="kayfabeModeDesc"><img alt="" data-menu-art="assets/entrances/venue-tv.webp"><span class="cover-mode-caption"><small>03 · TV season</small><strong id="kayfabeModeName">Kayfabe</strong><span id="kayfabeModeDesc">Fight through a season of wrestling television.</span></span></button>
         </div>
         <template id="aboutCopy"><p class="menu-hint">Pause / Save keeps your place. Choose Main menu to come back here. Use the arrows to browse moves, then Choose Move to commit. A planned loss can still be a good match and earn you Rep.</p><p class="disclaimer">This is a work of fiction. It is inspired by real events, but it is not a documentary and it is not a factual account. Characters, names, places and details have been changed, combined or invented for the story. Any resemblance to real people or organisations is for storytelling and is not a claim about any real person.</p></template>
         <div class="title-tools">
@@ -9952,6 +9952,7 @@ function renderQRes(it){
     extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind, job});
   }
   showResultView({ issue:it.kind, speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, injuryChanges:it.injuryChanges, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, matchPay:!!it.paySlip, accent:it.accent, onCont:nextQ });
+  if (fresh && it.kind==='match' && it.faceVictory && extra) ComicHud.celebrate(extra,'victory');
   if (it.kind==='outreach-messages') $('choices').prepend(messagesButton(inboxItems().find(m=>m.id==='outreach:full')));
   if (it.comicPanels?.length) {
     const button=document.createElement('button');
@@ -18529,7 +18530,7 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
   const head=node('header','ring-walkout-head'), title=node('strong','',venue||'ENTRANCES');
   head.append(node('span','',mode==='tv'?'HEAT SPORTS · LIVE':mode==='circuit'?'CIRCUIT · LIVE CARD':'INDIE HEAT · BEFORE THE BELL'),title);
   const stage=node('div','ring-walkout-stage');
-  if(mode==='tv')stage.style?.setProperty('--walkout-venue','url("'+artworkURL('assets/kayfabe/title-night.webp')+'")');
+  if(mode==='tv')stage.style?.setProperty('--walkout-venue','url("'+artworkURL('assets/entrances/venue-tv.webp')+'")');
   const footer=node('footer','ring-walkout-footer'), status=node('span','ring-walkout-status');
   status.setAttribute('aria-live','polite');
   const time=node('span','ring-walkout-time'), gag=node('span','ring-walkout-gag');
@@ -18651,6 +18652,7 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
     const camera=node('div','walkout-camera');
     camera.append(...art.children,referee,front);
     art.replaceChildren(camera);
+    if(!fighter.heel && Number(crowdRating)>=4 && walkoutVenue!=='yard') ComicHud.celebrate(art,'entrance');
     const cap=node('figcaption','ring-walkout-name');
     if(String(fighter.name||'').length>=17)cap.dataset.long='';
     cap.append(node('strong','',fighter.name),node('small','',fighter.line));lane.append(art,cap);
@@ -20830,6 +20832,7 @@ function finishBout(it, result) {
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',job:jobVerdict(b,result),
       line:(award ? award.name+' · '+finishLine : savedReel && !won && !draw ? 'Lost as agreed' : finishLine)+(savedReel ? ' · Clip ready for your next free weeknight' : ''), ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
     e:b.mask ? { bod:-wear, ...(doubleCash?{mon:doubleCash}:{}), rp:bookedHoodWin ? 2 : jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? Math.min(0, rep - 3) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
+    faceVictory:won && !b.drill && !b.mask && !b.heelCharacter && b.circuitPersona!=='heel' && !mercRingLook(b),
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   const carry=finishRingTrade(s,it,result);
   if(carry) recap.txt+='\n\n'+carry;
@@ -24442,10 +24445,10 @@ const KAYFABE_PACKAGES=Object.freeze({
   signing:{art:'assets/kayfabe/contract-desk.webp',bug:'AT RINGSIDE · CONTRACT CAM'},
   cage:{art:'assets/kayfabe/steel-cage.webp',bug:'CAM 02 · INSIDE THE CAGE'},
   replay:{art:'assets/kayfabe/blackout-replay.webp',bug:'REPLAY · BACKSTAGE FEED'},
-  title:{art:'assets/kayfabe/title-night.webp',bug:'MAIN EVENT · TITLE ON THE LINE'},
-  finale:{art:'assets/kayfabe/title-night.webp',bug:'SEASON FINALE · SIGN-OFF'},
+  title:{art:'assets/entrances/venue-tv.webp',bug:'MAIN EVENT · TITLE ON THE LINE'},
+  finale:{art:'assets/entrances/venue-tv.webp',bug:'SEASON FINALE · SIGN-OFF'},
   sacrifice:{art:'assets/kayfabe/leroy-coffin.webp',bug:'LIVE · THE SACRIFICE'},
-  intro:{art:'assets/kayfabe/title-night.webp',bug:'HEAT SPORTS · LIVE FROM THE ARENA'}
+  intro:{art:'assets/entrances/venue-tv.webp',bug:'HEAT SPORTS · LIVE FROM THE ARENA'}
 });
 function kayfabePackage(run,attract) {
   if(!run)return attract==='opening'?'intro':'';
@@ -24463,6 +24466,7 @@ function kayfabePackage(run,attract) {
 }
 // TV has no Story Crowd meter. Use the broadcast angle and recent form
 // for the opening reception, then let momentum lift the room during the bout.
+const tvCelebrationsSeen=new WeakSet();
 function kayfabeHeel(run) {
   return run.angles?.[run.round]==='heel' || ['merc','leroy','cleric','rocco','bull','accountant'].includes(run.player);
 }
@@ -24576,7 +24580,7 @@ function renderKayfabe(){
       if(run.cover)table.dataset.cover='';
       const ring=el('div','ktv-ring');
       ring.setAttribute('aria-hidden','true');
-      ring.style.setProperty('--ring-crowd','url("'+artworkURL('assets/kayfabe/title-night.webp')+'")');
+      ring.style.setProperty('--ring-crowd','url("'+artworkURL('assets/entrances/venue-tv.webp')+'")');
       ring.innerHTML='<svg viewBox="0 0 960 400" preserveAspectRatio="none" aria-hidden="true">'+
         '<defs><linearGradient id="tvMat" x2="0" y2="1"><stop stop-color="#8099b7"/><stop offset="1" stop-color="#e7eced"/></linearGradient><pattern id="tvInk" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#26334b" opacity=".18"/></pattern></defs>'+
         '<path d="M129 239H831L1058 344H-98Z" fill="url(#tvMat)" stroke="#131523" stroke-width="5"/>'+
@@ -24618,6 +24622,9 @@ function renderKayfabe(){
       }));
     } else if(run.phase==='recap'){
       const last=run.results.at(-1);
+      if(last.won && !kayfabeHeel(run) && !tvCelebrationsSeen.has(last)){
+        tvCelebrationsSeen.add(last);ComicHud.celebrate(table,'victory');
+      }
       panel.append(header(card.name+' · AFTER THE BELL',last.won?'Decision: victory':'Decision: defeat',run.log+' The season continues.'));
       controls.append(pick('Next month on Heat Sports',()=>{if(kayfabeNext(run))step();}));
     } else {

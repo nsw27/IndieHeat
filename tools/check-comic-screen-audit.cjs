@@ -213,8 +213,26 @@ async function seed(page,kind){
       }
 
      }
+     if(kind==='line'&&width>=1024){
+      const layout=await p.evaluate(()=>{
+       const panel=$('storyRoomPrint'), copy=$('dbox'), card=$('dialogue');
+       return {room:panel.getBoundingClientRect().toJSON(),copy:copy.getBoundingClientRect().toJSON(),
+        balloon:getComputedStyle(card,'::before').content,hidden:panel.hidden};
+      });
+      assert.notEqual(layout.balloon,'none','Spoken lines have a balloon tail');
+      assert.ok(rect.y+rect.height<=height+1,'Can continue without scrolling the page');
+      if(height<=620 && !layout.hidden){ 
+       assert.ok(layout.room.width>=width*.30 && layout.room.height>=70,'Story illustration starved');
+       assert.ok(layout.room.right<=layout.copy.left+1,'Short layouts place art beside dialogue');
+      }
+     }
+     if(kind==='timing' && width>=1120 && height>=620) {
+      const [art,cap]=await p.locator('#pinComicAside .pin-comic-crowd > *').evaluateAll(nodes=>nodes.map(e=>e.getBoundingClientRect().toJSON()));
+      assert.ok(art.bottom<=cap.top+1,'The pin reaction lettering covers its fans');
+     }
      if(process.env.ISSUE_SHOTS&&width===1366){
       fs.mkdirSync(process.env.ISSUE_SHOTS,{recursive:true});
+      if(process.env.ISSUE_MOTION)await p.waitForTimeout(650);
       await p.screenshot({path:resolve(process.env.ISSUE_SHOTS,name+'.jpg'),type:'jpeg',quality:78});
      }
      report.pass.push({name,...state});
