@@ -121,7 +121,7 @@ async function seed(page,kind){
     const render={
      lift:()=>runLiftChallenge(box,{taps:10,ms:4500,deadweight:true},done,done),
      chain:()=>runChainChallenge(box,['turn','hold','wrist'],done,done),
-     timing:()=>runTimingBeat(box,'Take the pin. Hit the gold.',done,{tag:'pin',speed:4}),
+     timing:()=>runTimingBeat(box,'Take the pin. Hit the gold.',done,{tag:'pin',match:it,speed:4,onBack:()=>renderBout(it)}),
      rope:()=>runRopeBreak(box,done),
      nearfall:()=>runNearFall(box,done,{underCover:true,it}),
      tuck:()=>runTuckRead(box,it,done),
@@ -181,8 +181,16 @@ async function seed(page,kind){
         ring:document.querySelector('#ringFrame').getBoundingClientRect().toJSON(),deck:box.getBoundingClientRect().toJSON()};
       });
       assert.equal(layout.challenge,true,'Timing layout not active');assert.equal(layout.oldDeck,false,'Inherited an out-of-date carousel');
-      assert.ok(layout.ring.width>=width*.84&&layout.ring.height>=65,'Match action collapsed '+JSON.stringify(layout));
+      assert.ok(layout.ring.width>=width*(kind==='timing'&&width>=1120&&height>=620?.64:.84)&&layout.ring.height>=65,'Match action collapsed '+JSON.stringify(layout));
       assert.ok(layout.deck.width>=width*.84&&rect.y+rect.height<=height+1,'Timing controls offscreen '+JSON.stringify({rect,layout}));
+      if(kind==='timing'&&width>=1120&&height>=620){
+       assert.ok(await p.locator('#pinComicAside').isVisible());
+       const meter=await p.locator('.timing-track').boundingBox(), back=await p.locator('.match-challenge-back').boundingBox();
+       assert.ok(meter.x+meter.width<rect.x,'Buttons should be beside the timing bar');
+       assert.ok(back.y>=rect.y+rect.height-1&&back.y+back.height<=height+1,'Back to calls must be visible below the main action');
+       await p.waitForFunction(()=>document.querySelector('#boutArt').dataset.coverScene==='setup');
+      }
+
      }
      if(process.env.ISSUE_SHOTS&&width===1366){
       fs.mkdirSync(process.env.ISSUE_SHOTS,{recursive:true});

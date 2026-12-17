@@ -2601,6 +2601,10 @@
           <div class="story-detail-art" aria-hidden="true"></div>
           <figcaption></figcaption>
         </figure>
+        <aside id="pinComicAside" hidden>
+          <figure class="pin-comic-crowd"><img alt=""><figcaption></figcaption></figure>
+          <div class="pin-comic-read"><strong></strong><p></p></div>
+        </aside>
         <figure id="exchangeCrowdPanel" class="match-crowd-panel" hidden>
           <img alt=""><figcaption></figcaption><strong hidden></strong>
         </figure>
@@ -12470,6 +12474,7 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   const zone = beat.querySelector('.timing-zone'), marker = beat.querySelector('.timing-marker');
   const track = beat.querySelector('.timing-track'), isPromo=opts.tag==='promo';
   const isPin=opts.tag==='pin', isHeel=opts.tag==='heel360', pressTimed=isPin||isHeel;
+  const coverMatch=isPin ? opts.match : null;
   let origin=0, shown=0, frame;
   const markerPosition=()=>{
     const mr=marker.getBoundingClientRect(), tr=track.getBoundingClientRect();
@@ -12565,6 +12570,9 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     settle(null,'untimed');
   });
   box.append(beat);
+  if(coverMatch && s.q?.[s.qi]===coverMatch){
+    beginRingCover(coverMatch,coverMatch.b.finish==='win'?'over':'under','setup');
+  }
   beat.scrollIntoView({ block:'nearest' });
   btn.focus({ preventScroll:true });
 }
@@ -15967,6 +15975,8 @@ function showBoutLayout(visible) {
     delete $('ringFrame').dataset.partyComic;
     $('vn').removeAttribute('data-print-sheet');
     $('vn').removeAttribute('data-match-beat-board');
+    $('vn').removeAttribute('data-pin-comic');
+    $('pinComicAside').hidden=true;
     $('vn').removeAttribute('data-payoff-strip');
     $('exchangeCrowdPanel').hidden=true;
     $('matchCrowdPanel').hidden=true;
@@ -16712,6 +16722,8 @@ function updateBoutCamera() {
   const wide = openingWide || keepWideView || !!ringCoverScene || art.dataset.resultPose && art.dataset.getUp!=='recoil' || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
     || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   const training = art.dataset.drill === 'true';
+  const pinSetup=ringCoverScene?.mode==='setup' && !keepWideView && !art.dataset.legal && !training;
+  art.toggleAttribute('data-pin-close',!!pinSetup);
   if (training) {
     art.dataset.plate = 'on';
     art.dataset.shot = 'wide';
@@ -16721,7 +16733,7 @@ function updateBoutCamera() {
     delete art.dataset.plate;
     art.dataset.shot = wide ? 'wide' : 'depth';
     art.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    const base = wide ? 142 : 139;
+    const base = pinSetup ? 105 : wide ? 142 : 139;
     const pixelW = art.clientWidth, pixelH = art.clientHeight;
     const ratio = pixelW > 0 && pixelH > 0 ? pixelW / pixelH : 2.3;
     const comic = matchMedia('(min-width:980px)').matches &&
@@ -16733,11 +16745,11 @@ function updateBoutCamera() {
         ? 'M-150 62H650M-150 100H650M-150 139H650'
         : 'M26 62Q250 67 474 62M26 100Q250 105 474 100M26 139Q250 144 474 139');
     }
-    const width = Math.max(wide ? 285 : 265, Math.min(comic ? (wide ? 405 : 355) : (wide ? 476 : 390), ratio * base));
+    const width = pinSetup ? Math.max(190,Math.min(440,ratio*base)) : Math.max(wide ? 285 : 265, Math.min(comic ? (wide ? 405 : 355) : (wide ? 476 : 390), ratio * base));
     // A tall window shows the raked seats above the ring instead of empty dark.
     const height = Math.min(base + 100, Math.max(base, width / ratio));
     art.toggleAttribute('data-tall', height > base + 6);
-    const x = 250 - width / 2, y = 155 - height;
+    const x = (pinSetup?(ringCoverScene.side==='over'?269:238):250) - width / 2, y = 155 - height;
     art.setAttribute('viewBox', [x,y,width,height].join(' '));
     // Keep the illustrated apron partner inside the wide/tag camera edge.
     const apronX=Math.min(140,Math.max(62,x+25));
@@ -18149,7 +18161,7 @@ function drawVsStatus(it, animate) {
 const comicExchangeDesktop=matchMedia('(min-width:980px)');
 function syncExchangeScore() {
   const frame=$('ringFrame'), score=$('boutScore'), panel=$('exchangePanel');
-  const spread=comicExchangeDesktop.matches && (!panel.hidden || $('choices').hasAttribute('data-call-deck')) && $('vn').classList.contains('in-bout');
+  const spread=comicExchangeDesktop.matches && (!panel.hidden || $('vn').hasAttribute('data-pin-comic') || $('choices').hasAttribute('data-call-deck')) && $('vn').classList.contains('in-bout');
   const parent=spread?$('ringBoard').parentElement:frame;
   if(score.parentElement!==parent)parent.prepend(score);
 }
@@ -18165,7 +18177,26 @@ new MutationObserver(()=>{
     vn.removeAttribute('data-print-sheet');
   }
   vn.toggleAttribute('data-match-beat-board',live);
+  const pin=live && choices.querySelector(':scope > .timing-beat[data-tag="pin"]');
+  vn.toggleAttribute('data-pin-comic',!!pin);
+  const aside=$('pinComicAside');
+  aside.hidden=!pin;
+  if(pin){
+    const item=s.q?.[s.qi], b=item?.b;
+    const reaction=b ? ComicHud.crowdRead(b)[0] : 'watch';
+    const path='assets/crowd-inserts/'+(reaction==='down'?'boos':b?.carny==='party'?'birthday':'front-row')+'.webp';
+    const image=aside.querySelector('img'), src=artworkURL(path);
+    if(image.getAttribute('src')!==src)image.src=src;
+    aside.querySelector('figcaption').textContent=b ? crowdLine(b) || 'Eyes on the ring.' : 'Eyes on the ring.';
+    aside.querySelector('.pin-comic-read strong').textContent=b?.finish==='loss'?'Sell the pin!':'Take the pin!';
+    const prompt=pin.querySelector('p');
+    if(prompt)prompt.textContent='Start the count. Press again when the marker hits gold.';
+    aside.querySelector('.pin-comic-read p').textContent=prompt?.textContent||'';
+    $('matchLeftBill').textContent=$('pname').textContent;
+    $('matchRightBill').textContent=$('rname').textContent;
+  }
   if(live)syncExchangeScore();
+
 }).observe($('choices'),{childList:true});
 
 // These are different reads of the bout, not personality variants of
@@ -19706,7 +19737,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
           : 'Press the button as the needle crosses gold. Clean timing can add +1 Crowd.';
         runTimingBeat(choices, prompt, (hit,quality) => {
           go({kind:'timing',quality});
-        },pin?{tag:'pin',onBack:returnToCall,bought:{hit:'+1 Crowd',miss:'−1 Crowd · Same winner'},...(earlyYardDrill(b)?{speed:1.8,zone:[.33,.67]}:{})}:{});
+        },pin?{tag:'pin',match:it,onBack:returnToCall,bought:{hit:'+1 Crowd',miss:'−1 Crowd · Same winner'},...(earlyYardDrill(b)?{speed:1.8,zone:[.33,.67]}:{})}:{});
         return;
       }
       if (timingKind === 'rope') {
