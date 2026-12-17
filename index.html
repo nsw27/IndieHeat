@@ -6581,8 +6581,6 @@ const CARD_WRESTLERS = [
 const NAMED_FACE = {
   'Damian':'punk',
   'Al \u201cThe Duke\u201d Mercer':'scarred',
-  'Nico Voss':'redwhite',
-  'Brother Cade':'royal',
   'Jet Palmer':'punk',
   'Redgum Regular':'thumbs',
   'The Big Guy':'mohawk',
@@ -6608,7 +6606,15 @@ function castArt(who, mood) {
   const art = CAST_ART[who];
   return art ? 'assets/' + art.folder + '/' + (art[mood] || art.n) : null;
 }
+const OWN_RING_KIT_BY_STANCE = Object.freeze({
+  'assets/wrestlers/dazza-ring.webp':'dazza',
+  'assets/wrestlers/nico-ring.webp':'nico',
+  'assets/wrestlers/cade-ring.webp':'cade'
+});
 const NAMED_WRESTLER_ART = {
+  'dazza blaze':{n:'dazza-ring.webp'},
+  'nico voss':{n:'nico-ring.webp'},
+  'brother cade':{n:'cade-ring.webp'},
   'nate vale': { n:'nate-ready.png' },
   'cal mercer': { n:'cal-ready.png', a:'cal-frustrated.png', s:'cal-frustrated.png', hurt:'cal-frustrated.png' },
   'shane danger': { n:'shane-ring.png', h:'shane-shrug.png', casual:'shane-casual.png' },
@@ -17274,6 +17280,9 @@ const OPPONENT_DOWN_BY_STANCE = Object.freeze({
   'wrestlers/roaring-purple.png':'roaring-purple',
   'wrestlers/declan-ready.webp':'declan',
   'wrestlers/gabe-ready.webp':'gabe',
+  'wrestlers/dazza-ring.webp':'dazza',
+  'wrestlers/nico-ring.webp':'nico',
+  'wrestlers/cade-ring.webp':'cade',
   'wrestlers/mismatched-punk.png':'mismatched-punk',
   'wrestlers/k-crouch.png':'k-crouch',
   'wrestlers/k-stand.png':'k-stand',
@@ -17388,6 +17397,9 @@ function layoutOpponentDown(art, entry, mode) {
   }
 }
 const OPPONENT_SELL_ART=Object.freeze({
+  dazza:'assets/wrestlers/dazza-sell.webp',
+  nico:'assets/wrestlers/nico-sell.webp',
+  cade:'assets/wrestlers/cade-sell.webp',
   gabe:'assets/wrestlers/gabe-sell.webp',
   shane:'assets/wrestlers/shane-sell.webp',
   leroy:'assets/wrestlers/leroy-sell.webp',
@@ -17423,6 +17435,9 @@ function opponentSellingArt(stance,billed) {
   // These ready sprites may also be used by generic billed wrestlers. The
   // custom sell only belongs to its named wrestler when both identity and art match.
   const named={
+    'assets/wrestlers/dazza-ring.webp':['Dazza Blaze','dazza'],
+    'assets/wrestlers/nico-ring.webp':['Nico Voss','nico'],
+    'assets/wrestlers/cade-ring.webp':['Brother Cade','cade'],
     'assets/wrestlers/mismatched-punk.png':['Damian','damian'],
     'assets/wrestlers/bcw-brace.png':['Rocco Steel','rocco'],
     'assets/wrestlers/bcw-thumbs.png':['Lucky Lachlan','lucky'],
@@ -17525,7 +17540,8 @@ function syncOpponentDown() {
 }
 function renderOpponentDown(it, stance, pin, impact, animate) {
   const entry = preloadOpponentDown(stance), last = it.b.last;
-  const live=animate && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const live=animate && !FAST && !reduced;
   const followsGround=last && ['ground-leg-drop','ground-elbow-drop','ground-back-off'].includes(last.move);
   const risePath=entry && OPPONENT_RISE_ART[opponentSellingArt(stance,opponentSellBilling(it))];
   const rise=risePath && warmRingPersona(risePath);
@@ -18013,6 +18029,9 @@ const PIN_POSES = Object.freeze({
   'merc-cover':'assets/action-poses/pin/merc-cover.webp',
   'robby-cover':'assets/action-poses/pin/robby-cover.webp',
   'visitor-cover':'assets/action-poses/pin/visitor-cover.webp',
+  'dazza-cover':'assets/wrestlers/action/dazza-cover.webp',
+  'nico-cover':'assets/wrestlers/action/nico-cover.webp',
+  'cade-cover':'assets/wrestlers/action/cade-cover.webp',
   'original-cover':'assets/circuit-original/cover.webp',
   'original-down':'assets/circuit-original/down.webp',
   'ollie-cover':OLLIE_RING.cover,
@@ -18044,7 +18063,12 @@ function coverPlayer(it) { return it.b.tag?.legal==='johnny'?'robby':it.b.mask?'
 function coverOpponent(it) {
   if(it.b.drill && it.opp==='Ollie Pike')return ringCoverCache['ollie-cover']?.aspect?'ollie':'visitor';
   if(!it.b.tag && opponentFace(it.b,it.opp)==='johnny') return 'robby';
-  const key=npcStyleForStance(pinnedOpponentStance(it));
+  const stance=pinnedOpponentStance(it);
+  // Exact kit wins over the generic cover. Don't show the visitor while
+  // the correct cel loads; layoutRingCover waits for this same cache.
+  const own=OWN_RING_KIT_BY_STANCE[stance];
+  if(own)return own;
+  const key=npcStyleForStance(stance);
   const art=preloadNpcPoses(key)?.cover;
   return art?.aspect ? key : 'visitor';
 }
@@ -18608,6 +18632,10 @@ function namedExchangePanel(opponent,b) {
     return {kind:'rocco',path:'assets/wrestlers/rocco-exchange-close.webp',words:'Stay still.'};
   if(opponent==='Rocco Steel' && b.caller==='bully' && last.motion==='bump')
     return {kind:'rocco', path:'assets/wrestlers/rocco-exchange-close.webp', words:'On your feet.'};
+  if(['strike','slam'].includes(last.motion)) {
+    const kit={'Dazza Blaze':'dazza','Nico Voss':'nico','Brother Cade':'cade'}[opponent];
+    if(kit)return {kind:'named-reel',path:OPPONENT_SELL_ART[kit],words:kit==='cade'?'HNGH!':kit==='nico'?'GAH!':'OOF!'};
+  }
   return null;
 }
 function firstTagComic(b) {
@@ -18730,7 +18758,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   const breathing=homeGear && !useOpponent && !ref && !comeback &&
     (last.move==='breath' || last.move==='wait-crowd' || b.wind<=1);
   const refArt=$('boutArt').dataset.refArt==='hall'?'hall':'club';
-  const path=cleanGrapple ? 'assets/wrestlers/k-crouch.png' : ref ? 'assets/referee/'+refArt+(onlyTwo?'-two-close.webp':'-break-close.webp')
+  const path=cleanGrapple ? pinnedOpponentStance(it) : ref ? 'assets/referee/'+refArt+(onlyTwo?'-two-close.webp':'-break-close.webp')
     : named ? named.path
     : useOpponent ? closeTaunt ? 'assets/wrestlers/shane-ring-taunt-close.webp' : shane ? NAMED_WRESTLER_REACTIONS.shaneCamera : opponentArtwork(opponent,who,'a')
     : mercHeat ? 'assets/merc/'+(mercHandshake?'heel-handshake-close.webp':'heel-heat-close.webp')
@@ -18757,7 +18785,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   panel.querySelector('figcaption').textContent=named?.speaker || (ref ? 'Referee' : useOpponent ? opponent : player);
   panel.dataset.speaker=ref?'ref':partyTurn?'crowd':useOpponent?'other':'you';
   panel.dataset.beat=motion || 'exchange';
-  panel.toggleAttribute('data-closeup',partyTurn || closeTaunt || comeback || mercHeat || named?.kind?.startsWith('declan'));
+  panel.toggleAttribute('data-closeup',partyTurn || closeTaunt || comeback || mercHeat || named?.kind==='named-reel' || named?.kind?.startsWith('declan'));
   panel.dataset.reaction=cleanGrapple?'clean-grapple':onlyTwo?'two':ref?'ref':mercHeat?(mercHandshake?'merc-handshake':'merc-heat'):named?named.kind:closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
   panel.style.setProperty('--reaction-delay',animate?(moveBeat?.delay ?? (tookHit ? .26 : 0))+'s':'0s');
   panel.classList.remove('exchange-reveal');
@@ -20612,7 +20640,8 @@ function comicActors(frame) {
     const pair=PIN_POSES['nate-'+partner+'-lateral'];
     if (under && style==='nate' && kind==='pin' && pair)
       return [['pair',pair],['ref',PIN_POSES['ref-slap']]];
-    const cover=under ? (style ? 'assets/wrestlers/action/'+style+'-cover.webp' : opponent) : playerCover;
+    const own=PIN_POSES[OWN_RING_KIT_BY_STANCE[opponent]+'-cover'];
+    const cover=under ? (own || (style ? 'assets/wrestlers/action/'+style+'-cover.webp' : opponent)) : playerCover;
     if (under) return [['left-low',(kind==='kickout' && PIN_POSES[partner+'-escape']) || playerDown],['cover-right',cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
     return [['right-low',fallen],['cover-left',cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
   }

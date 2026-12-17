@@ -15,7 +15,7 @@ Robby sells in exaggerated disbelief, Damian loses his swagger, Crimson plants h
 
 Rocco Steel, Lucky Lachlan, Connor and Al “The Duke” Mercer now have distinct standing sales. When the booking uses a shared base sprite, the dedicated sell requires the named wrestler to be the one in the ring. Cutoffs after the opponents' tag don't inherit the opener's dedicated reaction.
 
-Brayden “The Bull” Hart, The Accountant, Mister Clean and Mick “The Rig” Doyle each have a dedicated sell too. Their supplied ring kits are used as references, and alternate billings that reuse a base sprite (such as Nico or Brother Cade) retain their existing reaction unless they have their own verified art. Straight and curly quotes in a billed name both identify the same wrestler.
+Brayden “The Bull” Hart, The Accountant, Mister Clean and Mick “The Rig” Doyle each have a dedicated sell too. Their supplied ring kits are used as references, and alternate billings that reuse a base sprite retain their existing reaction unless they have their own verified art. Straight and curly quotes in a billed name both identify the same wrestler.
 
 ## Chop and grounded follow-up animation pass
 
@@ -25,3 +25,12 @@ Brayden “The Bull” Hart, The Accountant, Mister Clean and Mick “The Rig”
 - **Grounded opponents:** Shane, Rocco, Cal, Gabe and Lucky each have matching mat and rise art for covered singles routes. Cal, Gabe and Lucky have newly drawn get-up cels. The hold is a single follow-up window, not a new match phase or a change to the booked result.
 
 Run `node tools/check-ring-sprite-inventory.cjs` on a full checkout before packaging. It checks the live Bushido/Merc registrations, all registered NPC strike/slam/cover kits, dedicated sells, down/rise art, the original Circuit character kit and the three move cards. `check-grounded-drop-keyframes.cjs` verifies the three phases and the mat/ropes layer order; `check-named-recovery-cels.cjs` exercises Lucky's wind-up and the matched opponent recoveries. Inventory verifies registered files, not unique transition art for every alternate booking or wrestler.
+
+
+## Billed wrestler identity pass
+
+Dazza Blaze, Nico Voss and Brother Cade now have their own ring-ready, standing sell, grounded and pin-cover cels. Dialogue, the legal wrestler, and match replays use that same identity. The specific kits don't inherit another character’s signature attack merely because they previously shared their portrait.
+
+The clean-grapple side panel also uses the legal opponent’s art; the fixed Mister Clean illustration remains limited to the authored Bushido/Mister Clean birthday match. Other alternate billings can still share intentionally unnamed roster art.
+
+`check-distinct-billed-wrestlers.cjs` tests the shown cels and pin replays for all three names.

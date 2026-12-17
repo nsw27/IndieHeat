@@ -26,6 +26,8 @@ const rise=value(index,'OPPONENT_RISE_ART',{OPPONENT_SELL_ART});
 add('Named standing sells, mat rises and second-angle chop',[
  ...Object.values(OPPONENT_SELL_ART),...Object.values(rise),'assets/wrestlers/action/lucky-strike-prep.webp']);
 add('Named ground poses',Object.values(value(index,'OPPONENT_DOWN_BY_STANCE')).map(p=>'assets/wrestlers/downed/'+p+'.webp'));
+const own=value(index,'OWN_RING_KIT_BY_STANCE');
+add('Billed alternate wrestler kits',Object.entries(own).flatMap(([ready,key])=>[ready,'assets/wrestlers/action/'+key+'-cover.webp']));
 add('Circuit custom live poses',Object.keys(value(index,'CIRCUIT_ORIGINAL_ASPECT')).map(p=>'assets/circuit-original/'+p+'.webp'));
 add('New technique cards and reaction',[
  ...['chest-chop','leg-drop','elbow-drop'].map(p=>'assets/comic-moves/bushido-'+p+'.webp'),
