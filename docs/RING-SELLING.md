@@ -1,0 +1,10 @@
+# Wrestling hit reactions
+
+The ring's cosmetics follow resolved choices. A short hit can leave the wrestler planted and reeling; a forceful landing goes to the mat, then a one-knee recovery. That never changes the booked outcome, input window, wear or any count. The next call doesn't have to wait for a flourish.
+
+- **Bushido and Merc:** each has a new standing recoil and one-knee recovery sprite, from a four-cell transparent atlas using their approved ring kit as reference. The player's alternate or Circuit look is not silently replaced by Bushido. Robby retains his dedicated down and get-up poses.
+- **Featured opponents:** dedicated sells for Gabe, Shane, Leroy, Tex, Cleric Declan and Cal. The sprite picker resolves from the actual standing asset, not a name guessed from the match banner. These came from transparent pulp-comic atlases using the corresponding approved ready poses; Gabe kneels, Shane rocks back, Leroy folds up, Tex steadies his chest, Declan braces his feet and Cal catches himself.
+- **Other opponents and training:** short reel, bigger stagger and planted rise use the legal wrestler's own sprite. Where there is an exact down pose it shows before the rise. Where there isn't, keep the wrestler on their feet and visibly off balance rather than borrowing another body.
+- **Priority:** counts, injury signals, turn reveals and reduced-motion preferences take priority over supplemental reactions. Pause freezes scheduled beats; pending changes do not jump onto the next exchange.
+
+Automated checks cover identity routing, the phase schedule and save-independent visuals. Windows fullscreen at both cameras and exact art registration on the live mat remain playtest checks.

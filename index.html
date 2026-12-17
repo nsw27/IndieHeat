@@ -1811,6 +1811,47 @@
   @keyframes ih-yielding-step {
     0%,100% {translate:0 0} 60% {translate:-12px 1px}
   }
+  /* The selected athlete's own silhouette is the fallback for every kit.
+     This never applies to counts, stoppages or another wrestler's apron. */
+  #game #boutArt[data-opponent-sell]:not([data-opponent-down]) :is(#paintedOpponent,.arena-visitor .bout-opp,#trainTrainee) {
+    transform-origin:var(--ring-life-opp-x,323px) 125px;
+    animation:ih-sell-reel .74s ease-out both;
+  }
+  #game #boutArt[data-opponent-sell="deep"]:not([data-opponent-down]) :is(#paintedOpponent,.arena-visitor .bout-opp,#trainTrainee) {
+    animation:ih-sell-deep 1s ease-out both;
+  }
+  #game #boutArt[data-opponent-sell="rise"]:not([data-opponent-down]) :is(#paintedOpponent,.arena-visitor .bout-opp,#trainTrainee) {
+    animation:ih-sell-rise .62s ease-out both;
+  }
+  #game #boutArt[data-player-sell="stance-reel"]:not([data-result-pose]) :is(#boutBushido,#boutYou),
+  #game #boutArt[data-player-sell="stance-reel"][data-legal="johnny"]:not([data-result-pose]) #boutJohnny {
+    transform-origin:169px 143px;animation:ih-player-reel .61s ease-out both;
+  }
+  @keyframes ih-sell-reel {
+    0%{transform:translate(4px,-2px) rotate(8deg)}
+    23%{transform:translate(14px,0) rotate(13deg)}
+    60%{transform:translate(8px,1px) rotate(6deg) scaleY(.93)}
+    100%{transform:none}
+  }
+  @keyframes ih-sell-deep {
+    0%{transform:translate(6px,-2px) rotate(10deg)}
+    34%{transform:translate(18px,4px) rotate(22deg) scaleY(.72)}
+    63%{transform:translate(10px,2px) rotate(14deg) scaleY(.81)}
+    100%{transform:none}
+  }
+  @keyframes ih-sell-rise {
+    0%{transform:translate(7px,8px) rotate(18deg) scaleY(.45)}
+    43%{transform:translate(6px,3px) rotate(9deg) scaleY(.74)}
+    77%{transform:translate(2px,0) rotate(4deg) scaleY(.93)}
+    100%{transform:none}
+  }
+  @keyframes ih-player-reel {
+    0%,100%{transform:none}
+    32%{transform:translate(-14px,2px) rotate(-10deg)}
+    64%{transform:translate(-6px,1px) rotate(-4deg)}
+  }
+  body:has(#careerNotebook[open]) #game #boutArt:is([data-opponent-sell],[data-player-sell]) *,
+  body[data-challenge-hidden] #game #boutArt:is([data-opponent-sell],[data-player-sell]) * {animation-play-state:paused}
   @keyframes ih-persona-settle {
     from {translate:0 1.5px} to {translate:0 0}
   }
@@ -15841,6 +15882,7 @@ function clearRingRecovery() {
   delete art.dataset.bumpDown;
   delete art.dataset.npcLanding;
   delete art.dataset.getUp;
+  delete art.dataset.playerSell;
 }
 function ringRecoveryActive(state) {
   return !!state && ringRecovery===state && s.q?.[s.qi]===state.item &&
@@ -15862,17 +15904,21 @@ function showRingRecovery(state) {
     renderResultPose(state.gear==='robby'?'robby-loss':state.gear==='merc'?'merc-loss':'result-loss');
     return;
   }
-  if(!['knee','seated'].includes(state.stage))return;
+  if(!['knee','seated','recoil'].includes(state.stage))return;
   delete art.dataset.bumpDown;
   delete art.dataset.npcLanding;
   const seated=state.stage==='seated';
-  const key=state.gear+(seated?'-seated':'-kneel');
+  const recoil=state.stage==='recoil';
+  const alternate=state.gear+'-sell-rise';
+  const key=state.gear+(recoil?'-sell-recoil':seated?'-seated':
+    matchPoseReady[alternate]?.aspect?'-sell-rise':'-kneel');
   const entry=matchPoseReady[key];
   if (!entry?.aspect) return;
   // A bent knee shortens the silhouette, not the wrestler's body. Scale
   // the foreground pose to the standing art's depth; keep the mat contact.
   const floor=143, center=seated || state.item.b.position==='corner' ? 155 : 169;
-  const height=seated ? (state.gear==='merc' ? 81 : 85) : (comicExchangeDesktop.matches && !$('exchangePanel').hidden && state.reason==='bump' ? 112 : 98);
+  const height=recoil ? (state.gear==='merc'?112:119) : seated ? (state.gear==='merc' ? 81 : 85) :
+    key===alternate ? (state.gear==='merc'?86:94) : (comicExchangeDesktop.matches && !$('exchangePanel').hidden && state.reason==='bump' ? 112 : 98);
   const width=height*entry.aspect;
   art.style.setProperty('--recovery-anchor',center+'px '+floor+'px');
   const image=$('boutResultArt');
@@ -15882,7 +15928,8 @@ function showRingRecovery(state) {
   for(const [k,v] of Object.entries({cx:center+1,cy:floor-2,rx:width*.35,ry:3.2,opacity:.50}))shadow.setAttribute(k,v);
   $('boutGroundContact').setAttribute('visibility','hidden');
   art.dataset.resultPose=key;
-  art.dataset.getUp=state.reason;
+  if(recoil) art.dataset.playerSell='painted-recoil';
+  art.dataset.getUp=recoil?'recoil':state.reason;
 }
 // Tag pressure belongs to the legal wrestler. The cutoff called from the
 // apron and the choice to stay grounded both use the mat, not a fake lock-up.
@@ -15891,13 +15938,23 @@ function ringMatSell(b,last) {
   if (last.motion!=='bump' && !(b.tag && ['pair-cutoff-sell','pair-cutoff-ground'].includes(last.move))) return '';
   return b.tag?.legal==='johnny'?'robby':b.mask?'merc':'bushido';
 }
+function playerSellPlan(b,last) {
+  if(!last || last.result || last.injuryAlert || last.injuryPressure)return '';
+  if(last.npcAction==='slam' || last.move==='pair-cutoff-ground' || last.move==='pair-cutoff-sell')return 'mat';
+  return last.motion==='bump' ? (b.wear-(last.wearBefore ?? b.wear)>=2 ? 'mat' : 'recoil') : '';
+}
 function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
   const b=it.b, art=$('boutArt');
   if(b.drill || b.last?.result || FAST ||
      matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   const gear=reason==='bump'?ringMatSell(b,b.last):b.tag?.legal==='johnny'?'':b.mask?'merc':'bushido';
   if(!gear)return false;
-  const kneeReady=gear!=='robby' && !circuitWrestler() && (b.mask || b.bushidoGear!==false) && !!matchPoseReady[gear+'-kneel']?.aspect;
+  const ownerArt=!circuitWrestler() && (b.mask || b.bushidoGear!==false);
+  if(gear!=='robby' && !ownerArt)return false; // Don't swap another billed wrestler into Bushido or Merc art.
+  const kneeReady=gear!=='robby' && (matchPoseReady[gear+'-sell-rise']?.aspect || matchPoseReady[gear+'-kneel']?.aspect);
+  const recoil=reason==='bump' && playerSellPlan(b,b.last)==='recoil';
+  const recoilReady=recoil && gear!=='robby' && !!matchPoseReady[gear+'-sell-recoil']?.aspect;
+  if(recoil && !recoilReady)return false;
   if(reason==='kickout' && !kneeReady)return false;
   clearRingRecovery();
   const seatedReady=kneeReady && !!matchPoseReady[gear+'-seated']?.aspect;
@@ -15911,9 +15968,9 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
   };
   const delay=(stage,ms)=>state.jobs.push(delayChallenge(art,()=>move(stage),ms));
   if(reason==='bump') {
-    delay('mat',contact);
+    delay(recoilReady?'recoil':'mat',contact);
     if(gear==='robby')delay('robby-rise',Math.max(1140,contact+625));
-    else if(kneeReady)delay(b.position==='corner' && seatedReady?'seated':'knee',Math.max(1140,contact+625));
+    else if(!recoilReady && kneeReady)delay(b.position==='corner' && seatedReady?'seated':'knee',Math.max(965,contact+580));
   } else if(reason==='rope')move('seated');
   else if(kneeReady)move('knee');
   state.jobs.push(delayChallenge(art,()=>{
@@ -15921,7 +15978,7 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
     clearRingRecovery();
     renderResultPose('');
     updateBoutCamera();
-  },reason==='bump'?1510:reason==='rope'?1250:430));
+  },reason==='bump'?(recoilReady?contact+800:Math.max(1510,contact+965)):reason==='rope'?1250:430));
   return true;
 }
 function renderRingReferee(b, venue) {
@@ -15938,7 +15995,7 @@ function updateBoutCamera() {
   const roster=circuitWrestler();
   const bushidoGear = art.dataset.bushidoGear === 'true';
   const openingWide=!cameraChoiceMade && $('ringFrame').dataset.partyComic==='opening';
-  const wide = openingWide || keepWideView || !!ringCoverScene || art.dataset.resultPose || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
+  const wide = openingWide || keepWideView || !!ringCoverScene || art.dataset.resultPose && art.dataset.getUp!=='recoil' || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
     || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   const training = art.dataset.drill === 'true';
   if (training) {
@@ -16002,7 +16059,8 @@ function updateBoutCamera() {
     if (art.dataset.oppArt === 'true') {
       const full = glow.dataset.fullFigure === 'true';
       const frame = wide ? 125 : 123;
-      const height = full ? (LEROY_FIGURE_HEIGHT[ringOpponentPath===RING_PERSONA_POSES.leroy?'ready':leroyPicture(ringOpponentPath)] || 100) : 123;
+      const sellHeight=ringOpponentPath===OPPONENT_SELL_ART.gabe?82:ringOpponentPath===OPPONENT_SELL_ART.leroy?88:0;
+      const height = full ? (sellHeight || LEROY_FIGURE_HEIGHT[ringOpponentPath===RING_PERSONA_POSES.leroy?'ready':leroyPicture(ringOpponentPath)] || 100) : 123;
       const center = art.dataset.legal ? 340 : art.dataset.position === 'corner' ? 293 : art.dataset.position === 'ropes' ? 304 : 323;
       const aspect = Number(glow.dataset.naturalAspect) || .67;
       art.style.setProperty('--ring-life-opp-x',center+'px');
@@ -16278,7 +16336,7 @@ function ringMoveBeat(impact,b) {
   return base;
 }
 const matchPoseReady={};
-const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin','rebound-run','rebound-brake'],merc:['ready','reach','guard','kneel','seated','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift']};
+const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin','rebound-run','rebound-brake','sell-recoil','sell-rise'],merc:['ready','reach','guard','kneel','seated','sell-recoil','sell-rise','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift']};
 function combatPoseKey(gear,move){ return move==='arm-drag' && gear==='bushido' ? 'bushido-rebound-brake' : gear+'-'+move; }
 function preloadMatchPoses() {
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
@@ -16423,6 +16481,73 @@ function layoutOpponentDown(art, entry, mode) {
   ];
   for (const [n,ellipse] of [...shadow.children].entries()) {
     ['cx','cy','rx','ry'].forEach((attr,i)=>ellipse.setAttribute(attr,ellipses[n][i]));
+  }
+}
+const OPPONENT_SELL_ART=Object.freeze({
+  gabe:'assets/wrestlers/gabe-sell.webp',
+  shane:'assets/wrestlers/shane-sell.webp',
+  leroy:'assets/wrestlers/leroy-sell.webp',
+  tex:'assets/wrestlers/tex-sell.webp',
+  declan:'assets/wrestlers/declan-sell.webp',
+  cal:'assets/wrestlers/cal-sell.webp'
+});
+function opponentSellKind(last,impact) {
+  if(!last || last.result || last.injuryAlert || last.injuryPressure)return '';
+  if(last.motion==='slam' || ['dropkick','sidekick','bigboot','arm-drag','crossbody','powerbomb','clothesline'].includes(impact))return 'heavy';
+  return last.motion==='strike' ? 'standing' : '';
+}
+function opponentSellingArt(stance) {
+  if(stance===LEROY_RING.ready)return OPPONENT_SELL_ART.leroy;
+  const exact={
+    'assets/wrestlers/shane-ring.png':'shane',
+    'assets/wrestlers/shane-ring-ear-cup.webp':'shane',
+    'assets/wrestlers/gabe-ready.webp':'gabe',
+    'assets/wrestlers/tex-ready.png':'tex',
+    'assets/wrestlers/declan-ready.webp':'declan',
+    'assets/wrestlers/cal-ready.png':'cal'
+  };
+  return OPPONENT_SELL_ART[exact[stance]] || '';
+}
+let opponentSellJobs=[];
+function clearOpponentSelling() {
+  opponentSellJobs.forEach(cancelChallengeJob);
+  opponentSellJobs=[];
+  delete $('boutArt').dataset.opponentSell;
+}
+function playOpponentSelling(it,stance,idle,impact,animate,turn) {
+  const b=it.b,last=b.last, kind=turn?'':opponentSellKind(last,impact), art=$('boutArt');
+  const path=opponentSellingArt(stance), still=path && warmRingPersona(path);
+  if(!kind || !animate || FAST || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const state=s, down=liveOpponentDown?.last===last && liveOpponentDown?.item===it && liveOpponentDown.mode==='impact' ? liveOpponentDown : null;
+  const current=()=>s===state && s.q?.[s.qi]===it && it.b.last===last && $('vn').classList.contains('in-bout');
+  const inRing=!!idle && !b.drill, ready=inRing && warmRingPersona(idle);
+  const swap=()=>{
+    if(inRing && still?.naturalWidth && ready?.naturalWidth && (kind==='heavy' || path!==OPPONENT_SELL_ART.gabe)) {
+      setRingOpponent(path,still);
+      return true;
+    }
+    return false;
+  };
+  let swapped=false;
+  const put=(phase)=>{if(current())art.dataset.opponentSell=phase;};
+  function restore(){
+    if(!current())return;
+    if(swapped && ringOpponentPath===path)setRingOpponent(idle,ready);
+    delete art.dataset.opponentSell;
+  }
+  const delay=(fn,ms)=>opponentSellJobs.push(delayChallenge(art,()=>{if(current())fn();},ms));
+  const contact=Math.round((MOVE_BEATS[impact]?.delay ?? .18)*1000);
+  if(kind==='heavy' && down?.entry.aspect) {
+    // Strong moves fall onto the matched mat figure first; let that beat
+    // finish before using their own standing figure for the rise.
+    const rise=Math.max(0,down.ends-challengeNow())+20;
+    delay(()=>{swapped=swap();put('rise');},rise);
+    delay(restore,rise+650);
+  } else {
+    // At venues without a matched mat image, keep the live opponent's own
+    // likeness and let them stagger instead of substituting a different body.
+    delay(()=>{swapped=swap();put(kind==='heavy'?'deep':'reel');},contact+30);
+    delay(restore,contact+(kind==='heavy'?1040:770));
   }
 }
 function syncOpponentDown() {
@@ -17462,6 +17587,7 @@ function renderPreviousExchange(previous) {
 }
 function renderBout(it, animate = false, {countShown = false} = {}) {
   clearRingPersona();
+  clearOpponentSelling();
   document.querySelectorAll('.in-ring-targets,.match-thread-read').forEach(node=>node.remove());
   stopPinVictory();
   clearCrowdInsert();
@@ -17525,6 +17651,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     setRingOpponent(b.drill ? null : team ? team.oppLegal : reactionArt ||
       (isRobby ? robbyArenaArt(mood) : opponentArtwork(opponent, who, mood)));
   }
+  const opponentSellPath=opponentSellingArt(baseOpponentStance);
+  if(opponentSellPath)warmRingPersona(opponentSellPath);
   ringDownEntry=preloadOpponentDown(baseOpponentStance);
   b.opponentStyle = turn ? '' : npcStyleForStance(baseOpponentStance);
   const npcPoses=preloadNpcPoses(b.opponentStyle);
@@ -17838,12 +17966,15 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   else clearRingRecovery();
   if(!held && animate && !livePose && !pose && matSell) {
     const contact=incoming ? Math.round(moveBeat.delay*1000)+(incoming==='slam'?5:55) : last.motion==='bump'?260:0;
-    if (!startRingRecovery(it,{contact,incoming}) && matSell==='robby' && matchMedia('(prefers-reduced-motion: reduce)').matches)
-      renderResultPose('robby-loss');
+    if (!startRingRecovery(it,{contact,incoming})) {
+      if(matSell==='robby' && matchMedia('(prefers-reduced-motion: reduce)').matches)renderResultPose('robby-loss');
+      else if(playerSellPlan(b,last))art.dataset.playerSell='stance-reel';
+    }
   }
   if(!held && animate && !result && playerCanBeDown && last?.motion==='rope-break' &&
      ['ropes','heel-crawl-rope'].includes(last.move))startRingRecovery(it,{reason:'rope'});
-  if(!held && animate && incoming && playerCanBeDown && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if(!held && animate && incoming && playerCanBeDown && !roster && (b.mask || b.bushidoGear!==false) &&
+     playerSellPlan(b,last)==='mat' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
     if (incoming==='slam') art.dataset.npcLanding='slam';
     renderResultPose(b.mask?'merc-loss':'result-loss');
   }
@@ -17863,6 +17994,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   }
   renderRingReferee(b,it.venue);
   renderOpponentDown(it,turn ? null : baseOpponentStance,pinVictory,['powerbomb','crossbody'].includes(impact)?'slam':impact,animate);
+  playOpponentSelling(it,baseOpponentStance,baseOpponentStance,impact,animate,turn);
   if(pinVictory && !animate)showLeroyAfterCount(it);
   updateBoutCamera();
   if (animate && !countedFinish && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
