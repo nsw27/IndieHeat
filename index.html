@@ -5567,7 +5567,7 @@ function finishTyping(){
 function stopTyping(){ clearTimeout(typeTimer); typing = false; typeDone = null; }
 
 /* ---------- Screens ---------- */
-function showScreen(id){ if(id!=='kayfabe')$('game').removeAttribute('data-kayfabe-match'); dismissRingEntrance(false); if(id!=='play')dismissPosterSplash(); document.querySelectorAll('.screen').forEach(e => e.classList.remove('active')); $(id).classList.add('active'); if (id === 'play') applyLight(curBg); else document.body.dataset.light = ''; }
+function showScreen(id){ if(id!=='kayfabe')$('game').removeAttribute('data-kayfabe-match'); dismissRingEntrance(false); if(id!=='play')dismissPosterSplash(); document.querySelectorAll('.screen').forEach(e => e.classList.remove('active')); $(id).classList.add('active'); if (id === 'play') applyLight(curBg); else document.body.dataset.light = ''; ComicHud.screenMotion(id); }
 function presentRoom(){
   if (!$('play').classList.contains('active')) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -5769,6 +5769,9 @@ function showCircuitSelect(show) {
   $('resumeCircuit').hidden=show || $('resumeCircuit').dataset.available!=='true';
   $('circuitSaveNote').hidden=show || $('circuitSaveNote').dataset.available!=='true';
   $('circuitBack').textContent=show?'Back to intro':'Back to title';
+  ComicHud.sceneMotion(menu,'circuit:'+show,show
+    ? [['#circuitRosterTitle','ink'],['#circuitFeatured img','light'],['#circuitFeaturedName','stamp',40]]
+    : [['.circuit-attract-copy h2','stamp'],['.circuit-intro-panels li b','rise',60]]);
   if(show)$('circuitRoster').querySelector('[aria-pressed=true]')?.focus();
   else $('showCircuitRoster').focus();
 }
@@ -5805,7 +5808,10 @@ function drawCircuitRoster(current) {
     $('circuitFeaturedType').textContent=key==='original'?'Start with your own name and choose what the crowd remembers.':entry.type;
     $('circuitFeatured').dataset.fighter=key;
     $('startCircuit').textContent=key==='original'?'Confirm custom wrestler':'Confirm '+entry.name;
-    if(changed && feedback)playCues(['lock']);
+    if(changed && feedback){
+      playCues(['lock']);
+      ComicHud.sceneMotion($('circuitFeatured'),key,[['img','light'],['#circuitFeaturedName','stamp',45]]);
+    }
   }
   for(const [key,entry] of entries) {
     const button=document.createElement('button'), locked=!available(key,entry);
@@ -6972,6 +6978,9 @@ function makeTrainingDebut(){
 function show(){
   dismissPosterSplash();
   ComicHud.screenIssue('story');
+  if(!s.q && !s.res)requestAnimationFrame(()=>{
+    if($('play').classList.contains('active') && !s.q && !s.res)ComicHud.storyMotion('story:'+s.scene+':'+s.step+':'+s.mode+':'+s.monthN);
+  });
   syncCareerBilling();
   busy = false;
   showBoutLayout(false);
@@ -7821,6 +7830,7 @@ function renderStoryResult(){
 /* One result layout for story choices, pay, gap activities and the day job */
 function showResultView(o){
   ComicHud.screenIssue(o.issue || 'res');
+  ComicHud.storyMotion('result:'+s.scene+':'+s.step+':'+(o.issue||'res')+':'+(o.head||''));
   hideRight(); setLeft(o.mood || 'n');
   const sp = $('speaker'); sp.textContent = o.speaker || 'Result'; sp.className = 'speaker'; setAccent(o.accent || '#ffcc44');
   const dl = $('dialogue'); dl.className = 'dialogue res';
@@ -9672,6 +9682,7 @@ function renderQ(){
   showBoutLayout(it.t === 'bout');
   if (it.t!=='bout') renderPreviousExchange(null);
   ComicHud.screenIssue(it.t==='res'?it.kind||'res':it.t);
+  if(it.t!=='bout')ComicHud.storyMotion(['q',s.monthN,s.scene,s.qi,it.t,it.kind||''].join(':'));
   maybeLesson();
   $('choices').classList.remove('course-pay','party-crew-cards'); document.querySelector('.course-board')?.remove();
   $('dbox').removeAttribute('data-week-note');
@@ -18659,6 +18670,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   clearCrowdInsert();
   meetStoryPerson(null,it.opp);
   const b = it.b, last = b.last, result = last?.result;
+  if(!last)ComicHud.sceneMotion($('play'),[s.scene,s.monthN,s.qi,b.phase,b.storyFlow?.beat,it.opp].join(':'),
+    [['#boutSteps .bout-step.on','beat'],['#matchCrowdPanel figcaption','rise',40]]);
   renderPreviousExchange(!last && b.previousExchange);
   $('vn').toggleAttribute('data-merc-corners',!!b.mask && !b.drill || b.circuitPersona==='heel');
   const firstBell=(!b.drill && b.phase===0 || earlyYardDrill(b) && b.phase===earlyYardDrill(b).phase)
@@ -19985,7 +19998,12 @@ function mountCallCarousel(box,heading,count,open,locked) {
     }else{confirm.removeAttribute('aria-describedby');confirm.removeAttribute('aria-label');}
     locks.textContent=showingLocks?'Back to available':'Locked moves ('+locked.length+')';
     locks.setAttribute('aria-expanded',String(showingLocks));
-    box.scrollTop=0;const panel=previews.get(active);if(panel)panel.scrollTop=0;
+    box.scrollTop=0;const panel=previews.get(active);
+    if(panel){
+      panel.scrollTop=0;
+      ComicHud.sceneMotion(box,'call:'+panel.id,[['.move-slide-card[data-current-call] .comic-move-art img','light'],
+        ['.move-slide-card[data-current-call] .bout-action-copy','beat']]);
+    }
   }
   confirm.onclick=()=>{
     const active=deck()[index];
@@ -23180,6 +23198,8 @@ function setNotebookView(view) {
     $(button).setAttribute('aria-pressed',String(name===view));
   }
   $('careerNotebook').dataset.notebookView=view;
+  ComicHud.sceneMotion($('careerNotebook'),'notebook:'+view,[['#notebookTitle','ink'],
+    ['#notebookPage > :not([hidden]) h3:first-of-type','rise',45]],{each:true});
   $('careerNotebook').scrollTop=0;
   $('notebookPage').scrollTop=0;
 }
@@ -24361,6 +24381,8 @@ function renderKayfabe(){
   const controls=$('ktvControls');
   panel.replaceChildren();controls.replaceChildren();panel.scrollTop=0;
   panel.dataset.episode=run?.phase || (kayfabeIntro==='select'?'select':'intro');
+  ComicHud.sceneMotion(panel,[panel.dataset.episode,run?.round,run?.angles?.[run?.round]||''].join(':'),
+    [['.ktv-tag','ink'],['.ktv-copy h2',run?.phase==='match'?'beat':'stamp',50]]);
   $('game').toggleAttribute('data-kayfabe-match',panel.dataset.episode==='match');
   panel.toggleAttribute('data-sacrifice',!!finish?.sacrifice);
   const el=(tag,klass,copy)=>{const node=document.createElement(tag);if(klass)node.className=klass;if(copy)node.textContent=copy;return node;};
@@ -24539,6 +24561,14 @@ function renderKayfabe(){
   else controls.querySelector('button')?.focus({preventScroll:true});
 }
 
+// Only dress the mastheads on utility dialogs. The modal and focused
+// controls are present at their final positions throughout.
+document.addEventListener('toggle',event=>{
+  const modal=event.target;
+  if(!modal.matches?.('dialog[open]:is(#careerInbox,#saveFiles,#aboutGame,#posterReader)'))return;
+  ComicHud.sceneMotion(modal,'modal',[['h2','ink'],['#inboxSubject','rise',40]],{each:true});
+},true);
+
 /* Title screen backdrop, sound toggle and any saved career */
 ComicHud.mountStatusArt();
 buildRingCrowd();
@@ -24547,6 +24577,7 @@ $('refPlate').src = artworkURL(portraitPath('ref', 'n'));
 document.querySelectorAll('img[data-menu-art]').forEach(img=>{img.src=artworkURL(img.dataset.menuArt.startsWith('assets/') ? img.dataset.menuArt : 'assets/comic-buttons/'+img.dataset.menuArt+'.webp');});
 $('titlePortrait').src = artworkURL(portraitPath('you', 'd', 'wrestler'));
 setBg('show'); paintMute(); initRecordedAudio(); initTitle();
+if($('title').classList.contains('active'))ComicHud.screenMotion('title');
 </script>
 </body>
 </html>

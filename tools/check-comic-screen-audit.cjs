@@ -6,6 +6,7 @@ const {chromium}=require('playwright');
 
 const fixtures={
  'title':['title','#startBtn'],
+ 'kayfabe-title':['kayfabe','#ktvControls button'],
  'circuit-roster':['circuit','#circuitRoster button'],
  'career-name':['name','#nameIn'],
  'chapter-card':['chapter','#chBtn'],
@@ -80,6 +81,7 @@ async function seed(page,kind){
   };
   switch(kind){
    case 'title':showScreen('title');return;
+   case 'kayfabe':openKayfabe();return;
    case 'circuit':openCircuitMenu();return;
    case 'name':toName('real');return;
    case 'chapter':s.stageSeen=-1;s.scene=0;s.step=0;s.q=null;show();return;
@@ -157,7 +159,19 @@ async function seed(page,kind){
      if(seeded++%3===0 || p?.isClosed()){
       if(browser)await browser.close();
       browser=await launch();
-      p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+      p=await browser.newPage({viewport:{width,height},reducedMotion:process.env.ISSUE_MOTION?'no-preference':'reduce'});
+      await p.addInitScript(()=>{
+       const animate=Element.prototype.animate;
+       window.comicAnimationChecks=[];
+       Element.prototype.animate=function(...args){
+        const effect=animate.apply(this,args);
+        const node=this, screen=node.closest('.screen')?.id||'', dialog=node.closest('dialog')?.id||'';
+        queueMicrotask(()=>{if(effect.id.startsWith('comic-'))window.comicAnimationChecks.push({
+         screen,dialog,kind:effect.id,isControl:node.matches('button,input,select,textarea,a')||!!node.querySelector('button,input,select,textarea,a'),node:node.id||node.className
+        });});
+        return effect;
+       };
+      });
       p.on('pageerror',e=>errors.push(e.message));
      }
      errors.length=0;await p.goto(url,{waitUntil:'domcontentloaded',timeout:10000});await seed(p,kind);
@@ -172,6 +186,13 @@ async function seed(page,kind){
       pageOverflow:document.scrollingElement.scrollWidth>innerWidth+1
      }));
      assert.equal(state.pageOverflow,false,'Whole-page horizontal overflow');
+     const effects=await p.evaluate(()=>window.comicAnimationChecks);
+     assert.ok(effects.every(effect=>!effect.isControl),'Comic motion must not move a control');
+     if(!process.env.ISSUE_MOTION)assert.deepEqual(effects,[],'Reduced motion should suppress shared comic cues');
+     else if(['title','name','circuit','chapter','ending','kayfabe','line','choice','gap','board','wage','recap','pause','injuries'].includes(kind)){
+      const visible=effects.filter(effect=>state.modal?effect.dialog===state.modal:effect.screen===state.screen);
+      assert.ok(visible.length>0,'No comic entrance cue on '+name+': '+JSON.stringify(effects));
+     }
      const rect=await locator.boundingBox();
      assert.ok(rect && rect.x+rect.width>0 && rect.x<width && rect.y+rect.height>0 && rect.y<height,'Screen anchor is outside the viewport');
      if(width>=980&&['lift','chain','timing','rope','nearfall','tuck','hot-tag','five-count','crossbody','clap'].includes(kind)){

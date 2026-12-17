@@ -93,6 +93,58 @@ const ComicHud = (() => {
     document.getElementById('vn').dataset.issueFamily=name;
     document.getElementById('vn').dataset.issueScreen=kind||'story';
   }
+  // Short, one-shot accents on the art and labels. Never move a button,
+  // cover the reading pane or restart a timed challenge to sell a transition.
+  const motionProfiles={
+    ink:{frames:[{opacity:.62,transform:'translateX(-12px) rotate(-.8deg)'},{opacity:1,transform:'translateX(2px)',offset:.66},{opacity:1,transform:'none'}],duration:310},
+    rise:{frames:[{opacity:.72,transform:'translateY(8px)'},{opacity:1,transform:'none'}],duration:310},
+    stamp:{frames:[{opacity:.64,transform:'scale(.94) rotate(-1.7deg)'},{opacity:1,transform:'scale(1.035)',offset:.60},{opacity:1,transform:'none'}],duration:380},
+    light:{frames:[{opacity:.78,filter:'saturate(.8)'},{opacity:1,filter:'none'}],duration:400},
+    beat:{frames:[{opacity:.67},{opacity:1,offset:.57},{opacity:1}],duration:270}
+  };
+  const sceneMotionTickets=new WeakMap();
+  function sceneMotion(scope,key,cues,{each=false}={}) {
+    if(!scope || typeof requestAnimationFrame!=='function')return;
+    const prior=sceneMotionTickets.get(scope);
+    if(!each && prior?.key===key)return;
+    const ticket={key};
+    sceneMotionTickets.set(scope,ticket);
+    requestAnimationFrame(()=>{
+      if(sceneMotionTickets.get(scope)!==ticket || !scope.isConnected ||
+        !scope.getClientRects().length || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      for(const [selector,profile,delay=0] of cues){
+        [...scope.querySelectorAll(selector)].filter(el=>el.getClientRects().length && typeof el.animate==='function').slice(0,4)
+          .forEach((el,i)=>{
+            const id='comic-'+profile;
+            el.getAnimations().filter(a=>a.id===id).forEach(a=>a.cancel());
+            const {frames,duration}=motionProfiles[profile];
+            const effect=el.animate(frames,{duration,delay:delay+i*42,easing:'cubic-bezier(.21,.76,.36,1)',fill:'backwards'});
+            effect.id=id;
+          });
+      }
+    });
+  }
+  const screenMotionCues={
+    title:[['.logo','stamp'],['.poster-art','light'],['.cover-mode-caption','rise',55]],
+    name:[['#nameTitle','ink'],['#nameIntro','rise',50]],
+    chapter:[['#chNum','ink'],['#chTitle','stamp',40],['#chapterMoment img','light']],
+    circuitMenu:[['.circuit-marquee span','ink'],['.circuit-attract-copy h2','stamp',45],['.circuit-intro-panels li b','rise',75]],
+    end:[['#endHeroArt','light'],['#endKick','ink'],['#endTitle','stamp',65]],
+    kayfabe:[['.ktv-mast strong','ink']]
+  };
+  function screenMotion(id){
+    if(screenMotionCues[id])sceneMotion(document.getElementById(id),id,screenMotionCues[id],{each:true});
+  }
+  function storyMotion(key) {
+    const vn=document.getElementById('vn'), family=vn.dataset.issueFamily;
+    if(vn.classList.contains('in-bout'))return;
+    const major=family==='payoff'||family==='work'||family==='medical'||family==='bookings';
+    sceneMotion(vn,key,[
+      ['#loc','ink'],['#promotionIntro strong','stamp'],['#speaker:not(.narr)','beat'],
+      ['#deskHeading,#resultHeading,#storyBeat strong',major?'stamp':'rise',40],
+      ['#momentPanel:not(.slam) img,#storyRoomPrint img','light'],['.wage strong,.show-envelope .pay-amt','stamp',65]
+    ]);
+  }
   function artStrip(key, cls='comic-move-art', src=base+key+'.webp'){
     const ink=document.createElement('span');ink.className=cls;ink.dataset.ink=key;
     ink.setAttribute('aria-hidden','true');
@@ -280,6 +332,6 @@ const ComicHud = (() => {
       badge.classList.remove('comic-vs-pop');void badge.offsetWidth;badge.classList.add('comic-vs-pop');vsShown=it;
     }
   }
-  return {moveArt,moveInk,movePicture,careerArt,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue};
+  return {sceneMotion,screenMotion,storyMotion,moveArt,moveInk,movePicture,careerArt,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue};
 })();
 
