@@ -2014,8 +2014,8 @@
     50% { box-shadow:0 0 11px 1px #ffe19a9e;filter:brightness(1.15); }
   }
   @keyframes move-confirm-throb {
-    0%,100% { transform:scale(1);box-shadow:0 0 0 1px #ffdc7250; }
-    50% { transform:scale(1.03);box-shadow:0 0 12px 2px #ffe19aa8; }
+    0%,100% {box-shadow:0 0 0 1px #ffdc7250;filter:brightness(1);}
+    50% {box-shadow:0 0 13px 2px #ffe19ac2;filter:brightness(1.13);}
   }
   #game #vn.in-bout #choices[data-call-deck=carousel] .move-slide-stats {
     display:flex;flex-wrap:wrap;gap:4px;margin-block:3px;
@@ -2493,6 +2493,11 @@
                     <ellipse id="coverPressShadow" fill="#29201f" opacity=".40"/>
                     <g id="coverPress"><image id="coverPressArt" preserveAspectRatio="xMidYMax meet"/></g>
                     <image id="coverPairArt" preserveAspectRatio="xMidYMax meet"/>
+                    <g id="coverMatSlap" aria-hidden="true">
+                      <path d="M-14 3l-7 3m9-10-4-5M5-6l5-6m0 13 9-1m-8 7 7 4" fill="none" stroke="#241626" stroke-width="3" stroke-linecap="round"/>
+                      <path d="M-11 2L-5 0l-2-5 7 3 7-4-1 5 7 1-7 4v4L0 5l-7 4 2-5z" fill="#ffda54" stroke="#2c1824" stroke-width="1.8" stroke-linejoin="round"/>
+                      <path d="M-14 3l-7 3m9-10-4-5M5-6l5-6m0 13 9-1m-8 7 7 4" fill="none" stroke="#ffe498" stroke-width="1.25" stroke-linecap="round"/>
+                    </g>
                     <g id="coverTagRush" aria-hidden="true">
                       <image id="coverTagOpponent" x="283" y="50" width="69" height="91" preserveAspectRatio="xMidYMax meet"/>
                       <image id="coverTagTeammate" x="235" y="50" width="68" height="91" preserveAspectRatio="xMidYMax meet"/>
@@ -16734,7 +16739,8 @@ function updateBoutCamera() {
   const wide = openingWide || keepWideView || !!ringCoverScene || art.dataset.resultPose && art.dataset.getUp!=='recoil' || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
     || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   const training = art.dataset.drill === 'true';
-  const pinSetup=ringCoverScene?.mode==='setup' && !keepWideView && !art.dataset.legal && !training;
+  const matClose=ringCoverScene?.mode==='near' && $('vn').hasAttribute('data-near-comic') && matchMedia('(min-width:780px)').matches;
+  const pinSetup=(ringCoverScene?.mode==='setup' || matClose) && !keepWideView && !art.dataset.legal && !training;
   art.toggleAttribute('data-pin-close',!!pinSetup);
   if (training) {
     art.dataset.plate = 'on';
@@ -17786,6 +17792,8 @@ function clearRingCover() {
   delete art.dataset.coverStyle;
   delete art.dataset.coverTease;
   delete art.dataset.coverRelease;
+  delete art.dataset.refSlap;
+  delete $('pinCount').dataset.comicCount;
   delete art.dataset.tagSave;
   $('ringCoverRelease').hidden=true;
 }
@@ -17849,6 +17857,8 @@ function layoutRingCover() {
   const refMat=mat-(under?31:16);
   setImage('coverRefArt',ref,{x:refX,y:refMat-rh,width:rw,height:rh});
   shade('coverRefShadow',refX+rw*.43,refMat-2,rw*.36,2.6);
+  art.toggleAttribute('data-ref-slap',!!state.refStrike);
+  if(state.refStrike)$('coverMatSlap').setAttribute('transform','translate('+(refX+rw*.95)+' '+(refMat-2)+')');
   art.dataset.coverScene=state.mode;
   art.dataset.coverSide=side;
   art.dataset.coverState=phase;
@@ -17885,7 +17895,8 @@ function showRingCoverCount(n) {
   const state=ringCoverScene,count=$('pinCount');
   count.hidden=false;
   count.dataset.total=state?.mode==='near'?'2':'3';
-  count.children[1].textContent=count.dataset.total==='2'?'TWO!':'2';
+  count.dataset.comicCount='';
+  count.children[n-1].textContent=['ONE!','TWO!','THREE!'][n-1];
   $('ringFrame').dataset.counting='true';
   count.dataset.beat=String(n);
   playCues(['pinSlap']);
@@ -17915,7 +17926,10 @@ function releaseRingCover() {
   if (state.it.b.last?.move==='pair-near-save') { state.tagAction='break'; state.phase='cover'; }
   stamp.dataset.release=state.tagAction==='break'?'tag':state.rope?'rope':'shoulder';
   $('boutArt').dataset.coverRelease=stamp.dataset.release;
-  stamp.textContent=stamp.dataset.release==='tag'?'SAVE AT TWO!':state.rope?'ROPE BREAK!':'ONLY TWO · SHOULDER UP!';
+  const call=document.createElement('strong'), note=document.createElement('small');
+  call.textContent=stamp.dataset.release==='tag'?'SAVE AT TWO!':state.rope?'ROPE BREAK!':'SHOULDER UP!';
+  note.textContent='NO FALL';
+  stamp.replaceChildren(note,call);
   stamp.hidden=false;
   layoutRingCover();
   playCues(state.tagAction==='break'?['mat','ringRise']:state.rope?['ropes',...(state.it.b.heat>=4?['ringRise']:[])]:[ComicHud.matchCrowd(state.it.b).cue].filter(Boolean));
@@ -18216,6 +18230,7 @@ new MutationObserver(()=>{
     vn.removeAttribute('data-print-sheet');
   }
   vn.toggleAttribute('data-match-beat-board',live);
+  vn.toggleAttribute('data-near-comic',live && !!choices.querySelector(':scope > .nearfall-beat:not(.tuck-beat)'));
   const pin=live && choices.querySelector(':scope > .timing-beat[data-tag="pin"]');
   vn.toggleAttribute('data-pin-comic',!!pin);
   const aside=$('pinComicAside');
@@ -18862,7 +18877,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const pinCount = $('pinCount');
   pinCount.hidden = true;
   pinCount.dataset.total = kickout ? '2' : '3';
-  pinCount.children[1].textContent = kickout ? 'TWO!' : '2';
+  ['1',kickout?'TWO!':'2','3'].forEach((word,i)=>{pinCount.children[i].textContent=word;});
   delete pinCount.dataset.beat;
   delete ringFrame.dataset.counting;
   delete ringFrame.dataset.hit;
