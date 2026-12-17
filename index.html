@@ -2048,7 +2048,7 @@
           <button id="contBtn" class="mode-panel" onclick="continueGame()" hidden><img alt="" data-menu-art="title-career"><span id="contLabel">Continue</span></button>
           <button id="startBtn" class="mode-panel" onclick="newGame()"><img alt="" data-menu-art="title-career"><span id="startLabel">Start Career</span></button>
           <button id="circuitBtn" class="mode-panel" onclick="openCircuitMenu()"><img alt="" data-menu-art="title-circuit"><span>The Circuit</span></button>
-          <button id="kayfabeBtn" class="mode-panel" type="button" onclick="openKayfabe()"><img alt="" data-menu-art="title-circuit"><span>Kayfabe <small>· TV Special</small></span></button>
+          <button id="kayfabeBtn" class="mode-panel" type="button" onclick="openKayfabe()"><img alt="" data-menu-art="title-circuit"><span>Kayfabe <small>· TV Season</small></span></button>
         </div>
         <template id="aboutCopy"><p class="menu-hint">Pause / Save keeps your place. Choose Main menu to come back here. Use the arrows to browse moves, then Choose Move to commit. A planned loss can still be a good match and earn you Rep.</p><p class="disclaimer">This is a work of fiction. It is inspired by real events, but it is not a documentary and it is not a factual account. Characters, names, places and details have been changed, combined or invented for the story. Any resemblance to real people or organisations is for storytelling and is not a claim about any real person.</p></template>
         <div class="title-tools">
@@ -2073,7 +2073,7 @@
     <section class="ktv-shell" aria-labelledby="ktvShow">
       <header class="ktv-mast"><span><b id="ktvLive">● LIVE</b> HEAT SPORTS</span><strong id="ktvShow">Saturday Night Showdown</strong><span id="ktvClock">SPECIAL BROADCAST</span></header>
       <div id="ktvContent" class="ktv-content"></div>
-      <footer class="ktv-footer"><button type="button" class="ghostbtn" onclick="leaveKayfabe()">Main menu</button><small>Fictional broadcast · Story and Circuit saves are separate</small></footer>
+      <footer class="ktv-footer"><button type="button" class="ghostbtn" onclick="leaveKayfabe()">Main menu</button><small>Heat Sports · Saturday nights</small></footer>
     </section>
   </div>
   <div id="circuitMenu" class="screen title">
@@ -23162,16 +23162,32 @@ document.addEventListener('keydown', ev => {
   else if ($('chapter').classList.contains('active')) { ev.preventDefault(); leaveChapter(); }
 });
 
-/* An in-universe broadcast, not a career save. */
-const KAYFABE_CAST=Object.freeze({
-  bushido:{name:'Bushido',strap:'THE PEOPLE’S CHALLENGER',art:'assets/action-poses/bushido-ready.webp',
-    line:'I don’t want you to like me. I want you to look me in the eye when the ref counts three.'},
-  merc:{name:'Merc',strap:'THE MASK THEY PAID TO BOO',art:'assets/action-poses/merc-ready.webp',
-    line:'The room can boo all it likes. The belt can’t hear them.'},
-  shane:{name:'Shane Danger',strap:'THE HIGHLIGHT REEL',art:'assets/wrestlers/shane-ring.png',
-    line:'That little red light’s on. Try not to look away when they play it back.'},
-  rocco:{name:'Rocco Steel',strap:'THE SHED’S ENFORCER',art:'assets/wrestlers/bcw-brace.png',
-    line:'There’s no camera angle that’ll make this look better for you.'}
+/* Standalone, fictional Heat Sports season. Never touches a career save. */
+const KAYFABE_SAVE='indieheat.kayfabe.season.v1';
+const KAYFABE_CAST=Object.freeze(Object.fromEntries(Object.entries(CIRCUIT_ROSTER)
+  .filter(([key])=>key!=='original').map(([key,entry])=>[key,{
+    name:entry.name,strap:entry.type,art:circuitWrestlerStand(entry)
+  }])));
+const KAYFABE_EPISODES=Object.freeze([
+  ['Open Challenge','standard','Marlowe takes the mic: “Everyone says they should be on my show. First one through that curtain gets to prove it.”'],
+  ['The Cheap Shot','standard','Your opponent interrupts the replay of last month’s match. Marlowe tells security to clear the aisle. “Save it for the bell.”'],
+  ['Grudge Match','standard','Marlowe puts the two of you back on the card. Nobody is leaving with the last word until the ref counts it.'],
+  ['The Contract Table','standard','Marlowe lays out two contracts. A wrestler offers to watch your back while you sign. Make an ally, or tell them you’ll do it alone.'],
+  ['Locked In','cage','Bars at the ropes, a latch at the door. Marlowe makes it official: pinfall inside the cage. Nobody is carrying you out of this one.'],
+  ['When the Lights Go Out','standard','The replay catches somebody slipping past security. Marlowe calls both names over the PA. Tonight he wants an answer in the ring.'],
+  ['Number One Contender','standard','Marlowe draws a line through the queue. Win this eliminator and he has to put your name in the title match.'],
+  ['Gold Rush','title','The champion walks out first. Marlowe holds up the belt so even the back row can see what’s on the line.'],
+  ['Rematch Clause','standard','A name gets read out of the contract on live television. Marlowe points at the ring. “You can argue the wording after the bell.”'],
+  ['No Rules Tonight','nodq','Marlowe takes away disqualifications. The referee stays for the count. You decide how far you’ll go before three.'],
+  ['Last Chance','standard','The board is almost full. Marlowe turns the last nameplate round. There’s one more chance to put a claim on the finale.'],
+  ['Heat Sports Finale','title','Twelve episodes and one last broadcast. Marlowe steps out of the ring before the bell. From here it’s yours.']
+]);
+const KAYFABE_ANGLES=Object.freeze({
+ crowd:{name:'Rally the crowd',line:'If you’ve got a voice left, I want to hear it when he tries to put me down.',benefit:'+1 opening Momentum'},
+ heel:{name:'Dare them to boo',line:'Keep booing. I want him to hear you when the referee gets to three.',benefit:'+2 Momentum · −1 Stamina'},
+ focus:{name:'Let your wrestling answer',line:'Leave the mic on the desk. There’s nothing left to say out here.',benefit:'+1 opening Stamina'},
+ ally:{name:'Take their corner help',line:'Stay where I can see you. We walk out of here together.',benefit:'+1 starting Body this match'},
+ solo:{name:'Tell them to stay out of it',line:'I put my name on that contract, not yours.',benefit:'+1 opening Momentum'}
 });
 const KAYFABE_TELLS=Object.freeze({
   rush:{line:'He’s coming straight at you.',counter:'counter'},
@@ -23181,85 +23197,170 @@ const KAYFABE_TELLS=Object.freeze({
 const KAYFABE_MOVES=Object.freeze({
   counter:{label:'Catch him coming in',cost:1},hold:{label:'Take control with a hold',cost:1},
   strike:{label:'Hit the opening',cost:1},recover:{label:'Cover up and breathe',cost:0},
+  signature:{label:'Hit your signature',cost:2},shortcut:{label:'Take the No DQ shortcut',cost:1},
   pin:{label:'Go for the pin',cost:0}
 });
-function newKayfabe(player) {
-  if(!['bushido','merc'].includes(player))return null;
-  return {player,ladder:['shane','rocco',player==='bushido'?'merc':'bushido'],round:0,results:[],phase:'card'};
+const KAYFABE_SELLS=Object.freeze({
+  bushido:'assets/action-poses/bushido-sell-recoil.webp',merc:'assets/action-poses/merc-sell-recoil.webp',
+  shane:'assets/wrestlers/shane-sell.webp',rocco:'assets/wrestlers/rocco-sell.webp',tex:'assets/wrestlers/tex-sell.webp',
+  cal:'assets/wrestlers/cal-sell.webp',damian:'assets/wrestlers/damian-sell.webp',nate:'assets/wrestlers/nate-sell.webp',
+  robby:'assets/wrestlers/robby-sell.webp',crimson:'assets/wrestlers/crimson-sell.webp',connor:'assets/wrestlers/connor-sell.webp',
+  lucky:'assets/wrestlers/lucky-sell.webp',bull:'assets/wrestlers/bull-sell.webp',duke:'assets/wrestlers/duke-sell.webp',
+  accountant:'assets/wrestlers/accountant-sell.webp',clean:'assets/wrestlers/mister-clean-sell.webp'
+});
+function newKayfabe(player,seed=0) {
+  if(!Object.hasOwn(KAYFABE_CAST,player))return null;
+  const group=['shane','rocco','tex','damian','cal','nate','lucky','connor','bull','duke','accountant','clean','crimson','robby','bushido','merc'].filter(key=>key!==player);
+  const rotation=seed%group.length;
+  const field=group.slice(rotation).concat(group.slice(0,rotation));
+  const champion=player==='merc'?'bushido':'merc';
+  return {player,field,rival:field[0],ally:field.find(key=>key!==champion && key!==field[0]),champion,initialChampion:champion,
+    round:0,results:[],phase:'card',active:null,angles:{},wonQualifier:false,rivalRuined:false};
+}
+function kayfabeCard(run) {
+  const i=run.round,[name,rule,intro]=KAYFABE_EPISODES[i],won=run.results.filter(row=>row.won).length;
+  const title=rule==='title' && (run.champion===run.player || run.wonQualifier || (i===7?won>=4:won>=5));
+  const defense=i===8 && run.champion===run.player;
+  const championAway=run.champion===run.player;
+  const opponent=title && !championAway ? run.champion : defense ? (run.lastChampion || run.initialChampion) :
+    [0,1,2,4,8,11].includes(i) ? run.rival :
+      i===5 ? (run.angles[3]==='ally'?run.ally:run.rival) : run.field[(i+1)%run.field.length];
+  const belt=title||defense;
+  let story=intro;
+  if(i===5 && run.angles[3]==='ally')story=KAYFABE_CAST[run.ally].name+' was meant to be watching your back. The replay shows who pulled the lights. Marlowe puts the two of you in the ring.';
+  if(i===5 && run.angles[3]==='solo')story='You kept your corner empty. The replay catches '+KAYFABE_CAST[run.rival].name+' trying to get through security anyway. Marlowe gives you a match, not an apology.';
+  if(i===7 && !title)story='You missed the title cut. Marlowe keeps you on the card in a showcase. There is still a way into the finale.';
+  if(i===8)story=defense?'The former champion invokes their rematch. Marlowe tells you to get the belt back out of the case.':'The contract gives your rival the rematch they’ve been asking for. Marlowe makes it official.';
+  if(i===11 && !title)story='You didn’t earn a title shot, but the feud hasn’t gone away. Marlowe gives you and your rival the last word. The title is not on the line.';
+  return {name,rule:belt?'title':rule==='title'?'standard':rule,opponent,story,belt};
+}
+function kayfabeAngle(run,key) {
+  const allowed=kayfabeAngleKeys(run);
+  if(run.phase!=='card'||run.angles[run.round]||!allowed.includes(key))return false;
+  run.angles[run.round]=key;return true;
+}
+function kayfabeAngleKeys(run){
+  return run.round===3?['ally','solo']:[0,2,5,7,11].includes(run.round)?['crowd','heel','focus']:[];
 }
 function kayfabeBell(run) {
   if(run.phase!=='card')return false;
-  Object.assign(run,{phase:'match',body:10,other:9+run.round,wind:4,momentum:0,turn:0,log:'There’s the bell.'});
+  const angle=run.angles[run.round];
+  if(kayfabeAngleKeys(run).length&&!angle)return false;
+  const card=kayfabeCard(run);
+  const maxOther=8+Math.min(3,Math.floor(run.round/4))+(card.belt?2:0);
+  Object.assign(run,{active:card,phase:'match',body:angle==='ally'?11:10,maxBody:angle==='ally'?11:10,
+    other:maxOther,maxOther,wind:angle==='heel'?3:angle==='focus'?5:4,
+    momentum:angle==='heel'?2:angle==='crowd'||angle==='solo'?1:0,
+    turn:0,signature:false,shortcut:false,lastVisual:'',log:'There’s the bell.'});
   return true;
 }
 function kayfabeTell(run) {
-  const order=run.round===0?['pose','rush','brace']:run.round===1?['rush','brace','rush','pose']:['brace','pose','rush','brace'];
+  const key=run.active?.opponent;
+  const order=['shane','damian','lucky','robby','connor'].includes(key)?['pose','rush','brace']:
+    ['merc','rocco','bull','duke','cal'].includes(key)?['rush','brace','rush','pose']:['brace','pose','rush','brace'];
   return order[run.turn%order.length];
 }
 function kayfabeChoices(run) {
   if(run.phase!=='match')return [];
   if(run.other<=2 && run.momentum>=2)return ['pin','recover'];
-  return run.wind ? ['counter','hold','strike','recover'] : ['recover'];
+  return [...(run.wind?['counter','hold','strike']:[]),
+    ...(run.wind>=2&&run.momentum>=2&&!run.signature?['signature']:[]),
+    ...(run.wind&&run.active.rule==='nodq'&&!run.shortcut?['shortcut']:[]),'recover'];
+}
+function kayfabeFinish(run,won){
+ const {opponent,belt}=run.active;
+ run.results.push({opponent,won,belt});
+ if(belt && ((won&&run.champion!==run.player)||(!won&&run.champion===run.player))){
+   run.lastChampion=run.champion;run.champion=won?run.player:opponent;
+ }
+ if([6,10].includes(run.round) && won)run.wonQualifier=true;
+ if(run.round===7)run.wonQualifier=false;
+ if(run.round===11 && won && !belt)run.rivalRuined=true;
+ run.phase=run.round===11?'finale':'recap';
 }
 function kayfabeCall(run,key) {
   if(!kayfabeChoices(run).includes(key))return false;
-  const opponent=run.ladder[run.round], name=KAYFABE_CAST[opponent].name;
+  const name=KAYFABE_CAST[run.active.opponent].name;
+  run.lastVisual='';
   if(key==='pin'){
-    run.results.push({opponent,won:true});
-    run.phase=run.round===run.ladder.length-1?'champion':'break';
     run.log='One. Two. Three! '+KAYFABE_CAST[run.player].name+' gets the pin!';
-    return true;
+    kayfabeFinish(run,true);return true;
   }
   if(key==='recover'){
-    run.wind=Math.min(5,run.wind+2);
-    run.log='You give away the centre but catch your breath. '+name+' is still right there.';
+    run.wind=Math.min(5,run.wind+(run.active.rule==='cage'?1:2));
+    run.log=run.active.rule==='cage'?'The cage takes away your space. You cover up and steal one breath.':
+      'You give away the centre but catch your breath. '+name+' is still right there.';
     if(kayfabeTell(run)==='rush')run.body--;
-  }else{
+  } else {
     run.wind-=KAYFABE_MOVES[key].cost;
-    if(KAYFABE_TELLS[kayfabeTell(run)].counter===key){
+    if(key==='signature'||key==='shortcut'){
+      if(key==='signature')run.signature=true;
+      else {run.shortcut=true;run.body=Math.max(0,run.body-1);}
+      run.other=Math.max(0,run.other-(key==='signature'?4:3));
+      run.momentum=Math.min(3,run.momentum+1);run.lastVisual=key==='signature'?'signature':'rival';
+      run.log=key==='shortcut'?'The referee can’t disqualify you tonight. The crowd lets you know exactly what they thought of that.':
+        (run.player==='bushido'?'The 360 heel kick lands!':run.player==='merc'?'Merc lands the chokeslam!':'The signature lands!')+' The room comes up as one.';
+    } else if(KAYFABE_TELLS[kayfabeTell(run)].counter===key){
       run.other=Math.max(0,run.other-(key==='counter'?3:2));
-      run.momentum=Math.min(3,run.momentum+1);
+      run.momentum=Math.min(3,run.momentum+1);run.lastVisual='rival';
       run.log=key==='counter'?'You catch him coming in! The crowd is on its feet.':
         key==='hold'?'Nowhere to go. You take the centre and make him fight out.':'He turned his back and you made him pay for it!';
-    }else{
-      run.body=Math.max(0,run.body-2);
-      run.other=Math.max(0,run.other-1);
+    } else {
+      run.body=Math.max(0,run.body-(run.active.rule==='cage'?3:2));
+      run.other=Math.max(0,run.other-1);run.lastVisual='player';
       run.log=name+' reads you first. You hit the canvas and the ref already has an eye on your shoulders.';
     }
   }
   run.turn++;
   if(run.body<=0){
-    run.results.push({opponent,won:false});
-    run.phase='defeat';
     run.log=name+' hooks the leg. One. Two. Three. That’s the match.';
+    kayfabeFinish(run,false);
   }
   return true;
 }
 function kayfabeNext(run) {
-  if(run.phase!=='break')return false;
-  run.round++;run.phase='card';return true;
+  if(run.phase!=='recap')return false;
+  run.round++;run.phase='card';run.active=null;return true;
 }
 function kayfabeSignOff(run) {
-  if(run.phase==='champion')return {
-    heading:'And new!',outro:run.player==='merc'
-      ? 'Merc is the new Showdown Champion. They’re booing him all the way up the aisle, and he’s holding the belt higher with every step.'
-      : 'Bushido is the new Showdown Champion! The front row is calling his name, and he’s taking the belt back down to let them see it.',
-    ticker:'FINAL REPLAY · THREE MATCHES · THREE PINS',hero:run.player
+  if(run.phase!=='finale')return null;
+  const last=run.results.at(-1);
+  if(run.champion===run.player)return {
+    heading:last?.won&&last.belt?'The champion stands tall':'Still your champion',
+    outro:run.player==='merc'?'Merc holds the belt higher the louder they boo. That’s the last shot of the season.':
+      'The champion takes the belt to the front row. They’re still on their feet as we go off air.',
+    ticker:'SEASON FINALE · TITLE HELD',hero:run.player
   };
-  if(run.phase==='defeat')return {
-    heading:run.round===run.ladder.length-1?'The title slips away':'The run ends here',
-    outro:run.round===run.ladder.length-1?'The belt goes the other way tonight. Listen to this room. They’re already asking for another match.':
-      'There’s the three. The winner moves on, and this crowd has seen exactly how hard the road to the title is.',
-    ticker:'FINAL REPLAY · THE REF’S DECISION STANDS',hero:run.ladder[run.round]
-  };
-  return null;
+  if(run.rivalRuined)return {heading:'The feud ends tonight',outro:'No belt tonight, but the replay settles who won this feud. What that earns you next season is another story.',ticker:'SEASON FINALE · GRUDGE SETTLED',hero:run.player};
+  return {heading:last?.belt?'The title slips away':'Another year, another shot',
+    outro:KAYFABE_CAST[run.champion].name+' has the belt at the close. The camera stays on you for a second longer. You’re already watching the next name go up.',
+    ticker:'SEASON FINALE · THE GM’S NEXT CARD AWAITS',hero:run.champion};
 }
-let kayfabeRun=null;
+function kayfabeSave(run) {
+  try{localStorage.setItem(KAYFABE_SAVE,JSON.stringify(run));}catch{}
+}
+function kayfabeRead(){
+  try {
+    const x=JSON.parse(localStorage.getItem(KAYFABE_SAVE)||'null'),has=key=>Object.hasOwn(KAYFABE_CAST,key);
+    if(!x || ![x.player,x.rival,x.ally,x.champion,x.initialChampion].every(has) ||
+      !Array.isArray(x.field) || x.field.length!==Object.keys(KAYFABE_CAST).length-1 || new Set(x.field).size!==x.field.length ||
+      !x.field.every(key=>has(key)&&key!==x.player) || !Number.isInteger(x.round) || x.round<0 || x.round>11 ||
+      !['card','match','recap','finale'].includes(x.phase) || !Array.isArray(x.results) ||
+      x.results.length!==x.round+Number(x.phase==='recap'||x.phase==='finale') ||
+      !x.results.every(row=>row && has(row.opponent) && row.opponent!==x.player && typeof row.won==='boolean' && typeof row.belt==='boolean') ||
+      !x.angles || Object.entries(x.angles).some(([month,key])=>!/^(?:[0-9]|1[01])$/.test(month) || !Object.hasOwn(KAYFABE_ANGLES,key)))return null;
+    if(x.phase!=='card' && (!x.active || !has(x.active.opponent) || x.active.opponent===x.player))return null;
+    if(x.phase==='match' && [x.body,x.maxBody,x.other,x.maxOther,x.wind,x.momentum,x.turn].some(n=>!Number.isInteger(n)||n<0))return null;
+    return x;
+  }catch{return null;}
+}
+let kayfabeRun=null,kayfabeIntro='opening',kayfabePick='bushido';
 function openKayfabe() {
-  kayfabeRun=null; showScreen('kayfabe'); renderKayfabe(); 
+  kayfabeRun=null;kayfabeIntro='opening';showScreen('kayfabe');renderKayfabe();
 }
 function leaveKayfabe() {
-  kayfabeRun=null; showScreen('title'); $('kayfabeBtn').focus();
+  if(kayfabeRun)kayfabeSave(kayfabeRun);
+  kayfabeRun=null;showScreen('title');$('kayfabeBtn').focus();
 }
 function renderKayfabe(){
   const panel=$('ktvContent'), run=kayfabeRun;
@@ -23267,50 +23368,72 @@ function renderKayfabe(){
   panel.replaceChildren();panel.dataset.episode=run?.phase || 'intro';
   const el=(tag,klass,copy)=>{const node=document.createElement(tag);if(klass)node.className=klass;if(copy)node.textContent=copy;return node;};
   const pick=(caption,click)=>{const b=el('button','ktv-call',caption);b.type='button';b.onclick=click;return b;};
-  const star=(key,side)=>{const a=KAYFABE_CAST[key],v=el('figure','ktv-star');v.dataset.corner=side;const img=el('img');img.src=artworkURL(a.art);img.alt='';v.append(img,el('figcaption','',a.name));return v;};
+  const step=(sound=[])=>{if(sound.length)playCues(sound);kayfabeSave(run);renderKayfabe();};
+  const signatures={bushido:'assets/action-poses/bushido-heel360.webp',merc:'assets/action-poses/merc-chokeslam.webp'};
+  const star=(key,side,reel=false,signature=false)=>{const a=KAYFABE_CAST[key],v=el('figure','ktv-star');v.dataset.corner=side;if(reel)v.dataset.reel='';
+    const img=el('img');img.alt='';img.src=artworkURL(signature&&signatures[key]?signatures[key]:reel&&KAYFABE_SELLS[key]?KAYFABE_SELLS[key]:a.art);
+    img.onerror=()=>{if(reel||signature){img.onerror=null;img.src=artworkURL(a.art);}};v.append(img,el('figcaption','',a.name));return v;};
   const table=el('div','ktv-board'), controls=el('div','ktv-controls');
   $('ktvLive').textContent=finish?'● SIGN-OFF':'● LIVE';
-  $('ktvClock').textContent=finish?'END OF TRANSMISSION':run?(run.round===2?'TITLE MATCH':'MATCH '+(run.round+1)+' OF 3'):'SPECIAL BROADCAST';
-  if(!run){
-    const intro=el('header','ktv-copy');intro.append(el('p','ktv-tag','FROM THE SOLD-OUT HEAT SPORTS ARENA'),el('h2','','Three falls to glory'),el('p','','Good evening. Three matches, one challenger, and the Showdown title at the end of the night. Who’s coming through that curtain?'));
-    table.append(star('bushido','blue'),el('b','ktv-vs','OR'),star('merc','red'));
-    panel.append(intro,table);for(const key of ['bushido','merc'])controls.append(pick('Enter as '+KAYFABE_CAST[key].name,()=>{kayfabeRun=newKayfabe(key);playCues(['cheer']);renderKayfabe();}));
-  } else if(finish){
-    const ending=el('header','ktv-copy');ending.append(el('p','ktv-tag',finish.ticker),el('h2','',finish.heading),el('p','',finish.outro));
-    const results=el('ol','ktv-results');
-    run.results.forEach(row=>results.append(el('li','',(row.won?'Won by pinfall · ':'Lost by pinfall · ')+KAYFABE_CAST[row.opponent].name)));
-    table.append(star(finish.hero,run.phase==='champion'?'gold':'red'),results);
-    panel.append(ending,table,el('p','ktv-tag','FOR HEAT SPORTS, GOOD NIGHT.'));
-    controls.append(pick('Watch another special',openKayfabe));
-    playCues(run.phase==='champion'?['bell','cheer']:['bell']);
-  } else {
-    const rival=run.ladder[run.round], show=el('header','ktv-copy');
-    if(run.phase==='card'){
-      show.append(el('p','ktv-tag',run.round===2?'THE SHOWDOWN TITLE IS ON THE LINE':KAYFABE_CAST[rival].strap),el('h2','','Tale of the tape'),
-        el('p','',KAYFABE_CAST[rival].name+': “'+KAYFABE_CAST[rival].line+'”'));
-      controls.append(pick('Ring the bell',()=>{if(kayfabeBell(run)){playCues(['bell']);renderKayfabe();}}));
-    } else if(run.phase==='break'){
-      show.append(el('p','ktv-tag','AFTER THE BELL'),el('h2','','Through to the next match'),el('p','',run.log));
-      controls.append(pick('Back from the break',()=>{if(kayfabeNext(run))renderKayfabe();}));
-    } else {
-      const tell=KAYFABE_TELLS[kayfabeTell(run)].line;
-      show.append(el('p','ktv-tag','RINGSIDE COMMENTARY'),el('h2','',run.other<=2 && run.momentum>=2?'He’s down!':'Read the opening'),
-        el('p','ktv-tell',run.other<=2 && run.momentum>=2?'You’ve got him down and the momentum to keep him there.':tell));
-      const stats=el('p','ktv-score','Body '+run.body+'/10 · Stamina '+run.wind+'/5 · Momentum '+run.momentum+'/3 · Rival Body '+run.other+'/'+(9+run.round));
-      stats.setAttribute('role','status');
-      table.append(stats);
-      show.append(el('p','ktv-callout',run.log));
-      for(const key of kayfabeChoices(run))controls.append(pick(KAYFABE_MOVES[key].label,()=>{
-        if(kayfabeCall(run,key)){playCues(key==='pin'?['pinSlap','bell']:key==='recover'?[]:['mat']);renderKayfabe();}
-      }));
+  $('ktvClock').textContent=finish?'END OF SEASON':run?'MONTH '+(run.round+1)+' / 12':'SEASON PREMIERE';
+  const header=(eyebrow,title,line)=>{const box=el('header','ktv-copy');box.append(el('p','ktv-tag',eyebrow),el('h2','',title),el('p','',line));return box;};
+  if(!run && kayfabeIntro==='opening'){
+    panel.append(header('HEAT SPORTS · A LIVE WRESTLING SEASON','There’s only one belt',
+      'Welcome to Saturday Night Showdown. General Manager Marlowe controls the card. You control what happens after the bell. Twelve months from tonight, somebody walks out champion.'));
+    table.append(star('bushido','blue'),el('b','ktv-vs','VS'),star('merc','red'));panel.append(table);
+    const saved=kayfabeRead();
+    if(saved)controls.append(pick(saved.phase==='finale'?'View season sign-off':'Resume · '+KAYFABE_CAST[saved.player].name+' · Month '+(saved.round+1),()=>{kayfabeRun=saved;renderKayfabe();}));
+    controls.append(pick('Select your wrestler',()=>{kayfabeIntro='select';renderKayfabe();}));
+  } else if(!run){
+    panel.append(header('HEAT SPORTS · SELECT YOUR WRESTLER','Whose year is it?',KAYFABE_CAST[kayfabePick].strap));
+    const grid=el('div','ktv-roster');
+    for(const [key,a] of Object.entries(KAYFABE_CAST)){
+      const b=pick(a.name,()=>{kayfabePick=key;renderKayfabe();panel.querySelector('[data-fighter="'+key+'"]')?.focus();});
+      b.dataset.fighter=key;b.setAttribute('aria-pressed',String(kayfabePick===key));
+      const img=el('img');img.src=artworkURL(a.art);img.alt='';b.prepend(img);grid.append(b);
     }
-    table.append(star(run.player,'blue'),el('b','ktv-vs','VS'),star(rival,'red'));
-    panel.append(show,table);
+    panel.append(grid);
+    controls.append(pick('Go live as '+KAYFABE_CAST[kayfabePick].name,()=>{
+      if(kayfabeRead()&&!confirm('Start a new Kayfabe season? It will replace the previous Kayfabe season only.'))return;
+      kayfabeRun=newKayfabe(kayfabePick,Math.floor(Math.random()*32));kayfabeSave(kayfabeRun);playCues(['cheer']);renderKayfabe();
+    }),pick('Back to intro',openKayfabe));
+  } else if(finish){
+    panel.append(header(finish.ticker,finish.heading,finish.outro));
+    const results=el('ol','ktv-results');
+    run.results.forEach((row,i)=>results.append(el('li','',(i+1)+'. '+(row.won?'Won · ':'Lost · ')+KAYFABE_CAST[row.opponent].name+(row.belt?' · Title match':''))));
+    table.append(star(finish.hero,run.champion===run.player?'gold':'red'),results);panel.append(table,el('p','ktv-tag','FOR HEAT SPORTS, GOOD NIGHT.'));
+    controls.append(pick('Back to the broadcast menu',openKayfabe));
+  } else {
+    const card=run.active||kayfabeCard(run), rival=card.opponent;
+    if(run.phase==='card'){
+      const angle=run.angles[run.round];
+      panel.append(header(card.belt?'THE SHOWDOWN TITLE IS ON THE LINE':card.rule==='cage'?'STEEL CAGE · PINFALL ONLY':card.rule==='nodq'?'NO DISQUALIFICATION':'GM MARLOWE · TONIGHT’S CARD',card.name,card.story));
+      if(angle)panel.append(el('p','ktv-angle',KAYFABE_CAST[run.player].name+': “'+KAYFABE_ANGLES[angle].line+'”'));
+      const choices=kayfabeAngleKeys(run);
+      if(!angle&&choices.length)for(const key of choices)controls.append(pick(KAYFABE_ANGLES[key].name+' · '+KAYFABE_ANGLES[key].benefit,()=>{if(kayfabeAngle(run,key))step();}));
+      else controls.append(pick('Ring the bell',()=>{if(kayfabeBell(run))step(['bell']);}));
+    } else if(run.phase==='recap'){
+      const last=run.results.at(-1);
+      panel.append(header(card.name+' · AFTER THE BELL',last.won?'Decision: victory':'Decision: defeat',run.log+' The season continues.'));
+      controls.append(pick('Next month on Heat Sports',()=>{if(kayfabeNext(run))step();}));
+    } else {
+      const tell=KAYFABE_TELLS[kayfabeTell(run)].line,ready=kayfabeChoices(run).includes('pin');
+      panel.append(header(card.name+' · RINGSIDE COMMENTARY',ready?'He’s down!':'Read the opening',ready?'You’ve got him down and the momentum to keep him there.':tell),
+        el('p','ktv-callout',run.log));
+      const stats=el('p','ktv-score','Body '+run.body+'/'+run.maxBody+' · Stamina '+run.wind+'/5 · Momentum '+run.momentum+'/3 · Rival Body '+run.other+'/'+run.maxOther);
+      stats.setAttribute('role','status');table.append(stats);
+      for(const key of kayfabeChoices(run)){
+        const label=key==='signature'?(run.player==='bushido'?'360 heel kick':run.player==='merc'?'Chokeslam':KAYFABE_MOVES[key].label):KAYFABE_MOVES[key].label;
+        controls.append(pick(label,()=>{if(kayfabeCall(run,key))step(run.phase!=='match'?['bell']:key==='recover'?[]:['mat']);}));
+      }
+    }
+    table.append(star(run.player,'blue',run.lastVisual==='player'&&run.phase==='match',run.lastVisual==='signature'&&run.phase==='match'),el('b','ktv-vs','VS'),
+      star(rival,'red',['rival','signature'].includes(run.lastVisual)&&run.phase==='match'));
+    panel.append(table);
   }
   panel.append(controls);
   controls.querySelector('button')?.focus({preventScroll:true});
 }
-
 
 /* Title screen backdrop, sound toggle and any saved career */
 ComicHud.mountStatusArt();
