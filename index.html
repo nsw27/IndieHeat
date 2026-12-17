@@ -2080,7 +2080,7 @@
   </div>
   <div id="kayfabe" class="screen title">
     <section class="ktv-shell" aria-labelledby="ktvShow">
-      <header class="ktv-mast"><span><b id="ktvLive">● LIVE</b> HEAT SPORTS</span><strong id="ktvShow">Saturday Night Showdown</strong><span id="ktvClock">SPECIAL BROADCAST</span></header>
+      <header class="ktv-mast"><span><b id="ktvLive">● LIVE</b> HEAT SPORTS</span><strong id="ktvShow"><span>Saturday Night</span> <em>Showdown</em></strong><span id="ktvClock">SPECIAL BROADCAST</span></header>
       <div id="ktvContent" class="ktv-content"></div>
       <footer class="ktv-footer"><button type="button" class="ghostbtn" onclick="leaveKayfabe()">Main menu</button><div id="ktvControls" class="ktv-controls"></div></footer>
     </section>
@@ -24201,14 +24201,32 @@ function kayfabeRopeAvailable(run) {
 function kayfabeRivalRope(run) {
   return run.position==='ropes' && run.active.rule!=='cage' && (run.theirDamage?.legs||0)<2;
 }
-function kayfabeMoveRead(run,key) {
-  if(key==='kickout')return ' · '+kayfabeKickCost(run)+' Stamina';
-  if(key==='rope')return ' · Rope break, no Stamina cost';
-  if(key==='centre')return ' · 1 Stamina, takes away the rope break';
-  if(key==='submit')return ' · Win by submission if no rope break';
-  if(key==='pin' && kayfabeRivalRope(run))return ' · They can grab the rope';
-  if(key==='recover')return ' · Restore Stamina';
-  return '';
+const KAYFABE_CALL_REASON=Object.freeze({
+  counter:'Stops a charge',hold:'Controls a planted rival',strike:'Punishes showboating',
+  recover:'Get your breath back',signature:'Go for big damage',shortcut:'Risk your own health',
+  pin:'Go for the three',submit:'Threaten a tap-out',centre:'Take away the rope break',
+  kickout:'Break the cover',rope:'Use the bottom rope',stay:'Can’t get a shoulder up',release:'Break the spell'
+});
+function kayfabeMovePreview(run,key) {
+  // This is a prediction from the same exchange rules, not a second
+  // balance table and not a reveal of the eventual story outcome.
+  const next=JSON.parse(JSON.stringify(run));
+  if(!kayfabeCall(next,key))return {reason:'Not available',effects:[]};
+  const effects=[], record=(label,delta,good=delta>0)=>{
+    if(delta)effects.push({text:(delta>0?'+':'−')+Math.abs(delta)+' '+label,tone:good?'gain':'cost'});
+  };
+  record('Stamina',next.wind-run.wind);
+  record('Health',next.body-run.body);
+  record('Rival Health',next.other-run.other,next.other<run.other);
+  record('Momentum',next.momentum-run.momentum);
+  let reason=KAYFABE_CALL_REASON[key];
+  if(['counter','hold','strike'].includes(key) && next.lastVisual==='player')reason+=' · Risk of a counter';
+  if(key==='pin'||key==='submit')if(kayfabeRivalRope(run))reason='They can grab the rope';
+  if(key==='recover' && next.wind===run.wind)reason='Stamina already full';
+  if(key==='recover' && next.body<run.body)reason+=' · Exposed to the charge';
+  if(key==='rope'||key==='kickout')if(!effects.some(e=>e.text.includes('Stamina')))effects.push({text:'No Stamina cost',tone:'neutral'});
+  if(!effects.length && key==='recover')effects.push({text:'No Stamina gained',tone:'neutral'});
+  return {reason,effects};
 }
 function kayfabeChoices(run) {
   if(run.phase!=='match')return [];
@@ -24464,11 +24482,15 @@ function renderKayfabe(){
     if(pose==='sell')v.dataset.reel='';
     const img=el('img');img.alt='';
     const art=kayfabePose(key,pose);
-    // These Merc cels point right; use them facing in when he occupies the opponent lane.
-    const faceInward=path=>img.classList.toggle('ktv-face-inward',!!run && key==='merc' && side==='red' &&
-      (!finish && [a.art,KAYFABE_SPOTLIGHT.merc,KAYFABE_SELLS.merc,KAYFABE_RISE.merc].includes(path)));
-    img.src=artworkURL(art);faceInward(art);
-    if(pose!=='ready')img.onerror=()=>{img.onerror=null;img.src=artworkURL(a.art);faceInward(a.art);delete v.dataset.pose;};
+    // Painted cels own their orientation. A right-facing Rocco charge
+    // must be mirrored in the red corner just like Merc's ready stance.
+    const faceInward=(path,state)=>{
+      const looksLeft=path===a.art?WALKOUT_IDLE_LEFT.has(key)&&key!=='rocco':
+        (key==='shane'&&path===KAYFABE_SPOTLIGHT.shane);
+      img.classList.toggle('ktv-face-inward',!!run&&!finish&&side!=='gold'&&state!=='down'&&looksLeft!==(side==='red'));
+    };
+    img.src=artworkURL(art);faceInward(art,pose);
+    if(pose!=='ready')img.onerror=()=>{img.onerror=null;img.src=artworkURL(a.art);faceInward(a.art,'ready');delete v.dataset.pose;};
     v.append(img,el('figcaption','',a.name));return v;};
   const table=el('div','ktv-board');
   const feed=kayfabePackage(run,kayfabeIntro), packageArt=KAYFABE_PACKAGES[feed];
@@ -24533,25 +24555,22 @@ function renderKayfabe(){
       const ring=el('div','ktv-ring');
       ring.setAttribute('aria-hidden','true');
       ring.style.setProperty('--ring-crowd','url("'+artworkURL('assets/kayfabe/title-night.webp')+'")');
-      ring.innerHTML='<svg viewBox="0 0 960 300" preserveAspectRatio="none" aria-hidden="true">'+
-        '<defs><linearGradient id="tvMat" x2="0" y2="1"><stop stop-color="#a9bcce"/><stop offset="1" stop-color="#d9e1e8"/></linearGradient><pattern id="tvInk" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#26334b" opacity=".18"/></pattern></defs>'+
-        '<path d="M165 128H795L928 257H32Z" fill="url(#tvMat)" stroke="#131523" stroke-width="5"/>'+
-        '<path d="M165 128H795L928 257H32Z" fill="url(#tvInk)"/>'+
-        '<path d="M32 257H928V300H32Z" fill="#242136" stroke="#10121c" stroke-width="5"/>'+
-        '<path d="M32 257H928" stroke="#eee2bb" stroke-width="4"/>'+
-        '<g fill="none" stroke-linejoin="round"><path d="M32 145L165 35H795L928 145M32 187L165 68H795L928 187M32 229L165 101H795L928 229" stroke="#100f1c" stroke-width="9"/>'+
-        '<path d="M32 145L165 35H795L928 145M32 187L165 68H795L928 187M32 229L165 101H795L928 229" stroke="#a4b6f3" stroke-width="4"/>'+
-        '<path d="M165 22V132M795 22V132" stroke="#201827" stroke-width="16"/><path d="M165 33v20m0 12v21m0 12v21M795 33v20m0 12v21m0 12v21" stroke="#783348" stroke-width="23"/></g>'+
-        '</svg>';
+      ring.innerHTML='<svg viewBox="0 0 960 400" preserveAspectRatio="none" aria-hidden="true">'+
+        '<defs><linearGradient id="tvMat" x2="0" y2="1"><stop stop-color="#8099b7"/><stop offset="1" stop-color="#e7eced"/></linearGradient><pattern id="tvInk" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#26334b" opacity=".18"/></pattern></defs>'+
+        '<path d="M129 239H831L1058 344H-98Z" fill="url(#tvMat)" stroke="#131523" stroke-width="5"/>'+
+        '<path d="M129 239H831L1058 344H-98Z" fill="url(#tvInk)"/>'+
+        '<path d="M-98 344H1058V400H-98Z" fill="#26243a" stroke="#10121c" stroke-width="5"/>'+
+        '<path d="M-98 344H1058" stroke="#f6e6c0" stroke-width="4"/>'+
+        '<g fill="none" stroke-linejoin="round"><path class="ktv-back-rope" d="M-98 154L129 115H831L1058 154M-98 218L129 160H831L1058 218M-98 282L129 205H831L1058 282" stroke="#100f1c" stroke-width="8"/>'+
+        '<path d="M-98 154L129 115H831L1058 154M-98 218L129 160H831L1058 218M-98 282L129 205H831L1058 282" stroke="#8eabe3" stroke-width="3"/>'+
+        '<path class="ktv-rear-post" d="M129 102V240M831 102V240" stroke="#21182b" stroke-width="11"/>'+
+        '<path d="M129 114v7m0 37v7m0 38v7M831 114v7m0 37v7m0 38v7" stroke="#8e3d45" stroke-linecap="round" stroke-width="15"/></g></svg>';
       table.append(ring);
-      // The foreground rope ends share the exact coordinates of the side ropes.
       const nearRopes=el('div','ktv-near-ropes');
       nearRopes.setAttribute('aria-hidden','true');
-      nearRopes.innerHTML='<svg viewBox="0 0 960 300" preserveAspectRatio="none" aria-hidden="true">'+
-        '<g fill="none"><path d="M32 145H928M32 187H928M32 229H928" stroke="#151325" stroke-width="9"/>'+
-        '<path d="M32 145H928M32 187H928M32 229H928" stroke="#abbaf0" stroke-width="4"/>'+
-        '<path d="M32 134V262M928 134V262" stroke="#201827" stroke-width="14"/>'+
-        '<path d="M32 138v18m0 23v18m0 23v18M928 138v18m0 23v18m0 23v18" stroke="#8b364d" stroke-width="21"/></g></svg>';
+      nearRopes.innerHTML='<svg viewBox="0 0 960 400" preserveAspectRatio="none" aria-hidden="true">'+
+        '<path class="ktv-forerope" d="M-98 154H1058M-98 218H1058M-98 282H1058" fill="none" stroke="#171325" stroke-width="8"/>'+
+        '<path d="M-98 152H1058M-98 216H1058M-98 280H1058" fill="none" stroke="#aebfea" stroke-width="3"/></svg>';
       table.append(nearRopes);
       if(card.rule==='cage')table.dataset.cage='';
       const ref=el('img','ktv-ref');
@@ -24619,8 +24638,10 @@ function renderKayfabe(){
       }
       if(moment)table.append(el('strong','ktv-impact',moment));
       const tvMood=ComicHud.crowdMood(kayfabeCrowdRating(run),{under:run.cover,heel:kayfabeHeel(run)});
-      const rail=el('div','ktv-rail',tvMood.text);rail.dataset.reaction=tvMood.pose;
-      const gesture=el('img');gesture.alt='';gesture.src=artworkURL(tvMood.detail);rail.prepend(gesture);table.append(rail);
+      const rail=el('figure','ktv-rail');rail.dataset.reaction=tvMood.pose;rail.dataset.level=tvMood.level;
+      const shot=el('img');shot.alt='';
+      shot.src=artworkURL(ComicHud.crowdArt(tvMood,run.active,'tv'));
+      rail.append(shot,el('figcaption','',tvMood.text));panel.append(rail);
       for(const key of kayfabeChoices(run)){
         const label=key==='signature'?(run.player==='bushido'?'360 heel kick':run.player==='merc'?'Chokeslam':KAYFABE_MOVES[key].label):KAYFABE_MOVES[key].label;
         const call=pick(({counter:'Catch the charge',hold:'Catch them in a hold',recover:'Catch your breath'})[key]||label,
@@ -24631,8 +24652,16 @@ function renderKayfabe(){
             step(run.phase==='finale'&&run.player==='leroy'?['sacrificeCut']:run.phase!=='match'?['bell']:
               run.lastVisual==='kickout'||run.cover?['pinSlap']:key==='rope'?['ropes']:key==='recover'?[]:['mat']);
           });
-        const hint=kayfabeMoveRead(run,key);
-        if(hint)call.append(el('small','ktv-cost',hint.replace(/^ · /,'')));
+        call.dataset.move=key;
+        const preview=kayfabeMovePreview(run,key);
+        call.append(el('small','ktv-cost',preview.reason));
+        if(preview.effects.length){
+          const receipt=el('span','ktv-effects');
+          for(const effect of preview.effects){
+            const chip=el('b','',effect.text);chip.dataset.tone=effect.tone;receipt.append(chip);
+          }
+          call.append(receipt);
+        }
         controls.append(call);
       }
     }

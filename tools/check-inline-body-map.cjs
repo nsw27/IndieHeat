@@ -48,6 +48,15 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{mkd
    const confirm=page.locator('.move-slide-confirm'), confirmRect=await confirm.boundingBox();
    assert.ok(confirmRect&&confirmRect.y+confirmRect.height<=height+1,'Move confirmation must stay on screen.');
    if(process.env.TRACE) console.log(await ring.evaluate(e=>[e,...e.children].map(q=>[q.outerHTML.slice(0,110),q.getBoundingClientRect().x,q.getBoundingClientRect().width,getComputedStyle(q).gridTemplateColumns,getComputedStyle(q).display,getComputedStyle(q).gridColumn,getComputedStyle(q).gridRow,getComputedStyle(q).paddingInlineStart])));
+   if(width>=1150 && height>=650){
+    const hands=page.locator('.move-slide-card:visible [data-focal=high-five] img');
+    assert.match(await hands.getAttribute('src'),/front-row-high-five[.]webp/);
+    await hands.evaluate(img=>img.decode());
+    assert.equal(await hands.evaluate(img=>getComputedStyle(img).objectFit),'contain','Keep both hands inside the crop');
+    const caption=page.locator('#matchCrowdPanel figcaption');
+    const faces=page.locator('#matchCrowdPanel img');
+    assert.ok((await faces.boundingBox()).y+(await faces.boundingBox()).height<=(await caption.boundingBox()).y+1,'The crowd caption cannot cover faces');
+   }
    if(shotDir&&width===1366) await page.screenshot({path:resolve(shotDir,'ring.png')});
    await ring.click();
    assert.equal(await page.locator('#careerNotebook').isVisible(),true);

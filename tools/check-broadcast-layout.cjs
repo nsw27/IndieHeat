@@ -53,8 +53,13 @@ url.searchParams.set('fast','1');
       const board=await panel.locator('.ktv-board').boundingBox();
       assert.ok(shell.x<=1&&shell.y<=1&&shell.width>=width-2&&shell.height>=height-2,
         'Hall still occupies gameplay viewport: '+JSON.stringify(shell));
-      assert.ok(board.width>=width*.975&&board.height>=height*.52,
-        'The ring should dominate the viewport: '+JSON.stringify(board));
+      const rail=await panel.locator('.ktv-rail').boundingBox();
+      assert.ok(board.width>=width*.65&&board.height>=height*.46&&board.width+rail.width>=width*.965,
+        'The ring and illustrated reaction should fill the viewport: '+JSON.stringify({board,rail}));
+      assert.ok(rail.x>=board.x+board.width-1 && rail.width>=width*.16,'Crowd art should occupy a dedicated side panel');
+      assert.equal(await panel.locator('.ktv-near-ropes svg path').count(),2,'No front turnbuckles in the live frame');
+      assert.match(await panel.locator('.ktv-forerope').getAttribute('d'),/M-98 154/);
+      assert.ok(await page.locator('#ktvControls [data-move=counter] .ktv-effects b').count()>0);
       assert.ok(await panel.locator('.ktv-near-ropes').count()===1);
       await page.evaluate(()=>{
         kayfabeRun=newKayfabe('bushido',0);
@@ -77,6 +82,16 @@ url.searchParams.set('fast','1');
       await fit('Ring and full damage strip');
       assert.equal(await merc.locator('img').evaluate(e=>getComputedStyle(e).scale),'-1 1');
       await shot('ring');
+      await page.evaluate(()=>{
+        kayfabeRun=newKayfabe('bushido',1);kayfabeAngle(kayfabeRun,'focus');kayfabeBell(kayfabeRun);
+        kayfabeCall(kayfabeRun,'counter');kayfabeCall(kayfabeRun,'strike');
+        renderKayfabe();
+      });
+      await fit('Rocco after the counter');
+      const rocco=panel.locator('.ktv-star[data-corner=red]');
+      assert.equal(await rocco.locator('figcaption').textContent(),'Rocco Steel');
+      assert.equal(await rocco.locator('img').evaluate(e=>getComputedStyle(e).scale),'-1 1','Rocco faces Bushido on this action cel');
+      await shot('rocco-counter');
       await page.evaluate(()=>{
         kayfabeRun.cover=true;kayfabeRun.lastVisual='undercount';renderKayfabe();
       });

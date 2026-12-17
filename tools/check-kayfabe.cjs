@@ -6,7 +6,7 @@ const c=vm.createContext({localStorage:{setItem:(k,v)=>memory.set(k,v),getItem:k
 vm.runInContext(cut('const CIRCUIT_ROSTER','const CIRCUIT_UNLOCK_KEY')+
  cut('function circuitWrestlerStand','function circuitWrestlerDown')+
  cut('const KAYFABE_SAVE','/* Title screen backdrop')+
- '\napi={KAYFABE_CAST,KAYFABE_EPISODES,newKayfabe,kayfabeBell,kayfabeTell,kayfabeChoices,kayfabeCall,kayfabeNext,kayfabeSignOff,kayfabeCard,kayfabeAngle,kayfabeAngleKeys,kayfabeSave,kayfabeRead,kayfabePackage,kayfabeMeters,kayfabeFollowers,kayfabeKickCost,kayfabeMoveRead,KAYFABE_PACKAGES,kayfabePose,kayfabeRingPoses};',c);
+ '\napi={KAYFABE_CAST,KAYFABE_EPISODES,newKayfabe,kayfabeBell,kayfabeTell,kayfabeChoices,kayfabeCall,kayfabeNext,kayfabeSignOff,kayfabeCard,kayfabeAngle,kayfabeAngleKeys,kayfabeSave,kayfabeRead,kayfabePackage,kayfabeMeters,kayfabeFollowers,kayfabeKickCost,kayfabeMovePreview,KAYFABE_PACKAGES,kayfabePose,kayfabeRingPoses};',c);
 const A=c.api, counter={rush:'counter',brace:'hold',pose:'strike'};
 assert.equal(Object.keys(A.KAYFABE_CAST).length,18);
 assert.equal(A.KAYFABE_EPISODES.length,12);
@@ -107,7 +107,7 @@ assert.equal(defense.cover,true,'An exhausted champion gets a readable count');
 assert.equal(defense.champion,'bushido','The belt does not change before three');
 defense.damage.shoulder=2;
 assert.equal(A.kayfabeKickCost(defense),3);
-assert.match(A.kayfabeMoveRead(defense,'kickout'),/3 Stamina/);
+assert.ok(A.kayfabeMovePreview(defense,'kickout').effects.some(effect=>effect.text==='−3 Stamina'));
 assert.ok(A.kayfabeCall(defense,'kickout'));assert.equal(defense.body,2);assert.equal(defense.wind,0);
 assert.equal(defense.escaped,true);
 defense.body=1;defense.turn=0;A.kayfabeCall(defense,'recover');
@@ -166,3 +166,10 @@ const older=A.newKayfabe('cal');delete older.saga;older.field=older.field.filter
 A.kayfabeSave(older);assert.equal(A.kayfabeRead().player,'cal');
 for(const [,js] of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(js);
 console.log('All 18 wrestlers, twelve-match careers, title win/defense/loss, betrayal, last chance, loss continuation, and standalone save round-trips passed.');
+
+const previewRun=A.newKayfabe('bushido',1);
+A.kayfabeAngle(previewRun,'focus');A.kayfabeBell(previewRun);
+const savedRun=JSON.stringify(previewRun);
+assert.ok(A.kayfabeMovePreview(previewRun,'counter').effects.some(e=>e.text==='−3 Rival Health'));
+assert.ok(A.kayfabeMovePreview(previewRun,'hold').effects.some(e=>e.text==='−2 Health'));
+assert.equal(JSON.stringify(previewRun),savedRun,'Move previews must never change the real match');
