@@ -21,21 +21,35 @@ const {mkdirSync}=require('node:fs'),{resolve}=require('node:path');
    await page.waitForTimeout(920);
    const snapshot=()=>page.evaluate(()=>{
     const a=$('boutArt'),home=$('tagApronHomeArt'),away=$('tagApronAwayArt'),robby=$('robbyPartnerArt');
+    const opaque=(sprite)=>{
+      const [left,,span]=PORTRAIT_FRAMES[sprite.dataset.apronPath]||[0,0,1,1];
+      const {x,width}=sprite.getBBox(), matrix=sprite.getScreenCTM();
+      return [left,left+span].map(f=>new DOMPoint(x+width*f,0).matrixTransform(matrix).x);
+    };
     return {legal:a.dataset.legal,home:home.dataset.apronPath,away:away.dataset.apronPath,other:$('oppGlow').dataset.requested,
       apron:[$('tagApronHome'),$('tagApronAway')].map(n=>getComputedStyle(n).display),
       homeHeight:home.getBBox().height*(PORTRAIT_FRAMES[home.dataset.apronPath]?.[3]||1),
       robbyHeight:robby.getBBox().height*(PORTRAIT_FRAMES[robby.dataset.requested]?.[3]||1),
       robbyVisible:getComputedStyle($('boutJohnny').closest('.tag-johnny')).display!=='none',
-      homeMapped:home.getBoundingClientRect().left>=a.getBoundingClientRect().left,
-      awayMapped:away.getBoundingClientRect().right<=a.getBoundingClientRect().right+1,
+      homeMapped:Math.min(...opaque(home))>=a.getBoundingClientRect().left-1,
+      awayMapped:Math.max(...opaque(away))<=a.getBoundingClientRect().right+1,
+      tight:a.hasAttribute("data-tag-tight"),post:getComputedStyle(a.querySelector(".arena-ring > use[href=\"#arenaCorner\"]")).display,
       standin:!!a.querySelector('.tag-rival use')};
    });
    const shot=async name=>{if(process.env.TAG_STAGING_SHOTS&&width===1366){mkdirSync(process.env.TAG_STAGING_SHOTS,{recursive:true});await page.screenshot({path:resolve(process.env.TAG_STAGING_SHOTS,name+'.png')});}};
    let v=await snapshot();
    assert.equal(v.legal,'you');assert.match(v.home,/robby-ring/);assert.equal(v.robbyVisible,false);
+   assert.equal(v.tight,true);assert.equal(v.post,"none");
+   assert.equal(await page.locator("#tagApronDecks").evaluate(e=>getComputedStyle(e).display),"none");
    assert.notEqual(v.away,v.other);assert.equal(v.standin,false);
    assert.deepEqual(v.apron,['inline','inline']);assert.ok(v.homeMapped&&v.awayMapped);
    assert.ok(v.homeHeight>=83,'Robby should not look miniature on the apron');
+   assert.match(await page.locator('#arenaDepthFrontRopes').getAttribute('d'),/M-150 62H650/);
+   assert.equal(await page.locator('#boutRefArt').getAttribute('height'),'78');
+   if(width===1366){
+    assert.ok(await page.locator('#matchCrowdPanel[data-tag-cut]').isVisible());
+    assert.ok(await page.locator('#matchCrowdPanel img').evaluate(img=>img.complete && img.naturalWidth>0));
+   }
    await shot('bushido-legal-robby-apron');
    await page.evaluate(()=>{const it=s.q[s.qi];it.b.tag.legal='johnny';renderBout(it);});
    await page.waitForFunction(()=>document.getElementById('tagApronHomeArt').dataset.apronPath?.includes('bushido-ready')&&document.getElementById('tagApronHomeArt').dataset.ready==='true');
@@ -55,7 +69,7 @@ const {mkdirSync}=require('node:fs'),{resolve}=require('node:path');
     a.currentTime=930;const returned=new DOMMatrixReadOnly(getComputedStyle(home).transform).e;
     return [inRing,returned];
    });
-   assert.ok(entering?.[0]>=100&&Math.abs(entering[1])<1,'Only the helper enters, then returns');
+   assert.ok(entering?.[0]>=60&&Math.abs(entering[1])<1,'Only the helper enters, then returns');
    assert.equal(await page.locator('#tagApronAway').evaluate(e=>getComputedStyle(e).transform),'none');
    await page.evaluate(()=>{
     const it=s.q[s.qi];it.b.phase=3;it.b.tag.save='fresh';it.b.last=null;

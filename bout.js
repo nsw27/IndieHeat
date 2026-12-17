@@ -358,7 +358,7 @@ const VETERAN_ASK = {
   moves:{
     'vet-extend':{label:'Give him the extra minute of heat', heat:1, trust:2, wind:-1, wear:1, motion:'bump',
       text:'You let him have it. He stomps, struts and talks to the front row while you sell on the mat. The boos are all his. When he finally pulls you up, he squeezes your wrist twice: “Your turn after this. I owe you.”'},
-    'cut-stick':{label:'Keep the cutoff short, like you agreed', heat:1, trust:-1, wear:1, motion:'bump',
+    'cut-stick':{label:'Say no to the extra minute', heat:1, trust:-1, wear:1, motion:'bump',
       text:'You take the cutoff and give him a look that says that’s all. He grunts “short, then” and drops you where the front row can see. He’ll still give you the comeback, but he won’t forget it.'},
     'cut-rest':{label:'Stay down and breathe while he plays to the crowd', wind:1, trust:1, motion:'bump',
       text:'You let him work the room without you. He gets his minute; you get your breath back. Nobody in the front row is watching you while he does it.'}
@@ -1372,6 +1372,8 @@ const DAYBREAK_CALLS = {
   2:[['daybreak-kickout','Let the count get to two, then kick free'],['daybreak-rope','Get a boot on the rope and use the break']],
   3:[['daybreak-outwork','Outwrestle him in front of his crew'],['daybreak-stiff','Go stiff. Make it personal']]
 };
+function openingCrowdGain(b) { return b.heat<6 && (b.caller==='showboat' || b.ring==='cold'); }
+
 function boutOptions(b, {includeLocked = false} = {}) {
   if(earlyYardDrill(b))return yardDrillCalls(b).map(row=>includeLocked?[...row,[]]:row);
   if (b.inRingInjury?.kind==='stop') return [];
@@ -1519,7 +1521,7 @@ function matchChoiceHint(b, key) {
     case 'give-ash-finisher': return b.trust>=4 ? 'He’s already with you. This only gives him another big spot.' : 'Let him look strong so he follows your next call.';
     case 'show-ash-boos': return 'Biggest Crowd gain. Declan takes it personally.';
     case 'vet-extend': return 'His highlight · Big Trust gain · Costs breath and Body';
-    case 'cut-stick': return 'Keep your agreed comeback · He gives less Trust · Adds wear';
+    case 'cut-stick': return 'Keep the agreed cutoff. He wanted more time.';
     case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
     case 'lock': return partyBooking(b) ? 'Set the pace together and build Trust' : 'Settle him into a hold so he follows your next call';
@@ -1742,9 +1744,9 @@ function baseBoutOptions(b) {
   if (b.phase === 0) return [
     ['lock', 'Lock up and work the hold'],
     ...(b.lastLocal && b.restricted ? [] : [['rush', 'Go straight to the dropkick']]),
-    b.production === 'local' ? (b.mask ? ['heel', 'Give his corner a reason to boo'] : ['play', 'Give the front row a moment']) :
+    b.production === 'local' ? (b.mask ? ['heel', 'Give his corner a reason to boo'] : ['play', (openingCrowdGain(b) ? 'Play to the front row' : 'Catch your breath')]) :
       b.production === 'camera' && b.format === 'sprint' ? ['frame-open', 'Work the opening into the lit corner'] :
-      ['play', 'Give the front row a moment']
+      ['play', (openingCrowdGain(b) ? 'Play to the front row' : 'Catch your breath')]
   ];
   if (b.phase === 1 && b.botchedSpot) return [
     ['retry-spot', 'Give him one more try at his spot'],
@@ -1821,7 +1823,10 @@ function matchChoiceReadout(b,move,deliveries=[]) {
   const choices=[low,high,...deliveries.flatMap(d=>[preview(0,d),preview(99,d)]).filter(Boolean)];
   const wear=choices.map(choice=>-choice.delta['Body wear']).sort((a,z)=>a-z);
   const next = choices.every(choice=>choice.next===low.next) ? low.next || '' : '';
-  return {impacts,risk,regional,body:{min:wear[0],max:wear.at(-1)},next};
+  const curfew=b.production==='curfew' && choices.some(choice=>choice.finish)
+    ? choices.every(choice=>choice.madeCurfew) ? 'met' : choices.some(choice=>choice.madeCurfew) ? 'risk' : 'missed'
+    : '';
+  return {impacts,risk,regional,body:{min:wear[0],max:wear.at(-1)},next,curfew};
 }
 
 function canCallMercPowerbomb(b) {
@@ -2258,7 +2263,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     b.heat--;
     motion=won?'pin-win':'pin-loss';
     result={won,rep:1};
-    if (b.format==='sprint' && b.production==='curfew') b.delivered=true;
+    if (b.production==='curfew') b.delivered=true;
     text = afterRebound ? (won
       ? 'You bring him away from the ropes and take the simple cover. No last lift. The ref counts the agreed three.'
       : 'You meet in centre ring. He takes a simple cover and you stay down for the agreed three.')
@@ -2839,7 +2844,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       : move==='shane-feed-focus' && b.shaneCue==='offered' ? 'shane-cue'
       : b.format==='feature' && b.phase===2 && nextPhase===3 ? 'skip-near-fall'
       : ['rebound-catch','rebound-dropkick'].includes(move) && nextPhase===4 ? 'near-fall' : '';
-    return {risk, regional, next, delta:{
+    return {risk, regional, next, finish:!!result, madeCurfew:!!b.delivered && !!result && !result.changedFinish && !result.fumbled && !result.method, delta:{
       Stamina:boutLimit(b.wind,6)-windBefore, Crowd:boutLimit(b.heat,6)-heatBefore, Trust:boutLimit(b.trust,4)-trustBefore,
       'Robby Stamina':b.tag ? boutLimit(b.tag.wind,6)-tagBefore.partnerWindBefore : 0,
       Teamwork:b.tag && !risk?.partner ? boutLimit(b.tag.sync,4)-tagBefore.syncBefore : 0,
