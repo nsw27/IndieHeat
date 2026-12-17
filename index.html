@@ -2150,8 +2150,8 @@
       <div class="num" id="chNum">Chapter One</div>
       <div class="ct" id="chTitle">The Flier</div>
       <div class="cs" id="chSub"></div>
-      <div class="goal" id="chGoal"></div><br>
-      <button id="chBtn" onclick="leaveChapter()">Begin Chapter</button>
+      <div class="goal" id="chGoal"></div>
+      <div class="chapter-action"><button id="chBtn" onclick="leaveChapter()">Begin Chapter</button></div>
     </div>
     <figure class="moment-panel chapter-moment" id="chapterMoment" hidden><img alt=""></figure>
   </div>
@@ -2594,6 +2594,7 @@
             </div>
           </div>
         <figure class="moment-panel" id="momentPanel" hidden><img alt=""><figcaption hidden></figcaption></figure>
+        <figure class="story-room-print" id="storyRoomPrint" hidden aria-hidden="true"><img alt=""></figure>
         <figure class="story-detail" id="storyDetail" hidden>
           <div class="story-detail-art" aria-hidden="true"></div>
           <figcaption></figcaption>
@@ -2651,7 +2652,7 @@
         <p class="end-career-notes" id="endCareerNotes" hidden></p>
         <p class="end-career-notes" id="endHonours" hidden></p>
         <div class="endstats" id="endStats"></div>
-        <div class="log"><h4>How you got here</h4><ol id="endLog"></ol></div>
+        <details class="log end-record"><summary>How you got here</summary><ol id="endLog"></ol></details>
         </div>
         <div class="end-action"><p class="savenote" id="endingSaveNote" role="status" hidden></p><button id="againBtn" onclick="location.reload()">Main menu</button></div>
       </div>
@@ -2660,7 +2661,7 @@
 </div>
 <dialog class="career-notebook" id="careerNotebook" aria-labelledby="notebookTitle">
   <form method="dialog" class="notebook-top"><h2 id="notebookTitle">Paused</h2><button id="notebookClose" type="submit" autofocus>Resume</button></form>
-  <div class="notebook-body">
+  <div class="notebook-chrome">
     <p class="pause-lead" id="pauseLead">Your place is saved on this device.</p>
     <div class="recap-nav" id="notebookViews" aria-label="Pause pages">
       <button id="viewRecap" type="button" aria-controls="recapBody" aria-pressed="true">Career recap</button>
@@ -2678,6 +2679,8 @@
       <button data-desktop-fullscreen type="button" title="Toggle fullscreen (F11 or Alt+Enter)" hidden>Fullscreen</button>
     </div>
     <p class="file-status" id="notebookFileStatus" role="status"></p>
+  </div>
+  <div class="notebook-body" id="notebookPage" tabindex="0" role="region" aria-label="Career notebook page">
     <section id="recapBody" aria-label="Your career so far" hidden></section>
     <section id="injuriesBody" aria-label="Injury map" hidden></section>
     <section id="peopleBody" aria-label="People you’ve met" hidden></section>
@@ -6912,6 +6915,7 @@ function setDesk(kind, title = ''){
   delete vn.dataset.matchPay;
   delete vn.dataset.storyBeat;
   $('storyBeat').hidden = true;
+  $('storyRoomPrint').hidden = true;
   $('resultHeading').hidden = true;
   $('resultSummary').hidden = true;
   $('resultSummary').replaceChildren();
@@ -7466,6 +7470,13 @@ function shortStoryPanel(lines,index,stage){
 }
 function renderLine(st, onCont){
   ComicHud.screenIssue('line');
+  const room=$('storyRoomPrint');
+  const roomArt=PAINTED[curBg]?.room||SCENE_PAINTINGS[curBg]?.room;
+  room.hidden=!roomArt||!$('momentPanel').hidden;
+  if(!room.hidden){
+    const img=room.firstElementChild, url=artworkURL(roomArt);
+    if(img.getAttribute('src')!==url)img.src=url;
+  }
   const who = st.who, narr = who === 'narr', you = who === 'you';
   meetStoryPerson(st.who, st.nm);
   if (narr || you) { setLeft(you ? (st.mood || 'n') : typeof st.lm === 'function' ? st.lm(s) : null, you && st.handprint); hideRight(); }
@@ -15881,6 +15892,7 @@ function drawArenaBackdrop(it) {
   arenaArtRequest = src;
   delete art.dataset.illustrated;
   plate.removeAttribute('href');
+  art.style.removeProperty('--arena-scene-plate');
   composeVenueSpectators('');
   if (!src) return;
   const img = new Image();
@@ -15888,6 +15900,7 @@ function drawArenaBackdrop(it) {
   img.decode().then(() => {
     if (arenaArtRequest !== src) return;
     plate.setAttribute('href', src);
+    art.style.setProperty('--arena-scene-plate', `url("${src}")`);
     plate.setAttribute('y',key==='party' ? '-120' : '-131');
     plate.setAttribute('height','336');
     composeVenueSpectators(key);
@@ -22927,6 +22940,7 @@ function setNotebookView(view) {
   }
   $('careerNotebook').dataset.notebookView=view;
   $('careerNotebook').scrollTop=0;
+  $('notebookPage').scrollTop=0;
 }
 function readCareerConcerns(state) {
   if (state.circuit || state.completed) return [];
