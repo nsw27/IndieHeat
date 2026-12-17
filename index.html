@@ -5759,6 +5759,10 @@ function setBg(key){
   revealPlace();
 }
 const MOMENTS = {
+  interstateFanPhotos:{src:'assets/story-moments/interstate-fan-photos.webp',room:'interstateHall',alt:'Bushido smiles for a fan photo with young fans in matching blue headbands.',panel:'#302025',edge:'#f4af68',ink:'#fff0d4',pos:'center'},
+  interstatePhotoStop:{src:'assets/story-moments/interstate-photo-stop.webp',room:'road',alt:'In a parked car at a servo, Bushido looks quietly at the photo on his phone.',panel:'#162130',edge:'#a3bfe4',ink:'#fff0db',pos:'center'},
+  interstateSundayPlay:{src:'assets/story-moments/interstate-sunday-play.webp',room:'home',alt:'Bushido plays in a cushion fort with his two daughters in the afternoon.',panel:'#302228',edge:'#e8b170',ink:'#fff0db',pos:'center'},
+  interstateSundaySleep:{src:'assets/story-moments/interstate-sunday-sleep.webp',room:'home',alt:'The girls cover their sleeping dad while their mum saves his dinner.',panel:'#211e2d',edge:'#d9a276',ink:'#fff0db',pos:'center'},
   interstateUndercard:{src:'assets/story-moments/declan-undercard.webp',room:'backstage',decisionRoom:'backstage',alt:'Cleric Declan holds forth in his red and black vestment while two disinterested cronies neglect their warm-up.',panel:'#261838',edge:'#dda361',ink:'#fff1d9',pos:'center top',bill:'Cleric Declan',impact:'One hour to doors'},
   interstateSoundcheck:{src:'assets/story-moments/declan-soundcheck.webp',room:'interstateHall',decisionRoom:'interstateHall',alt:'Cleric Declan jabs a finger at his entrance track on the playback deck beside the empty hall.',panel:'#301925',edge:'#ec7859',ink:'#fff1da',pos:'center top',bill:'Cleric Declan',impact:'12-minute entrance. 10-minute match.'},
   gabeSideDoor:{src:'assets/story-moments/gabe-side-door.webp',room:'street',decisionRoom:'street',alt:'Gabe Ward waits in a navy jacket beside the youth hall side door before the match.',panel:'#182b3e',edge:'#e4b775',ink:'#fff0d3',pos:'center',impact:'You know the finish. Do you know the call?'},
@@ -6270,6 +6274,7 @@ const PLAYER_OUTFIT_BY_PLATE = Object.freeze({
   road:'casual', roadPainted:'casual', partyLocalRoad:'casual', deadlineDrive:'casual', unpaidPetrol:'casual',
   partySetup:'casual', partyCrew:'casual', partyPack:'casual', loadIn:'casual', countryRingCheck:'casual',
   oneOffRingReturn:'casual', interstateLoadoutShared:'casual', interstateLoadoutLeft:'casual',
+  interstateFanPhotos:'wrestler', interstatePhotoStop:'casual', interstateSundayPlay:'casual', interstateSundaySleep:'casual',
   framehouseTapeReview:'casual', oneOffPayTable:'casual', gabeSideDoor:'casual', redgumExterior:'casual',
   ternhavenSelfCrown:'casual', ternhavenNewRunningOrder:'casual', kickIncidentBench:'wrestler', kickIncidentAmbulance:'casual', redgumBookingRoom:'casual', warNateHandRaise:'wrestler', maraCharityBackstage:'casual', daybreakCameraTerms:'casual', daybreakMissingLights:'casual', daybreakReplacement:'casual', daybreakLastCall:'casual', daybreakTagMemory:'casual', yourShowBudget:'casual',
   trainingYard:'training', trainingHall:'training', switchyard:'training', redgumTraining:'training',
@@ -7887,28 +7892,44 @@ function showPay(v, { approach, held, early, unpaid, reply }) {
 }
 // This occupies the original drive step so existing chapter indexes don't move.
 function interstateLoadoutAvailable(state) {
-  return !!(state.f.showedInterstateCrew || state.f.leftInterstateCrew) &&
+  return clearedSaltlineTag(state) && !!(state.f.showedInterstateCrew || state.f.leftInterstateCrew) &&
     !state.f.ringMedicalSite && !state.f.injuryExit && state.bod>12;
 }
 function interstateLoadout(step, state) {
   const helped=!!state.f.showedInterstateCrew;
   const ctx={loc:SALTLINE,place:'After the bell · Pack-down',bg:helped?'interstateLoadoutShared':'interstateLoadoutLeft'};
+  const photos={loc:SALTLINE,place:'Saturday night · By the merch table',bg:'interstateFanPhotos'};
+  const road={loc:'On the way home',place:'Sunday morning · Parked at the servo',bg:'interstatePhotoStop'};
+  const play={loc:'Home',place:'Sunday afternoon · In the lounge room',bg:'interstateSundayPlay'};
+  const dinner={loc:'Home',place:'Sunday evening · Dinner’s ready',bg:'interstateSundaySleep'};
   return [
+    L('narr',state.f.fanHeadbands
+      ? 'Three kids wait by the merch table in your blue headbands. One has tied his sideways, like that’s how you did it at Redgum. He asks if a parent can take a photo.'
+      : 'Three kids wait by the merch table in matching blue headbands. You left a few spares there before doors. One of the kids has decided they make him part of the tag team. A parent asks if she can get a photo.',
+      'h',{ctx:photos}),
+    L('you','Hang on. If we’re a tag team, somebody’s got to show me the pose.', 'h',{ctx:photos}),
+    L('narr','They all pull different ones. You do your best to copy the smallest kid and get it completely wrong. That’s the shot where everybody’s laughing. A parent takes one on your phone too.', 'h',{ctx:photos}),
     R({kind:'interstate-packdown',speaker:'Pack-down',head:helped?'Someone takes the other end':'The boards are still here',
       txt:'Tess takes her time, wins the main and goes round the rail with her hand still up. '+(helped
-        ? 'Declan and his mate are already at the car. The bloke in jeans puts his phone away and takes the other end of your board. “That hold worked, by the way.”'
+        ? 'Declan and his mate are already at the car. The bloke in sneakers puts his phone away and takes the other end of your board. “That hold worked, by the way.”'
         : 'By the time the first board comes up, all three are out the door. Robby folds chairs while you wrestle the boards onto the trolley.'),
       e:helped?{}:{bod:-2},ctx,mood:helped?'n':'tired'}),
-    L('narr',state.f.interstateRoadSolo
-      ? 'You take a break at the servo before the next stretch. It’s the middle of the night. The next interstate date is a month away.'
-      : helped ? 'Just before one. Robby’s at the wheel. You got the boards onto the trailer in time to beat the hall’s lock-up. The next interstate date is a month away.'
-      : 'Well after one. Robby’s driving. You turn sideways to find a way to sit that doesn’t make your legs ache. The next interstate date is a month away.',
-      'n',{ctx:{loc:'Robby',place:'Interstate · On the road',bg:'deadlineDrive'}}),
     ...(state.f.oneOffReturnedRing ? [
-      L('johnny','Well? Anyone from your fan club wait around for you tonight?','h',{ctx:{loc:'Robby',place:'Interstate · On the road',bg:'deadlineDrive'}}),
-      L('you','She gave me these sandwiches. Said we looked like nobody had fed us.','n',{ctx:{loc:'Robby',place:'Interstate · On the road',bg:'deadlineDrive'}}),
-      L('johnny','I take it all back. This is the big time. Is that one chicken?','h',{ctx:{loc:'Robby',place:'Interstate · On the road',bg:'deadlineDrive'}})
-    ] : [])
+      L('johnny','Fan club got you doing poses now, has it?','h',{ctx}),
+      L('you','They’re better at it than either of us. I’ve got proof.','h',{ctx})
+    ] : []),
+    L('narr',state.f.interstateRoadSolo
+      ? 'You stop at a servo on the eight-hour drive back. You park, stretch your legs and sit for a while before you go any farther.'
+      : 'Robby takes the first shift on the eight-hour drive back. At a servo on Sunday morning, he goes in for coffee. You stay in the parked car a minute.',
+      'tired',{ctx:road}),
+    L('narr','You find the photo on your phone and smile again. Then you notice the smallest one trying to get his hand up high enough to fit in the shot. Your youngest would have done that. Your eldest would have told her to stand in front. The smile goes before you can put the phone away.', 's',{ctx:road}),
+    L('you','I wish it was my girls in that photo. I want them to see me out there. Mostly I just want to see them.', 's',{ctx:road}),
+    L('narr','You text home that you’ll be back this afternoon. You’ve been awake since before the girls got up on Saturday. You’d planned to crawl straight into bed. You ask them to save you a job in whatever they’re playing.', 'tired',{ctx:road}),
+    L('narr','Sunday afternoon. One of the girls opens the door before you can get the key in. The other has already decided you’re the dragon guarding the cushions. You leave the gear bag zipped by the door and get down on the carpet.', 'h',{ctx:play}),
+    L('wife','You can have a lie-down, you know. They’re not keeping score.', 'n',{ctx:play}),
+    L('you','After this. Apparently there’s a dragon emergency.', 'h',{ctx:play}),
+    R({kind:'interstate-homecoming',speaker:'Home',head:'Dinner can wait',ctx:dinner,mood:'tired',e:{bod:-2},
+      txt:'Two days running on no sleep catch up with you between the last laugh and dinner. You sit down on the couch to take your socks off and don’t get as far as the second one. Your wife puts your plate aside. The girls bring a blanket and whisper so loudly about not waking you that she has to hide a laugh. You sleep through dinner.'})
   ];
 }
 function genPost(cfg, scene){
