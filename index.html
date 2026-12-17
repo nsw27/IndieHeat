@@ -2051,12 +2051,13 @@
       <img class="poster-art" id="titlePortrait" alt="" aria-hidden="true">
       <div class="poster-copy">
         <h1 class="logo">Indie <span>Heat</span></h1>
-        <p class="sub">Start Career follows your wrestler from the first lesson. The Circuit is a twelve-show season for wrestlers already taking bookings.</p>
-        <div class="titlebtns">
-          <button id="contBtn" class="mode-panel" onclick="continueGame()" hidden><img alt="" data-menu-art="title-career"><span id="contLabel">Continue</span></button>
-          <button id="startBtn" class="mode-panel" onclick="newGame()"><img alt="" data-menu-art="title-career"><span id="startLabel">Start Career</span></button>
-          <button id="circuitBtn" class="mode-panel" onclick="openCircuitMenu()"><img alt="" data-menu-art="title-circuit"><span>The Circuit</span></button>
-          <button id="kayfabeBtn" class="mode-panel" type="button" onclick="openKayfabe()"><img alt="" data-menu-art="title-circuit"><span>Kayfabe <small>· TV Season</small></span></button>
+        <p class="sub">Three ways into the ring.</p>
+        <div class="cover-resume"><button id="contBtn" type="button" onclick="continueGame()" aria-labelledby="contLabel" hidden><small>Saved career</small><strong id="contLabel">Continue</strong><span aria-hidden="true">›</span></button></div>
+        <div class="cover-mode-heading" id="coverModeHeading">Choose your mode</div>
+        <div class="titlebtns" role="group" aria-labelledby="coverModeHeading">
+          <button id="startBtn" class="mode-panel" type="button" onclick="newGame()" aria-labelledby="startLabel" aria-describedby="startModeDesc"><img alt="" data-menu-art="title-career"><span class="cover-mode-caption"><small>01 · Story career</small><strong id="startLabel">Start Career</strong><span id="startModeDesc">From your first lesson to your own legacy.</span></span></button>
+          <button id="circuitBtn" class="mode-panel" type="button" onclick="openCircuitMenu()" aria-labelledby="circuitModeName" aria-describedby="circuitModeDesc"><img alt="" data-menu-art="title-circuit"><span class="cover-mode-caption"><small>02 · Career challenge</small><strong id="circuitModeName">The Circuit</strong><span id="circuitModeDesc">Pick a wrestler. Chase twelve headline shows.</span></span></button>
+          <button id="kayfabeBtn" class="mode-panel" type="button" onclick="openKayfabe()" aria-labelledby="kayfabeModeName" aria-describedby="kayfabeModeDesc"><img alt="" data-menu-art="assets/kayfabe/title-night.webp"><span class="cover-mode-caption"><small>03 · TV season</small><strong id="kayfabeModeName">Kayfabe</strong><span id="kayfabeModeDesc">Fight through a season of wrestling television.</span></span></button>
         </div>
         <template id="aboutCopy"><p class="menu-hint">Pause / Save keeps your place. Choose Main menu to come back here. Use the arrows to browse moves, then Choose Move to commit. A planned loss can still be a good match and earn you Rep.</p><p class="disclaimer">This is a work of fiction. It is inspired by real events, but it is not a documentary and it is not a factual account. Characters, names, places and details have been changed, combined or invented for the story. Any resemblance to real people or organisations is for storytelling and is not a claim about any real person.</p></template>
         <div class="title-tools">
@@ -4812,6 +4813,7 @@ function syncBodyMapShortcut(){
   const button=$('bodyMapBtn');
   button.hidden=!!s.circuit;
   button.toggleAttribute('data-recent-flare',!s.circuit && !!s.lastInjuryUpdate?.rows.some(([,from,to])=>to>from));
+  if(!button.hidden)renderBodyMapMini(button,s.injuries,s.lastInjuryUpdate?.rows);
 }
 function shouldShowInjuryAlert(changes) {
   // Only interrupt for a new injury, a marked jump, or a worsening threshold.
@@ -10580,7 +10582,8 @@ function renderWeekCondition(state, held) {
   }
   const open=document.createElement('button');
   open.type='button';open.className='week-condition-map';open.textContent='Injury map';
-  open.setAttribute('aria-haspopup','dialog');open.onclick=()=>openNotebook('injuries');
+  renderBodyMapMini(open,state.injuries,state.lastInjuryUpdate?.rows);
+  open.setAttribute('aria-haspopup','dialog');open.onclick=()=>openNotebook('injuries',{returnFocus:open});
   el.append(list,open);
   const info=held?['Sitting out this booking']:restrictions;
   if (info.length) {
@@ -15042,7 +15045,7 @@ function renderShowCall(it){
     ? 'There’s a low barrier between the ring and the festival crowd. Marlowe wants a clean comeback for the camera before the next act starts.'
     : b.format === 'sprint' && b.production === 'camera'
     ? (shortMatchPsychology(b) ? 'The booker wants the opening exchange in the lit corner. Keep the turn short, then bring it home.' : 'The booker wants the opening exchange in the lit corner. You get one more exchange after that, then the finish.')
-    : house ? house.call : BOUT_RINGS[b.ring];
+    : house ? house.call : (BOUT_RINGS[b.ring] || BOUT_RINGS.standard);
   const note = b.rookie
     ? (b.rehearsed ? ' Nate goes over the words you rehearsed: “Ready? Near fall.”' : ' Nate asks you to call the near fall when he’s ready.')
     : BOUT_FORMATS[b.format] ? ' ' + BOUT_FORMATS[b.format].call : '';
@@ -18340,14 +18343,14 @@ const WALKOUT_PORTRAITS=Object.freeze(Object.fromEntries(
 const WALKOUT_SALUTES=Object.freeze(Object.fromEntries(
   Object.keys(WALKOUT_GIMMICKS).map(key=>[key,'assets/entrances/'+key+'-pose.webp'])
 ));
-const WALKOUT_LENGTH=Object.freeze({fast:2550,still:1400,sermon:720000});
+const WALKOUT_LENGTH=Object.freeze({fast:2400,still:1000,sermon:720000});
 let entranceRun=null;
 const entranceOrganCache=new WeakMap();
-function entranceFighter(key,name,partnerKey='') {
+function entranceFighter(key,name,partnerKey='',partnerName='') {
   const [line,style]=Object.hasOwn(WALKOUT_GIMMICKS,key)?WALKOUT_GIMMICKS[key]:['Heads to the ring','veteran'];
   const art=(bank,k)=>Object.hasOwn(bank,k)?bank[k]:'';
   return {key,name,portrait:art(WALKOUT_PORTRAITS,key),salute:art(WALKOUT_SALUTES,key),partner:art(WALKOUT_PORTRAITS,partnerKey),
-    partnerSalute:art(WALKOUT_SALUTES,partnerKey),line,style};
+    partnerSalute:art(WALKOUT_SALUTES,partnerKey),partnerName,line,style};
 }
 function entranceKeyForArt(art,billing){
   // The generic roster pool can reuse a kit. Match the billed wrestler as
@@ -18398,68 +18401,44 @@ function syncEntranceOrgan(){
   } catch {}
 }
 function dismissRingEntrance(ringBell=true){entranceRun?.finish(ringBell);}
-function playRingEntrance({left,right,mode,venue,crowd='clap',heelLeft=false},onBell){
+function playRingEntrance({left,right,mode,venue,crowd='clap',heelLeft=false,heelRight=!heelLeft},onBell){
   dismissRingEntrance(false);
   if(FAST || document.hidden || document.querySelector('dialog[open]') || (!left.portrait && !right.portrait && !left.partner && !right.partner)){onBell();return;}
-  const priest=[left,right].find(x=>x.style==='sermon'), sermon=!!priest;
   const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const duration=sermon?WALKOUT_LENGTH.sermon:quiet?WALKOUT_LENGTH.still:WALKOUT_LENGTH.fast;
+  const sides=heelLeft && !heelRight ? [['blue',left,heelLeft],['red',right,heelRight]] : [['red',right,heelRight],['blue',left,heelLeft]];
+  const order=sides.flatMap(([side,fighter,heel])=>[
+    {side,...fighter,heel},
+    ...(fighter.partner ? [{side,name:fighter.partnerName||'Tag partner',style:'face',line:'Joins the corner',
+      portrait:fighter.partner,salute:fighter.partnerSalute,heel}] : [])
+  ]);
   const node=(tag,cls,copy)=>{
     const n=document.createElement(tag);if(cls)n.className=cls;if(copy)n.textContent=copy;return n;
   };
   const modal=node('dialog','ring-walkout');
-  modal.setAttribute('aria-label',sermon?'Cleric Declan’s entrance':'Wrestler entrances');
-  modal.dataset.presentation=mode;modal.dataset.sermon=String(sermon);modal.dataset.still=String(quiet);
-  const head=node('header','ring-walkout-head');
-  head.append(node('span','',mode==='tv'?'HEAT SPORTS · LIVE':mode==='circuit'?'CIRCUIT · LIVE CARD':'INDIE HEAT · BEFORE THE BELL'),
-    node('strong','',sermon?'THE LAST SERMON':venue||'ENTRANCES'));
+  modal.setAttribute('aria-label','Wrestler entrances');
+  modal.dataset.presentation=mode;modal.dataset.still=String(quiet);modal.dataset.solo='';
+  const head=node('header','ring-walkout-head'), title=node('strong','',venue||'ENTRANCES');
+  head.append(node('span','',mode==='tv'?'HEAT SPORTS · LIVE':mode==='circuit'?'CIRCUIT · LIVE CARD':'INDIE HEAT · BEFORE THE BELL'),title);
   const stage=node('div','ring-walkout-stage');
-  for(const [side,fighter] of [['blue',left],['red',right]]){
-    const lane=node('figure','ring-walkout-lane');lane.dataset.corner=side;lane.dataset.style=fighter.style;lane.dataset.heel=String((side==='blue')===heelLeft);
-    lane.dataset.hasPortrait=String(!!(fighter.portrait||fighter.partner));
-    const art=node('div','ring-walkout-art');
-    const drawPair=(side,step,pose)=>{
-      if(!step)return;
-      const actor=node('div','walkout-actor');
-      actor.dataset.slot=side;
-      const first=node('img','walkout-arrive'), second=node('img','walkout-salute');
-      first.alt='';first.src=artworkURL(step);
-      first.onerror=()=>{first.hidden=true;};
-      actor.append(first);
-      if(pose){
-        second.alt='';
-        second.onload=()=>{actor.dataset.poseReady='true';};
-        second.onerror=()=>{second.hidden=true;delete actor.dataset.poseReady;};
-        second.src=artworkURL(pose);actor.append(second);
-      }
-      art.append(actor);
-    };
-    drawPair('partner',fighter.partner,fighter.partnerSalute);
-    drawPair('lead',fighter.portrait,fighter.salute);
-    const cap=node('figcaption','ring-walkout-name');
-    cap.append(node('strong','',fighter.name),node('small','',fighter.line));lane.append(art,cap);stage.append(lane);
-  }
+  if(mode==='tv')stage.style?.setProperty('--walkout-venue','url("'+artworkURL('assets/kayfabe/title-night.webp')+'")');
   const footer=node('footer','ring-walkout-footer'), status=node('span','ring-walkout-status');
+  status.setAttribute('aria-live','polite');
   const time=node('span','ring-walkout-time'), gag=node('span','ring-walkout-gag');
   status.append(time,gag);
-  const skip=node('button','ring-walkout-skip','Skip entrance');skip.type='button';
-  skip.setAttribute('aria-keyshortcuts','Escape');skip.autofocus=true;
-  footer.append(status,skip);
-  if(sermon){
-    const music=node('button','ring-walkout-music');music.type='button';music.setAttribute('data-audio-music','');
-    const labelMusic=()=>{music.textContent=(muted || musicMuted)?'Music: Off':'Music: On';music.setAttribute('aria-pressed',String(musicMuted));};
-    labelMusic();music.disabled=muted;
-    music.onclick=()=>{toggleMusic();labelMusic();syncEntranceOrgan();};
-    footer.insertBefore(music,skip);
-  }
+  const music=node('button','ring-walkout-music'), next=node('button','ring-walkout-next','Next wrestler');
+  const skip=node('button','ring-walkout-skip','Skip entrance');
+  music.type=next.type=skip.type='button';music.hidden=true;
+  music.setAttribute('data-audio-music','');skip.setAttribute('aria-keyshortcuts','Escape');skip.autofocus=true;
+  const labelMusic=()=>{music.textContent=(muted || musicMuted)?'Music: Off':'Music: On';music.setAttribute('aria-pressed',String(musicMuted));music.disabled=muted;};
+  music.onclick=()=>{toggleMusic();labelMusic();syncEntranceOrgan();};
+  footer.append(status,music,next,skip);
   modal.append(head,stage,footer);$('game').append(modal);
   const prev=document.activeElement, listeners=new AbortController();
-  const started=performance.now();
-  let timer, clock;
-  const run={sermon,started,organ:null,finish(ringBell){
+  let timer,clock,index=-1;
+  const run={sermon:false,started:0,organ:null,finish(ringBell){
     if(entranceRun!==run)return;
     entranceRun=null;clearTimeout(timer);clearInterval(clock);listeners.abort();
-    if(run.organ){run.organ.stop();run.organ.disconnect();}
+    if(run.organ){run.organ.stop();run.organ.disconnect();run.organ=null;}
     if(modal.open)modal.close();
     modal.remove();
     if(prev?.isConnected)prev.focus({preventScroll:true});
@@ -18469,27 +18448,64 @@ function playRingEntrance({left,right,mode,venue,crowd='clap',heelLeft=false},on
   skip.onclick=()=>run.finish(true);
   modal.addEventListener('cancel',ev=>{ev.preventDefault();run.finish(true);},{signal:listeners.signal});
   modal.addEventListener('close',()=>run.finish(true),{signal:listeners.signal});
-  // Catch Escape before the Story Pause listener; it skips only the walkout.
   modal.addEventListener('keydown',ev=>{
     if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();run.finish(true);}
   },{signal:listeners.signal});
   document.addEventListener('visibilitychange',syncEntranceOrgan,{signal:listeners.signal});
   try{modal.showModal();}catch{run.finish(true);return;}
-  skip.focus({preventScroll:true});
-  const tick=()=>{
-    const age=performance.now()-started;
-    if(age>=duration){run.finish(true);return;}
-    if(!sermon){time.textContent='AT THE CURTAIN';return;}
-    time.textContent=entranceClock(age)+' / 12:00';
-    const gagIndex=Math.floor(age/15000)%5;
-    gag.textContent=['The congregation rises.','Someone asks if it’s intermission.','The organist turns another page.',
-      'A kid in the front row has finished their chips.','Cleric has just found a second aisle.'][gagIndex];
+
+  const takeSpotlight=()=>{
+    if(entranceRun!==run)return;
+    clearTimeout(timer);clearInterval(clock);
+    if(run.organ){run.organ.stop();run.organ.disconnect();run.organ=null;}
+    const fighter=order[++index];
+    if(!fighter){run.finish(true);return;}
+    run.sermon=fighter.style==='sermon';run.started=performance.now();
+    const duration=run.sermon?WALKOUT_LENGTH.sermon:quiet?WALKOUT_LENGTH.still:WALKOUT_LENGTH.fast;
+    modal.dataset.sermon=String(run.sermon);modal.dataset.entrant=String(index+1);
+    title.textContent=run.sermon?'THE LAST SERMON':venue||'ENTRANCES';
+    const lane=node('figure','ring-walkout-lane');
+    lane.dataset.corner=fighter.side;lane.dataset.style=fighter.style;lane.dataset.heel=String(fighter.heel);
+    lane.dataset.hasPortrait=String(!!fighter.portrait);
+    const art=node('div','ring-walkout-art');
+    const floor=node('div','walkout-ring','');
+    floor.setAttribute('aria-hidden','true');
+    floor.innerHTML='<svg viewBox="0 0 960 480" preserveAspectRatio="none"><path d="M230 214H730L953 462H7Z" fill="#ada3a1" stroke="#332a39" stroke-width="6"/><path d="M230 214H730L953 462H7Z" fill="none" stroke="#f9e8d7" stroke-width="4"/><g fill="none" stroke-linejoin="round"><path d="M194 73H766M182 118H778M170 163H790" stroke="#17121d" stroke-width="12"/><path d="M194 73H766M182 118H778M170 163H790" stroke="#9eb2dc" stroke-width="5"/><path d="M194 49L170 215M766 49L790 215" stroke="#211a2a" stroke-width="16"/><path d="M194 65v15m-7 31v15m-6 30v15M766 65v15m7 31v15m6 30v15" stroke="#6e3447" stroke-width="24"/></g><circle cx="480" cy="340" r="24" fill="none" stroke="#fff3cf" stroke-width="3" opacity=".32"/></svg>';
+    art.append(floor);
+    if(fighter.portrait){
+      const actor=node('div','walkout-actor');actor.dataset.slot='lead';
+      const first=node('img','walkout-arrive');first.alt='';first.src=artworkURL(fighter.portrait);
+      first.onerror=()=>{first.hidden=true;lane.dataset.hasPortrait='false';};
+      actor.append(first);
+      if(fighter.salute){
+        const second=node('img','walkout-salute');second.alt='';
+        second.onload=()=>{actor.dataset.poseReady='true';lane.dataset.hasPortrait='true';};
+        second.onerror=()=>{second.hidden=true;delete actor.dataset.poseReady;};
+        second.src=artworkURL(fighter.salute);actor.append(second);
+      }
+      art.append(actor);
+    }
+    const cap=node('figcaption','ring-walkout-name');
+    cap.append(node('strong','',fighter.name),node('small','',fighter.line));lane.append(art,cap);
+    stage.replaceChildren(lane);
+    music.hidden=!run.sermon;if(run.sermon)labelMusic();
+    next.hidden=index===order.length-1;
+    if(next.hidden && document.activeElement===next)skip.focus({preventScroll:true});
+    const tick=()=>{
+      const age=performance.now()-run.started;
+      if(!run.sermon){time.textContent='ENTRANCE '+(index+1)+' / '+order.length;gag.textContent='';return;}
+      time.textContent=entranceClock(Math.min(age,duration))+' / 12:00';
+      gag.textContent=['The congregation rises.','Someone asks if it’s intermission.','The organist turns another page.',
+        'A kid in the front row has finished their chips.','Cleric refuses to leave the spotlight.'][Math.floor(age/15000)%5];
+    };
+    tick();timer=setTimeout(takeSpotlight,duration);
+    if(run.sermon)clock=setInterval(tick,1000);
+    playCues([fighter.heel?'boo':crowd==='boo'?'cheer':crowd]);
+    syncEntranceOrgan();
   };
-  tick();
-  timer=setTimeout(()=>run.finish(true),duration);
-  if(sermon)clock=setInterval(tick,1000);
-  playCues([sermon?'boo':crowd]);
-  syncEntranceOrgan();
+  next.onclick=takeSpotlight;
+  takeSpotlight();
+  skip.focus({preventScroll:true});
 }
 const ringerSeen = new WeakSet();
 const EXCHANGE_RECAP_LABEL = {
@@ -18759,7 +18775,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       const rightKey=entranceKeyForArt(baseOpponentStance,opponent)
         || (opponent==='Cleric Declan'?'cleric':isRobby?'robby':leroy?'leroy':'');
       playRingEntrance({
-        left:entranceFighter(johnny?'robby':entryKey,johnny?'Robby & '+activeRingBilling(it):activeRingBilling(it)+(team?' & Robby':''),team?(johnny?entryKey:'robby'):''),
+        left:entranceFighter(johnny?'robby':entryKey,johnny?'Robby':activeRingBilling(it),team?(johnny?entryKey:'robby'):'',johnny?activeRingBilling(it):'Robby'),
         right:entranceFighter(rightKey,opponent),
         mode:s.circuit?'circuit':'story',venue:it.ctx?.loc||'Tonight’s card',heelLeft:mercRingLook(b)||b.circuitPersona==='heel'||!!b.heelCharacter,
         crowd:it.venue==='pcyc'||b.carny==='party'?'clap':b.mask||b.heelCharacter?'boo':b.heat>=3?'cheer':'clap'
@@ -23129,6 +23145,35 @@ function matchConditionReadout(it,state,pendingCount=false) {
 function openRingInjuries(event) {
   openNotebook('injuries',{returnFocus:event.currentTarget});
 }
+// The inline card reuses the notebook anatomy. It is a readable shortcut,
+// not another set of inputs or a different injury score.
+function renderBodyMapMini(button,injuries={},latest=[],container=button){
+  const readings=Object.keys(INJURIES).map(site=>[site,injuries?.[site]||0])
+    .filter(([,value])=>value>0).sort((a,b)=>b[1]-a[1]);
+  const notes=(latest||[]).filter(([site,from,to])=>to>from&&injuries?.[site]===to);
+  const changes=new Set(notes.map(([site])=>site));
+  const lead=notes[0] ? [notes[0][0],notes[0][2]] : readings[0];
+  const details=readings.length ? readings.map(([site,value])=>INJURIES[site].name+' '+value+' out of 12, '+injurySeverity(value).toLowerCase()).join('; ') : 'No recorded strain';
+  let card=container.querySelector('.body-map-mini');
+  if(!card){card=document.createElement('span');card.className='body-map-mini';card.setAttribute('aria-hidden','true');container.prepend(card);}
+  const markup=[false,true].map(rear=>{
+    const zones=Object.entries(BODY_CHART_PARTS).filter(([site,part])=>injuries?.[site]&&(rear ? !part.front : !part.rear && site!=='back' && site!=='tailbone'));
+    return '<svg viewBox="0 0 116 224" focusable="false"><path class="body-mini-base" d="'+BODY_CHART_OUTLINE+'"/>'
+      +zones.map(([site,{d}])=>'<path class="body-mini-zone" data-site="'+site+'" data-level="'+injurySeverity(injuries[site]).toLowerCase()+'"'+(changes.has(site)?' data-raised':'')+' d="'+d+'"/>').join('')+'</svg>';
+  }).join('');
+  const stamp=readings.join(';')+'|'+notes.join(';');
+  if(card.dataset.stamp!==stamp){
+    card.dataset.stamp=stamp;
+    card.innerHTML=markup;
+    const label=document.createElement('small');label.className='body-mini-read';
+    label.textContent=lead ? INJURIES[lead[0]].name+' '+lead[1]+'/12' : 'No strain';
+    card.append(label);
+    card.toggleAttribute('data-marked',!!lead);
+  }
+  button.dataset.injuryRead=details;
+  if(!button.classList.contains('comic-damage'))button.setAttribute('aria-label','Injury map · '+details);
+  return details;
+}
 function bodyChartFigure(state,rear){
   const shell=document.createElement('figure');
   const parts=Object.entries(BODY_CHART_PARTS).filter(([site,part])=>rear ? !part.front : !part.rear && site!=='back' && site!=='tailbone');
@@ -24306,8 +24351,9 @@ function renderKayfabe(){
         if(!kayfabeBell(run))return;
         step();
         const tvFighter=(key,name)=>entranceFighter(key,name||KAYFABE_CAST[key].name);
+        const heels=['merc','leroy','cleric','rocco','bull','accountant'];
         playRingEntrance({left:tvFighter(run.player),right:tvFighter(rival,card.thrall?'The Hollow Enforcer':''),
-          mode:'tv',venue:card.name,heelLeft:['merc','leroy'].includes(run.player),crowd:['merc','leroy'].includes(run.player)?'boo':'cheer'},()=>playCues(['bell']));
+          mode:'tv',venue:card.name,heelLeft:angle==='heel' || heels.includes(run.player),heelRight:!!card.thrall || heels.includes(rival),crowd:'cheer'},()=>playCues(['bell']));
       }));
     } else if(run.phase==='recap'){
       const last=run.results.at(-1);
@@ -24369,7 +24415,7 @@ ComicHud.mountStatusArt();
 buildRingCrowd();
 $('ringPlate').setAttribute('href', artworkURL('assets/rings/plate.png'));
 $('refPlate').src = artworkURL(portraitPath('ref', 'n'));
-document.querySelectorAll('img[data-menu-art]').forEach(img=>{img.src=artworkURL('assets/comic-buttons/'+img.dataset.menuArt+'.webp');});
+document.querySelectorAll('img[data-menu-art]').forEach(img=>{img.src=artworkURL(img.dataset.menuArt.startsWith('assets/') ? img.dataset.menuArt : 'assets/comic-buttons/'+img.dataset.menuArt+'.webp');});
 $('titlePortrait').src = artworkURL(portraitPath('you', 'd', 'wrestler'));
 setBg('show'); paintMute(); initRecordedAudio(); initTitle();
 </script>

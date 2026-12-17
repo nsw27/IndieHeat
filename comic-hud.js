@@ -222,6 +222,7 @@ const ComicHud = (() => {
     }
     damage.onclick=openInjuries;
     const info=matchConditionReadout(it,state,pendingCount);
+    const injuryRead=renderBodyMapMini(damage,info.injuries,info.latest,damage.querySelector(':scope > span:not(.stat-blocks)'));
     damage.querySelector('[data-body]').textContent=info.body+'/100';
     for(const [i,pip] of [...damage.querySelector('.match-body-blocks').children].entries()){
       const fraction=Math.max(0,Math.min(10,info.body-i*10))*10;
@@ -243,7 +244,7 @@ const ComicHud = (() => {
     damage.setAttribute('aria-label',[
       'Injury map','Overall Body '+info.body+' out of 100',
       info.ready==null?'':'Match-ready Body '+info.ready+' out of 100',
-      info.wear?'Body wear at bell '+info.wear:'No Body wear yet',delta
+      info.wear?'Body wear at bell '+info.wear:'No Body wear yet',injuryRead,delta
     ].filter(Boolean).join(' · '));
     damage.dataset.wear=info.wear>0?'yes':'no';
     cue.removeAttribute('data-impact');
