@@ -2227,9 +2227,11 @@
                 <linearGradient id="arenaEdge" x2="0" y2="1">
                   <stop offset="0" stop-color="#0d0b13" stop-opacity="0"/><stop offset="1" stop-color="#0d0b13" stop-opacity=".78"/>
                 </linearGradient>
-                <pattern id="arenaCanvas" width="4" height="4" patternUnits="userSpaceOnUse">
-                  <path d="M0 0h4M0 2h4" stroke="#f3ddd6" stroke-width=".2" opacity=".25"/>
-                  <path d="M2 0v4" stroke="#100d15" stroke-width=".2" opacity=".28"/>
+                <pattern id="arenaCanvas" width="7.3" height="5.7" patternUnits="userSpaceOnUse">
+                  <circle cx=".8" cy=".9" r=".13" fill="#594b45" opacity=".24"/>
+                  <circle cx="3.6" cy="3.9" r=".09" fill="#594b45" opacity=".28"/>
+                  <circle cx="5.9" cy="1.5" r=".10" fill="#64564e" opacity=".24"/>
+                  <circle cx="6.6" cy="4.8" r=".13" fill="#fff4db" opacity=".55"/>
                 </pattern>
                 <pattern id="arenaCloth" width="73" height="41" patternUnits="userSpaceOnUse" patternTransform="skewX(-12)">
                   <path d="M0 6h16m4 0h29m13 0h11M0 7h73M0 23h35m8 0h19m3 0h8" fill="none" stroke="#352735" stroke-width=".23" opacity=".38"/>
@@ -2386,15 +2388,12 @@
                   <path d="M100 67H400L500 123V203H0V123Z" class="arena-mat" fill="url(#arenaMat)" stroke="#191722" stroke-width="2"/>
                   <path d="M100 67H400L500 123V203H0V123Z" fill="url(#arenaCanvas)"/>
                   <path d="M100 67H400L500 123V203H0V123Z" fill="url(#arenaCloth)"/>
-                  <path d="M98 69H402M55 95H446M0 150H500M175 69l-51 128m200-128 52 128" fill="none" stroke="#302635" stroke-width=".5" opacity=".27"/>
-                  <path d="M58 96H443M0 151H500M174 71l-50 125m201-125 49 125" fill="none" stroke="#f0d8b1" stroke-width=".34" opacity=".3" stroke-dasharray="1.4 1.1"/>
                   <path d="m105 75-24 16 39-.8m260-16 21 11-30-.8M6 136l29-1m443 5 22 1m-164 25 20 .2m-204-7 37-1" fill="none" stroke="#261a23" stroke-width=".7" opacity=".22"/>
                   <ellipse cx="247" cy="112" rx="202" ry="64" fill="url(#arenaPool)" opacity=".68"/>
                 </g>
                 <ellipse cx="246" cy="98" rx="161" ry="28" fill="url(#arenaPool)" class="canvas-light"/>
                 <ellipse cx="250" cy="109" rx="109" ry="15" class="arena-position-light"/>
                 <g class="wide-only">
-                  <path d="M91 74h318M46 113h408M132 74l-43 39m279-39 43 39" fill="none" stroke="#fde3c4" stroke-width=".55" opacity=".32"/>
                   <use class="arena-apron" href="#arenaApronShape" fill="url(#arenaApron)" stroke="#120f18" stroke-width="1.5"/>
                   <path class="arena-decor" d="M29 124h442M33 140h434" stroke="#f9cda0" stroke-width=".65" opacity=".35"/>
                   <path class="arena-decor" d="M69 126h16m330 0h16m-347 13h-16m363 0h-16" stroke="#f9cda0" stroke-width=".8" opacity=".56"/>
@@ -15039,7 +15038,7 @@ function renderShowCall(it){
   const houseCall = b.interruptions === 'public'
     ? 'There’s a low barrier between the ring and the festival crowd. Marlowe wants a clean comeback for the camera before the next act starts.'
     : b.format === 'sprint' && b.production === 'camera'
-    ? 'The booker wants the opening exchange in the lit corner. You get one more exchange after that, then the finish.'
+    ? (shortMatchPsychology(b) ? 'The booker wants the opening exchange in the lit corner. Keep the turn short, then bring it home.' : 'The booker wants the opening exchange in the lit corner. You get one more exchange after that, then the finish.')
     : house ? house.call : BOUT_RINGS[b.ring];
   const note = b.rookie
     ? (b.rehearsed ? ' Nate goes over the words you rehearsed: “Ready? Near fall.”' : ' Nate asks you to call the near fall when he’s ready.')
@@ -16178,6 +16177,7 @@ function ringsideCall(b) {
       : (b.tag.legal==='you'?'You’re':'Robby’s')+' legal but running on empty.';
     if (b.phase === 0) return b.entranceRibDance ? 'They’re still clapping. You can send Robby in on the beat.' : 'Choose who starts in the ring.';
     if (b.phase === 1) return (b.tag.legal === 'you' ? 'You’re' : 'Robby’s') + ' stuck in their corner.';
+    if (b.phase===5 || b.phase===6) return tagCue(b);
     if (b.phase === 2) return b.tag.lane ? 'Robby wants to bend the rules. The ref can see your corner.' : 'Robby sees a shortcut while the ref is looking away.';
     return (b.tag.legal === 'you' ? 'You’re' : 'Robby’s') + ' legal for the finish.';
   }
@@ -16187,18 +16187,19 @@ function ringsideCall(b) {
       : 'The birthday kid isn’t sure yet. Keep it gentle or go big for the uncle?';
   if (b.phase === 0) {
     const body = bodyRead(b);
-    const open = b.format === 'sprint' ? (b.production === 'camera' ? 'Work the lit corner, then give them one turn.' : 'Open quick. You’ll get one turn before the finish.')
+    const open = b.format === 'sprint' ? (shortMatchPsychology(b) ? (b.production==='camera' ? 'Start in the lit corner. Keep it tight.' : 'Open quick. Leave room for the comeback.') : (b.production === 'camera' ? 'Work the lit corner, then give them one turn.' : 'Open quick. You’ll get one turn before the finish.'))
       : b.production === 'local' ? 'His corner is already heckling you.'
       : b.ring === 'cold' ? 'The crowd is still walking past.' : 'Give the front row someone to get behind.';
     return body ? body + ' ' + open : open;
   }
   if (b.phase === 1) {
     if (b.botchedSpot) return 'Cal has missed it twice. He’s asking for another go.';
-    if (b.format === 'sprint') return nearRopes(b) ? 'He’s still at the ropes. One more exchange before the finish.' : 'One more exchange. Give them a reason to want the pin.';
+    if (b.format === 'sprint' && !shortMatchPsychology(b)) return nearRopes(b) ? 'He’s still at the ropes. One more exchange before the finish.' : 'One more exchange. Give them a reason to want the pin.';
     if (b.rookie) return 'Nate’s waiting for you to call his first bump.';
     if (b.ring === 'tight' && b.caller === 'bully') return b.checked ? 'You know which rope the ref can see.' : 'He’s crowding the corner and blocking the ref.';
     return {veteran:'Step into range for his '+(calledVeteranStrike(b)||'forearm')+'. He wants you to go down after it lands. He’ll take the time if you give it.', bully:'Your boot can reach the rope. He’ll crowd you if you let him.', showboat:'His back is turned. He’s talking to them, not to you.'}[b.caller];
   }
+  if (b.carny==='party' && shortMatchPsychology(b) && LAWN_MATCH_BEATS[b.phase]) return LAWN_MATCH_BEATS[b.phase].cue;
   if (b.phase === 5) {
     const crowd = comebackCrowd(b);
     return crowd === 'quiet'
@@ -16252,8 +16253,8 @@ const MATCH_REACTIONS = {
 };
 const MATCH_MOVE_TONES = {
   push:['payoff-push','payoff-ropes','declan-give','rocco-stand','rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','cut-stick','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
-  team:['payoff-wrist','rocco-talk','shane-feed-focus','rebound-send','war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
-  safe:['payoff-ground','declan-break','two-rope','rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
+  team:['lawn-hope-clap','lawn-cut-sell','pair-hope-signal','pair-cutoff-sell','payoff-wrist','rocco-talk','shane-feed-focus','rebound-send','war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle'],
+  safe:['lawn-hope-reach','lawn-cut-breathe','pair-hope-reach','pair-cutoff-ground','payoff-ground','declan-break','two-rope','rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
 
 function matchEnding(b, result) {
@@ -16289,9 +16290,10 @@ function ringsideReaction(b) {
   if (last.move === 'known-chant') return 'The regulars start your chant';
   if (last.move === 'rep-cue') return 'He agrees to signal the comeback';
   if (last.move === 'rep-opening') return 'He gives you the comeback';
+  if (last.move === 'lawn-comeback') return 'Bushido breaks free';
   if (last.move === 'body-rebound') return 'The jumping side kick lands';
-  if (last.move?.startsWith('hope-')) return 'The crowd sees a way back';
-  if (['cut-sell','cut-breathe','cut-visible','cut-quiet'].includes(last.move)) return 'The heel cuts off the first fightback';
+  if (/^(?:hope-|lawn-hope-|pair-hope-)/.test(last.move || '')) return 'The crowd sees a way back';
+  if (['cut-sell','cut-breathe','cut-visible','cut-quiet','lawn-cut-sell','lawn-cut-breathe','pair-cutoff-sell','pair-cutoff-ground'].includes(last.move)) return 'The heel cuts off the first fightback';
   if (last.tagCount===5) return 'Five · The ref breaks it up';
   if (last.tagCount===4) return 'Double-team lands · Out at four';
   if (last.tagCount) return 'Quick double-team · Clear of the count';
@@ -17019,7 +17021,9 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
   if (['gabe-reset','daybreak-reset','shane-bank-cue','lucky-reset'].includes(last.move)) return 'measured-reset';
   if (last.motion==='lock' && last.move==='pair-hot-drag') return 'arm-drag';
   if (last.motion==='lock' && !b.tag) {
-    if (last.move==='payoff-wrist') return 'wrist-escape';
+    if (last.move==='payoff-wrist' || last.move==='wrap' && shortMatchPsychology(b) && b.carny==='party') return 'wrist-escape';
+    if (last.move==='lawn-cut-breathe') return 'wrist-slow';
+    if (last.move==='lawn-hope-reach') return 'walk-to-rope';
     if (last.move==='squeeze-slow') return 'wrist-slow';
     if (last.move==='squeeze-ok')
       return last.windBefore < 3 ? 'wrist-strain' : 'wrist-ready';
@@ -17626,7 +17630,13 @@ function drawMatchMeter(id, value, max, label, guide, change = 0) {
   blocks.hidden = !guide;
   for (const [i, segment] of [...blocks.children].entries()) segment.classList.toggle('filled',i<value);
   const text = $(id === 'boutHeat' ? 'boutCrowdLabel' : id+'Label');
-  text.textContent = (guide || id === 'boutTrust') ? value+'/'+max+' · '+label : label;
+  row.dataset.meterTone=({boutHeat:'crowd',boutWind:'stamina',boutTrust:'trust',boutSupport:'support'})[id]||'neutral';
+  if(guide || id==='boutTrust'){
+    const total=document.createElement('span'), cue=document.createElement('small');
+    total.className='match-meter-total';total.textContent=value+'/'+max;
+    cue.className='match-meter-cue';cue.textContent=' · '+label;
+    text.replaceChildren(total,cue);
+  }else text.textContent=label;
   row.querySelector('.match-stat-delta')?.remove();
   delete row.dataset.statDirection;
   if (change) {
@@ -18587,7 +18597,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const phases = b.skippedNearFall && b.format==='feature' && !b.tag && !boutPhaseOrder(b).includes(4)
     ? [...boutPhaseOrder(b).slice(0,-1),4,3] : boutPhaseOrder(b);
   const current = phases.indexOf(b.phase);
-  const guide = !s.circuit && b.format !== 'rumble';
+  const guide = b.format !== 'rumble';
   const stageNumber = current < 0 ? null : (current + 1) + '/' + phases.length;
   steps.toggleAttribute('data-guide',guide);
   steps.style.setProperty('--beat-count', String(phases.length));
@@ -18596,7 +18606,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   steps.setAttribute('aria-label','Match beats');
   const STAGE_JOB = b.mask && b.heelCharacter
     ? { 0:'Shine · give the babyface the first exchange', 1:'Heat · take control and listen', 5:'Hope · leave a small opening', 6:'Cutoff · take control again', 2:'Comeback · call it for the babyface', 4:'Near fall · decide if they need a close count', 3:'Finish · give them the booked pin' }
-    : b.tag ? b.tagFullArc
+    : b.tag ? (hasTagPsychology(b) || b.tagFullArc)
       ? {0:'Shine · Decide who starts',1:'Heat · Work from their corner',5:'Hope · Show the crowd a gap',6:'Cut-off · They take it back',2:'Comeback · Bring in the fresh partner',3:'Finish · Check who’s legal'}
       : {0:'Opening · Decide who starts',1:'Cut-off · Get the ref on your corner',2:'Hot tag · Bring the fresh partner in',3:'Finish · Check who’s legal'}
     : b.format === 'rumble'
@@ -18628,7 +18638,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   if (warRookieMatch(b)) Object.assign(STAGE_JOB,{
     0:'Let Nate get them watching',1:'Give Nate a reason to believe',3:'The agreed finish · Nate gets the pin'
   });
-  const STAGE_NAME = warRookieMatch(b) ? {0:'Opening',1:'Build Nate up',3:'Finish'} : daybreakShowdown(b) ? {0:'Opening',1:'Turnaround',2:'Fightback',3:'Finish'} : b.storySpot==='daybreakDebut' ? {0:'Opening',1:'Turnaround',3:'Finish'} : b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? b.tagFullArc ? {0:'Shine',1:'Heat',5:'Hope',6:'Cut-off',2:'Comeback',3:'Finish'} : { 0:'Opening', 1:'Cut-off', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
+  const STAGE_NAME = warRookieMatch(b) ? {0:'Opening',1:'Build Nate up',3:'Finish'} : daybreakShowdown(b) ? {0:'Opening',1:'Turnaround',2:'Fightback',3:'Finish'} : b.storySpot==='daybreakDebut' ? {0:'Opening',1:'Turnaround',3:'Finish'} : b.storySpot === 'recoveryHeel' ? {0:'Opening',1:'Heat',3:'Finish'} : b.tag ? (hasTagPsychology(b) || b.tagFullArc) ? {0:'Shine',1:'Heat',5:'Hope',6:'Cut-off',2:'Comeback',3:'Finish'} : { 0:'Opening', 1:'Cut-off', 2:'Hot tag', 3:'Finish' } : { 0:'Shine', 1:'Heat', 5:'Hope', 6:'Cutoff', 2:'Comeback', 4:'Near fall', 3:'Finish' };
   exchange.hidden = false;
   exchange.textContent = result ? (b.drill ? 'Practice complete' : 'Match complete') : b.controlLostAt===b.phase ? 'Cut off · Out of stamina' : heelCutHeadline(b) ? 'Comeback cut short · Make one more call'
     : last?.move==='pair-near-save' ? 'Partner breaks the count at two'
@@ -19304,6 +19314,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     button.dataset.tactic = key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
     const actionInk=ComicHud.moveArt(suplex?'suplex':key,b,hasBushidoMatchArt(b,s,activeRingBilling(it)));
+    if(partyOpen && opponent==='Mister Clean' && key==='lock' && !$('matchPlateArt').hidden){
+      const art=actionInk.querySelector('img');
+      if(art)art.src=artworkURL('assets/moments/party-clean-lock.webp');
+      actionInk.dataset.callArt='scene';
+    }
     button.append(actionInk);
     button.id = 'matchCall' + index;
     if (index < 9) button.setAttribute('aria-keyshortcuts', String(index + 1));
@@ -21981,7 +21996,7 @@ function validBout(it,state) {
     && (b.ringTrade==null || ['shared','took','paced'].includes(b.ringTrade) && usesRingTrades(b))
     && (b.partyOpenedWithKid == null || b.partyOpenedWithKid===true && b.carny==='party' && !b.tag && !b.drill)
     && (b.tagFullArc==null || b.tagFullArc===true && it.venue==='interstate' && !!b.tag && b.sixBeat===true)
-    && (b.tagCraftRep==null || b.tagFullArc===true && b.tagCraftRep===1)
+    && (b.tagCraftRep==null || (hasTagPsychology(b) || b.tagFullArc===true) && b.tagCraftRep===1)
     && (b.saltlineOvertime==null || b.saltlineClock==='extra' && ['pending','crowd','corner'].includes(b.saltlineOvertime))
     && (b.saltlineClock==null || it.venue==='interstate' && !!b.tag && b.phase===3 && ['on-time','extra'].includes(b.saltlineClock))
     && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
@@ -22029,7 +22044,7 @@ function validBout(it,state) {
     && (b.format === 'timed' ? b.finish === 'draw' : ['win','loss'].includes(b.finish))
     && (b.sixBeat == null || typeof b.sixBeat === 'boolean')
     && Number.isInteger(b.phase) && (b.phase >= 0 && b.phase <= (b.format === 'feature' ? 4 : 3)
-      || (hasPlannedCutoff(b)||b.tagFullArc) && (b.phase === 5 || b.phase === 6))
+      || (hasPlannedCutoff(b)||hasTagPsychology(b)||b.tagFullArc) && (b.phase === 5 || b.phase === 6))
     && [['heat',6],['wind',6],['trust',4],['wear',12]].every(([k, max]) => Number.isInteger(b[k]) && b[k] >= 0 && b[k] <= max)
     && (b.last == null || (typeof b.last.text === 'string'
       && (b.last.holdPhase === true
@@ -22522,7 +22537,7 @@ function recapGoal(state) {
     const it=q.t==='call'?q.bout:q, b=it.b;
     if (q.t==='call' && q.fare>state.mon) return ['Get to the booking','You’re '+fmt('mon',q.fare-state.mon)+' short for travel. Decide whether to ride with the crew or call the promoter.',where];
     if (b.last?.result) return ['After the bell','Read how the match ended, then see what it means backstage.',where];
-    const phase=b.tag?(b.tagFullArc && b.phase===1?'The heat':TAG_PHASES[b.phase]):b.format==='rumble'?'Rumble':BOUT_PHASES[b.phase];
+    const phase=b.tag?((hasTagPsychology(b) || b.tagFullArc) && b.phase===1?'The heat':TAG_PHASES[b.phase]):b.format==='rumble'?'Rumble':BOUT_PHASES[b.phase];
     return [q.t==='call'?'Before the bell':phase||'In the ring',
       q.t==='call'?'Set your approach for the match with '+it.opp+'.':'Work the next exchange with '+it.opp+'.',where];
   }

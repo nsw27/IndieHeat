@@ -123,7 +123,7 @@ const STORY_EXCHANGES = {
     }}
 };
 const BOUT_FORMATS = {
-  sprint: { label:'Short slot', call:'You’ve got time to open, turn the match around and go home. Make that middle exchange count.' },
+  sprint: { label:'Short slot', call:'Keep the exchanges tight. Give them a glimpse of a way out before the comeback. No extra near fall unless you’ve got room.' },
   feature: { label:'Featured bout', call:'The booker has left room for a near fall before the finish. You can use the time or bring it home if either of you is spent.' },
   timed: { label:'Time limit', call:'The booker has called for a draw at the time limit. The bell ends it wherever you are in the count.' },
   tag: { label:'Tag match', call:'Robby has the wrist tape ready. Only the wrestler the ref saw tag in can take the fall.' },
@@ -191,9 +191,17 @@ function surprisePinRep(won) {
 }
 
 /* IDs 0–4 are persisted in older saves. Add new IDs without renumbering. */
+function shortMatchPsychology(b) {
+  return b.sixBeat === true && b.format==='sprint' && !b.drill && !b.tag && !b.mask
+    && !b.storySpot && !b.lastLocal && !b.restricted && (b.carny==='party' || !b.careerAccess?.restricted)
+    && !b.interruptions && !b.liberty && !b.politics;
+}
+function hasTagPsychology(b) {
+  return b.sixBeat === true && !!b.tag && !b.drill && !b.firstTag && !b.johnnyAngle && !b.restricted && !b.careerAccess?.restricted;
+}
 function hasPlannedCutoff(b) {
   return b.sixBeat === true && !b.tag && !b.interruptions && (!b.drill || b.tutorial)
-    && !['sprint','rumble'].includes(b.format) && (!b.mask || b.heelCharacter);
+    && b.format!=='rumble' && (b.format!=='sprint' || shortMatchPsychology(b)) && (!b.mask || b.heelCharacter);
 }
 // The first two backyard bouts use the normal match controls and meters.
 const EARLY_YARD_DRILLS = Object.freeze({
@@ -261,8 +269,8 @@ function boutPhaseOrder(b) {
   if(lesson)return [lesson.phase,3];
   if (daybreakShowdown(b)) return [0,1,2,3];
   if (warRookieMatch(b)) return [0,1,3];
-  if (b.tag && b.tagFullArc) return [0,1,5,6,2,3];
-  if (b.format === 'sprint' || b.format === 'rumble') return [0,1,3];
+  if (hasTagPsychology(b) || b.tag && b.tagFullArc) return [0,1,5,6,2,3];
+  if (b.format === 'sprint' && !shortMatchPsychology(b) || b.format === 'rumble') return [0,1,3];
   return [0,1,...(hasPlannedCutoff(b) ? [5,6] : []),2,
     ...(b.format === 'feature' && (!b.skippedNearFall || b.controlLostAt!=null) ? [4] : []),3];
 }
@@ -272,11 +280,27 @@ function missedPartnerRetry(b) {
 function nextBoutPhase(b) {
   if (b.phase===2 && b.tag?.hotRun==='ready' && !b.inRingInjury) return 2;
   if (b.phase===1 && missedPartnerRetry(b)) return 3;
+  if (b.phase===2 && b.tag?.hotRun==='ready' && b.inRingInjury) return 3;
   if (b.controlLostAt != null && b.controlLostAt===b.phase) return 3;
   if (b.phase === 2 && (['wrap','reel-let-go'].includes(b.last?.move) || b.cutoffState === 'conceded')) return 3;
   const order = boutPhaseOrder(b);
   return order[order.indexOf(b.phase) + 1] ?? 3;
 }
+
+const LAWN_MATCH_BEATS = {
+  5:{cue:'Show the kids you nearly get free. Don’t take the whole comeback yet.', moves:{
+    'lawn-hope-clap':{label:'Rise to one knee and get them clapping',heat:2,wind:-1,motion:'reset',text:'You get one knee up. A clap starts by the cake table. He has the wrist before you can stand, but now they know you can get up.'},
+    'lawn-hope-reach':{label:'Reach for the rope without taking a fall',heat:1,trust:1,motion:'lock',position:'ropes',text:'Your fingers come just short of the rope. You let him walk you back in the hold. The kids get their first glimpse of you fighting free.'}
+  }},
+  6:{cue:'He catches you again. Let the setback read before you turn it around.',moves:{
+    'lawn-cut-sell':{label:'Sell the cutoff on one knee',heat:1,wind:-1,trust:1,motion:'lock',position:'centre',text:'He stops you in the middle. You stay on one knee instead of taking another fall. The lawn starts calling your name.'},
+    'lawn-cut-breathe':{label:'Stay in the hold and catch your breath',heat:-1,wind:2,motion:'lock',position:'centre',text:'You give him the hold for one more breath. Some of the claps die down. He nods towards the middle: the next exchange is yours.'}
+  }},
+  2:{cue:'The kids want to see you get free. One clean comeback, then it’s cake time.',moves:{
+    'lawn-comeback':{label:'Break the hold and bring the lawn up',heat:2,wind:-1,motion:'strike',position:'centre',text:'You break the hold where everyone can see it. He backs off. The lawn comes up before either of you takes another fall.'},
+    'wrap':{label:'Turn the wrist and signal the quick finish',heat:-1,wind:1,trust:1,motion:'lock',position:'centre',text:'You turn the same hold they saw at the bell. Your opponent nods to the ref. No extra bump, no running over cake time.'}
+  }}
+};
 
 const PLANNED_HOPE = {
   face: {
@@ -342,7 +366,7 @@ const VETERAN_ASK = {
 };
 function veteranAsks(b) {
   return b.phase === 6 && b.caller === 'veteran' && hasPlannedCutoff(b) && !b.mask && !b.drill && !b.rookie
-    && !b.faceCoach && !b.heelLed && !b.storySpot && !b.reelAgenda && !b.politics && !b.liberty;
+    && !b.faceCoach && !b.heelLed && !b.storySpot && !b.reelAgenda && !b.politics && !b.liberty && !shortMatchPsychology(b);
 }
 // Leave room for a real comeback after the heel cuts off the first hope spot.
 function cutoffCrowdCeiling(b,move) {
@@ -591,6 +615,7 @@ function rookieMentorExchange(b) {
   return null;
 }
 function boutExchange(b) {
+  if (shortMatchPsychology(b) && b.carny==='party' && LAWN_MATCH_BEATS[b.phase]) return LAWN_MATCH_BEATS[b.phase];
   const mentor = rookieMentorExchange(b);
   if (mentor) return mentor;
   const heel = heelLedExchange(b);
@@ -846,15 +871,15 @@ function boutCue(b) {
     if (b.phase === 3) return 'Your partner starts to set his feet for the pin you agreed to give him. Crimson Star watches to see whether you can get there together.';
   }
   if (b.phase === 0 && b.production === 'local') return 'The room knows him from his Saturday job. His corner is already heckling you. You can give them somebody to boo.';
-  if (b.phase === 0 && b.format === 'sprint' && b.production === 'camera') return 'The camera is on the lit corner and the ref wants you home after the next two exchanges. The operator points at the mark he wants you to hit.';
-  if (b.phase === 0 && b.format === 'sprint') return 'The ref taps his wrist before the bell. You have room to open and give them one turn before the finish.';
+  if (b.phase === 0 && b.format === 'sprint' && b.production === 'camera') return shortMatchPsychology(b) ? 'The camera is on the lit corner. Keep the opening tight so the comeback has time to read.' : 'The camera is on the lit corner and the ref wants you home after the next two exchanges. The operator points at the mark he wants you to hit.';
+  if (b.phase === 0 && b.format === 'sprint') return shortMatchPsychology(b) ? 'The ref taps his wrist. Establish the pace; you can’t afford a long opening.' : 'The ref taps his wrist before the bell. You have room to open and give them one turn before the finish.';
   if (b.phase === 0 && b.ring === 'cold') return 'People at the back are still walking past. The front row are waiting for someone to tell them who to get behind.';
   if (b.phase === 0) return lastCallEcho(b) + 'The bell goes. You have a few seconds to show the front row who they should get behind.';
   if (b.phase === 1 && b.botchedSpot) return 'Cal misses his cue, waves you back, and misses it again. He mutters, “Again,” and pulls you back into the same hold. Somebody in the front row asks if this is a rehearsal.';
   if (b.phase === 1 && b.ring === 'tight' && b.caller === 'bully') return b.checked
     ? 'He crowds you into the corner again. You know which rope the ref can see. Your hand is just in reach.'
     : 'He crowds you into the corner. The rope’s high and his body blocks the ref’s view. He points down at the mat for you to take the bump.';
-  if (b.phase === 1 && b.format === 'sprint') return nearRopes(b)
+  if (b.phase === 1 && b.format === 'sprint' && !shortMatchPsychology(b)) return nearRopes(b)
     ? 'He’s still backed up against the ropes. You can use the rebound, walk the action back in, or let him take over for a beat.'
     : 'He gets close enough to whisper, “One more.” Then the ref wants you both ready for the pin.';
   if (b.phase === 1 && b.rookie) return 'Nate stops to put his feet in the right place. He’s waiting for you to give him the opening for his first proper bump.';
@@ -1234,6 +1259,7 @@ function matchMoveRequirements(b, key) {
       missing.push('Body '+ready+'/'+MATCH_STAT_THRESHOLDS.lift);
     if (b.ring==='soft' && !b.checked) missing.push('check the soft mat');
   }
+  if (['lawn-hope-clap','lawn-cut-sell','lawn-comeback'].includes(key)) wind(1);
   if (key === 'reel-take-back') missing.push(...reelSpotNeeds(b));
   if (partyBooking(b)) {
     if (['party-chop','party-kid-help'].includes(key)) {
@@ -1721,7 +1747,7 @@ function baseBoutOptions(b) {
     ['shorten-spot', 'Tell him to skip a step and set up his move'],
     ['take-spot', 'Take over and call the next exchange']
   ];
-  if (b.phase === 1 && b.format === 'sprint') return [
+  if (b.phase === 1 && b.format === 'sprint' && !shortMatchPsychology(b)) return [
     ['turn-centre', 'Trade a hold and bring him to centre'],
     ['turn-counter', nearRopes(b) ? 'Catch him coming off the ropes' : 'Let him lead and hit a quick counter'],
     ['turn-sell', isBraydenCutoff(b,'turn-sell') ? 'Take his cutoff kick into the corner' : npcStrikeSpot(b) ? 'Sell his '+NPC_RING_STYLES[b.opponentStyle].strike : 'Give him a short flurry and sell it']
@@ -2407,6 +2433,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.heat += 4; b.wind--; b.trust--; b.wear += 2; b.partyRough = true; motion = 'bump';
       text = 'You take the big back bump the uncle keeps calling for. There’s no spring in a ring on a lawn. The kids cheer, the uncle claps, and the parent puts a hand over the youngest one’s eyes.';
     }
+    if (b.phase===1 && shortMatchPsychology(b) && move!=='party-big-bump')
+      text+=' He straightens up first and takes your wrist. The kids shout for you to get free.';
   }
   else if (b.phase === 0) {
     if (move === 'lock') {
@@ -2477,7 +2505,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   } else if (isBraydenCutoff(b,move)) {
     b.wind--;b.heat++;b.wear++;b.position='corner';motion='bump';npcAction='strike';
     text='Brayden cuts you off with the kick before you can get going. It gets a quick pop, but you’re down in the corner and he’s still in charge.';
-  } else if (b.phase === 1 && b.format === 'sprint') {
+  } else if (b.phase === 1 && b.format === 'sprint' && !shortMatchPsychology(b)) {
     if (move === 'turn-centre') {
       b.position = 'centre';
       b.trust++;
@@ -2809,7 +2837,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       'Robby Stamina':b.tag ? boutLimit(b.tag.wind,6)-tagBefore.partnerWindBefore : 0,
       Teamwork:b.tag && !risk?.partner ? boutLimit(b.tag.sync,4)-tagBefore.syncBefore : 0,
       'Body wear':-(b.wear-wearBefore),
-      ...(!b.drill && !b.mask && (b.tagFullArc || result)
+      ...(!b.drill && !b.mask && (hasTagPsychology(b) || b.tagFullArc || result)
         ? {'Base Rep':(b.tagCraftRep||0)-tagRepBefore+(result?.rep||0)} : {})
     }};
   }
@@ -2891,7 +2919,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   b.wind = boutLimit(b.wind, 6);
   b.trust = boutLimit(b.trust, 4);
   if (move === 'slam' && motion === 'bump' && b.wear > wearBefore) b.impactSite = 'shoulder';
-  if (!b.tag && !b.drill && !holdPhase && b.phase !== 3 && !(b.format === 'sprint' && b.phase === 1)) {
+  if (!b.tag && !b.drill && !holdPhase && b.phase !== 3 && !move.startsWith('lawn-') && !(b.format === 'sprint' && b.phase === 1 && !shortMatchPsychology(b))) {
     if (move === 'frame' || move === 'frame-open') b.position = 'ropes';
     else if (move === 'npc-receive-slam') b.position = 'centre';
     else if (move === 'rush' || (b.phase === 1 && motion === 'bump')) b.position = 'corner';
@@ -2942,10 +2970,10 @@ function tagCue(b) {
     : 'The ref asks who’s starting. Robby’s got one boot through the ropes and is waiting for your call.';
   if (b.phase === 1) return (you ? 'They’ve cut you off.' : 'They’ve cut Robby off.') +
     (t.lane ? ' The ref is facing your corner. A tag now would count.' : ' Their spare man has the ref arguing on the far side. A hand slap won’t count if the ref can’t see it.');
-  if (b.tagFullArc && b.phase===5) return you
+  if ((hasTagPsychology(b) || b.tagFullArc) && b.phase===5) return you
     ? 'Robby reaches. You’ve got a gap, not a tag yet.'
     : 'Robby reaches across the ring. He’s close enough to give them hope, not close enough to tag you.';
-  if (b.tagFullArc && b.phase===6) return 'Their fresh wrestler steps between you and your corner. Show them what that costs, then get your chance to come back.';
+  if ((hasTagPsychology(b) || b.tagFullArc) && b.phase===6) return 'Their fresh wrestler steps between you and your corner. Show them what that costs, then get your chance to come back.';
   if (b.phase===2 && t.hotRun==='ready') return 'You’re legal and your clothesline put him down. Their spare has one boot on the apron. Keep the crowd with you or get Robby to watch that corner while you get a breath.';
   if (b.phase === 2) return (t.lane ? 'The ref is watching your corner. '
     : 'The ref is looking across the ring. ') + (you ? 'Robby motions to come in without waiting for the tag.'
@@ -2979,11 +3007,11 @@ function tagOptions(b) {
     ['pair-ref', b.tag.lane ? 'Catch a breath instead of tagging' : 'Get the ref watching your corner'],
     ['pair-wait', !you && b.sixBeat && !b.drill ? 'Let Robby sell and set up your hot tag' : b.firstTag ? 'Work the front row and let the tag build' : 'Let the legal wrestler sell a little longer']
   ];
-  if (b.tagFullArc && b.phase===5) return [
+  if ((hasTagPsychology(b) || b.tagFullArc) && b.phase===5) return [
     ['pair-hope-reach','Make them believe you can reach the corner'],
     ['pair-hope-signal','Show Robby where you need him']
   ];
-  if (b.tagFullArc && b.phase===6) return [
+  if ((hasTagPsychology(b) || b.tagFullArc) && b.phase===6) return [
     ['pair-cutoff-sell','Let the cutoff land and sell it'],
     ['pair-cutoff-ground','Keep it grounded and get your breath']
   ];

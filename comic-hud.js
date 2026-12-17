@@ -214,11 +214,20 @@ const ComicHud = (() => {
       damage=document.createElement('button');damage.className='comic-damage';damage.type='button';damage.setAttribute('aria-haspopup','dialog');
       damage.innerHTML='<svg viewBox="0 0 90 64" aria-hidden="true"><path class="ink-speed" d="M14 37h14l8-15 9 30 9-17h26"/></svg>'+
         '<span><b>Body <span data-body></span></b><small data-condition></small><small data-wear></small><small data-region></small><small data-body-delta></small><strong>Injury map ↗</strong></span>';
+      const bodyBlocks=document.createElement('span');
+      bodyBlocks.className='stat-blocks match-body-blocks';bodyBlocks.setAttribute('aria-hidden','true');
+      for(let i=0;i<10;i++)bodyBlocks.append(document.createElement('i'));
+      damage.append(bodyBlocks);damage.dataset.meterTone='body';
       meters.append(damage);
     }
     damage.onclick=openInjuries;
     const info=matchConditionReadout(it,state,pendingCount);
     damage.querySelector('[data-body]').textContent=info.body+'/100';
+    for(const [i,pip] of [...damage.querySelector('.match-body-blocks').children].entries()){
+      const fraction=Math.max(0,Math.min(10,info.body-i*10))*10;
+      pip.style.setProperty('--pip-portion',fraction+'%');
+      pip.classList.toggle('filled',fraction>0);
+    }
     damage.querySelector('[data-condition]').textContent=info.ready!=null && info.ready!==info.body ? 'Match-ready '+info.ready+'/100' : '';
     damage.querySelector('[data-wear]').textContent=info.wear?'At bell: −'+info.wear+' Body':'No Body wear yet';
     const regions=Object.entries(info.injuries).sort((a,z)=>z[1]-a[1]);
