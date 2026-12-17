@@ -31,3 +31,16 @@ Run in headless Chromium (software rendering) through Playwright, not the Window
   Worth a look for low-end PCs, but unconfirmed outside software rendering.
 
 Screenshots: /mnt/project-files/indieheat-review/fresh-eyes/ in the Claude project (not committed).
+
+## Update 2 (2026-12-17 ~13:00 UTC)
+
+Played on: the Shane Danger singles (WAL hall, Ch3) and a Gabe Ward tune-up (Ch4). Kayfabe started (Nate Vale vs Bushido).
+
+6. **Finish-result layout collapse reproduces on every match and every viewport.** Debut, Shane Danger singles and Gabe Ward tune-up all collapse after the pin. 1280x480: ring becomes a thin strip, finish text clipped mid-line, about half the screen empty. 1366x768 (singles): ring shows no wrestlers at all, "THREE" sticker cropped. 1920x1080: thumbnail ring at left, right two-thirds empty, phase bar drops to bottom right. Screens: story-finish-collapse-1280x480.png, story-finish-collapse-1920x1080.png, story-singles-finish-empty-ring-1366.png.
+7. **Booker's call "Finish before curfew" fails with no warning.** Only the simple cover sets `b.delivered` for curfew sprint shows (bout.js ~2251/2261). The finish cards don't say so, and the "Work the agreed pin sequence" card shows the bigger Rep reward. The result says Missed and "The booker gets an earful", while the recap says "Job done · kept the plan · the promoter can count on you". Fix: tag the card that meets the booker's call, and make the recap match.
+8. **Card labels that don't fit:** "Give the front row a moment" (CROWD) shows +1 Stamina −1 Trust and no Crowd gain. "Keep the cutoff short, like you agreed" is labelled PUSH and costs Trust.
+9. **Birthday party is gated behind the Kestrel public tape** (index.html ~9085). Taking the extra shifts gives up the Kestrel trial, so the party never appeared on this route.
+10. **Show-match art does change pose** (opponent turns to the crowd), unlike the single static practice frame.
+11. **Holds up:** move-pick screen and recap fit at 1920x1080, 1366x768, 1024x576 and 1280x480, with no required button clipped and no scrolling.
+
+Still to do: Kayfabe (Rocco's charge, replays), Story tag/hot tag/five-count, Circuit (named + custom), keyboard/controller.
