@@ -235,6 +235,43 @@ async function seed(page,kind){
       });
       if(clipped.length){console.log('FIT',width,height,name,JSON.stringify(clipped)); if(enforceFit || process.env.ISSUE_FIT==='strict')assert.fail('Clipped controls on '+name);}
      }
+     if(width>=980 && ['line','course','long-receipt','call','pay','collect','recap'].includes(kind)){
+      const expected={'line':'Redgum','course':'Wrestling Training','long-receipt':'Milepost',
+        'call':'Redgum','pay':'Redgum','collect':'Redgum','recap':'Redgum'};
+      const title=await p.locator('#sceneCard #loc').evaluate(e=>{
+       const box=e.getBoundingClientRect();
+       return {text:e.textContent,visible:!e.hidden&&box.width>0&&box.height>0&&box.top>=0&&box.bottom<=innerHeight};
+      });
+      assert.deepEqual(title,{text:expected[kind],visible:true},'A promotion mark must not replace the scene title');
+     }
+     if(kind==='course' && width>=980){
+      const prices=p.locator('#choices.course-pay > .course-board');
+      assert.ok(await prices.isVisible(),'Prices stay with choices, not dialogue');
+      assert.deepEqual(await prices.locator('.course-price b,.course-wallet b').allTextContents(),['$1500','$400','$60','$185']);
+      assert.ok(await prices.evaluate(board=>[...board.children].every(card=>{
+       const r=card.getBoundingClientRect(), p=board.getBoundingClientRect(), actions=board.parentElement.getBoundingClientRect();
+       return r.width>0&&r.height>0&&r.left>=p.left&&r.right<=p.right&&r.top>=p.top&&r.bottom<=Math.min(p.bottom,actions.bottom,innerHeight)+1;
+      })),'Every training price, including cash on hand, is fully visible');
+      if(width===1280 && height===720){
+       await p.setViewportSize({width:1280,height:480});
+       await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+       assert.ok(await prices.evaluate(board=>board.getBoundingClientRect().bottom<=innerHeight&&board.closest('#choices')),'Resize in place must not send the board into the reading scroll');
+       await p.setViewportSize({width,height});
+      }
+     }
+     if(['course','rest-with-art','recap','kay-match'].includes(kind)){
+      const failed=await p.evaluate(kind=>{
+       const rgb=v=>(v.match(/[\d.]+/g)||[]).slice(0,3).map(Number);
+       const lum=v=>rgb(v).reduce((t,c,i)=>{const x=c/255;return t+[.2126,.7152,.0722][i]*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4);},0);
+       const ratio=(f,b)=>{const v=[lum(f),lum(b)];return (Math.max(...v)+.05)/(Math.min(...v)+.05);};
+       const sample=kind==='kay-match'
+        ? [...document.querySelectorAll('#ktvContent .ktv-copy :is(h2,p)')].map(el=>[el,el.closest('.ktv-copy')])
+        : [...document.querySelectorAll('#choices :is(.choice-impacts strong[data-impact],.chips .chip)')].map(el=>[el,el]);
+       return sample.filter(([el,bg])=>el.getBoundingClientRect().width>0&&ratio(getComputedStyle(el).color,getComputedStyle(bg).backgroundColor)<4.5)
+        .map(([el])=>el.textContent);
+      },kind);
+      assert.deepEqual(failed,[],'Stat chips and Kayfabe context need readable ink');
+     }
      if(['long-receipt','course','wage','choice'].includes(kind)){
       const style=await p.locator('#dbox').evaluate(n=>({
        ink:getComputedStyle(n.querySelector('#dialogue')).color,
@@ -257,6 +294,17 @@ async function seed(page,kind){
       const button=p.locator(anchor).first();
       assert.equal(await button.evaluate(n=>{const b=n.getBoundingClientRect();return n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));}),true);
       assert.equal(await p.locator('#portSvg').getAttribute('data-outfit'),'casual');
+      const well=p.locator('#dbox');
+      const progress=await well.evaluate(n=>n.scrollHeight-n.clientHeight);
+      if(progress>3){
+       await p.waitForFunction(()=>$('dbox').tabIndex===0);
+       await well.focus();
+       await p.keyboard.press('End');
+       await p.waitForFunction(()=>{const n=$('dbox');return n.scrollTop+n.clientHeight+3>=n.scrollHeight;});
+       assert.ok(await button.evaluate(n=>{const b=n.getBoundingClientRect();return n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));}),'Continue stays visible at the end of long prose');
+       await well.evaluate(n=>n.scrollTop=0);
+      }
+
      }
      if(state.modal) {
       // Long notebook text can scroll, but closing or changing pages never
@@ -325,10 +373,10 @@ async function seed(page,kind){
       const [art,cap]=await p.locator('#pinComicAside .pin-comic-crowd > *').evaluateAll(nodes=>nodes.map(e=>e.getBoundingClientRect().toJSON()));
       assert.ok(art.bottom<=cap.top+1,'The pin reaction lettering covers its fans');
      }
-     if(process.env.ISSUE_SHOTS&&width===1366){
+     if(process.env.ISSUE_SHOTS){
       fs.mkdirSync(process.env.ISSUE_SHOTS,{recursive:true});
       if(process.env.ISSUE_MOTION)await p.waitForTimeout(650);
-      await p.screenshot({path:resolve(process.env.ISSUE_SHOTS,name+'.jpg'),type:'jpeg',quality:78});
+      await p.screenshot({path:resolve(process.env.ISSUE_SHOTS,width+'x'+height+'-'+name+'.jpg'),type:'jpeg',quality:78});
      }
      report.pass.push({name,...state});
     }catch(e){if(/crashed/i.test(e.message))seeded=0;report.fail.push({name,error:String(e.message).split('\n')[0]});console.log(width,name,'FAIL',e.message);}
