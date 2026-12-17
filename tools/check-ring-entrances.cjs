@@ -17,24 +17,28 @@ class Node extends EventTarget {
 }
 const document=Object.assign(new EventTarget(),{hidden:false,querySelector:()=>null,activeElement:null,createElement:tag=>new Node(tag)});
 const c=vm.createContext({FAST:false,matchMedia:()=>({matches:false}),performance:{now:()=>now},document,AbortController,muted:false,musicMuted:false,
- $:()=>game,artworkURL:p=>p,KAYFABE_SPOTLIGHT:{leroy:'leroy-callout.webp',cleric:'cleric-pose.webp'},playCues:n=>cues.push(...n),
+ $:()=>game,artworkURL:p=>p,playCues:n=>cues.push(...n),
  soundBus:{},toggleMusic:()=>{c.musicMuted=!c.musicMuted;},
  actx:{createBuffer:(channels,length,rate)=>{mono++;const a=new Float32Array(length);return {duration:length/rate,getChannelData:()=>a};},
    createBufferSource:()=>({connect(){},disconnect(){},start(){started++;},stop(){stopped++;}})},
  setTimeout:(f,d)=>{const id=next++;timers.set(id,{f,d});return id;},clearTimeout:id=>timers.delete(id),
  setInterval:(f,d)=>{const id=next++;intervals.set(id,{f,d});return id;},clearInterval:id=>intervals.delete(id)
 });
-vm.runInContext(html.slice(from,to)+'\nthis.api={entranceFighter,entranceClock,entranceOrganBuffer,playRingEntrance,dismissRingEntrance};',c);
+vm.runInContext(html.slice(from,to)+'\nthis.api={WALKOUT_PORTRAITS,entranceFighter,entranceClock,entranceOrganBuffer,playRingEntrance,dismissRingEntrance};',c);
 const api=c.api, ring=()=>{bells++;};
-const leroy=api.entranceFighter('leroy','Leroy Read','leroy-ready.webp');
-const cleric=api.entranceFighter('cleric','Cleric Declan','cleric-ready.webp');
-const other=api.entranceFighter('custom','Custom Name','custom-ready.png','teammate.webp');
+const sprites=Object.values(api.WALKOUT_PORTRAITS);
+assert.equal(new Set(sprites).size,18);
+for(const sprite of sprites)assert.equal(fs.readFileSync(path.join(__dirname,'..',sprite)).subarray(8,12).toString(),'WEBP',sprite);
+
+const leroy=api.entranceFighter('leroy','Leroy Read');
+const cleric=api.entranceFighter('cleric','Cleric Declan');
+const other=api.entranceFighter('custom','Custom Name','robby');
 for(const mode of ['story','circuit','tv']){
  api.playRingEntrance({left:leroy,right:other,mode,heelLeft:true},ring);
  assert.equal(modal.dataset.presentation,mode);
  assert.equal(modal.children[1].children[0].dataset.heel,'true');
- assert.equal(modal.children[1].children[0].children[1].src,'leroy-callout.webp');
- assert.equal(modal.children[1].children[1].children[2].src,'teammate.webp');
+ assert.equal(modal.children[1].children[0].children[0].src,'assets/entrances/leroy-front.webp');
+ assert.equal(modal.children[1].children[1].children[0].src,'assets/entrances/robby-front.webp');
  assert.equal([...timers.values()][0].d,2550);
  modal.children.at(-1).children.at(-1).onclick();
  assert.ok(!modal.open&&!modal.isConnected&&timers.size===0);

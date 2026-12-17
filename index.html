@@ -18061,7 +18061,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   syncExchangeScore();
   if (animate && !FAST) {void panel.offsetWidth;panel.classList.add('exchange-reveal');}
 }
-/* Two-cel walkouts share approved ring kits, not extra match states. */
+/* Entrance camera has its own head-on art. No sideways fight cels in walkouts. */
 const WALKOUT_GIMMICKS=Object.freeze({
   bushido:['Rally the rail','face'], merc:['Come on, then','heavy'], cleric:['The Last Sermon','sermon'],
   shane:['Eyes on the hard camera','showboat'], robby:['Let me hear you','showboat'], leroy:['Points to his mates','showboat'],
@@ -18070,15 +18070,21 @@ const WALKOUT_GIMMICKS=Object.freeze({
   rocco:['Stalks to the apron','heavy'], cal:['Walks straight through the noise','heavy'], duke:['Makes them wait','heavy'],
   bull:['Makes a point of being seen','showboat'], accountant:['Doesn’t look up','veteran'], clean:['All business','veteran']
 });
+const WALKOUT_PORTRAITS=Object.freeze(Object.fromEntries(
+  Object.keys(WALKOUT_GIMMICKS).map(key=>[key,'assets/entrances/'+key+'-front.webp'])
+));
 const WALKOUT_LENGTH=Object.freeze({fast:2550,still:1400,sermon:720000});
 let entranceRun=null;
 const entranceOrganCache=new WeakMap();
-function entranceFighter(key,name,ready,partner='') {
-  const [line,style]=WALKOUT_GIMMICKS[key]||['Heads to the ring','veteran'];
-  return {key,name,ready,pose:KAYFABE_SPOTLIGHT[key]||ready,partner,line,style};
+function entranceFighter(key,name,partnerKey='') {
+  const [line,style]=Object.hasOwn(WALKOUT_GIMMICKS,key)?WALKOUT_GIMMICKS[key]:['Heads to the ring','veteran'];
+  return {key,name,portrait:WALKOUT_PORTRAITS[key]||'',partner:WALKOUT_PORTRAITS[partnerKey]||'',line,style};
 }
-function entranceKeyForArt(art){
-  return Object.keys(KAYFABE_CAST).find(k=>KAYFABE_CAST[k].art===art) || '';
+function entranceKeyForArt(art,billing){
+  // The generic roster pool can reuse a kit. Match the billed wrestler as
+  // well as the kit so a local opponent doesn't get someone else's walkout.
+  const norm=name=>name?.trim().replace(/[‘’]/g,"'").replace(/[“”]/g,'"').toLowerCase();
+  return Object.keys(KAYFABE_CAST).find(k=>KAYFABE_CAST[k].art===art && norm(KAYFABE_CAST[k].name)===norm(billing))||'';
 }
 function entranceClock(ms) {
   const secs=Math.max(0,Math.floor(ms/1000));
@@ -18123,7 +18129,7 @@ function syncEntranceOrgan(){
 function dismissRingEntrance(ringBell=true){entranceRun?.finish(ringBell);}
 function playRingEntrance({left,right,mode,venue,crowd='clap',heelLeft=false},onBell){
   dismissRingEntrance(false);
-  if(FAST || document.hidden || document.querySelector('dialog[open]') || !left.ready || !right.ready){onBell();return;}
+  if(FAST || document.hidden || document.querySelector('dialog[open]') || (!left.portrait && !right.portrait)){onBell();return;}
   const priest=[left,right].find(x=>x.style==='sermon'), sermon=!!priest;
   const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const duration=sermon?WALKOUT_LENGTH.sermon:quiet?WALKOUT_LENGTH.still:WALKOUT_LENGTH.fast;
@@ -18139,12 +18145,12 @@ function playRingEntrance({left,right,mode,venue,crowd='clap',heelLeft=false},on
   const stage=node('div','ring-walkout-stage');
   for(const [side,fighter] of [['blue',left],['red',right]]){
     const lane=node('figure','ring-walkout-lane');lane.dataset.corner=side;lane.dataset.style=fighter.style;lane.dataset.heel=String((side==='blue')===heelLeft);
-    lane.dataset.single=String(fighter.ready===fighter.pose);
-    const img=(cls,path,fallback)=>{
-      const i=node('img',cls);i.alt='';i.src=artworkURL(path);
-      i.onerror=()=>{i.onerror=null;if(fallback&&fallback!==path)i.src=artworkURL(fallback);else i.hidden=true;};return i;
+    lane.dataset.hasPortrait=String(!!fighter.portrait);
+    const img=(cls,src)=>{
+      const i=node('img',cls);i.alt='';i.src=artworkURL(src);
+      i.onerror=()=>{i.hidden=true;if(cls==='walkout-pose')lane.dataset.hasPortrait='false';};return i;
     };
-    lane.append(img('walkout-step',fighter.ready),img('walkout-pose',fighter.pose,fighter.ready));
+    if(fighter.portrait)lane.append(img('walkout-pose',fighter.portrait));
     if(fighter.partner)lane.append(img('walkout-partner',fighter.partner));
     const cap=node('figcaption','ring-walkout-name');
     cap.append(node('strong','',fighter.name),node('small','',fighter.line));lane.append(cap);stage.append(lane);
@@ -18466,13 +18472,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     else {
       const entryKey=mercRingLook(b)?'merc':circuitRingRoster()?(s.circuit.wrestler||''):
         hasBushidoMatchArt(b,s,activeRingBilling(it))?'bushido':'';
-      const leftArt=johnny?ROBBY_RING.ready:bushidoMatchArt.stance.getAttribute('href');
-      const rightKey=entranceKeyForArt(baseOpponentStance)
+      const rightKey=entranceKeyForArt(baseOpponentStance,opponent)
         || (opponent==='Cleric Declan'?'cleric':isRobby?'robby':leroy?'leroy':'');
-      const rightArt=baseOpponentStance||opponentArtwork(opponent,who,'n');
       playRingEntrance({
-        left:entranceFighter(johnny?'robby':entryKey,johnny?'Robby & '+activeRingBilling(it):activeRingBilling(it)+(team?' & Robby':''),leftArt,team?.youApron),
-        right:entranceFighter(rightKey,opponent,rightArt,team?.oppApron),
+        left:entranceFighter(johnny?'robby':entryKey,johnny?'Robby & '+activeRingBilling(it):activeRingBilling(it)+(team?' & Robby':''),team?(johnny?entryKey:'robby'):''),
+        right:entranceFighter(rightKey,opponent),
         mode:s.circuit?'circuit':'story',venue:it.ctx?.loc||'Tonight’s card',heelLeft:mercRingLook(b)||b.circuitPersona==='heel'||!!b.heelCharacter,
         crowd:it.venue==='pcyc'||b.carny==='party'?'clap':b.mask||b.heelCharacter?'boo':b.heat>=3?'cheer':'clap'
       },bell);
@@ -23854,7 +23858,7 @@ function renderKayfabe(){
       else controls.append(pick('Start match',()=>{
         if(!kayfabeBell(run))return;
         step();
-        const tvFighter=(key,name)=>entranceFighter(key,name||KAYFABE_CAST[key].name,KAYFABE_CAST[key].art);
+        const tvFighter=(key,name)=>entranceFighter(key,name||KAYFABE_CAST[key].name);
         playRingEntrance({left:tvFighter(run.player),right:tvFighter(rival,card.thrall?'The Hollow Enforcer':''),
           mode:'tv',venue:card.name,heelLeft:['merc','leroy'].includes(run.player),crowd:['merc','leroy'].includes(run.player)?'boo':'cheer'},()=>playCues(['bell']));
       }));
