@@ -6,7 +6,7 @@ const c=vm.createContext({localStorage:{setItem:(k,v)=>memory.set(k,v),getItem:k
 vm.runInContext(cut('const CIRCUIT_ROSTER','const CIRCUIT_UNLOCK_KEY')+
  cut('function circuitWrestlerStand','function circuitWrestlerDown')+
  cut('const KAYFABE_SAVE','/* Title screen backdrop')+
- '\napi={KAYFABE_CAST,KAYFABE_EPISODES,newKayfabe,kayfabeBell,kayfabeTell,kayfabeChoices,kayfabeCall,kayfabeNext,kayfabeSignOff,kayfabeCard,kayfabeAngle,kayfabeAngleKeys,kayfabeSave,kayfabeRead,kayfabePackage,kayfabeMeters,kayfabeFollowers,KAYFABE_PACKAGES};',c);
+ '\napi={KAYFABE_CAST,KAYFABE_EPISODES,newKayfabe,kayfabeBell,kayfabeTell,kayfabeChoices,kayfabeCall,kayfabeNext,kayfabeSignOff,kayfabeCard,kayfabeAngle,kayfabeAngleKeys,kayfabeSave,kayfabeRead,kayfabePackage,kayfabeMeters,kayfabeFollowers,kayfabeKickCost,kayfabeMoveRead,KAYFABE_PACKAGES};',c);
 const A=c.api, counter={rush:'counter',brace:'hold',pose:'strike'};
 assert.equal(Object.keys(A.KAYFABE_CAST).length,17);
 assert.equal(A.KAYFABE_EPISODES.length,12);
@@ -71,7 +71,35 @@ const late=A.newKayfabe('merc');late.round=11;assert.equal(A.kayfabeCard(late).b
 late.wonQualifier=true;assert.equal(A.kayfabeCard(late).belt,true);
 const defense=A.newKayfabe('bushido');defense.round=8;defense.champion='bushido';defense.lastChampion='merc';
 assert.equal(A.kayfabeCard(defense).belt,true);A.kayfabeBell(defense);defense.body=2;A.kayfabeCall(defense,'strike');
+assert.equal(defense.cover,true,'An exhausted champion gets a readable count');
+assert.equal(defense.champion,'bushido','The belt does not change before three');
+defense.damage.shoulder=2;
+assert.equal(A.kayfabeKickCost(defense),3);
+assert.match(A.kayfabeMoveRead(defense,'kickout'),/3 Stamina/);
+assert.ok(A.kayfabeCall(defense,'kickout'));assert.equal(defense.body,2);assert.equal(defense.wind,0);
+assert.equal(defense.escaped,true);
+defense.body=1;defense.turn=0;A.kayfabeCall(defense,'recover');
 assert.equal(defense.champion,'merc');assert.equal(defense.phase,'recap');
+const rope=A.newKayfabe('nate');A.kayfabeAngle(rope,'focus');A.kayfabeBell(rope);
+Object.assign(rope,{cover:true,position:'ropes',wind:0,body:0});
+assert.ok(A.kayfabeChoices(rope).includes('rope'));
+rope.damage.legs=2;
+assert.ok(!A.kayfabeChoices(rope).includes('rope'));
+rope.damage.legs=1;rope.active.rule='cage';
+assert.ok(!A.kayfabeChoices(rope).includes('rope'));
+rope.active.rule='standard';
+assert.ok(A.kayfabeCall(rope,'rope'));assert.match(rope.log,/Fingers on the bottom rope/);
+Object.assign(rope,{other:2,momentum:2,wind:3});
+assert.ok(A.kayfabeCall(rope,'centre'));assert.equal(rope.position,'centre');
+assert.ok(A.kayfabeCall(rope,'pin'));assert.equal(rope.nearFall,true);assert.equal(rope.phase,'match');
+assert.ok(A.kayfabeCall(rope,'pin'));assert.equal(rope.results.at(-1).method,'pin');
+const sub=A.newKayfabe('tex');A.kayfabeAngle(sub,'focus');A.kayfabeBell(sub);
+Object.assign(sub,{other:1,momentum:3,holds:2});
+sub.active.rule='cage';assert.ok(!A.kayfabeChoices(sub).includes('submit'));
+sub.active.rule='standard';assert.ok(A.kayfabeCall(sub,'submit'));assert.equal(sub.results[0].method,'submit');
+const wear=A.newKayfabe('cal');A.kayfabeAngle(wear,'heel');A.kayfabeBell(wear);
+Object.assign(wear,{wind:0});wear.damage.ribs=2;A.kayfabeCall(wear,'recover');assert.equal(wear.wind,1);
+
 for(const p of Object.keys(A.KAYFABE_CAST))for(let seed=0;seed<48;seed++){
  const r=A.newKayfabe(p,seed);
  for(let round=0;round<12;round++){

@@ -23209,7 +23209,10 @@ const KAYFABE_MOVES=Object.freeze({
   counter:{label:'Catch him coming in',cost:1},hold:{label:'Take control with a hold',cost:1},
   strike:{label:'Hit the opening',cost:1},recover:{label:'Cover up and breathe',cost:0},
   signature:{label:'Hit your signature',cost:2},shortcut:{label:'Take the No DQ shortcut',cost:1},
-  pin:{label:'Go for the pin',cost:0}, release:{label:'Call them by their name and break the spell',cost:0}
+  pin:{label:'Go for the pin',cost:0},
+  submit:{label:'Go back to the hold',cost:0}, centre:{label:'Pull them away from the rope',cost:1},
+  kickout:{label:'Kick out at two',cost:0}, rope:{label:'Reach for the bottom rope',cost:0}, stay:{label:'Can’t get out · Take the three',cost:0},
+  release:{label:'Call them by their name and break the spell',cost:0}
 });
 const KAYFABE_SELLS=Object.freeze({
   bushido:'assets/action-poses/bushido-sell-recoil.webp',merc:'assets/action-poses/merc-sell-recoil.webp',
@@ -23315,7 +23318,9 @@ function kayfabeBell(run) {
   Object.assign(run,{active:card,phase:'match',body:['ally','recruit','grow'].includes(angle)?11:10,maxBody:['ally','recruit','grow'].includes(angle)?11:10,
     other:maxOther,maxOther,wind:angle==='heel'?3:['focus','ignore','alone','protect'].includes(angle)?5:4,
     momentum:['heel','enthrall','hoard'].includes(angle)?2:['crowd','solo','honour','appeal'].includes(angle)?1:0,
-    turn:0,signature:false,shortcut:false,lastVisual:'',log:'There’s the bell.'});
+    turn:0,signature:false,shortcut:false,lastVisual:'',log:'There’s the bell.',
+    damage:{ribs:0,legs:0,shoulder:0},theirDamage:{ribs:0,legs:0,shoulder:0},position:'centre',
+    nearFall:false,escaped:false,cover:false,holds:0});
   return true;
 }
 function kayfabeTell(run) {
@@ -23324,16 +23329,59 @@ function kayfabeTell(run) {
     ['merc','rocco','bull','duke','cal'].includes(key)?['rush','brace','rush','pose']:['brace','pose','rush','brace'];
   return order[run.turn%order.length];
 }
+const KAYFABE_DAMAGE=Object.freeze({
+  ribs:{label:'Ribs',effect:'Recover one less Stamina at 2'},
+  legs:{label:'Legs',effect:'Can’t reach the rope at 2'},
+  shoulder:{label:'Shoulder',effect:'Kickout costs +1 Stamina at 2'}
+});
+const KAYFABE_GIMMICKS=Object.freeze({
+  shane:{pose:'Shane turns to make sure his camera has the shot.',rush:'Shane darts in while he thinks you’re watching the lens.'},
+  rocco:{rush:'Rocco charges out of the tight corner.',brace:'Rocco digs in and dares you to move him.'},
+  lucky:{pose:'Lucky stops to appeal to the referee. Again.'},
+  cleric:{brace:'Cleric plants himself and spreads his arms. He wants you to come to him.',rush:'Cleric surges out as the lights flare.'},
+  merc:{rush:'Merc steps through the middle, right in your path.',pose:'Merc turns to taunt the crowd.'}
+});
+function kayfabePressure(run) {
+  const tell=kayfabeTell(run);
+  return run.active.thrall ? (tell==='rush'?'The enforcer rushes in without looking up.':tell==='pose'?'The mask turns towards Cleric. Your opening is right there.':'The enforcer braces as if waiting for another command.') :
+    KAYFABE_GIMMICKS[run.active.opponent]?.[tell] || KAYFABE_TELLS[tell].line;
+}
+function kayfabeMark(run,side,part) {
+  const damage=run[side] ||= {ribs:0,legs:0,shoulder:0};
+  damage[part]=Math.min(3,(damage[part]||0)+1);
+}
+function kayfabeKickCost(run) {return 2+Number((run.damage?.shoulder||0)>=2);}
+function kayfabeRopeAvailable(run) {
+  return run.position==='ropes' && run.active.rule!=='cage' && (run.damage?.legs||0)<2;
+}
+function kayfabeRivalRope(run) {
+  return run.position==='ropes' && run.active.rule!=='cage' && (run.theirDamage?.legs||0)<2;
+}
+function kayfabeMoveRead(run,key) {
+  if(key==='kickout')return ' · '+kayfabeKickCost(run)+' Stamina';
+  if(key==='rope')return ' · Rope break, no Stamina cost';
+  if(key==='centre')return ' · 1 Stamina, takes away the rope break';
+  if(key==='submit')return ' · Win by submission if no rope break';
+  if(key==='pin' && kayfabeRivalRope(run))return ' · They can grab the rope';
+  if(key==='recover')return ' · Restore Stamina';
+  return '';
+}
 function kayfabeChoices(run) {
   if(run.phase!=='match')return [];
-  if(run.other<=2 && run.momentum>=2)return ['pin',...(run.active.thrall && !run.saga.freed?['release']:[]),'recover'];
+  if(run.cover)return [
+    ...(run.wind>=kayfabeKickCost(run)?['kickout']:[]),
+    ...(kayfabeRopeAvailable(run)?['rope']:[]),'stay'];
+  if(run.other<=2 && run.momentum>=2)return ['pin',
+    ...(run.active.thrall && !run.saga?.freed?['release']:[]),
+    ...(run.active.rule!=='cage' && !run.active.thrall && (run.holds||0)>=2?['submit']:[]),
+    ...(kayfabeRivalRope(run) && run.wind>=1?['centre']:[]),'recover'];
   return [...(run.wind?['counter','hold','strike']:[]),
     ...(run.wind>=2&&run.momentum>=2&&!run.signature?['signature']:[]),
     ...(run.wind&&run.active.rule==='nodq'&&!run.shortcut?['shortcut']:[]),'recover'];
 }
-function kayfabeFinish(run,won){
+function kayfabeFinish(run,won,method='pin'){
  const {opponent,belt}=run.active;
- run.results.push({opponent,won,belt});
+ run.results.push({opponent,won,belt,method});
  if(belt && ((won&&run.champion!==run.player)||(!won&&run.champion===run.player))){
    run.lastChampion=run.champion;run.champion=won?run.player:opponent;
  }
@@ -23347,43 +23395,83 @@ function kayfabeCall(run,key) {
   if(!kayfabeChoices(run).includes(key))return false;
   const name=KAYFABE_CAST[run.active.opponent].name;
   run.lastVisual='';
+  if(run.cover) {
+    run.cover=false;
+    if(key==='stay'){
+      run.log=name+' keeps you down. Three! The referee waves for the bell.';
+      kayfabeFinish(run,false);return true;
+    }
+    if(key==='kickout')run.wind-=kayfabeKickCost(run);
+    run.escaped=true;run.body=2;run.momentum=Math.min(3,run.momentum+1);
+    run.position=key==='rope'?'ropes':'centre';
+    run.log=key==='rope'?'Fingers on the bottom rope! The referee breaks the cover.':
+      'TWO! You get one shoulder up. The front row thought that was it.';
+    run.lastVisual=key==='rope'?'ropes':'kickout';return true;
+  }
+  if(key==='centre'){
+    run.wind--;run.position='centre';run.log='You pull them away from the ropes. The referee slides in for a clear view.';return true;
+  }
   if(key==='release'){
     run.saga.freed=true;run.log='The mask comes off. The crowd calls their name until they hear it. The ref raises your hand after the fall.';
     kayfabeFinish(run,true);return true;
   }
-  if(key==='pin'){
-    run.log='One. Two. Three! '+KAYFABE_CAST[run.player].name+' gets the pin!';
-    kayfabeFinish(run,true);return true;
+  if(key==='pin'||key==='submit'){
+    if(kayfabeRivalRope(run)){
+      run.position='centre';run.other=Math.min(run.maxOther,run.other+1);
+      run.log='The ref spots a hand on the rope. No fall! You drag the match back to the middle.';
+      run.lastVisual='ropes';return true;
+    }
+    if(key==='pin' && !run.nearFall && (run.other>0 || run.active.belt || run.active.opponent==='cleric')){
+      run.nearFall=true;run.other=1;run.momentum=Math.max(2,run.momentum-1);
+      run.log='ONE! TWO! Shoulder up. Even the announcer thought that was three.';
+      run.lastVisual='kickout';return true;
+    }
+    run.log=key==='submit'?'They tap! The referee calls it.': 'One. Two. Three! '+KAYFABE_CAST[run.player].name+' gets the pin!';
+    kayfabeFinish(run,true,key);return true;
   }
   if(key==='recover'){
-    run.wind=Math.min(5,run.wind+(run.active.rule==='cage'?1:2));
+    run.wind=Math.min(5,run.wind+Math.max(1,(run.active.rule==='cage'?1:2)-Number((run.damage?.ribs||0)>=2)));
+    run.position='ropes';
     run.log=run.active.rule==='cage'?'The cage takes away your space. You cover up and steal one breath.':
       'You give away the centre but catch your breath. '+name+' is still right there.';
-    if(kayfabeTell(run)==='rush')run.body--;
+    if(kayfabeTell(run)==='rush'){run.body--;kayfabeMark(run,'damage','ribs');}
   } else {
     run.wind-=KAYFABE_MOVES[key].cost;
     if(key==='signature'||key==='shortcut'){
       if(key==='signature')run.signature=true;
       else {run.shortcut=true;run.body=Math.max(0,run.body-1);}
       run.other=Math.max(0,run.other-(key==='signature'?4:3));
+      kayfabeMark(run,'theirDamage','ribs');run.position='centre';
       run.momentum=Math.min(3,run.momentum+1);run.lastVisual=key==='signature'?'signature':'rival';
       run.log=key==='shortcut'?'The referee can’t disqualify you tonight. The crowd lets you know exactly what they thought of that.':
         (run.player==='bushido'?'The 360 heel kick lands!':run.player==='merc'?'Merc lands the chokeslam!':'The signature lands!')+' The room comes up as one.';
     } else if(KAYFABE_TELLS[kayfabeTell(run)].counter===key){
       run.other=Math.max(0,run.other-(key==='counter'?3:2));
+      if(key==='hold')run.holds=(run.holds||0)+1;
+      kayfabeMark(run,'theirDamage',key==='hold'?'shoulder':key==='counter'?'legs':'ribs');
+      run.position=key==='strike'?'ropes':'centre';
       run.momentum=Math.min(3,run.momentum+1);run.lastVisual='rival';
       run.log=key==='counter'?'You catch him coming in! The crowd is on its feet.':
         key==='hold'?'Nowhere to go. You take the centre and make him fight out.':'He turned his back and you made him pay for it!';
     } else {
       run.body=Math.max(0,run.body-(run.active.rule==='cage'?3:2));
+      const tell=kayfabeTell(run);
+      kayfabeMark(run,'damage',tell==='brace'?'shoulder':tell==='pose'?'legs':'ribs');
+      run.position=tell==='rush'?'ropes':'centre';
       run.other=Math.max(0,run.other-1);run.lastVisual='player';
       run.log=name+' reads you first. You hit the canvas and the ref already has an eye on your shoulders.';
     }
   }
   run.turn++;
   if(run.body<=0){
-    run.log=name+' hooks the leg. One. Two. Three. That’s the match.';
-    kayfabeFinish(run,false);
+    if(!run.escaped && (run.wind>=kayfabeKickCost(run) || kayfabeRopeAvailable(run))){
+      run.cover=true;
+      run.log=name+' has you covered. ONE! TWO! Get out before the ref counts three.';
+      run.lastVisual='undercount';
+    } else {
+      run.log=name+' hooks the leg. One. Two. Three. That’s the match.';
+      kayfabeFinish(run,false);
+    }
   }
   return true;
 }
@@ -23458,8 +23546,8 @@ function kayfabePackage(run,attract) {
   return card.rule==='cage'?'cage':card.belt?'title':'';
 }
 function kayfabeMeters(run) {
-  return [['Body',run.body,run.maxBody,'body'],['Stamina',run.wind,5,'wind'],
-    ['Momentum',run.momentum,3,'heat'],['Rival Body',run.other,run.maxOther,'rival']];
+  return [['Health',run.body,run.maxBody,'body'],['Stamina',run.wind,5,'wind'],
+    ['Momentum',run.momentum,3,'heat'],['Rival Health',run.other,run.maxOther,'rival']];
 }
 let kayfabeRun=null,kayfabeIntro='opening',kayfabePick='bushido';
 function openKayfabe() {
@@ -23517,7 +23605,8 @@ function renderKayfabe(){
   } else if(finish){
     panel.append(header(finish.ticker,finish.heading,finish.outro));
     const results=el('ol','ktv-results');
-    run.results.forEach((row,i)=>results.append(el('li','',(i+1)+'. '+(row.won?'Won · ':'Lost · ')+KAYFABE_CAST[row.opponent].name+(row.belt?' · Title match':''))));
+    run.results.forEach((row,i)=>results.append(el('li','',(i+1)+'. '+(row.won?'Won · ':'Lost · ')+KAYFABE_CAST[row.opponent].name+
+      (row.method==='submit'?' · Submission':'')+(row.belt?' · Title match':''))));
     table.append(star(finish.hero,run.champion===run.player?'gold':'red'),results);panel.append(table,el('p','ktv-tag','FOR HEAT SPORTS, GOOD NIGHT.'));
     controls.append(pick('Back to the broadcast menu',openKayfabe));
   } else {
@@ -23536,8 +23625,11 @@ function renderKayfabe(){
       panel.append(header(card.name+' · AFTER THE BELL',last.won?'Decision: victory':'Decision: defeat',run.log+' The season continues.'));
       controls.append(pick('Next month on Heat Sports',()=>{if(kayfabeNext(run))step();}));
     } else {
-      const tell=KAYFABE_TELLS[kayfabeTell(run)].line,ready=kayfabeChoices(run).includes('pin');
-      panel.append(header(card.name+' · RINGSIDE COMMENTARY',ready?'He’s down!':'Read the opening',ready?'You’ve got him down and the momentum to keep him there.':tell),
+      const tell=kayfabePressure(run),ready=kayfabeChoices(run).includes('pin');
+      const position=run.position==='ropes'?'At the ropes':'Centre ring';
+      panel.append(header(card.name+' · '+position,run.cover?'Two count!':ready?'He’s down!':'Read the opening',
+        run.cover?(kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.'):
+        ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell),
         el('p','ktv-callout',run.log));
       const stats=el('div','ktv-score');
       stats.setAttribute('role','status');
@@ -23548,17 +23640,28 @@ function renderKayfabe(){
         rail.setAttribute('aria-hidden','true');rail.append(ink);meter.append(line,rail);stats.append(meter);
       }
       table.append(stats);
-      const moment=run.lastVisual==='signature'?'SIGNATURE!':ready?(card.thrall?'BREAK THE SPELL?':'COVER HIM!'):run.lastVisual==='player'?'COUNTERED!':'';
+      const moment=run.cover?'ONE… TWO!':run.lastVisual==='kickout'?'SHOULDER UP!':run.lastVisual==='ropes'?'ROPE BREAK!':
+        run.lastVisual==='signature'?'SIGNATURE!':ready?(card.thrall?'BREAK THE SPELL?':'COVER HIM!'):run.lastVisual==='player'?'COUNTERED!':'';
+      const parts=Object.entries(run.damage||{}).filter(([,n])=>n>0);
+      const hurts=Object.entries(run.theirDamage||{}).filter(([,n])=>n>=2).map(([p])=>p);
+      if(parts.length || hurts.length){
+        const strip=el('div','ktv-damage','BODY DAMAGE');
+        for(const [p,n] of parts){const mark=el('span','',KAYFABE_DAMAGE[p].label+' '+n+'/3');mark.title=KAYFABE_DAMAGE[p].effect;mark.dataset.bad=String(n>=2);
+          if(n>=2)mark.append(el('small','',KAYFABE_DAMAGE[p].effect.split(' at 2')[0]));strip.append(mark);}
+        if(hurts.length)strip.append(el('span','ktv-rival-damage','Rival: '+hurts.map(p=>KAYFABE_DAMAGE[p].label).join(', ')));
+        panel.append(strip);
+      }
       if(moment)table.append(el('strong','ktv-impact',moment));
       for(const key of kayfabeChoices(run)){
         const label=key==='signature'?(run.player==='bushido'?'360 heel kick':run.player==='merc'?'Chokeslam':KAYFABE_MOVES[key].label):KAYFABE_MOVES[key].label;
-        controls.append(pick(label,()=>{if(kayfabeCall(run,key))step(run.phase!=='match'?['bell']:key==='recover'?[]:['mat']);}));
+        controls.append(pick(label+kayfabeMoveRead(run,key),()=>{if(kayfabeCall(run,key))step(run.phase!=='match'?['bell']:
+          run.lastVisual==='kickout'||run.cover?['pinSlap']:key==='rope'?['ropes']:key==='recover'?[]:['mat']);}));
       }
     }
     if(card.thrall && !run.saga.freed)table.dataset.thrall='true';
     if(feed==='altar')table.dataset.occult='true';
     const signing=feed==='signing';
-    table.append(star(run.player,'blue',run.lastVisual==='player'&&run.phase==='match',run.lastVisual==='signature'&&run.phase==='match'),
+    table.append(star(run.player,'blue',(run.lastVisual==='player'||run.cover)&&run.phase==='match',run.lastVisual==='signature'&&run.phase==='match'),
       el('b','ktv-vs',signing?'SIGN':'VS'),
       star(signing?run.ally:rival,signing?'gold':'red',['rival','signature'].includes(run.lastVisual)&&run.phase==='match'));
     panel.append(table);
