@@ -44,3 +44,18 @@ Played on: the Shane Danger singles (WAL hall, Ch3) and a Gabe Ward tune-up (Ch4
 11. **Holds up:** move-pick screen and recap fit at 1920x1080, 1366x768, 1024x576 and 1280x480, with no required button clipped and no scrolling.
 
 Still to do: Kayfabe (Rocco's charge, replays), Story tag/hot tag/five-count, Circuit (named + custom), keyboard/controller.
+
+## Update 3 (2026-12-17 ~13:10 UTC): Kayfabe, tag match, Circuit
+
+12. **Kayfabe rival is passive.** Six Catch Your Breath in a row vs Rocco: no cover, only −3 Health. A loss only comes when your own picks take Health to 0 (index.html ~24364). Comebacks aren't earned.
+13. **Kayfabe finish is fixed.** At rival Health ≤2 and Momentum ≥2: first pin is always a near-fall (sets rival to 1), second pin always wins (~24322). The second pin card shows no effects.
+14. **Rocco's charge, four answers, one picture.** Catch the Charge, Hold, Stand and Trade, and Catch Your Breath all settle on two wrestlers standing face to face. Catch Your Breath (you get hit) is captioned "COUNTERED!". Screen: kayfabe-rocco-charge-four-answers-1366.png.
+15. **Kayfabe costs not previewed.** Stand and Trade and Catch Your Breath (vs rush) add own Ribs damage; the preview doesn't list it. At low rival Health the damage shown is capped, so Stand and Trade does the same damage as Catch the Charge plus costs Health (dominated).
+16. **Hot tag: going early has no cost.** Pressing before palm-up is ignored (aria-disabled, `until==null`), so mashing is safe. Payoff (+3 Crowd, −1 partner Stamina) and miss match the code, but the timed card never says a miss gets 0 Crowd and still costs Stamina (worse than the plain tag's +2).
+17. **Hot tag read text** always says "time it for a bigger cheer", even when Timed tag is locked ("A straight tag gets the same Crowd") (~13430).
+18. **Tag challenges shrink the ring to a strip.** Hot tag and five-count both squeeze the ring art to a thin band; the five-count panel shows only the ref, never the double-team. Screen: tag-five-count-ring-thumbnail-1366.png.
+19. **Five-count costs match results** for early (2), payoff (4) and miss (5). Near-fall sequence ("TWO!" then "SAVE AT TWO") reads clearly.
+20. **Circuit (Cal Mercer, Kestrel curfew show):** simple cover → "Delivered". Confirms 7. "Create your own" portrait uses Bushido's kit (code comment says so).
+21. Supplement: tools/check-controller-pc.cjs and check-broadcast-layout.cjs pass at all their viewports.
+
+Tag setup note: Story tag match reached with the same constructed state as tools/check-tag-five-count.cjs (Ternhaven, widebay), not by playing to Chapter 7.
