@@ -27,6 +27,7 @@ const fixtures={
  'running-order':['call','.running-order'],
  'singles-match':['bout','#ringFrame'],
  'tag-match':['tag','#ringFrame'],
+ 'exchange-receipt':['exchange-receipt','#choices button[data-primary=cont]'],
  'match-recap':['recap','.match-recap'],
  'pay-envelope':['pay','.show-envelope'],
  'back-pay-collection':['collect','#choices button'],
@@ -94,6 +95,9 @@ async function seed(page,kind){
     beat.txt='Nothing. Glorious, guilty nothing. You read the kids their bedtime book. Your eldest does the wizard; you do the grumpy dragon. Nobody asks what the finish is. They just want another page.';
     snubAsk({who:'tnt',name:'Crimson Star',snub:'He packs the ropes himself. You hear about it on Sunday.'},[beat]);
     queue(beat);return;
+   }
+   case 'exchange-receipt':{
+     const it=bout(false);wrestleBeat(it.b,'lock');queue(it);return;
    }
    case 'long-receipt':queue(R({kind:'interstate-packdown',speaker:'Ring crew',head:'The venue has emptied out',
     txt:'The last family leaves while you shoulder the boards. The booker asks you to stay, but the driver has already handed you the keys. '.repeat(5),
@@ -237,6 +241,11 @@ async function seed(page,kind){
        paper:getComputedStyle(n).backgroundColor
       }));
       assert.deepEqual(style,{ink:'rgb(35, 26, 32)',paper:'rgb(255, 253, 246)'});
+     }
+     if(kind==='exchange-receipt' && width>=980){
+      const layout=await p.evaluate(()=>({copy:$('dbox').getBoundingClientRect().bottom,
+        actions:$('choices').getBoundingClientRect().top}));
+      assert.ok(layout.copy<=layout.actions+1,'Exchange copy must not cover action stats or Continue');
      }
      if(kind==='rest-with-art'){
       assert.equal(await p.locator('#dbox .chips').count(),0);
