@@ -75,14 +75,14 @@ const append=(url,p)=>url+(url.includes('?')?'&':'?')+p;
    Object.assign(kayfabeRun,{other:0,momentum:3,position:'centre',nearFall:true});
    renderKayfabe();
   });
-  await inside('#ktvContent .ktv-controls .ktv-call:first-child');
+  await inside('#ktvControls .ktv-call:first-child');
   await p.getByRole('button',{name:/Go for the pin/}).click();
   assert.match(await p.locator('#ktvContent').innerText(),/No contest.*champion keeps the belt/s);
   assert.equal(await p.evaluate(()=>kayfabeRun.champion),'merc');
   assert.equal(await p.evaluate(()=>kayfabeRun.results.at(-1).method),'sacrifice');
   await p.reload();await p.locator('#kayfabeBtn').click();await p.getByRole('button',{name:'View season sign-off'}).click();
   assert.match(await p.locator('#ktvContent h2').textContent(),/sacrifice/i);
-  await inside('#kayfabe .ktv-footer button');
+  await inside('#kayfabe .ktv-footer > button');
   await p.evaluate(()=>{
    showScreen('play');s=freshState();
    Object.assign(s,{name:'Indie Tester',ringName:'Bushido',babyfaceNamed:true,stageSeen:6,monthN:4,mode:'month',

@@ -2081,7 +2081,7 @@
     <section class="ktv-shell" aria-labelledby="ktvShow">
       <header class="ktv-mast"><span><b id="ktvLive">● LIVE</b> HEAT SPORTS</span><strong id="ktvShow">Saturday Night Showdown</strong><span id="ktvClock">SPECIAL BROADCAST</span></header>
       <div id="ktvContent" class="ktv-content"></div>
-      <footer class="ktv-footer"><button type="button" class="ghostbtn" onclick="leaveKayfabe()">Main menu</button><small>Heat Sports · Saturday nights</small></footer>
+      <footer class="ktv-footer"><button type="button" class="ghostbtn" onclick="leaveKayfabe()">Main menu</button><div id="ktvControls" class="ktv-controls"></div></footer>
     </section>
   </div>
   <div id="circuitMenu" class="screen title">
@@ -7813,6 +7813,14 @@ function showResultView(o){
     summary.appendChild(o.extra);
   }
   const poster = !!o.extra?.classList.contains('match-recap');
+  const officeShot=$('dbox').querySelector('.payday-office-shot');
+  officeShot?.remove();
+  if(o.payday){
+    const img=document.createElement('img');
+    img.className='payday-office-shot';
+    img.alt='';img.src=artworkURL('assets/venues/day-job-office.webp');
+    $('dbox').prepend(img);
+  }
   if (poster) {
     dl.tabIndex = 0;
     dl.setAttribute('role','region');
@@ -24045,9 +24053,9 @@ function kayfabeMeters(run) {
   return [['Health',run.body,run.maxBody,'body'],['Stamina',run.wind,5,'wind'],
     ['Momentum',run.momentum,3,'heat'],['Rival Health',run.other,run.maxOther,'rival']];
 }
-let kayfabeRun=null,kayfabeIntro='opening',kayfabePick='bushido';
+let kayfabeRun=null,kayfabeIntro='opening',kayfabePick=null;
 function openKayfabe() {
-  kayfabeRun=null;kayfabeIntro='opening';showScreen('kayfabe');renderKayfabe();
+  kayfabeRun=null;kayfabeIntro='opening';kayfabePick=null;showScreen('kayfabe');renderKayfabe();
 }
 function leaveKayfabe() {
   if(kayfabeRun)kayfabeSave(kayfabeRun);
@@ -24056,17 +24064,24 @@ function leaveKayfabe() {
 function renderKayfabe(){
   const panel=$('ktvContent'), run=kayfabeRun;
   const finish=run && kayfabeSignOff(run);
-  panel.replaceChildren();panel.dataset.episode=run?.phase || 'intro';
+  const controls=$('ktvControls');
+  panel.replaceChildren();controls.replaceChildren();panel.scrollTop=0;
+  panel.dataset.episode=run?.phase || (kayfabeIntro==='select'?'select':'intro');
   panel.toggleAttribute('data-sacrifice',!!finish?.sacrifice);
   const el=(tag,klass,copy)=>{const node=document.createElement(tag);if(klass)node.className=klass;if(copy)node.textContent=copy;return node;};
   const pick=(caption,click)=>{const b=el('button','ktv-call',caption);b.type='button';b.onclick=click;return b;};
   const step=(sound=[])=>{if(sound.length)playCues(sound);kayfabeSave(run);renderKayfabe();};
   const star=(key,side,pose='ready')=>{const a=KAYFABE_CAST[key],v=el('figure','ktv-star');v.dataset.corner=side;v.dataset.pose=pose;
     if(pose==='sell')v.dataset.reel='';
-    const img=el('img');img.alt='';img.src=artworkURL(kayfabePose(key,pose));
-    if(pose!=='ready')img.onerror=()=>{img.onerror=null;img.src=artworkURL(KAYFABE_SELLS[key]||a.art);delete v.dataset.pose;};
+    const img=el('img');img.alt='';
+    const art=kayfabePose(key,pose);
+    // These Merc cels point right; use them facing in when he occupies the opponent lane.
+    const faceInward=path=>img.classList.toggle('ktv-face-inward',!!run && key==='merc' && side==='red' &&
+      (!finish && [a.art,KAYFABE_SPOTLIGHT.merc,KAYFABE_SELLS.merc,KAYFABE_RISE.merc].includes(path)));
+    img.src=artworkURL(art);faceInward(art);
+    if(pose!=='ready')img.onerror=()=>{img.onerror=null;img.src=artworkURL(a.art);faceInward(a.art);delete v.dataset.pose;};
     v.append(img,el('figcaption','',a.name));return v;};
-  const table=el('div','ktv-board'), controls=el('div','ktv-controls');
+  const table=el('div','ktv-board');
   const feed=kayfabePackage(run,kayfabeIntro), packageArt=KAYFABE_PACKAGES[feed];
   if(packageArt) {
     table.dataset.feed=feed;
@@ -24081,14 +24096,16 @@ function renderKayfabe(){
   $('ktvClock').textContent=finish?'END OF SEASON':run?'MONTH '+(run.round+1)+' / 12':'SEASON PREMIERE';
   const header=(eyebrow,title,line)=>{const box=el('header','ktv-copy');box.append(el('p','ktv-tag',eyebrow),el('h2','',title),el('p','',line));return box;};
   if(!run && kayfabeIntro==='opening'){
-    panel.append(header('HEAT SPORTS · A LIVE WRESTLING SEASON','There’s only one belt',
-      'Welcome to Saturday Night Showdown. General Manager Marlowe controls the card. You control what happens after the bell. Twelve months from tonight, somebody walks out champion.'));
-    table.append(star('bushido','blue'),el('b','ktv-vs','VS'),star('merc','red'));panel.append(table);
+    const copy=header('12 EPISODES · ONE CHAMPIONSHIP','There’s only one belt',
+      'Pick your wrestler and fight for the title. GM Marlowe makes the matches. What happens after the bell is up to you.');
+    table.append(copy);
+    panel.append(table);
     const saved=kayfabeRead();
     if(saved)controls.append(pick(saved.phase==='finale'?'View season sign-off':'Resume · '+KAYFABE_CAST[saved.player].name+' · Month '+(saved.round+1),()=>{kayfabeRun=saved;renderKayfabe();}));
     controls.append(pick('Select your wrestler',()=>{kayfabeIntro='select';renderKayfabe();}));
   } else if(!run){
-    panel.append(header('HEAT SPORTS · SELECT YOUR WRESTLER','Whose year is it?',KAYFABE_CAST[kayfabePick].strap));
+    const selected=KAYFABE_CAST[kayfabePick];
+    panel.append(header('SELECT YOUR WRESTLER','Whose year is it?',selected?selected.name+' · '+selected.strap:'Pick a wrestler to start their season.'));
     const grid=el('div','ktv-roster');
     for(const [key,a] of Object.entries(KAYFABE_CAST)){
       const b=pick(a.name,()=>{kayfabePick=key;renderKayfabe();panel.querySelector('[data-fighter="'+key+'"]')?.focus();});
@@ -24096,11 +24113,13 @@ function renderKayfabe(){
       const img=el('img');img.src=artworkURL(a.art);img.alt='';b.prepend(img);grid.append(b);
     }
     panel.append(grid);
-    controls.append(pick('Go live as '+KAYFABE_CAST[kayfabePick].name,()=>{
+    const goLive=pick(selected?'Go live as '+selected.name:'Go live',()=>{
       const begin=()=>{kayfabeRun=newKayfabe(kayfabePick,Math.floor(Math.random()*32));kayfabeSave(kayfabeRun);playCues(['cheer']);renderKayfabe();};
       if(kayfabeRead())return IndieController.confirmAction('Start a new Kayfabe season? It will replace the previous Kayfabe season only.',begin);
       begin();
-    }),pick('Back to intro',openKayfabe));
+    });
+    goLive.disabled=!selected;
+    controls.append(pick('Back to intro',openKayfabe),goLive);
   } else if(finish){
     panel.append(header(finish.ticker,finish.heading,finish.outro));
     const results=el('ol','ktv-results');
@@ -24117,7 +24136,31 @@ function renderKayfabe(){
     controls.append(pick('Back to the broadcast menu',openKayfabe));
   } else {
     const card=run.active||kayfabeCard(run), rival=card.opponent;
-    if(run.phase==='match'||run.phase==='recap')table.dataset.ring='';
+    if(run.phase==='match'||run.phase==='recap'){
+      table.dataset.ring='';
+      table.dataset.exchange=run.lastVisual||'ready';
+      table.dataset.position=run.position||'centre';
+      if(run.cover)table.dataset.cover='';
+      const ring=el('div','ktv-ring');
+      ring.setAttribute('aria-hidden','true');
+      ring.style.setProperty('--ring-crowd','url("'+artworkURL('assets/kayfabe/title-night.webp')+'")');
+      ring.innerHTML='<svg viewBox="0 0 960 300" preserveAspectRatio="none" aria-hidden="true">'+
+        '<defs><linearGradient id="tvMat" x2="0" y2="1"><stop stop-color="#a9bcce"/><stop offset="1" stop-color="#d9e1e8"/></linearGradient><pattern id="tvInk" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#26334b" opacity=".18"/></pattern></defs>'+
+        '<path d="M165 128H795L928 257H32Z" fill="url(#tvMat)" stroke="#131523" stroke-width="5"/>'+
+        '<path d="M165 128H795L928 257H32Z" fill="url(#tvInk)"/>'+
+        '<path d="M32 257H928V300H32Z" fill="#242136" stroke="#10121c" stroke-width="5"/>'+
+        '<path d="M32 257H928" stroke="#eee2bb" stroke-width="4"/>'+
+        '<g fill="none" stroke-linejoin="round"><path d="M135 111L165 35H795L825 111M100 160L165 68H795L860 160M65 208L165 101H795L895 208" stroke="#100f1c" stroke-width="9"/>'+
+        '<path d="M135 111L165 35H795L825 111M100 160L165 68H795L860 160M65 208L165 101H795L895 208" stroke="#a4b6f3" stroke-width="4"/>'+
+        '<path d="M165 22V132M795 22V132" stroke="#201827" stroke-width="16"/><path d="M165 33v20m0 12v21m0 12v21M795 33v20m0 12v21m0 12v21" stroke="#783348" stroke-width="23"/></g>'+
+        '</svg>';
+      table.append(ring);
+      if(card.rule==='cage')table.dataset.cage='';
+      const ref=el('img','ktv-ref');
+      ref.alt='';ref.src=artworkURL(run.cover?'assets/action-poses/pin/ref-ready.webp':'assets/referee/club.webp');
+      ref.onerror=()=>ref.remove();
+      table.append(ref);
+    }
     if(run.phase==='card'){
       const angle=run.angles[run.round];
       panel.append(header(card.belt?'THE SHOWDOWN TITLE IS ON THE LINE':card.rule==='cage'?'STEEL CAGE · PINFALL ONLY':card.rule==='nodq'?'NO DISQUALIFICATION':'GM MARLOWE · TONIGHT’S CARD',card.name,card.story));
@@ -24140,7 +24183,7 @@ function renderKayfabe(){
     } else {
       const tell=kayfabePressure(run),ready=kayfabeChoices(run).includes('pin');
       const position=run.position==='ropes'?'At the ropes':'Centre ring';
-      panel.append(header(card.name+' · '+position,run.cover?'Two count!':ready?'He’s down!':'Read the opening',
+      panel.append(header(card.name+' · '+position,run.cover?'Two count!':ready?'He’s down!':'In the ring',
         run.cover?(kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.'):
         ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell),
         el('p','ktv-callout',run.log));
@@ -24152,7 +24195,7 @@ function renderKayfabe(){
         ink.style.width=(100*Math.max(0,Math.min(1,value/max)))+'%';
         rail.setAttribute('aria-hidden','true');rail.append(ink);meter.append(line,rail);stats.append(meter);
       }
-      table.append(stats);
+      panel.append(stats);
       const moment=run.cover?'ONE… TWO!':run.lastVisual==='kickout'?'SHOULDER UP!':run.lastVisual==='ropes'?'ROPE BREAK!':
         run.lastVisual==='signature'?'SIGNATURE!':ready?(card.thrall?'BREAK THE SPELL?':'COVER HIM!'):run.lastVisual==='player'?'COUNTERED!':'';
       const parts=Object.entries(run.damage||{}).filter(([,n])=>n>0);
@@ -24167,8 +24210,12 @@ function renderKayfabe(){
       if(moment)table.append(el('strong','ktv-impact',moment));
       for(const key of kayfabeChoices(run)){
         const label=key==='signature'?(run.player==='bushido'?'360 heel kick':run.player==='merc'?'Chokeslam':KAYFABE_MOVES[key].label):KAYFABE_MOVES[key].label;
-        controls.append(pick(label+kayfabeMoveRead(run,key),()=>{if(kayfabeCall(run,key))step(run.phase==='finale'&&run.player==='leroy'?['sacrificeCut']:run.phase!=='match'?['bell']:
-          run.lastVisual==='kickout'||run.cover?['pinSlap']:key==='rope'?['ropes']:key==='recover'?[]:['mat']);}));
+        const call=pick(({counter:'Catch the charge',hold:'Catch them in a hold',recover:'Catch your breath'})[key]||label,
+          ()=>{if(kayfabeCall(run,key))step(run.phase==='finale'&&run.player==='leroy'?['sacrificeCut']:run.phase!=='match'?['bell']:
+            run.lastVisual==='kickout'||run.cover?['pinSlap']:key==='rope'?['ropes']:key==='recover'?[]:['mat']);});
+        const hint=kayfabeMoveRead(run,key);
+        if(hint)call.append(el('small','ktv-cost',hint.replace(/^ · /,'')));
+        controls.append(call);
       }
     }
     if(card.thrall && !run.saga.freed)table.dataset.thrall='true';
@@ -24180,8 +24227,8 @@ function renderKayfabe(){
       star(signing?run.ally:rival,signing?'gold':'red',poses[1]));
     panel.append(table);
   }
-  panel.append(controls);
-  controls.querySelector('button')?.focus({preventScroll:true});
+  if(!run && kayfabeIntro==='select')panel.querySelector('[aria-pressed=true], [data-fighter]')?.focus({preventScroll:true});
+  else controls.querySelector('button')?.focus({preventScroll:true});
 }
 
 /* Title screen backdrop, sound toggle and any saved career */
