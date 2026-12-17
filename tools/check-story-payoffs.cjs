@@ -28,16 +28,21 @@ vm.runInContext(part('function daybreakMayWrestle(','function careerPartners(')
 const api=c.api,state=(f={},bod=60)=>({f,bod,mon:100,owed:{}});
 c.s=state();
 const show=api.firstTagAftermath({b:{heat:3}},{});
-assert.ok(show.findIndex(row=>row.head==='No envelope. A follow-up.') < show.findIndex(row=>/forks/.test(row.txt)));
-assert.equal(c.s.f.oneOffChips,true);
+const cheer=show.findIndex(row=>/best crowd.*all tour!.*hands together/.test(row.txt));
+const cola=show.findIndex(row=>/cans just say COLA/.test(row.txt));
+const pun=show.findIndex(row=>/I love a cheap pop/.test(row.txt));
+assert.ok(cheer>=0 && cheer<cola && cola<pun);
+assert.match(show[pun+1].txt,/Best crowd.*all tour/);
+assert.equal(c.s.f.oneOffCheapPop,true);
 for (const route of ['walk','worked','medical']) {
   const beats=api.daybreakFallout(route,{won:route==='worked'},'daybreak-outwork');
-  assert.ok(beats.some(row=>/I still look in the bag for the second one/.test(row.txt)));
+  assert.ok(beats.some(row=>/no-name colas/.test(row.txt)));
   assert.ok(beats.some(row=>/I’m not coming back/.test(row.txt)));
 }
 c.s=state();
-assert.ok(api.firstTagAftermath({b:{heat:1}},{method:'medical'}).every(row=>!/first fork|two forks/.test(row.txt)));
-assert.equal(c.s.f.oneOffChips,undefined);
+assert.ok(api.firstTagAftermath({b:{heat:1}},{method:'medical'}).every(row=>!/cheap pop|best crowd|COLA/.test(row.txt)));
+assert.equal(c.s.f.oneOffCheapPop,undefined);
+assert.ok(api.johnnyLaunchAftermath(state({oneOffChips:true})).some(row=>/second one/.test(row.txt)), 'Already-played fork scenes keep their callback');
 assert.ok(api.johnnyLaunchAftermath(state()).some(row=>/I miss the drives/.test(row.txt)));
 assert.equal(api.johnnyLaunchAftermath(state({didshow:true})).at(-1).b.finish,'win');
 assert.match(api.warPayCardText(state({oneOffReturnedRing:true})),/Wade’s tin/);
