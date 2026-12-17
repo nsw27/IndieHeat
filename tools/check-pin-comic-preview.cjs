@@ -36,6 +36,10 @@ const {resolve}=require('node:path');
    assert.equal(await p.locator('#pinComicAside').getAttribute('data-crowd-mood'),'worried');
    assert.equal(await p.locator('#pinComicAside figcaption').textContent(),'COME ON…');
    assert.ok(await p.evaluate(()=>Number($('coverRefArt').getAttribute('x'))<Number($('coverVictimArt').getAttribute('x'))),'Ref counts toward the player’s shoulders from the clear side');
+   assert.ok(await p.evaluate(()=>{
+     const sole=id=>Number($(id).getAttribute('y'))+Number($(id).getAttribute('height'));
+     return sole('coverVictimArt')-sole('coverRefArt')>=30;
+   }),'Ref is visibly behind the pinned wrestler, not over their head');
    assert.equal(await p.evaluate(()=>Number($('coverBackContact').getAttribute('cy'))<Number($('coverVictimArt').getAttribute('y'))+Number($('coverVictimArt').getAttribute('height'))),true);
    const outcomes=await p.evaluate(()=>[0,3,6].map(heat=>ComicHud.matchCrowd({heat},{under:true})));
    assert.deepEqual(outcomes.map(m=>m.text),['Eyes on the count.','COME ON…','KICK OUT!']);

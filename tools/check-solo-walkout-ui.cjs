@@ -73,6 +73,13 @@ const {resolve}=require('node:path');
    assert.equal(await entry.locator('.ring-walkout-lane').count(),1);
    assert.equal(await caption.textContent(),'Bushido');
    assert.equal(await entry.locator('.ring-walkout-lane').getAttribute('data-heel'),'false');
+   if(width===1366 && process.env.ENTRANCE_SHOTS){
+    const fan=rail.locator('.walkout-reaction-hands img');
+    assert.match(await fan.getAttribute('src'),/fan-thumbs-up[.]webp/);
+    await fan.evaluate(img=>img.decode());
+    assert.equal(await fan.evaluate(img=>getComputedStyle(img).objectFit),'contain');
+    assert.equal(await fan.evaluate(img=>getComputedStyle(img).animationName),'entry-fan-arrive');
+   }
    await shot('spotlight-second');
    await page.keyboard.press('Escape');
    assert.equal(await entry.count(),0);
