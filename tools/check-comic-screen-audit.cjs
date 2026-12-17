@@ -7,6 +7,8 @@ const {chromium}=require('playwright');
 const fixtures={
  'title':['title','#startBtn'],
  'kayfabe-title':['kayfabe','#ktvControls button'],
+ 'kayfabe-live':['kay-match','#ktvControls button[data-move]'],
+ 'long-story-receipt':['long-receipt','#choices button[data-primary=cont]'],
  'circuit-roster':['circuit','#circuitRoster button'],
  'career-name':['name','#nameIn'],
  'chapter-card':['chapter','#chBtn'],
@@ -83,6 +85,11 @@ async function seed(page,kind){
   switch(kind){
    case 'title':showScreen('title');return;
    case 'kayfabe':openKayfabe();return;
+   case 'kay-match':openKayfabe();kayfabeRun=newKayfabe('bushido',1);
+    kayfabeAngle(kayfabeRun,'focus');kayfabeBell(kayfabeRun);renderKayfabe();return;
+   case 'long-receipt':queue(R({kind:'interstate-packdown',speaker:'Ring crew',head:'The venue has emptied out',
+    txt:'The last family leaves while you shoulder the boards. The booker asks you to stay, but the driver has already handed you the keys. '.repeat(5),
+    ctx:{loc:'Milepost',place:'After the show',bg:'show'},e:{bod:-2}}));return;
    case 'circuit':storeCircuitUnlocks(new Set(Object.keys(CIRCUIT_ROSTER).filter(k=>k!=='original')));openCircuitMenu();return;
    case 'name':toName('real');return;
    case 'chapter':s.stageSeen=-1;s.scene=0;s.step=0;s.q=null;show();return;
@@ -197,7 +204,7 @@ async function seed(page,kind){
       const visible=effects.filter(effect=>state.modal?effect.dialog===state.modal:effect.screen===state.screen);
       assert.ok(visible.length>0,'No comic entrance cue on '+name+': '+JSON.stringify(effects));
      }
-     const enforceFit=width>=1024&&height>=480&&/^(circuit-roster|pay-envelope|ring-training|match-tape|tag-five-count|pack-down|story-dialogue|career-meters-unlocked|story-choice|coaching-prices|booking-board|week-planner|running-order|recovery-choice|day-job-receipt|overtime|singles-match|tag-match|pin-timing)$/.test(name);
+     const enforceFit=/^(long-story-receipt|kayfabe-live)$/.test(name) || width>=1024&&height>=480&&/^(circuit-roster|pay-envelope|ring-training|match-tape|tag-five-count|pack-down|story-dialogue|career-meters-unlocked|story-choice|coaching-prices|booking-board|week-planner|running-order|recovery-choice|day-job-receipt|overtime|singles-match|tag-match|pin-timing)$/.test(name);
      if(enforceFit || process.env.ISSUE_FIT) {
       const clipped=await p.evaluate(()=>{
        if(document.querySelector('dialog[open]'))return [];
@@ -215,6 +222,18 @@ async function seed(page,kind){
        });
       });
       if(clipped.length){console.log('FIT',width,height,name,JSON.stringify(clipped)); if(enforceFit || process.env.ISSUE_FIT==='strict')assert.fail('Clipped controls on '+name);}
+     }
+     if(['long-receipt','course','wage','choice'].includes(kind)){
+      const style=await p.locator('#dbox').evaluate(n=>({
+       ink:getComputedStyle(n.querySelector('#dialogue')).color,
+       paper:getComputedStyle(n).backgroundColor
+      }));
+      assert.deepEqual(style,{ink:'rgb(35, 26, 32)',paper:'rgb(255, 253, 246)'});
+     }
+     if(kind==='long-receipt'){
+      const button=p.locator(anchor).first();
+      assert.equal(await button.evaluate(n=>{const b=n.getBoundingClientRect();return n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));}),true);
+      assert.equal(await p.locator('#portSvg').getAttribute('data-outfit'),'casual');
      }
      if(state.modal) {
       // Long notebook text can scroll, but closing or changing pages never
@@ -242,8 +261,16 @@ async function seed(page,kind){
         ring:document.querySelector('#ringFrame').getBoundingClientRect().toJSON(),deck:box.getBoundingClientRect().toJSON()};
       });
       assert.equal(layout.challenge,true,'Timing layout not active');assert.equal(layout.oldDeck,false,'Inherited an out-of-date carousel');
-      assert.ok(layout.ring.width>=width*(['timing','nearfall'].includes(kind)&&width>=1120&&height>=620?.64:.84)&&layout.ring.height>=65,'Match action collapsed '+JSON.stringify(layout));
-      assert.ok(layout.deck.width>=width*.84&&rect.y+rect.height<=height+1,'Timing controls offscreen '+JSON.stringify({rect,layout}));
+      if(['hot-tag','five-count'].includes(kind)){
+       // Tag timing has its own side panel; protect both panels and the
+       // ring's height rather than requiring two overlapping full-width panels.
+       assert.ok(layout.ring.width>=width*.50 && layout.ring.height>=100,'Tag ring collapsed '+JSON.stringify(layout));
+       assert.ok(layout.deck.width>=width*.25 && layout.deck.left>=layout.ring.right-1 &&
+        layout.deck.bottom<=height+1 && rect.y+rect.height<=height+1,'Tag timing controls offscreen '+JSON.stringify({rect,layout}));
+      }else{
+       assert.ok(layout.ring.width>=width*(['timing','nearfall'].includes(kind)&&width>=1120&&height>=620?.64:.84)&&layout.ring.height>=65,'Match action collapsed '+JSON.stringify(layout));
+       assert.ok(layout.deck.width>=width*.84&&rect.y+rect.height<=height+1,'Timing controls offscreen '+JSON.stringify({rect,layout}));
+      }
       if(kind==='timing'&&width>=1120&&height>=620){
        assert.ok(await p.locator('#pinComicAside').isVisible());
        const meter=await p.locator('.timing-track').boundingBox(), back=await p.locator('.match-challenge-back').boundingBox();
