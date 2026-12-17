@@ -45,6 +45,13 @@ const GABE_COMEBACK = {
 function gabeComeback(b) {return b.hallAudition && b.phase===2 && !b.inRingInjury && !b.drill && !b.tag &&
   !b.careerAccess?.restricted && b.controlLostAt==null && !b.liberty;}
 const STORY_EXCHANGES = {
+  framehouseScramble:{phase:1,cue:'Lucky asks what you want next. You’ve agreed who wins, not how to get there.',
+    moves:{
+      'scramble-call':{label:'Call one simple exchange',trust:2,wind:1,position:'centre',
+        text:'Lucky takes the hold and asks what you want him to give you back. It’s the first time either of you has had a second to stop and listen.'},
+      'scramble-crowd':{label:'Give the front row a comeback',heat:2,wind:-1,motion:'strike',position:'centre',
+        text:'You hear one person clap and give them something to clap for. Lucky sees the front row come up and goes with you.'}
+    }},
   torch:{phase:2,cue:'Crimson gives you the same wrist he used at the first lesson. This time he doesn’t tell you what comes next.',
     moves:{
       'torch-reversal':{label:'Turn the wrist and use the reversal he taught you',heat:2,wind:1,trust:1,
@@ -1794,7 +1801,7 @@ function baseBoutOptions(b) {
     ...(b.heat >= 4 && surprisePinChance(b) ? [['last-pin', 'Try to steal the pin before the bell']] : [])
   ];
   return [
-    ...(nearRopes(b) && b.coverBroken ? [] : [['booked', 'Work the agreed pin sequence']]),
+    ...(nearRopes(b) && b.coverBroken ? [] : [['booked', b.storySpot==='framehouseScramble' ? 'Call the cover for Lucky' : 'Work the agreed pin sequence']]),
     ['extra-finish', 'Add a high-risk slam before the pin'],
     ...(nearRopes(b) ? [['centre-cover', 'Move to centre ring for the booked finish']] : []),
     ...(!b.drill && !b.lastLocal && !b.trainingDebut && b.finish === 'loss' && b.heat >= 4 && surprisePinChance(b) ? [['steal', 'Try to take the pin without his agreement']] : [])

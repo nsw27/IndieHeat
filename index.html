@@ -3961,7 +3961,10 @@ const story = [
         lines:[{ who:'heavy', nm:'Mick “The Rig” Doyle', mood:'s', txt:"No worries. I’ll wait till someone comes through." }],
         res:"You get to tape your wrists in peace. Mick has to ask again when the referee comes looking for him." }
     ]},
-    { who:'narr', bout:'redo' }
+    { who:'narr', bout:'redo' },
+    { who:'narr', beats:framehouseScrappedTag },
+    { who:'narr', bout:'framehouseScramble' },
+    { who:'narr', beats:framehouseDebutAftermath }
   ]},
   { stage:4, loc:'The Kick', place:'Marlowe’s show · Later that year', bg:'show', steps:[
     { who:'narr', txt:"A big guy says he’ll take your spinning hook kick as the finish." },
@@ -5263,6 +5266,31 @@ function countryRingReturn(state) {
         : [];
   return [...callback,L('narr','There’s a bloke in the change room who has to be over sixty. Knees wrapped. Elbows wrapped. He still puts the old entrance jacket on like it fits.',null,{ctx})];
 }
+const FRAMEHOUSE_DEBUT = {
+  room:{loc:'The Debut That Wasn’t',place:'Framehouse · Backstage',bg:'backstage'},
+  curtain:{loc:'The Debut That Wasn’t',place:'Framehouse · At the curtain',bg:'framehouse'},
+  ring:{loc:'The Debut That Wasn’t',place:'Framehouse · Replacement singles',bg:'framehouse'},
+  home:{loc:'The Debut That Wasn’t',place:'Home · The following week',bg:'home'}
+};
+function framehouseScrappedTag() {
+  const {room,curtain}=FRAMEHOUSE_DEBUT;
+  return [
+    L('narr','On your next Framehouse date, you and Robby have a tag booked against Cal Mercer and Eli Finch, a rookie having his first match. The four of you walk it through before doors. Eli keeps asking where he’s meant to look.',null,{ctx:room}),
+    L('johnny','At the end, look at the people, not us. You get the pin. We’ll be right there if you lose your place.','h',{ctx:room}),
+    L('you','You only get one first match. Let’s give him the one we wish we’d had.','n',{ctx:room}),
+    L('narr','Twenty minutes before showtime, veteran Len Rourke walks in with his gear. He’s got a reputation for working stiff and laughs when people bring it up. He points at Eli’s name on the sheet. “I want him. Singles.”',null,{ctx:room}),
+    L('av','Tag’s off. Len gets Eli, then I need two singles out of the rest of you.','n',{ctx:room}),
+    L('narr','It stops looking like a match. The ref throws up the X. Len snaps at him and keeps going. You lose sight of Eli behind the people getting to the apron. It’s another five minutes before Len finally storms out. Nobody can tell you why he did it.',null,{ctx:curtain}),
+    L('narr','A crew member gets help for Eli. His name is still on the running order. Marlowe draws two lines through the tag and writes Robby vs Cal, then you vs Lucky Lachlan. There’s no time to walk either match.',null,{ctx:room}),
+    L('narr','You watch Robby and Cal make up their match from the curtain. On the way back Robby shakes his head. “We called everything out there.” Lucky’s already waiting for you.',null,{ctx:curtain})
+  ];
+}
+function framehouseDebutAftermath(state) {
+  state.f.framehouseDebutScrapped=true;
+  return [
+    L('narr','You text Eli without asking about wrestling. He writes back the following week. “You and Robby were good to me. I’m not going back.” He never wrestles again.',null,{ctx:FRAMEHOUSE_DEBUT.home})
+  ];
+}
 function kickIncidentBackstage() {
   const bench={loc:'The Kick',place:'Framehouse · Behind the curtain',bg:'kickIncidentBench'};
   const night={...bench,place:'Framehouse · By the service door',bg:'kickIncidentAmbulance'};
@@ -5329,6 +5357,8 @@ function warFamilyInTheRoom(state,ctx) {
 function warRookieOpener(state) {
   const ctx={loc:'Your Show Night',place:'WAR · The first match',bg:'ownHall'};
   const family=warFamilyInTheRoom(state,ctx);
+  if(state.f.framehouseDebutScrapped)
+    family.push(L('narr','Someone asks whether there’s room for one more name. You remember Eli’s name under those two lines at Framehouse. “Not in Nate’s spot,” you say.',null,{ctx}));
   const intro=L('narr','Nate’s first line comes out too fast. Then he lets the room go quiet and says it again. A kid at the front calls his name before the bell.',null,{ctx});
   if(injuryRestrictions(state).forced || state.bod<22) {
     state.f.warRookieResult='corner';
@@ -7197,6 +7227,19 @@ function show(){
     return renderQ();
   }
   if (st.bout) {
+    if (st.bout === 'framehouseScramble') {
+      s.step++;
+      const ctx=FRAMEHOUSE_DEBUT.ring;
+      if(injuryRestrictions(s).forced || s.bod<22) {
+        s.q=[L('narr','You’re not fit to take the second match. Lucky gets another opponent. You stay at the curtain until the bell, then go to see whether the crew needs anything.',null,{ctx})];
+      } else {
+        const match=makeBout({opp:'Lucky Lachlan',caller:'showboat',finish:'loss',venue:'av',ctx,agreed:false});
+        Object.assign(match.b,{storySpot:'framehouseScramble',format:'sprint',ring:'tight',trust:1});
+        s.q=[L('narr','Lucky gets one word in at the curtain: “I go over.” The music starts before you can ask how. You’ll have to call the rest out there.',null,{ctx}),match];
+      }
+      s.qi=0;
+      return renderQ();
+    }
     if (st.bout === 'kickIncident') {
       s.step++;
       const ctx={loc:'The Kick',place:'Framehouse · In the ring',bg:'framehouse'};
@@ -16353,9 +16396,9 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['payoff-push','payoff-ropes','declan-give','rocco-stand','rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
+  push:['scramble-crowd','payoff-push','payoff-ropes','declan-give','rocco-stand','rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
   team:['lawn-hope-clap','lawn-cut-sell','pair-hope-signal','pair-cutoff-sell','payoff-wrist','rocco-talk','shane-feed-focus','rebound-send','war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle','party-test-strength'],
-  safe:['cut-stick','lawn-hope-reach','lawn-cut-breathe','pair-hope-reach','pair-cutoff-ground','payoff-ground','declan-break','two-rope','rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
+  safe:['scramble-call','cut-stick','lawn-hope-reach','lawn-cut-breathe','pair-hope-reach','pair-cutoff-ground','payoff-ground','declan-break','two-rope','rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
 
 function matchEnding(b, result) {
@@ -21111,6 +21154,10 @@ function finishBout(it, result) {
     return [recap,L('tnt','We didn’t get the ending we planned. You’ll remember this one. That’s as useful as getting it right sometimes.','s',{ctx:{...ctx,place:'WAL · After the bell',bg:'crimsonQuietFinish'}})];
   }
   if (b.awardCard==='international') return [recap];
+  if (b.storySpot==='framehouseScramble') {
+    recap.txt='You make it back through the curtain. Robby’s waiting by the running order. Neither of you feels like talking about your match.';
+    return [recap,{t:'pay',v:it.venue,won,ctx:{...ctx,place:'Framehouse · Pack-down',bg:'backstage'}}];
+  }
   const backstage = expo ? {...ctx,place:'Larkhaven · Crew table after the match',bg:'expoCrew'} : afterMatchContext(ctx,false);
   const condense=!s.circuit && curStage()>=5 && w!=null && !b.storySpot && !b.tag && !b.carny &&
     !b.ringTrade && !b.reelAgenda && !b.awardCard && !result.changedFinish && !result.method && !result.fumbled && !draw;
