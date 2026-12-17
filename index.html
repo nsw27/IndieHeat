@@ -1976,13 +1976,13 @@
       <img class="poster-art" id="titlePortrait" alt="" aria-hidden="true">
       <div class="poster-copy">
         <h1 class="logo">Indie <span>Heat</span></h1>
-        <p class="sub">An indie wrestling career through weekend bookings, the day job and locker-room politics.</p>
+        <p class="sub">Start Career follows your wrestler from the first lesson. The Circuit is a shorter, three-month run for wrestlers already taking bookings.</p>
         <div class="titlebtns">
           <button id="contBtn" class="mode-panel" onclick="continueGame()" hidden><img alt="" data-menu-art="title-career"><span id="contLabel">Continue</span></button>
           <button id="startBtn" class="mode-panel" onclick="newGame()"><img alt="" data-menu-art="title-career"><span id="startLabel">Start Career</span></button>
           <button id="circuitBtn" class="mode-panel" onclick="openCircuitMenu()"><img alt="" data-menu-art="title-circuit"><span>The Circuit</span></button>
         </div>
-        <template id="aboutCopy"><p class="menu-hint">Pause / Save keeps your place. Choose Main menu to come back here.</p><p class="disclaimer">This is a work of fiction. It is inspired by real events, but it is not a documentary and it is not a factual account. Characters, names, places and details have been changed, combined or invented for the story. Any resemblance to real people or organisations is for storytelling and is not a claim about any real person.</p></template>
+        <template id="aboutCopy"><p class="menu-hint">Pause / Save keeps your place. Choose Main menu to come back here. Use the arrows to browse moves, then Choose Move to commit. A planned loss can still be a good match and earn you Rep.</p><p class="disclaimer">This is a work of fiction. It is inspired by real events, but it is not a documentary and it is not a factual account. Characters, names, places and details have been changed, combined or invented for the story. Any resemblance to real people or organisations is for storytelling and is not a claim about any real person.</p></template>
         <div class="title-tools">
           <button id="savedRecapBtn" type="button" aria-haspopup="dialog" hidden>Career recap</button>
           <button id="saveFilesBtn" type="button" aria-haspopup="dialog">Save files</button>
@@ -2507,7 +2507,7 @@
           <div class="practice-coach" id="practiceCoach" hidden><div><small id="practiceBeat" class="practice-beat"></small><strong>Crimson Star</strong><span id="practiceTip"></span></div></div>
           <div id="matchPrompt" class="match-prompt" aria-live="polite" hidden></div>
           <p id="matchJob" class="match-job" hidden></p>
-          <details id="previousExchange" class="previous-exchange" hidden><summary></summary><p></p></details>
+          <details id="previousExchange" class="previous-exchange" hidden><summary></summary><p></p><ul aria-label="Stat changes"></ul></details>
           <details id="boutDetails" class="bout-details" hidden><summary id="boutDetailsLabel">Full call</summary></details>
           <div class="dialogue" id="dialogue"></div>
           <aside class="bout-payoff" id="boutPayoff" aria-label="Ringside reactions" hidden></aside>
@@ -4284,7 +4284,7 @@ const story = [
     ]},
     { who:'narr', post:{ venue:'widebay', win:'heldline', tag:true, johnnyAngle:true, entranceRib:true } },
     { who:'narr', selfPromoPayoff:true, month:true },
-    { if:s=>s.f.johnnyTurn, who:'you', choice:true, label:"One step from the belt", prompt:"The booker’s put you and Robby in a singles match. A win puts you in the conversation for the Ternhaven belt; it doesn’t put it in your bag. Robby wants to grab the ropes on a cover while the ref looks away. He asks you to pass the plan on. How much of it will you go along with?", options:[
+    { if:s=>s.f.johnnyTurn, who:'you', choice:true, label:"One step from the belt", prompt:s=>"The booker’s put you and Robby in a singles match. A win puts you in the conversation for the Ternhaven belt; it doesn’t put it in your bag. Robby wants to grab the ropes on a cover while the ref looks away. He asks you to pass the plan on. How much of it will you go along with?" + contenderTravelRead(s.mon), options:[
       { t:"Tell the ref to watch Robby’s side of the ring.", f:'readJohnny', preview:'In the match you’ll know which rope the ref can see.', res:"You tell the ref to watch for Robby’s hand on the ropes. Robby sets the spare tape between you on the bench and shuts his bag." },
       { t:"Give Robby the opening. Call for a clean finish when it matters.", f:'gaveJohnnyRoom', preview:'+1 Trust with Robby in the match.', res:"You agree to give him room to tease the rope grab. You ask him to keep his hands off them for the finish." },
       { t:"Keep the whole match clean on your side.", f:'cleanAgainstJohnny', preview:'Unlocks a rehearsed comeback in the match.', res:"You tell him you won’t set up a rope-assisted pin. You’ll work the match straight. He says the crowd paid to see the belt change hands." }
@@ -4756,6 +4756,13 @@ function johnnyLaunch(state) {
     L('narr', 'You filled out the hall forms, rang around for six matches and made the first flyer. When Robby thought he’d lost the hall, he rang after midnight. You sat on the kitchen floor so you wouldn’t wake anyone and went through the dates with him until he had one he could afford.', 'n', {ctx}),
     L('johnny', 'When we open the doors at Daybreak, it’s our night. You’ll have singles matches here from the first card. Give them a reason to ask when you’re getting a shot at our belt. No waiting on Connor. And no Leroy. You’ve got my word.', 'n', {ctx})
   ];
+}
+const TERNHAVEN_CONTENDER_FUEL=80;
+function contenderTravelRead(cash) {
+  const left=cash-TERNHAVEN_CONTENDER_FUEL;
+  return ' This date costs $'+TERNHAVEN_CONTENDER_FUEL+' in return fuel. '+(left<0
+    ? 'After fuel you’ll be $'+(-left)+' short.'
+    : 'After fuel you’ll have $'+left+' left.');
 }
 function daybreakMayWrestle(state) {
   return !state.f.ringMedicalSite && !injuryRestrictions(state).forced;
@@ -5316,7 +5323,8 @@ function endingFor(state){
       : '\n\nTwo familiar faces offer to bring their boys if they can write the card. “Nah, we’re good. Nobody brings their own card here.”') +
     (state.f.warRookieResult==='breakout' ? '\n\nThe kid who started the Nate chant brings a sign to the next show. You didn’t ask for your name on it. It doesn’t need it.'
       : state.f.warRookieResult==='clean' ? '\n\nAt pack-down, Nate asks whether he did enough. You point him toward the kids still waiting by the rail. They’re holding out the new flyer for him to sign.'
-      : state.f.warRookieResult==='corner' ? '\n\nNate saves a seat by his corner for next time. You put it on the running order. It’s a job, not a consolation prize.' : '') +
+      : state.f.warRookieResult==='corner' ? '\n\nNate saves a seat by his corner for next time. You put it on the running order. It’s a job, not a consolation prize.'
+      : state.f.warRookieResult==='stopped' ? '\n\nNate still got his envelope after the ref stopped the opener. You ring him before the next card. He has a match whether you’re cleared or not.' : '') +
     (state.f.warRingOwned ? '\n\nAt the lockup you put your own padlock on the door. The next promoter who asks for a ring gets a hire price in writing. Their camera stays theirs.' : '') +
     '\n\nA booker up the road borrows the idea. In his next clip, a trainee gets an entrance of her own. She’s got no mates on the committee. She’s just good. You watch her whole match.');
   if (state.f.cancelledShow) return epilogue('The Room Stays Dark','Ending · Called off the show','ending-room-dark',
@@ -6901,8 +6909,8 @@ function show(){
         if(s.f.interstateNextRoad) match.b.wind=Math.max(1,match.b.wind-1);
       }
       s.q = title ? [R({speaker:'The drive north',head:'Back for the singles match',
-        txt:'Eighty more in the tank. For most of the drive to Ternhaven there’s nobody in the other seat.',
-        e:{mon:-80},ctx:{...ctx,place:'On the way to Ternhaven',bg:'road'},drive:'ternhaven',mood:'tired'}), match] : [
+        txt:'You pay $'+TERNHAVEN_CONTENDER_FUEL+' in return fuel. For most of the drive to Ternhaven there’s nobody in the other seat.',
+        e:{mon:-TERNHAVEN_CONTENDER_FUEL},ctx:{...ctx,place:'On the way to Ternhaven',bg:'road'},drive:'ternhaven',mood:'tired'}), match] : [
         L('narr','Declan stops to bless the aisle. A bloke in the second row checks his phone. By the time the track finally ends, the loudest noise in the hall is a folding chair scraping the floor. Declan’s looking for the first person to boo. You’re looking for someone still watching.','n',
           {ctx:{loc:'Twelve Minutes',place:interstateHost(s)+' · In the aisle',bg:'declanEntrance'}}),
         match
@@ -15284,7 +15292,7 @@ function matchJobHeadline(b,opp,turn) {
   if(b.carny==='party')return 'Keep it gentle. Finish before cake.';
   if(b.format==='rumble')return 'Stay in long enough to get noticed.';
   if(b.finish==='draw')return 'Keep the match going until the bell.';
-  if(b.tag)return b.finish==='win'?'Work together. Your team gets the pin.':'Make the other team earn the pin.';
+  if(b.tag)return b.finish==='win'?'Your team is booked to win. Work together to get there.':'The other team is booked to win. Make them earn the pin.';
   if(b.mask && b.finish==='loss')return 'Give the crowd a reason to boo you. Take the pin.';
   return b.finish==='win' ? 'Get them behind you. You get the pin.' : 'Get them behind you, then give '+opp+' the pin.';
 }
@@ -15438,7 +15446,7 @@ function ringsideReaction(b) {
   if (last.result?.draw) return 'Time expires';
   if (last.move==='war-give-the-nearfall') return 'Nate nearly gets three';
   if (last.move==='pair-near-save') return 'Partner breaks the count · still only two';
-  if (warRookieMatch(b) && last.result) return 'Nate Vale gets the three';
+  if (warRookieMatch(b) && last.result && !last.result.won && !last.result.method && !last.result.changedFinish) return 'Nate Vale gets the three';
   if (ropeFalseFinish(last)) return 'Rope break at two · the match goes on';
   if (last.motion === 'rope-break') return 'Rope break · no fall';
   if (last.move === 'centre-cover') return 'Clear of the ropes';
@@ -17261,40 +17269,31 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   if (animate && !FAST) {void panel.offsetWidth;panel.classList.add('exchange-reveal');}
 }
 const ringerSeen = new WeakSet();
-let quickExchangeAbort;
-function ordinaryQuickExchange(b,last) {
-  if (!last || last.result || last.holdPhase || last.injuryAlert || last.overreach ||
-      b.controlLostAt===b.phase || b.drill || b.tag || b.mask ||
-      !(usesRingTrades(b) || b.carny==='party')) return false;
-  if (['lock','play','party-high-five','party-gentle','breath','squeeze-slow'].includes(last.move))
-    return ['lock','reset'].includes(last.motion);
-  // Plain links advance themselves; no injury, extra fall, disputed finish,
-  // surprise or authored moment is folded away with a routine exchange.
-  if (b.hallAudition || b.storySpot || b.inRingInjury || b.finishSwerve || b.liberty || b.reelPlan ||
-      b.cutoffState || b.reboundRun || pressureReply(b) || last.moveStrain ||
-      !Number.isFinite(last.wearBefore) || b.wear!==last.wearBefore) return false;
-  return ['turn-centre','steady-comeback','payoff-ground','payoff-wrist','go-home'].includes(last.move) &&
-      ['lock','reset','strike'].includes(last.motion);
-}
-const QUICK_EXCHANGE_LABEL = {
+const EXCHANGE_RECAP_LABEL = {
   lock:'Worked the lock-up',play:'Played to the crowd',breath:'Caught your breath',
   'party-high-five':'High-fived the front row','party-gentle':'Kept it gentle',
   'squeeze-slow':'Slowed the pace','turn-centre':'Back in centre ring',
   'steady-comeback':'Turned it around','payoff-ground':'Caught your breath',
-  'payoff-wrist':'Slipped the hold','go-home':'Ready for the finish'
+  'payoff-wrist':'Slipped the hold','go-home':'Ready for the finish',
+  'rebound-send':'Sent him to the ropes','rebound-catch':'Caught the rebound','rebound-dropkick':'Landed the dropkick',
+  'pair-hot':'Tagged in the fresh wrestler','pair-near-save':'Partner broke up the count'
 };
+function completedExchangeReceipt(last, changes) {
+  if (!last || last.result) return null;
+  return {label:EXCHANGE_RECAP_LABEL[last.move] || '', changes, text:last.text};
+}
 function renderPreviousExchange(previous) {
   const details=$('previousExchange');
   if (!Array.isArray(previous?.changes) || typeof previous?.text!=='string') previous=null;
   details.open=false;details.hidden=!previous;
   details.querySelector('summary').textContent=previous
-    ? 'Last exchange'+(typeof previous.label==='string' ? ': '+previous.label : '')+
-      (previous.changes.length ? ' · '+previous.changes.join(' · ') : '') : '';
+    ? 'Last exchange'+(previous.label ? ': '+previous.label : '') : '';
+  details.querySelector('ul').replaceChildren(...(previous?.changes || []).map(change=>{
+    const row=document.createElement('li');row.textContent=change;return row;
+  }));
   details.querySelector('p').textContent=previous?.text || '';
 }
 function renderBout(it, animate = false, {countShown = false} = {}) {
-  quickExchangeAbort?.abort();
-  quickExchangeAbort=new AbortController();
   document.querySelectorAll('.in-ring-targets,.match-thread-read').forEach(node=>node.remove());
   stopPinVictory();
   clearCrowdInsert();
@@ -17437,7 +17436,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     result.method === 'medical' ? 'Match stopped for assessment' : result.method === 'dq' ? 'Disqualification' : result.draw ? 'Draw' : pinVictory ? 'You win by pinfall · 3 count' : result.won ? 'You win'
       : b.finish === 'loss' && !result.fumbled && !result.changedFinish && ending === 'pin' ? 'You lose · As booked: job done' : 'You lose';
   if(partyPin && b.heat>=4)outcome.textContent='Three count · The lawn’s on its feet';
-  if(warRookieMatch(b) && result && !result.method && !showFinishCount) outcome.textContent='Nate Vale wins · As agreed';
+  if(warRookieMatch(b) && result && !result.won && !result.method && !result.changedFinish && !showFinishCount) outcome.textContent='Nate Vale wins · As agreed';
   if (!turn && ending === 'pin') {
     if (result.opponentChanged) outcome.textContent += ' · He changed the finish';
     else if (result.changedFinish) outcome.textContent += ' · Finish changed';
@@ -17947,27 +17946,14 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       appendMedicalAccountChoices(it,choices);
     } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='rebound-send' ? 'Choose the follow-through' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.move==='declan-yield-finish' && b.declanRepeat==='pending' ? 'He goes again' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
-    if (ordinaryQuickExchange(b,last) && !pressureReply(b)) {
+    // Only the player advances a resolved exchange. Keep the result readable
+    // even when they immediately want to go back to the next move.
+    if (!last.result && !turn) {
       const nextCall=choices.querySelector('button[data-primary=cont]');
       const receipt=Array.from(payoff.children,node=>node.textContent);
-      const remember=()=>advanceBout(it,{receipt});
-      nextCall.onclick=ev=>{if(nextCall.isConnected && ev.detail<=1)remember();};
-      if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const pause=document.createElement('button');
-        pause.type='button';pause.className='hold-exchange';pause.textContent='Hold to read';
-        nextCall.textContent='Next call';
-        // Let the visual beat land before the next choice. Longer descriptions
-        // need longer, and the last result always stays on the following screen.
-        const short=QUICK_EXCHANGE_LABEL[last.move] && last.text.length<165;
-        let job=delayChallenge(nextCall,remember,short?2200:3000);
-        const hold=()=>{
-          cancelChallengeJob(job);job=null;
-          nextCall.textContent='Next exchange';pause.textContent='Held';pause.disabled=true;
-        };
-        pause.onclick=hold;
-        $('dbox').addEventListener('focusin',()=>{if(nextCall.isConnected && job)hold();},{once:true,signal:quickExchangeAbort.signal});
-        choices.append(pause);
-      }
+      if(nextCall)nextCall.onclick=ev=>{
+        if(nextCall.isConnected && ev.detail<=1)advanceBout(it,{receipt});
+      };
     }
     if (countedFinish && animate) runPinFinish(it,pose,impact,pinVictory);
     else if ((kickout || ropeSave) && !turn && animate && !countShown) runNearFallReplay(it,last.motion!=='near-opp',ropeSave);
@@ -18766,7 +18752,8 @@ function advanceBout(it, {receipt} = {}) {
     return;
   }
   recordComicPanel(it);
-  if (receipt) b.previousExchange={label:QUICK_EXCHANGE_LABEL[b.last.move],changes:receipt,text:b.last.text};
+  const previous=receipt && completedExchangeReceipt(b.last,receipt);
+  if (previous) b.previousExchange=previous;
   else delete b.previousExchange;
   if (result) s.q.splice(s.qi, 1, ...finishBout(it, result));
   else {
@@ -19037,6 +19024,10 @@ function finishMedicalBout(it,result) {
     return [recap]; // The first bout already queued the original envelope.
   }
   if (b.storySpot==='daybreakDebut' || daybreakShowdown(b)) return [recap,...daybreakFallout('medical')];
+  if (warRookieMatch(b)) {
+    s.f.warRookieResult='stopped';
+    return [recap]; // This is your own card, not a booking paid by Robby.
+  }
   if (b.firstTag) {
     s.f.oneOffReturnedRing=true;
     return [recap,...firstTagAftermath(it,result)];
