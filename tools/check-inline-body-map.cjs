@@ -16,7 +16,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{mkd
   });
   const career=page.locator('#bodyMapBtn');
   assert.match(await career.getAttribute('aria-label'),/Back 6 out of 12, lingering/);
-  assert.equal(await career.locator('svg').count(),2);
+  assert.equal(await career.locator('.body-hud-figure').count(),1);
   if(shotDir&&width===1366) await page.screenshot({path:resolve(shotDir,'career.png')});
   await page.evaluate(()=>{
    s.mo={n:2,wk:0,stage:3,offers:[],picked:[],played:0,cal:[{},{},{},{}]};
@@ -32,13 +32,18 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{mkd
     const bout=makeBout({opp:'Mister Clean',caller:'veteran',finish:'win',venue:'widebay',ctx});
     Object.assign(bout.b,{carny:'party',phase:0,heat:2,wind:5,trust:1,format:'sprint'});
     s.q=[bout];s.qi=0;show();
-    const b=bout.b;b.strain={back:2};
+    const b=bout.b;b.strain={back:2};b.last={moveStrain:{back:2},heatBefore:b.heat};
     ComicHud.render(bout,s,openRingInjuries,false,false);
    });
    const ring=page.locator('.comic-damage');
    assert.match(await ring.getAttribute('aria-label'),/Back 8 out of 12, lingering.*Knee 3 out of 12/);
-   assert.equal(await ring.locator('svg [data-site=back]').count(),1,'Back marker must appear only on rear panel.');
-   assert.equal(await ring.locator('.body-map-mini svg').count(),2);
+   assert.equal(await ring.locator('svg [data-site=back]').count(),1,'The single silhouette must show back strain once.');
+   assert.equal(await ring.locator('.body-map-mini svg').count(),1);
+   assert.equal(await ring.locator('[data-site=back]').getAttribute('data-rear-track'),'');
+   assert.equal(await ring.locator('[data-site=back]').getAttribute('data-raised'),'');
+   assert.match(await ring.locator('.body-mini-read').textContent(),/Back 6 → 8/);
+   const figure=await ring.locator('.body-hud-figure').boundingBox();
+   assert.ok(figure.height>=28,'The silhouette needs to be readable without opening the notebook.');
    assert.equal(await ring.locator('.body-map-mini').isVisible(),true);
    const confirm=page.locator('.move-slide-confirm'), confirmRect=await confirm.boundingBox();
    assert.ok(confirmRect&&confirmRect.y+confirmRect.height<=height+1,'Move confirmation must stay on screen.');
@@ -47,8 +52,29 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),{mkd
    await ring.click();
    assert.equal(await page.locator('#careerNotebook').isVisible(),true);
    assert.match(await page.locator('#notebookPage').innerText(),/Back · 8\/12/);
+   assert.equal(await page.locator('#injuriesBody .body-chart-figure').count(),2);
    await page.locator('#notebookClose').click();
    await page.waitForFunction(()=>document.activeElement.classList.contains('comic-damage'));
+   if(shotDir&&width===1366){ await ring.click();await page.screenshot({path:resolve(shotDir,'detail.png')});await page.locator('#notebookClose').click(); }
+  }
+  if(width>=980){
+   await page.evaluate(()=>{
+    openKayfabe();kayfabeRun=newKayfabe('bushido',1);
+    kayfabeAngle(kayfabeRun,'focus');kayfabeBell(kayfabeRun);
+    renderKayfabe();
+   });
+   const tv=page.locator('#ktvContent');
+   assert.equal(await tv.locator('.ktv-body-map svg').count(),2,'Both wrestlers get one independent broadcast silhouette.');
+   // Rocco rushes first: catch him. Then he braces and a strike gets read.
+   await page.getByRole('button',{name:/^Catch the charge/}).click();
+   assert.equal(await tv.locator('.ktv-meter[data-meter=rival] [data-site=legs]').getAttribute('data-level'),'sore');
+   assert.equal(await tv.locator('.ktv-meter[data-meter=rival] [data-site=legs]').getAttribute('data-raised'),'');
+   await page.getByRole('button',{name:/^Hit the opening/}).click();
+   assert.equal(await tv.locator('.ktv-meter[data-meter=body] [data-site=shoulder]').getAttribute('data-level'),'sore');
+   assert.equal(await tv.locator('.ktv-meter[data-meter=body] [data-site=shoulder]').getAttribute('data-raised'),'');
+   assert.equal(await tv.locator('.ktv-meter[data-meter=rival] [data-site=legs]').getAttribute('data-raised'),null);
+   assert.match(await tv.locator('.ktv-meter[data-meter=body]').getAttribute('aria-label'),/Shoulder 1\/3/);
+   if(shotDir&&width===1366)await page.screenshot({path:resolve(shotDir,'broadcast.png')});
   }
   assert.deepEqual(errors,[]);
   await page.close();

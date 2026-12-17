@@ -23331,28 +23331,46 @@ function matchConditionReadout(it,state,pendingCount=false) {
 function openRingInjuries(event) {
   openNotebook('injuries',{returnFocus:event.currentTarget});
 }
-// The inline card reuses the notebook anatomy. It is a readable shortcut,
-// not another set of inputs or a different injury score.
+// One high-contrast silhouette for quick reading. Rear-only tracks are
+// projected onto the same shape; the injury notebook retains the exact views.
+const HUD_REAR_TRACKS=new Set(['back','tailbone','hamstring']);
+const TV_BODY_PARTS=Object.freeze({
+  ribs:{d:'M33 75q25 11 50 0l-3 21q-22 7-44 0z'},
+  legs:{d:'M34 131l17 7-2 27 2 34-10 10-2-27-7-32zm48 0-17 7 2 27-2 34 10 10 2-27 7-32z'},
+  shoulder:BODY_CHART_PARTS.shoulder
+});
+function bodyMapGlyph(readings={},latest=[],broadcast=false) {
+  const areas=broadcast?TV_BODY_PARTS:BODY_CHART_PARTS;
+  const changed=new Set(latest.filter(([,before,after])=>after>before).map(([key])=>key));
+  const order=Object.keys(areas).sort((a,b)=>Number(!!areas[a].front)-Number(!!areas[b].front));
+  let ink='<svg class="body-hud-figure" viewBox="0 0 116 224" aria-hidden="true" focusable="false"><path class="body-mini-base" d="'+BODY_CHART_OUTLINE+'"/>';
+  ink+='<path class="body-mini-seams" d="M50 39q8 4 16 0M34 74q24 12 48 0M30 113l28 7 28-7M45 172h8m10 0h8"/>';
+  for(const key of order){
+    const value=readings[key]||0;
+    if(!value)continue;
+    const severity=broadcast?['clear','sore','lingering','severe'][Math.min(value,3)]:injurySeverity(value).toLowerCase();
+    ink+='<path class="body-mini-zone" data-site="'+key+'" data-level="'+severity+'"'+(changed.has(key)?' data-raised':'')
+      +(!broadcast && HUD_REAR_TRACKS.has(key)?' data-rear-track':'')+' d="'+areas[key].d+'"/>';
+  }
+  return ink+'</svg>';
+}
 function renderBodyMapMini(button,injuries={},latest=[],container=button){
   const readings=Object.keys(INJURIES).map(site=>[site,injuries?.[site]||0])
     .filter(([,value])=>value>0).sort((a,b)=>b[1]-a[1]);
   const notes=(latest||[]).filter(([site,from,to])=>to>from&&injuries?.[site]===to);
-  const changes=new Set(notes.map(([site])=>site));
   const lead=notes[0] ? [notes[0][0],notes[0][2]] : readings[0];
   const details=readings.length ? readings.map(([site,value])=>INJURIES[site].name+' '+value+' out of 12, '+injurySeverity(value).toLowerCase()).join('; ') : 'No recorded strain';
   let card=container.querySelector('.body-map-mini');
   if(!card){card=document.createElement('span');card.className='body-map-mini';card.setAttribute('aria-hidden','true');container.prepend(card);}
-  const markup=[false,true].map(rear=>{
-    const zones=Object.entries(BODY_CHART_PARTS).filter(([site,part])=>injuries?.[site]&&(rear ? !part.front : !part.rear && site!=='back' && site!=='tailbone'));
-    return '<svg viewBox="0 0 116 224" focusable="false"><path class="body-mini-base" d="'+BODY_CHART_OUTLINE+'"/>'
-      +zones.map(([site,{d}])=>'<path class="body-mini-zone" data-site="'+site+'" data-level="'+injurySeverity(injuries[site]).toLowerCase()+'"'+(changes.has(site)?' data-raised':'')+' d="'+d+'"/>').join('')+'</svg>';
-  }).join('');
   const stamp=readings.join(';')+'|'+notes.join(';');
   if(card.dataset.stamp!==stamp){
     card.dataset.stamp=stamp;
-    card.innerHTML=markup;
+    card.innerHTML=bodyMapGlyph(injuries,notes);
     const label=document.createElement('small');label.className='body-mini-read';
-    label.textContent=lead ? INJURIES[lead[0]].name+' '+lead[1]+'/12' : 'No strain';
+    label.textContent=notes[0] ? INJURIES[notes[0][0]].name+' '+notes[0][1]+' → '+notes[0][2]
+      : lead ? INJURIES[lead[0]].name+' '+lead[1]+'/12' : 'Clear';
+    if(notes.length)label.dataset.raised='';
+    if(lead)label.dataset.level=injurySeverity(lead[1]).toLowerCase();
     card.append(label);
     card.toggleAttribute('data-marked',!!lead);
   }
@@ -23432,7 +23450,7 @@ function renderConditionRecord(state, alertChanges) {
     const row=document.createElement('li');row.dataset.level=level.toLowerCase();row.textContent=level+' '+range;legend.append(row);
   }
   diagram.append(legend);
-  const caption=document.createElement('small');caption.textContent='Limb zones don’t track left or right.';diagram.append(caption);
+  const caption=document.createElement('small');caption.textContent='The HUD combines both sides. Here you can inspect the exact zone. Limb strain isn’t tracked left vs right.';diagram.append(caption);
   const readings=document.createElement('ul');readings.className='condition-readings';readings.setAttribute('aria-label','Strain by body area');
   layout.append(diagram,readings);
   const detail=document.createElement('div');detail.className='condition-region-detail';detail.setAttribute('aria-live','polite');
@@ -24418,6 +24436,10 @@ function kayfabeMeters(run) {
     ['Momentum',run.momentum,3,'heat'],['Rival Health',run.other,run.maxOther,'rival']];
 }
 let kayfabeRun=null,kayfabeIntro='opening',kayfabePick=null;
+let tvBodyIncident=null;
+const tvBodyDelta=(before,after)=>Object.keys(TV_BODY_PARTS).flatMap(key=>
+  (after?.[key]||0)>(before?.[key]||0)?[[key,before?.[key]||0,after[key]]]:[]);
+
 function openKayfabe() {
   kayfabeRun=null;kayfabeIntro='opening';kayfabePick=null;showScreen('kayfabe');renderKayfabe();
 }
@@ -24570,7 +24592,18 @@ function renderKayfabe(){
         const meter=el('div','ktv-meter');meter.dataset.meter=key;
         const line=el('span','ktv-meter-label',label+' '+value+'/'+max), rail=el('span','ktv-meter-rail'), ink=el('i');
         ink.style.width=(100*Math.max(0,Math.min(1,value/max)))+'%';
-        rail.setAttribute('aria-hidden','true');rail.append(ink);meter.append(line,rail);stats.append(meter);
+        rail.setAttribute('aria-hidden','true');rail.append(ink);meter.append(line,rail);
+        if(key==='body'||key==='rival'){
+          const side=key==='body'?'you':'rival', damage=key==='body'?run.damage:run.theirDamage;
+          const fresh=tvBodyIncident?.run===run && tvBodyIncident.turn===run.turn ? tvBodyIncident[side] : [];
+          const bodyMap=el('span','ktv-body-map');bodyMap.innerHTML=bodyMapGlyph(damage,fresh,true);
+          meter.prepend(bodyMap);
+          const zones=Object.entries(damage||{}).filter(([,n])=>n>0).map(([part,n])=>KAYFABE_DAMAGE[part].label+' '+n+'/3');
+          meter.setAttribute('role','group');
+          meter.setAttribute('aria-label',label+' '+value+'/'+max+' · '+(zones.join(', ')||'No body damage'));
+          meter.title=zones.join(' · ')||'No body damage';
+        }
+        stats.append(meter);
       }
       panel.append(stats);
       const moment=run.cover?'ONE… TWO!':run.lastVisual==='kickout'?'SHOULDER UP!':run.lastVisual==='ropes'?'ROPE BREAK!':
@@ -24591,8 +24624,13 @@ function renderKayfabe(){
       for(const key of kayfabeChoices(run)){
         const label=key==='signature'?(run.player==='bushido'?'360 heel kick':run.player==='merc'?'Chokeslam':KAYFABE_MOVES[key].label):KAYFABE_MOVES[key].label;
         const call=pick(({counter:'Catch the charge',hold:'Catch them in a hold',recover:'Catch your breath'})[key]||label,
-          ()=>{if(kayfabeCall(run,key))step(run.phase==='finale'&&run.player==='leroy'?['sacrificeCut']:run.phase!=='match'?['bell']:
-            run.lastVisual==='kickout'||run.cover?['pinSlap']:key==='rope'?['ropes']:key==='recover'?[]:['mat']);});
+          ()=>{
+            const own={...run.damage}, rival={...run.theirDamage};
+            if(!kayfabeCall(run,key))return;
+            tvBodyIncident={run,turn:run.turn,you:tvBodyDelta(own,run.damage),rival:tvBodyDelta(rival,run.theirDamage)};
+            step(run.phase==='finale'&&run.player==='leroy'?['sacrificeCut']:run.phase!=='match'?['bell']:
+              run.lastVisual==='kickout'||run.cover?['pinSlap']:key==='rope'?['ropes']:key==='recover'?[]:['mat']);
+          });
         const hint=kayfabeMoveRead(run,key);
         if(hint)call.append(el('small','ktv-cost',hint.replace(/^ · /,'')));
         controls.append(call);
@@ -24611,6 +24649,7 @@ function renderKayfabe(){
   else controls.querySelector('button')?.focus({preventScroll:true});
 }
 
+/* Title screen backdrop, sound toggle and any saved career */
 // Only dress the mastheads on utility dialogs. The modal and focused
 // controls are present at their final positions throughout.
 document.addEventListener('toggle',event=>{
@@ -24619,7 +24658,7 @@ document.addEventListener('toggle',event=>{
   ComicHud.sceneMotion(modal,'modal',[['h2','ink'],['#inboxSubject','rise',40]],{each:true});
 },true);
 
-/* Title screen backdrop, sound toggle and any saved career */
+
 ComicHud.mountStatusArt();
 buildRingCrowd();
 $('ringPlate').setAttribute('href', artworkURL('assets/rings/plate.png'));

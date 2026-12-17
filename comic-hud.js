@@ -337,6 +337,7 @@ const ComicHud = (() => {
       : info.addedWear && !pendingCount ? 'Last exchange −'+info.addedWear+' Body' : '';
     const cue=damage.querySelector('[data-body-delta]');
     cue.textContent=delta;
+    damage.toggleAttribute('data-region-delta',!!site);
     damage.querySelector('[data-region]').textContent=delta?'':strains.length
       ? strains.slice(0,2).join(' · ')+(strains.length>2?' · +'+(strains.length-2)+' more':'') : 'No marked strain';
     damage.title=strains.length?'Current strain: '+strains.join(' · '):'No marked strain';
