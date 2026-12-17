@@ -824,7 +824,20 @@ function lastCallEcho(b) {
   const line = LAST_CALL[b.echoMove];
   return line ? line + ' ' : '';
 }
+const GROUND_DROP_CALLS = {
+  'ground-elbow-drop':'Elbow drop',
+  'ground-leg-drop':'Leg drop',
+  'ground-back-off':'Let him get up'
+};
+function groundDropWindow(b) { return b.groundDrop==='open' && !b.inRingInjury; }
+function canOpenGroundDrop(b,move,motion) {
+  return b.groundDropEnabled && !b.groundDrop && !b.drill && !b.tag && !b.mask && !b.heelLed &&
+    !b.storySpot && !b.carny && !b.interruptions && !b.reelPlan && !b.liberty && !b.inRingInjury &&
+    b.bushidoGear!==false && !b.restricted && !b.careerAccess?.restricted && !['timed','rumble'].includes(b.format) &&
+    (b.phase===0 && move==='rush' && motion==='strike' || b.phase===2 && move==='slam' && motion==='slam');
+}
 function boutCue(b) {
+  if(groundDropWindow(b)) return 'He’s down. Follow up now, or let him get back to his feet.';
   if(earlyYardDrill(b))return yardDrillTip(b);
   if (b.reboundRun==='incoming' && !b.last) return b.trust>=3
     ? 'He turns off the far ropes and comes straight back. Catch him in the middle, or spend the breath on a dropkick.'
@@ -1147,6 +1160,8 @@ function matchMoveRequirements(b, key) {
     if (b.careerAccess?.restricted || (b.regional?.knee||0)+(b.strain?.knee||0)>=5)
       missing.push('Protect your knee · take the grounded follow-up');
   }
+  if (key==='ground-elbow-drop') wind(1);
+  if (key==='ground-leg-drop') wind(2);
   if (key==='two-rope') { wind(1); trust(1); }
   if (key==='party-test-strength') wind(2);
   if (key==='chest-chop') wind(1);
@@ -1391,6 +1406,11 @@ function boutOptions(b, {includeLocked = false} = {}) {
       .filter(([key])=>b.phase!==3 && !matchMoveRequirements(b,key).length);
     return (b.controlLostAt==null ? [exit,...choices] : [exit]).map(row=>includeLocked?[...row,[]]:row);
   }
+  if (groundDropWindow(b)) {
+    const calls=Object.entries(GROUND_DROP_CALLS).map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
+    return includeLocked ? calls.sort((a,z)=>Number(!!a[2].length)-Number(!!z[2].length)) :
+      calls.filter(([, ,missing])=>!missing.length).map(([key,label])=>[key,label]);
+  }
   if (threatensBookedFinish(b)) {
     const calls=[['swerve-counter','Read the grab and counter into the booked pin'],
       ['swerve-witness','Get the ref to watch. Let him take it'],['swerve-give','Save your body and take the changed finish']];
@@ -1494,6 +1514,9 @@ function matchChoiceHint(b, key) {
       ...(b.heat > 0 ? ['Crowd cools'] : [])].join(' · ');
   }
   switch (key) {
+    case 'ground-elbow-drop': return 'Quick follow-up while he’s down';
+    case 'ground-leg-drop': return 'Bigger reaction while he’s down';
+    case 'ground-back-off': return 'Save your legs and let him stand';
     case 'rebound-send': return 'One extra exchange · Choose a catch or a dropkick on the way back';
     case 'rebound-catch': return 'Recover breath and move to centre · No fall';
     case 'rebound-dropkick': return 'Bigger reaction, but you land hard and need to clear the ropes for the finish';
@@ -1872,6 +1895,21 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     motion=result.won?'pin-win':'pin-loss';
     text=result.won ? 'Your opponent takes a simple cover and gives you the booked win without another fall.'
       : 'You call off the big spots and give your partner the booked pin from a simple hold.';
+  } else if (groundDropWindow(b) && Object.hasOwn(GROUND_DROP_CALLS,move)) {
+    b.groundDrop='spent';
+    if (move==='ground-back-off') {
+      b.wind++;
+      motion='reset';
+      text='You back up and take a breath while he gets to his feet.';
+    } else {
+      const leg=move==='ground-leg-drop';
+      b.wind-=leg?2:1;
+      b.heat+=leg?2:1;
+      if(leg)b.wear++;
+      motion='strike';
+      text=leg ? 'The leg drop lands and the front row jumps. He stays down for a beat, then rolls out of reach.' :
+        'You drop the elbow and the front row claps. He rolls onto his side before getting up.';
+    }
   } else if (move==='rebound-send' || move==='rebound-catch' || move==='rebound-dropkick') {
     if (move==='rebound-send') {
       b.wind--; b.reboundRun='incoming'; holdPhase=true;
@@ -2981,6 +3019,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   }
   if (b.phase===0 && !b.matchThread && canSetMatchThread(b) && OPENING_THREAD[move]) b.matchThread=OPENING_THREAD[move];
   if(tradeResponse) b.ringTrade=tradeResponse;
+  if (!result && !holdPhase && !injuryAlert && canOpenGroundDrop(b,move,motion)) {
+    b.groundDrop='open';
+    holdPhase=true;
+    text+=' He’s still on the mat. You have time for one follow-up.';
+  }
   b.echoMove = move === 'slam' && motion !== 'slam' ? 'missed-slam' : move;
   // Crowd streak: back-to-back exchanges that raise the crowd. It never changes the result, only the match rating.
   const streakBefore = b.streak || 0;

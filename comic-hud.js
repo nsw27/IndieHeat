@@ -190,6 +190,7 @@ const ComicHud = (() => {
       bout?.tag?.legal==='johnny' ? 'robby-to-bushido' : 'hot-tag' : 'hot-tag';
     else if(bushido && ['bushido-360','kick-booked-pin'].includes(key)) panel='bushido-heel-kick';
     else if(key==='chest-chop') panel='bushido-chest-chop';
+    else if(['ground-leg-drop','ground-elbow-drop'].includes(key)) panel='bushido-'+key.slice(7);
     else if(key==='party-high-five') panel='front-row-high-five';
     else if(key==='merc-chokeslam') panel='merc-chokeslam';
     else if(bushido && key==='rebound-catch') panel='bushido-rebound-catch';

@@ -10,7 +10,7 @@ const {chromium}=require('playwright');
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',r=>{
     const url=r.request().url();
-    if(r.request().resourceType()!=='image'||/assets\/(action-poses\/bushido-(?:chop|ready)|arenas\/framehouse|wrestlers\/shane|referee\/club|comic-moves\/bushido-chest)/.test(url))return r.continue();
+    if(r.request().resourceType()!=='image'||/assets\/(action-poses\/bushido-(?:chop|ready)|arenas\/framehouse|wrestlers\/shane|referee\/club|comic-moves\/bushido-chest|crowd-inserts\/chop-wince)/.test(url))return r.continue();
     return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"/>'});
    });
    await page.goto(process.env.GAME_URL||'http://localhost:8935/index.html',{waitUntil:'domcontentloaded'});
@@ -47,6 +47,9 @@ const {chromium}=require('playwright');
    },onBeat);
    await page.waitForFunction(()=>s.q[0].b.last?.move==='chest-chop');
    assert.equal(await page.locator('#boutArt').getAttribute('data-action-pose'),'chop');
+   assert.equal(await page.locator("#exchangePanel").getAttribute("data-reaction"),"chop-crowd");
+   assert.match(await page.locator("#exchangePanel img").getAttribute("src"),/chop-wince\.webp$/);
+   assert.equal(await page.evaluate(()=>groundDropWindow(s.q[0].b)),false,"A standing chop cannot unlock a mat move");
    assert.match(await page.locator('#boutActionArt').getAttribute('href'),/bushido-chop\.webp$/);
    assert.deepEqual(await page.evaluate(()=>[s.q[0].b.heat,s.q[0].b.wind,s.q[0].b.wear,s.q[0].b.finish,!!s.q[0].b.last.chopOnBeat]),[onBeat?2:1,4,0,'loss',onBeat]);
    await page.waitForFunction(expected=>$('boutArt').dataset.opponentSell===expected,onBeat?'chop-stun':'chop-reel');
