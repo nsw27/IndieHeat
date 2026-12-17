@@ -16,3 +16,12 @@ Robby sells in exaggerated disbelief, Damian loses his swagger, Crimson plants h
 Rocco Steel, Lucky Lachlan, Connor and Al “The Duke” Mercer now have distinct standing sales. When the booking uses a shared base sprite, the dedicated sell requires the named wrestler to be the one in the ring. Cutoffs after the opponents' tag don't inherit the opener's dedicated reaction.
 
 Brayden “The Bull” Hart, The Accountant, Mister Clean and Mick “The Rig” Doyle each have a dedicated sell too. Their supplied ring kits are used as references, and alternate billings that reuse a base sprite (such as Nico or Brother Cade) retain their existing reaction unless they have their own verified art. Straight and curly quotes in a billed name both identify the same wrestler.
+
+## Chop and grounded follow-up animation pass
+
+- **Bushido's chop:** raised-hand wind-up, a separate contact cel, and an opponent reaction with a longer stun on a clean timing cue. Its crowd insert uses the same offline artwork resolver as the live sprites. A miss still plays the chop.
+- **Lucky's chop:** Lucky's own high wind-up and open-hand contact cels run from the right corner. The legal wrestler keeps their own reaction. Other NPC strikes continue to use their own registered art.
+- **Leg and elbow drops:** each has separate preparation, landing, and Bushido recovery cels. The opponent remains grounded until the landing/recovery sequence completes; they don't pop up into the move. Reduced motion shows a steady contact cel.
+- **Grounded opponents:** Shane, Rocco, Cal, Gabe and Lucky each have matching mat and rise art for covered singles routes. Cal, Gabe and Lucky have newly drawn get-up cels. The hold is a single follow-up window, not a new match phase or a change to the booked result.
+
+Run `node tools/check-ring-sprite-inventory.cjs` on a full checkout before packaging. It checks the live Bushido/Merc registrations, all registered NPC strike/slam/cover kits, dedicated sells, down/rise art, the original Circuit character kit and the three move cards. `check-grounded-drop-keyframes.cjs` verifies the three phases and the mat/ropes layer order; `check-named-recovery-cels.cjs` exercises Lucky's wind-up and the matched opponent recoveries. Inventory verifies registered files, not unique transition art for every alternate booking or wrestler.

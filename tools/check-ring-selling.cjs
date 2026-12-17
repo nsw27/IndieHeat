@@ -50,7 +50,7 @@ it=setup('slam');c.liveOpponentDown={last:it.b.last,item:it,mode:'impact',entry:
 A.playOpponentSelling(it,gabe,gabe,'slam',true,false);
 assert.equal(clock[0].ms,1420,'The standing sell cannot cover the downed image');
 clock[0].fn();assert.equal(nodes.boutArt.dataset.opponentSell,'rise');
-assert.match(swaps[0],/gabe-sell\.webp/);clock[1].fn();assert.equal(swaps[1],gabe);
+assert.match(swaps[0],/gabe-rise\.webp/);clock[1].fn();assert.equal(swaps[1],gabe);
 for(const [stance,billed,name] of [
  [shane,'Shane Danger','shane'],
  ['assets/wrestlers/bcw-brace.png','Rocco Steel','rocco']

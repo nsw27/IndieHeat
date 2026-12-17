@@ -1897,6 +1897,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       : 'You call off the big spots and give your partner the booked pin from a simple hold.';
   } else if (groundDropWindow(b) && Object.hasOwn(GROUND_DROP_CALLS,move)) {
     b.groundDrop='spent';
+    b.position='centre';
     if (move==='ground-back-off') {
       b.wind++;
       motion='reset';
