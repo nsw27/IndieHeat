@@ -13,6 +13,15 @@ const append=(url,p)=>url+(url.includes('?')?'&':'?')+p;
   const errors=[],network=[];p.on('pageerror',err=>errors.push(err.message));p.on('request',req=>{if(/^https?:/.test(req.url()))network.push(req.url())});
   if(base.startsWith('file:'))await p.context().setOffline(true);
   await p.goto(append(base,'fast=1'));
+  if(base.startsWith('file:')) {
+   const localAssets=await p.evaluate(async()=>{
+    const image=new Image();
+    image.src=artworkURL('assets/action-poses/bushido-chop.webp');
+    await image.decode();
+    return image.naturalWidth>0;
+   });
+   assert.equal(localAssets,true);
+  }
   const inside=async(sel)=>{
    const locator=p.locator(sel);
    const box=await locator.boundingBox();assert.ok(box&&box.x>=-1&&box.y>=-1&&box.x+box.width<=viewport.width+1&&box.y+box.height<=viewport.height+1,sel+' clipped: '+JSON.stringify(box));

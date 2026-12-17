@@ -2,6 +2,7 @@
 
 import argparse
 import re
+import shutil
 import base64
 import io
 import json
@@ -65,6 +66,25 @@ def build(output):
     output.write_text(html, encoding="utf-8")
 
 
+def build_desktop(output):
+    """Stage a fully offline Windows game without parsing an inline art atlas."""
+    output.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / "index.html", output / "IndieHeat.html")
+    for name in ("ui.css", "portrait-frames.js", "bout.js", "backstage.js",
+                 "road-arcade.js", "comic-hud.js", "game-audio.js", "controller.js"):
+        shutil.copyfile(ROOT / name, output / name)
+    for key, url in portrait_data().items():
+        target = output / key
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(base64.b64decode(url.partition(",")[2], validate=True))
+    for kind, patterns in (("audio", ("*.ogg",)), ("fonts", ("*.woff2", "*-OFL.txt"))):
+        dest = output / "assets" / kind
+        dest.mkdir(parents=True, exist_ok=True)
+        for pattern in patterns:
+            for source in (ROOT / "assets" / kind).glob(pattern):
+                shutil.copyfile(source, dest / source.name)
+
+
 def build_windows_icon(output):
     source = ROOT / "assets/bushido/wrestler/Determined Bushido Tightens His Glove-6.png"
     with Image.open(source) as portrait:
@@ -84,7 +104,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--windows-icon", type=Path)
+    parser.add_argument("--desktop", action="store_true", help="Stage separate local runtime files in OUTPUT.")
     args = parser.parse_args()
-    build(args.output)
+    (build_desktop if args.desktop else build)(args.output)
     if args.windows_icon:
         build_windows_icon(args.windows_icon)

@@ -57,6 +57,8 @@ const {chromium}=require('playwright');
  const simpleCard=page.locator('.move-slide-card[data-current-call]').filter({hasText:'Use a simple cover'});
  for(let i=0;i<finish.cards.length && !(await simpleCard.count());i++)
    await page.locator('.move-slide-next').evaluate(el=>el.click());
+ // The finish fixture can run while the real walkout still covers the ring.
+ await page.locator('.walkout-camera').waitFor({state:'hidden',timeout:15000});
  const chip=simpleCard.locator('.match-curfew-stake');
  assert.ok(await chip.isVisible(),'Simple-cover curfew chip is visible on the active slide');
  assert.equal(await chip.evaluate(e=>{
