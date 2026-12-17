@@ -195,7 +195,70 @@ function hasPlannedCutoff(b) {
   return b.sixBeat === true && !b.tag && !b.interruptions && (!b.drill || b.tutorial)
     && !['sprint','rumble'].includes(b.format) && (!b.mask || b.heelCharacter);
 }
+// The first two backyard bouts use the normal match controls and meters.
+const EARLY_YARD_DRILLS = Object.freeze({
+  opening:{phase:0,title:'First lock-up', calls:[['lock','Lock up and settle into the hold'],['play','Turn to the trainees for a clap']]},
+  pressure:{phase:1,title:'Under pressure', calls:[['ropes','Reach for the bottom rope'],['sell','Let your partner lead and save your breath']]}
+});
+function earlyYardDrill(b) {
+  return b.drill && b.tutorial && Object.hasOwn(EARLY_YARD_DRILLS,b.yardLesson) ? EARLY_YARD_DRILLS[b.yardLesson] : null;
+}
+function yardDrillCalls(b) {
+  const lesson=earlyYardDrill(b);
+  return b.phase===lesson.phase ? lesson.calls :
+    b.phase===3 ? [...(b.yardLesson==='pressure'?[['booked','Time the agreed pin']]:[]),
+      ['safe-singles','Give your partner the simple cover']] : [];
+}
+function yardDrillTip(b) {
+  const last=b.last;
+  if(last?.result) return last.move==='booked'
+    ? 'Your timing changed how the finish looked, not who got the three.'
+    : 'That’s the finish you agreed on. You can give someone the pin and still make it a good match.';
+  if(last?.move==='lock') return 'Trust went up. A hold can build a reaction without spending any Stamina.';
+  if(last?.move==='play') return 'Watch Crowd rise while Stamina holds. You got their attention without taking a fall.';
+  if(last?.move==='ropes') return b.position==='ropes'
+    ? 'The break bought you a breath. Move back to centre before the pin.'
+    : 'You missed the rope. There’s no restart. Your partner brought it back to centre for the finish.';
+  if(last?.move==='sell') return 'Giving your partner room to lead builds Trust. You don’t have to fight for every exchange.';
+  if(b.phase===3) return b.yardLesson==='pressure'
+    ? 'Your partner gets the pin. Try the gold timing window, or take the simple cover and move on.'
+    : 'The finish is the ending you agreed on. This time, let your partner pin you.';
+  return b.yardLesson==='opening'
+    ? 'Use the arrows to see both calls and what they do to the meters. Choose Move commits your call.'
+    : 'You’re near the ropes. Try reaching with quick taps, or let your partner lead and keep the finish simple.';
+}
+function resolveYardDrill(b,move,delivery,preview) {
+  const heatBefore=b.heat, windBefore=b.wind, trustBefore=b.trust, wearBefore=b.wear;
+  let motion='lock', result=null, text='';
+  if(move==='lock'){ b.heat++; b.trust++; text='You take the hold slowly. Your partner finds the grip you agreed on. A trainee at the ropes leans in.'; }
+  if(move==='play'){ b.heat+=2; text='You look over at the trainees and clap once. A couple clap back. Your partner waits till they’re looking at both of you.'; }
+  if(move==='sell'){ b.trust++; b.wind++; b.position='centre'; motion='reset'; text='You give him room to lead the exchange. He brings you back to centre and waits till you nod.'; }
+  if(move==='ropes'){
+    const clean=delivery?.quality==='hit';
+    const untimed=delivery?.quality==='untimed';
+    if(clean || untimed){ b.wind+=clean?2:1; b.position='ropes'; motion='rope-break'; text='You get to the bottom rope. The ref steps between you and gives you a breath.'; }
+    else if(!delivery && preview){ b.position='centre'; }
+    else { b.wind--; b.position='centre'; motion='bump'; text='You miss the rope. Your partner brings you back to centre. There’s no second take; you can still give him the finish.'; }
+  }
+  if(b.phase===3){
+    const timed=move==='booked' && delivery?.kind==='timing';
+    const clean=timed && ['hit','perfect'].includes(delivery.quality);
+    if(timed) b.heat+=clean?1:-1;
+    b.position='centre'; motion='pin-loss'; result={won:false,rep:0};
+    text=timed&&!clean ? 'You miss the cue. Your partner keeps it simple and the ref counts three.'
+      : clean ? 'You catch your partner’s cue. They’re all watching when the ref counts three.'
+      : 'You move to the middle. Your partner takes the cover you agreed on. The ref counts three.';
+  }
+  b.heat=boutLimit(b.heat,6);b.wind=boutLimit(b.wind,6);b.trust=boutLimit(b.trust,4);
+  if(preview==='choice')return {risk:null,regional:null,delta:{Crowd:b.heat-heatBefore,Stamina:b.wind-windBefore,Trust:b.trust-trustBefore,'Body wear':0}};
+  if(preview)return null;
+  b.last={move,motion,result,text,heatBefore,windBefore,trustBefore,wearBefore,holdPhase:false};
+  return true;
+}
+
 function boutPhaseOrder(b) {
+  const lesson=earlyYardDrill(b);
+  if(lesson)return [lesson.phase,3];
   if (daybreakShowdown(b)) return [0,1,2,3];
   if (warRookieMatch(b)) return [0,1,3];
   if (b.tag && b.tagFullArc) return [0,1,5,6,2,3];
@@ -721,6 +784,7 @@ function lastCallEcho(b) {
   return line ? line + ' ' : '';
 }
 function boutCue(b) {
+  if(earlyYardDrill(b))return yardDrillTip(b);
   if (b.reboundRun==='incoming' && !b.last) return b.trust>=3
     ? 'He turns off the far ropes and comes straight back. Catch him in the middle, or spend the breath on a dropkick.'
     : 'He comes back at a different pace than you called. Keep your feet and bring the run under control.';
@@ -1269,6 +1333,7 @@ const DAYBREAK_CALLS = {
   3:[['daybreak-outwork','Outwrestle him in front of his crew'],['daybreak-stiff','Go stiff. Make it personal']]
 };
 function boutOptions(b, {includeLocked = false} = {}) {
+  if(earlyYardDrill(b))return yardDrillCalls(b).map(row=>includeLocked?[...row,[]]:row);
   if (b.inRingInjury?.kind==='stop') return [];
   if (b.inRingInjury?.kind==='modify') {
     const exit=['injury-adjust','Signal the ref and go to a short finish'];
@@ -1717,6 +1782,7 @@ function canCallExpoCrossbody(b) {
 function isDamianSuplex(b) { return b.damianSuplex===true && !b.mask && !b.tag && !b.drill && !b.carny && b.interruptions!=='public'; }
 function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null} = {}) {
   if (b.last || !boutOptions(b).some(([key]) => key === move)) return false;
+  if(earlyYardDrill(b))return resolveYardDrill(b,move,delivery,preview);
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   const tagRepBefore=b.tagCraftRep||0;
   const tradeResponse=ringTradeResponse(b,move);
