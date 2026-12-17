@@ -83,7 +83,7 @@ async function seed(page,kind){
   switch(kind){
    case 'title':showScreen('title');return;
    case 'kayfabe':openKayfabe();return;
-   case 'circuit':openCircuitMenu();return;
+   case 'circuit':storeCircuitUnlocks(new Set(Object.keys(CIRCUIT_ROSTER).filter(k=>k!=='original')));openCircuitMenu();return;
    case 'name':toName('real');return;
    case 'chapter':s.stageSeen=-1;s.scene=0;s.step=0;s.q=null;show();return;
    case 'line-pull':
@@ -160,7 +160,7 @@ async function seed(page,kind){
     try{
      // Restart periodically so decoding all of the shipped venue art doesn't
      // exhaust Chromium's renderer when the complete gallery is exercised.
-     if(seeded++%3===0 || p?.isClosed()){
+     if(seeded++%(process.env.ISSUE_ISOLATE ? 1 : 3)===0 || p?.isClosed()){
       if(browser)await browser.close();
       browser=await launch();
       p=await browser.newPage({viewport:{width,height},reducedMotion:process.env.ISSUE_MOTION?'no-preference':'reduce'});
@@ -197,7 +197,7 @@ async function seed(page,kind){
       const visible=effects.filter(effect=>state.modal?effect.dialog===state.modal:effect.screen===state.screen);
       assert.ok(visible.length>0,'No comic entrance cue on '+name+': '+JSON.stringify(effects));
      }
-     const enforceFit=width>=1024&&height>=480&&/^(story-dialogue|career-meters-unlocked|story-choice|coaching-prices|booking-board|week-planner|running-order|recovery-choice|day-job-receipt|overtime|singles-match|tag-match|pin-timing)$/.test(name);
+     const enforceFit=width>=1024&&height>=480&&/^(circuit-roster|pay-envelope|ring-training|match-tape|tag-five-count|pack-down|story-dialogue|career-meters-unlocked|story-choice|coaching-prices|booking-board|week-planner|running-order|recovery-choice|day-job-receipt|overtime|singles-match|tag-match|pin-timing)$/.test(name);
      if(enforceFit || process.env.ISSUE_FIT) {
       const clipped=await p.evaluate(()=>{
        if(document.querySelector('dialog[open]'))return [];
@@ -215,6 +215,23 @@ async function seed(page,kind){
        });
       });
       if(clipped.length){console.log('FIT',width,height,name,JSON.stringify(clipped)); if(enforceFit || process.env.ISSUE_FIT==='strict')assert.fail('Clipped controls on '+name);}
+     }
+     if(state.modal) {
+      // Long notebook text can scroll, but closing or changing pages never
+      // requires scrolling the dialogue itself.
+      const chrome=p.locator('dialog[open] :is(.notebook-top button,.notebook-chrome button)').filter({visible:true});
+      for(const bounds of await chrome.evaluateAll(nodes=>nodes.map(e=>e.getBoundingClientRect().toJSON()))) {
+       assert.ok(bounds.top>=-1&&bounds.bottom<=height+1&&bounds.left>=-1&&bounds.right<=width+1,'Dialog navigation clipped');
+      }
+     }
+     if(kind==='circuit'&&width>=1024) {
+      const last=p.locator('#circuitRoster button').last(), pick=p.locator('#startCircuit');
+      await p.locator('#circuitRoster [aria-pressed=true]').press('End');
+      assert.ok(await last.isEnabled(),'Fixture exposes last unlocked slot');
+      assert.equal(await last.getAttribute('aria-pressed'),'true');
+      assert.ok((await pick.boundingBox()).y+(await pick.boundingBox()).height<=height+1);
+      assert.ok(await p.locator('#circuitRoster').evaluate(r=>r.scrollTop===0&&r.scrollHeight<=r.clientHeight+1),
+       'Arcade select must show all rows without scrolling');
      }
      const rect=await locator.boundingBox();
      assert.ok(rect && rect.x+rect.width>0 && rect.x<width && rect.y+rect.height>0 && rect.y<height,'Screen anchor is outside the viewport');
