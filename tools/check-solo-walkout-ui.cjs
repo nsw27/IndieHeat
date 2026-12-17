@@ -42,6 +42,17 @@ const {resolve}=require('node:path');
    const moods=await page.evaluate(()=>[0,2,4,6].map(rating=>ComicHud.crowdMood(rating)));
    assert.deepEqual(moods.map(m=>m.pose),['watch','clap','up','up']);
    assert.deepEqual(moods.map(m=>m.cue),[null,null,'ringRise','ringRoar']);
+   const cuts=await page.evaluate(()=>{
+    const cheer=ComicHud.crowdMood(5), boo=ComicHud.crowdMood(5,{heel:true});
+    const event={};
+    return {cheers:[ComicHud.crowdArt(cheer,event),ComicHud.crowdArt(cheer,{}),ComicHud.crowdArt(cheer,event)],
+      boos:[ComicHud.crowdArt(boo,{}),ComicHud.crowdArt(boo,{})],
+      party:ComicHud.crowdArt(ComicHud.crowdMood(5,{party:true}),{},'yard')};
+   });
+   assert.notEqual(cuts.cheers[0],cuts.cheers[1]);
+   assert.equal(cuts.cheers[0],cuts.cheers[2],'The same shot must not change faces on repaint');
+   assert.notEqual(cuts.boos[0],cuts.boos[1]);
+   assert.match(cuts.party,/(birthday|kid-chant)[.]webp/);
    const ring=entry.locator('.walkout-ring');
    assert.equal(await ring.locator('.walkout-rope').count(),3,'Three closed ropes at four corners in the fallback');
    assert.ok((await ring.locator('.walkout-rope').evaluateAll(paths=>paths.every(p=>p.getAttribute('d').endsWith('Z')))));
@@ -101,10 +112,25 @@ const {resolve}=require('node:path');
     assert.equal(await idle.getAttribute('data-mirror'),'false','Bushido on the left faces right');
     await idle.evaluate(img=>img.decode());
     const actors=entry.locator('.ring-walkout-lane');
+    const refDepth=await ref.evaluate(el=>{
+     const move=el.getAnimations().find(a=>a.animationName==='walkout-ref-clears');
+     move.pause();move.currentTime=1110;
+     const near=el.getBoundingClientRect();
+     move.currentTime=2220;
+     const back=el.getBoundingClientRect();
+     return {ratio:back.height/near.height,nearBottom:near.bottom,backBottom:back.bottom};
+    });
+    assert.ok(refDepth.ratio>.62 && refDepth.ratio<.67,'The same official should shrink with depth');
+    assert.ok(refDepth.backBottom<refDepth.nearBottom-20,'The ref should step backwards onto the rear canvas');
     await actors.evaluate(el=>el.getAnimations({subtree:true}).forEach(a=>{
      if(a.animationName?.startsWith('walkout-')||a.animationName==='entry-pose-camera'){a.pause();a.currentTime=2220;}
     }));
     assert.equal(await idle.evaluate(el=>getComputedStyle(el).opacity),'1','Idle is visible on the approach to the corner');
+    assert.ok(await idle.evaluate(el=>{
+     const scene=el.closest('.ring-walkout-art').getBoundingClientRect(), slot=el.getBoundingClientRect();
+     const width=Math.min(slot.width,slot.height*el.naturalWidth/el.naturalHeight);
+     return ((slot.left+slot.width/2-width/2)-scene.left)/scene.width >.13;
+    }), 'The entire idle cel should stay off the angled side ropes');
     assert.equal(await entry.locator('.walkout-active .walkout-salute').evaluate(el=>getComputedStyle(el).opacity),'0');
     if(process.env.ENTRANCE_SHOTS)await page.screenshot({path:resolve(process.env.ENTRANCE_SHOTS,'entrance-corners.png')});
    }

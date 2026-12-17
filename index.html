@@ -15755,7 +15755,7 @@ function renderEntranceMic(it) {
   }
   if(answering && crowd){
     const hit=node('div','mic-crowd',crowd);hit.dataset.boo=String(masked);
-    hit.style.setProperty('--mic-crowd-art','url("'+artworkURL(masked?'assets/crowd-inserts/boos.webp':'assets/crowd-inserts/front-row.webp')+'")');
+    hit.style.setProperty('--mic-crowd-art','url("'+artworkURL(ComicHud.crowdArt(ComicHud.crowdMood(b.heat,{heel:masked}),it.last||it))+'")');
     stage.append(hit);
   }
   const control=node('div','entrance-mic-options');
@@ -17988,7 +17988,8 @@ function queueCrowdInsert(it,{contact=0,nearResolved=false}={}) {
   insert.dataset.scene=boos?'boos':party?'birthday':'front-row';
   insert.dataset.call=birthdayTurn?'birthday-turn':boos?'boo':near?'two':'rally';
   insert.querySelector('img').onerror=null;
-  insert.querySelector('img').src=artworkURL('assets/crowd-inserts/'+insert.dataset.scene+'.webp');
+  const railMood=ComicHud.crowdMood(b.heat,{heel:boos,party});
+  insert.querySelector('img').src=artworkURL(ComicHud.crowdArt(railMood,last,party?'yard':'hall'));
   insert.querySelector('figcaption').textContent=birthdayTurn?'COME ON!':boos?'BOOO!':near?'THAT WAS CLOSE!':'COME ON!';
   const show=()=>{
     if(!current() || ringCoverScene)return;
@@ -18236,7 +18237,7 @@ new MutationObserver(()=>{
     const item=s.q?.[s.qi], b=item?.b;
     const under=near?near.dataset.side==='under':b?.finish==='loss';
     const mood=b ? ComicHud.matchCrowd(b,{under}) : ComicHud.crowdMood(0);
-    const image=aside.querySelector('img'), src=artworkURL(mood.art);
+    const image=aside.querySelector('img'), src=artworkURL(ComicHud.crowdArt(mood,near||pin,b?.carny==='party'?'yard':'hall'));
     aside.dataset.crowdLevel=mood.level;
     aside.dataset.crowdMood=under && mood.pose==='watch' && mood.level!=='quiet'?'worried':mood.pose;
     if(image.getAttribute('src')!==src)image.src=src;
@@ -18657,7 +18658,7 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
     const reactions=node('aside','walkout-reactions');
     reactions.dataset.level=mood.level;reactions.dataset.pose=mood.pose;
     const close=node('figure','walkout-reaction-close'), cut=node('figure','walkout-reaction-hands');
-    const shot=node('img');shot.alt='';shot.src=artworkURL(mood.art);
+    const shot=node('img');shot.alt='';shot.src=artworkURL(ComicHud.crowdArt(mood,fighter,walkoutVenue));
     const hands=node('img');
     hands.alt=mood.pose==='up'?'A front-row fan gives a thumbs-up.':'';
     hands.src=artworkURL(mood.pose==='up'?'assets/crowd-inserts/fan-thumbs-up.webp':mood.detail);
@@ -19231,7 +19232,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   $('matchLeftBill').textContent=$('pname').textContent;
   $('matchRightBill').textContent=$('rname').textContent;
   const reaction=$('matchCrowdPanel'), crowdShot=reaction.querySelector('img');
-  const crowdSrc=artworkURL(ComicHud.matchCrowd(b).art);
+  const crowdSrc=artworkURL(ComicHud.crowdArt(ComicHud.matchCrowd(b),b,b.carny==='party'?'yard':'hall'));
   if(crowdShot.getAttribute('src')!==crowdSrc){
     crowdShot.src=crowdSrc;
     crowdShot.onerror=()=>{reaction.hidden=true;};

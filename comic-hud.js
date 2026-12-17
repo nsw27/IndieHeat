@@ -234,6 +234,33 @@ const ComicHud = (() => {
       text:heat>=5?'ON THEIR FEET!':heat>=4?'LET’S GO!':heat===3?'The rail comes alive.':'A few hands go up.',
       cue:heat>=5?'ringRoar':heat>=4?'ringRise':heat===3?'clap':null};
   }
+  // Each cut chooses once, not on every repaint. The old cheering and
+  // booing panels share faces, so they cannot follow one another immediately.
+  const crowdShots=Object.freeze({
+    cheer:[['front-row','rail-pair'],['cheer-crew','cheer-crew']],
+    boo:[['boos','rail-pair'],['boo-crew','boo-crew']],
+    party:[['birthday','birthday'],['kid-chant','birthday-kid']]
+  });
+  const crowdPicks=new WeakMap(), crowdCursor={cheer:0,boo:0,party:0};
+  let lastCrowdCast='';
+  function crowdArt(mood,token,venue='hall') {
+    const group=!mood.art || mood.pose==='watch' ? '' : mood.pose==='down'
+      ? (mood.art.endsWith('/boos.webp')?'boo':'')
+      : venue==='yard'||mood.art.endsWith('/birthday.webp')?'party':'cheer';
+    if(!group || !token || (typeof token!=='object' && typeof token!=='function'))return mood.art;
+    let picks=crowdPicks.get(token);
+    if(!picks){picks=new Map();crowdPicks.set(token,picks);}
+    const key=group+':'+venue;
+    if(picks.has(key))return picks.get(key);
+    const shots=crowdShots[group], offset=venue==='tv' && group!=='party'?1:0;
+    let index=(crowdCursor[group]+offset)%shots.length;
+    if(shots[index][1]===lastCrowdCast)index=(index+1)%shots.length;
+    crowdCursor[group]=(index+1+shots.length-offset)%shots.length;
+    const [asset,cast]=shots[index];
+    const src='assets/crowd-inserts/'+asset+'.webp';
+    lastCrowdCast=cast;picks.set(key,src);
+    return src;
+  }
   function matchCrowd(b,{under=false,counted=false}={}) {
     const heel=!!(b.mask || b.heelLed || b.heelCharacter || b.circuitPersona==='heel');
     const hit=b.last, cooling=b.heat<(hit?.heatBefore??b.heat);
@@ -332,6 +359,6 @@ const ComicHud = (() => {
       badge.classList.remove('comic-vs-pop');void badge.offsetWidth;badge.classList.add('comic-vs-pop');vsShown=it;
     }
   }
-  return {sceneMotion,screenMotion,storyMotion,moveArt,moveInk,movePicture,careerArt,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue};
+  return {sceneMotion,screenMotion,storyMotion,moveArt,moveInk,movePicture,careerArt,crowdArt,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue};
 })();
 
