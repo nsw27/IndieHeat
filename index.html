@@ -2373,6 +2373,10 @@
               <path class="arena-wash" d="M0 97h500v53H0z" fill="url(#arenaEdge)" opacity=".8"/>
               <path class="arena-wash" d="M12 140h476l-13 10H25z" fill="#070609" opacity=".78"/>
               <g class="arena-ring">
+                <g id="tagApronDecks" aria-hidden="true">
+                  <path d="M47 75L63 66H100L94 75ZM400 66H437L453 75H406Z" fill="url(#arenaMat)" stroke="#28212a" stroke-width="1.5"/>
+                  <path d="M47 75H94V80H47ZM406 75H453V80H406Z" fill="url(#arenaApron)" stroke="#28212a" stroke-width="1.3"/>
+                </g>
                 <use href="#arenaCorner" x="94" y="33" width="12" height="38"/>
                 <use href="#arenaCorner" x="394" y="33" width="12" height="38"/>
                 <path class="bout-rope rope-back" d="M100 38Q250 42 400 38M100 48Q250 52 400 48M100 58Q250 62 400 58"/>
@@ -2417,7 +2421,10 @@
                   <ellipse id="robbyPartnerShadow" cx="166" cy="141" rx="26" ry="3.8" fill="#201925" opacity=".56"/>
                   <image id="robbyPartnerArt" preserveAspectRatio="xMidYMax meet"/>
                 </g></g>
-                <g class="tag-rival tag-extra"><use href="#boutWrestler" transform="translate(444 46) scale(-1 1)" width="49" height="68"/></g>
+                <g id="tagApronActors" aria-hidden="true">
+                  <g id="tagApronHome"><image id="tagApronHomeArt" preserveAspectRatio="xMidYMax meet"/></g>
+                  <g id="tagApronAway"><image id="tagApronAwayArt" preserveAspectRatio="xMidYMax meet"/></g>
+                </g>
                 <g class="arena-visitor"><g class="bout-fighter bout-opp"><use href="#boutWrestler" transform="translate(358 25) scale(-1 1)" width="70" height="95"/></g></g>
                 <g class="painted-pair">
                   <g class="arena-ref arena-ref-illustration">
@@ -16441,7 +16448,7 @@ function setRingPartnerMood(mood) {
     robbyPartnerArt.setAttribute('href', href);
     // Plant the opaque boots on the canvas, not on the transparent image edge.
     const [l,t,w,h] = typeof PORTRAIT_FRAMES!=='undefined' && PORTRAIT_FRAMES[path] || [0,0,1,1];
-    const height=110/h, width=height*image.naturalWidth/image.naturalHeight;
+    const height=108/h, width=height*image.naturalWidth/image.naturalHeight;
     const rect={x:166-width*(l+w/2),y:141-height*(t+h),width,height};
     for (const [key,value] of Object.entries(rect)) robbyPartnerArt.setAttribute(key,value.toFixed(2));
     $('robbyPartnerShadow').setAttribute('rx',(width*w*.42).toFixed(2));
@@ -16762,15 +16769,14 @@ function updateBoutCamera() {
         ? 'M-150 62H650M-150 100H650M-150 139H650'
         : 'M26 62Q250 67 474 62M26 100Q250 105 474 100M26 139Q250 144 474 139');
     }
-    const width = pinSetup ? Math.max(190,Math.min(440,ratio*base)) : Math.max(wide ? 285 : 265, Math.min(comic ? (wide ? 405 : 355) : (wide ? 476 : 390), ratio * base));
+    const tagWide=!!art.dataset.legal && art.dataset.turn!=='true';
+    const width = pinSetup ? Math.max(190,Math.min(440,ratio*base)) :
+      Math.max(tagWide ? 438 : wide ? 285 : 265, Math.min(comic ? (wide ? 405 : 355) : (wide ? 476 : 390), ratio * base));
     // A tall window shows the raked seats above the ring instead of empty dark.
-    const height = Math.min(base + 100, Math.max(base, width / ratio));
+    const height = Math.min(base + 100, Math.max(tagWide ? 181 : base, width / ratio));
     art.toggleAttribute('data-tall', height > base + 6);
     const x = (pinSetup?(ringCoverScene.side==='over'?269:197):250) - width / 2, y = 155 - height;
     art.setAttribute('viewBox', [x,y,width,height].join(' '));
-    // Keep the illustrated apron partner inside the wide/tag camera edge.
-    const apronX=Math.min(140,Math.max(62,x+25));
-    art.style.setProperty('--robby-apron-x',(apronX-166)+'px');
     art.setAttribute('preserveAspectRatio', 'xMidYMax meet');
     // SVG "meet" alone still paints outside its viewBox. Give partial cut-outs a real camera edge.
     for (const [key,value] of Object.entries({x,y,width,height})) $('arenaCameraRect').setAttribute(key,value);
@@ -16843,7 +16849,7 @@ function updateBoutCamera() {
       } else if (!stance || ready?.aspect) {
         // Merc's old waist-up images extended below the camera or were already clipped.
         // Keep each complete illustration above the same canvas contact line.
-        const depth = !stance ? (wide ? 108 : 116) : fightback ? (wide ? 118 : 126) : wide ? 112 : 123;
+        const depth = !stance ? (wide ? 108 : 116) : fightback ? (wide ? 118 : 126) : art.dataset.legal ? 108 : wide ? 112 : 123;
         const center=stance ? 167 : 169, floor=144;
         const width=depth*(ready?.aspect || .76);
         if (ready?.url && player.getAttribute('href') !== ready.url) player.setAttribute('href',ready.url);
@@ -17883,7 +17889,7 @@ function layoutRingCover() {
   if(state.tagAction && it.b.tag){
     const team=tagTeamArt(it);
     $('coverTagOpponent').setAttribute('href',artworkURL(team.oppApron));
-    $('coverTagTeammate').setAttribute('href',artworkURL(it.b.tag.legal==='you'?'assets/robby/robby-ring.webp':team.youApron));
+    $('coverTagTeammate').setAttribute('href',artworkURL(tagApronPaths(it,team).home));
     art.dataset.tagSave=state.tagAction;
   }
 }
@@ -18189,6 +18195,36 @@ function tagTeamArt(it) {
   const you = portraitPath('you', 'd', 'wrestler');
   return { oppLegal:theirFresh ? z : a, oppApron:theirFresh ? a : z, youApron:robby ? you : ROBBY_VS_ART,
     youApronName:robby ? (b.mask ? maskLabel() : billedName()) : 'Robby', oppSwap:theirFresh ? 'b' : 'a', youSwap:robby ? 'robby' : 'you' };
+}
+// Separate apron drawings from the legal fighters. Never leave a black
+// stand-in while a portrait loads or display the spare on the canvas at idle.
+function tagApronPaths(it,team) {
+  const b=it.b;
+  return {home:b.tag.legal==='you'?ROBBY_RING.ready:
+    circuitRingRoster()?circuitWrestlerStand(circuitRingRoster()):
+    mercRingLook(b)?'assets/action-poses/merc-ready.webp':'assets/action-poses/bushido-ready.webp',
+    away:team.oppApron};
+}
+function drawTagAprons(it,team) {
+  const paths=team?tagApronPaths(it,team):{};
+  for(const [side,cx,flip] of [['home',75,false],['away',425,true]]){
+    const slot=$(side==='home'?'tagApronHomeArt':'tagApronAwayArt'),path=paths[side];
+    if(!path){delete slot.dataset.apronPath;delete slot.dataset.ready;slot.removeAttribute('href');continue;}
+    if(slot.dataset.apronPath===path)continue;
+    slot.dataset.apronPath=path;delete slot.dataset.ready;slot.removeAttribute('href');
+    const img=warmRingPersona(path);
+    const apply=()=>{
+      if(slot.dataset.apronPath!==path || !img.naturalWidth)return;
+      const [left,top,span,tall]=PORTRAIT_FRAMES[path]||[0,0,1,1];
+      const h=86/tall,w=h*(img.naturalWidth/img.naturalHeight);
+      setSvgArt(slot,path,{x:cx-w*(left+span/2),y:73-h*(top+tall),width:w,height:h});
+      if(flip)slot.setAttribute('transform','translate('+cx*2+' 0) scale(-1 1)');
+      else slot.removeAttribute('transform');
+      slot.dataset.ready='true';
+    };
+    if(img.complete)apply();
+    else img.addEventListener('load',apply,{once:true});
+  }
 }
 function drawVsApron(it, animate) {
   const team = it.b.tag && !it.b.turnDisplayed ? tagTeamArt(it) : null;
@@ -18941,6 +18977,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   delete ringFrame.dataset.impact;
   art.dataset.legal = b.tag?.legal || '';
   art.dataset.turn = String(turn);
+  drawTagAprons(it,team);
+  art.toggleAttribute('data-tag-double',!!team && !!animate && last?.move==='pair-double' && last.motion==='strike');
   art.toggleAttribute('data-takeover',!!last && !result && b.controlLostAt===b.phase);
   art.dataset.bushidoGear = 'true';
   const roster=circuitRingRoster();
