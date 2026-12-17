@@ -23354,6 +23354,26 @@ function kayfabeRead(){
     return x;
   }catch{return null;}
 }
+const KAYFABE_PACKAGES=Object.freeze({
+  signing:{art:'assets/kayfabe/contract-desk.webp',bug:'AT RINGSIDE · CONTRACT CAM'},
+  cage:{art:'assets/kayfabe/steel-cage.webp',bug:'CAM 02 · INSIDE THE CAGE'},
+  replay:{art:'assets/kayfabe/blackout-replay.webp',bug:'REPLAY · BACKSTAGE FEED'},
+  title:{art:'assets/kayfabe/title-night.webp',bug:'MAIN EVENT · TITLE ON THE LINE'},
+  finale:{art:'assets/kayfabe/title-night.webp',bug:'SEASON FINALE · SIGN-OFF'},
+  intro:{art:'assets/kayfabe/title-night.webp',bug:'HEAT SPORTS · LIVE FROM THE ARENA'}
+});
+function kayfabePackage(run,attract) {
+  if(!run)return attract==='opening'?'intro':'';
+  if(run.phase==='finale')return 'finale';
+  if(run.round===3 && run.phase==='card')return 'signing';
+  if(run.round===5 && run.phase==='card')return 'replay';
+  const card=run.active||kayfabeCard(run);
+  return card.rule==='cage'?'cage':card.belt?'title':'';
+}
+function kayfabeMeters(run) {
+  return [['Body',run.body,run.maxBody,'body'],['Stamina',run.wind,5,'wind'],
+    ['Momentum',run.momentum,3,'heat'],['Rival Body',run.other,run.maxOther,'rival']];
+}
 let kayfabeRun=null,kayfabeIntro='opening',kayfabePick='bushido';
 function openKayfabe() {
   kayfabeRun=null;kayfabeIntro='opening';showScreen('kayfabe');renderKayfabe();
@@ -23374,6 +23394,16 @@ function renderKayfabe(){
     const img=el('img');img.alt='';img.src=artworkURL(signature&&signatures[key]?signatures[key]:reel&&KAYFABE_SELLS[key]?KAYFABE_SELLS[key]:a.art);
     img.onerror=()=>{if(reel||signature){img.onerror=null;img.src=artworkURL(a.art);}};v.append(img,el('figcaption','',a.name));return v;};
   const table=el('div','ktv-board'), controls=el('div','ktv-controls');
+  const feed=kayfabePackage(run,kayfabeIntro), packageArt=KAYFABE_PACKAGES[feed];
+  if(packageArt) {
+    table.dataset.feed=feed;
+    table.style.setProperty('--ktv-feed','url("'+artworkURL(packageArt.art)+'")');
+    table.append(el('span','ktv-feed',packageArt.bug));
+  }
+  if(finish && run.champion===run.player){
+    table.dataset.wonTitle='';
+    table.append(el('span','ktv-gold','SHOWDOWN CHAMPION'));
+  }
   $('ktvLive').textContent=finish?'● SIGN-OFF':'● LIVE';
   $('ktvClock').textContent=finish?'END OF SEASON':run?'MONTH '+(run.round+1)+' / 12':'SEASON PREMIERE';
   const header=(eyebrow,title,line)=>{const box=el('header','ktv-copy');box.append(el('p','ktv-tag',eyebrow),el('h2','',title),el('p','',line));return box;};
@@ -23420,15 +23450,26 @@ function renderKayfabe(){
       const tell=KAYFABE_TELLS[kayfabeTell(run)].line,ready=kayfabeChoices(run).includes('pin');
       panel.append(header(card.name+' · RINGSIDE COMMENTARY',ready?'He’s down!':'Read the opening',ready?'You’ve got him down and the momentum to keep him there.':tell),
         el('p','ktv-callout',run.log));
-      const stats=el('p','ktv-score','Body '+run.body+'/'+run.maxBody+' · Stamina '+run.wind+'/5 · Momentum '+run.momentum+'/3 · Rival Body '+run.other+'/'+run.maxOther);
-      stats.setAttribute('role','status');table.append(stats);
+      const stats=el('div','ktv-score');
+      stats.setAttribute('role','status');
+      for(const [label,value,max,key] of kayfabeMeters(run)) {
+        const meter=el('div','ktv-meter');meter.dataset.meter=key;
+        const line=el('span','ktv-meter-label',label+' '+value+'/'+max), rail=el('span','ktv-meter-rail'), ink=el('i');
+        ink.style.width=(100*Math.max(0,Math.min(1,value/max)))+'%';
+        rail.setAttribute('aria-hidden','true');rail.append(ink);meter.append(line,rail);stats.append(meter);
+      }
+      table.append(stats);
+      const moment=run.lastVisual==='signature'?'SIGNATURE!':ready?'COVER HIM!':run.lastVisual==='player'?'COUNTERED!':'';
+      if(moment)table.append(el('strong','ktv-impact',moment));
       for(const key of kayfabeChoices(run)){
         const label=key==='signature'?(run.player==='bushido'?'360 heel kick':run.player==='merc'?'Chokeslam':KAYFABE_MOVES[key].label):KAYFABE_MOVES[key].label;
         controls.append(pick(label,()=>{if(kayfabeCall(run,key))step(run.phase!=='match'?['bell']:key==='recover'?[]:['mat']);}));
       }
     }
-    table.append(star(run.player,'blue',run.lastVisual==='player'&&run.phase==='match',run.lastVisual==='signature'&&run.phase==='match'),el('b','ktv-vs','VS'),
-      star(rival,'red',['rival','signature'].includes(run.lastVisual)&&run.phase==='match'));
+    const signing=feed==='signing';
+    table.append(star(run.player,'blue',run.lastVisual==='player'&&run.phase==='match',run.lastVisual==='signature'&&run.phase==='match'),
+      el('b','ktv-vs',signing?'SIGN':'VS'),
+      star(signing?run.ally:rival,signing?'gold':'red',['rival','signature'].includes(run.lastVisual)&&run.phase==='match'));
     panel.append(table);
   }
   panel.append(controls);

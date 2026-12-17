@@ -6,11 +6,23 @@ const c=vm.createContext({localStorage:{setItem:(k,v)=>memory.set(k,v),getItem:k
 vm.runInContext(cut('const CIRCUIT_ROSTER','const CIRCUIT_UNLOCK_KEY')+
  cut('function circuitWrestlerStand','function circuitWrestlerDown')+
  cut('const KAYFABE_SAVE','/* Title screen backdrop')+
- '\napi={KAYFABE_CAST,KAYFABE_EPISODES,newKayfabe,kayfabeBell,kayfabeTell,kayfabeChoices,kayfabeCall,kayfabeNext,kayfabeSignOff,kayfabeCard,kayfabeAngle,kayfabeAngleKeys,kayfabeSave,kayfabeRead};',c);
+ '\napi={KAYFABE_CAST,KAYFABE_EPISODES,newKayfabe,kayfabeBell,kayfabeTell,kayfabeChoices,kayfabeCall,kayfabeNext,kayfabeSignOff,kayfabeCard,kayfabeAngle,kayfabeAngleKeys,kayfabeSave,kayfabeRead,kayfabePackage,kayfabeMeters,KAYFABE_PACKAGES};',c);
 const A=c.api, counter={rush:'counter',brace:'hold',pose:'strike'};
 assert.equal(Object.keys(A.KAYFABE_CAST).length,16);
 assert.equal(A.KAYFABE_EPISODES.length,12);
 assert.equal(A.newKayfabe('unknown'),null);
+assert.equal(A.kayfabePackage(null,'opening'),'intro');
+assert.equal(A.kayfabePackage(null,'select'),'');
+const visual=A.newKayfabe('merc');
+for(const [month,expected] of [[3,'signing'],[4,'cage'],[5,'replay']]){
+ visual.round=month;assert.equal(A.kayfabePackage(visual,'opening'),expected);
+}
+visual.round=11;visual.phase='finale';assert.equal(A.kayfabePackage(visual,'opening'),'finale');
+for(const {art} of Object.values(A.KAYFABE_PACKAGES)){
+ const p=path.resolve(__dirname,'..',art);
+ assert.equal(fs.readFileSync(p).subarray(8,12).toString(),'WEBP');
+}
+
 for(const player of Object.keys(A.KAYFABE_CAST)){
  const r=A.newKayfabe(player,11);
  assert.equal(r.field.includes(player),false);
@@ -26,7 +38,7 @@ for(const player of Object.keys(A.KAYFABE_CAST)){
    assert.equal(A.kayfabeBell(r),false);
    assert.ok(A.kayfabeAngle(r,month===3?'ally':'focus'));
   }
-  assert.ok(A.kayfabeBell(r));assert.equal(A.kayfabeCall(r,'pin'),false);
+  assert.ok(A.kayfabeBell(r));assert.equal(A.kayfabeCall(r,'pin'),false);assert.equal(A.kayfabeMeters(r).length,4);
   A.kayfabeSave(r);
   const reloaded=A.kayfabeRead();assert.equal(JSON.stringify(reloaded),JSON.stringify(r));
   for(let t=0;t<45&&r.phase==='match';t++){
