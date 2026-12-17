@@ -193,6 +193,25 @@ async function seed(page,kind){
       const visible=effects.filter(effect=>state.modal?effect.dialog===state.modal:effect.screen===state.screen);
       assert.ok(visible.length>0,'No comic entrance cue on '+name+': '+JSON.stringify(effects));
      }
+     const enforceFit=width>=1024&&height>=480&&/^(story-dialogue|story-choice|coaching-prices|booking-board|week-planner|running-order|recovery-choice|day-job-receipt|overtime|singles-match|tag-match|pin-timing)$/.test(name);
+     if(enforceFit || process.env.ISSUE_FIT) {
+      const clipped=await p.evaluate(()=>{
+       if(document.querySelector('dialog[open]'))return [];
+       const root=document.querySelector('.screen.active');
+       const nodes=[...root.querySelectorAll('button:not([hidden]),input:not([type=hidden]),#bars .bar-row,#bars .cal,.bout-meter,.ktv-meter')];
+       return nodes.flatMap(e=>{
+        const rect=e.getBoundingClientRect();if(rect.width<2||rect.height<2||getComputedStyle(e).visibility!=='visible')return [];
+        let bottom=innerHeight,top=0,right=innerWidth,left=0;
+        for(let p=e.parentElement;p;p=p.parentElement){
+         const style=getComputedStyle(p),r=p.getBoundingClientRect();
+         if(/auto|hidden|clip|scroll/.test(style.overflowY)&&p.clientHeight){bottom=Math.min(bottom,r.top+p.clientTop+p.clientHeight);top=Math.max(top,r.top+p.clientTop);}
+         if(/auto|hidden|clip|scroll/.test(style.overflowX)&&p.clientWidth){right=Math.min(right,r.left+p.clientLeft+p.clientWidth);left=Math.max(left,r.left+p.clientLeft);}
+        }
+        return rect.top<top-2||rect.bottom>bottom+2||rect.left<left-2||rect.right>right+2?[{label:e.id||e.textContent.trim().slice(0,65),rect:[rect.x,rect.y,rect.right,rect.bottom].map(Math.round),limit:[left,top,right,bottom].map(Math.round)}]:[];
+       });
+      });
+      if(clipped.length){console.log('FIT',width,height,name,JSON.stringify(clipped)); if(enforceFit || process.env.ISSUE_FIT==='strict')assert.fail('Clipped controls on '+name);}
+     }
      const rect=await locator.boundingBox();
      assert.ok(rect && rect.x+rect.width>0 && rect.x<width && rect.y+rect.height>0 && rect.y<height,'Screen anchor is outside the viewport');
      if(width>=980&&['lift','chain','timing','rope','nearfall','tuck','hot-tag','five-count','crossbody','clap'].includes(kind)){
