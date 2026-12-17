@@ -28,7 +28,7 @@ const base=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html'
   await p.waitForSelector('.timing-beat[data-hit-window]');
   await p.keyboard.down('Space');await p.waitForFunction(()=>window.result?.hit===true);await p.keyboard.up('Space');
   console.log('Mouse down and Space score before release; first release does not double-score');
-  if(process.env.PARTY_CAPTURE)await p.emulateMedia({reducedMotion:'reduce'});
+  await p.emulateMedia({reducedMotion:'reduce'});
   await p.evaluate(()=>{
     s=freshState();s.name='Andrew';s.monthN=1;
     s.scene=story.findIndex(y=>y.stage===3);s.stageSeen=3;s.known.pcyc=true;
@@ -59,7 +59,7 @@ const base=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html'
   assert.equal(crewReferral?.reason,'crew','Finishing a make-up match must not erase the earned crew referral');
   assert.match(crewReferral.copy,/ring crew/);
   assert.match(crewReferral.quote,/\$38 total/);
-  for(const [w,h,crew,venue] of [[2048,1152,'cover','pcyc'],[1366,768,'cover','pcyc'],[1024,576,'share','pcyc'],[390,844,'cover','pcyc'],[1280,720,'share','widebay']]) {
+  for(const [w,h,crew,venue] of [[2048,1152,'cover','pcyc'],[1366,768,'cover','pcyc'],[1280,720,'cover','pcyc'],[1280,480,'share','pcyc'],[1024,576,'share','pcyc'],[390,844,'cover','pcyc'],[1280,720,'share','widebay']]) {
    await p.setViewportSize({width:w,height:h});
    const quote=await p.evaluate(venue=>{
     s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,mon:222,rp:20,bod:45,sk:5,monthN:2,
@@ -71,25 +71,46 @@ const base=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html'
     return {fare:dueFare(offer),extras:bookingExtra(offer)};
    },venue);
    assert.match(await p.locator('#dialogue').textContent(),/another match or two.*No promises/);
+   const fits=async button=>{
+    const i=await button.evaluate(el=>{
+     const b=el.getBoundingClientRect();
+     return {text:el.innerText,rect:[b.left,b.top,b.right,b.bottom],clip:
+      b.left<0 || b.top<0 || b.right>innerWidth || b.bottom>innerHeight ||
+      [b.top+Math.min(8,b.height/4),b.top+b.height/2,b.bottom-Math.min(8,b.height/4)].some(y=>!el.contains(document.elementFromPoint(b.left+b.width/2,y)))};
+    });
+    assert.equal(i.clip,false,w+'×'+h+': '+i.text+' is clipped in '+await p.locator('#vn').getAttribute('data-party-phase')+' '+i.rect);
+   };
+   const sheet=async ()=>{
+    await p.waitForFunction(()=>document.querySelector('#momentPanel:not([hidden]) img')?.naturalWidth>0);
+    await p.evaluate(()=>document.fonts.ready);
+    const copy=await p.locator('#dbox').evaluate(e=>({ink:getComputedStyle(e.querySelector('#dialogue')).color,paper:getComputedStyle(e).backgroundColor,scroll:e.scrollHeight-e.clientHeight,art:e.previousElementSibling?.id}));
+    assert.equal(copy.ink,'rgb(35, 26, 32)');
+    assert.equal(copy.paper,'rgb(255, 253, 246)');
+    if(w>=1280 && h>=720)assert.ok(copy.scroll<=3,'Ordinary desktop copy should fit without scrolling: '+JSON.stringify(copy));
+    assert.equal(await p.locator('#portSvg').getAttribute('data-outfit'),'casual');
+   };
    const next=async()=>{
     const button=p.locator('#choices [data-primary=cont]');
-    if(w>=900){
-      const fits=await button.evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0 && b.bottom<=innerHeight+1 && document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===el;});
-      assert.ok(fits, w+'×'+h+': Continue is clipped in '+await p.locator('#vn').getAttribute('data-party-phase'));
-    }
+    await fits(button);
     await button.click();await p.evaluate(()=>finishTyping());
    };
    await next();assert.match(await p.locator('#dialogue').textContent(),venue==='pcyc'?/local drive.*\$20.*return fuel/:/Four hours each way.*\$80/);
    await next();
    if(w===1366 && process.env.PARTY_CAPTURE){await p.waitForTimeout(1250);await p.screenshot({path:'/tmp/ih-bday-arrival.png'});}
    assert.match(await p.locator('#dialogue').textContent(),/smoke.*takes a call/);
+   await sheet();
    assert.equal(await p.evaluate(()=>s.mon),222-quote.fare-quote.extras);
    assert.match(await p.locator('.party-trail').innerText(),new RegExp('\\$'+(quote.fare+quote.extras)+' total'));
    await next();assert.ok(await p.evaluate(()=>validState(parseSave(localStorage.getItem(SAVE_KEY)).s)));
    assert.equal(await p.locator('#momentPanel img').getAttribute('src').then(x=>x.includes('party-crew-choice')),true);
    if(w===1366 && process.env.PARTY_CAPTURE){await p.waitForTimeout(700);await p.screenshot({path:'/tmp/ih-bday-crew.png'});}
+   for (const btn of await p.locator('[data-party-crew]').all()) await fits(btn);
    const beforeRep=await p.evaluate(()=>s.rp);
    await p.locator('[data-party-crew="'+crew+'"]').click();await p.evaluate(()=>finishTyping());
+   await sheet();
+   await fits(p.locator('#choices [data-primary=cont]'));
+   assert.equal(await p.locator('#prole').textContent(),'Ring crew');
+   if(process.env.PARTY_CAPTURE && w===1366)await p.screenshot({path:'/tmp/ih-bday-crew-result.png'});
    if(errors.length)throw Error(errors.join(' | '));
    assert.equal(await p.evaluate(()=>s.q[s.qi].head),crew==='cover'?'3 hours later':'4 hours later');
    const result=await p.evaluate(()=>{
@@ -112,7 +133,24 @@ const base=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html'
 
    await p.evaluate(()=>{s.qi=s.q.findIndex(row=>row.t==='call');show();finishTyping();});
    assert.equal(await p.evaluate(()=>validState(parseSave(localStorage.getItem(SAVE_KEY)).s)),true);
-   await p.evaluate(()=>{takeShowCall(s.q[s.qi],'talk');finishTyping();});
+   const wind=await p.evaluate(()=>s.q[s.qi].bout.b.wind);
+   const stamina=p.locator('.running-order-stats meter[aria-label="Starting Stamina"]');
+   assert.ok(await stamina.isVisible());
+   assert.equal(await stamina.evaluate(x=>x.value),wind);
+   const rope=p.locator('[data-show-approach="check"]');
+   assert.match(await rope.innerText(),/Unlock a clean rope break/);
+   assert.doesNotMatch(await rope.innerText(),/Starting Stamina/);
+   for (const btn of await p.locator('[data-show-approach]').all()) await fits(btn);
+   await rope.click();await p.evaluate(()=>finishTyping());
+   const check=await p.evaluate(()=>{
+    const next=structuredClone(s.q[s.qi+1].b);next.phase=1;next.wind=3;
+    const canUse=boutOptions(next).some(([id])=>id==='party-rope-break');
+    const withoutPrep=boutOptions({...next,checked:false}).some(([id])=>id==='party-rope-break');
+    const wear=next.wear;
+    const worked=wrestleBeat(next,'party-rope-break');
+    return [next.checked,s.q[s.qi+1].b.wind,canUse,withoutPrep,!!worked,next.wind,next.wear-wear];
+   });
+   assert.deepEqual(check,[true,wind,true,false,true,4,0]);
    assert.equal(await p.evaluate(()=>s.mon),result.cash,'the pre-bell call must not charge the trip twice');
    await next();
    await p.evaluate(()=>{

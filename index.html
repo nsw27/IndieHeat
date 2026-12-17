@@ -2449,8 +2449,10 @@
                     <image id="traineeReady" x="305" y="36" width="120" height="145" preserveAspectRatio="xMidYMax meet"/>
                     <image id="traineeScared" x="298" y="32" width="128" height="150" preserveAspectRatio="xMidYMax meet"/>
                   </g>
-                  <ellipse id="paintedPlayerShadow" fill="#201925" opacity=".56" aria-hidden="true"/>
                   <g id="boutBushido">
+                    <g id="paintedPlayerShadow" fill="#201925" aria-hidden="true">
+                      <ellipse opacity=".45"/><ellipse opacity=".52"/>
+                    </g>
                     <image id="bushidoStance" x="96" y="8" width="168" height="210" preserveAspectRatio="xMidYMin meet"/>
                     <image id="bushidoReach" x="72" y="12" width="200" height="200" preserveAspectRatio="xMidYMin meet"/>
                     <image id="bushidoGuard" x="100" y="6" width="160" height="205" preserveAspectRatio="xMidYMin meet"/>
@@ -2497,6 +2499,15 @@
                   </g>
                   <g id="paintedOpponent">
                     <g transform="translate(656 0) scale(-1 1)"><image id="oppGlow" x="275" y="12" width="140" height="180" preserveAspectRatio="xMidYMin meet"/></g>
+                  </g>
+                  <g id="birthdaySpot" aria-hidden="true">
+                    <ellipse cx="327" cy="133" rx="25" ry="2.7" fill="#382a26" opacity=".43"/>
+                    <image id="birthdayRivalKnee" preserveAspectRatio="none"/>
+                    <g id="birthdayKid">
+                      <ellipse cx="289" cy="133" rx="13" ry="2.4" fill="#382a26" opacity=".44"/>
+                      <image id="birthdayKidReady" preserveAspectRatio="none"/>
+                      <image id="birthdayKidChop" preserveAspectRatio="none"/>
+                    </g>
                   </g>
                   <g id="npcActionLayer" aria-hidden="true">
                     <ellipse id="npcActionShadow" fill="#29201f" opacity=".50"/>
@@ -6258,6 +6269,7 @@ const MOMENTS = {
   redgumExterior: { src:'assets/moments/redgum-shed-exterior.webp', room:'street', alt:'Redgum’s rusty training shed, with the roller door open and long grass outside.', panel:'#282020', edge:'#cd935f', ink:'#f7e0c4', pos:'center' },
   partyLocalRoad: { src:'assets/moments/party-local-drive.webp', room:'road', alt:'A car tows the ring trailer through local suburban streets on Saturday morning.', panel:'#182636', edge:'#e5aa78', ink:'#f6e4cb', pos:'center' },
   partyCrew: { src:'assets/moments/party-crew-choice.webp', room:'yard', alt:'The ring is still in pieces. Bushido waits at the heavy end while a crew member takes a call.', panel:'#292326', edge:'#e5aa78', ink:'#f6e4cb', pos:'center' },
+  partyCrewDone: { src:'assets/locations/off-ring/birthday-side.webp', room:'partySide', alt:'Balloons and the cake table beside the lawn after the crew has set up.', panel:'#273021', edge:'#cbb980', ink:'#fff6dc', pos:'center' },
   partySetup: { src:'assets/moments/party-ring-setup.webp', room:'yard', alt:'Wrestlers unload boards and set up a ring on a front lawn strung with balloons and bunting.', panel:'#292326', edge:'#e5aa78', ink:'#f6e4cb', pos:'center' },
   firstPay: { src:'assets/moments/first-pay.webp', room:'street', alt:'After the show, Bushido takes his first pay envelope outside the hall.', panel:'#21191a', edge:'#e2a477', ink:'#fce7d1', pos:'center' },
   connorCoaches: { src:'assets/moments/connor-coaches.webp', room:'shed', alt:'Connor leans on the ropes at Redgum and talks a trainee through a hold.', panel:'#241d24', edge:'#bb9bd7', ink:'#f3e6f9', pos:'center' },
@@ -6755,7 +6767,7 @@ function sceneLook(it=s.q?.[s.qi], bg=curBg, chapter=story[s.scene], step=s.step
     return s.circuit ? 'weights' : 'training';
   }
   if (['recovery-story','injury-review','gap','corner-night'].includes(it?.t)) return 'casual';
-  if (['party-drive','party-arrival'].includes(it?.kind)) return 'casual';
+  if (['party-drive','party-arrival','party-crew-result'].includes(it?.kind)) return 'casual';
   if (bg==='trainingYard' && chapter?.steps[0]?.paidIntro && step<=5) return 'casual';
   if (Object.hasOwn(PLAYER_OUTFIT_BY_PLATE,bg)) return PLAYER_OUTFIT_BY_PLATE[bg];
   if (it?.look && Object.hasOwn(PLAYER_ART,it.look)) return it.look;
@@ -6822,7 +6834,7 @@ function setLeft(mood, handprint, outfit){
   const wrestling = current?.t === 'bout' || current?.t === 'call' || isPartyScene(current);
   const recap = current?.t === 'res' && current.matchCard;
   const mask = usesMaskBilling(current);
-  const partyRole = isPartyScene(current) ? current.ctx?.bg === 'partySetup' ? 'Ring setup'
+  const partyRole = isPartyScene(current) ? (current.ctx?.bg === 'partySetup' || current.kind === 'party-crew-result') ? 'Ring crew'
     : current.t === 'pay' || current.kind === 'env' ? 'Pack-down'
     : current.kind === 'party-drive' ? 'On the road'
     : current.t === 'party-crew' ? 'Ring setup'
@@ -10003,6 +10015,7 @@ function renderQRes(it){
     updateBars(old); save();
   }
   if (it.plate) setBg(it.plate);
+  if (it.kind==='party-crew-result') setBg('partyCrewDone');
   if (it.plate === 'firstPay') setLoc('The back door', 'After the show · First pay envelope');
   if (it.plate === 'firstShirtTable') setLoc('Redgum', 'Merch table · First sales');
   // Injuries affect the result text and mood, not where the scene takes place.
@@ -14987,10 +15000,9 @@ function hasRingsideCamera(it) {
 function applyShowCallPrep(b, approach) {
   let text = prepareBout(b, approach);
   if (approach === 'check') {
+    if (b.carny === 'party') return 'The ref shows you where he can see your hand on the bottom rope. You agree on the break so it won’t turn into another bump.';
     b.wind = boutLimit(b.wind + 1, 6);
-    text = b.carny === 'party'
-      ? 'The ref shows you which corner is close to the chairs. You take the rest of the minute to warm up instead of rushing straight into gear.'
-      : text + ' You use the rest of the minute to warm up instead of going out cold.';
+    text += ' You use the rest of the minute to warm up instead of going out cold.';
     if (b.format !== 'sprint' && canUseScoutedRead({...b, scouted:true, phase:1})) {
       b.scouted = true;
       text += ' You stay by the curtain long enough to see how your opponent likes to get control.';
@@ -15010,6 +15022,7 @@ function showCallPrepRead(b, approach) {
     !s.circuit && s.sk<30 ? '+1 Skill' : ''].filter(Boolean).join(' · ');
   if (approach === 'fire') return [heat ? '+'+heat+' Opening Crowd' : 'Crowd already at full volume',windText].join(' · ');
   if (approach === 'lift') return 'Help unload in exchange for a seat · '+windText;
+  if (approach === 'check' && b.carny === 'party') return 'Unlock a clean rope break · No extra Body wear';
   return [b.ring==='soft' ? 'Find firm footing for lifts' : b.ring==='tight' ? 'Learn the rope-break reach' : 'Check the mat and ropes',
     windText,
     next.scouted && !b.scouted ? 'Unlock a read when they take control' : ''].filter(Boolean).join(' · ');
@@ -15268,7 +15281,7 @@ function renderShowCall(it){
       ['reel-no','Stick to the match you were booked for']
     ] : [
     ['talk', b.faceCoach ? 'Walk the rookie through the calls before doors' : 'Walk through the match together'],
-    ['check', b.carny === 'party' ? 'Warm up and check the ropes' : 'Check the ring and watch the opener'],
+    ['check', b.carny === 'party' ? 'Check the ropes with the ref' : 'Check the ring and watch the opener'],
     ['fire', b.carny === 'party' ? 'Get the kids chanting before the bell' : 'Work the aisle before the bell'],
     ...(b.circuitHeadline ? [['circuit-heel','Wind up the home crowd'],['circuit-selfish','Keep the entrance camera for yourself']] : []),
     ...(b.carny !== 'party' && hasRingsideCamera(it) ? [['photo', b.production === 'camera' ? 'Talk to the ringside camera operator' : 'Talk to the ringside photographer']] : [])
@@ -15325,11 +15338,19 @@ function renderShowCall(it){
     badge.className = 'starting-trust';
     badge.textContent = 'Current Trust ' + b.trust + '/4';
     badge.title = 'How willing the wrestler you’re working with is to follow your calls in this match. Your prep can change this before the bell.';
-    const pace = document.createElement('strong');
+    const pace = document.createElement('span');
     pace.className = 'starting-pace';
-    pace.textContent = 'Stamina '+Math.max(0,b.wind-(country ? countryArrivalCosts(it).wind : 0))+'/6 · Crowd '+b.heat+'/6';
-    pace.title = 'Current starting values before this choice.';
-    stats.append(badge,pace);
+    const wind=Math.max(0,b.wind-(country ? countryArrivalCosts(it).wind : 0));
+    const windLabel=document.createElement('strong');
+    windLabel.textContent='Starting Stamina '+wind+'/6';
+    const meter=document.createElement('meter');
+    meter.setAttribute('aria-label','Starting Stamina');
+    meter.min=0;meter.max=6;meter.value=wind;
+    pace.append(windLabel,meter);
+    const crowd=document.createElement('strong');
+    crowd.className='starting-crowd';
+    crowd.textContent='Opening Crowd '+b.heat+'/6';
+    stats.append(pace,badge,crowd);
     rows.append(stats);
     note.append(image,rows);
     details.append(note);
@@ -16860,6 +16881,30 @@ function renderRingReferee(b, venue) {
   art.dataset.refArt=key;
 }
 
+function paintBushidoContacts(center,width,floor,backDepth=5) {
+  [...$('paintedPlayerShadow').children].forEach((shadow,i)=>{
+    const d=i?1:-1;
+    const attrs={cx:center+d*width*.32,cy:floor-(i?.6:backDepth),rx:Math.max(3,width*.15),ry:i?2:1.6};
+    for(const [key,value] of Object.entries(attrs))shadow.setAttribute(key,value);
+  });
+}
+
+function paintBirthdaySpot(it,stance,animate,turn) {
+  const {b}=it, art=$('boutArt');
+  const made = b.carny==='party' && !turn && (b.last?.move==='party-chop' || (b.last?.move==='party-kid-help' && b.partyKid==='hero'));
+  art.toggleAttribute('data-birthday-spot',made);
+  art.toggleAttribute('data-birthday-spot-motion',made && animate);
+  if(!made)return;
+  const sell=opponentSellingArt(stance,it.opp);
+  const custom=it.opp==='Damian' ? 'assets/party-ring/damian-knee.webp' : OPPONENT_RISE_ART[sell] || '';
+  art.toggleAttribute('data-birthday-rival-cel',!!custom);
+  const image=$('birthdayRivalKnee');
+  if(custom)setSvgArt(image,custom,{x:294,y:64,width:66,height:69});
+  else image.removeAttribute('href');
+  setSvgArt($('birthdayKidReady'),'assets/party-ring/kid-windup.webp',{x:274,y:74,width:24,height:59});
+  setSvgArt($('birthdayKidChop'),'assets/party-ring/kid-chop.webp',{x:273,y:74,width:38.4,height:59});
+}
+
 function updateBoutCamera() {
   const art = $('boutArt');
   const motion = art.dataset.motion || '';
@@ -16975,7 +17020,7 @@ function updateBoutCamera() {
       const frames = { stance:[104,31,140,143], guard:[106,29,139,123], reach:[106,26,143,128] };
       const fightback=stance && pose==='reach' && art.hasAttribute('data-fightback-pose');
       const ready=art.dataset.approvedGear!=='false' && (!stance ? matchPoseReady['merc-'+MERC_RING[pose]]
-        : fightback ? matchPoseReady['bushido-fightback'] : pose==='stance' && matchPoseReady['bushido-ready']);
+        : matchPoseReady[pose==='stance' ? 'bushido-ready' : 'bushido-fightback']);
       if (roster) {
         const bout=s.q?.[s.qi]?.b;
         const path=circuitWrestlerPose(roster,pose,matchMoveBeat(bout?.last,bout));
@@ -16985,19 +17030,17 @@ function updateBoutCamera() {
         const [left,top,span,tall,aspect]=PORTRAIT_FRAMES[path] || [0,0,1,1,native];
         const height=(airborne?68:roster.style==='original' && pose==='guard'?95:105)/tall,width=height*aspect,center=airborne?218:running?219:166,floor=airborne?119:140;
         for(const [key,value] of Object.entries({x:center-width*(left+span/2),y:floor-height*(top+tall),width,height}))player.setAttribute(key,value);
-        const shadow=$('paintedPlayerShadow');
-        for(const [key,value] of Object.entries({cx:center,cy:airborne?139:floor-1,rx:width*span*(airborne?.29:.40),ry:3.8}))shadow.setAttribute(key,value);
+        paintBushidoContacts(center,width*span,airborne?140:floor);
         art.dataset.playerGround='ready';
-      } else if (!stance || ready?.aspect) {
+      } else if (!stance || ready?.aspect || art.dataset.approvedGear!=='false') {
         // Merc's old waist-up images extended below the camera or were already clipped.
         // Keep each complete illustration above the same canvas contact line.
         const depth = !stance ? (wide ? 108 : 116) : fightback ? (wide ? 118 : 126) : art.dataset.legal ? 108 : wide ? 112 : 123;
         const center=stance ? 167 : 169, floor=144;
-        const width=depth*(ready?.aspect || .76);
+        const width=depth*(ready?.aspect || (stance ? pose==='stance' ? 595/740 : 481/720 : .76));
         if (ready?.url && player.getAttribute('href') !== ready.url) player.setAttribute('href',ready.url);
         for (const [key,value] of Object.entries({x:center-width/2,y:floor-depth,width,height:depth})) player.setAttribute(key,value);
-        const shadow=$('paintedPlayerShadow');
-        for (const [key,value] of Object.entries({cx:center,cy:floor-1,rx:width*.40,ry:3.8})) shadow.setAttribute(key,value);
+        paintBushidoContacts(center,width,floor,pose==='stance'?6:4);
         art.dataset.playerGround='ready';
       } else {
         const [x,y,w,h]=frames[pose];
@@ -17032,7 +17075,7 @@ function strategicPayoff(b, move, heatBefore, trustBefore) {
   if (move === 'give-two') return 'He got his near fall. He’ll work the finish the way you agreed.';
   if (move === 'take-two') return 'You got the near fall. The crowd thinks you might win it.';
   if (move === 'party-chop' || move === 'party-kid-help') return 'The kid got his moment. The lawn is with you now.';
-  if (move === 'party-high-five') return b.heat<heatBefore ? 'You got your breath back, but lost some of the noise.' : 'You got your breath and warmed up the front row.';
+  if (move === 'party-high-five') return b.heat<heatBefore ? 'You got your breath back, but lost some of the noise.' : 'You got your breath back while the front row reached for high-fives.';
   if (move === 'wait-crowd' && b.heat > heatBefore) return 'You waited and they came to you. That’s the breath you needed.';
   if (move === 'booked') return 'You did the job. The booker saw it.';
   if (move === 'rush') return 'Big opening. You spent breath you may want later.';
@@ -19315,9 +19358,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   } else {
     for (const [pose, file] of Object.entries(bushidoMatchFile)) {
       if (pose === 'fist' || pose === 'open') continue;
-      const ready=pose==='reach' && fightbackPose ? matchPoseReady['bushido-fightback'] :
-        pose==='stance' && b.bushidoGear!==false && matchPoseReady['bushido-ready'];
-      const href = roster ? artworkURL(circuitWrestlerPose(roster,pose,matchMoveBeat(last,b))) : ready?.aspect ? ready.url : artworkURL('assets/bushido/match/' + file + '.png');
+      const approved=!b.drill && b.bushidoGear!==false;
+      const href=roster ? artworkURL(circuitWrestlerPose(roster,pose,matchMoveBeat(last,b))) :
+        approved ? artworkURL('assets/action-poses/bushido-'+(pose==='stance'?'ready':'fightback')+'.webp') :
+        artworkURL('assets/bushido/match/'+file+'.png');
       if (bushidoMatchArt[pose].getAttribute('href') !== href) {
         bushidoMatchArt[pose].dataset.ready = '';
         bushidoMatchArt[pose].setAttribute('href', href);
@@ -19540,6 +19584,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   if(!groundDropWindow(b) && !['leg-drop','elbow-drop'].includes(impact))
     playOpponentSelling(it,baseOpponentStance,baseOpponentStance,impact,animate,turn);
   if(pinVictory && !animate)showLeroyAfterCount(it);
+  paintBirthdaySpot(it,baseOpponentStance,animate,turn);
   updateBoutCamera();
   if (animate && !countedFinish && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
     if (s.q?.[s.qi] === it && $('vn').classList.contains('in-bout')) {
@@ -20447,14 +20492,14 @@ function mountCallCarousel(box,heading,count,open,locked) {
   }));
   box.append(confirm);
   function deck(){return showingLocks?locked:open;}
-  function draw(){
+  function draw(allowSpread=true){
     const list=deck(), active=list[index];
     const single=!showingLocks && list.length===1;
     const agreed=single && /^(booked|safe-singles)$/.test(active.dataset.move) && $('boutArt').dataset.drill==='true';
     box.toggleAttribute('data-single-call',single);
     count.textContent=agreed?'Agreed finish':single?'One move':list.length?(showingLocks?'Locked ':'Move ')+(index+1)+' of '+list.length:'No moves';
     heading.toggleAttribute('data-locks-open',showingLocks);
-    const print=!showingLocks && list.length>=2 && list.length<=3 && contactSheet.matches &&
+    const print=allowSpread && !showingLocks && list.length>=2 && list.length<=3 && contactSheet.matches &&
       $('vn').hasAttribute('data-print-sheet');
     box.toggleAttribute('data-move-spread',print);
     for(const [card,view] of previews){
@@ -20462,8 +20507,10 @@ function mountCallCarousel(box,heading,count,open,locked) {
       view.hidden=card!==active && (!print || slot<0);
       view.toggleAttribute('data-current-call',card===active);
       if(slot>=0)view.style.setProperty('--call-number',String(slot+2));
-      if(print && slot>=0)view.onclick=()=>{index=slot;draw();confirm.focus({preventScroll:true});};
-      else view.onclick=null;
+      if(print && slot>=0){
+        view.onpointerenter=e=>{if(e.pointerType==='mouse' && index!==slot){index=slot;draw();}};
+        view.onclick=()=>{index=slot;draw();confirm.focus({preventScroll:true});};
+      }else view.onpointerenter=view.onclick=null;
     }
     confirm.style.setProperty('--call-number',String(index+2));
     prev.hidden=next.hidden=single;
@@ -20476,6 +20523,11 @@ function mountCallCarousel(box,heading,count,open,locked) {
     }else{confirm.removeAttribute('aria-describedby');confirm.removeAttribute('aria-label');}
     locks.textContent=showingLocks?'Back to available':'Locked moves ('+locked.length+')';
     locks.setAttribute('aria-expanded',String(showingLocks));
+    if(print && [...previews.values()].some(view=>{
+      if(view.hidden)return false;
+      const copy=view.querySelector('.bout-action-copy');
+      return copy && copy.getBoundingClientRect().bottom>view.getBoundingClientRect().bottom-2;
+    }))return draw(false);
     box.scrollTop=0;const panel=previews.get(active);
     if(panel){
       panel.scrollTop=0;
@@ -20506,9 +20558,12 @@ function mountCallCarousel(box,heading,count,open,locked) {
   if(open.length && locked.length)nav.append(locks);
   nav.refreshPrint=draw;
   heading.append(nav);draw();
+  document.fonts.ready.then(()=>{if(nav.isConnected)draw();});
 }
-matchMedia('(min-width:1150px) and (min-height:650px)').addEventListener('change',()=>{
-  document.querySelector('.match-call-pages')?.refreshPrint?.();
+let resizeCallDeck=0;
+window.addEventListener('resize',()=>{
+  cancelAnimationFrame(resizeCallDeck);
+  resizeCallDeck=requestAnimationFrame(()=>document.querySelector('.match-call-pages')?.refreshPrint?.());
 });
 function arrangeMatchCalls(box) {
   const cards=[...box.querySelectorAll('button[data-move]')];

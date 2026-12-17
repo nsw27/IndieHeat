@@ -413,7 +413,7 @@ function routineTrustCapped(b, move) {
 const PARTY_MOVES = {
   0: [['lock','Start with a slow lock-up'],
       ['party-hat','Steal the birthday kid’s party hat'],
-      ['party-high-five','High-five the front row']],
+      ['party-high-five','Catch your breath with a high-five']],
   1: [['party-kid-help','Let the birthday kid “save” the day'],
       ['party-gentle','Keep it gentle'],
       ['party-big-bump','Give the uncle the big bump']]
@@ -423,9 +423,10 @@ function partyMoves(b) {
   const moves = PARTY_MOVES[b.phase].map(m => [...m]);
   if (!b.mask && b.phase === 0) {
     const hat = moves.findIndex(m => m[0] === 'party-hat');
-    if (hat >= 0) moves[hat] = ['party-chop', 'Give the kid his big opening'];
+    if (hat >= 0) moves[hat] = ['party-chop', 'Set up the kid’s chop'];
   }
   if(b.phase===1 && b.partyOpenedWithKid) moves[0]=['party-chant','Let the kids lead a chant'];
+  if (b.phase===1 && b.checked) moves.push(['party-rope-break','Take a clean rope break']);
   if(b.phase===1 && b.cleanStrength===true && b.bushidoGear!==false && !b.mask)
     moves.push(['party-test-strength','Challenge him to a test of strength']);
   return moves;
@@ -1537,7 +1538,7 @@ function matchChoiceHint(b, key) {
     case 'skill-redirect': return '8 Skill · −1 Stamina · +1 Trust · No bump';
     case 'party-hat': return 'Give the kids a villain to scream at · Costs 1 Stamina';
     case 'party-chop': return 'Big opening cheer · Use the kid’s one big moment now';
-    case 'party-high-five': return b.heat>=4 ? 'Catch your breath. The loud crowd cools.' : 'Catch your breath and warm up the front row.';
+    case 'party-high-five': return b.heat>=4 ? 'Catch your breath. The loud crowd cools.' : 'Catch your breath. No extra Crowd.';
     case 'party-kid-help': return 'Give the kid his big moment · No fall';
     case 'party-chant': return 'Keep the kids cheering without taking a fall';
     case 'party-gentle': return 'Give the parent the gentler match they asked for';
@@ -1555,6 +1556,7 @@ function matchChoiceHint(b, key) {
     case 'cut-stick': return 'Keep the agreed cutoff. He wanted more time.';
     case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
+    case 'party-rope-break': return 'Get a breath without taking a bump';
     case 'lock': return partyBooking(b) ? 'Set the pace together and build Trust' : 'Settle him into a hold so he follows your next call';
     case 'chest-chop': return 'Stay on your feet · Hit the cue for a bigger crowd reaction';
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Hard on a sore knee';
@@ -2462,12 +2464,12 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text = 'You pluck the paper hat off the birthday kid and put it on yourself. Twenty children scream at once. Your opponent points at you like a sheriff, and now the whole lawn knows what this match is about.';
     } else if (move === 'party-chop') {
       b.heat += 3; b.wind--;b.partyOpenedWithKid=true;
-      text = 'You spend a breath getting the birthday kid to the apron. Your opponent sells his little chop and the lawn erupts. That’s his big moment done; you won’t ask him to do it twice.';
+      text = 'You guide him down onto one knee and wave the birthday kid through. The kid mimes a chop. Your opponent throws his head back and the lawn erupts. One big moment is enough.';
     } else if (move === 'party-high-five') {
-      b.heat += heatBefore>=4 ? -1 : 1; b.wind+=2; b.trust--;
+      b.heat -= heatBefore>=4 ? 1 : 0; b.wind+=2; b.trust--;
       text = 'You walk the apron slapping every small hand that reaches up. You get your breath back.'
         + (heatBefore>=4 ? ' The front row keeps smiling, but the rest of them stop shouting while they wait for the next exchange.' :
-          ' One kid comes back for a second go. A few more start calling out.');
+          ' One kid comes back for a second go. You take the extra breath before getting back to the match.');
     } else if (move === 'party-kid-help') {
       b.partyKid = partyKidReady(b) ? 'hero' : 'froze';
       if (b.partyKid === 'hero') {
@@ -2485,6 +2487,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text=synced ? 'You clap right with the kids. Their chant carries over the fence. Your opponent wants to get on with it, but the lawn is yours.'
         : quality==='untimed' ? 'You let the front row keep their chant. Your opponent has to wait for your call.'
         : 'You clap out of time. The front row tries to follow you and the chant falls apart. Your opponent taps your wrist: “Finish.”';
+    } else if (move === 'party-rope-break') {
+      b.wind++;b.position='ropes';b.partyGentle=true;motion='rope-break';
+      text='You get a hand to the bottom rope where the ref can see it. He calls the break. You get a breath without another bump.';
     } else if (move === 'party-test-strength') {
       b.heat+=2; b.trust++; b.wind-=2; b.partyGentle=true;
       text='He leans in. One kid yells, “Push back!” The whole front row joins in.';
@@ -2496,7 +2501,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text = 'You take the big back bump the uncle keeps calling for. There’s no spring in a ring on a lawn. The kids cheer, the uncle claps, and the parent puts a hand over the youngest one’s eyes.';
     }
     if (b.phase===1 && shortMatchPsychology(b) && move!=='party-big-bump')
-      text+=move==='party-test-strength' ? ' He breaks the grip and catches your wrist.' : ' He straightens up first and takes your wrist. The kids shout for you to get free.';
+      text+=move==='party-test-strength' ? ' He breaks the grip and catches your wrist.' :
+        move==='party-rope-break' ? ' You step off the ropes and he takes the wrist again. The kids want you to get free.' :
+        ' He straightens up first and takes your wrist. The kids shout for you to get free.';
   }
   else if (b.phase === 0) {
     if (move === 'lock') {
