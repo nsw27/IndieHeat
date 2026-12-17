@@ -29,6 +29,7 @@ const sizes=[[1366,768],[1280,480],[2560,720],[1024,768],[390,844]];
    assert.equal(first,'Shane Danger');
    await stage.getByRole('button',{name:'Next wrestler'}).evaluate(e=>e.click());
    await stage.locator('.ring-walkout-art[data-painted]').waitFor({state:'attached',timeout:15000});
+   await page.waitForFunction(expected=>{const r=document.querySelector(".walkout-camera")?.getBoundingClientRect();return r&&Math.abs(r.width/r.height-expected)<.012;},width>=700?1920/819:960/490,{polling:100,timeout:6500});
    const check=await stage.evaluate((el)=>{
     const camera=el.querySelector('.walkout-camera'),r=camera.getBoundingClientRect(),ref=camera.querySelector('.walkout-ref'),
       front=camera.querySelector('.walkout-foreground'),ring=camera.querySelector('.walkout-ring'),actor=camera.querySelector('.walkout-active');
