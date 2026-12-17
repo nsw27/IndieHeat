@@ -419,6 +419,8 @@ function partyMoves(b) {
     if (hat >= 0) moves[hat] = ['party-chop', 'Give the kid his big opening'];
   }
   if(b.phase===1 && b.partyOpenedWithKid) moves[0]=['party-chant','Let the kids lead a chant'];
+  if(b.phase===1 && b.cleanStrength===true && b.bushidoGear!==false && !b.mask)
+    moves.push(['party-test-strength','Challenge him to a test of strength']);
   return moves;
 }
 // These choices are for ordinary exchanges. Incident, practice, rivalry
@@ -1139,6 +1141,7 @@ function matchMoveRequirements(b, key) {
       missing.push('Protect your knee · take the grounded follow-up');
   }
   if (key==='two-rope') { wind(1); trust(1); }
+  if (key==='party-test-strength') wind(2);
   if (key==='swerve-counter') { wind(2);skill(8); }
   if (['shane-steal-focus','declan-read-finish','crowd-ride'].includes(key)) wind(1);
   if (['declan-yield-finish','shane-feed-focus'].includes(key)) wind(2);
@@ -1505,6 +1508,7 @@ function matchChoiceHint(b, key) {
     case 'party-kid-help': return 'Give the kid his big moment · No fall';
     case 'party-chant': return 'Keep the kids cheering without taking a fall';
     case 'party-gentle': return 'Give the parent the gentler match they asked for';
+    case 'party-test-strength': return 'Make the front row think you’re about to give in. No fall.';
     case 'party-big-bump': return 'The uncle shares the clip if you keep the finish · +1 Crowd Appeal';
     case 'squeeze-ok': return b.wind >= 3 ? 'Keep the pace · He trusts your call' : 'Pushing through when tired costs Body and Trust';
     case 'squeeze-slow': return 'Get your breath back · He trusts you more · The crowd gets restless';
@@ -2397,7 +2401,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   else if (partyBooking(b) && (move==='lock'||move.startsWith('party-'))) {
     if (move === 'lock') {
       b.heat++;b.trust+=2;b.wind--;
-      text='You start with a slow lock-up. The front row can follow the hands, and your opponent knows you’re not about to rush him.';
+      text='You tie up slow. The front row leans in, and your opponent settles into your pace.';
     } else if (move === 'party-hat') {
       b.heat += 3; b.trust--; b.wind--; motion = 'strike';
       text = 'You pluck the paper hat off the birthday kid and put it on yourself. Twenty children scream at once. Your opponent points at you like a sheriff, and now the whole lawn knows what this match is about.';
@@ -2426,6 +2430,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text=synced ? 'You clap right with the kids. Their chant carries over the fence. Your opponent wants to get on with it, but the lawn is yours.'
         : quality==='untimed' ? 'You let the front row keep their chant. Your opponent has to wait for your call.'
         : 'You clap out of time. The front row tries to follow you and the chant falls apart. Your opponent taps your wrist: “Finish.”';
+    } else if (move === 'party-test-strength') {
+      b.heat+=2; b.trust++; b.wind-=2; b.partyGentle=true;
+      text='He leans in. One kid yells, “Push back!” The whole front row joins in.';
     } else if (move === 'party-gentle') {
       b.heat++; b.trust+=2; b.wind--; b.partyGentle=true;
       text = 'You make a meal of one big stomp. Three kids copy you. Your opponent takes the light fall you agreed on, and the parent gives you a thumbs-up.';
@@ -2434,7 +2441,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text = 'You take the big back bump the uncle keeps calling for. There’s no spring in a ring on a lawn. The kids cheer, the uncle claps, and the parent puts a hand over the youngest one’s eyes.';
     }
     if (b.phase===1 && shortMatchPsychology(b) && move!=='party-big-bump')
-      text+=' He straightens up first and takes your wrist. The kids shout for you to get free.';
+      text+=move==='party-test-strength' ? ' He breaks the grip and catches your wrist.' : ' He straightens up first and takes your wrist. The kids shout for you to get free.';
   }
   else if (b.phase === 0) {
     if (move === 'lock') {

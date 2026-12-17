@@ -61,7 +61,7 @@ url.searchParams.set('fast','1');
       buildTimeline();updateTimeline(3);
       const ctx={loc:'A kid’s birthday party',place:'On the lawn',bg:'partySetup'};
       const it=makeBout({opp:'Mister Clean',caller:'veteran',finish:'win',venue:'widebay',ctx});
-      Object.assign(it.b,{carny:'party',phase:0,heat:4,wind:1,trust:3,format:'sprint'});
+      Object.assign(it.b,{carny:'party',phase:0,heat:2,wind:5,trust:1,format:'sprint'});
       s.q=[it];s.qi=0;show();
     });
     await page.waitForFunction(()=>!!document.querySelector('#boutArt[data-illustrated="party"]'));
@@ -90,6 +90,31 @@ url.searchParams.set('fast','1');
     await page.locator('.move-slide-prev').click();
     await page.locator('.move-slide-confirm').click();
     await page.waitForFunction(()=>s.q[s.qi].b.last || document.querySelector('#choices .timing-beat'));
+    await page.waitForFunction(()=>s.q[s.qi].b.last?.move==='lock');
+    assert.ok(await page.locator('#matchPlateArt').isVisible(),'The chosen tie-up should get its own art');
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#dialogue')).color==='rgb(45, 24, 23)');
+    await shot('birthday-tie-up');
+    await page.evaluate(()=>finishTyping());
+    await page.locator('#choices button[data-primary=cont]').click();
+    const strength=page.locator('#choices button[data-move=party-test-strength]');
+    const details=await strength.evaluate(el=>document.querySelector('.match-call-pages').detailsFor(el).id);
+    const choose=page.locator('.move-slide-confirm');
+    for(let i=0;i<8&&await choose.getAttribute('aria-describedby')!==details;i++)await page.locator('.move-slide-next').click();
+    assert.equal(await choose.getAttribute('aria-describedby'),details);
+    await page.waitForFunction(id=>document.querySelector('#'+id+' img[src*="party-clean-strength"]')?.naturalWidth>0,details);
+    await inView('.move-slide-confirm');
+    await shot('birthday-strength-card');
+    await choose.click();
+    const outcome=await page.evaluate(()=>{
+      const b=s.q[s.qi].b,last=b.last;
+      return [last.move,b.heat-last.heatBefore,b.wind-last.windBefore,b.trust-last.trustBefore,b.wear-last.wearBefore,!!last.result,!!parseSave(localStorage.getItem(SAVE_KEY)).s];
+    });
+    assert.deepEqual(outcome,['party-test-strength',2,-2,1,0,false,true]);
+    await page.waitForFunction(()=>document.querySelector('#matchPlateArt[src*="party-clean-strength"]')?.naturalWidth>0);
+    assert.ok(await page.locator('#matchPlateArt').isVisible());
+    await shot('birthday-strength');
+
+
    }
    assert.deepEqual(errors,[]);
    await page.close();
