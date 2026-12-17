@@ -72,6 +72,15 @@ const {resolve}=require('node:path');
    await entry.getByRole('button',{name:'Next wrestler'}).click();
    assert.equal(await entry.locator('.ring-walkout-lane').count(),1);
    assert.equal(await caption.textContent(),'Bushido');
+   const billing=entry.locator('.ring-walkout-name'), lane=entry.locator('.ring-walkout-lane');
+   const bounds=await lane.boundingBox(), nameBounds=await billing.evaluate(el=>{
+    const area=el.parentElement.getBoundingClientRect();
+    return {x:area.x+el.offsetLeft,y:area.y+el.offsetTop,width:el.offsetWidth,height:el.offsetHeight};
+   });
+   assert.ok(Math.abs((bounds.x+bounds.width/2)-(nameBounds.x+nameBounds.width/2))<3,'The lettering is centred on the ring, not the whole window');
+   assert.ok(nameBounds.y>bounds.y+bounds.height*.60,'The name stays below the pose');
+   assert.ok(nameBounds.y+nameBounds.height<bounds.y+bounds.height);
+   assert.equal(await billing.evaluate(el=>getComputedStyle(el).animationName),width===1366?'entry-name-hit':'none');
    assert.equal(await entry.locator('.ring-walkout-lane').getAttribute('data-heel'),'false');
    if(width===1366 && process.env.ENTRANCE_SHOTS){
     const fan=rail.locator('.walkout-reaction-hands img');
