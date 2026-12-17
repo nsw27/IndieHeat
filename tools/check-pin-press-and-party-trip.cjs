@@ -47,6 +47,18 @@ const base=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html'
   assert.deepEqual([costs.inter,costs.country,costs.coast,costs.bills,costs.circuit],[80,70,80,160,105]);
   assert.match(await p.evaluate(()=>weekBookingPrompt(s.mo.offers.find(o=>o.carny==='party'),0,0,{}, {...s,mon:20})),/\$18 short.*\$38 trip.*no lift/);
   assert.equal(await p.evaluate(()=>genOffers(3).offers.some(o=>o.carny==='party')),false);
+  const crewReferral=await p.evaluate(()=>{
+    const prior=s;
+    try {
+      s=freshState();s.monthN=1;s.scene=story.findIndex(y=>y.stage===3);s.stageSeen=3;s.known.pcyc=true;
+      Object.assign(s.f,{missedKestrelShift:true,kestrelMakeupCrew:true,hallMatchOnTape:true,publicMatchWorked:true});
+      const offer=genOffers(3).offers.find(o=>o.carny==='party');
+      return offer?{reason:localPartyReferral(offer),copy:offer.flav,quote:partyCostsText(offer)}:null;
+    } finally {s=prior;}
+  });
+  assert.equal(crewReferral?.reason,'crew','Finishing a make-up match must not erase the earned crew referral');
+  assert.match(crewReferral.copy,/ring crew/);
+  assert.match(crewReferral.quote,/\$38 total/);
   for(const [w,h,crew,venue] of [[2048,1152,'cover','pcyc'],[1366,768,'cover','pcyc'],[1024,576,'share','pcyc'],[390,844,'cover','pcyc'],[1280,720,'share','widebay']]) {
    await p.setViewportSize({width:w,height:h});
    const quote=await p.evaluate(venue=>{

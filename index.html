@@ -8933,13 +8933,24 @@ function partyCostsText(o,paidFuel=null) {
   if(Number.isInteger(paidFuel)) {q.fuel=paidFuel;q.total=q.fuel+q.setup;}
   return '$'+q.total+' total · $'+q.fuel+' return fuel'+(q.setup?' + $'+q.setup+' show supplies':'');
 }
+// Use the booked offer's referral, not later career history: a saved date
+// must still say how Pat heard of you after you work other shows.
+function localPartyReferral(o) {
+  if (o.flav?.startsWith('Pat got your name from the Kestrel ring crew')) return 'crew';
+  if (o.flav?.startsWith('Pat heard you’d been working local shows')) return 'local';
+  return 'tape';
+}
 function partyInvite(o) {
   const q=partyQuote(o);
+  const referral = localPartyReferral(o);
+  const intro = referral === 'crew' ? 'The Kestrel ring crew gave me your name.' :
+    referral === 'local' ? 'Word from the local shows is that you can get a crowd onside.' :
+    'I saw you at Kestrel.';
   return addCareerMail('party:'+s.monthN+':'+o.id,o.w,{
     channel:'dm',sender:q.sender,who:'promo',subject:'A match on the lawn',
     badge:'Private booking',context:q.drive+' · '+partyCostsText(o)+' · $'+PARTY_PAY+' after the show',
     body:(q.coast?'You’ve worked my Ternhaven card. A local family’s asked if I can put a match on their lawn.':
-      'I saw you at Kestrel. A parent asked if I knew a wrestler who could get the kids cheering without scaring them off the lawn. I gave them your name.')+
+      intro+' A parent asked if I knew a wrestler who could get the kids cheering without scaring them off the lawn. I gave them your name.')+
       ' One gentle match. You’re the hero. We’ll need you for the ring both ways. Get the kids cheering and I might get you another match or two. No promises.'
   });
 }
@@ -9106,9 +9117,11 @@ function genOffers(stage, introductions = []){
       circuitCard ? 'The regulars reserved a date across from Rocco Steel. Same match they put on in the last hall.' : VENUES[v].flav,
     reply, held, circuitCard, clipCard, rematch, standby, traineeLead, outreach
   }));
-  const partyLead=hasPublicTape && s.known.pcyc ? 'Pat saw your Kestrel match' :
-    s.f.missedKestrelShift && (s.f.publicMatchWorked || s.f.bookingTape) ? 'Pat heard you’d been working local shows' :
-    s.f.missedKestrelShift && s.f.kestrelMakeupCrew ? 'Pat got your name from the Kestrel ring crew' : '';
+  // A make-up match does not overwrite the crew referral you earned
+  // by helping when you missed the first trial.
+  const partyLead=s.f.missedKestrelShift && s.f.kestrelMakeupCrew ? 'Pat got your name from the Kestrel ring crew' :
+    hasPublicTape && s.known.pcyc ? 'Pat saw your Kestrel match' :
+    s.f.missedKestrelShift && (s.f.publicMatchWorked || s.f.bookingTape) ? 'Pat heard you’d been working local shows' : '';
   if (!s.circuit && stage>=3 && stage<=5 && partyLead &&
       !s.f.localPartyOffered && !bookerHold('pcyc')) {
     const week=weeks.find(w=>!offers.some(o=>o.w===w));
@@ -9352,7 +9365,11 @@ function renderBoard(){
   for(const offer of mo.offers.filter(o=>!s.circuit && !o.passed && o.carny==='party')){
     const lane=document.createElement('aside'), label=document.createElement('span');
     lane.className='party-board-message';
-    label.textContent=partyQuote(offer).coast?'Ternhaven promoter · Returning contact':'Pat · Saw your match at Kestrel';
+    label.textContent=partyQuote(offer).coast?'Ternhaven promoter · Returning contact':{
+      crew:'Pat · Referred by the Kestrel ring crew',
+      local:'Pat · Heard about your local shows',
+      tape:'Pat · Saw your match at Kestrel'
+    }[localPartyReferral(offer)];
     const message=messagesButton(partyInvite(offer));
     message.textContent='Read party offer';
     lane.append(label,message);list.append(lane);
@@ -14703,9 +14720,13 @@ function genShow(w){
     const road={...ctx,place:'Saturday · '+quote.drive,bg:quote.coast?'roadPainted':'partyLocalRoad'};
     const setup={...ctx,place:'At the house · Setting up on the front lawn',bg:'partySetup'};
     partyInvite(o);
-    before.push(L('promo',(quote.coast?'Good to have you back up here. ':s.f.patSawTheWork
-      ? 'I told the parents about the kid who was yelling for you at Kestrel. That’s why I put your name forward. '
-      : 'I book the youth hall. I put your name forward after seeing you work there. ')+
+    before.push(L('promo',(quote.coast?'Good to have you back up here. ':{
+      crew:'The Kestrel ring crew had good things to say about you. That’s why I put your name forward. ',
+      local:'I heard how you’ve been working the local shows. That’s why I put your name forward. ',
+      tape:s.f.patSawTheWork
+        ? 'I told the parents about the kid who was yelling for you at Kestrel. That’s why I put your name forward. '
+        : 'I book the youth hall. I put your name forward after seeing you work there. '
+    }[localPartyReferral(o)])+
       'One match, twenty kids. They need a hero more than they need a main event. Get them shouting and I might get you another match or two. No promises. Help with the ring both ways and finish before cake.',
       'n',{nm:quote.sender,role:'Booking the lawn show',ctx:home,w}));
     before.push(R({kind:'party-drive',speaker:'On the road',head:quote.coast?'The run up to Ternhaven':'A short run with the ring trailer',
@@ -24324,17 +24345,22 @@ function kayfabeCard(run) {
     'The champion opens the case on live TV. Inside is a plastic replica. '+(run.player==='shane'?'Your camera crew swears they had eyes on the real case.':'Shane films an exclusive at the wrong loading bay.')+' Behind the curtain, a black envelope points to Cleric.')};
   if(i===9)return {...b,opponent:villain?opposition:b.opponent,story:villain?
     'The real gold shines on your altar. Marlowe offers you a No DQ match while his security checks the wrong room. The congregation sees who you put first.':
-    'The real belt is on Cleric’s altar. Marlowe won’t strike the title from the card, but he does take disqualification off tonight’s match. The crowd saw where the belt went.'};
+    'The real belt is on Cleric’s altar. Marlowe makes tonight’s match No DQ, but the championship is not on the line. The crowd saw where the belt went.'};
   if(i===10)return {...b,name:villain?'The congregation comes due':'The Last Sermon',opponent:villain?
     ((['recruit','enthrall'].includes(run.angles[3])&&run.angles[9]==='hoard')?run.ally:opposition):'cleric',
     story:villain?(run.angles[9]==='hoard'&&run.angles[3]!=='alone'?'Your follower takes the mask off and puts it in your hands. “You remember what you promised me.”':
       'The opposition walks through the smoke and straight into your circle. You’ve got one match to make them look away.'):
       (run.saga.freed?who(target)+' is in the front row, with their own entrance music queued again. Cleric has to walk through that chant alone.':
         'Cleric comes down alone. You look behind him for the missing wrestler. The curtain doesn’t move.')};
-  if(i===11)return {...b,opponent:b.belt?b.opponent:(villain?opposition:'cleric'),story:b.story+
-    (villain?' The congregation wheels the altar to the foot of the ramp. Whoever leaves with the belt leaves in front of the whole room.':
-      run.saga.returnedBelt?' The original championship belt is back under the spotlight.':
-      ' The original is still missing. One way or another, the last broadcast will settle who gets the gold back.')};
+  if(i===11){
+    const opponent=b.belt?b.opponent:villain?opposition:'cleric';
+    const premise=b.belt?b.story:'You didn’t earn a title shot. Marlowe books you against '+who(opponent)+' for one last match. The championship is not on the line.';
+    return {...b,opponent,story:premise+
+      (villain?(b.belt?' The congregation wheels the altar to the foot of the ramp. Whoever leaves with the belt leaves in front of the whole room.':
+        ' The congregation wheels the altar to the foot of the ramp as your opponent enters.'):
+        run.saga.returnedBelt?' The original championship belt is back under the spotlight.':
+        ' The original belt is still missing. The last broadcast will settle who brings it back.')};
+  }
   return b;
 }
 function kayfabePlainCard(run) {
@@ -24640,7 +24666,10 @@ function kayfabeSignOff(run) {
       :'The congregation holds the gold under violet lights. You name the next challenger before the station can take you off air.',
     ticker:'SEASON FINALE · THE LAST SERMON',hero:'cleric'};
   if(run.saga && run.saga.freed && run.champion!==run.player && (run.rivalRuined || run.saga.returnedBelt))return {
-    heading:'They came back as themselves',outro:'No belt tonight. You return the gold to the desk, and toss the mask into the empty case. The wrestler you brought back is the one holding the ropes open for you.',
+    heading:'They came back as themselves',
+    outro:(last?.belt&&!last.won?'You lost the title match. '+KAYFABE_CAST[run.champion].name+' ends the season as champion. ':
+      'No title match tonight. '+KAYFABE_CAST[run.champion].name+' ends the season as champion. ')+
+      'You toss the mask into the empty case. The wrestler you brought back is the one holding the ropes open for you.',
     ticker:'SEASON FINALE · THE SPELL IS BROKEN',hero:run.player};
   if(run.champion===run.player)return {
     heading:last?.won&&last.belt?'The champion stands tall':'Still your champion',
@@ -24714,6 +24743,9 @@ function kayfabePackage(run,attract) {
 // TV has no Story Crowd meter. Use the broadcast angle and recent form
 // for the opening reception, then let momentum lift the room during the bout.
 const tvCelebrationsSeen=new WeakSet();
+function kayfabeRuleBill(card) {
+  return card.belt?'SHOWDOWN TITLE':card.rule==='cage'?'STEEL CAGE · PINFALL ONLY':card.rule==='nodq'?'NO DQ · NON-TITLE':'';
+}
 function kayfabeHeel(run) {
   return run.angles?.[run.round]==='heel' || ['merc','leroy','cleric','rocco','bull','accountant'].includes(run.player);
 }
@@ -24874,14 +24906,19 @@ function renderKayfabe(){
       if(last.won && !kayfabeHeel(run) && !tvCelebrationsSeen.has(last)){
         tvCelebrationsSeen.add(last);ComicHud.celebrate(table,'victory');
       }
-      panel.append(header(card.name+' · AFTER THE BELL',last.won?'Decision: victory':'Decision: defeat',run.log+' The season continues.'));
+      const titleResult=last.belt
+        ? (run.champion===run.player?' You hold the Showdown title.':' '+KAYFABE_CAST[run.champion].name+' holds the Showdown title.')
+        : '';
+      panel.append(header(card.name+' · AFTER THE BELL',last.won?'Decision: victory':'Decision: defeat',run.log+titleResult+' The season continues.'));
       controls.append(pick('Next month on Heat Sports',()=>{if(kayfabeNext(run))step();}));
     } else {
       const tell=kayfabePressure(run),ready=kayfabeChoices(run).includes('pin');
       const kickedOut=run.lastVisual==='kickout' && run.escapeSide==='rival';
       const position=run.position==='ropes'?'At the ropes':'Centre ring';
-      panel.append(header(card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ready?'He’s down!':'In the ring',
-        run.cover?(kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.'):
+      const rule=kayfabeRuleBill(card);
+      const coverRead=card.rule==='cage'?'No rope break inside the cage.':kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.';
+      panel.append(header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ready?'He’s down!':'In the ring',
+        run.cover?coverRead:
         kickedOut?'They broke the cover. You can try again or use another opening.':ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell),
         el('p','ktv-callout',run.log));
       const stats=el('div','ktv-score');
@@ -24926,7 +24963,7 @@ function renderKayfabe(){
       for(const key of kayfabeChoices(run)){
         const label=key==='signature'?(run.player==='bushido'?'360 heel kick':run.player==='merc'?'Chokeslam':KAYFABE_MOVES[key].label):KAYFABE_MOVES[key].label;
         const read=kayfabeTell(run);
-        const call=pick(({counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
+        const call=pick(({stay:kayfabeChoices(run).length>1?'Stay down · Take the three':label,counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
           strike:read==='rush'?'Stand and trade':'Hit the opening',recover:'Catch your breath'})[key]||label,
           ()=>{
             const own={...run.damage}, rival={...run.theirDamage};
