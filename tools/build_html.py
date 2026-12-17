@@ -51,7 +51,7 @@ def build(output):
     audio = {path.relative_to(ROOT).as_posix():
              "data:audio/ogg;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
              for path in sorted((ROOT / "assets/audio").glob("*.ogg"))}
-    for filename in ("portrait-frames.js", "bout.js", "backstage.js", "road-arcade.js", "comic-hud.js", "game-audio.js"):
+    for filename in ("portrait-frames.js", "bout.js", "backstage.js", "road-arcade.js", "comic-hud.js", "game-audio.js", "controller.js"):
         script = (ROOT / filename).read_text(encoding="utf-8")
         match = re.search(rf'<script src="{re.escape(filename)}(?:\?[^"]*)?"></script>', html)
         if not match or html.count(match.group(0)) != 1 or "</script" in script.lower():

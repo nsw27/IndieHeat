@@ -2140,6 +2140,7 @@
       <p class="name-error" id="nameError" role="status" hidden></p>
       <div class="titlebtns">
         <button type="submit" id="beginBtn">Continue</button>
+        <button type="button" class="ghostbtn" data-controller-keyboard="nameIn">On-screen keyboard</button>
         <button type="button" class="ghostbtn" id="nameBack" onclick="backFromName()">Back</button>
       </div>
     </form>
@@ -2717,6 +2718,7 @@
 <script src="road-arcade.js"></script>
 <script src="comic-hud.js"></script>
 <script src="game-audio.js"></script>
+<script src="controller.js"></script>
 <script>
 document.getElementById("aboutBody").append(document.getElementById("aboutCopy").content.cloneNode(true));
 document.getElementById("aboutBtn").onclick = () => document.getElementById("aboutGame").showModal();
@@ -5843,8 +5845,9 @@ function backFromName(){
 }
 function newGame(){
   if (!$('title').classList.contains('active')) return;
-  if (!confirmReplacement(SAVE_KEY, 'Start a new career? The one saved on this device will be replaced.')) return;
-  startingCircuit = false; toName();
+  confirmReplacement(SAVE_KEY, 'Start a new career? The one saved on this device will be replaced.', null, ()=>{
+    startingCircuit = false; toName();
+  });
 }
 function openCircuitMenu(){
   const data = loadSave(CIRCUIT_SAVE_KEY);
@@ -5893,8 +5896,8 @@ function start(){
     return;
   }
   if (startingCircuit) {
-    if (!confirmReplacement(CIRCUIT_SAVE_KEY, 'Replace your current Circuit run?', $('nameError'))) return;
-    return startCircuitRun(name,$('ringNameIn').value.trim(),circuitPick,$('circuitPath').value);
+    return confirmReplacement(CIRCUIT_SAVE_KEY, 'Replace your current Circuit run?', $('nameError'), ()=>
+      startCircuitRun(name,$('ringNameIn').value.trim(),circuitPick,$('circuitPath').value));
   }
   s = freshState();
   s.name = name;
@@ -21772,10 +21775,10 @@ function save(){
   return !saveWriteFailed;
 }
 const SAVE_RESCUE = 'Progress isn’t saved. Download a copy before you leave.';
-function saveBeforeLeaving() {
-  if (save()) return true;
+function saveBeforeLeaving(proceed) {
+  if (save()) return proceed();
   $('pauseLead').textContent = SAVE_RESCUE;
-  return confirm('Your latest progress could not be saved. Leave anyway? Choose Cancel to stay and download a copy.');
+  return IndieController.confirmAction('Your latest progress could not be saved. Leave anyway? Choose Cancel to stay and download a copy.',proceed);
 }
 function clearSave(key = saveKey()){
   try {
@@ -22382,7 +22385,7 @@ function saveIssueMessage(key) {
   if (saveIssues.get(key) === 'unavailable') return 'The save couldn’t be opened. Check the save folder and try again.';
   return 'The save couldn’t be read. Download a recovery copy from Save files on the main menu before replacing it.';
 }
-function confirmReplacement(key, validPrompt, status) {
+function confirmReplacement(key, validPrompt, status, proceed) {
   const existing = loadSave(key), issue = saveIssues.get(key);
   if (issue === 'unavailable') {
     const note = status || $(key === SAVE_KEY ? 'saveNote' : 'circuitSaveNote');
@@ -22390,8 +22393,9 @@ function confirmReplacement(key, validPrompt, status) {
     note.textContent = 'The current save couldn’t be opened. Check the save folder and try again before replacing it.';
     return false;
   }
-  if (issue === 'incompatible') return confirm('The existing save could not be read. Replace it anyway? Choose Cancel to download a recovery copy from Save files.');
-  return !existing || confirm(validPrompt);
+  if (issue === 'incompatible') return IndieController.confirmAction('The existing save could not be read. Replace it anyway? Choose Cancel to download a recovery copy from Save files.',proceed);
+  if (existing) return IndieController.confirmAction(validPrompt,proceed);
+  return proceed();
 }
 function continueGame(key = SAVE_KEY){
   const circuit = key === CIRCUIT_SAVE_KEY;
@@ -23355,27 +23359,27 @@ let titleNotebookState=null;
 $('viewPeople').onclick=()=>{renderCareerPeople($('title').classList.contains('active')?titleNotebookState:s);setNotebookView('people');};
 $('viewPromotions').onclick=()=>{renderCareerPromotions($('title').classList.contains('active')?titleNotebookState:s);setNotebookView('promotions');};
 $('viewDetails').onclick=()=>setNotebookView('details');
-$('returnToTitle').onclick = () => {
-  if (!saveBeforeLeaving()) return;
+$('returnToTitle').onclick = () => saveBeforeLeaving(()=>{
   cancelChallengeJobs(); stopTyping(); $('careerNotebook').close(); showScreen('title'); initTitle();
   $(s.circuit ? 'circuitBtn' : 'contBtn').focus();
-};
+});
 function quitGame() {
   const inCareer = $('play').classList.contains('active') || $('chapter').classList.contains('active');
-  if (inCareer) {
-    if (!saveBeforeLeaving()) return;
-    cancelChallengeJobs(); stopTyping();
-  }
-  try { $('careerNotebook').close(); } catch (e) {}
-  if (window.indieHeatDesktop && typeof window.indieHeatDesktop.quit === 'function') {
-    window.indieHeatDesktop.quit();
-    return;
-  }
-  showScreen('title');
-  initTitle();
-  const note = $('saveNote');
-  note.hidden = false;
-  note.textContent = (loadSave() ? 'Your career is saved on this device. ' : '') + 'Close this window to leave the game.';
+  const leave=()=>{
+    if(inCareer){cancelChallengeJobs();stopTyping();}
+    try { $('careerNotebook').close(); } catch (e) {}
+    if (window.indieHeatDesktop && typeof window.indieHeatDesktop.quit === 'function') {
+      window.indieHeatDesktop.quit();
+      return;
+    }
+    showScreen('title');
+    initTitle();
+    const note = $('saveNote');
+    note.hidden = false;
+    note.textContent = (loadSave() ? 'Your career is saved on this device. ' : '') + 'Close this window to leave the game.';
+  };
+  if(inCareer)return saveBeforeLeaving(leave);
+  leave();
 }
 $('quitBtn').onclick = quitGame;
 $('sheetLessonOk').onclick = () => { if (!s) return; s.f.sheetLesson = true; $('sheetLesson').hidden = true; save(); };
@@ -23469,16 +23473,19 @@ fileInput.addEventListener('change', async () => {
 importButton.onclick = () => {
   if (!selectedSave || !filesDialog.open) return;
   const key = saveKey(selectedSave.s);
-  if (!confirmReplacement(key, 'Replace the current save for this mode with the imported file?', fileStatus)) return;
-  try {
-    storeCareer(key, JSON.stringify(selectedSave));
-  } catch {
-    fileStatus.textContent = 'The save couldn’t be stored. The current career is still available.';
-    return;
-  }
-  filesDialog.close();
-  initTitle();
-  $(key === CIRCUIT_SAVE_KEY ? 'circuitBtn' : 'contBtn').focus();
+  const candidate=selectedSave;
+  confirmReplacement(key, 'Replace the current save for this mode with the imported file?', fileStatus,()=>{
+    if(!filesDialog.open || selectedSave!==candidate)return;
+    try {
+      storeCareer(key, JSON.stringify(candidate));
+    } catch {
+      fileStatus.textContent = 'The save couldn’t be stored. The current career is still available.';
+      return;
+    }
+    filesDialog.close();
+    initTitle();
+    $(key === CIRCUIT_SAVE_KEY ? 'circuitBtn' : 'contBtn').focus();
+  });
 };
 
 const desktop = window.indieHeatDesktop;
@@ -24090,8 +24097,9 @@ function renderKayfabe(){
     }
     panel.append(grid);
     controls.append(pick('Go live as '+KAYFABE_CAST[kayfabePick].name,()=>{
-      if(kayfabeRead()&&!confirm('Start a new Kayfabe season? It will replace the previous Kayfabe season only.'))return;
-      kayfabeRun=newKayfabe(kayfabePick,Math.floor(Math.random()*32));kayfabeSave(kayfabeRun);playCues(['cheer']);renderKayfabe();
+      const begin=()=>{kayfabeRun=newKayfabe(kayfabePick,Math.floor(Math.random()*32));kayfabeSave(kayfabeRun);playCues(['cheer']);renderKayfabe();};
+      if(kayfabeRead())return IndieController.confirmAction('Start a new Kayfabe season? It will replace the previous Kayfabe season only.',begin);
+      begin();
     }),pick('Back to intro',openKayfabe));
   } else if(finish){
     panel.append(header(finish.ticker,finish.heading,finish.outro));
