@@ -1795,6 +1795,25 @@
     animation:ih-rebound-catch .7s ease-out both
   }
   #game #boutArt[data-sprite-beat="rebound-catch"] .arena-ref-illustration {animation:ih-ref-follow .7s ease-out both}
+  #game #boutArt[data-sprite-beat="walk-to-rope"] :is(#paintedOpponent,#paintedContact) {
+    animation:ih-leading-step .68s ease-out both
+  }
+  #game #boutArt[data-sprite-beat="walk-to-rope"] :is(#boutBushido,#paintedPlayerShadow) {
+    animation:ih-yielding-step .68s ease-out both
+  }
+  #game #boutArt[data-sprite-beat="measured-reset"] :is(#paintedOpponent,#paintedContact) {
+    animation:ih-give-break .7s ease-out both
+  }
+  #game #boutArt[data-persona-pose] #oppGlow {animation:ih-persona-settle .26s ease-out both;}
+  @keyframes ih-leading-step {
+    0%,100% {translate:0 0} 43% {translate:-24px -2px} 68% {translate:-15px 0}
+  }
+  @keyframes ih-yielding-step {
+    0%,100% {translate:0 0} 60% {translate:-12px 1px}
+  }
+  @keyframes ih-persona-settle {
+    from {translate:0 1.5px} to {translate:0 0}
+  }
   @keyframes ih-to-far-ropes {
     0%,100% {translate:0 0}
     18% {translate:14px -2px}
@@ -12485,6 +12504,9 @@ function runTuckRead(box, it, onDone) {
 
 /* A real opening, not a timing bar. Shane looks over once before he
    actually turns away. Taking the safe call is possible before committing. */
+function shaneTurnStakes(crowd) {
+  return 'Timed: +'+Math.min(3,6-crowd)+' Crowd · Miss: '+(crowd?'−1 Crowd':'no Crowd gain')+' · Steady: +'+Math.min(1,6-crowd)+' Crowd';
+}
 function runShaneTurn(box,onDone,onBack) {
   const panel=document.createElement('section');
   panel.className='nearfall-beat tuck-beat shane-turn';
@@ -12492,11 +12514,12 @@ function runShaneTurn(box,onDone,onBack) {
   panel.innerHTML='<p id="shane-tell-how">Wait until Shane turns away. A glance isn’t the opening.</p>'
     +'<div class="tuck-panel" aria-hidden="true"><span class="tuck-angle">SHANE DANGER</span>'
     +'<img class="tuck-opp" alt="" draggable="false"><b class="tuck-word">WATCH HIS SHOULDERS</b></div>'
-    +'<div class="nearfall-status" role="status"></div><span class="shane-stakes">Catch him: +3 Crowd · Miss: −1 Crowd</span>';
+    +'<div class="nearfall-status" role="status"></div><span class="shane-stakes"></span>';
+  panel.querySelector('.shane-stakes').textContent=shaneTurnStakes(s.q[s.qi].b.heat);
   panel.style.setProperty('--tuck-venue','url("'+($('arenaBackdrop').getAttribute('href') || artworkURL('assets/minigames/rope-break.webp'))+'")');
   const img=panel.querySelector('img'), word=panel.querySelector('.tuck-word');
   const fresh=artworkURL('assets/wrestlers/shane-camera-pose.webp');
-  const turned=artworkURL('assets/wrestlers/shane-ring-taunt-close.webp');
+  const turned=artworkURL(RING_PERSONA_POSES.shane);
   img.src=fresh;new Image().src=turned;
   const status=panel.querySelector('[role=status]');
   const btn=document.createElement('button');btn.className='choice-btn timing-hit';
@@ -15382,12 +15405,12 @@ function bodyRead(b) {
   return bits.join(' ');
 }
 function ringsideCall(b) {
-  if (gabeComeback(b) || warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming' || pressureReply(b) || opponentTell(b) || b.tag?.save==='broken' || threatensBookedFinish(b)) return boutCue(b);
+  if (gabeComeback(b) || shaneCueReady(b) || warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming' || pressureReply(b) || opponentTell(b) || b.tag?.save==='broken' || threatensBookedFinish(b)) return boutCue(b);
   if (inRingPayoff(b)) return matchThreadCue(b);
   if (crowdRallyCue(b)) return 'One kid starts your chant. The next seats pick it up. Come up now or use the moment to breathe?';
   if (daybreakShowdown(b)) return {
     0:'Leroy’s still looking at his mates. Get the room on your side or set a pace you can keep.',
-    1:'He’s trying to milk the moment. Catch him looking away or make him start clean.',
+    1:'Leroy points at his mates instead of looking at you. Take him down while he’s distracted, or let go and make him come back to the middle.',
     2:'Leroy has you in a cover. Kick out late to bring the crowd back, or take the rope break to catch your breath.',
     3:'The ref’s ready for your cover. Beat him at wrestling or make it personal.'
   }[b.phase];
@@ -15671,7 +15694,7 @@ function syncTraineeSprite(it,art,afterCount=false) {
 function traineeRingPose(motion) {
   return ['strike', 'slam', 'near-opp', 'pin-win'].includes(motion) ? 'scared' : 'ready';
 }
-function setRingOpponent(path) {
+function setRingOpponent(path, decoded=null) {
   const glow = $('oppGlow');
   const href = path ? artworkURL(path) : '';
   if (glow.dataset.requested === href) return;
@@ -15681,10 +15704,10 @@ function setRingOpponent(path) {
   delete glow.dataset.fullFigure;
   glow.removeAttribute('href');
   if (!href) return;
-  const image = new Image();
+  const image = decoded || new Image();
   ringOpponentImage = image;
   ringOpponentPath = path;
-  image.onload = () => {
+  const apply = () => {
     if (ringOpponentImage !== image) return;
     glow.setAttribute('href', href);
     // The roster cut-outs have boots. Story portraits may end at the thigh;
@@ -15694,7 +15717,80 @@ function setRingOpponent(path) {
     glow.dataset.ready = 'true';
     updateBoutCamera();
   };
-  image.src = href;
+  if(decoded)apply();
+  else{image.onload=apply;image.src=href;}
+}
+
+const RING_PERSONA_POSES=Object.freeze({
+  gabe:'assets/wrestlers/gabe-ring-cue.webp',
+  shane:'assets/wrestlers/shane-ring-ear-cup.webp',
+  leroy:'assets/wrestlers/leroy-ring-callout.webp'
+});
+const ringPersonaFrames=new Map();
+let ringPersonaJobs=[];
+function clearRingPersona() {
+  ringPersonaJobs.forEach(cancelChallengeJob);
+  ringPersonaJobs=[];
+  delete $('boutArt').dataset.personaPose;
+}
+function warmRingPersona(path) {
+  if(!ringPersonaFrames.has(path)){
+    const img=new Image();
+    ringPersonaFrames.set(path,img);
+    img.src=artworkURL(path);
+  }
+  return ringPersonaFrames.get(path);
+}
+function ringPersonaMoment(it) {
+  const {b,opp}=it,last=b.last;
+  if(b.tag || b.drill || b.mask || b.turnDisplayed || b.inRingInjury || last?.result || last?.injuryAlert) return null;
+  if(opp==='Gabe Ward' && b.hallAudition) {
+    if(!last && gabeComeback(b)) return {key:'gabe',tell:true};
+    if(last?.motion==='bump' && ['sell','turn-sell'].includes(last.move)) return {key:'gabe',delay:680,hold:620};
+  }
+  if(opp==='Shane Danger') {
+    if(!last && shaneLiveRead(b)) return {key:'shane',tell:true};
+    if(last?.move==='shane-feed-focus' && b.shaneCue==='offered') return {key:'shane',delay:240,hold:950};
+  }
+  if(opp==='Leroy' && daybreakShowdown(b)) {
+    if(!last && b.phase===1) return {key:'leroy',tell:true};
+    if(last && ['daybreak-listen','daybreak-reset'].includes(last.move)) return {key:'leroy',delay:480,hold:760};
+  }
+  return null;
+}
+function playRingPersona(it,idle,animate) {
+  const art=$('boutArt'), frame=$('oppGlow');
+  const {b,opp}=it, last=b.last, phase=b.phase, state=s;
+  const key=opp==='Gabe Ward'?'gabe':opp==='Shane Danger'?'shane':opp==='Leroy'?'leroy':'';
+  if(!key || b.drill || b.tag || b.mask)return;
+  const path=RING_PERSONA_POSES[key], pose=warmRingPersona(path);
+  const moment=ringPersonaMoment(it);
+  if(!moment)return;
+  const stillHere=()=>s===state && s.q?.[s.qi]===it && b.last===last && b.phase===phase &&
+    $('vn').classList.contains('in-bout');
+  const apply=()=>{
+    if(!stillHere() || !pose.naturalWidth)return false;
+    art.dataset.personaPose=moment.key;
+    setRingOpponent(path,pose);
+    return true;
+  };
+  if(moment.tell){
+    // The cue is readable even in reduced-motion mode and never times out.
+    if(!apply() && !pose.complete)
+      pose.addEventListener('load',()=>{if(stillHere())apply();},{once:true});
+    return;
+  }
+  if(!animate || FAST || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const rest=warmRingPersona(idle);
+  ringPersonaJobs.push(delayChallenge(frame,()=>{
+    // Keep the idle image on screen if either decode failed.
+    if(!rest.naturalWidth || !apply())return;
+    ringPersonaJobs.push(delayChallenge(frame,()=>{
+      if(!stillHere())return;
+      delete art.dataset.personaPose;
+      setRingOpponent(idle,rest);
+    },moment.hold));
+  },moment.delay));
 }
 
 // Held outcome shots are only for real pinfalls. Live kickouts use the
@@ -15906,7 +16002,7 @@ function updateBoutCamera() {
     if (art.dataset.oppArt === 'true') {
       const full = glow.dataset.fullFigure === 'true';
       const frame = wide ? 125 : 123;
-      const height = full ? (LEROY_FIGURE_HEIGHT[leroyPicture(ringOpponentPath)] || 100) : 123;
+      const height = full ? (LEROY_FIGURE_HEIGHT[ringOpponentPath===RING_PERSONA_POSES.leroy?'ready':leroyPicture(ringOpponentPath)] || 100) : 123;
       const center = art.dataset.legal ? 340 : art.dataset.position === 'corner' ? 293 : art.dataset.position === 'ropes' ? 304 : 323;
       const aspect = Number(glow.dataset.naturalAspect) || .67;
       art.style.setProperty('--ring-life-opp-x',center+'px');
@@ -16128,7 +16224,7 @@ function matchMoveBeat(last, b) {
   if (move==='pair-hot' && b?.tag?.hotRun==='ready' && motion==='tag') return 'clothesline';
   if (move==='pair-hot-kick') return 'dropkick';
   if (move==='pair-hot-drag' && motion==='lock') return 'arm-drag';
-  if (move==='gabe-catch')return 'clothesline';
+  if (move==='gabe-catch' || move==='shane-take-cue')return 'clothesline';
   if (move==='payoff-ropes'||move==='payoff-push' && b.matchThread!=='ropes')return 'dropkick';
   if (move==='payoff-crowd'||move==='payoff-push')return 'clothesline';
   if(move==='rebound-send')return 'rebound-run';
@@ -16159,6 +16255,8 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
   if (last.motion==='rope-break') return 'break';
   if (last.move==='rebound-send') return 'to-far-ropes';
   if (last.move==='rebound-catch') return 'rebound-catch';
+  if (last.move==='gabe-wait' || last.move==='shane-steal-focus' && last.motion==='lock') return 'walk-to-rope';
+  if (['gabe-reset','daybreak-reset','shane-bank-cue'].includes(last.move)) return 'measured-reset';
   if (last.motion==='lock' && last.move==='pair-hot-drag') return 'arm-drag';
   if (last.motion==='lock' && !b.tag) {
     if (last.move==='payoff-wrist') return 'wrist-escape';
@@ -17174,8 +17272,12 @@ function namedExchangePanel(opponent,b) {
     return {kind:'tex', path:'assets/wrestlers/tex-exchange-close.webp', words:'Your turn after this.'};
   if(opponent==='Cal Mercer' && last.move==='retry-spot' && !b.fullSpotSaved)
     return {kind:'cal', path:'assets/wrestlers/cal-exchange-close.webp', words:'Leave it.'};
-  if(opponent==='Shane Danger' && ['shane-feed-focus','shane-steal-focus'].includes(last.move))
-    return {kind:'shane-tell',path:'assets/wrestlers/shane-ring-taunt-close.webp',words:last.move==='shane-steal-focus'?(last.motion==='strike'?'That was my bit.':'Too slow, mate.'):'Now. Your turn.'};
+  if(opponent==='Gabe Ward' && ['gabe-catch','gabe-wait','gabe-reset'].includes(last.move))
+    return {kind:'gabe-cue',path:'assets/wrestlers/gabe-ring-cue.webp',
+      words:last.move==='gabe-catch'?'That’s it.':last.move==='gabe-wait'?'Too late. Rope.':'Right. Keep it short.'};
+  if(opponent==='Shane Danger' && ['shane-feed-focus','shane-steal-focus','shane-bank-cue','shane-take-cue'].includes(last.move))
+    return {kind:'shane-tell',path:'assets/wrestlers/shane-ring-taunt-close.webp',words:last.move==='shane-steal-focus'?(last.motion==='strike'?'That was my bit.':'Too slow, mate.'):
+      last.move==='shane-feed-focus'?'Now. Your turn.':last.move==='shane-take-cue'?'All right, you got ’em.':'Fair. Bring it home.'};
   if(opponent==='Cleric Declan' && last.move==='declan-read-finish')
     return {kind:'declan',path:'assets/wrestlers/declan-boos-close.webp',words:'I wasn’t finished.'};
   if(opponent==='Cleric Declan' && last.move==='show-ash-boos')
@@ -17184,8 +17286,9 @@ function namedExchangePanel(opponent,b) {
     return {kind:'declan',path:'assets/wrestlers/declan-boos-close.webp',words:'Again.'};
   if(opponent==='Cleric Declan' && ['give-ash-finisher','declan-yield-finish'].includes(last.move))
     return {kind:'declan-quiet',path:'assets/crowd-inserts/declan-one-clap.webp',words:'Another one?',speaker:'Front row'};
-  if (opponent==='Leroy' && last.move==='daybreak-bait')
-    return {kind:'leroy-bait',path:castArt('leroy','s'),words:'Easy! I was only having a laugh!'};
+  if (opponent==='Leroy' && ['daybreak-bait','daybreak-reset'].includes(last.move))
+    return {kind:'leroy-bait',path:castArt('leroy','s'),
+      words:last.move==='daybreak-bait'?'I was only having a laugh!':'Fellas?'};
   if(opponent==='Rocco Steel' && last.move==='rocco-switch')
     return {kind:'rocco',path:'assets/wrestlers/rocco-exchange-close.webp',words:'Stay still.'};
   if(opponent==='Rocco Steel' && b.caller==='bully' && last.motion==='bump')
@@ -17358,6 +17461,7 @@ function renderPreviousExchange(previous) {
   details.querySelector('p').textContent=previous?.text || '';
 }
 function renderBout(it, animate = false, {countShown = false} = {}) {
+  clearRingPersona();
   document.querySelectorAll('.in-ring-targets,.match-thread-read').forEach(node=>node.remove());
   stopPinVictory();
   clearCrowdInsert();
@@ -17916,6 +18020,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   renderFinishBudget(it);
   showMatchPayoff(it);
   drawExchangePanel(it,opponent,who,animate,moveBeat,kickout && (countShown || !animate || FAST));
+  playRingPersona(it,baseOpponentStance,animate);
   if(animate)queueCrowdInsert(it,{contact:moveBeat?.delay||0,nearResolved:kickout && countShown});
   if (!last && crowdRallyCue(b)) {
     const rail=$('crowdInsert'), img=rail.querySelector('img');
@@ -18009,7 +18114,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : b.carny==='party' ? 'Step down to the lawn' : 'Through the curtain';
     if (last.result?.method==='medical' && last.injuryPressure && !b.medicalAccount) {
       appendMedicalAccountChoices(it,choices);
-    } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='rebound-send' ? 'Choose the follow-through' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.move==='declan-yield-finish' && b.declanRepeat==='pending' ? 'He goes again' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='shane-feed-focus' && shaneCueReady(b) ? 'Take Shane’s cue' : last.move==='rebound-send' ? 'Choose the follow-through' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.move==='declan-yield-finish' && b.declanRepeat==='pending' ? 'He goes again' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
     // Only the player advances a resolved exchange. Keep the result readable
     // even when they immediately want to go back to the next move.
@@ -18250,7 +18355,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
           timing === 'nearfall' ? (key === 'take-two' ? 'Optional mat-level count · Clean timing saves 1 Stamina' : 'Optional mat-level count · Up to +1 Crowd') :
           timing === 'heel360' ? 'On beat: +2 Crowd, +4 base Rep · Miss: simple cover, same winner, −1 Crowd, +1 base Rep' :
           timing === 'timing' && key==='booked' ? 'Time the pin · On beat: +1 Crowd · Miss: −1 Crowd' :
-          timing === 'shane-tell' ? 'Timed: +3 Crowd · Miss: −1 Crowd · Steady: +1 Crowd' :
+          timing === 'shane-tell' ? shaneTurnStakes(b.heat) :
           timing === 'party-clap' ? 'Clap on GO: bigger chant · Miss: the chant falls apart · Untimed: steady chant' :
           timing === 'clap' && controlCutoffEnabled(b) ? 'Optional timing · Up to +1 Crowd · Off the beat: −1 Crowd' : 'Optional timing · Up to +1 Crowd';
         const compactCue=document.createElement('span');compactCue.className='match-call-timing-tag';
@@ -18301,7 +18406,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       if(body&&!b.drill||regional||careerImpacts.length) effects('After bell',careerImpacts,regional);
       if(nextBeat){
         const route=document.createElement('span');route.className='move-next-beat';
-        route.textContent={rebound:'Next: choose how to meet the rebound','near-fall':'Next: near fall',
+        route.textContent={rebound:'Next: choose how to meet the rebound','shane-cue':'Next: Shane gives you an opening','near-fall':'Next: near fall',
           'skip-near-fall':'Next: finish · Skip the near fall'}[nextBeat];
         note.append(route);
       }
@@ -20751,6 +20856,8 @@ function validBout(it) {
     && (b.saltlineOvertime==null || b.saltlineClock==='extra' && ['pending','crowd','corner'].includes(b.saltlineOvertime))
     && (b.saltlineClock==null || it.venue==='interstate' && !!b.tag && b.phase===3 && ['on-time','extra'].includes(b.saltlineClock))
     && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
+    && (b.shaneCue==null || it.opp==='Shane Danger' && b.ringPersona==='shane' && b.liveRingTactics===true
+      && !b.tag && !b.drill && !b.mask && (b.shaneCue==='spent' || b.shaneCue==='offered' && b.phase===2 && !b.last?.result))
     && (b.reelAgenda == null || b.reelAgenda === true && b.sixBeat === true && b.caller==='showboat' && !b.tag && !b.drill)
     && (b.reelRecall == null || it.opp==='Shane Danger' && b.reelAgenda===true && ['useful','threat'].includes(b.reelRecall))
     && (b.reelPlan == null || b.reelAgenda===true && ['all','trade','no'].includes(b.reelPlan))
@@ -20804,6 +20911,7 @@ function validBout(it) {
           && (b.phase === 3 && (b.last.move === 'centre-cover' || b.last.move === 'booked' && b.last.motion === 'rope-break')
             || (b.phase === 1 || b.phase === 2) && b.audibleUsed === true && b.last.move === 'audible' && b.last.motion === 'reset'
             || b.phase===1 && b.declanRepeat==='pending' && b.last.move==='declan-yield-finish' && b.last.motion==='bump'
+            || b.phase===2 && b.shaneCue==='offered' && b.last.move==='shane-feed-focus' && b.last.motion==='lock'
             || b.phase===2 && b.reboundRun==='incoming' && hasRopeRun(b) && b.last.move==='rebound-send' && b.last.motion==='lock'
             || b.faceCoach && b.phase === 1 && b.rookieReset === 'lost' && b.last.move === 'mentor-full-call' && b.last.motion === 'lock'
             || b.heelLed && b.phase === 2 && b.heelWaited === true && b.last.move === 'heel-listen' && b.last.motion === 'lock'

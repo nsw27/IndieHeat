@@ -32,12 +32,12 @@ const INTERRUPTION_CALLS = {
   'play-intrusion': { heat:1, trust:-1, wind:-1, text:'You play to the row that’s laughing. The steward gets the bloke down, but your opponent asks why you gave him a bigger audience. It takes a beat to get your match back.' }
 };
 const GABE_COMEBACK = {
-  cue:'Gabe says “Now.” He lets go while the crowd is still clapping.',
+  cue:'Gabe opens his hand: “Now.” Take the clothesline he’s giving you, or tell him you need a shorter finish.',
   moves:{
     'gabe-catch':{label:'Take the opening',heat:2,wind:-1,trust:1,motion:'strike',position:'centre',
       text:'You catch his cue and send him down with a clothesline. He gets up to a room that wants to see you do it again.'},
     'gabe-wait':{label:'Wait for the crowd',heat:1,wind:1,trust:-1,position:'ropes',
-      text:'You wait for the clap to spread. Gabe takes back the opening and guides you to the ropes. You get a breath, but the big comeback is gone.'},
+      text:'You wait for the clap to spread. Gabe closes his hand and steers you to the ropes. You get a breath, but that clothesline isn’t on anymore.'},
     'gabe-reset':{label:'Keep it simple',heat:-1,trust:1,wind:1,position:'centre',
       text:'You tell him to keep it short. He takes the hold and nods for the finish. The crowd settles, but you both know what comes next.'}
   }
@@ -686,7 +686,7 @@ function chainChallengePlan(b, move) {
 function opponentTell(b) {
   if (!b.sixBeat || b.tag || b.drill || b.mask || b.inRingInjury || b.politics ||
       b.reelAgenda || b.liberty || b.interruptions || b.botchedSpot || b.heelLed || b.faceCoach) return '';
-  if (b.ringPersona==='shane' && b.phase===2 && hasPartnerRead(b) && b.heat<5) return 'shane';
+  if (b.ringPersona==='shane' && b.phase===2 && !b.shaneCue && hasPartnerRead(b) && b.heat<5) return 'shane';
   if (b.ringPersona==='declan' && b.phase===1 && (!b.storySpot || b.storySpot==='ash') && b.heat<4) return 'declan';
   return '';
 }
@@ -717,6 +717,7 @@ function pressureCalls(b) {
   return [];
 }
 function shaneLiveRead(b) {return liveOpponentTactics(b) && opponentTell(b)==='shane';}
+function shaneCueReady(b) {return b.phase===2 && b.shaneCue==='offered' && liveOpponentTactics(b);}
 const OPENING_THREAD={lock:'wrist',rush:'ropes',play:'crowd',trained:'wrist'};
 function canSetMatchThread(b) {
   return b.payoffLoop===true && usesRingTrades(b) && !b.heelCut &&
@@ -799,13 +800,15 @@ function boutCue(b) {
     3:'You’ve given them a reason to watch him. Leave Nate the last opening and take the agreed pin.'
   }[b.phase];
   if (daybreakShowdown(b) && b.phase===2)
-    return 'You give Leroy half a step. He uses it. Before you’ve got both feet under you, he’s rolled you into a cover near the ropes. The ref drops low. His mates start counting with him, and the rest of the room goes quiet.';
+    return b.heat>=4 ? 'Leroy grabs a quick cover near the ropes to get his mates back on his side. They start counting before the ref touches the mat.'
+      : 'Leroy pulls you into a cover near the ropes, then looks at his mates to see if they’re watching. Kick out late for the crowd, or take the rope and save your breath.';
   if (b.tag) return tagCue(b);
   if (threatensBookedFinish(b)) return 'He was meant to take your cover. He pulls you in for his instead. “I’m not losing to you.” The referee is moving into position.';
   if (pressureReply(b)==='declan') return 'Declan reaches for another lift before you can get to your feet. He’s not waiting for the call this time. The bottom rope is close enough for the ref to see.';
   if (pressureReply(b)==='rocco') return (b.ringPersona==='rocco'?'Rocco':'He')+' remembers where you went to catch your breath. He blocks your route to the rope. Centre ring is open behind him.';
   if (inRingPayoff(b)) return matchThreadCue(b);
   if (opponentTell(b)==='declan') return 'The claps die out. Declan reaches for the same big finish again. He’s looking at the front row, not at you.';
+  if (shaneCueReady(b)) return 'The pose is over. Shane finally turns in and gives you the opening. Take it, or keep your feet and save your breath.';
   if (opponentTell(b)==='shane') return 'Shane cups a hand to his ear and turns his back. He’s waiting for his own cheer instead of watching for your comeback.';
   if (b.format === 'rumble') {
     if (b.phase === 0) return 'The bell goes and two of them start calling their own spots. Yours was meant to be next. Nobody is looking at you.';
@@ -1113,7 +1116,7 @@ function matchMoveRequirements(b, key) {
     if (legal<1) missing.push((b.tag?.legal==='johnny'?'Robby’s Stamina ':'Stamina ')+legal+'/1');
     if (b.careerAccess?.restricted && key==='pair-cutoff-sell') missing.push('injury: keep it grounded');
   }
-  if (key==='gabe-catch') wind(1);
+  if (key==='gabe-catch' || key==='shane-take-cue') wind(1);
   if (key==='declan-give') wind(1);
   if (key==='rocco-switch') wind(1);
   if (key==='rocco-stand') wind(2);
@@ -1357,6 +1360,11 @@ function boutOptions(b, {includeLocked = false} = {}) {
   if (warRookieMatch(b)) return warRookieCalls(b).map(row=>includeLocked?[...row,[]]:row);
   if (daybreakShowdown(b)) return (DAYBREAK_CALLS[b.phase] || []).map(row=>includeLocked?[...row,[]]:row);
   if (b.phase===3 && (b.controlLostAt!=null || missedPartnerRetry(b))) return includeLocked ? [['safe-singles','Work the short finish',[]]] : [['safe-singles','Work the short finish']];
+  if (shaneCueReady(b)) {
+    const calls=[['shane-take-cue','Take the clothesline Shane gives you'],['shane-bank-cue','Take the hold and save your breath']];
+    const rows=calls.map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
+    return includeLocked ? rows : rows.filter(row=>!row[2].length).map(row=>row.slice(0,2));
+  }
   const reelRead = reelComebackRead(b);
   if (reelRead==='stolen') {
     const reclaim=['reel-take-back','Take your comeback while the crowd is with you'];
@@ -1527,7 +1535,9 @@ function matchChoiceHint(b, key) {
     case 'take-two': return 'Take the near fall. The crowd thinks you might win it';
     case 'two-rope': return 'Make the room believe the pin, then force a break without another bump';
     case 'shane-steal-focus': return 'Steal his spotlight while he’s looking the other way';
-    case 'shane-feed-focus': return 'He gets the spotlight. You get a partner who follows your cue';
+    case 'shane-feed-focus': return 'Give him the spotlight. He gives you the next opening';
+    case 'shane-take-cue': return 'Use the opening for a clean clothesline';
+    case 'shane-bank-cue': return 'Keep both feet down and take a breath';
     case 'declan-break': return 'Ref forces a break. No new fall · You stay by the ropes';
     case 'declan-reverse': return 'Take control without another fall · Make him follow your lead';
     case 'declan-give': return 'Fastest way to get him back on the plan · Another hard landing';
@@ -1874,8 +1884,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text='Leroy turns to grin at his crew. You catch him showing off and put him flat on the canvas. The people he was playing to get up for you.';
     } else if (move==='daybreak-reset') {
       b.wind++; b.trust++;
-      motion='reset';
-      text='You give him the break he’s asking for. He has to come back to the middle with no mates and no excuse. The room’s waiting to see what he can do.';
+      b.position='centre';motion='reset';
+      text='Leroy points at his mates and tells you to wait. You just let go. He keeps talking as you step back to centre. When nobody answers him, he has to follow.';
     } else if (move==='daybreak-kickout') {
       b.wind=Math.max(0,b.wind-1);
       b.wear++;
@@ -2024,15 +2034,23 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       ? 'You see the grab coming, turn the scramble around and hold the booked cover. The ref counts three. He walks straight past you.'
       : witness ? 'You tell the ref that isn’t the call while he can still hear you. Your opponent quits trying to hide it and takes the cover. The ref counts the shoulders he can see. This time somebody else knows what happened.'
       : 'You stop fighting the cover before it costs you another bump. The ref counts three. Your opponent points at himself like it was always his. From the seats, it looks like you lost fair and square.';
+  } else if (move==='shane-take-cue' || move==='shane-bank-cue') {
+    const land=move==='shane-take-cue';
+    b.shaneCue='spent';b.position='centre';
+    b.wind+=land?-1:1;b.heat+=land?2:-1;
+    motion=land?'strike':'lock';
+    text=land ? 'This time Shane turns in on your cue. You land the clothesline and he goes with it. The people who cheered his pose are clapping for you now.'
+      : 'You take the hold instead of the fall. Shane doesn’t fight the call. The clap eases off, but you get enough breath back to bring it home.';
   } else if (move==='shane-steal-focus' || move==='shane-feed-focus') {
     const steal=move==='shane-steal-focus';
     b.wind-=steal?1:2; b.heat+=steal?3:1; b.trust+=steal?-1:2;
     b.position='centre'; motion=steal?'strike':'lock';
+    if(!steal && liveOpponentTactics(b)) { b.shaneCue='offered';holdPhase=true; }
     const missed=steal && delivery?.kind==='shane-tell' && ['early','late'].includes(delivery.quality);
     if(missed) {
       b.heat=heatBefore-1;b.position='corner';motion='lock';
       text=delivery.quality==='early'
-        ? 'You move on his first glance. He turns straight back and walks you into the corner. He saw it coming, and the lawn goes quiet.'
+        ? 'You move on his first glance. He turns straight back and walks you into the corner. He saw it coming, and the room goes quiet.'
         : 'You leave it a beat too late. Shane turns back, cuts off your comeback and walks you into the corner. His cheer fades before you get another opening.';
     } else if(steal && delivery?.kind==='shane-tell' && delivery.quality==='steady'){
       b.heat=heatBefore+1;
@@ -2760,6 +2778,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   if (preview === 'choice') {
     const nextPhase=holdPhase ? b.phase : nextBoutPhase({...b,last:{move}});
     const next = result ? '' : move==='rebound-send' ? 'rebound'
+      : move==='shane-feed-focus' && b.shaneCue==='offered' ? 'shane-cue'
       : b.format==='feature' && b.phase===2 && nextPhase===3 ? 'skip-near-fall'
       : ['rebound-catch','rebound-dropkick'].includes(move) && nextPhase===4 ? 'near-fall' : '';
     return {risk, regional, next, delta:{
