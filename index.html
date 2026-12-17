@@ -15966,6 +15966,7 @@ function showBoutLayout(visible) {
     clearCrowdInsert();
     delete $('ringFrame').dataset.partyComic;
     $('vn').removeAttribute('data-print-sheet');
+    $('vn').removeAttribute('data-match-beat-board');
     $('vn').removeAttribute('data-payoff-strip');
     $('exchangeCrowdPanel').hidden=true;
     $('matchCrowdPanel').hidden=true;
@@ -18153,6 +18154,20 @@ function syncExchangeScore() {
   if(score.parentElement!==parent)parent.prepend(score);
 }
 comicExchangeDesktop.addEventListener('change',syncExchangeScore);
+// Mini-games replace the cards in the same node. Drop the carousel's layout
+// flags before paint so its grid cannot spill the new controls into old slots.
+const matchBeatControl=':scope > :is(.timing-beat,.lift-game,.chain-game,.rope-beat,.nearfall-beat,.hot-tag-beat,.five-count-beat,.crossbody-beat,.tuck-beat,.clap-beat)';
+new MutationObserver(()=>{
+  const vn=$('vn'), choices=$('choices');
+  const live=vn.classList.contains('in-bout') && !!choices.querySelector(matchBeatControl);
+  if(live){
+    choices.removeAttribute('data-call-deck');
+    vn.removeAttribute('data-print-sheet');
+  }
+  vn.toggleAttribute('data-match-beat-board',live);
+  if(live)syncExchangeScore();
+}).observe($('choices'),{childList:true});
+
 // These are different reads of the bout, not personality variants of
 // one generic taunt. Only show a line once its matching exchange resolves.
 function namedExchangePanel(opponent,b) {

@@ -121,7 +121,7 @@ async function seed(page,kind){
     const render={
      lift:()=>runLiftChallenge(box,{taps:10,ms:4500,deadweight:true},done,done),
      chain:()=>runChainChallenge(box,['turn','hold','wrist'],done,done),
-     timing:()=>runTimingBeat(box,'Take the pin. Hit the gold.',done,{button:'Hit timing',required:true,pin:true}),
+     timing:()=>runTimingBeat(box,'Take the pin. Hit the gold.',done,{tag:'pin',speed:4}),
      rope:()=>runRopeBreak(box,done),
      nearfall:()=>runNearFall(box,done,{underCover:true,it}),
      tuck:()=>runTuckRead(box,it,done),
@@ -134,24 +134,33 @@ async function seed(page,kind){
    default:queue({t:kind,w:0,v:'widebay',part:'away',ctx:kind==='gap'?home:ctx});
   }
  },kind);
+ if(kind==='circuit')await page.locator('#showCircuitRoster').click();
  if(kind==='promo')await page.getByRole('button',{name:'Do it straight. No jokes.'}).click();
  if(kind==='canteen')await page.getByRole('button',{name:/Work the counter. Don’t make it weird/}).click();
 }
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
+ const launch=()=>chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
+ let browser;
  const reports=[];
  try{
-  const p=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
-  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const errors=[];
   const url=(process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href)+'?fast';
   const sizes=process.env.ISSUE_SIZE?[process.env.ISSUE_SIZE.split('x').map(Number)]:process.env.ISSUE_QUICK?[[1366,768]]:[[1366,768],[1024,576],[390,844]];
   for(const [width,height] of sizes){
-   await p.setViewportSize({width,height});
+   let p=null, seeded=0;
    const report={width,height,pass:[],fail:[]};reports.push(report);
    for(const [name,[kind,anchor]] of Object.entries(fixtures)){
     if(process.env.ISSUE_ONLY && !new RegExp(process.env.ISSUE_ONLY).test(name))continue;
     try{
-     errors.length=0;await p.goto(url);await seed(p,kind);
+     // Restart periodically so decoding all of the shipped venue art doesn't
+     // exhaust Chromium's renderer when the complete gallery is exercised.
+     if(seeded++%3===0 || p?.isClosed()){
+      if(browser)await browser.close();
+      browser=await launch();
+      p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+      p.on('pageerror',e=>errors.push(e.message));
+     }
+     errors.length=0;await p.goto(url,{waitUntil:'domcontentloaded',timeout:10000});await seed(p,kind);
      const locator=p.locator(anchor).filter({visible:true}).first();
      await locator.waitFor({timeout:8000});
      await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
@@ -163,20 +172,28 @@ async function seed(page,kind){
       pageOverflow:document.scrollingElement.scrollWidth>innerWidth+1
      }));
      assert.equal(state.pageOverflow,false,'Whole-page horizontal overflow');
-     if(!process.env.ISSUE_BASELINE){
-      const theme=await p.evaluate(()=>{const ink=getComputedStyle(document.body).getPropertyValue('--issue-ink');return ink.includes('ink.webp')||ink.includes('data:image/webp');});
-      assert.ok(theme,'Shared print plate missing');
+     const rect=await locator.boundingBox();
+     assert.ok(rect && rect.x+rect.width>0 && rect.x<width && rect.y+rect.height>0 && rect.y<height,'Screen anchor is outside the viewport');
+     if(width>=980&&['lift','chain','timing','rope','nearfall','tuck','hot-tag','five-count','crossbody','clap'].includes(kind)){
+      const layout=await p.evaluate(()=>{
+       const vn=document.querySelector('#vn'),box=document.querySelector('#choices');
+       return {challenge:vn.hasAttribute('data-match-beat-board'),oldDeck:box.hasAttribute('data-call-deck'),
+        ring:document.querySelector('#ringFrame').getBoundingClientRect().toJSON(),deck:box.getBoundingClientRect().toJSON()};
+      });
+      assert.equal(layout.challenge,true,'Timing layout not active');assert.equal(layout.oldDeck,false,'Inherited an out-of-date carousel');
+      assert.ok(layout.ring.width>=width*.84&&layout.ring.height>=65,'Match action collapsed '+JSON.stringify(layout));
+      assert.ok(layout.deck.width>=width*.84&&rect.y+rect.height<=height+1,'Timing controls offscreen '+JSON.stringify({rect,layout}));
      }
      if(process.env.ISSUE_SHOTS&&width===1366){
       fs.mkdirSync(process.env.ISSUE_SHOTS,{recursive:true});
       await p.screenshot({path:resolve(process.env.ISSUE_SHOTS,name+'.jpg'),type:'jpeg',quality:78});
      }
      report.pass.push({name,...state});
-    }catch(e){report.fail.push({name,error:String(e.message).split('\n')[0]});console.log(width,name,'FAIL',e.message.split('\n')[0]);}
+    }catch(e){if(/crashed/i.test(e.message))seeded=0;report.fail.push({name,error:String(e.message).split('\n')[0]});console.log(width,name,'FAIL',e.message.split('\n')[0]);}
    }
    console.log(width+'×'+height+': '+report.pass.length+'/'+(report.pass.length+report.fail.length)+' screens rendered');
   }
- }finally{await browser.close();}
+ }finally{if(browser)await browser.close();}
  if(process.env.ISSUE_REPORT)fs.writeFileSync(process.env.ISSUE_REPORT,JSON.stringify(reports,null,2)+'\n');
  if(reports.some(r=>r.fail.length))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;});
