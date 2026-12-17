@@ -5550,19 +5550,51 @@ const CIRCUIT_HEADLINES=Object.freeze([
 const circuitYear=state=>state.circuit?.season===CIRCUIT_MONTHS;
 const circuitMonths=state=>circuitYear(state)?CIRCUIT_MONTHS:CIRCUIT_LEGACY_MONTHS;
 const circuitQuota=state=>circuitYear(state)?[9,4]:[4,3];
-function circuitHeadline(month) {
-  const date=CIRCUIT_HEADLINES[month-1];
-  if(!date)return null;
-  const [name,v,w,format,pay,flav]=date;
-  return {id:'headline',name,v,w,format,pay,flav,vague:false,headline:month};
+const CIRCUIT_CARD_TWISTS=Object.freeze({
+  packed:{read:'Extra chairs sold · +1 Opening Crowd',stat:'heat',delta:1,max:6},
+  rehearsal:{read:'Early ring access · +1 Starting Trust',stat:'trust',delta:1,max:4},
+  rushed:{read:'Doors opened late · −1 Starting Stamina',stat:'wind',delta:-1,max:6}
+});
+function circuitDice(state,salt) {
+  const seed=state?.circuit?.seed;
+  if(seed==null)return undefined;
+  let x=(seed ^ Math.imul(salt|0,0x9e3779b1))>>>0;
+  return ()=>{
+    x=(x+0x6d2b79f5)>>>0;
+    let z=Math.imul(x^(x>>>15),x|1);
+    z^=z+Math.imul(z^(z>>>7),z|61);
+    return ((z^(z>>>14))>>>0)/4294967296;
+  };
 }
-function validCircuitHeadline(offer,month) {
-  const date=circuitHeadline(month);
-  return !!date && !!offer && Object.keys(date).every(k=>offer[k]===date[k]) &&
+function circuitSeasonOrder(state) {
+  const order=CIRCUIT_HEADLINES.map((_,i)=>i), roll=circuitDice(state,1200);
+  if(!roll)return order;
+  // Book the local dates first and keep the final card in month twelve.
+  for(const [first,last] of [[0,3],[4,7],[8,10]]) {
+    for(let i=last;i>first;i--){
+      const j=first+Math.floor(roll()*(i-first+1));
+      [order[i],order[j]]=[order[j],order[i]];
+    }
+  }
+  return order;
+}
+function circuitHeadline(month,state) {
+  const date=CIRCUIT_HEADLINES[circuitSeasonOrder(state)[month-1]];
+  if(!date)return null;
+  const [name,v,week,format,pay,flav]=date;
+  const roll=circuitDice(state,1300+month);
+  const w=roll && month<12?(roll()<.5?2:3):week;
+  const draw=roll && month<12?roll():1;
+  const twist=draw<.17?'packed':draw<.31?'rehearsal':draw<.42?'rushed':'';
+  return {id:'headline',name,v,w,format,pay,flav,vague:false,headline:month,...(twist?{twist}:{})};
+}
+function validCircuitHeadline(offer,month,state) {
+  const date=circuitHeadline(month,state);
+  return !!date && !!offer && offer.twist===date.twist && Object.keys(date).every(k=>offer[k]===date[k]) &&
     ['reply','held','standby','traineeLead','clipCard','rematch','carny','rumble','publicShow'].every(k=>offer[k]==null);
 }
-function circuitHeadlineEnvelope(it,stopped=false) {
-  const date=circuitHeadline(it.b.circuitHeadline);
+function circuitHeadlineEnvelope(it,stopped=false,state=s) {
+  const date=circuitHeadline(it.b.circuitHeadline,state);
   if(!date)return null;
   return R({kind:'env',ctx:afterMatchContext(it.ctx,false),w:it.w,speaker:'Headline pay',head:'The agreed envelope',
     txt:stopped?'The booker leaves the full envelope with your gear while you get checked over.':
@@ -5757,7 +5789,7 @@ function drawCircuitRoster(current) {
 }
 function startCircuitRun(name,ringName='',wrestler='original',path='craft'){
   s=freshState();
-  Object.assign(s,{name,ringName,mon:140,rp:18,ca:8,circuit:{season:CIRCUIT_MONTHS,arrears:0,shows:0,venues:[],wrestler,path,marks:[],worked:[]},known:{bcw:true,av:true},stageSeen:6,babyfaceNamed:true});
+  Object.assign(s,{name,ringName,mon:140,rp:18,ca:8,circuit:{season:CIRCUIT_MONTHS,seed:1+Math.floor(Math.random()*4294967295),arrears:0,shows:0,venues:[],wrestler,path,marks:[],worked:[]},known:{bcw:true,av:true},stageSeen:6,babyfaceNamed:true});
   s.f.hallMatchOnTape=true;
   $('nm').textContent=s.name;resetPlayUI();updateBars(null);buildTimeline();show();
 }
@@ -8154,7 +8186,7 @@ function lastSinglesOpponent(state) {
   }
   return '';
 }
-function chooseFreshOpponent(pool, previous, worked=[]) {
+function chooseFreshOpponent(pool, previous, worked=[],roll=Math.random) {
   const pastArt=worked.map(name=>opponentArtwork(name));
   const fresh=pool.filter(name=>!worked.includes(name) && !pastArt.includes(opponentArtwork(name)));
   if(fresh.length)pool=fresh;
@@ -8162,10 +8194,20 @@ function chooseFreshOpponent(pool, previous, worked=[]) {
   const others = pool.filter(name => name !== previous);
   const distinct = others.filter(name => opponentArtwork(name) !== old);
   const candidates = distinct.length ? distinct : others.length ? others : pool;
-  return candidates[Math.floor(Math.random()*candidates.length)];
+  return candidates[Math.floor(roll()*candidates.length)];
 }
 const OPPS = Object.keys(OPP_CALLERS).filter(opp =>
   !['Nate Vale','Cal Mercer','Al “The Duke” Mercer','Connor'].includes(opp));
+function circuitReturnOpponent(state,pool,previous) {
+  const roll=circuitDice(state,1471);
+  if(!roll || state.monthN!==10+Math.floor(roll()*2))return '';
+  // One late callback per run: someone with a reason to want to work you again.
+  const seen=(state.circuit.worked||[]).filter(name=>name!==previous && pool.includes(name));
+  const feuds=seen.filter(name=>['burned','overruled','reported-pressure'].includes(state.peers[name]));
+  const friends=seen.filter(name=>state.peers[name]==='trusted');
+  const candidates=feuds.length?feuds:friends;
+  return candidates[Math.floor(roll()*candidates.length)] || '';
+}
 function bookingOpponentPool(state, venue) {
   const names=[...OPPS];
   if(state.peers['Nate Vale']==='trusted')names.push('Nate Vale');
@@ -8552,7 +8594,7 @@ const CIRCUIT_TRAINEES = {
 
 function openMonth(){
   s.monthN++;
-  const annual=circuitYear(s), headline=annual?circuitHeadline(s.monthN):null;
+  const annual=circuitYear(s), headline=annual?circuitHeadline(s.monthN,s):null;
   if(headline)s.known[headline.v]=true;
   const introductions = s.circuit && !annual ? [
     {v:'country', unlocked:s.rp >= 22, text:'The country booker heard you can look after their regular. They’ve offered you a date.'},
@@ -9131,7 +9173,8 @@ function renderBoard(){
   if(circuitYear(s)) {
     const season=document.createElement('details'), title=document.createElement('summary'), dates=document.createElement('ol');
     season.className='booking-notices circuit-season-list';title.textContent='Full season calendar · 12 headline shows';
-    CIRCUIT_HEADLINES.forEach(([name,,week],i)=>{
+    CIRCUIT_HEADLINES.forEach((_,i)=>{
+      const {name,w:week}=circuitHeadline(i+1,s);
       const date=document.createElement('li');
       date.textContent='Month '+(i+1)+' · '+name+' · Weekend '+(week+1);
       if(i+1===s.monthN)date.setAttribute('aria-current','date');
@@ -9306,7 +9349,7 @@ function updateBoardUI(){
           (balance ? ' · $'+balance+' still owed from earlier shows' : '');
     } else {
       b.querySelector('.st').textContent = o.passed ? 'Gone. They put someone else on the poster.' :
-        o.headline ? (sel ? 'On your card · ' : '')+'$'+o.pay+' agreed pay'+(short?' · Earn $'+short+' before the trip':'') :
+        o.headline ? (sel ? 'On your card · ' : '')+'$'+o.pay+' agreed pay'+(o.twist?' · '+CIRCUIT_CARD_TWISTS[o.twist].read:'')+(short?' · Earn $'+short+' before the trip':'') :
         broke ? 'You’re $' + short + ' short. Tap for options.' :
         o.standby ? (sel ? 'On your card · ' : '') + 'Standby · you give up the Saturday shift' :
         o.traineeLead ? (sel ? 'On your card · ' : '') + 'Late opening · no pay promised' :
@@ -14360,11 +14403,14 @@ function genShow(w){
   const called = proposed && circuitMirror(proposed) ? '' : proposed;
   const sharedFootage = !o.vague && !o.carny && !o.publicShow && !o.rumble && !o.earnedFeature
     && backstageArcForShow(s,o.v,curStage()) === 'finisher';
-  const opp = tag ? 'Ternhaven Challengers' : recall ? 'Shane Danger' : called || (sharedFootage && !circuitMirror('Damian') ? 'Damian' : chooseFreshOpponent(opponents,previous,s.circuit?.worked));
+  const returnOpponent=o.headline?circuitReturnOpponent(s,opponents,previous):'';
+  const opp = tag ? 'Ternhaven Challengers' : recall ? 'Shane Danger' : called || returnOpponent ||
+    (sharedFootage && !o.headline && !circuitMirror('Damian') ? 'Damian' :
+      chooseFreshOpponent(opponents,previous,s.circuit?.worked,o.headline?circuitDice(s,1500+s.monthN):undefined));
   const rookie = reply?.arc === 'rookie';
   const history = s.peers[opp] || null;
   const cup = !s.circuit && o.carny==='carnival' && o.name==='Showground Carnival Cup' && !s.f.carnivalCupWon;
-  const booking=bookedShowPin(s,curStage(),o.v,{carny:o.carny,cup,traineeLead:o.traineeLead,rookie,grudge:o.rematch?.plan==='grudge',format});
+  const booking=bookedShowPin(s,curStage(),o.v,{carny:o.carny,cup,traineeLead:o.traineeLead,rookie,grudge:o.rematch?.plan==='grudge',format},o.headline?circuitDice(s,1600+s.monthN):undefined);
   const bookedWin=booking.won;
   const bg = room || ctx.bg;
   const bout = makeBout({
@@ -14421,6 +14467,10 @@ function genShow(w){
   }
   if (bookedWinCanBeStolen(s,bout.b,o,w)) bout.b.finishSwerve=true;
   const prep = matchPrepFor(mo.cal, w);
+  if(o.twist) {
+    const terms=CIRCUIT_CARD_TWISTS[o.twist];
+    bout.b[terms.stat]=boutLimit(bout.b[terms.stat]+terms.delta,terms.max);
+  }
   applyBankedWeekPrep(bout.b,prep);
   if (!s.circuit && prep.scout && !tag && !rookie && !bout.b.politics && !bout.b.interruptions && !bout.b.storySpot && format!=='rumble') {
     bout.b.scouted=true;
@@ -14486,6 +14536,12 @@ function genShow(w){
       ? 'That belt was supposed to be mine this month. You said so where I could hear it.'
       : 'Nice strap. I had one. I dropped it when I was told. You’re still carrying yours like it means something.',
       'a', { nm:opp, role:'Looking at the belt', ctx, w }));
+  }
+  if(returnOpponent) {
+    const shared=history==='trusted';
+    before.push(L(face,shared?'I asked for you again. The last one worked. Let’s get the finish down before doors.':
+      'I was hoping they’d put us across from each other again. We’re not doing it like last time.',
+      shared?'n':'a',{ctx:{...ctx,place:'At the curtain · A familiar face'},nm:opp,w}));
   }
   if (!o.traineeLead) return [...before, call];
   return [...before, L('opp', 'I told them you could take the opener if you can get here. They want you to give the regular the fall, so catch him before doors.', 'n',
@@ -21360,7 +21416,7 @@ function validTag(tag) {
     && (tag.save==null || tag.save==='broken')
     && (tag.hotRun==null || tag.hotRun==='ready' && tag.legal==='you');
 }
-function validBout(it) {
+function validBout(it,state) {
   const b = it.b;
   return typeof it.opp === 'string' && it.ctx && b && Object.hasOwn(BOUT_CALLERS, b.caller)
     && (it.rematchPlan == null || validRematch({plan:it.rematchPlan, opp:it.opp}) && b.format === 'feature')
@@ -21408,7 +21464,7 @@ function validBout(it) {
     && (!(b.storySpot==='daybreakDebut' || daybreakShowdown(b)) || it.venue==='johnny' && it.opp===(daybreakShowdown(b)?'Leroy':'Lucky Lachlan') && b.format==='sprint' &&
       b.finish==='win' && !b.tag && !b.drill && !b.mask)
     && (b.circuitPersona==null || !!b.circuitHeadline && ['face','heel','selfish','pro'].includes(b.circuitPersona))
-    && (b.circuitHeadline==null || circuitHeadline(b.circuitHeadline)?.v===it.venue && circuitHeadline(b.circuitHeadline)?.w===it.w && !b.drill && !b.mask)
+    && (b.circuitHeadline==null || circuitYear(state||{}) && circuitHeadline(b.circuitHeadline,state)?.v===it.venue && circuitHeadline(b.circuitHeadline,state)?.w===it.w && !b.drill && !b.mask)
     && (b.warTrial==null || Object.hasOwn(CIRCUIT_TRIALS,b.warTrial) && it.venue==='johnny' && it.opp===CIRCUIT_TRIALS[b.warTrial].name &&
       b.finish===CIRCUIT_TRIALS[b.warTrial].finish && b.caller===CIRCUIT_TRIALS[b.warTrial].caller && b.sixBeat===true &&
       b.format==='feature' && !b.mask && !b.drill && !b.tag && it.w==null)
@@ -21526,6 +21582,7 @@ function validState(x){
     if (!run || !Number.isInteger(x.monthN) || x.monthN < 1 || x.monthN > circuitMonths(x) || (!x.mode && !x.completed && !(run.war && x.q?.length && x.monthN===circuitMonths(x)))
       || !Number.isInteger(run.shows) || run.shows < 0 || run.shows > (circuitYear(x)?x.monthN:circuitMonths(x)*SLOTS)
       || run.season!=null && !circuitYear(x)
+      || run.seed!=null && (!circuitYear(x) || !Number.isInteger(run.seed) || run.seed<1 || run.seed>4294967295)
       || (circuitYear(x) ? !Number.isInteger(run.arrears) || run.arrears<0 || run.arrears>CIRCUIT_BILLS*x.monthN : run.arrears!=null)
       || run.wrestler != null && (typeof run.wrestler!=='string' || !Object.hasOwn(CIRCUIT_ROSTER,run.wrestler))
       || run.standbyOffered != null && typeof run.standbyOffered !== 'boolean'
@@ -21623,7 +21680,7 @@ function validState(x){
     if (!m || !Array.isArray(m.offers) || !Array.isArray(m.picked) || !Array.isArray(m.cal) || m.cal.length !== 4) return false;
     if (m.circuitMail !== undefined && (!x.circuit || !Array.isArray(m.circuitMail) || !m.circuitMail.every(text => typeof text === 'string'))) return false;
     if (m.returnInvited != null && typeof m.returnInvited !== 'boolean') return false;
-    if(circuitYear(x) && (!validCircuitHeadline(m.offers[0],x.monthN) || m.offers.length!==1 || m.picked.length>1))return false;
+    if(circuitYear(x) && (!validCircuitHeadline(m.offers[0],x.monthN,x) || m.offers.length!==1 || m.picked.length>1))return false;
     if (!m.offers.every(o => o && (o.headline==null || circuitYear(x)) && Object.hasOwn(SHOW_CARDS, o.v) && typeof o.name === 'string' && o.w >= 0 && o.w < 4
       && (o.standby == null || o.standby === true && x.circuit && o.v === 'bcw' && !o.reply && !o.held)
       && (o.traineeLead == null || x.circuit && Object.hasOwn(CIRCUIT_TRAINEES, o.traineeLead) && CIRCUIT_TRAINEES[o.traineeLead].venue === o.v && !o.reply && !o.held)
@@ -21668,14 +21725,14 @@ function validState(x){
         && ['promised','gross','withheld'].every(key=>Number.isSafeInteger(i.paySlip[key]) && i.paySlip[key]>=0)
         && i.paySlip.withheld<=i.paySlip.gross))
       && (i.debt == null || (Object.hasOwn(VENUES, i.debt.v) && Number.isSafeInteger(i.debt.change))))
-      || ((i.t === 'gap' || i.t === 'ot' || i.t === 'show') && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && !!x.mo) || (i.t === 'monthEnd' && !!x.mo) || (i.t === 'bout' && validBout(i) && (!i.b.circuitHeadline || circuitYear(x) && i.b.circuitHeadline===x.monthN) && (!i.b.warTrial || x.circuit?.war==='wrestling' && x.circuit.trial===i.b.warTrial))
+      || ((i.t === 'gap' || i.t === 'ot' || i.t === 'show') && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && !!x.mo) || (i.t === 'monthEnd' && !!x.mo) || (i.t === 'bout' && validBout(i,x) && (!i.b.circuitHeadline || circuitYear(x) && i.b.circuitHeadline===x.monthN) && (!i.b.warTrial || x.circuit?.war==='wrestling' && x.circuit.trial===i.b.warTrial))
       || (i.t==='circuit-war' && ['invited','declined'].includes(x.circuit?.war) && i.ctx?.bg==='ownHall')
       || (['circuit-standby','circuit-crew'].includes(i.t) && !!x.circuit && !!i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4
         && x.mo?.offers.some(o => o.id === x.mo.cal[i.w].show && o.standby))
       || (i.t === 'party-crew' && !x.circuit && !!x.mo && i.ctx?.bg==='partySetup'
         && Number.isInteger(i.w) && i.w>=0 && i.w<4 && x.mo.offers.some(o=>o.id===x.mo.cal[i.w].show && o.carny==='party'))
       || (i.t === 'call' && !!x.mo && i.ctx && Number.isInteger(i.w) && i.w >= 0 && i.w < 4 && i.bout
-        && validBout(i.bout) && (!i.bout.b.circuitHeadline || circuitYear(x) && i.bout.b.circuitHeadline===x.monthN &&
+        && validBout(i.bout,x) && (!i.bout.b.circuitHeadline || circuitYear(x) && i.bout.b.circuitHeadline===x.monthN &&
           x.mo.offers.some(o=>o.headline===i.bout.b.circuitHeadline && o.w===i.w && o.id===x.mo.cal[i.w].show))
         && Object.hasOwn(SHOW_CARDS, i.bout.venue) && (i.bout.b.format === 'tag' || Object.hasOwn(OPP_CALLERS, i.bout.opp))
         && (i.partyFarePaid==null || !x.circuit && i.bout.b.carny==='party' && i.fare===0 &&

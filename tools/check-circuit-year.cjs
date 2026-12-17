@@ -8,9 +8,10 @@ const c=vm.createContext({s:null,busy:false,typing:false,curStage:()=>6,R:r=>({t
 vm.runInContext(cut('const CIRCUIT_MONTHS','const CIRCUIT_ROSTER')+
  cut('function circuitRunRead','function gymDues')+
  cut('function openMonth','function offerLabel')+
+ cut('function circuitReturnOpponent','function bookingOpponentPool')+
  cut('function lockMonth','function closeMonth')+
  cut('function genMonthEnd','/* ---------- Sound ---------- */')+
- '\napi={circuitHeadline,validCircuitHeadline,openMonth,lockMonth,circuitYear,circuitMonths,circuitRunRead,circuitHeadlineEnvelope,genMonthEnd,validCircuitRoad};',c);
+ '\napi={circuitHeadline,validCircuitHeadline,openMonth,lockMonth,circuitYear,circuitMonths,circuitRunRead,circuitHeadlineEnvelope,genMonthEnd,validCircuitRoad,circuitReturnOpponent,circuitDice};',c);
 const A=c.api;
 const state={monthN:0,mode:null,mon:140,bod:85,known:{},last:{},rel:{},rp:18,ca:8,f:{},log:[],tuition:0,
  circuit:{season:12,arrears:0,path:'craft',marks:['Cal Mercer','Rocco Steel'],worked:['Cal Mercer','Rocco Steel'],shows:0,venues:[]}};
@@ -47,5 +48,31 @@ assert.equal(A.circuitRunRead(state).goalMet,false);
 state.circuit.shows=9;assert.equal(A.circuitRunRead(state).goalMet,true);
 state.circuit.arrears=1;assert.equal(A.circuitRunRead(state).goalMet,false);
 assert.equal(A.circuitMonths({circuit:{}}),3);
+const routes=new Set(), twists=new Set();
+for(let seed=1;seed<=360;seed++){
+ const local={...state,circuit:{...state.circuit,seed,worked:['Tex Wilde','Cal Mercer'],arrears:0},peers:{'Tex Wilde':'burned','Cal Mercer':'trusted'},known:{},last:{}};
+ const cards=Array.from({length:12},(_,i)=>A.circuitHeadline(i+1,local));
+ const clone=JSON.parse(JSON.stringify(local));
+ assert.deepEqual(cards,Array.from({length:12},(_,i)=>A.circuitHeadline(i+1,clone)));
+ for(const [i,card] of cards.entries()){
+   assert.ok(A.validCircuitHeadline(card,i+1,clone));
+   assert.ok([2,3].includes(card.w));
+   if(card.twist)twists.add(card.twist);
+ }
+ assert.equal(new Set(cards.map(x=>x.name)).size,12);
+ assert.equal(new Set(cards.map(x=>x.v)).size,7);
+ assert.ok(cards.slice(0,4).every(x=>['bcw','pcyc','awf','av'].includes(x.v)));
+ assert.match(cards[11].name,/Season Finale/);
+ const repeats=[10,11].map(monthN=>A.circuitReturnOpponent({...local,monthN},['Tex Wilde','Cal Mercer','Damian'],'Damian'));
+ assert.deepEqual(repeats.filter(Boolean),['Tex Wilde']);
+ assert.equal(A.circuitReturnOpponent({...local,monthN:12},['Tex Wilde'],'Damian'),'');
+ const safe=cards.map(x=>[x.name,x.w,x.twist].join(':')).join('|');
+ routes.add(safe);
+ c.s={...local,monthN:0,log:[],f:{},rel:{},tuition:0};
+ A.openMonth();assert.equal(c.s.mo.offers[0].name,cards[0].name);
+ const item={b:{circuitHeadline:1},ctx:{loc:cards[0].name}};
+ assert.equal(A.circuitHeadlineEnvelope(item).e.mon,cards[0].pay);
+}
+assert.ok(routes.size>340);assert.equal(twists.size,3);
 assert.match(source,/e:s\.circuit \? \(circuitYear\(s\)\?\{sk:1\}/);
-console.log('Twelve headline boards, four prep weeks each, skip/accept, envelopes, carried bills, nine-show WAR bar and legacy three-month saves passed.');
+console.log('360 deterministically varied seasons and callback slots; twelve headline boards, four prep weeks each, skip/accept, envelopes, carried bills, nine-show WAR bar and legacy three-month saves passed.');
