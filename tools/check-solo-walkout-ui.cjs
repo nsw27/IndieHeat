@@ -28,6 +28,19 @@ const {resolve}=require('node:path');
    assert.ok(whole.width>=width-1&&whole.height>=height-1&&whole.x<=1&&whole.y<=1,JSON.stringify(whole));
    assert.notEqual(await caption.textContent(),'Bushido');
    await inView(skip);
+   const ring=entry.locator('.walkout-ring');
+   assert.equal(await ring.locator('.walkout-rope').count(),3,'Three closed ropes at four corners in the fallback');
+   assert.ok((await ring.locator('.walkout-rope').evaluateAll(paths=>paths.every(p=>p.getAttribute('d').endsWith('Z')))));
+   const actor=entry.locator('.walkout-actor');
+   assert.deepEqual(await actor.evaluate(el=>[getComputedStyle(el).opacity,getComputedStyle(el).zIndex]),['1','1']);
+   const mark=await actor.boundingBox();
+   assert.ok(mark.width>30&&mark.height>50,'Wrestler actually occupies the spotlight: '+JSON.stringify(mark));
+   if(width>=700){
+    await page.waitForFunction(()=>document.querySelector('.ring-walkout .walkout-venue-plate')?.naturalWidth>0);
+    assert.ok(await ring.locator('.walkout-venue-plate').isVisible());
+    assert.equal(await ring.locator('svg').isVisible(),false);
+   }
+
    const shot=async name=>{
     const dir=process.env.ENTRANCE_SHOTS;
     if(dir&&width===1366){
@@ -45,6 +58,24 @@ const {resolve}=require('node:path');
    await page.keyboard.press('Escape');
    assert.equal(await entry.count(),0);
    assert.equal(await page.locator('#ktvContent').getAttribute('data-episode'),'match');
+   if(width===1366){
+    await page.evaluate(()=>{
+      s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,stageSeen:3,scene:story.findIndex(sc=>sc.stage===3)});
+      const ctx={loc:'A kid’s birthday party',place:'On the lawn',bg:'partySetup'};
+      const it=makeBout({opp:'Mister Clean',caller:'veteran',finish:'win',venue:'widebay',ctx});
+      Object.assign(it.b,{carny:'party',phase:0,heat:2,wind:5,trust:1,format:'sprint'});
+      s.q=[it];s.qi=0;show();
+    });
+    await entry.waitFor();
+    assert.equal(await entry.getAttribute('data-presentation'),'story');
+    assert.notEqual(await caption.textContent(),'Bushido');
+    assert.match(await entry.locator('.walkout-venue-plate').getAttribute('src'),/venue-yard/);
+    await shot('spotlight-birthday');
+    await skip.click();
+    assert.equal(await entry.count(),0);
+    assert.ok(await page.locator('#ringFrame').isVisible());
+   }
+
    assert.deepEqual(errors,[]);
    await page.close();
    console.log(width+'×'+height+': solo opponent then Bushido, skip visible, Escape hands off to match');

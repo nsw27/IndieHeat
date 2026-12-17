@@ -18401,7 +18401,7 @@ function syncEntranceOrgan(){
   } catch {}
 }
 function dismissRingEntrance(ringBell=true){entranceRun?.finish(ringBell);}
-function playRingEntrance({left,right,mode,venue,crowd='clap',heelLeft=false,heelRight=!heelLeft},onBell){
+function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'hall',crowd='clap',heelLeft=false,heelRight=!heelLeft},onBell){
   dismissRingEntrance(false);
   if(FAST || document.hidden || document.querySelector('dialog[open]') || (!left.portrait && !right.portrait && !left.partner && !right.partner)){onBell();return;}
   const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18470,7 +18470,24 @@ function playRingEntrance({left,right,mode,venue,crowd='clap',heelLeft=false,hee
     const art=node('div','ring-walkout-art');
     const floor=node('div','walkout-ring','');
     floor.setAttribute('aria-hidden','true');
-    floor.innerHTML='<svg viewBox="0 0 960 480" preserveAspectRatio="none"><path d="M230 214H730L953 462H7Z" fill="#ada3a1" stroke="#332a39" stroke-width="6"/><path d="M230 214H730L953 462H7Z" fill="none" stroke="#f9e8d7" stroke-width="4"/><g fill="none" stroke-linejoin="round"><path d="M194 73H766M182 118H778M170 163H790" stroke="#17121d" stroke-width="12"/><path d="M194 73H766M182 118H778M170 163H790" stroke="#9eb2dc" stroke-width="5"/><path d="M194 49L170 215M766 49L790 215" stroke="#211a2a" stroke-width="16"/><path d="M194 65v15m-7 31v15m-6 30v15M766 65v15m7 31v15m6 30v15" stroke="#6e3447" stroke-width="24"/></g><circle cx="480" cy="340" r="24" fill="none" stroke="#fff3cf" stroke-width="3" opacity=".32"/></svg>';
+    // Each rope level is a closed loop through four shared corner anchors.
+    // The camera looks just over the near ropes; the whole ring is below the actor layer.
+    const ropePoints=[[220,62,740,62,924,425,36,425],[220,105,740,105,924,445,36,445],[220,148,740,148,924,465,36,465]];
+    const loop=([lx,ly,rx,ry,frx,fry,flx,fly])=>'M'+lx+' '+ly+'L'+rx+' '+ry+' '+frx+' '+fry+' '+flx+' '+fly+'Z';
+    const ropes=ropePoints.map(coords=>'<path class="walkout-rope" d="'+loop(coords)+'" stroke="#16131d" stroke-width="9"/><path d="'+loop(coords)+'" stroke="#bac0de" stroke-width="3.5"/>').join('');
+    floor.innerHTML='<svg viewBox="0 0 960 490" preserveAspectRatio="none">'+
+      '<defs><linearGradient id="walkoutMat" x2="0" y2="1"><stop stop-color="#9c8894"/><stop offset="1" stop-color="#d7c6ae"/></linearGradient><pattern id="walkoutDots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".7" fill="#101024" opacity=".25"/></pattern></defs>'+
+      '<path d="M220 196H740L924 485H36Z" fill="url(#walkoutMat)" stroke="#251f2a" stroke-width="6"/>'+
+      '<path d="M220 196H740L924 485H36Z" fill="url(#walkoutDots)"/>'+
+      '<ellipse cx="480" cy="394" rx="187" ry="68" fill="#f9e6af" opacity=".16"/>'+
+      '<g fill="none" stroke-linejoin="round">'+ropes+
+      '<path class="walkout-posts" d="M220 48V197M740 48V197M36 411V488M924 411V488" stroke="#241823" stroke-width="15"/>'+
+      '<path d="M220 52v21m0 22v21m0 22v21M740 52v21m0 22v21m0 22v21M36 415v18m0 4v16m0 4v16M924 415v18m0 4v16m0 4v16" stroke="#843c4d" stroke-width="24"/></g></svg>';
+    const plate=node('img','walkout-venue-plate');plate.alt='';
+    plate.onload=()=>{floor.dataset.painted='true';};
+    plate.onerror=()=>{plate.hidden=true;delete floor.dataset.painted;};
+    plate.src=artworkURL('assets/entrances/venue-'+walkoutVenue+'.webp');
+    floor.append(plate);
     art.append(floor);
     if(fighter.portrait){
       const actor=node('div','walkout-actor');actor.dataset.slot='lead';
@@ -18777,7 +18794,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       playRingEntrance({
         left:entranceFighter(johnny?'robby':entryKey,johnny?'Robby':activeRingBilling(it),team?(johnny?entryKey:'robby'):'',johnny?activeRingBilling(it):'Robby'),
         right:entranceFighter(rightKey,opponent),
-        mode:s.circuit?'circuit':'story',venue:it.ctx?.loc||'Tonight’s card',heelLeft:mercRingLook(b)||b.circuitPersona==='heel'||!!b.heelCharacter,
+        mode:s.circuit?'circuit':'story',venue:it.ctx?.loc||'Tonight’s card',walkoutVenue:b.carny==='party'?'yard':'hall',heelLeft:mercRingLook(b)||b.circuitPersona==='heel'||!!b.heelCharacter,
         crowd:it.venue==='pcyc'||b.carny==='party'?'clap':b.mask||b.heelCharacter?'boo':b.heat>=3?'cheer':'clap'
       },bell);
     }
