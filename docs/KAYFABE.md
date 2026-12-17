@@ -23,3 +23,7 @@ Kayfabe has separate Health and localised match damage. Ribs reduce the amount o
 ### Ring pose coverage
 
 Heat Sports chooses the sprite for each corner from the last resolved exchange, cover state and opponent tell. The roster's own stance, expressive cel, sell and down art follow the selected character even when the same wrestler is the rival or Hollow Enforcer. Both sides can hit the canvas; the correct wrestler comes back up after a near fall or rope break. Bushido and Merc use their authored special-move cels and separate rise poses. The fixed match rules, damage values and earlier season saves are unchanged.
+
+### Leroy Read: The Sacrifice
+
+Leroy is a Kayfabe pick with his own approved ring kit. The unsigned page and black envelope set up his final booking. The final match plays normally and its result stays on the record: win or lose, Cleric's sacrifice angle writes Leroy out of the promotion. If he ends the match as champion, Marlowe declares the belt vacant on air rather than pretending he lost the match. Earlier TV seasons keep their saved field; Story and Circuit are unchanged.

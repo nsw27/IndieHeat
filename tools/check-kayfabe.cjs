@@ -8,7 +8,7 @@ vm.runInContext(cut('const CIRCUIT_ROSTER','const CIRCUIT_UNLOCK_KEY')+
  cut('const KAYFABE_SAVE','/* Title screen backdrop')+
  '\napi={KAYFABE_CAST,KAYFABE_EPISODES,newKayfabe,kayfabeBell,kayfabeTell,kayfabeChoices,kayfabeCall,kayfabeNext,kayfabeSignOff,kayfabeCard,kayfabeAngle,kayfabeAngleKeys,kayfabeSave,kayfabeRead,kayfabePackage,kayfabeMeters,kayfabeFollowers,kayfabeKickCost,kayfabeMoveRead,KAYFABE_PACKAGES,kayfabePose,kayfabeRingPoses};',c);
 const A=c.api, counter={rush:'counter',brace:'hold',pose:'strike'};
-assert.equal(Object.keys(A.KAYFABE_CAST).length,17);
+assert.equal(Object.keys(A.KAYFABE_CAST).length,18);
 assert.equal(A.KAYFABE_EPISODES.length,12);
 assert.equal(A.newKayfabe('unknown'),null);
 assert.equal(A.kayfabePackage(null,'opening'),'intro');
@@ -27,7 +27,7 @@ for(const {art} of Object.values(A.KAYFABE_PACKAGES)){
 const sightlines=['spotlight','sell','down','rise','signature'];
 for(const pose of sightlines){
  const arts=Object.keys(A.KAYFABE_CAST).map(k=>A.kayfabePose(k,pose));
- assert.equal(new Set(arts).size,17,pose+' uses only roster-specific art');
+ assert.equal(new Set(arts).size,18,pose+' uses only roster-specific art');
  for(const art of arts) {
    const buf=fs.readFileSync(path.resolve(__dirname,'..',art));
    assert.equal(buf.subarray(8,12).toString(),'WEBP',art);
@@ -75,7 +75,14 @@ for(const player of Object.keys(A.KAYFABE_CAST)){
   assert.equal(r.results.length,month+1);assert.equal(r.results.at(-1).won,true);
   if(month<11)assert.ok(A.kayfabeNext(r));
  }
- assert.equal(r.champion,player);assert.match(A.kayfabeSignOff(r).heading,/champion/);
+ assert.equal(r.champion,player);
+ if(player==='leroy'){
+   const end=A.kayfabeSignOff(r);
+   assert.ok(end.sacrifice);assert.equal(end.hero,'leroy');
+   assert.match(end.outro,/You won/);assert.match(end.outro,/title vacant/);
+   assert.equal(A.kayfabePackage(r),'sacrifice');
+   A.kayfabeSave(r);assert.ok(A.kayfabeSignOff(A.kayfabeRead()).sacrifice);
+ } else assert.match(A.kayfabeSignOff(r).heading,/champion/);
  if(player==='cleric'){assert.equal(A.kayfabeFollowers(r).length,2);assert.match(A.kayfabeSignOff(r).outro,/empty/);}
  else {assert.ok(r.saga.freed);assert.ok(r.saga.returnedBelt);}
 }
@@ -130,7 +137,18 @@ for(const p of Object.keys(A.KAYFABE_CAST))for(let seed=0;seed<48;seed++){
   assert.notEqual(A.kayfabeCard(r).opponent,p,'No wrestler doubles as their own scene opponent');
  }
 }
-const older=A.newKayfabe('cal');delete older.saga;older.field=older.field.filter(k=>k!=='cleric');
+const retire=A.newKayfabe('leroy');
+retire.round=11;assert.equal(A.kayfabeCard(retire).opponent,'cleric');
+assert.ok(A.kayfabeAngle(retire,'focus'));assert.ok(A.kayfabeBell(retire));
+Object.assign(retire,{body:1,escaped:true});
+assert.ok(A.kayfabeCall(retire,['counter','hold','strike'].find(k=>k!==counter[A.kayfabeTell(retire)])));
+assert.equal(retire.phase,'finale');assert.equal(retire.results.at(-1).won,false);
+assert.ok(A.kayfabeSignOff(retire).sacrifice);
+assert.doesNotMatch(A.kayfabeSignOff(retire).outro,/title vacant/);
+const beforeLeroy=A.newKayfabe('cal');
+beforeLeroy.field=beforeLeroy.field.filter(k=>k!=='leroy');
+A.kayfabeSave(beforeLeroy);assert.deepEqual(Array.from(A.kayfabeRead().field),Array.from(beforeLeroy.field));
+const older=A.newKayfabe('cal');delete older.saga;older.field=older.field.filter(k=>!['cleric','leroy'].includes(k));
 A.kayfabeSave(older);assert.equal(A.kayfabeRead().player,'cal');
 for(const [,js] of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(js);
-console.log('All 17 wrestlers, twelve-match careers, title win/defense/loss, betrayal, last chance, loss continuation, and standalone save round-trips passed.');
+console.log('All 18 wrestlers, twelve-match careers, title win/defense/loss, betrayal, last chance, loss continuation, and standalone save round-trips passed.');

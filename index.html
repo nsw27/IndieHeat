@@ -23168,7 +23168,8 @@ const KAYFABE_CAST=Object.freeze({
   ...Object.fromEntries(Object.entries(CIRCUIT_ROSTER).filter(([key])=>key!=='original').map(([key,entry])=>[key,{
     name:entry.name,strap:entry.type,art:circuitWrestlerStand(entry)
   }])),
-  cleric:{name:'Cleric Declan',strap:'THE LAST SERMON',art:'assets/wrestlers/declan-ready.webp'}
+  cleric:{name:'Cleric Declan',strap:'THE LAST SERMON',art:'assets/wrestlers/declan-ready.webp'},
+  leroy:{name:'Leroy Read',strap:'THE FIXER · Somebody always pays.',art:'assets/leroy/ring-ready.webp'}
 });
 const KAYFABE_EPISODES=Object.freeze([
   ['Open Challenge','standard','Marlowe takes the mic: “Everyone says they should be on my show. First one through that curtain gets to prove it.”'],
@@ -23220,24 +23221,26 @@ const KAYFABE_SELLS=Object.freeze({
   cal:'assets/wrestlers/cal-sell.webp',damian:'assets/wrestlers/damian-sell.webp',nate:'assets/wrestlers/nate-sell.webp',
   robby:'assets/wrestlers/robby-sell.webp',crimson:'assets/wrestlers/crimson-sell.webp',connor:'assets/wrestlers/connor-sell.webp',
   lucky:'assets/wrestlers/lucky-sell.webp',bull:'assets/wrestlers/bull-sell.webp',duke:'assets/wrestlers/duke-sell.webp',
-  accountant:'assets/wrestlers/accountant-sell.webp',clean:'assets/wrestlers/mister-clean-sell.webp',cleric:'assets/wrestlers/declan-sell.webp'
+  accountant:'assets/wrestlers/accountant-sell.webp',clean:'assets/wrestlers/mister-clean-sell.webp',cleric:'assets/wrestlers/declan-sell.webp',
+  leroy:'assets/wrestlers/leroy-sell.webp'
 });
 // Shape changes rather than palette swaps: these are the approved kits or
 // dedicated full-body cels for the wrestler shown, never a borrowed opponent.
 const KAYFABE_SPOTLIGHT=Object.freeze({
   ...Object.fromEntries('bushido merc cal shane tex cleric robby damian crimson nate rocco lucky connor duke bull accountant clean'
-    .split(' ').map(key=>[key,'assets/kayfabe/poses/'+key+'.webp']))
+    .split(' ').map(key=>[key,'assets/kayfabe/poses/'+key+'.webp'])),
+  leroy:'assets/wrestlers/leroy-ring-callout.webp'
 });
 const KAYFABE_SIGNATURES=Object.freeze({
   bushido:'assets/action-poses/bushido-heel360.webp',merc:'assets/action-poses/merc-chokeslam.webp'
 });
 const KAYFABE_RISE=Object.freeze({
-  bushido:'assets/action-poses/bushido-sell-rise.webp',merc:'assets/action-poses/merc-sell-rise.webp'
+  bushido:'assets/action-poses/bushido-sell-rise.webp',merc:'assets/action-poses/merc-sell-rise.webp',leroy:'assets/leroy/ring-recover.webp'
 });
 const KAYFABE_DOWN_KEYS=Object.freeze({
   cal:'cal-ready',shane:'shane-ring',tex:'tex-ready',cleric:'declan',robby:'robby',damian:'mismatched-punk',
   crimson:'crimson-star',nate:'nate-ready',rocco:'bcw-brace',lucky:'bcw-thumbs',connor:'connor-ring',
-  duke:'bcw-scarred',bull:'arrogant-red-white',accountant:'royal-purple',clean:'k-crouch'
+  duke:'bcw-scarred',bull:'arrogant-red-white',accountant:'royal-purple',clean:'k-crouch',leroy:'leroy'
 });
 function kayfabePose(key,pose='ready') {
   let art;
@@ -23272,7 +23275,7 @@ function kayfabeRingPoses(run) {
 }
 function newKayfabe(player,seed=0) {
   if(!Object.hasOwn(KAYFABE_CAST,player))return null;
-  const group=['shane','rocco','tex','damian','cal','nate','lucky','connor','bull','duke','accountant','clean','crimson','robby','bushido','merc','cleric'].filter(key=>key!==player);
+  const group=['shane','rocco','tex','damian','cal','nate','lucky','connor','bull','duke','accountant','clean','crimson','robby','bushido','merc','cleric','leroy'].filter(key=>key!==player);
   const rotation=seed%group.length;
   const field=group.slice(rotation).concat(group.slice(0,rotation));
   const champion=player==='merc'?'bushido':'merc';
@@ -23296,6 +23299,15 @@ function kayfabeCard(run) {
   const i=run.round, villain=run.player==='cleric', target=kayfabePossessed(run), who=key=>KAYFABE_CAST[key].name;
   const opposition=run.rival;
   // Each role is separate from billing. Nobody is a second copy of the playable character.
+  if(run.player==='leroy'){
+    if(i===3)return {...b,story:'Marlowe slides the contract over. You initial the purse and skip the last page. Under the desk, a black envelope is already waiting with your name on it.'};
+    if(i===9)return {...b,story:'Cleric stops beside you on his way to the altar. “You’ve spent the year deciding who pays.” He taps the black envelope. Marlowe stops the camera before you can open it.'};
+    if(i===10)return {...b,name:'A Place at the Altar',opponent:'cleric',
+      story:'You ask Cleric what your name is doing on the envelope. He doesn’t answer. Behind him, Marlowe is already taking your photo off next season’s poster.'};
+    if(i===11)return {...b,name:'One Last Booking',opponent:b.belt?b.opponent:'cleric',
+      story:(b.belt?'The title is on the line; that much of the contract still stands. ':'You get the last match, not a shot at the belt. ')+
+        'You turn over the page you never read. No rematch. No next season. Marlowe reaches for the page; you fold it into your boot and walk out anyway.'};
+  }
   if(i===3 && villain)return {...b,story:'Marlowe thinks he’s here to witness a contract. You’ve slipped a black envelope under it. '+who(run.ally)+' is waiting to hear what you offer.'};
   if(i===4)return {...b,story:villain?'The lights go out before the cage comes down. When they come back, there’s an empty chair where your next follower was sitting. Marlowe locks the door anyway.':
     'The entrance music starts. Nobody walks out. Replay catches a robed shape at the curtain. '+who(target)+' is gone. Marlowe gets you into the cage before the crowd can follow the light.'};
@@ -23531,6 +23543,14 @@ function kayfabeNext(run) {
 function kayfabeSignOff(run) {
   if(run.phase!=='finale')return null;
   const last=run.results.at(-1);
+  if(run.player==='leroy')return {
+    heading:'The last name on the card',hero:'leroy',sacrifice:true,
+    ticker:'SEASON FINALE · THE SACRIFICE',
+    outro:(last?.won?'They can’t take the three-count off the tape. You won. ':
+      'The referee calls it. You’re on your feet before Marlowe climbs through the ropes. ')+
+      (run.champion==='leroy'?'Marlowe declares the title vacant. You set it on the apron before he can reach for it. ':'')+
+      'Cleric holds up the black envelope. “The offering’s been accepted.” The lights cut. When the picture comes back, your corner is empty and your name has been pulled from the roster. Marlowe is already plugging next season.'
+  };
   if(run.player==='cleric' && run.saga && run.champion===run.player)return {
     heading:'The congregation has its champion',outro:run.angles[9]==='hoard'
       ?'The gold is yours. The chair you set for your follower is empty. On the last camera, the mask sits on the canvas where they took it off.'
@@ -23556,8 +23576,11 @@ function kayfabeSave(run) {
 function kayfabeRead(){
   try {
     const x=JSON.parse(localStorage.getItem(KAYFABE_SAVE)||'null'),has=key=>Object.hasOwn(KAYFABE_CAST,key);
+    const legacy=Array.isArray(x?.field)&&x.player!=='leroy'&&!x.field.includes('leroy');
+    const expected=Object.keys(KAYFABE_CAST).length-1;
+    const fieldSizes=[expected,...(legacy?[expected-1,...(!x.saga&&!x.field.includes('cleric')?[expected-2]:[])]:[])];
     if(!x || ![x.player,x.rival,x.ally,x.champion,x.initialChampion].every(has) ||
-      !Array.isArray(x.field) || ![Object.keys(KAYFABE_CAST).length-1,...(!x.saga?[Object.keys(KAYFABE_CAST).length-2]:[])].includes(x.field.length) || new Set(x.field).size!==x.field.length ||
+      !Array.isArray(x.field) || !fieldSizes.includes(x.field.length) || new Set(x.field).size!==x.field.length ||
       !x.field.every(key=>has(key)&&key!==x.player) || !Number.isInteger(x.round) || x.round<0 || x.round>11 ||
       !['card','match','recap','finale'].includes(x.phase) || !Array.isArray(x.results) ||
       x.results.length!==x.round+Number(x.phase==='recap'||x.phase==='finale') ||
@@ -23578,11 +23601,12 @@ const KAYFABE_PACKAGES=Object.freeze({
   replay:{art:'assets/kayfabe/blackout-replay.webp',bug:'REPLAY · BACKSTAGE FEED'},
   title:{art:'assets/kayfabe/title-night.webp',bug:'MAIN EVENT · TITLE ON THE LINE'},
   finale:{art:'assets/kayfabe/title-night.webp',bug:'SEASON FINALE · SIGN-OFF'},
+  sacrifice:{art:'assets/kayfabe/cleric-altar.webp',bug:'CUT TO BLACK · END OF CONTRACT'},
   intro:{art:'assets/kayfabe/title-night.webp',bug:'HEAT SPORTS · LIVE FROM THE ARENA'}
 });
 function kayfabePackage(run,attract) {
   if(!run)return attract==='opening'?'intro':'';
-  if(run.phase==='finale')return 'finale';
+  if(run.phase==='finale')return run.player==='leroy'?'sacrifice':'finale';
   if(run.saga){
     if(run.round===4 && run.phase==='card')return 'blackout';
     if(run.round===5 && (run.phase==='card' || run.phase==='match' && run.active?.thrall))return 'mask';
@@ -23625,7 +23649,7 @@ function renderKayfabe(){
     table.style.setProperty('--ktv-feed','url("'+artworkURL(packageArt.art)+'")');
     table.append(el('span','ktv-feed',packageArt.bug));
   }
-  if(finish && run.champion===run.player){
+  if(finish && !finish.sacrifice && run.champion===run.player){
     table.dataset.wonTitle='';
     table.append(el('span','ktv-gold','SHOWDOWN CHAMPION'));
   }
@@ -23657,7 +23681,7 @@ function renderKayfabe(){
     const results=el('ol','ktv-results');
     run.results.forEach((row,i)=>results.append(el('li','',(i+1)+'. '+(row.won?'Won · ':'Lost · ')+KAYFABE_CAST[row.opponent].name+
       (row.method==='submit'?' · Submission':'')+(row.belt?' · Title match':''))));
-    table.append(star(finish.hero,run.champion===run.player?'gold':'red'),results);panel.append(table,el('p','ktv-tag','FOR HEAT SPORTS, GOOD NIGHT.'));
+    table.append(star(finish.hero,!finish.sacrifice && run.champion===run.player?'gold':'red',finish.sacrifice?'spotlight':'ready'),results);panel.append(table,el('p','ktv-tag','FOR HEAT SPORTS, GOOD NIGHT.'));
     controls.append(pick('Back to the broadcast menu',openKayfabe));
   } else {
     const card=run.active||kayfabeCard(run), rival=card.opponent;
