@@ -88,12 +88,10 @@ for(const player of Object.keys(A.KAYFABE_CAST)){
  if(player==='cleric'){assert.equal(A.kayfabeFollowers(r).length,2);assert.match(A.kayfabeSignOff(r).outro,/empty/);}
  else {assert.ok(r.saga.freed);assert.ok(r.saga.returnedBelt);}
 }
-const lost=A.newKayfabe('bushido');A.kayfabeAngle(lost,'crowd');A.kayfabeBell(lost);
-for(let i=0;i<20&&lost.phase==='match';i++){
- const good=counter[A.kayfabeTell(lost)];
- const action=A.kayfabeChoices(lost).find(k=>k!==good&&!['pin','recover','signature','shortcut'].includes(k))||'recover';
- assert.ok(A.kayfabeCall(lost,action));
-}
+const lost=A.newKayfabe('bushido',1);A.kayfabeAngle(lost,'crowd');A.kayfabeBell(lost);
+lost.body=2;assert.equal(A.kayfabeTell(lost),'rush');
+assert.ok(A.kayfabeCall(lost,'strike'));assert.equal(lost.cover,true,'Trading from low Health can put you under a cover');
+assert.ok(A.kayfabeCall(lost,'stay'));
 assert.equal(lost.phase,'recap');assert.equal(lost.results[0].won,false);
 assert.equal(A.kayfabeSignOff(lost),null);
 assert.ok(A.kayfabeNext(lost),'Loss advances rather than resetting');
@@ -143,7 +141,7 @@ const retire=A.newKayfabe('leroy');
 retire.round=11;assert.equal(A.kayfabeCard(retire).opponent,'cleric');
 assert.ok(A.kayfabeAngle(retire,'focus'));assert.ok(A.kayfabeBell(retire));
 Object.assign(retire,{body:1,escaped:true});
-assert.ok(A.kayfabeCall(retire,['counter','hold','strike'].find(k=>k!==counter[A.kayfabeTell(retire)])));
+assert.ok(A.kayfabeCall(retire,'strike'));
 assert.equal(retire.phase,'finale');assert.equal(retire.results.at(-1).won,false);
 assert.ok(A.kayfabeSignOff(retire).sacrifice);
 assert.doesNotMatch(A.kayfabeSignOff(retire).outro,/champion keeps the belt/);
@@ -170,6 +168,23 @@ console.log('All 18 wrestlers, twelve-match careers, title win/defense/loss, bet
 const previewRun=A.newKayfabe('bushido',1);
 A.kayfabeAngle(previewRun,'focus');A.kayfabeBell(previewRun);
 const savedRun=JSON.stringify(previewRun);
-assert.ok(A.kayfabeMovePreview(previewRun,'counter').effects.some(e=>e.text==='−3 Rival Health'));
-assert.ok(A.kayfabeMovePreview(previewRun,'hold').effects.some(e=>e.text==='−2 Health'));
+const text=(run,key)=>Array.from(A.kayfabeMovePreview(run,key).effects,e=>e.text);
+assert.ok(text(previewRun,'counter').includes('−3 Rival Health'));
+assert.ok(text(previewRun,'hold').includes('−1 Health'));
+assert.ok(text(previewRun,'hold').includes('Submission 1/2'));
+assert.ok(text(previewRun,'strike').includes('−4 Rival Health'));
+assert.ok(text(previewRun,'strike').includes('−2 Health'));
+assert.ok(text(previewRun,'recover').includes('−1 Health'));
 assert.equal(JSON.stringify(previewRun),savedRun,'Move previews must never change the real match');
+for(const turn of [0,1,3]){
+  const spot=JSON.parse(savedRun);Object.assign(spot,{turn,wind:3,body:8,other:7,momentum:1});
+  const fingerprints=['counter','hold','strike','recover'].map(key=>text(spot,key).join('|'));
+  assert.equal(new Set(fingerprints).size,4,'Every action has a distinct trade-off against '+A.kayfabeTell(spot));
+}
+const route=JSON.parse(savedRun);
+for(const key of ['hold','hold','strike','counter','submit']){
+  assert.ok(A.kayfabeChoices(route).includes(key),'Submission route should allow '+key);
+  assert.ok(A.kayfabeCall(route,key));
+}
+assert.equal(route.results.at(-1).method,'submit','Hold on a rush can help earn a real submission win');
+console.log('Four distinct forecasts against each tell, a mixed-move submission route, and immutability verified.');

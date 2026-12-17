@@ -92,6 +92,22 @@ url.searchParams.set('fast','1');
       assert.equal(await rocco.locator('figcaption').textContent(),'Rocco Steel');
       assert.equal(await rocco.locator('img').evaluate(e=>getComputedStyle(e).scale),'-1 1','Rocco faces Bushido on this action cel');
       await shot('rocco-counter');
+      const bills=await panel.locator('.ktv-nameplate').evaluateAll(nodes=>nodes.map(node=>{
+        const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,right:r.right,name:node.querySelector('strong').textContent};
+      }));
+      const ringRect=await panel.locator('.ktv-board').boundingBox();
+      assert.ok(bills[0].width>ringRect.width*.36&&bills[1].width>ringRect.width*.36&&bills[0].right<bills[1].x);
+      assert.deepEqual(bills.map(b=>b.name),['Bushido','Rocco Steel']);
+      await page.evaluate(()=>{
+        kayfabeRun=newKayfabe('bushido',1);kayfabeAngle(kayfabeRun,'focus');kayfabeBell(kayfabeRun);
+        kayfabeCall(kayfabeRun,'recover');kayfabeCall(kayfabeRun,'counter');renderKayfabe();
+      });
+      await fit('Four distinct choices against the rush');
+      const receipts=await page.locator('#ktvControls .ktv-effects').allTextContents();
+      assert.equal(new Set(receipts).size,4);
+      assert.match(await page.locator('#ktvControls [data-move=hold]').textContent(),/Submission 1\/2/);
+      assert.match(await page.locator('#ktvControls [data-move=strike]').textContent(),/−4 Rival Health/);
+      await shot('rocco-rush-options');
       await page.evaluate(()=>{
         kayfabeRun.cover=true;kayfabeRun.lastVisual='undercount';renderKayfabe();
       });
