@@ -24767,10 +24767,13 @@ function openKayfabe() {
   kayfabeRun=null;kayfabeIntro='opening';kayfabePick=null;showScreen('kayfabe');renderKayfabe();
 }
 function leaveKayfabe() {
+  kayfabeRingObserver?.disconnect();
   if(kayfabeRun)kayfabeSave(kayfabeRun);
   kayfabeRun=null;showScreen('title');$('kayfabeBtn').focus();
 }
+let kayfabeRingObserver;
 function renderKayfabe(){
+  kayfabeRingObserver?.disconnect();
   const panel=$('ktvContent'), run=kayfabeRun;
   const finish=run && kayfabeSignOff(run);
   const controls=$('ktvControls');
@@ -24849,7 +24852,11 @@ function renderKayfabe(){
       ledger.append(el('summary','','Season results'),results);
       panel.append(table,ledger,el('p','ktv-tag','END OF FEED.'));
     } else {
-      table.append(results);panel.append(table,el('p','ktv-tag','FOR HEAT SPORTS, GOOD NIGHT.'));
+      const finale=el('div','ktv-finale-layout');
+      const ledger=el('section','ktv-season-ledger');
+      ledger.setAttribute('aria-label','Season results');
+      ledger.append(el('h3','','Season results'),results);
+      finale.append(table,ledger);panel.append(finale,el('p','ktv-tag','FOR HEAT SPORTS, GOOD NIGHT.'));
     }
     controls.append(pick('Back to the broadcast menu',openKayfabe));
   } else {
@@ -24862,23 +24869,29 @@ function renderKayfabe(){
       const ring=el('div','ktv-ring');
       ring.setAttribute('aria-hidden','true');
       ring.style.setProperty('--ring-crowd','url("'+artworkURL('assets/entrances/venue-tv.webp')+'")');
-      ring.innerHTML='<svg viewBox="0 0 960 400" preserveAspectRatio="none" aria-hidden="true">'+
+      ring.innerHTML='<svg viewBox="0 0 960 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">'+
         '<defs><linearGradient id="tvMat" x2="0" y2="1"><stop stop-color="#8099b7"/><stop offset="1" stop-color="#e7eced"/></linearGradient><pattern id="tvInk" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#26334b" opacity=".18"/></pattern></defs>'+
-        '<path d="M129 239H831L1058 344H-98Z" fill="url(#tvMat)" stroke="#131523" stroke-width="5"/>'+
-        '<path d="M129 239H831L1058 344H-98Z" fill="url(#tvInk)"/>'+
-        '<path d="M-98 344H1058V400H-98Z" fill="#26243a" stroke="#10121c" stroke-width="5"/>'+
-        '<path d="M-98 344H1058" stroke="#f6e6c0" stroke-width="4"/>'+
-        '<g fill="none" stroke-linejoin="round"><path class="ktv-back-rope" d="M-98 154L129 115H831L1058 154M-98 218L129 160H831L1058 218M-98 282L129 205H831L1058 282" stroke="#100f1c" stroke-width="8"/>'+
-        '<path d="M-98 154L129 115H831L1058 154M-98 218L129 160H831L1058 218M-98 282L129 205H831L1058 282" stroke="#8eabe3" stroke-width="3"/>'+
-        '<path class="ktv-rear-post" d="M129 102V240M831 102V240" stroke="#21182b" stroke-width="11"/>'+
-        '<path d="M129 114v7m0 37v7m0 38v7M831 114v7m0 37v7m0 38v7" stroke="#8e3d45" stroke-linecap="round" stroke-width="15"/></g></svg>';
+        '<path d="M-4000 205H4960V420H-4000Z" fill="url(#tvMat)" stroke="#131523" stroke-width="5"/>'+
+        '<path d="M-4000 205H4960V420H-4000Z" fill="url(#tvInk)"/>'+
+        '<g fill="none"><path class="ktv-back-rope" d="M-4000 110H4960M-4000 148H4960M-4000 186H4960" stroke="#100f1c" stroke-width="8"/>'+
+        '<path d="M-4000 110H4960M-4000 148H4960M-4000 186H4960" stroke="#8eabe3" stroke-width="3"/></g></svg>';
       table.append(ring);
       const nearRopes=el('div','ktv-near-ropes');
       nearRopes.setAttribute('aria-hidden','true');
-      nearRopes.innerHTML='<svg viewBox="0 0 960 400" preserveAspectRatio="none" aria-hidden="true">'+
-        '<path class="ktv-forerope" d="M-98 154H1058M-98 218H1058M-98 282H1058" fill="none" stroke="#171325" stroke-width="8"/>'+
-        '<path d="M-98 152H1058M-98 216H1058M-98 280H1058" fill="none" stroke="#aebfea" stroke-width="3"/></svg>';
+      nearRopes.innerHTML='<svg viewBox="0 0 960 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">'+
+        '<path class="ktv-forerope" d="M-4000 172H4960M-4000 227H4960M-4000 284H4960" fill="none" stroke="#171325" stroke-width="8"/>'+
+        '<path d="M-4000 170H4960M-4000 225H4960M-4000 282H4960" fill="none" stroke="#aebfea" stroke-width="3"/></svg>';
       table.append(nearRopes);
+      // Both rope layers share one aspect-correct projection. A wider
+      // viewport exposes more canvas, not a flattened version of the ring.
+      kayfabeRingObserver=new ResizeObserver(([entry])=>{
+        const {width,height}=entry.contentRect;
+        if(!width||!height)return;
+        const span=400*width/height;
+        const view=[480-span/2,0,span,400].join(' ');
+        for(const svg of [ring.firstElementChild,nearRopes.firstElementChild])svg.setAttribute('viewBox',view);
+      });
+      kayfabeRingObserver.observe(ring);
       if(card.rule==='cage')table.dataset.cage='';
       const ref=el('img','ktv-ref');
       ref.alt='';ref.src=artworkURL(run.cover?'assets/action-poses/pin/ref-ready.webp':'assets/referee/club.webp');
