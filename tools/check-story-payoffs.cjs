@@ -1,0 +1,55 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const src = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+
+function part(a,z) {
+  const start = src.indexOf(a);
+  const end = src.indexOf(z,start+a.length);
+  assert.ok(start >= 0 && end > start, a);
+  return src.slice(start,end);
+}
+const c = vm.createContext({
+  s:null,
+  L:(who,txt,mood,rest)=>({who,txt,mood,...rest}),
+  R:res=>res,
+  ONE_OFF_CTX:{bell:{},mainEarly:{},mainLate:{},main:{},empty:{},return:{}},
+  injuryRestrictions:state=>({forced:!!state.f.restricted}),
+  makeBout:({ctx,...b})=>({b,ctx}),
+  entranceMicQueue:()=>[],
+  lingeringInjuries:()=>[],
+});
+vm.runInContext(part('function daybreakMayWrestle(','function careerPartners(')
+  +part('function warPayCardText(','function cardNightResult(')
+  +part('function endingFor(','</script>')
+  +part('function firstTagAftermath(','function expoEntrance(')
+  +'api = {daybreakFallout,johnnyLaunchAftermath,firstTagAftermath,warPayCardText,warRookieOpener,endingFor};',c);
+const api=c.api,state=(f={},bod=60)=>({f,bod,mon:100,owed:{}});
+c.s=state();
+const show=api.firstTagAftermath({b:{heat:3}},{});
+assert.ok(show.findIndex(row=>row.head==='No envelope. A follow-up.') < show.findIndex(row=>/forks/.test(row.txt)));
+assert.equal(c.s.f.oneOffChips,true);
+for (const route of ['walk','worked','medical']) {
+  const beats=api.daybreakFallout(route,{won:route==='worked'},'daybreak-outwork');
+  assert.ok(beats.some(row=>/I still look in the bag for the second one/.test(row.txt)));
+  assert.ok(beats.some(row=>/I’m not coming back/.test(row.txt)));
+}
+c.s=state();
+assert.ok(api.firstTagAftermath({b:{heat:1}},{method:'medical'}).every(row=>!/first fork|two forks/.test(row.txt)));
+assert.equal(c.s.f.oneOffChips,undefined);
+assert.ok(api.johnnyLaunchAftermath(state()).some(row=>/I miss the drives/.test(row.txt)));
+assert.equal(api.johnnyLaunchAftermath(state({didshow:true})).at(-1).b.finish,'win');
+assert.match(api.warPayCardText(state({oneOffReturnedRing:true})),/Wade’s tin/);
+assert.doesNotMatch(api.warPayCardText(state()),/Wade/);
+for (const forced of [false,true]) {
+  const result=api.warRookieOpener(state({saltlineFamilyPhotos:true,restricted:forced}));
+  assert.match(result[0].txt,/Saltline photo/);
+  if(forced) assert.ok(result.every(row=>!row.b));
+  else assert.equal(result.at(-1).b.finish,'loss','Nate gets his booked win');
+}
+assert.ok(api.warRookieOpener(state()).every(row=>!/Saltline/.test(row.txt||'')));
+assert.match(api.endingFor(state({steppedAway:true,saltlineFamilyPhotos:true})).text,/champion of the world[\s\S]*lock screen/);
+assert.doesNotMatch(api.endingFor(state({steppedAway:true})).text,/lock screen/);
+for (const [,js] of src.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)) new vm.Script(js);
+console.log('Story payoffs passed: tag, Daybreak stay/walk/medical, WAR payment and opener, family ending, legacy paths and JavaScript syntax.');

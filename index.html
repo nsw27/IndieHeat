@@ -4530,7 +4530,7 @@ const story = [
     { if:warLiveShow, who:'you', choice:true, label:"Pay the card", prompt:"The last bell goes. People are already reaching for boards, and one of the first wrestlers has their car keys out. The crew and wrestlers’ envelopes are in the tin, funded when you booked the card.", options:[
       { t:"Hand out the envelopes before anyone leaves.",
         preview:"Check the running order yourself. The money is already set aside; no second charge.", f:'warEnvelopesPaid',
-        res:"You call each name on the sheet, including the crew. The rookie counts their envelope once and slips it into their gear bag. You put a tick beside the last name. Now you can start on the boards." }
+        res:warPayCardText }
     ]}
   ]},
   { stage:7, promotes:true, loc:'Pack-Down', place:'Car park · 1am', bg:'street', steps:[
@@ -4736,10 +4736,10 @@ function daybreakMayWrestle(state) {
 }
 const DAYBREAK_BACKSTAGE={loc:'The Line',place:'Daybreak Pro Wrestling’s first show · Backstage',bg:'backstage'};
 function johnnyLaunchAftermath(state) {
-  if (!state.f.didshow) return daybreakFallout('walk');
+  if (!state.f.didshow) return daybreakFallout('walk',null,null,state);
   if (!daybreakMayWrestle(state)) return [
     L('narr','Your name comes off the running sheet when you tell the ref you’re not cleared. You don’t have to take a bump to prove you kept your word.', 'n',{ctx:DAYBREAK_BACKSTAGE}),
-    ...daybreakFallout('walk')
+    ...daybreakFallout('walk',null,null,state)
   ];
   const match=makeBout({opp:'Leroy',caller:'bully',finish:'win',venue:'johnny',
     ctx:{loc:'Daybreak Pro Wrestling',place:'Debut card · Non-title singles',bg:'ownHall'}});
@@ -4754,7 +4754,7 @@ function johnnyLaunchAftermath(state) {
     ...entranceMicQueue(match),match
   ];
 }
-function daybreakFallout(route,result=null,move=null) {
+function daybreakFallout(route,result=null,move=null,state=s) {
   const ctx={...DAYBREAK_BACKSTAGE,place:'Daybreak Pro Wrestling’s first show · Afterwards'};
   const aftermath=[];
   if(route==='worked' && move==='daybreak-stiff') aftermath.push(
@@ -4775,16 +4775,18 @@ function daybreakFallout(route,result=null,move=null) {
     L('narr', walked ? 'You’d have liked to find out what you could do with a run at that belt. You still would. That doesn’t mean you should’ve stayed.'
       : result?.won ? 'They raised your hand that night. You got to hear the room behind you. You won’t hear it again at Daybreak, and the title shot Robby promised isn’t coming.'
       : 'You still think about the run at the belt Robby talked about. There’s no second date. You wouldn’t take it from him now, even if he rang to offer it.', 'n',{ctx}),
-    ...daybreakGoodbye()
+    ...daybreakGoodbye(state)
   );
   return aftermath;
 }
-function daybreakGoodbye() {
+function daybreakGoodbye(state) {
   const ctx={loc:'The Line',place:'A fortnight later · Robby calls',bg:'daybreakLastCall'};
   return [
     L('johnny','You still got Tex’s number? I’ve paid for the next two Saturdays. I can do the door and the merch myself, but I’m two matches short.', 's',{ctx}),
     L('you','If you want Tex, ring Tex. I’m not filling another card for you.', 'd',{ctx}),
-    L('johnny','You know what I miss? That first drive. We hadn’t won anything. You stopped for chips because I’d left my wallet at home. I never even paid you back.', 's',{ctx}),
+    L('johnny',state.f.oneOffChips
+      ? 'You remember the chips on the way back from Wade’s show? You said two wrestlers ought to be able to afford two forks. I still look in the bag for the second one.'
+      : 'I miss the drives. All that time we spent planning shows we hadn’t booked yet. I used to ring you for no reason other than I had another stupid idea.', 's',{ctx}),
     L('johnny','I thought if I lost the hall I’d lose the show. I reckoned you’d get angry and we’d get over it in the car like we always did. Then I went to ring you on Sunday and realised I’d put him on the poster knowing exactly what it’d do. I’m sorry.', 's',{ctx}),
     L('you','I miss my mate too. I’d have helped you put up that ring in front of thirty people, or nobody. You knew that. That’s why it hurt when you went ahead and did it anyway. I’m not coming back.', 'd',{ctx}),
     L('narr','He goes quiet. You hear him turn the running order over. “Right,” he says. “I’ve got a few people to ring.” Then he lets you go.', 'n',{ctx}),
@@ -5113,12 +5115,24 @@ function warPackDownNews(state) {
     : L('narr','A week later the hall texts about another Saturday. You leave the message open. There’s a shift in the morning and you still haven’t sat down to count what the first show cost you.',null,{ctx});
   return canHearTernhavenNews(state) ? [next,...ternhavenAfterYou(state)] : [next];
 }
+function warPayCardText(state) {
+  return 'You call each name on the sheet, including the crew. Nate has his keys out. He stops when he hears his name and counts the cash once before he puts it in his gear bag.' +
+    (state.f.oneOffReturnedRing
+      ? ' You remember Wade’s tin, how loud those few coins sounded in an empty hall. You call the last name, wait until they’ve got their envelope, then help with the boards.'
+      : ' You tick the last name off before anyone starts pulling up boards.');
+}
+function warFamilyInTheRoom(state,ctx) {
+  if(!state.f.saltlineFamilyPhotos) return [];
+  return [L('narr','Your wife brings the girls in before the opening bell. Your youngest tries to see over the people at the rail. Before you get there, her sister shuffles over and pulls her into the gap. She sticks her hand up to wave and almost disappears behind a bloke in the front row. Just like the kid in the Saltline photo, only this time it’s your girl.',null,{ctx})];
+}
 function warRookieOpener(state) {
   const ctx={loc:'Your Show Night',place:'WAR · The first match',bg:'ownHall'};
+  const family=warFamilyInTheRoom(state,ctx);
   const intro=L('narr','Nate’s first line comes out too fast. Then he lets the room go quiet and says it again. A kid at the front calls his name before the bell.',null,{ctx});
   if(injuryRestrictions(state).forced || state.bod<22) {
     state.f.warRookieResult='corner';
     return [
+      ...family,
       L('you',(injuryRestrictions(state).forced?'I’m not cleared. ':'I can’t give you a proper match on these legs. ')+'Your spot stays. The other wrestler knows you’re getting the three. I’ll be where you can see me.','d',{ctx}),
       intro,
       L('narr','At two, Nate nearly lets the cover go. You put a hand flat on the apron. He sees it, holds his place and gets the three. You clap from the floor. You didn’t need to lace your boots for him to have his moment.',null,{ctx})
@@ -5127,6 +5141,7 @@ function warRookieOpener(state) {
   const match=makeBout({opp:'Nate Vale',caller:'veteran',finish:'loss',venue:'johnny',ctx});
   Object.assign(match.b,{storySpot:'warRookie',format:'sprint',trust:2,heat:state.f.warDoorTeam?2:1,ring:'standard'});
   return [
+    ...family,
     L('opp','You sure? It’s your first show. You could put yourself over and nobody would say a word.','n',{ctx,nm:'Nate Vale'}),
     L('you','It’s my first show. That’s why I’d rather they leave talking about you. Work the first hold. I’ll leave you the opening for the pin.','d',{ctx}),
     intro,match
@@ -5300,7 +5315,8 @@ function endingFor(state){
     'Andrew carries his younger daughter on his shoulders as his wife and older daughter walk beside them into the sunset.',
     'You keep the tapes. You still remember the first time you heard a whole room call your name. You don’t need anybody to book you again to make that night count.\n\n' +
     'On Saturday, your youngest asks for a lift. You hoist her onto your shoulders and steady her ankles. Your wife falls into step beside you. Your eldest runs ahead, turns around and announces you like there’s a full house waiting.\n\n' +
-    '“And still … champion of the world!” Your youngest nearly laughs herself off your shoulders. Your wife takes your eldest’s hand. Nobody’s brought a belt. You’ve got the three of them beside you. There’s nothing to win back.');
+    '“And still … champion of the world!” Your youngest nearly laughs herself off your shoulders. Your wife takes your eldest’s hand. Nobody’s brought a belt. You’ve got the three of them beside you. There’s nothing to win back.' +
+    (state.f.saltlineFamilyPhotos ? '\n\nYour wife takes a photo at the next crossing. When you see it later, you can tell your youngest was still laughing. You set it as your lock screen.' : ''));
   return epilogue('Still on the Card','Ending · Picking your dates','ending-still-card',
     'Warm light spills through the open side door to a small local wrestling hall.',
     (state.f.lastLocalMatch && state.f.dateRebooked ? 'It took a couple of weeks of extra shifts to get the petrol money. ' : '') +
@@ -6940,6 +6956,7 @@ function show(){
   if (st.interstateLoadout && interstateLoadoutAvailable(s)) {
     s.step++;
     s.q = interstateLoadout(st, s);
+    s.f.saltlineFamilyPhotos = true;
     s.qi = 0;
     return show();
   }
@@ -18785,6 +18802,9 @@ function firstTagAftermath(it,result) {
   const clean=!result.method && !result.changedFinish && !result.fumbled;
   const picked=it.b.heat>=3;
   const curtain={loc:'One Night Only',place:'At the curtain · After your tag',bg:'backstage'};
+  const chipStop={loc:'One Night Only',place:'On the way home · Outside the servo',bg:'road'};
+  const canStop=result.method!=='medical';
+  if(canStop) s.f.oneOffChips=true;
   return [
     result.method==='medical'
       ? L('narr','You stay with the ref after the stoppage. Robby keeps an eye on the hall while you’re assessed.','n',{ctx:curtain})
@@ -18815,7 +18835,12 @@ function firstTagAftermath(it,result) {
         : clean ? 'It was a quiet room. You kept the finish anyway. Send me a singles tape and I’ll see what I can do with four minutes at Framehouse.'
         : 'I saw the finish come apart. You and Robby kept trying to give the crowd something to follow. Send me a singles tape when you’re ready. Let’s see what four minutes looks like at Framehouse.',
       'n',{ctx:ONE_OFF_CTX.return,nm:'Marlowe',role:'Owns the ring · Runs Framehouse'}),
-    R({speaker:'The one-off show',head:'No envelope. A follow-up.',txt:'Wade doesn’t run another card. You and Robby don’t get the promised fifty. Marlowe takes the trailer back, and this time the man asking for your footage gives you a show name you can follow up on.',e:{},ctx:ONE_OFF_CTX.return})
+    R({speaker:'The one-off show',head:'No envelope. A follow-up.',txt:'Wade doesn’t run another card. You and Robby don’t get the promised fifty. Marlowe takes the trailer back, and this time the man asking for your footage gives you a show name you can follow up on.',e:{},ctx:ONE_OFF_CTX.return}),
+    ...(canStop ? [
+      L('narr','You pull up at the last servo still doing hot food. You get a tray of chips to split. Robby pats both pockets, then remembers his wallet’s on the kitchen bench. They’ve only put one fork in the bag.', 'n',{ctx:chipStop}),
+      L('you','Between us we wrestled eight minutes and pulled down a ring. You’d think we could afford two forks.', 'h',{ctx:chipStop}),
+      L('johnny','When we run a show, we pay the boys before they get to the servo. And I’m putting two forks in the budget.', 'h',{ctx:chipStop})
+    ] : [])
   ];
 }
 function expoEntrance(match) {

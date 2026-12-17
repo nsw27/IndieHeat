@@ -10,6 +10,7 @@ const a=c.api, state=(f={})=>({bod:60,mon:80,step:18,f:{showedInterstateCrew:tru
 const shared=state({interstateRoadShared:true,fanHeadbands:true});
 c.s=shared;c.st={interstateLoadout:true};
 assert.ok(c.hook());assert.equal(shared.step,19);assert.equal(shared.qi,0);
+assert.equal(shared.f.saltlineFamilyPhotos,true);
 const sharedQueue=shared.q;
 assert.equal(sharedQueue[0].ctx.bg,'interstateFanPhotos');assert.match(sharedQueue[0].txt,/blue headbands/);
 assert.ok(sharedQueue.findIndex(i=>i.kind==='interstate-packdown')>0);
@@ -29,6 +30,7 @@ for(const f of [{interstateRoadSkipped:true},{saltlinePulledTag:true},{ringMedic
  c.s=state(f);assert.equal(a.interstateLoadoutAvailable(c.s),false);
  assert.equal(c.hook(),undefined);
  assert.equal(c.s.step,18);
+ assert.equal(c.s.f.saltlineFamilyPhotos,undefined);
 }
 assert.equal(a.interstateLoadoutAvailable({...state(),bod:12}),false);
 assert.equal(a.interstateLoadoutAvailable({...state(),f:{}}),false,'Older saves with no pack-down decision keep their original fallback');
