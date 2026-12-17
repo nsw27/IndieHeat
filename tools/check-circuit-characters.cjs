@@ -42,4 +42,4 @@ for(const persona of ['face','heel','selfish','pro']){
 }
 assert.ok(html.includes("angle?.appeal?{ca:angle.appeal,rp:angle.rep}"));
 assert.ok(html.includes("b.circuitPersona==='heel'"));
-console.log('All fifteen character posters and ending pairs, earned alignment, no duplicate credit, booking protection, caps, and selfish consequences passed.');
+console.log('All seventeen character posters and ending pairs, earned alignment, no duplicate credit, booking protection, caps, and selfish consequences passed.');

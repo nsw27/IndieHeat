@@ -5557,14 +5557,36 @@ const CIRCUIT_TRIALS=Object.freeze({
   bushido:{name:'Bushido',caller:'veteran',finish:'loss',target:'Trust 3+',art:'assets/action-poses/bushido-ready.webp',
     pitch:'Bushido’s pin is booked. Keep your timing and make both of you look good.',pass:b=>b.trust>=3},
   merc:{name:'Merc',caller:'bully',finish:'win',target:'Crowd 4+',art:'assets/action-poses/merc-ready.webp',
-    pitch:'Your pin is booked. Merc will make you fight for the room. Keep the crowd and stick to the finish.',pass:b=>b.heat>=4}
+    pitch:'Your pin is booked. Merc will make you fight for the room. Keep the crowd and stick to the finish.',pass:b=>b.heat>=4},
+  tex:{name:'Tex Wilde',caller:'veteran',finish:'loss',target:'Trust 3+',art:'assets/wrestlers/tex-ready.png',
+    pitch:'Tex’s pin is booked. Work his pace and hit the cues he gives you.',pass:b=>b.trust>=3},
+  rocco:{name:'Rocco Steel',caller:'bully',finish:'win',target:'Crowd 4+',art:'assets/wrestlers/bcw-brace.png',
+    pitch:'Your pin is booked. Rocco has friends in the front row. Win them over without giving away the finish.',pass:b=>b.heat>=4}
 });
+function circuitAvatar(state) { return state?.circuit?.wrestler || 'original'; }
+function circuitTrialKeys(state) {
+  const key=circuitAvatar(state);
+  // The custom wrestler currently wears Bushido's kit too.
+  return [key==='original'||key==='bushido'?'tex':'bushido',key==='merc'?'rocco':'merc'];
+}
+function removeSavedTrialMirror(state) {
+  if(!state?.circuit || state.completed || state.circuit.war!=='wrestling')return;
+  const current=state.circuit.trial, [craft,heat]=circuitTrialKeys(state);
+  const key=current==='bushido'&&craft==='tex'?craft:current==='merc'&&heat==='rocco'?heat:'';
+  const item=state.q?.[state.qi];
+  if(!key || item?.t!=='bout' || item.b?.warTrial!==current)return;
+  state.circuit.trial=key;
+  item.b.warTrial=key;
+  item.opp=CIRCUIT_TRIALS[key].name;
+}
 function updateCircuitPathHelp(){
   const path=CIRCUIT_PATHS[$('circuitPath').value];
   $('circuitPathHelp').textContent=path.target+' and keep the booked finish. Do it with two different opponents. A booked loss counts.';
 }
 const CIRCUIT_ROSTER=Object.freeze({
   original:{name:'Create your own',type:'Start with your own name',starter:true},
+  bushido:{name:'Bushido',type:'Story Mode original · Blue ring gear',art:'assets/action-poses/bushido-ready.webp',style:'bushido',starter:true},
+  merc:{name:'Merc',type:'Story Mode original · Mask and camouflage',art:'assets/action-poses/merc-ready.webp',style:'merc',starter:true},
   nate:{name:'Nate Vale',type:'Technical rookie',file:'nate-ready.png',style:'nate',starter:true},
   cal:{name:'Cal Mercer',type:'Stocky powerhouse',file:'cal-ready.png',style:'cal',starter:true},
   damian:{name:'Damian',type:'Flashy risk-taker',file:'mismatched-punk.png',style:'venom',starter:true},
@@ -5608,10 +5630,17 @@ function circuitWrestler(state=s) {
   const key=state?.circuit?.wrestler;
   return key!=='original' && Object.hasOwn(CIRCUIT_ROSTER,key||'') ? CIRCUIT_ROSTER[key] : null;
 }
+function circuitSpecialGear(state) {
+  const key=circuitAvatar(state);
+  return state?.circuit && (key==='bushido' || key==='merc') ? key : '';
+}
+function circuitRingRoster(state=s) { return circuitSpecialGear(state)?null:circuitWrestler(state); }
+// Merc's Circuit costume must not make a headline match a Story Mode double booking.
+function mercRingLook(b,state=s) { return !!b.mask || circuitSpecialGear(state)==='merc'; }
 function circuitWrestlerStand(entry=circuitWrestler()) {
   return entry?.art || (entry?.file?'assets/wrestlers/'+entry.file:'');
 }
-function circuitWrestlerDown(entry=circuitWrestler()) {
+function circuitWrestlerDown(entry=circuitRingRoster()) {
   const key=opponentDownKey(circuitWrestlerStand(entry));
   return key?'assets/wrestlers/downed/'+key+'.webp':'';
 }
@@ -7787,6 +7816,7 @@ function circuitWarContext() {
   return {loc:'Wrestling Amongst Revolution',place:'WAR · Invitation card',bg:'ownHall'};
 }
 function makeCircuitTrial(key,ctx=circuitWarContext()) {
+  if(!circuitTrialKeys(s).includes(key))return null;
   const trial=CIRCUIT_TRIALS[key];
   const it=makeBout({opp:trial.name,caller:trial.caller,finish:trial.finish,venue:'johnny',ctx});
   Object.assign(it.b,{warTrial:key,sixBeat:true,format:'feature',ropeRunEnabled:true,skill:s.sk||0,
@@ -7804,10 +7834,12 @@ function renderCircuitWar(it) {
   const select=key=>{
     if(s.q?.[s.qi]!==it || s.circuit.war!=='invited')return;
     if(!key) {s.circuit.war='declined';return ending();}
+    const bout=makeCircuitTrial(key,it.ctx);if(!bout)return;
     s.circuit.war='wrestling';s.circuit.trial=key;
-    s.q.splice(s.qi,1,makeCircuitTrial(key,it.ctx));renderQ();
+    s.q.splice(s.qi,1,bout);renderQ();
   };
-  for(const [key,trial] of Object.entries(CIRCUIT_TRIALS)) {
+  for(const key of circuitTrialKeys(s)) {
+    const trial=CIRCUIT_TRIALS[key];
     const button=document.createElement('button');
     button.type='button';button.className='choice-btn';button.textContent=trial.name+' · '+trial.pitch;
     appendChoiceImpacts(button,[trial.target,'Keep the booked finish']);
@@ -7839,7 +7871,8 @@ function validCircuitRoad(run,state) {
   if(run.war==null)return run.trial==null;
   if(state.monthN!==circuitMonths(state) || state.mode || !['invited','wrestling','signed','passed-over','declined'].includes(run.war))return false;
   if(['invited','declined'].includes(run.war))return run.trial==null;
-  return Object.hasOwn(CIRCUIT_TRIALS,run.trial);
+  return Object.hasOwn(CIRCUIT_TRIALS,run.trial) &&
+    (run.war!=='wrestling' || circuitTrialKeys(state).includes(run.trial));
 }
 const CIRCUIT_PERSONAS=Object.freeze({
   face:{name:'Fan favourite',line:'They still reach for your hand on the way out.'},
@@ -7850,6 +7883,8 @@ const CIRCUIT_PERSONAS=Object.freeze({
 });
 const CIRCUIT_EPILOGUES=Object.freeze({
   original:['Your Name on the Wall','#52bfc2','No one can tell you what the name means anymore. They have to tell you about the match they saw.','The name is still on your gear. You don’t have to take it off just because there isn’t a date beside it.'],
+  bushido:['Under the Name You Earned','#5aa7f2','A kid in a blue headband asks when you’ll be back. For once, you can point to the date on the poster.','A headband ends up in your gear bag beside the petrol receipts. It’s the one the front row recognised before the announcer got your name out.'],
+  merc:['They Came to Boo','#ef7961','The booker says they want the mask on the next poster. You ask for an actual time and a fee, then let them put it up.','You peel off the hood and hear two people by the door still arguing about you. They’ve forgotten who got the pin.'],
   nate:['No Longer the Rookie','#63dac3','A new trainee asks if you’ll run the opening with him. You realise he’s asking you the way you used to ask the veterans.','You hand the opening you finally got right to a trainee. He asks you to show him again.'],
   cal:['Strong Enough to Wait','#dc8e62','Cal writes the other wrestler’s best spot next to his own. He wants the tape to show both of them.','Cal watches the one exchange he almost cut for time. It’s the one the front row stayed on its feet for.'],
   damian:['The Near Fall They Bought','#ed629c','Someone at the rail is still arguing that your near fall was three. You let them argue.','The lighting truck’s gone. Damian stays for one more look at the mark he missed. He doesn’t tell anyone he’s practising.'],
@@ -7880,7 +7915,7 @@ function circuitEnding(){
   const persona=CIRCUIT_PERSONAS[circuitPersona(s)], name=billedName(s);
   const reached=s.circuit.war==='signed';
   const status=reached?'WAR · Next card':s.circuit.war==='passed-over'?'WAR tryout · Back to the locals':ending.title;
-  return {...ending, kick:headline,art:circuitWrestlerStand(CIRCUIT_ROSTER[key])||'assets/action-poses/bushido-ready.webp',
+  return {...ending, kick:headline,art:circuitWrestlerStand(CIRCUIT_ROSTER[key])||'assets/action-poses/bushido-fightback.webp',
     artAlt:name+' in ring gear',circuitGraphic:{name,status,persona:persona.name,color},
     text:ending.text+'\n\n'+(reached?signed:local)+(persona.line?' '+persona.line:'')};
 }
@@ -16119,9 +16154,9 @@ function playRingPersona(it,idle,animate) {
 // appropriate down pose separately; matches under the hood never use Bushido’s kit.
 function resultPoseFor(b, result, ending, turn) {
   if (!result || result.draw || result.method || ending !== 'pin' || turn || b.storySpot==='recoveryHeel') return '';
-  if(circuitWrestler() && result.won) return '';
+  if(circuitRingRoster() && result.won) return '';
   if (b.tag?.legal==='johnny') return result.won ? '' : 'robby-loss';
-  if (b.mask) return b.drill ? '' : (result.won ? 'merc-win' : 'merc-loss');
+  if (mercRingLook(b)) return b.drill ? '' : (result.won ? 'merc-win' : 'merc-loss');
   if (b.drill) return result.won ? 'training-win' : 'training-loss';
   return result.won ? 'result-win' : b.wear >= 4 && b.impactSite ? 'result-hurt' : 'result-loss';
 }
@@ -16217,7 +16252,7 @@ function showRingRecovery(state) {
 function ringMatSell(b,last) {
   if (!last || last.result || b.drill || b.storySpot==='recoveryHeel') return '';
   if (last.motion!=='bump' && !(b.tag && ['pair-cutoff-sell','pair-cutoff-ground'].includes(last.move))) return '';
-  return b.tag?.legal==='johnny'?'robby':b.mask?'merc':'bushido';
+  return b.tag?.legal==='johnny'?'robby':mercRingLook(b)?'merc':'bushido';
 }
 function playerSellPlan(b,last) {
   if(!last || last.result || last.injuryAlert || last.injuryPressure)return '';
@@ -16228,9 +16263,9 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
   const b=it.b, art=$('boutArt');
   if(b.drill || b.last?.result || FAST ||
      matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  const gear=reason==='bump'?ringMatSell(b,b.last):b.tag?.legal==='johnny'?'':b.mask?'merc':'bushido';
+  const gear=reason==='bump'?ringMatSell(b,b.last):b.tag?.legal==='johnny'?'':mercRingLook(b)?'merc':'bushido';
   if(!gear)return false;
-  const ownerArt=!circuitWrestler() && (b.mask || b.bushidoGear!==false);
+  const ownerArt=!circuitRingRoster() && (mercRingLook(b) || b.bushidoGear!==false);
   if(gear!=='robby' && !ownerArt)return false; // Don't swap another billed wrestler into Bushido or Merc art.
   const kneeReady=gear!=='robby' && (matchPoseReady[gear+'-sell-rise']?.aspect || matchPoseReady[gear+'-kneel']?.aspect);
   const recoil=reason==='bump' && playerSellPlan(b,b.last)==='recoil';
@@ -16273,7 +16308,7 @@ function renderRingReferee(b, venue) {
 function updateBoutCamera() {
   const art = $('boutArt');
   const motion = art.dataset.motion || '';
-  const roster=circuitWrestler();
+  const roster=circuitRingRoster();
   const bushidoGear = art.dataset.bushidoGear === 'true';
   const openingWide=!cameraChoiceMade && $('ringFrame').dataset.partyComic==='opening';
   const wide = openingWide || keepWideView || !!ringCoverScene || art.dataset.resultPose && art.dataset.getUp!=='recoil' || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
@@ -17331,7 +17366,7 @@ function layoutRingCover() {
   const profile=under ? NPC_RING_STYLES[winner]?.cover : '';
   const pair=profile==='lateral' && phase==='cover' ? ringCoverCache['nate-'+player+'-lateral'] : null;
   const style=profile==='lateral' && !pair?.aspect ? '' : profile;
-  const roster=circuitWrestler();
+  const roster=circuitRingRoster();
   if(roster) preloadNpcPoses(roster.style);
   const fallen=under ? (roster ? preloadOpponentDown(circuitWrestlerStand(roster)) : ringCoverCache[it.b.drill?'train-down':player+'-down']) : preloadOpponentDown(pinnedOpponentStance(it));
   const escaped = phase==='escape' && !state.rope && (under ? ringCoverCache[player+'-escape'] :
@@ -17830,7 +17865,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
     && ['heel-handshake','heel-cutoff','heel-heat-shortcut'].includes(last.move);
   const mercHandshake=mercHeat && last.move==='heel-handshake';
   const player=activeRingBilling(it);
-  const homeGear=!b.mask && b.bushidoGear!==false && !circuitWrestler();
+  const homeGear=!mercRingLook(b) && b.bushidoGear!==false && !circuitRingRoster();
   const rally=last.move==='wait-crowd' && b.heat>last.heatBefore;
   const comeback=homeGear && !useOpponent && !ref && (landed || rally);
   // Look to the front row only when the player actually has them. Ordinary
@@ -18109,13 +18144,13 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   art.dataset.turn = String(turn);
   art.toggleAttribute('data-takeover',!!last && !result && b.controlLostAt===b.phase);
   art.dataset.bushidoGear = 'true';
-  const roster=circuitWrestler();
+  const roster=circuitRingRoster();
   art.dataset.approvedGear = String(!roster && (b.mask || b.bushidoGear !== false));
-  art.dataset.mask = String(!!b.mask);
-  const fightbackPose=!roster && !b.mask && b.bushidoGear!==false && !b.drill && !b.tag && !turn && !result &&
+  art.dataset.mask = String(mercRingLook(b));
+  const fightbackPose=!roster && !mercRingLook(b) && b.bushidoGear!==false && !b.drill && !b.tag && !turn && !result &&
     last?.motion==='strike' && ['reel-take-back','call-comeback','rehearsed-comeback','steady-comeback'].includes(last.move);
   art.toggleAttribute('data-fightback-pose',fightbackPose);
-  if (b.mask) {
+  if (mercRingLook(b)) {
     for (const [pose, file] of Object.entries(MERC_RING)) {
       const href=artworkURL('assets/action-poses/merc-'+file+'.webp');
       if (bushidoMatchArt[pose].getAttribute('href') !== href) {
@@ -18278,7 +18313,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const playerCanBeDown = !turn && !(b.mask && b.drill) && b.tag?.legal !== 'johnny' && b.storySpot !== 'recoveryHeel';
   const downOnMat = playerCanBeDown && (ending === 'pin' && !result.won ||
     last?.move === 'wait-crowd' || !last && b.phase === 2 && b.comebackWaited);
-  const livePose = downOnMat ? (b.mask ? 'merc-loss' : b.drill ? 'training-loss' : 'result-loss') : '';
+  const livePose = downOnMat ? (mercRingLook(b) ? 'merc-loss' : b.drill ? 'training-loss' : 'result-loss') : '';
   renderResultPose(pinVictory ? (showVictoryCount ? '' : pose) : animate ? livePose : pose || livePose);
   // Finish impacts before showing the wrestler climb back to one knee.
   // A different move (including a quick Continue) cancels the old pose.
@@ -18297,7 +18332,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   if(!held && animate && incoming && playerCanBeDown && !roster && (b.mask || b.bushidoGear!==false) &&
      playerSellPlan(b,last)==='mat' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
     if (incoming==='slam') art.dataset.npcLanding='slam';
-    renderResultPose(b.mask?'merc-loss':'result-loss');
+    renderResultPose(mercRingLook(b)?'merc-loss':'result-loss');
   }
   if(!held) {
     delete art.dataset.ringLife;
@@ -21744,6 +21779,7 @@ function parseSave(raw) {
   if (Array.isArray(data.s?.q)) for (const item of data.s.q) {
     if (item?.t==='call' && item.bout?.venue==='country' && [35,55].includes(item.fare)) item.fare+=COUNTRY_PURSE.fuel-35;
   }
+  removeSavedTrialMirror(data.s);
   if (!validState(data.s)) throw new Error('bad save');
   const state = data.s;
   if (state.layout !== 1) {

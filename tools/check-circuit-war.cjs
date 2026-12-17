@@ -11,9 +11,9 @@ const c=vm.createContext({$:(key)=>nodes[key],document:{createElement:el},hideRi
 vm.runInContext(read('bout.js')+cut('const CIRCUIT_MONTHS','const CIRCUIT_ROSTER')
  +cut('function circuitRunRead','/* =====================================================================')
  +cut('function makeBout','const ADULT_RINGSIDE')
- +'\napi={circuitRunRead,circuitKeptFinish,circuitRecordProof,makeCircuitTrial,circuitTrialRecap,renderCircuitWar,circuitWarContext,validCircuitRoad,circuitEnding,boutOptions,wrestleBeat,nextBoutPhase,matchBodyBill};',c);
+ +'\napi={circuitRunRead,circuitKeptFinish,circuitRecordProof,makeCircuitTrial,circuitTrialRecap,renderCircuitWar,circuitWarContext,circuitTrialKeys,removeSavedTrialMirror,validCircuitRoad,circuitEnding,boutOptions,wrestleBeat,nextBoutPhase,matchBodyBill};',c);
 const A=c.api;
-const ready=(path)=>({shows:4,venues:['av','awf','pcyc'],...(path?{path,worked:[],marks:[]}:{})});
+const ready=(path)=>({wrestler:'cal',shows:4,venues:['av','awf','pcyc'],...(path?{path,worked:[],marks:[]}:{})});
 for(const [path,b,wear] of [['craft',{trust:3,heat:1},6],['heat',{trust:1,heat:4},6],['grit',{trust:1,heat:1},4]]){
  const run=ready(path), state={circuit:run,monthN:3,mon:0,bod:35};
  const bout={opp:'Nate Vale',b:{...b,finish:'loss'}};
@@ -82,6 +82,23 @@ for(const [index,expected] of [[0,'bushido'],[1,'merc'],[2,'declined']]){
  } else assert.equal(c.s.circuit.war,expected);
 }
 assert.equal(screens,2);assert.equal(endings,1);
+for(const [wrestler,trialKeys] of [['original',['tex','merc']],['bushido',['tex','merc']],['merc',['bushido','rocco']],['tex',['bushido','merc']]]){
+ c.s={...legacy,injuries:{},circuit:{...ready(),wrestler,war:'invited'}};
+ assert.deepEqual([...A.circuitTrialKeys(c.s)],trialKeys);
+ for(const key of ['bushido','merc','rocco','tex']){
+   const bout=A.makeCircuitTrial(key);
+   assert.equal(!!bout,trialKeys.includes(key));
+   if(bout){
+     assert.notEqual(bout.b.mask,true,'Circuit gear is not a hidden second booking');
+     assert.equal(bout.b.finish,key==='tex'||key==='bushido'?'loss':'win');
+   }
+ }
+}
+const old={opp:'Bushido',t:'bout',b:{warTrial:'bushido',phase:2,trust:3,heat:5,finish:'loss'}};
+c.s={...legacy,qi:0,q:[old],circuit:{...ready(),wrestler:'original',war:'wrestling',trial:'bushido'}};
+A.removeSavedTrialMirror(c.s);
+assert.equal(c.s.circuit.trial,'tex');assert.equal(old.opp,'Tex Wilde');assert.equal(old.b.phase,2);assert.equal(old.b.heat,5);
+assert.equal(A.validCircuitRoad(c.s.circuit,c.s),true);
 assert.ok(html.includes("s.circuit?.war==='signed' || !s.circuit"));
 for(const [,js] of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(js);
 console.log('Paths, venue/cash/Body gates, no repeat credit, both playable trial endings and legacy save shape passed.');
