@@ -33,12 +33,17 @@ const {resolve}=require('node:path');
    assert.ok((await ring.locator('.walkout-rope').evaluateAll(paths=>paths.every(p=>p.getAttribute('d').endsWith('Z')))));
    const actor=entry.locator('.walkout-actor');
    assert.deepEqual(await actor.evaluate(el=>[getComputedStyle(el).opacity,getComputedStyle(el).zIndex]),['1','1']);
+   assert.equal(await entry.locator('.walkout-foreground').evaluate(el=>getComputedStyle(el).zIndex),'2','Near ropes must render after the wrestler');
    const mark=await actor.boundingBox();
    assert.ok(mark.width>30&&mark.height>50,'Wrestler actually occupies the spotlight: '+JSON.stringify(mark));
    if(width>=700){
     await page.waitForFunction(()=>document.querySelector('.ring-walkout .walkout-venue-plate')?.naturalWidth>0);
     assert.ok(await ring.locator('.walkout-venue-plate').isVisible());
     assert.equal(await ring.locator('svg').isVisible(),false);
+    const near=entry.locator('.walkout-foreground');
+    assert.notEqual(await near.evaluate(el=>getComputedStyle(el).maskImage),'none');
+    const scale=await actor.evaluate(el=>el.offsetHeight/el.parentElement.clientHeight);
+    assert.ok(scale>=.39&&scale<=.43,'TV wrestler height is tied to the ring at the standing mark: '+scale);
    }
 
    const shot=async name=>{

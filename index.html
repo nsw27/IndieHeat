@@ -18483,6 +18483,7 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
     lane.dataset.corner=fighter.side;lane.dataset.style=fighter.style;lane.dataset.heel=String(fighter.heel);
     lane.dataset.hasPortrait=String(!!fighter.portrait);
     const art=node('div','ring-walkout-art');
+    art.dataset.walkoutVenue=walkoutVenue;
     const floor=node('div','walkout-ring','');
     floor.setAttribute('aria-hidden','true');
     // Each rope level is a closed loop through four shared corner anchors.
@@ -18499,9 +18500,15 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
       '<path class="walkout-posts" d="M220 48V197M740 48V197M36 411V488M924 411V488" stroke="#241823" stroke-width="15"/>'+
       '<path d="M220 52v21m0 22v21m0 22v21M740 52v21m0 22v21m0 22v21M36 415v18m0 4v16m0 4v16M924 415v18m0 4v16m0 4v16" stroke="#843c4d" stroke-width="24"/></g></svg>';
     const plate=node('img','walkout-venue-plate');plate.alt='';
-    plate.onload=()=>{floor.dataset.painted='true';};
-    plate.onerror=()=>{plate.hidden=true;delete floor.dataset.painted;};
-    plate.src=artworkURL('assets/entrances/venue-'+walkoutVenue+'.webp');
+    const front=node('div','walkout-foreground');front.setAttribute('aria-hidden','true');
+    front.innerHTML='<svg viewBox="0 0 960 490" preserveAspectRatio="none"><path d="M36 425H924M36 445H924M36 465H924" fill="none" stroke="#16131d" stroke-width="9"/><path d="M36 425H924M36 445H924M36 465H924" fill="none" stroke="#bac0de" stroke-width="3.5"/></svg>';
+    const source=artworkURL('assets/entrances/venue-'+walkoutVenue+'.webp');
+    plate.onload=()=>{
+      floor.dataset.painted='true';art.dataset.painted='true';
+      front.style?.setProperty('--walkout-foreground-plate','url("'+source+'")');
+    };
+    plate.onerror=()=>{plate.hidden=true;delete floor.dataset.painted;delete art.dataset.painted;};
+    plate.src=source;
     floor.append(plate);
     art.append(floor);
     if(fighter.portrait){
@@ -18517,6 +18524,7 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
       }
       art.append(actor);
     }
+    art.append(front);
     const cap=node('figcaption','ring-walkout-name');
     cap.append(node('strong','',fighter.name),node('small','',fighter.line));lane.append(art,cap);
     stage.replaceChildren(lane);
