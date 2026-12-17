@@ -4,29 +4,39 @@ const profiles=[
  {name:'Rocco Steel',key:'rocco',venue:'bcw',prep:'strike-prep',impact:'strike',matY:141,width:1366,height:768},
  {name:'Shane Danger',key:'shane',venue:'av',prep:'strike',impact:'strike-contact-pivot',matY:133,width:1366,height:768},
  {name:'Shane Danger',key:'shane',venue:'av',prep:'strike',impact:'strike-contact-pivot',matY:133,width:1280,height:480},
+ {name:'Cal Mercer',key:'cal',venue:'av',prep:'strike-prep',impact:'strike-contact-drive',matY:131,width:1366,height:768},
+ {name:'Cal Mercer',key:'cal',venue:'av',prep:'strike-prep',impact:'strike-contact-drive',matY:131,width:1280,height:480,circuit:true},
+ {name:'Mister Clean',key:'clean',venue:'widebay',prep:'strike-prep',impact:'strike-contact-sweep',matY:124,width:1366,height:768},
+ {name:'Mister Clean',key:'clean',venue:'widebay',prep:'strike-prep',impact:'strike-contact-sweep',matY:124,width:1280,height:480,circuit:true},
 ];
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
  try{
   for(const profile of profiles){
+   if(process.env.ONLY_NPC && profile.key!==process.env.ONLY_NPC)continue;
    const page=await browser.newPage({viewport:{width:profile.width,height:profile.height},reducedMotion:'no-preference'});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.clock.install();
    await page.goto(process.env.GAME_URL||'http://127.0.0.1:8966/index.html',{waitUntil:'domcontentloaded'});
-   const fixture=await page.evaluate(({name,venue})=>{
-    s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,scene:story.findIndex(r=>r.stage===4),stageSeen:4,bod:85});
+   const fixture=await page.evaluate(({name,venue,circuit})=>{
+    if(circuit)startCircuitRun('Andrew','Bushido','bushido');
+    else{s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,scene:story.findIndex(r=>r.stage===4),stageSeen:4,bod:85});}
     showScreen('play');buildTimeline();
     const ctx={loc:'In the ring',place:'Centre ring',bg:'framehouse'};
     const match=makeBout({opp:name,caller:'veteran',finish:'loss',venue,ctx});
     Object.assign(match.b,{phase:1,bushidoGear:true,format:'feature',heat:2,wind:5,trust:3,production:'normal',position:'centre'});
-    s.q=[match];s.qi=0;renderQ();finishTyping();
-    return {style:match.b.opponentStyle,moves:boutOptions(match.b).map(([key])=>key)};
+    if(circuit)s.mode='month';
+    s.q=[match];s.qi=0;show();finishTyping();
+    return {style:match.b.opponentStyle,moves:boutOptions(match.b).map(([key])=>key),circuit:!!s.circuit};
    },profile);
    assert.equal(fixture.style,profile.key);
+   assert.equal(fixture.circuit,!!profile.circuit);
    assert.ok(fixture.moves.includes('sell'),JSON.stringify(fixture));
    await page.waitForFunction(k=>preparedNpcStrike(k),profile.key,{timeout:9000});
    await page.evaluate(()=>{const key=$('choices').querySelector('[data-move="sell"]');$('choices').querySelector('.match-call-pages').reveal(key);});
+   await page.clock.pauseAt((await page.evaluate(()=>Date.now()))+75);
    await page.locator('.move-slide-confirm').evaluate(e=>e.click());
-   await page.waitForFunction(()=>$('boutArt').dataset.npcSetup==='turn');
+   assert.equal(await page.locator('#boutArt').getAttribute('data-npc-setup'),'turn');
    const actual=await page.evaluate(()=>{
     const art=$('boutArt'),prep=$('npcStrikePrepArt'),hit=$('npcActionArt');
     const floor=n=>Number(n.getAttribute('y'))+Number(n.getAttribute('height'));
@@ -40,13 +50,20 @@ const profiles=[
    assert.ok(actual.impact.endsWith(profile.key+'-'+profile.impact+'.webp'),actual.impact);
    assert.deepEqual(actual.floor,[profile.matY,profile.matY]);
    assert.ok(actual.fore,'Action cels must paint before the foreground rope layer');
-   for(const [time,expected,label] of [[150,[1,0,0],'windup'],[420,[0,1,0],'contact'],[900,[0,0,1],'recovery']]){
+   let elapsed=0;
+   for(const [time,expected,label] of [[150,[1,0,0],'windup'],[420,[0,1,0],'contact'],[490,[0,1,0],'sell'],[900,[0,0,1],'recovery']]){
+    await page.clock.runFor(time-elapsed);
+    elapsed=time;
     const opacity=await page.evaluate(ms=>{
-     for(const a of $('boutArt').getAnimations({subtree:true})){a.pause();a.currentTime=ms;}
+     const art=$('boutArt'), sticker=art.closest('.ring-frame').querySelector('.ring-sfx');
+     for(const a of [...art.getAnimations({subtree:true}),...(sticker?.getAnimations({subtree:true})||[])]){
+      a.pause();a.currentTime=ms;
+     }
      return ['npcStrikePrepArt','npcActionArt','paintedOpponent','npcPrepFootprints','npcContactFootprints'].map(k=>+getComputedStyle($(k)).opacity);
     },time);
     assert.deepEqual(opacity,[...expected,expected[0],expected[1]],`${profile.name}: at ${time}ms`);
-    if(label==='contact' && profile.key==='shane'){
+    if(process.env.SHOT_DIR&&['windup','contact','sell'].includes(label))await page.screenshot({path:process.env.SHOT_DIR+'/'+profile.key+'-'+label+'-'+profile.width+'x'+profile.height+'.png',animations:'allow'});
+    if(['contact','sell'].includes(label) && ['shane','cal','clean'].includes(profile.key)){
      const clearance=await page.evaluate(async()=>{
       // Compare the actual visible alpha silhouettes, not rectangles:
       // the shoulder/elbow should be able to overlap without the boots doing it.
@@ -79,13 +96,14 @@ const profiles=[
       return {shared,whiteCount,blueCount,depth,player};
      });
      assert.ok(clearance.whiteCount>30 && clearance.blueCount>30,'Both boots remain visible: '+JSON.stringify(clearance));
-     assert.ok(clearance.shared===0 && clearance.depth>=7,'Contact boot silhouettes cross or share the same mat lane: '+JSON.stringify(clearance));
+     assert.ok(clearance.shared===0 && clearance.depth>=7,`${profile.name} at ${time}ms: contact boots cross or share a mat lane: ${JSON.stringify(clearance)}`);
+     if(!profile.circuit)assert.equal(clearance.player,label==='contact'?'bushidoGuard':'boutResultArt',
+      `${profile.name} should hit the guard, then cut to the scheduled recoil`);
     }
-    if(process.env.SHOT_DIR&&label!=='recovery')await page.screenshot({path:process.env.SHOT_DIR+'/'+profile.key+'-'+label+'-'+profile.width+'x'+profile.height+'.png',animations:'allow'});
    }
    assert.deepEqual(errors,[]);
    await page.close();
-   console.log(profile.name+': live Heat choice, matching action cels on canvas, timed swap, stable booked finish and foreground ropes.');
+   console.log(profile.name+(profile.circuit?' (Circuit)':' (Story)')+': live Heat choice, matching action cels on canvas, timed swap, stable booked finish and foreground ropes.');
   }
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

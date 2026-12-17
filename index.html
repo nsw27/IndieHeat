@@ -17268,6 +17268,7 @@ const MOVE_BEATS = {
   clothesline:{delay:.13,x:-17,y:69,jolt:[6,2],scale:.94,sound:'clothesline',words:['WHAP!'],line:'Quick clothesline'},
   'blocked-lift':{delay:.24,x:-103,y:119,jolt:[3,3],scale:.94,sound:'blockedLift',words:['NO LIFT!'],line:'The lift breaks down'},
   'npc-strike':{delay:.20,x:0,y:0,jolt:[-6,3],scale:.88,sound:'strike',words:['WHAP!'],line:'His strike lands'},
+  'robby-forearm':{delay:.19,x:-36,y:63,jolt:[5,2],scale:.83,sound:'strike',words:['WHAP!'],line:'Robby lands the forearm'},
   'npc-slam':{delay:.40,x:0,y:0,jolt:[-5,11],scale:1.02,sound:'slam',words:['THUD!'],line:'His slam hits the canvas'}
 };
 function matchMoveBeat(last, b) {
@@ -17277,6 +17278,7 @@ function matchMoveBeat(last, b) {
   if (move==='ground-elbow-drop') return 'elbow-drop';
   if (move==='chest-chop' && motion==='strike')return 'chop';
   if (move==='pair-hot' && b?.tag?.hotRun==='ready' && motion==='tag') return 'clothesline';
+  if (move==='pair-double' && motion==='strike' && b.tag?.legal==='johnny' && !b.drill) return 'robby-forearm';
   if (move==='pair-hot-kick') return 'dropkick';
   if (move==='pair-hot-drag' && motion==='lock') return 'arm-drag';
   if (move==='gabe-catch' || move==='shane-take-cue' || move==='lucky-cut-in')return 'clothesline';
@@ -17336,6 +17338,8 @@ function ringMoveBeat(impact,b) {
   if(impact==='npc-strike' && preparedNpcStrike(b.opponentStyle)){
     if(b.opponentStyle==='rocco')return {...base,delay:.42,duration:1,jolt:[-9,3],line:'Rocco loads up the short clothesline'};
     if(b.opponentStyle==='shane')return {...base,delay:.42,duration:1,jolt:[-6,2],line:'Shane turns into the spinning back elbow'};
+    if(b.opponentStyle==='cal')return {...base,delay:.42,duration:1,jolt:[-11,6],scale:1.05,line:'Cal drives through with the shoulder block'};
+    if(b.opponentStyle==='clean')return {...base,delay:.42,duration:1,jolt:[-5,2],scale:.86,line:'Mister Clean snaps in the low chop'};
   }
   if(impact==='npc-strike' && b.opponentStyle==='bull')
     return {...base,delay:.14,duration:.50,jolt:[-8,2],line:'Brayden cuts you off'};
@@ -17346,7 +17350,7 @@ function ringMoveBeat(impact,b) {
   return base;
 }
 const matchPoseReady={};
-const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin','rebound-run','rebound-brake','arm-drag','wrist-setup','chop','chop-windup','sell-recoil','sell-rise','leg-drop','elbow-drop','leg-drop-prep','elbow-drop-prep','leg-drop-recover','elbow-drop-recover'],merc:['ready','reach','guard','kneel','seated','sell-recoil','sell-rise','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift']};
+const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin','rebound-run','rebound-brake','arm-drag','wrist-setup','chop','chop-windup','sell-recoil','sell-rise','leg-drop','elbow-drop','leg-drop-prep','elbow-drop-prep','leg-drop-recover','elbow-drop-recover'],merc:['ready','reach','guard','kneel','seated','sell-recoil','sell-rise','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift'],robby:['forearm']};
 function combatPoseKey(gear,move){ return gear+'-'+move; }
 function preloadMatchPoses() {
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
@@ -17727,7 +17731,11 @@ const NPC_POSE_CACHE = Object.create(null);
 const NPC_STRIKE_FRAMES = Object.freeze({
   lucky:{prep:'strike-prep'},
   rocco:{prep:'strike-prep'},
-  shane:{prep:'strike',contact:'strike-contact-pivot',matY:133}
+  shane:{prep:'strike',contact:'strike-contact-pivot',matY:133,xShift:4},
+  cal:{prep:'strike-prep',contact:'strike-contact-drive',matY:131,height:101,prepHeight:105,xShift:1,
+    prepFeet:[[.09,.995,.079],[.79,.973,.091]],contactFeet:[[.68,.997,.078],[.86,.972,.063]]},
+  clean:{prep:'strike-prep',contact:'strike-contact-sweep',matY:124,height:94,prepHeight:96,xShift:-5,
+    prepFeet:[[.26,.998,.088],[.84,.951,.091]],contactFeet:[[.58,.998,.088],[.92,.969,.040]]}
 });
 function preparedNpcStrike(key) {
   const frames=NPC_STRIKE_FRAMES[key], set=NPC_POSE_CACHE[key];
@@ -17758,8 +17766,8 @@ function layoutNpcMove(art) {
   // Sell the arm at shoulder height while the attacker pivots on the
   // farther mat plane. The two wrestlers must not share a planted boot lane.
   const floor=prepared ? frames.matY ?? 141 : 141;
-  const maxHeight=prepared ? 110-(141-floor) : 110;
-  const start=(near ? 196 : 205)-(prepared ? 29 : 0);
+  const maxHeight=prepared ? (frames.height ?? 110-(141-floor)) : 110;
+  const start=(near ? 196 : 205)-(prepared ? 29-(frames.xShift ?? 0) : 0);
   const width=Math.min(slam?127:121,(view.x+view.width-11)-start,maxHeight*sprite.aspect);
   const height=width/sprite.aspect;
   const actor=$('npcActionArt'), shadow=$('npcActionShadow');
@@ -17767,7 +17775,7 @@ function layoutNpcMove(art) {
   for (const [attr,val] of Object.entries({x:start,y:floor-height,width,height})) actor.setAttribute(attr,val);
   if(staged){
     const prep=sprites[frames.prep], lucky=key==='lucky';
-    const h=lucky?120:height,w=prep.aspect*h;
+    const h=lucky?120:frames.prepHeight ?? height,w=prep.aspect*h;
     const prepCenter=start+width*(lucky ? .78 : .62)+(lucky ? 0 : 52);
     const prepLeft=prepCenter-w/2;
     setSvgArt($('npcStrikePrepArt'),'assets/wrestlers/action/'+key+'-'+frames.prep+'.webp',
@@ -17783,8 +17791,8 @@ function layoutNpcMove(art) {
         }
       };
       const rocco=key==='rocco';
-      footprints('npcPrepFootprints',prepLeft,w,h,rocco?[[.095,.999,.090],[.918,.956,.080]]:[[.128,.996,.095],[.884,.987,.105]]);
-      footprints('npcContactFootprints',start,width,height,rocco?[[.115,.998,.081],[.929,.927,.068]]:[[.330,.997,.104],[.538,.969,.068]]);
+      footprints('npcPrepFootprints',prepLeft,w,h,frames.prepFeet ?? (rocco?[[.095,.999,.090],[.918,.956,.080]]:[[.128,.996,.095],[.884,.987,.105]]));
+      footprints('npcContactFootprints',start,width,height,frames.contactFeet ?? (rocco?[[.115,.998,.081],[.929,.927,.068]]:[[.330,.997,.104],[.538,.969,.068]]));
     }
   }
   for (const [attr,val] of Object.entries({cx:start+width*.64,cy:floor-1,rx:width*.28,ry:3.8})) shadow.setAttribute(attr,val);
@@ -17851,6 +17859,14 @@ function layoutMoveAccent(art) {
   const sprite=matchPoseReady[combatPoseKey(art.dataset.actionGear,pose)];
   if(!pose || !sprite?.aspect)return;
   const image=$('boutActionArt'), shadow=$('boutKickShadow');
+  if(pose==='forearm'){
+    // Trimmed cel: the near boot is planted independently of the opponent's
+    // farther mat plane. Key the forearm, not the whole body, to the contact.
+    const floor=141, height=102, width=height*sprite.aspect, x=center+5-width;
+    setSvgArt(image,'assets/action-poses/robby-forearm.webp',{x,y:floor-height,width,height});
+    for(const [key,value] of Object.entries({cx:x+width*.63,cy:floor-1,rx:width*.22}))shadow.setAttribute(key,value);
+    return;
+  }
   const airborne = ['dropkick','sidekick','heel360'].includes(pose);
   const view=art.viewBox.baseVal;
   const reach=['rebound-run','rebound-brake'].includes(pose)?center-33:pose==='slam'?center-6:['sidekick','bigboot','heel360'].includes(pose)?center+8:center+3;
@@ -19592,7 +19608,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   delete art.dataset.spriteBeat;
   const spriteBeat=ringSpriteBeat(b,last,{animate,turn,quiet:FAST || matchMedia('(prefers-reduced-motion: reduce)').matches});
   if (spriteBeat) art.dataset.spriteBeat=spriteBeat;
-  if (!b.drill && (b.mask || b.bushidoGear !== false)) preloadMatchPoses();
+  if (!b.drill && (b.mask || b.bushidoGear !== false || b.tag?.legal==='johnny')) preloadMatchPoses();
   const impact=animate && last ? ringImpact(b,last,turn) : '';
   const moveBeat=ringMoveBeat(impact,b);
   if (groundDropWindow(b) || ['leg-drop','elbow-drop'].includes(impact)) {
@@ -19609,7 +19625,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     art.dataset.actionFx=impact;
     const merc = !!b.mask;
     const key = combatPoseKey(merc?'merc':'bushido',impact);
-    // Only replace the wrestler we have matching art for, never the legal tag partner.
+    // The forearm cel belongs to Robby only while he's the legal wrestler.
+    if (impact==='robby-forearm' && b.tag?.legal==='johnny' && matchPoseReady['robby-forearm']?.aspect) {
+      art.dataset.actionGear='robby';
+      art.dataset.actionPose='forearm';
+    }
+    // Other action cels belong to the billed player, never their tag partner.
     if (!roster && !b.drill && b.tag?.legal !== 'johnny' && (merc || b.bushidoGear !== false) && matchPoseReady[key]?.aspect) {
       art.dataset.actionGear = merc ? 'merc' : 'bushido';
       art.dataset.actionPose = impact;
@@ -24650,7 +24671,9 @@ const KAYFABE_SPOTLIGHT=Object.freeze({
   leroy:'assets/wrestlers/leroy-ring-callout.webp'
 });
 const KAYFABE_SIGNATURES=Object.freeze({
-  bushido:'assets/action-poses/bushido-heel360.webp',merc:'assets/action-poses/merc-chokeslam.webp'
+  bushido:'assets/action-poses/bushido-heel360.webp',merc:'assets/action-poses/merc-chokeslam.webp',
+  damian:'assets/kayfabe/signatures/damian.webp',nate:'assets/kayfabe/signatures/nate.webp',
+  cleric:'assets/kayfabe/signatures/cleric.webp'
 });
 const KAYFABE_RISE=Object.freeze({
   bushido:'assets/action-poses/bushido-sell-rise.webp',merc:'assets/action-poses/merc-sell-rise.webp',leroy:'assets/leroy/ring-recover.webp',
@@ -25221,6 +25244,9 @@ function renderKayfabe(){
   const pick=(caption,click)=>{const b=el('button','ktv-call',caption);b.type='button';b.onclick=click;return b;};
   const step=(sound=[])=>{if(sound.length)playCues(sound);kayfabeSave(run);renderKayfabe();};
   const star=(key,side,pose='ready')=>{const a=KAYFABE_CAST[key],v=el('figure','ktv-star');v.dataset.corner=side;v.dataset.pose=pose;
+    // These wide follow-throughs finish on the blue-side mat lane so
+    // their planted boots never share space with the rival's downed cel.
+    if(side==='blue'&&pose==='signature'&&['nate','cleric'].includes(key))v.style.left='30%';
     if(pose==='sell')v.dataset.reel='';
     if(pose==='rise' && (key==='rocco'||key==='shane'))v.dataset.kneeling='';
     const img=el('img');img.alt='';
