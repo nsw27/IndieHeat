@@ -12923,7 +12923,7 @@ function runNearFall(box, onDone, {underCover,it} = {}) {
   const hand = beat.querySelector('img'), word = beat.querySelector('.nearfall-word'), status = beat.querySelector('.nearfall-status');
   const burst = beat.querySelector('.nearfall-pop');
   hand.src = artworkURL('assets/minigames/ref-count-hand.webp');
-  status.textContent = 'Optional · '+(underCover ? 'Clean timing can add +1 Crowd' : 'Clean timing saves 1 Stamina');
+  status.textContent = underCover ? 'Clean timing can add +1 Crowd.' : 'Clean timing saves 1 Stamina.';
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'choice-btn timing-hit nearfall-hit';
   btn.textContent = 'Start the count';
@@ -12941,7 +12941,7 @@ function runNearFall(box, onDone, {underCover,it} = {}) {
     if (done) return;
     done = true;
     clear();
-    btn.disabled = skip.disabled = true;
+    btn.disabled = true;
     const clean = quality === 'hit';
     beat.dataset.live = 'false';
     beat.dataset.result = clean ? 'hit' : 'miss';
@@ -12983,7 +12983,7 @@ function runNearFall(box, onDone, {underCover,it} = {}) {
     if (done || quality || document.hidden || $('careerNotebook').open) return;
     if (!started) {
       started = true; btn.textContent = action;
-      skip.disabled=true;
+      beat.dataset.started='true';
       if (it) beginRingCover(it,underCover?'under':'over','near');
       status.textContent = 'Watch the referee’s hand…';
       after(() => slap(1),460);
@@ -13011,10 +13011,6 @@ function runNearFall(box, onDone, {underCover,it} = {}) {
     if(e.key!==' ' && e.key!=='Enter')return;
     e.preventDefault();e.stopPropagation();
     if(!e.repeat)press();
-  });
-  const skip = addUntimedButton(beat, () => {
-    if (done) return;
-    done = true; clear(); clearRingCover(); onDone('untimed');
   });
   box.replaceChildren(beat);
   beat.scrollIntoView({block:'nearest'});
@@ -18230,22 +18226,24 @@ new MutationObserver(()=>{
     vn.removeAttribute('data-print-sheet');
   }
   vn.toggleAttribute('data-match-beat-board',live);
-  vn.toggleAttribute('data-near-comic',live && !!choices.querySelector(':scope > .nearfall-beat:not(.tuck-beat)'));
+  const near=live && choices.querySelector(':scope > .nearfall-beat:not(.tuck-beat)');
+  vn.toggleAttribute('data-near-comic',!!near);
   const pin=live && choices.querySelector(':scope > .timing-beat[data-tag="pin"]');
-  vn.toggleAttribute('data-pin-comic',!!pin);
+  vn.toggleAttribute('data-pin-comic',!!(pin||near));
   const aside=$('pinComicAside');
-  aside.hidden=!pin;
-  if(pin){
+  aside.hidden=!(pin||near);
+  if(pin||near){
     const item=s.q?.[s.qi], b=item?.b;
-    const mood=b ? ComicHud.matchCrowd(b,{under:b.finish==='loss'}) : ComicHud.crowdMood(0);
+    const under=near?near.dataset.side==='under':b?.finish==='loss';
+    const mood=b ? ComicHud.matchCrowd(b,{under}) : ComicHud.crowdMood(0);
     const image=aside.querySelector('img'), src=artworkURL(mood.art);
     aside.dataset.crowdLevel=mood.level;
-    aside.dataset.crowdMood=b?.finish==='loss' && mood.pose==='watch' && mood.level!=='quiet'?'worried':mood.pose;
+    aside.dataset.crowdMood=under && mood.pose==='watch' && mood.level!=='quiet'?'worried':mood.pose;
     if(image.getAttribute('src')!==src)image.src=src;
     aside.querySelector('figcaption').textContent=mood.text;
-    aside.querySelector('.pin-comic-read strong').textContent=b?.finish==='loss'?'Sell the pin!':'Take the pin!';
-    const prompt=pin.querySelector('p');
-    if(prompt)prompt.textContent='Start the count. Press again when the marker hits gold.';
+    aside.querySelector('.pin-comic-read strong').textContent=near?(under?'Kick out on two!':'Hook the leg!'):(under?'Sell the pin!':'Take the pin!');
+    const prompt=(near||pin).querySelector('p');
+    if(prompt && pin)prompt.textContent='Start the count. Press again when the marker hits gold.';
     aside.querySelector('.pin-comic-read p').textContent=prompt?.textContent||'';
     $('matchLeftBill').textContent=$('pname').textContent;
     $('matchRightBill').textContent=$('rname').textContent;
@@ -18428,7 +18426,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   syncExchangeScore();
   if (animate && !FAST) {void panel.offsetWidth;panel.classList.add('exchange-reveal');}
 }
-/* Entrance camera has its own head-on art. No sideways fight cels in walkouts. */
+/* Head-on entrance cels give way to the actual ring stance at the corner. */
 const WALKOUT_GIMMICKS=Object.freeze({
   bushido:['Rally the rail','face'], merc:['Come on, then','heavy'], cleric:['The Last Sermon','sermon'],
   shane:['Eyes on the hard camera','showboat'], robby:['Let me hear you','showboat'], leroy:['Points to his mates','showboat'],
@@ -18444,14 +18442,23 @@ const WALKOUT_PORTRAITS=Object.freeze(Object.fromEntries(
 const WALKOUT_SALUTES=Object.freeze(Object.fromEntries(
   Object.keys(WALKOUT_GIMMICKS).map(key=>[key,'assets/entrances/'+key+'-pose.webp'])
 ));
+const WALKOUT_IDLE_EXTRAS=Object.freeze({
+  cleric:'assets/wrestlers/declan-ready.webp',leroy:'assets/leroy/ring-ready.webp',
+  gabe:'assets/wrestlers/gabe-ready.webp',big:'assets/wrestlers/purple-mohawk.png'
+});
+const WALKOUT_IDLE_LEFT=new Set(['damian','shane','rocco','bull','accountant']);
+function walkoutIdleArt(key) {
+  return WALKOUT_IDLE_EXTRAS[key] || (typeof CIRCUIT_ROSTER!=='undefined' && CIRCUIT_ROSTER[key]
+    ? circuitWrestlerStand(CIRCUIT_ROSTER[key]) : '');
+}
 const WALKOUT_LENGTH=Object.freeze({fast:2400,still:1000,sermon:720000});
 let entranceRun=null;
 const entranceOrganCache=new WeakMap();
 function entranceFighter(key,name,partnerKey='',partnerName='') {
   const [line,style]=Object.hasOwn(WALKOUT_GIMMICKS,key)?WALKOUT_GIMMICKS[key]:['Heads to the ring','veteran'];
   const art=(bank,k)=>Object.hasOwn(bank,k)?bank[k]:'';
-  return {key,name,portrait:art(WALKOUT_PORTRAITS,key),salute:art(WALKOUT_SALUTES,key),partner:art(WALKOUT_PORTRAITS,partnerKey),
-    partnerSalute:art(WALKOUT_SALUTES,partnerKey),partnerName,line,style};
+  return {key,name,portrait:art(WALKOUT_PORTRAITS,key),salute:art(WALKOUT_SALUTES,key),idle:walkoutIdleArt(key),
+    partner:art(WALKOUT_PORTRAITS,partnerKey),partnerKey,partnerSalute:art(WALKOUT_SALUTES,partnerKey),partnerName,line,style};
 }
 function entranceKeyForArt(art,billing){
   // The generic roster pool can reuse a kit. Match the billed wrestler as
@@ -18510,7 +18517,7 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
   const order=sides.flatMap(([side,fighter,heel])=>[
     {side,...fighter,heel},
     ...(fighter.partner ? [{side,name:fighter.partnerName||'Tag partner',style:'face',line:'Joins the corner',
-      portrait:fighter.partner,salute:fighter.partnerSalute,heel}] : [])
+      portrait:fighter.partner,salute:fighter.partnerSalute,key:fighter.partnerKey,idle:walkoutIdleArt(fighter.partnerKey),heel}] : [])
   ]);
   const node=(tag,cls,copy)=>{
     const n=document.createElement(tag);if(cls)n.className=cls;if(copy)n.textContent=copy;return n;
@@ -18597,8 +18604,27 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
     plate.src=source;
     floor.append(plate);
     art.append(floor);
+    const idleCel=(entrant,cls)=>{
+      const sprite=node('img',cls);
+      sprite.alt='';
+      sprite.dataset.mirror=String(WALKOUT_IDLE_LEFT.has(entrant.key)!==(entrant.side==='red'));
+      sprite.src=artworkURL(entrant.idle);
+      return sprite;
+    };
+    const parkedCount={red:0,blue:0};
+    // Previous entrants wait in their own corner rather than vanishing
+    // when the camera cuts to the next wrestler.
+    for(const earlier of order.slice(0,index)){
+      if(!earlier.idle)continue;
+      const parked=node('div','walkout-actor walkout-parked');
+      parked.dataset.slot='lead';parked.dataset.corner=earlier.side;
+      parked.dataset.depth=String(parkedCount[earlier.side]++);
+      const ready=idleCel(earlier,'walkout-idle');
+      ready.onerror=()=>{parked.hidden=true;};
+      parked.append(ready);art.append(parked);
+    }
     if(fighter.portrait){
-      const actor=node('div','walkout-actor');actor.dataset.slot='lead';
+      const actor=node('div','walkout-actor walkout-active');actor.dataset.slot='lead';
       const first=node('img','walkout-arrive');first.alt='';first.src=artworkURL(fighter.portrait);
       first.onerror=()=>{first.hidden=true;lane.dataset.hasPortrait='false';};
       actor.append(first);
@@ -18608,10 +18634,18 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
         second.onerror=()=>{second.hidden=true;delete actor.dataset.poseReady;};
         second.src=artworkURL(fighter.salute);actor.append(second);
       }
+      if(fighter.idle){
+        const idle=idleCel(fighter,'walkout-idle');
+        idle.onload=()=>{actor.dataset.idleReady='true';};
+        idle.onerror=()=>{idle.hidden=true;delete actor.dataset.idleReady;};
+        actor.append(idle);
+      }
       art.append(actor);
     }
     const referee=node('img','walkout-ref');
-    referee.alt='';referee.src=artworkURL('assets/referee/'+(walkoutVenue==='yard'?'club':'hall')+'.webp');
+    referee.alt='';referee.src=artworkURL('assets/referee/club.webp');
+    // This cel looks right. Reflect it when the official is on the right.
+    referee.dataset.mirror=String(fighter.side==='blue');
     referee.onerror=()=>{referee.hidden=true;};
     const camera=node('div','walkout-camera');
     camera.append(...art.children,referee,front);

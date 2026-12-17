@@ -25,15 +25,22 @@ const {resolve}=require('node:path');
    assert.equal(await confirm.getAttribute('aria-describedby'),current);
    await confirm.click();
    const hit=page.locator('.nearfall-hit'), pin=page.locator('#pinCount');
+   assert.equal(await page.locator('.nearfall-beat button').count(),1,'Only the actual timing control is available');
    await hit.click();
+   assert.equal(await page.locator('.nearfall-beat button').count(),1,'No assist during the count');
    await page.waitForSelector('#pinCount[data-beat="1"]');
    assert.equal(await pin.locator('span:visible').textContent(),'ONE!');
    const comic=await pin.boundingBox(), play=await hit.boundingBox();
    assert.ok(comic.x>=0&&comic.y>=0&&comic.y+comic.height<=play.y,'The count must stay in the ring above the control');
    await page.waitForSelector('#pinCount[data-beat="2"]');
    assert.equal(await pin.locator('span:visible').textContent(),'TWO!');
+   assert.equal(await page.locator('#boutArt[data-pin-close] use[href="#arenaCorner"]:visible').count(),0);
+   if(width>=1120){
+    assert.ok(await page.locator('#pinComicAside').isVisible(),'Keep the agreed comic layout for near falls');
+    assert.equal(await page.locator('#pinComicAside .pin-comic-read strong').textContent(),'Kick out on two!');
+   }
    if(reducedMotion==='no-preference' && process.env.COUNT_SHOTS)await page.screenshot({path:resolve(process.env.COUNT_SHOTS,'two-count.png')});
-   // Let the optional input window settle. An unscored input must still be a false finish.
+   // Let the input window settle. A missed cue still gives the booked false finish.
    const release=page.locator('#ringCoverRelease');
    await release.waitFor();
    assert.equal(await release.locator('strong').textContent(),'SHOULDER UP!');

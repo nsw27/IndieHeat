@@ -202,7 +202,7 @@ async function seed(page,kind){
         ring:document.querySelector('#ringFrame').getBoundingClientRect().toJSON(),deck:box.getBoundingClientRect().toJSON()};
       });
       assert.equal(layout.challenge,true,'Timing layout not active');assert.equal(layout.oldDeck,false,'Inherited an out-of-date carousel');
-      assert.ok(layout.ring.width>=width*(kind==='timing'&&width>=1120&&height>=620?.64:.84)&&layout.ring.height>=65,'Match action collapsed '+JSON.stringify(layout));
+      assert.ok(layout.ring.width>=width*(['timing','nearfall'].includes(kind)&&width>=1120&&height>=620?.64:.84)&&layout.ring.height>=65,'Match action collapsed '+JSON.stringify(layout));
       assert.ok(layout.deck.width>=width*.84&&rect.y+rect.height<=height+1,'Timing controls offscreen '+JSON.stringify({rect,layout}));
       if(kind==='timing'&&width>=1120&&height>=620){
        assert.ok(await p.locator('#pinComicAside').isVisible());

@@ -68,7 +68,6 @@ const {resolve}=require('node:path');
      await page.screenshot({path:resolve(dir,name+'.png')});
     }
    };
-   await shot('spotlight-first');
    await entry.getByRole('button',{name:'Next wrestler'}).click();
    assert.equal(await entry.locator('.ring-walkout-lane').count(),1);
    assert.equal(await caption.textContent(),'Bushido');
@@ -90,6 +89,25 @@ const {resolve}=require('node:path');
     assert.equal(await fan.evaluate(img=>getComputedStyle(img).animationName),'entry-fan-arrive');
    }
    await shot('spotlight-second');
+   const parked=entry.locator('.walkout-parked[data-corner=red] img');
+   assert.equal(await parked.count(),1);
+   await parked.evaluate(img=>img.decode());
+   const ref=entry.locator('.walkout-ref');
+   assert.equal(await ref.getAttribute('data-mirror'),'true','The ref on the right looks inward');
+   assert.equal(await ref.evaluate(el=>getComputedStyle(el).scale),'-1 1');
+   if(width===1366){
+    const idle=entry.locator('.walkout-active .walkout-idle');
+    assert.match(await idle.getAttribute('src'),/bushido-ready[.]webp/);
+    assert.equal(await idle.getAttribute('data-mirror'),'false','Bushido on the left faces right');
+    await idle.evaluate(img=>img.decode());
+    const actors=entry.locator('.ring-walkout-lane');
+    await actors.evaluate(el=>el.getAnimations({subtree:true}).forEach(a=>{
+     if(a.animationName?.startsWith('walkout-')||a.animationName==='entry-pose-camera'){a.pause();a.currentTime=2220;}
+    }));
+    assert.equal(await idle.evaluate(el=>getComputedStyle(el).opacity),'1','Idle is visible on the approach to the corner');
+    assert.equal(await entry.locator('.walkout-active .walkout-salute').evaluate(el=>getComputedStyle(el).opacity),'0');
+    if(process.env.ENTRANCE_SHOTS)await page.screenshot({path:resolve(process.env.ENTRANCE_SHOTS,'entrance-corners.png')});
+   }
    await page.keyboard.press('Escape');
    assert.equal(await entry.count(),0);
    assert.equal(await page.locator('#ktvContent').getAttribute('data-episode'),'match');
