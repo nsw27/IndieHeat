@@ -59,3 +59,16 @@ Still to do: Kayfabe (Rocco's charge, replays), Story tag/hot tag/five-count, Ci
 21. Supplement: tools/check-controller-pc.cjs and check-broadcast-layout.cjs pass at all their viewports.
 
 Tag setup note: Story tag match reached with the same constructed state as tools/check-tag-five-count.cjs (Ternhaven, widebay), not by playing to Chapter 7.
+
+## Update 4: new top defect, and the final top five
+
+22. **Circuit save becomes unreadable after a match (data loss).** Circuit as Cal Mercer → book the Kestrel show → play to the finish → reload → Circuit says "The save couldn't be read" and offers no Continue. Cause: the bout's `comicPanels` stores `partner: coverPlayer(it)`, which is the Circuit wrestler's style ('cal'), but `validComicPanels` only accepts 'bushido','merc','robby' (index.html, validComicPanels), so `validState` rejects the save. By CIRCUIT_ROSTER, 13 of 16 named wrestlers have another style. Screen: circuit-save-unreadable-1366.png. Fix: accept every CIRCUIT_ROSTER style there (or drop bad panels instead of rejecting the save), and add a reload check to tools/check-circuit-characters.cjs.
+
+### Final top five (most impact first)
+1. Circuit save unreadable after a match (22). Defect.
+2. Finish result layout collapses after every match, at every size (1, 6). Defect.
+3. Previews that disagree with results: rushed debut +3 Rep gives 0; curfew request missed with no card label; timed hot tag miss not shown; Kayfabe own Ribs damage not shown (2, 7, 15, 16). Defect.
+4. Kayfabe has no pressure: passive rival and a fixed pin, kick-out, pin finish (12, 13). Design.
+5. Moves don't look like what happened: static practice frame, four Kayfabe answers with one picture, ring shrinks in tag challenges, empty ring at a finish (4, 14, 18, 6). Presentation defect.
+
+Not tested: birthday party (gated behind Kestrel tape), a natural Story tag match (constructed state used), a full custom-wrestler match, a hands-on controller pass (repo check only), keyboard beyond name entry, audio.
