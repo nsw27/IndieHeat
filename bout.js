@@ -1349,8 +1349,9 @@ function boutOptions(b, {includeLocked = false} = {}) {
   }
   if (b.phase===2 && b.reboundRun==='incoming' && hasRopeRun(b)) return ropeRunReplyOptions(b,{includeLocked});
   if (b.phase===3 && b.reboundRun==='spent' && nearRopes(b)) {
-    const centre=['centre-cover','Move to centre ring for the booked finish'];
-    return includeLocked ? [[...centre,[]]] : [centre];
+    const exits=[['centre-cover','Move to centre for the full finish'],
+      ['safe-singles','Bring him off the ropes into a simple cover']];
+    return includeLocked ? exits.map(row=>[...row,[]]) : exits;
   }
   if (kickIncidentMatch(b)) return kickIncidentCalls(b).map(row=>includeLocked?[...row,[]]:row);
   if (warRookieMatch(b)) return warRookieCalls(b).map(row=>includeLocked?[...row,[]]:row);
@@ -1759,7 +1760,7 @@ function matchChoiceReadout(b,move,deliveries=[]) {
   // and never read the concealed roll from the live match.
   const preview = (pinRoll,delivery=null) => wrestleBeat({...JSON.parse(JSON.stringify(b)),pinRoll},move,{preview:'choice',delivery});
   const low=preview(0), high=preview(99);
-  if (!low || !high) return {risk:null, impacts:[], regional:null, body:null};
+  if (!low || !high) return {risk:null, impacts:[], regional:null, body:null, next:''};
   const impacts = Object.entries(low.delta).filter(([key,value])=>value && high.delta[key]===value)
     .map(([name,value])=>({name,value}));
   const risk=low.risk && high.risk
@@ -1768,7 +1769,8 @@ function matchChoiceReadout(b,move,deliveries=[]) {
     ? {...low.regional,load:Math.min(low.regional.load,high.regional.load)} : (low.regional||high.regional) && {...(low.regional||high.regional),conditional:true};
   const choices=[low,high,...deliveries.flatMap(d=>[preview(0,d),preview(99,d)]).filter(Boolean)];
   const wear=choices.map(choice=>-choice.delta['Body wear']).sort((a,z)=>a-z);
-  return {impacts,risk,regional,body:{min:wear[0],max:wear.at(-1)}};
+  const next = choices.every(choice=>choice.next===low.next) ? low.next || '' : '';
+  return {impacts,risk,regional,body:{min:wear[0],max:wear.at(-1)},next};
 }
 
 function canCallMercPowerbomb(b) {
@@ -2180,11 +2182,16 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       : 'He turns your wrist escape into a cradle. You keep your shoulders down for the agreed three without taking another fall.';
   } else if (move === 'safe-singles') {
     const won=b.finish==='win';
+    const afterRebound=b.reboundRun==='spent' && nearRopes(b);
+    if(afterRebound)b.position='centre';
     b.heat--;
     motion=won?'pin-win':'pin-loss';
     result={won,rep:1};
     if (b.format==='sprint' && b.production==='curfew') b.delivered=true;
-    text = b.controlLostAt != null
+    text = afterRebound ? (won
+      ? 'You bring him away from the ropes and take the simple cover. No last lift. The ref counts the agreed three.'
+      : 'You meet in centre ring. He takes a simple cover and you stay down for the agreed three.')
+      : b.controlLostAt != null
       ? (won ? 'He calls a quick cover and goes down for you. Three. You get the agreed win without your big sequence.' :
         'He calls the quick cover in centre ring and takes the agreed three. That’s it. Your big sequence never happens.')
       : won ? 'You tell him you haven’t got the sequence in your legs. He gives you the simple cover in the middle. Same winner, no last lift.'
@@ -2751,12 +2758,17 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       + (yours && Object.keys(b.strain || {}).length ? 8 : 0))
   } : null;
   if (preview === 'choice') {
-    return {risk, regional, delta:{
-      Stamina:Math.min(6,b.wind)-windBefore, Crowd:boutLimit(b.heat,6)-heatBefore, Trust:boutLimit(b.trust,4)-trustBefore,
-      'Robby Stamina':b.tag ? Math.min(6,b.tag.wind)-tagBefore.partnerWindBefore : 0,
+    const nextPhase=holdPhase ? b.phase : nextBoutPhase({...b,last:{move}});
+    const next = result ? '' : move==='rebound-send' ? 'rebound'
+      : b.format==='feature' && b.phase===2 && nextPhase===3 ? 'skip-near-fall'
+      : ['rebound-catch','rebound-dropkick'].includes(move) && nextPhase===4 ? 'near-fall' : '';
+    return {risk, regional, next, delta:{
+      Stamina:boutLimit(b.wind,6)-windBefore, Crowd:boutLimit(b.heat,6)-heatBefore, Trust:boutLimit(b.trust,4)-trustBefore,
+      'Robby Stamina':b.tag ? boutLimit(b.tag.wind,6)-tagBefore.partnerWindBefore : 0,
       Teamwork:b.tag && !risk?.partner ? boutLimit(b.tag.sync,4)-tagBefore.syncBefore : 0,
       'Body wear':-(b.wear-wearBefore),
-      ...(b.tagFullArc?{'Base Rep':(b.tagCraftRep||0)-tagRepBefore+(result?.rep||0)}:{})
+      ...(!b.drill && !b.mask && (b.tagFullArc || result)
+        ? {'Base Rep':(b.tagCraftRep||0)-tagRepBefore+(result?.rep||0)} : {})
     }};
   }
   if (preview) return risk;

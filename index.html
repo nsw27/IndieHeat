@@ -1786,6 +1786,28 @@
   @keyframes ih-tag-in { from {translate:-32px 0} 50% {translate:7px 0} to {translate:0 0} }
   @keyframes ih-tag-out { from {translate:29px 3px} to {translate:0 0} }
   @keyframes ih-ref-follow { 0%,100% {transform:none} 35%,62% {transform:translateX(-13px)} }
+  /* Keep the opponent's own kit. The separate shadow tracks their step.
+     Far-side contact and the catch have different weight and timing. */
+  #game #boutArt[data-sprite-beat="to-far-ropes"] :is(#paintedOpponent,#paintedContact,.arena-visitor .bout-opp) {
+    animation:ih-to-far-ropes .72s cubic-bezier(.2,.68,.32,1) both
+  }
+  #game #boutArt[data-sprite-beat="rebound-catch"] :is(#paintedOpponent,#paintedContact,.arena-visitor .bout-opp) {
+    animation:ih-rebound-catch .7s ease-out both
+  }
+  #game #boutArt[data-sprite-beat="rebound-catch"] .arena-ref-illustration {animation:ih-ref-follow .7s ease-out both}
+  @keyframes ih-to-far-ropes {
+    0%,100% {translate:0 0}
+    18% {translate:14px -2px}
+    39% {translate:35px 0}
+    57% {translate:24px -1px}
+    80% {translate:10px -1px}
+  }
+  @keyframes ih-rebound-catch {
+    0% {translate:18px 0}
+    33% {translate:-30px -2px}
+    58% {translate:-34px 1px}
+    100% {translate:0 0}
+  }
   @keyframes ih-arm-drag {
     0%,8% {opacity:0;transform:translate(-48px,0)}
     12% {opacity:1;transform:translate(-42px,1px)}
@@ -1926,6 +1948,10 @@
   #game #vn.in-bout #choices[data-call-deck=carousel] .move-slide-stats > strong {
     padding:2px 6px;border:1px solid #ad9a7c;background:#272331;color:#fff1d6;
     font-size:clamp(14px,2.45dvh,24px);line-height:1.12;white-space:nowrap;
+  }
+  #game #vn.in-bout #choices[data-call-deck=carousel] .bout-action-cost .move-next-beat {
+    display:block;width:fit-content;max-width:100%;padding:2px 6px;margin-top:4px;border-inline-start:3px solid #ffce55;
+    color:#ffe9a5;background:#171f31;font-weight:800;line-height:1.16;
   }
   #game #vn.in-bout #choices[data-call-deck=carousel] .move-slide-stats > strong[data-impact=gain] {background:#153b2e;color:#c8fadd;border-color:#80dcb4;}
   #game #vn.in-bout #choices[data-call-deck=carousel] .move-slide-stats > strong[data-impact=cost] {background:#46232d;color:#ffd7cc;border-color:#ed998a;}
@@ -16059,6 +16085,8 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
   if (last.motion==='tag' && b.tag && ['you','johnny'].includes(b.tag.legal))
     return b.tag.legal==='johnny' ? 'tag-to-robby' : 'tag-to-you';
   if (last.motion==='rope-break') return 'break';
+  if (last.move==='rebound-send') return 'to-far-ropes';
+  if (last.move==='rebound-catch') return 'rebound-catch';
   if (last.motion==='lock' && last.move==='pair-hot-drag') return 'arm-drag';
   if (last.motion==='lock' && !b.tag) {
     if (last.move==='payoff-wrist') return 'wrist-escape';
@@ -17345,7 +17373,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   if(partyOpen)ringFrame.dataset.partyComic='opening';
   else if(partyPin)ringFrame.dataset.partyComic=b.heat>=4?'splash':'quiet-pin';
   ringFrame.dataset.showMood = b.drill ? 'practice' : b.heat >= 5 ? 'roaring' : b.heat >= 3 ? 'warm' : 'quiet';
-  const phases = boutPhaseOrder(b);
+  const phases = b.skippedNearFall && b.format==='feature' && !b.tag && !boutPhaseOrder(b).includes(4)
+    ? [...boutPhaseOrder(b).slice(0,-1),4,3] : boutPhaseOrder(b);
   const current = phases.indexOf(b.phase);
   const guide = !s.circuit && b.format !== 'rumble';
   const stageNumber = current < 0 ? null : (current + 1) + '/' + phases.length;
@@ -17440,11 +17469,13 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       step.append(mark, document.createTextNode(STAGE_NAME[phase] || ''));
     } else step.textContent = STAGE_NAME[phase] || '';
     const lost=b.controlLostAt==null?-1:phases.indexOf(b.controlLostAt);
+    const skippedNearFall=phase===4 && b.skippedNearFall && !boutPhaseOrder(b).includes(4);
     const skipped=lost>=0 && i>lost && phase!==3;
-    if(skipped){
+    if(skipped || skippedNearFall){
       step.dataset.step='skipped';
-      step.setAttribute('aria-label',(STAGE_NAME[phase]||'Exchange')+' skipped after the cutoff');
-      step.title='Skipped after you ran out of Stamina';
+      const reason=skipped?'after the cutoff':'to go straight to the finish';
+      step.setAttribute('aria-label',(STAGE_NAME[phase]||'Exchange')+' skipped '+reason);
+      step.title=skipped?'Skipped after you ran out of Stamina':'Skipped to go straight to the finish';
     } else step.dataset.step = i > current ? 'future' : i === current && !result ? 'current' : 'past';
     return step;
   }));
@@ -17914,7 +17945,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : b.carny==='party' ? 'Step down to the lawn' : 'Through the curtain';
     if (last.result?.method==='medical' && last.injuryPressure && !b.medicalAccount) {
       appendMedicalAccountChoices(it,choices);
-    } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='rebound-send' ? 'Read the rebound' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.move==='declan-yield-finish' && b.declanRepeat==='pending' ? 'He goes again' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    } else choices.append(contButton(last.result ? next : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='rebound-send' ? 'Choose the follow-through' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.move==='declan-yield-finish' && b.declanRepeat==='pending' ? 'He goes again' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
     if (ordinaryQuickExchange(b,last) && !pressureReply(b)) {
       const nextCall=choices.querySelector('button[data-primary=cont]');
@@ -18138,10 +18169,10 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     const timing = matchTimingKind(b,key);
     const carry=careerTradeNote(s,it,key);
     const readout=matchChoiceReadout(b,key,matchWearScenarios(b,timing));
-    const {risk,impacts,regional,body}=['hot-tag','five-count'].includes(timing)
+    const {risk,impacts,regional,body,next:nextBeat}=['hot-tag','five-count'].includes(timing)
       ? {...readout,risk:null,impacts:[],regional:null} : timing==='shane-tell'
       ? {...readout,impacts:readout.impacts.filter(impact=>impact.name!=='Crowd')} : readout;
-    if (cost || risk || impacts.length || timing || regional || body || carry) {
+    if (cost || risk || impacts.length || timing || regional || body || carry || nextBeat) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
@@ -18217,6 +18248,12 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       };
       if(immediate.length) effects('Now',immediate);
       if(body&&!b.drill||regional||careerImpacts.length) effects('After bell',careerImpacts,regional);
+      if(nextBeat){
+        const route=document.createElement('span');route.className='move-next-beat';
+        route.textContent={rebound:'Next: choose how to meet the rebound','near-fall':'Next: near fall',
+          'skip-near-fall':'Next: finish · Skip the near fall'}[nextBeat];
+        note.append(route);
+      }
       if(carry) {
         const outlook=document.createElement('span');outlook.className='match-career-outlook';
         const when=document.createElement('small');when.textContent='Career';
