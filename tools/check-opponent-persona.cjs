@@ -21,10 +21,11 @@ const c=vm.createContext({
  SHOW_CARDS:{country:{},pcyc:{},johnny:{}}, VENUES:{country:{},pcyc:{},johnny:{}}, ROUTINE_LINES:{}
 });
 vm.runInContext(read('bout.js')+part('const RING_PERSONA_POSES','// Held outcome shots')
+  +part('const NAMED_WRESTLER_REACTIONS','function storyReactionArt')
   +part('function ringSpriteBeat','function resultIsHeelKick')
   +part('function shaneTurnStakes','function runShaneTurn')
   +part('function validBout(','function validState(')
-  +';api={startBout,wrestleBeat,boutOptions,boutCue,nextBoutPhase,validBout,ringPersonaMoment,playRingPersona,clearRingPersona,ringSpriteBeat,shaneTurnStakes,matchChoiceReadout};',c);
+  +';api={startBout,wrestleBeat,matchReactionArt,boutOptions,boutCue,nextBoutPhase,validBout,ringPersonaMoment,playRingPersona,clearRingPersona,ringSpriteBeat,shaneTurnStakes,matchChoiceReadout};',c);
 const E=c.api;
 function setup(opp,extra){
  const b=Object.assign(E.startBout({body:80,finish:'win',caller:'showboat'}),{phase:2,sixBeat:true,format:'feature',ring:'standard',wind:5,heat:2,trust:3,position:'centre',...extra});
@@ -80,7 +81,42 @@ E.playRingPersona(it,'shane-idle',true);const old=timers.at(-1);
 setup('Gabe Ward',{hallAudition:true});const before=calls.length;old.fn();
 assert.equal(calls.length,before,'An old animation callback cannot change the next opponent');
 E.clearRingPersona();assert.equal(old.cleared,true);
+
+for(const [move,dHeat,dTrust,dWind,motion] of [
+ ['lucky-cut-in',3,-1,-1,'strike'],['lucky-join-in',1,1,0,'lock'],['lucky-reset',-1,0,1,'reset']
+]){
+ const l=setup('Lucky Lachlan',{ringPersona:'lucky',liveRingTactics:true,wind:3,trust:3});
+ const b=l.b;
+ assert.match(E.boutCue(b),/Lucky turns his back/);
+ assert.match(E.matchReactionArt(b,l.opp),/lucky\.webp/);
+ assert.deepEqual(Array.from(E.boutOptions(b),r=>r[0]),['lucky-cut-in','lucky-join-in','lucky-reset']);
+ assert.ok(E.wrestleBeat(b,move));assert.equal(b.last.motion,motion);
+ assert.equal(b.heat,2+dHeat);assert.equal(b.trust,3+dTrust);assert.equal(b.wind,3+dWind);assert.equal(b.position,'centre');assert.equal(b.wear,0);
+ if(move==='lucky-join-in')assert.match(E.matchReactionArt(b,l.opp),/lucky\.webp/);
+ assert.ok(E.validBout(JSON.parse(JSON.stringify(l))));
+ advance(b);assert.equal(b.phase,4);assert.ok(E.wrestleBeat(b,'give-two'));advance(b);
+ assert.ok(E.wrestleBeat(b,E.boutOptions(b).some(cell=>cell[0]==='booked')?'booked':'safe-singles'));assert.equal(b.last.result.won,true,'Still keeps the booked win');
+}
+const luckyTired=setup('Lucky Lachlan',{ringPersona:'lucky',liveRingTactics:true,wind:0});
+assert.deepEqual(Array.from(E.boutOptions(luckyTired.b),r=>r[0]),['lucky-join-in','lucky-reset']);
+const rocco=()=>setup('Rocco Steel',{ringPersona:'rocco',liveRingTactics:true,caller:'bully',phase:1});
+for(const action of ['ropes','sell']){
+ const l=rocco(), b=l.b;
+ assert.ok(E.wrestleBeat(b,action));
+ assert.equal(b.roccoCutRing,'pending');
+ assert.ok(['ropes','corner'].includes(b.position), 'Ring position cues match the trap');
+ assert.match(b.last.text,/route to that rope won’t be clear/);
+ advance(b);
+ while([5,6].includes(b.phase)){assert.ok(E.wrestleBeat(b,E.boutOptions(b).at(-1)[0]));advance(b);}
+ assert.equal(b.phase,2);
+ assert.match(E.boutCue(b),/Rocco remembers/);
+ assert.match(E.matchReactionArt(b,l.opp),/rocco-pressure/);
+ assert.ok(E.wrestleBeat(b,'rocco-switch'));assert.equal(b.roccoCutRing,'spent');
+ assert.equal(b.position,'centre');
+ assert.ok(E.validBout(JSON.parse(JSON.stringify(l))));
+}
+
 for(const name of ['gabe-ring-cue','shane-ring-ear-cup','leroy-ring-callout'])
  assert.equal(read('assets/wrestlers/'+name+'.webp').slice(8,12),'WEBP');
 for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(m[1]);
-console.log('Three wrestler cues passed, including Shane hand-off saves, early/late/clean timing, return to idle, stale callback and reduced motion guards.');
+console.log('Wrestler cues passed: Lucky branches and booked finish, Rocco’s rope trap, Shane’s timing and hand-off, and stale/reduced-motion guards.');

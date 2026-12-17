@@ -78,12 +78,13 @@ function incoming(route,move,opts={}){
  assert.match(b.last.text,/clothesline/);assert.equal(b.last.result,null);
  assert.equal(api.wrestleBeat(b,move),false,'Cannot spend the comeback before advancing');
  b.last=null;
- assert.deepEqual(Array.from(api.boutOptions(b),x=>x[0]),['pair-hot-kick','pair-hot-drag']);
+ assert.deepEqual(Array.from(api.boutOptions(b),x=>x[0]),['pair-hot-kick','pair-hot-drag','pair-hot-screen']);
  const read=api.matchChoiceReadout(b,move);
  assert.equal(read.body.max,move==='pair-hot-kick'?1:0);
  assert.ok(api.wrestleBeat(b,move));assert.equal(b.last.result,null);
- assert.equal(b.heat,6);
- assert.equal(b.wind,move==='pair-hot-kick'?2:4);
+ assert.equal(b.heat,move==='pair-hot-screen'?3:6);
+ assert.equal(b.wind,move==='pair-hot-kick'?2:move==='pair-hot-screen'?5:4);
+ if(move==='pair-hot-screen'){assert.equal(b.tag.wind,4);assert.equal(b.tag.lane,true);assert.equal(b.tag.legal,'you');}
  assert.equal(b.wear,move==='pair-hot-kick'?1:0);
  assert.equal(b.tag.hotRun,undefined);
  assert.equal(api.nextBoutPhase(b),3);
@@ -92,6 +93,7 @@ function incoming(route,move,opts={}){
 }
 incoming('direct','pair-hot-kick');
 incoming('lunge','pair-hot-drag');
+incoming('direct','pair-hot-screen');
 incoming('blocked','pair-hot-kick');
 incoming('direct','pair-hot-kick',{careerAccess:{restricted:true}});
 for(const [legal,mask,gear,expected,circuit] of [
@@ -112,11 +114,22 @@ for(const [legal,mask,gear,expected,circuit] of [
   assert.ok(cue);time=950;cue.f();
   assert.ok(art.src.endsWith('/'+expected+'.webp'));
 }
+const route=api.startBout({body:80,finish:'loss',caller:'veteran'});
+Object.assign(route,{phase:0,wind:4,heat:2,trust:3,sixBeat:true});
+api.startTag(route,3,'signal');
+assert.ok(api.wrestleBeat(route,'pair-johnny'));
+route.phase=api.nextBoutPhase(route);route.last=null;
+assert.match(api.boutOptions(route).find(row=>row[0]==='pair-wait')[1],/your hot tag/);
+assert.ok(api.wrestleBeat(route,'pair-wait'));assert.equal(route.tag.legal,'johnny');
+route.phase=api.nextBoutPhase(route);route.last=null;
+assert.equal(route.phase,2);
+assert.match(api.boutOptions(route).find(row=>row[0]==='pair-hot')[1],/Take the hot tag from Robby/);
 const weak=api.startBout({body:80,finish:'win',caller:'veteran'});
 Object.assign(weak,{phase:2,wind:1,heat:3,sixBeat:true});
 api.startTag(weak,3,'signal');
 weak.tag.hotRun='ready';
-assert.deepEqual(Array.from(api.boutOptions(weak),x=>x[0]),['pair-hot-drag']);
+assert.deepEqual(Array.from(api.boutOptions(weak),x=>x[0]),['pair-hot-drag','pair-hot-screen']);
+weak.tag.wind=0;assert.deepEqual(Array.from(api.boutOptions(weak),x=>x[0]),['pair-hot-drag']);
 assert.match(source,/pair-hot' && b\?\.tag\?\.hotRun==='ready' && motion==='tag'\) return 'clothesline'/);
 assert.match(source,/pair-hot-kick'\) return 'dropkick'/);
 if(process.argv.includes('--trace'))process.stdout.write(JSON.stringify(arr,null,2));

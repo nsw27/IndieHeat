@@ -700,6 +700,7 @@ function pressureReply(b) {
   if (!liveOpponentTactics(b)) return '';
   if (b.ringPersona==='declan' && b.phase===1 && b.declanRepeat==='pending') return 'declan';
   if (ropePressureOpponent(b) && b.phase===2 && b.roccoCutRing==='pending') return 'rocco';
+  if (b.ringPersona==='lucky' && !b.mask && b.phase===2 && b.format==='feature' && b.position!=='floor') return 'lucky';
   return '';
 }
 function pressureCalls(b) {
@@ -713,6 +714,11 @@ function pressureCalls(b) {
     ['rocco-switch','Slip past him while he blocks the rope'],
     ['rocco-talk','Stay put and call the short comeback'],
     ['rocco-stand','Stand your ground and take his best shot']
+  ];
+  if(reply==='lucky') return [
+    ['lucky-cut-in','Catch Lucky while he argues with the ref'],
+    ['lucky-join-in','Play along and let the ref get the laugh'],
+    ['lucky-reset','Wait for him to finish and save your breath']
   ];
   return [];
 }
@@ -806,6 +812,7 @@ function boutCue(b) {
   if (threatensBookedFinish(b)) return 'He was meant to take your cover. He pulls you in for his instead. “I’m not losing to you.” The referee is moving into position.';
   if (pressureReply(b)==='declan') return 'Declan reaches for another lift before you can get to your feet. He’s not waiting for the call this time. The bottom rope is close enough for the ref to see.';
   if (pressureReply(b)==='rocco') return (b.ringPersona==='rocco'?'Rocco':'He')+' remembers where you went to catch your breath. He blocks your route to the rope. Centre ring is open behind him.';
+  if (pressureReply(b)==='lucky') return 'Lucky turns his back and begs the ref to disqualify you for a hold he asked for. The ref is already looking to the crowd for a ruling.';
   if (inRingPayoff(b)) return matchThreadCue(b);
   if (opponentTell(b)==='declan') return 'The claps die out. Declan reaches for the same big finish again. He’s looking at the front row, not at you.';
   if (shaneCueReady(b)) return 'The pose is over. Shane finally turns in and gives you the opening. Take it, or keep your feet and save your breath.';
@@ -1120,6 +1127,7 @@ function matchMoveRequirements(b, key) {
   if (key==='declan-give') wind(1);
   if (key==='rocco-switch') wind(1);
   if (key==='rocco-stand') wind(2);
+  if (key==='lucky-cut-in') wind(1);
   if (key==='payoff-wrist' || key==='payoff-crowd') wind(1);
   if (key==='payoff-wrist') trust(2);
   if (key==='payoff-crowd' && b.heat<2) missing.push('Crowd '+b.heat+'/2');
@@ -1553,6 +1561,9 @@ function matchChoiceHint(b, key) {
     case 'rocco-switch': return 'Use his feet against him · Escape to centre without taking a fall';
     case 'rocco-talk': return 'Keep the next call simple and catch your breath · Stay near the ropes';
     case 'rocco-stand': return 'Biggest crowd reaction · Take the extra fall and take over';
+    case 'lucky-cut-in': return 'Take the opening on your feet · The crowd gets your comeback, but Lucky loses his bit';
+    case 'lucky-join-in': return 'Pop the crowd with the ref · Get Lucky back in sync without another bump';
+    case 'lucky-reset': return 'Catch your breath for the finish · Lucky keeps the spotlight';
     case 'declan-read-finish': return 'Turn the repeat into a believable escape without lifting him';
     case 'declan-yield-finish': return 'Give him the big spot he wants, even if the room has had enough';
     case 'crowd-ride': return 'Turn the child’s chant into your comeback without another bump';
@@ -2093,6 +2104,18 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.wind-=2;b.wear+=2;b.heat+=3;b.trust++;b.position='centre';motion='bump';
       if(b.opponentStyle && NPC_RING_STYLES[b.opponentStyle]?.strike)npcAction='strike';
       text='You give him his shot and come straight back up. He follows you into centre. The front row is up with you, but you took the full bump to get there.';
+    }
+  } else if (move==='lucky-cut-in' || move==='lucky-join-in' || move==='lucky-reset') {
+    b.position='centre';
+    if(move==='lucky-cut-in'){
+      b.wind--;b.heat+=3;b.trust--;motion='strike';
+      text='Lucky asks the ref to turn around. The ref keeps looking at you as you catch Lucky with a clothesline. The big laugh turns into your comeback. Lucky mouths, “I wasn’t done.”';
+    } else if(move==='lucky-join-in'){
+      b.heat++;b.trust++;motion='lock';
+      text='You ask the ref if Lucky’s allowed to disqualify himself. The ref looks him up and down. The front row laughs. Lucky rolls his eyes and walks right back into the hold you called.';
+    } else {
+      b.wind++;b.heat--;motion='reset';
+      text='You let Lucky bring his case. He’s still pleading when the ref waves for you both to get back to work. You’ve caught your breath, but it takes a beat for the room to come back with you.';
     }
   } else if (move.startsWith('payoff-')) {
     if(move==='payoff-wrist'){
@@ -2893,8 +2916,12 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       'He stays on top of you. You’ll have to find your own opening.';
     text='You sell the '+NPC_RING_STYLES[b.opponentStyle].strike+' and go down. '+tail;
   }
-  if (move==='ropes' && b.phase===1 && liveOpponentTactics(b) && ropePressureOpponent(b) && boutPhaseOrder(b).includes(2) && !b.roccoCutRing)
+  if (b.phase===1 && liveOpponentTactics(b) && ropePressureOpponent(b) && boutPhaseOrder(b).includes(2)
+      && !b.roccoCutRing && (move==='ropes' || nearRopes(b) && motion==='bump')) {
     b.roccoCutRing='pending';
+    if (move==='ropes' && motion!=='bump') b.position='ropes';
+    text+=' He clocks which side you went to. Next time the route to that rope won’t be clear.';
+  }
   if (b.phase===0 && !b.matchThread && canSetMatchThread(b) && OPENING_THREAD[move]) b.matchThread=OPENING_THREAD[move];
   if(tradeResponse) b.ringTrade=tradeResponse;
   b.echoMove = move === 'slam' && motion !== 'slam' ? 'missed-slam' : move;
@@ -2919,7 +2946,7 @@ function tagCue(b) {
     ? 'Robby reaches. You’ve got a gap, not a tag yet.'
     : 'Robby reaches across the ring. He’s close enough to give them hope, not close enough to tag you.';
   if (b.tagFullArc && b.phase===6) return 'Their fresh wrestler steps between you and your corner. Show them what that costs, then get your chance to come back.';
-  if (b.phase===2 && t.hotRun==='ready') return 'Your clothesline put him down. The front row is up. Keep the comeback going or save your legs for the finish.';
+  if (b.phase===2 && t.hotRun==='ready') return 'You’re legal and your clothesline put him down. Their spare has one boot on the apron. Keep the crowd with you or get Robby to watch that corner while you get a breath.';
   if (b.phase === 2) return (t.lane ? 'The ref is watching your corner. '
     : 'The ref is looking across the ring. ') + (you ? 'Robby motions to come in without waiting for the tag.'
     : 'Robby signals for you to step in and distract the ref.') +
@@ -2950,7 +2977,7 @@ function tagOptions(b) {
   if (b.phase === 1) return [
     ['pair-reach', b.tag.lane ? (you ? 'Tag Robby in' : 'Take the tag from Robby') : 'Reach anyway, out of the ref’s sight'],
     ['pair-ref', b.tag.lane ? 'Catch a breath instead of tagging' : 'Get the ref watching your corner'],
-    ['pair-wait', b.firstTag ? 'Work the front row and let the tag build' : 'Let the legal wrestler sell a little longer']
+    ['pair-wait', !you && b.sixBeat && !b.drill ? 'Let Robby sell and set up your hot tag' : b.firstTag ? 'Work the front row and let the tag build' : 'Let the legal wrestler sell a little longer']
   ];
   if (b.tagFullArc && b.phase===5) return [
     ['pair-hope-reach','Make them believe you can reach the corner'],
@@ -2962,7 +2989,8 @@ function tagOptions(b) {
   ];
   if (b.phase===2 && b.tag.hotRun==='ready') return [
     ['pair-hot-kick','Follow with a dropkick'],
-    ['pair-hot-drag','Arm drag and fire up the crowd']
+    ['pair-hot-drag','Arm drag and fire up the crowd'],
+    ...(b.sixBeat && b.tag.wind>=1 && b.wind<6 ? [['pair-hot-screen','Have Robby watch their corner while you catch a breath']] : [])
   ];
   if (b.phase === 2) return [
     ['pair-hot', you ? 'Make the hot tag to Robby' : 'Take the hot tag from Robby'],
@@ -3003,13 +3031,14 @@ function tagChoiceRead(b, move) {
     case 'pair-cutoff-ground': return 'Keep it close to the mat and save your breath. The room cools a little.';
     case 'pair-encore': return 'Robby starts · +1 Crowd and Teamwork · Ref watches your corner';
     case 'pair-start': return 'You start · Builds Teamwork · Ref watches your corner';
-    case 'pair-johnny': return 'Robby starts · Spends 1 of his stamina';
+    case 'pair-johnny': return 'Robby starts · Spends 1 of his stamina'+(b.sixBeat&&!b.drill?' · Stay on the apron through the cutoff to take the hot tag':'');
     case 'pair-rush': return 'More Crowd · Costs your stamina and adds wear';
     case 'pair-reach': return t.lane ? 'Ref has a clear view · Tag will count' : 'Ref is looking away · This tag won’t count';
     case 'pair-ref': return t.lane ? 'Keep the ref with you · Catch your breath, but the crowd cools' : 'Put the ref on your corner · Builds Teamwork';
-    case 'pair-wait': return (b.firstTag ? 'Make them want the tag' : 'Builds Crowd')+' · Costs '+(own?'your':'Robby’s')+' stamina';
+    case 'pair-wait': return (!own && b.sixBeat && !b.drill ? 'Keep Robby legal and get the ref watching for your hot tag' : b.firstTag ? 'Make them want the tag' : 'Builds Crowd')+' · Costs '+(own?'your':'Robby’s')+' stamina';
     case 'pair-hot-kick': return 'Bigger cheer · Costs stamina and adds Body wear';
     case 'pair-hot-drag': return 'Smaller cheer · Keep enough breath to finish';
+    case 'pair-hot-screen': return 'Recover 1 of your Stamina · Spend 1 of Robby’s · Ref sees your corner for the finish · Crowd eases';
     case 'pair-hot': return t.lane ? 'Visible tag · Bigger crowd reaction' : 'Draw the ref around first · Costs 1 stamina';
     case 'pair-double': return tagFiveCountReady(b) ? 'Clear the ring before five' : t.sync>=3&&stamina>=2 ? 'Ready · Costs the legal wrestler 2 stamina' : t.sync<3 ? 'Risky · Needs at least 3 Teamwork' : 'Risky · Legal wrestler needs 2 stamina';
     case 'pair-use-shortcut': return t.lane ? 'The ref sends the extra wrestler back out' : 'The ref misses it, but your corner falls out of step';
@@ -3197,6 +3226,11 @@ function workTag(b, move, delivery = null) {
       delete t.hotRun;
       b.heat++;b.trust++;motion='lock';
       text='You catch his rush with an arm drag and get the front row clapping. You’re still on your feet and Robby has time to pass the call for the finish.';
+      break;
+    case 'pair-hot-screen':
+      delete t.hotRun;
+      b.wind++;t.wind--;b.heat--;t.lane=true;motion='reset';
+      text='Robby points out the spare to the ref and keeps both his feet on the apron. You use the break to get a breath. The crowd settles, but nobody misses who’s legal when you call the finish.';
       break;
     case 'pair-stop-shortcut':
       if (!t.lane) spend(1);

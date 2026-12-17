@@ -24,10 +24,12 @@ const c=vm.createContext({FAST:false,matchMedia:()=>({matches:false}),performanc
  setTimeout:(f,d)=>{const id=next++;timers.set(id,{f,d});return id;},clearTimeout:id=>timers.delete(id),
  setInterval:(f,d)=>{const id=next++;intervals.set(id,{f,d});return id;},clearInterval:id=>intervals.delete(id)
 });
-vm.runInContext(html.slice(from,to)+'\nthis.api={WALKOUT_PORTRAITS,WALKOUT_SALUTES,entranceFighter,entranceClock,entranceOrganBuffer,playRingEntrance,dismissRingEntrance};',c);
+vm.runInContext(html.slice(from,to)+'\nthis.api={WALKOUT_PORTRAITS,WALKOUT_SALUTES,entranceFighter,entranceKeyForArt,entranceClock,entranceOrganBuffer,playRingEntrance,dismissRingEntrance};',c);
 const api=c.api, ring=()=>{bells++;};
+assert.equal(api.entranceKeyForArt('assets/wrestlers/gabe-ready.webp','Gabe Ward'),'gabe');
+assert.equal(api.entranceKeyForArt('assets/wrestlers/purple-mohawk.png','The Big Guy'),'big');
 const sprites=[...Object.values(api.WALKOUT_PORTRAITS),...Object.values(api.WALKOUT_SALUTES)];
-assert.equal(new Set(sprites).size,36);
+assert.equal(new Set(sprites).size,40);
 for(const sprite of sprites)assert.equal(fs.readFileSync(path.join(__dirname,'..',sprite)).subarray(8,12).toString(),'WEBP',sprite);
 
 const leroy=api.entranceFighter('leroy','Leroy Read');
