@@ -2070,16 +2070,37 @@
   </div>
   <div id="circuitMenu" class="screen title">
     <div class="namecard circuit-roster-card">
-      <h2>The Circuit</h2>
-      <p>Twelve months, twelve headline cards. Work nine of them across at least four venues, prove your style with two different opponents, and finish with your bills paid and at least 35 Body for a WAR tryout. You start with $140 and a match on tape.</p>
+      <header class="circuit-marquee"><span>INDIE HEAT</span><span>01 PLAYER <b>◆</b> CIRCUIT MODE</span></header>
+      <section id="circuitIntro" class="circuit-attract" aria-labelledby="circuitIntroTitle">
+        <div class="circuit-attract-copy">
+          <p class="circuit-eyebrow">12 months · 12 headline cards</p>
+          <h2 id="circuitIntroTitle">Choose your wrestler.<br><em>Choose your fate.</em></h2>
+          <p>Pick a name from the roster or make your own. Give the crowd someone to cheer, someone to boo, or someone the locker room can’t afford to ignore.</p>
+        </div>
+        <ol class="circuit-intro-panels">
+          <li><b>01 · Pick your style</b><span>Win Trust, work the Crowd or protect your Body. A booked loss can still prove you belong.</span></li>
+          <li><b>02 · Survive the road</b><span>$140 to start. Work, train or recover between headline shows. Fuel and bills still come due.</span></li>
+          <li><b>03 · Earn the next card</b><span>Work nine shows in four venues, prove your style twice, pay your bills and finish with 35 Body to earn a WAR tryout.</span></li>
+        </ol>
+      </section>
+      <section id="circuitSelect" class="circuit-select" aria-labelledby="circuitRosterTitle" hidden>
+        <figure id="circuitFeatured" class="circuit-featured">
+          <img id="circuitFeaturedArt" alt="">
+          <figcaption aria-live="polite"><small id="circuitFeaturedNumber"></small><strong id="circuitFeaturedName"></strong><span id="circuitFeaturedType"></span></figcaption>
+        </figure>
+        <div class="circuit-select-main">
+          <h2 id="circuitRosterTitle">Select your wrestler</h2>
+          <p id="circuitRosterProgress" class="circuit-roster-progress"></p>
+          <div id="circuitRoster" class="circuit-roster" role="group" aria-labelledby="circuitRosterTitle" aria-describedby="circuitRosterControls"></div>
+          <p id="circuitRosterControls">Arrows to select · Enter to confirm · Esc to go back</p>
+        </div>
+      </section>
       <p class="circuit-offer" id="circuitSaveNote" hidden></p>
-      <h3 id="circuitRosterTitle">Choose your wrestler</h3>
-      <p id="circuitRosterProgress" class="circuit-roster-progress"></p>
-      <div id="circuitRoster" class="circuit-roster" aria-labelledby="circuitRosterTitle"></div>
-      <div class="titlebtns">
-        <button id="resumeCircuit" onclick="continueGame(CIRCUIT_SAVE_KEY)" hidden>Resume Circuit</button>
-        <button id="startCircuit" onclick="newCircuit()">Start Circuit</button>
-        <button class="ghostbtn" onclick="showScreen('title')">Back</button>
+      <div class="titlebtns circuit-arcade-actions">
+        <button id="showCircuitRoster" type="button" onclick="showCircuitSelect(true)">Choose wrestler</button>
+        <button id="startCircuit" type="button" onclick="newCircuit()" hidden>Confirm wrestler</button>
+        <button id="resumeCircuit" type="button" onclick="continueGame(CIRCUIT_SAVE_KEY)" hidden>Resume Circuit</button>
+        <button id="circuitBack" type="button" class="ghostbtn" onclick="backFromCircuit()">Back to title</button>
       </div>
     </div>
   </div>
@@ -5648,31 +5669,90 @@ function circuitMirror(name,state=s) {
   const wrestler=circuitWrestler(state);
   return !!wrestler && (name===wrestler.name || opponentArtwork(name)===circuitWrestlerStand(wrestler));
 }
+function circuitRosterStep(tiles,current,key,columns) {
+  const from=tiles.indexOf(current);
+  if(from<0)return null;
+  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[key] || 0;
+  const i=key==='Home'?tiles.findIndex(tile=>!tile.disabled):
+    key==='End'?tiles.findLastIndex(tile=>!tile.disabled):from+delta;
+  if(key==='Home' || key==='End')return tiles[i]||null;
+  if(!delta)return null;
+  for(let j=i;j>=0 && j<tiles.length;j+=delta){
+    if(Math.abs(delta)>1 && j%columns!==from%columns)break;
+    if(!tiles[j].disabled)return tiles[j];
+  }
+  return null;
+}
+function showCircuitSelect(show) {
+  const menu=$('circuitMenu');
+  menu.dataset.circuitView=show?'select':'intro';
+  $('circuitIntro').hidden=show;
+  $('circuitSelect').hidden=!show;
+  $('showCircuitRoster').hidden=show;
+  $('startCircuit').hidden=!show;
+  $('resumeCircuit').hidden=show || $('resumeCircuit').dataset.available!=='true';
+  $('circuitSaveNote').hidden=show || $('circuitSaveNote').dataset.available!=='true';
+  $('circuitBack').textContent=show?'Back to intro':'Back to title';
+  if(show)$('circuitRoster').querySelector('[aria-pressed=true]')?.focus();
+  else $('showCircuitRoster').focus();
+}
+function backFromCircuit(){
+  if($('circuitMenu').dataset.circuitView==='select') return showCircuitSelect(false);
+  showScreen('title');$('circuitBtn').focus();
+}
 function drawCircuitRoster(current) {
   const box=$('circuitRoster'), earned=readCircuitUnlocks(loadSave(SAVE_KEY));
-  if(current?.circuit?.wrestler)earned.add(current.circuit.wrestler); // keep a playable pick from older Circuit saves
+  if(current?.circuit?.wrestler)earned.add(current.circuit.wrestler);
   storeCircuitUnlocks(earned);
-  const entries=Object.entries(CIRCUIT_ROSTER);
-  const available=entries.filter(([key,entry])=>entry.starter || earned.has(key));
-  const found=available.length-1, total=entries.length-1;
-  if(!available.some(([key])=>key===circuitPick))circuitPick='original';
+  const entries=Object.entries(CIRCUIT_ROSTER), available=(key,entry)=>!!entry.starter || earned.has(key);
+  const found=entries.filter(([key,entry])=>key!=='original' && available(key,entry)).length;
+  const total=entries.length-1;
+  if(!Object.hasOwn(CIRCUIT_ROSTER,circuitPick) || !available(circuitPick,CIRCUIT_ROSTER[circuitPick]))circuitPick='original';
   $('circuitRosterProgress').textContent=found===total
     ? 'Full roster unlocked · Any pick can use a new name.'
-    : found+' of '+total+' wrestlers available · Finish matches and special moments in Story to unlock more.';
+    : found+' of '+total+' named wrestlers unlocked · Play Story to open the locked slots.';
   box.replaceChildren();
-  function select(key) {
+  const artFor=entry=>artworkURL(circuitWrestlerStand(entry)||'assets/action-poses/bushido-fightback.webp');
+  function select(key,{focus=false,feedback=false}={}) {
+    const entry=CIRCUIT_ROSTER[key], index=entries.findIndex(([id])=>id===key);
+    if(!entry || !available(key,entry))return;
+    const changed=circuitPick!==key;
     circuitPick=key;
-    for(const choice of box.children)choice.setAttribute('aria-pressed',String(choice.dataset.circuitWrestler===key));
-    $('startCircuit').textContent=key==='original'?'Create wrestler':'Set name & start';
+    for(const choice of box.children){
+      const pressed=choice.dataset.circuitWrestler===key;
+      choice.setAttribute('aria-pressed',String(pressed));choice.tabIndex=pressed?0:-1;
+      if(pressed && focus)choice.focus();
+    }
+    $('circuitFeaturedArt').src=artFor(entry);
+    $('circuitFeaturedNumber').textContent=key==='original'?'CUSTOM SLOT':'FIGHTER '+String(index).padStart(2,'0');
+    $('circuitFeaturedName').textContent=entry.name;
+    $('circuitFeaturedType').textContent=key==='original'?'Start with your own name and choose what the crowd remembers.':entry.type;
+    $('circuitFeatured').dataset.fighter=key;
+    $('startCircuit').textContent=key==='original'?'Confirm custom wrestler':'Confirm '+entry.name;
+    if(changed && feedback)playCues(['lock']);
   }
-  for(const [key,entry] of available){
-    const button=document.createElement('button');button.type='button';button.dataset.circuitWrestler=key;
-    const img=document.createElement('img');img.alt='';img.src=artworkURL(circuitWrestlerStand(entry)||BUSHIDO_RING_PORTRAIT.ready);
-    const name=document.createElement('b');name.textContent=entry.name;
-    const caption=document.createElement('small');caption.textContent=entry.type;
-    button.append(img,name,caption);box.append(button);
-    button.onclick=()=>select(key);
+  for(const [key,entry] of entries) {
+    const button=document.createElement('button'), locked=!available(key,entry);
+    button.type='button';button.dataset.circuitWrestler=key;button.disabled=locked;button.tabIndex=-1;
+    if(locked){
+      button.dataset.locked='true';
+      button.setAttribute('aria-label',entry.name+' · Locked in Story Mode');
+      button.title=entry.name+' · Unlock by playing Story Mode';
+    }
+    const img=document.createElement('img');img.alt='';img.src=artFor(entry);img.draggable=false;
+    const name=document.createElement('b');name.textContent=locked?'Locked':entry.name;
+    button.append(img,name);box.append(button);
+    if(!locked)button.onclick=()=>select(key,{focus:true,feedback:true});
   }
+  box.onkeydown=ev=>{
+    if(ev.altKey || ev.ctrlKey || ev.metaKey || !ev.target.dataset.circuitWrestler)return;
+    if(ev.key==='Enter' && !ev.repeat){ev.preventDefault();newCircuit();return;}
+    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(ev.key))return;
+    ev.preventDefault();
+    const cols=Math.max(1,getComputedStyle(box).gridTemplateColumns.trim().split(/\s+/).length);
+    const target=circuitRosterStep([...box.children],ev.target,ev.key,cols);
+    if(target)select(target.dataset.circuitWrestler,{focus:true,feedback:true});
+  };
   select(circuitPick);
 }
 function startCircuitRun(name,ringName='',wrestler='original',path='craft'){
@@ -5711,6 +5791,7 @@ function backFromName(){
     identityPrompt = null; showScreen('play'); return show();
   }
   showScreen(startingCircuit ? 'circuitMenu' : 'title');
+  if(startingCircuit)showCircuitSelect(true);
 }
 function newGame(){
   if (!$('title').classList.contains('active')) return;
@@ -5719,9 +5800,8 @@ function newGame(){
 }
 function openCircuitMenu(){
   const data = loadSave(CIRCUIT_SAVE_KEY);
-  $('resumeCircuit').hidden = !data;
-  $('circuitSaveNote').hidden = !data && !saveIssues.has(CIRCUIT_SAVE_KEY);
-  $('startCircuit').textContent = data ? 'Start a new run' : 'Start Circuit';
+  $('resumeCircuit').dataset.available = String(!!data);
+  $('circuitSaveNote').dataset.available = String(!!data || saveIssues.has(CIRCUIT_SAVE_KEY));
   $('resumeCircuit').textContent = data?.completed ? 'View run result' : 'Resume Circuit';
   $('circuitSaveNote').textContent = data
     ? `${billedName(data)} · ${data.completed ? 'Run complete' : 'Month '+data.monthN+' of '+circuitMonths(data)}`
@@ -5729,11 +5809,13 @@ function openCircuitMenu(){
   circuitPick=data?.circuit?.wrestler || 'original';
   drawCircuitRoster(data);
   showScreen('circuitMenu');
-  $(data ? 'resumeCircuit' : 'startCircuit').focus();
+  showCircuitSelect(false);
+  if(data)$('resumeCircuit').focus();
 }
 function newCircuit(){
-  if (!$('circuitMenu').classList.contains('active')) return;
+  if (!$('circuitMenu').classList.contains('active') || $('circuitMenu').dataset.circuitView!=='select') return;
   startingCircuit = true;
+  playCues(['bell']);
   toName();
 }
 function start(){
@@ -22970,6 +23052,7 @@ document.addEventListener('keydown', ev => {
     return;
   }
   if (document.querySelector('dialog[open]')) return;
+  if(ev.key==='Escape' && $('circuitMenu').classList.contains('active')){ev.preventDefault();backFromCircuit();return;}
   const a = document.activeElement, tag = a && a.tagName;
   const inMatch = $('play').classList.contains('active') && $('vn').classList.contains('in-bout');
   const inPromo = $('play').classList.contains('active') && !!$('choices').querySelector('.entrance-mic-card');
