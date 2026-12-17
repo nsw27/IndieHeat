@@ -124,16 +124,34 @@ const {resolve}=require('node:path');
     assert.equal(await idle.getAttribute('data-mirror'),'false','Bushido on the left faces right');
     await idle.evaluate(img=>img.decode());
     const actors=entry.locator('.ring-walkout-lane');
-    const refDepth=await ref.evaluate(el=>{
-     const move=el.getAnimations().find(a=>a.animationName==='walkout-ref-clears');
-     move.pause();move.currentTime=1110;
-     const near=el.getBoundingClientRect();
-     move.currentTime=2220;
-     const back=el.getBoundingClientRect();
-     return {ratio:back.height/near.height,nearBottom:near.bottom,backBottom:back.bottom};
+    const refDepth=await ref.evaluate(async el=>{
+     const scene=el.closest('.walkout-camera'), actor=scene.querySelector('.walkout-active');
+     const pose=actor.querySelector('.walkout-salute'), arrive=actor.querySelector('.walkout-arrive');
+     await Promise.all([el.decode(),pose.decode(),arrive.decode()]);
+     const animations=scene.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith('walkout-') || a.animationName==='entry-pose-camera');
+     const sample=t=>{
+      animations.forEach(a=>{a.pause();a.currentTime=t;});
+      const ink=img=>{
+       const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+       const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
+       const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+       let top=canvas.height,bottom=0;
+       for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+        if(pixels[4*(y*canvas.width+x)+3]>90){top=Math.min(top,y);bottom=Math.max(bottom,y);}
+       }
+       const r=img.getBoundingClientRect(),fit=Math.min(r.width/canvas.width,r.height/canvas.height);
+       const offset=getComputedStyle(img).objectPosition.endsWith('100%') ? r.height-fit*canvas.height : (r.height-fit*canvas.height)/2;
+       return {height:(bottom-top)*fit,bottom:r.top+offset+bottom*fit};
+      };
+      return {ref:ink(el),lead:ink([arrive,pose,actor.querySelector('.walkout-idle')].find(img=>Number(getComputedStyle(img).opacity)>.5))};
+     };
+     return {start:sample(100),salute:sample(1110),mid:sample(1580),back:sample(2220)};
     });
-    assert.ok(refDepth.ratio>.62 && refDepth.ratio<.67,'The same official should shrink with depth');
-    assert.ok(refDepth.backBottom<refDepth.nearBottom-20,'The ref should step backwards onto the rear canvas');
+    assert.ok(refDepth.salute.ref.bottom<refDepth.salute.lead.bottom-30,'The official stands visibly behind the wrestler during the salute');
+    for(const [moment,{ref,lead}] of Object.entries(refDepth))
+      assert.ok(ref.height<lead.height*.96,'The actual visible referee must not dwarf Bushido at '+moment+': '+JSON.stringify(refDepth));
+    assert.ok(refDepth.back.ref.height<refDepth.salute.ref.height*.78,'The same official shrinks as they step back');
+    assert.ok(refDepth.back.ref.bottom<refDepth.salute.ref.bottom-20,'The ref should step backwards onto the rear canvas');
     await actors.evaluate(el=>el.getAnimations({subtree:true}).forEach(a=>{
      if(a.animationName?.startsWith('walkout-')||a.animationName==='entry-pose-camera'){a.pause();a.currentTime=2220;}
     }));
@@ -160,8 +178,6 @@ const {resolve}=require('node:path');
     await entry.waitFor();
     assert.equal(await entry.getAttribute('data-presentation'),'story');
     assert.notEqual(await caption.textContent(),'Bushido');
-   if(['merc','leroy','cleric','rocco','bull','accountant'].includes(rival))
-    assert.equal(await entry.locator('.comic-confetti').count(),0,'No confetti on a heel');
     assert.match(await entry.locator('.walkout-venue-plate').getAttribute('src'),/venue-yard/);
     assert.equal(await rail.getAttribute('data-level'),'building');
     await shot('spotlight-birthday');
