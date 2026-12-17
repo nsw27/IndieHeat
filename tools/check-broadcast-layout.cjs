@@ -22,6 +22,8 @@ url.searchParams.set('fast','1');
         assert.ok(boxes.every(([l,t,r,b])=>l>=-1&&t>=-1&&r<=width+1&&b<=height+1),label+' offscreen '+JSON.stringify(boxes));
       };
       const fit=async label=>{
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+
         const result=await panel.evaluate(e=>({view:e.clientHeight,total:e.scrollHeight,scrolled:e.scrollTop}));
         assert.ok(result.total<=result.view+1&&result.scrolled===0,label+' scrolls '+JSON.stringify(result));
         await visible(label);
@@ -42,12 +44,24 @@ url.searchParams.set('fast','1');
       const skip=page.getByRole('button',{name:'Skip entrance'});
       if(await skip.isVisible())await skip.click();
       assert.equal(await panel.locator('.ktv-ring').count(),1);
+      await page.waitForFunction(() => {
+        const g=document.querySelector('#game'), r=g.querySelector('#kayfabe .ktv-shell').getBoundingClientRect();
+        return g.hasAttribute('data-kayfabe-match') && r.top<=1 && r.height>=innerHeight-2;
+      });
       await fit('Live match');
+      const shell=await page.locator('#kayfabe .ktv-shell').boundingBox();
+      const board=await panel.locator('.ktv-board').boundingBox();
+      assert.ok(shell.x<=1&&shell.y<=1&&shell.width>=width-2&&shell.height>=height-2,
+        'Hall still occupies gameplay viewport: '+JSON.stringify(shell));
+      assert.ok(board.width>=width*.975&&board.height>=height*.52,
+        'The ring should dominate the viewport: '+JSON.stringify(board));
+      assert.ok(await panel.locator('.ktv-near-ropes').count()===1);
       await page.evaluate(()=>{
         kayfabeRun=newKayfabe('bushido',0);
         kayfabeRun.round=7;kayfabeRun.wonQualifier=true;
         kayfabeAngle(kayfabeRun,'focus');renderKayfabe();
       });
+      await page.waitForFunction(()=>!document.querySelector('#game').hasAttribute('data-kayfabe-match'));
       await fit('Merc title card');
       const merc=panel.locator('.ktv-star[data-corner=red]');
       assert.equal(await merc.locator('figcaption').textContent(),'Merc');
@@ -59,6 +73,7 @@ url.searchParams.set('fast','1');
           theirDamage:{legs:2,ribs:2},log:'Merc reads you first. You hit the canvas and the ref has an eye on your shoulders.'});
         renderKayfabe();
       });
+      await page.waitForFunction(()=>document.querySelector('#kayfabe .ktv-shell').getBoundingClientRect().top<=1);
       await fit('Ring and full damage strip');
       assert.equal(await merc.locator('img').evaluate(e=>getComputedStyle(e).scale),'-1 1');
       await shot('ring');
@@ -66,6 +81,11 @@ url.searchParams.set('fast','1');
         kayfabeRun.cover=true;kayfabeRun.lastVisual='undercount';renderKayfabe();
       });
       await fit('Kick out / rope break');
+      await visible('Kick out / rope break');
+      await shot('ring-count');
+      await page.getByRole('button',{name:'Main menu', exact:true}).click();
+      assert.equal(await page.locator('#game').getAttribute('data-kayfabe-match'),null);
+      assert.ok(await page.locator('#title').isVisible());
       await page.evaluate(()=>{
         showScreen('play');s=freshState();
         Object.assign(s,{name:'Andrew',ringName:'Bushido',babyfaceNamed:true,bod:18,mon:122,rp:42,ca:9,stageSeen:4});
