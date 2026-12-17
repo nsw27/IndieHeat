@@ -57,7 +57,7 @@ for(const quality of ['hit','late','untimed']){
  assert.equal(b.last.result.won,false);
  assert.equal(b.last.motion,'pin-loss');
 }
-assert.match(html,/if\(earlyYardDrill\(it\.b\)\)return \[R\(\{speaker:'Crimson Star',head:'Practice complete'.*e:\{\}/);
+assert.match(html,/if\(earlyYardDrill\(it\.b\)\)return \[[\s\S]*?R\(\{speaker:'Crimson Star',head:'Practice complete'.*e:\{\}/);
 assert.match(html,/earlyYardDrill\(b\)\?\{speed:1\.8,zone:\[\.33,\.67\]\}/);
 assert.match(html,/earlyYardDrill\(b\)\?5:b\.wind/);
 assert.equal([...html.matchAll(/yardLesson:"(?:opening|pressure)"/g)].length,2);

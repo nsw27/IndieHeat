@@ -1801,6 +1801,10 @@
   }
   body:has(#careerNotebook[open]) #game #boutArt[data-get-up="robby"] #boutJohnny,
   body[data-challenge-hidden] #game #boutArt[data-get-up="robby"] #boutJohnny,
+  #game .ring-frame[data-hit="true"] #boutArt[data-ollie][data-trainee-motion="reach"]:not([data-sprite-beat]) #trainTrainee {animation:ih-ollie-step .62s ease-out both}
+  #game .ring-frame[data-hit="true"] #boutArt[data-ollie][data-trainee-motion="reel"]:not([data-sprite-beat]) #trainTrainee {animation:ih-ollie-reel .68s ease-out both}
+  @keyframes ih-ollie-step {0%,100% {transform:none} 42% {transform:translateX(-20px)} 65% {transform:translateX(-12px)}}
+  @keyframes ih-ollie-reel {0% {transform:none} 28% {transform:translate(14px,-3px) rotate(9deg)} 67% {transform:translate(11px,2px) rotate(3deg)} }
   body:has(#careerNotebook[open]) #game #boutArt[data-sprite-beat] *,
   body[data-challenge-hidden] #game #boutArt[data-sprite-beat] * {animation-play-state:paused}
 }
@@ -2849,6 +2853,7 @@ const CAST = {
   vet:    { name:'The Veteran', role:'Twenty years on the circuit', skin:'#a8724e', hair:'shaved', hairC:'#2a1c14', beard:'full', beardC:'#2a1c14', outfit:'#262626', acc:['scar'], rim:'#ff8a3b' },
   heavy:  { name:'The Heavyweight', role:'Tonight’s opponent', skin:'#ba835b', hair:'bald', hairC:'#503b31', beard:'goatee', beardC:'#432f27', outfit:'#473126', acc:['scar'], rim:'#eb8364' },
   opp:    { name:'Your Opponent', role:'Calls it in the ring', skin:'#d8a682', hair:'long', hairC:'#2a2018', beard:'stubble', beardC:'#2a2018', outfit:'#161616', acc:['tattoo'], rim:'#b05aff' },
+  ollie:{name:'Ollie Pike',role:'WAL trainee',skin:'#c99165',hair:'short',hairC:'#493122',outfit:'#aa4b3d',acc:[],rim:'#d18358'},
   bigLeagueKid:{name:'The trainee',role:'Sixteen · Big plans',skin:'#e7ba8f',hair:'short',hairC:'#785637',outfit:'#263952',acc:[],rim:'#9ec87b'},
   trainee: { name:'Training Partner', role:'Practice partner', skin:'#e0b090', hair:'short', hairC:'#6a3a22', outfit:'#efe6d2', rim:'#e07050' },
   promo:  { name:'The Promoter', role:'Runs the card', skin:'#e2b48e', hair:'side', hairC:'#4a3a2a', outfit:'#2d4a3a', acc:['glasses','lanyard'], rim:'#5fe08a' },
@@ -5989,6 +5994,7 @@ const CAST_ART = {
   johnny: { folder:'robby', n:'neutral.webp', d:'ready.webp', a:'angry.webp', h:'laughing.webp', s:'worried.webp', hurt:'worried.webp', tired:'worried.webp' },
   opp: { folder:'opponent', n:'red.jpg' },
   bigLeagueKid:{folder:'story-cast',n:'big-league-trainee.webp',h:'big-league-trainee.webp',s:'big-league-trainee-quiet.webp'},
+  ollie:{folder:'trainee/ollie',n:'portrait.webp',h:'portrait.webp',s:'portrait.webp',hurt:'portrait.webp'},
   trainee: { folder:'trainee', n:'ready.png', a:'ready.png', d:'ready.png', h:'ready.png', s:'scared.png', hurt:'scared.png', tired:'scared.png' },
   ref: { folder:'referee', n:'neutral.jpg' },
   wife: { folder:'wife', n:'smile.png', h:'cheer.png', d:'concerned.png', a:'frustrated.png', s:'concerned.png', hurt:'concerned.png', tired:'concerned.png' }
@@ -6876,7 +6882,7 @@ function show(){
     const drill = tutorial || resetDrill || st.bout === 'drill';
     const redo = st.bout === 'redo';
     const ctx = { loc:tutorial ? 'First Practice Match' : resetDrill ? 'Lost in the Sequence' : drill ? 'Called in the Ring' : redo ? 'One More Go' : 'Kestrel Youth Hall', place:drill ? sc.place || '' : 'In the ring · Before the bell', bg:drill ? sc.bg : 'show' };
-    const match = makeBout({ opp:drill ? 'Training Partner' : redo ? 'Cal Mercer' : 'Gabe Ward',
+    const match = makeBout({ opp:st.bout==='drill' ? 'Ollie Pike' : drill ? 'Training Partner' : redo ? 'Cal Mercer' : 'Gabe Ward',
       caller:redo ? 'showboat' : 'veteran', drill, tutorial, finish:'loss', agreed:drill || redo || !!s.f.debutPlan,
       venue:drill ? null : redo ? 'av' : 'pcyc', ctx });
     if (drill && hasSecondBlock(s) && !s.f.lateSecondBlock && !(s.f.paidFullCourse && s.f.lateToBlock)) match.b.trust++;
@@ -6902,7 +6908,9 @@ function show(){
       cobraReset:!!s.f.trainedWithCobra, rehearsed:!!s.f.rehearsedCal,
       heat:s.f.photoTan ? 1 : 0,
       wind:boutLimit(match.b.wind + (s.f.photoSinglet ? 1 : 0), 6) });
-    s.q = redo ? [framehouseExpenses(ctx), match] : [match];
+    s.q = redo ? [framehouseExpenses(ctx), match] : st.bout==='drill' ? [
+      L('ollie','If I lose my place, just say “hold”. I can find it again from there.', 'n',{ctx,nm:'Ollie Pike'}), match
+    ] : [match];
     s.qi = 0;
     return renderQ();
   }
@@ -14028,7 +14036,7 @@ function renderCircuitStandby(it){
 function opponentFace(b, opp){
   if(opp==='Crimson Star') return 'tnt';
   if(opp==='Leroy') return 'leroy';
-  if (b.drill) return 'trainee';
+  if (b.drill) return opp==='Ollie Pike' ? 'ollie' : 'trainee';
   if (b.storySpot === 'johnny' || opp === CAST.johnny.name) return 'johnny';
   if (opp === 'Nate Vale') return 'opp';
   return b.caller === 'veteran' ? 'vet' : b.caller === 'bully' ? 'heavy' : 'opp';
@@ -14877,7 +14885,7 @@ function storyBaseStamina(body) {
 function makeEarlyYardBout(lesson) {
   const plan=EARLY_YARD_DRILLS[lesson];
   const ctx={loc:plan.title,place:hasCoaching(s)?'WAL · In the backyard ring':'WAL · Sunday open practice',bg:'trainingYard'};
-  const match=makeBout({opp:'Training Partner',caller:'veteran',finish:'loss',drill:true,tutorial:true,ctx});
+  const match=makeBout({opp:lesson==='pressure'?'Ollie Pike':'Training Partner',caller:'veteran',finish:'loss',drill:true,tutorial:true,ctx});
   Object.assign(match.b,{yardLesson:lesson,phase:plan.phase,position:lesson==='pressure'?'ropes':'centre',
     heat:1,wind:3,trust:2,ring:'standard'});
   return match;
@@ -15500,6 +15508,28 @@ function setRingPartnerMood(mood) {
   };
   image.src = href;
 }
+const OLLIE_RING = Object.freeze(Object.fromEntries(['ready','reach','reel','win','cover'].map(key=>[key,'assets/trainee/ollie/'+key+'.webp'])));
+function ollieRingPose(motion,last,afterCount=false) {
+  if (afterCount && last?.result?.won===false) return 'win';
+  if (['strike','slam','near-opp','pin-win'].includes(motion)) return 'reel';
+  if (['lock','bump','reset'].includes(motion)) return 'reach';
+  return 'ready';
+}
+function syncTraineeSprite(it,art,afterCount=false) {
+  const pose=traineeRingPose(art.dataset.motion);
+  art.dataset.trainee=pose;
+  if(it?.b?.drill && it.opp==='Ollie Pike'){
+    const key=ollieRingPose(art.dataset.motion,it.b.last,afterCount || art.dataset.traineeCounted==='true');
+    art.dataset.traineeMotion=key;
+    const bounds=key==='reel'?[297,47,133,134]:key==='reach'?[290,47,148,134]:[307,47,116,134];
+    const node=$(pose==='scared'?'traineeScared':'traineeReady');
+    setSvgArt(node,OLLIE_RING[key],{x:bounds[0],y:bounds[1],width:bounds[2],height:bounds[3]});
+  }else{
+    delete art.dataset.traineeMotion;
+    setSvgArt($('traineeScared'),'assets/trainee/scared.png',{x:298,y:32,width:128,height:150});
+    setSvgArt($('traineeReady'),'assets/trainee/ready.png',{x:305,y:36,width:120,height:145});
+  }
+}
 function traineeRingPose(motion) {
   return ['strike', 'slam', 'near-opp', 'pin-win'].includes(motion) ? 'scared' : 'ready';
 }
@@ -15716,7 +15746,7 @@ function updateBoutCamera() {
   if (training) {
     const acting = ['lock', 'strike', 'slam', 'bump'].includes(motion);
     art.dataset.trainPose = acting ? 'open' : 'fist';
-    art.dataset.trainee = traineeRingPose(motion);
+    syncTraineeSprite(s.q?.[s.qi],art);
     delete art.dataset.bushidoPose;
     delete art.dataset.oppArt;
   } else {
@@ -16054,6 +16084,7 @@ const OPPONENT_DOWN_BY_STANCE = Object.freeze({
   'wrestlers/bcw-fishnet.png':'bcw-fishnet',
   'wrestlers/bcw-brace.png':'bcw-brace',
   'trainee/ready.png':'trainee',
+  'trainee/ollie/ready.webp':'ollie',
   'opponent/red.jpg':'red-opponent',
   'crimson_star/Crimson Star Veteran Portrait.png':'crimson-star',
   'el_dragon/El Dragon with a cigarette.png':'el-dragon',
@@ -16555,6 +16586,7 @@ const PIN_POSES = Object.freeze({
   'merc-cover':'assets/action-poses/pin/merc-cover.webp',
   'robby-cover':'assets/action-poses/pin/robby-cover.webp',
   'visitor-cover':'assets/action-poses/pin/visitor-cover.webp',
+  'ollie-cover':OLLIE_RING.cover,
   'bushido-escape':'assets/action-poses/pin/bushido-escape.webp',
   'merc-escape':'assets/action-poses/pin/merc-escape.webp',
   'robby-escape':'assets/action-poses/pin/robby-escape.webp',
@@ -16581,6 +16613,7 @@ function preloadRingCoverArt() {
 }
 function coverPlayer(it) { return circuitWrestler() ? circuitWrestler().style : (it.b.tag?.legal==='johnny'?'robby':it.b.mask?'merc':'bushido'); }
 function coverOpponent(it) {
+  if(it.b.drill && it.opp==='Ollie Pike')return ringCoverCache['ollie-cover']?.aspect?'ollie':'visitor';
   if(!it.b.tag && opponentFace(it.b,it.opp)==='johnny') return 'robby';
   const key=npcStyleForStance(pinnedOpponentStance(it));
   const art=preloadNpcPoses(key)?.cover;
@@ -16589,7 +16622,7 @@ function coverOpponent(it) {
 function pinnedOpponentStance(it) {
   const b=it.b, who=opponentFace(b,it.opp);
   if(daybreakShowdown(b))return LEROY_RING.ready;
-  return b.drill ? castArt('trainee','n') : b.tag ? tagTeamArt(it).oppLegal :
+  return b.drill ? (it.opp==='Ollie Pike'?OLLIE_RING.ready:castArt('trainee','n')) : b.tag ? tagTeamArt(it).oppLegal :
     who==='johnny' ? ROBBY_RING.ready : opponentArtwork(it.opp,who,'n');
 }
 function activeRingCover(state) {
@@ -16839,6 +16872,7 @@ function runPinFinish(it,pose,impact,won) {
     }
     renderResultPose(pose);
     if (won && it.b.tag?.legal !== 'johnny') setLeft('win');
+    if(!won && it.b.drill && it.opp==='Ollie Pike')art.dataset.traineeCounted='true';
     ComicHud.render(it,s,openRingInjuries,false,replay);
     updateBoutCamera();
     if (replay) {
@@ -17243,7 +17277,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   vsRightArt = null;
   const isRobby = who==='johnny' || opponent==='Robby';
   const leroy=daybreakShowdown(b) && !turn;
-  const baseOpponentStance = b.drill ? castArt('trainee','n') : team ? team.oppLegal :
+  const baseOpponentStance = b.drill ? pinnedOpponentStance(it) : team ? team.oppLegal :
     leroy ? LEROY_RING.ready : isRobby ? ROBBY_RING.ready : opponentArtwork(opponent,who,'n');
   if (leroy) {
     const pose=leroyRingPose(b);
@@ -17512,6 +17546,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const localAprons = { awf:'WAL', bcw:'RCW', widebay:'CLW' };
   $('boutApronName').textContent = b.tutorial ? 'WAL' : !it.vague && s.known[it.venue] ? localAprons[it.venue] || 'INDIE HEAT' : 'INDIE HEAT';
   delete art.dataset.motion;
+  delete art.dataset.traineeCounted;
   delete art.dataset.cheer;
   delete art.dataset.actionFx;
   delete art.dataset.actionPose;
@@ -17546,7 +17581,11 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   else if (!turn && last && (animate || result || last.holdPhase)) {
     art.dataset.motion = !animate && result?.extraSpot && !result.method && !result.draw ? (result.won ? 'pin-win' : 'pin-loss') : ending === 'elimination' ? (result.won ? 'strike' : 'bump') : last.motion;
   }
-  if (b.drill) setRight('trainee', traineeRingPose(art.dataset.motion) === 'scared' ? 'hurt' : 'n', opponent, 'Practice partner');
+  if(b.drill) {
+    art.toggleAttribute('data-ollie',who==='ollie');
+    if(who==='ollie' && result && !result.won && !animate) art.dataset.traineeCounted='true';
+    setRight(who,traineeRingPose(art.dataset.motion)==='scared'?'hurt':'n',opponent,'Practice partner');
+  } else delete art.dataset.ollie;
   clearTimeout(renderBout.poseTimer);
   const pose = resultPoseFor(b,result,ending,turn);
   const playerCanBeDown = !turn && !(b.mask && b.drill) && b.tag?.legal !== 'johnny' && b.storySpot !== 'recoveryHeel';
@@ -18917,7 +18956,10 @@ function finishMedicalBout(it,result) {
     .map(beat=>({...beat,w,look:'wrestler'}))];
 }
 function finishBout(it, result) {
-  if(earlyYardDrill(it.b))return [R({speaker:'Crimson Star',head:'Practice complete',ctx:it.ctx,txt:yardDrillTip(it.b),e:{},mood:'n'})];
+  if(earlyYardDrill(it.b))return [
+    ...(it.opp==='Ollie Pike' ? [L('ollie','I heard the ref from down there. Three sounds a lot louder when you’re in it.', 'h',{ctx:it.ctx})] : []),
+    R({speaker:'Crimson Star',head:'Practice complete',ctx:it.ctx,txt:yardDrillTip(it.b),e:{},mood:'n'})
+  ];
   if (kickIncidentMatch(it.b)) {
     const {b,ctx}=it, wear=matchBodyBill(b,{result});
     recordStoryVenue(it.venue,'Won the match');
@@ -20485,7 +20527,7 @@ function validBout(it) {
     && (b.paidDouble == null || b.paidDouble === true && b.mask === true && !b.drill)
     && (b.tutorial == null || typeof b.tutorial === 'boolean' && (!b.tutorial || b.drill))
     && (b.yardLesson==null || earlyYardDrill(b) && !b.mask && b.finish==='loss' &&
-      it.opp==='Training Partner' && [earlyYardDrill(b).phase,3].includes(b.phase))
+      (it.opp==='Training Partner' || b.yardLesson==='pressure' && it.opp==='Ollie Pike') && [earlyYardDrill(b).phase,3].includes(b.phase))
     && (b.interruptions == null || b.interruptions === 'shed' && b.drill
       || b.interruptions === 'public' && it.venue === 'av' && !b.drill && !b.tag)
     && (it.reply == null || (validBookingReply(it.venue, it.reply) && !!BOOKING_REPLIES[it.reply].offer))
