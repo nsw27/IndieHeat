@@ -27,3 +27,7 @@ Heat Sports chooses the sprite for each corner from the last resolved exchange, 
 ### Leroy Read: The Sacrifice
 
 Leroy is a Kayfabe pick with his own approved ring kit. The unsigned page and black envelope set up his final booking. The final match plays normally and its result stays on the record: win or lose, Cleric's sacrifice angle writes Leroy out of the promotion. If he ends the match as champion, Marlowe declares the belt vacant on air rather than pretending he lost the match. Earlier TV seasons keep their saved field; Story and Circuit are unchanged.
+
+### Before the bell: entrances
+
+Kayfabe, Circuit and Story share a walkout made from two approved cels per wrestler (or a single animated stance if no second pose matches the gear). Training and already-staged live-mic walkouts skip the additional scene. Normal entrances run under three seconds. Cleric Declan's entrance runs a real 12 minutes in either corner, with a clock, changing crowd gags and an original looping organ cue. Skip Entrance or Escape works immediately, with the bell sounding once when play begins. Reduced-motion shows static art, and sound/music settings apply to the organ.

@@ -5531,7 +5531,7 @@ function finishTyping(){
 function stopTyping(){ clearTimeout(typeTimer); typing = false; typeDone = null; }
 
 /* ---------- Screens ---------- */
-function showScreen(id){ if(id!=='play')dismissPosterSplash(); document.querySelectorAll('.screen').forEach(e => e.classList.remove('active')); $(id).classList.add('active'); if (id === 'play') applyLight(curBg); else document.body.dataset.light = ''; }
+function showScreen(id){ dismissRingEntrance(false); if(id!=='play')dismissPosterSplash(); document.querySelectorAll('.screen').forEach(e => e.classList.remove('active')); $(id).classList.add('active'); if (id === 'play') applyLight(curBg); else document.body.dataset.light = ''; }
 function presentRoom(){
   if (!$('play').classList.contains('active')) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -15525,7 +15525,6 @@ function renderEntranceMic(it) {
       s.f[micFlag(it.key,masked)]=true;
       b.liveMicAnswer=replies.at(-1);
       s.q.splice(s.qi,1);
-      if(daybreak)playCues(['openingBell']);
       renderQ();
     })));
   }else{
@@ -18062,6 +18061,146 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   syncExchangeScore();
   if (animate && !FAST) {void panel.offsetWidth;panel.classList.add('exchange-reveal');}
 }
+/* Two-cel walkouts share approved ring kits, not extra match states. */
+const WALKOUT_GIMMICKS=Object.freeze({
+  bushido:['Rally the rail','face'], merc:['Come on, then','heavy'], cleric:['The Last Sermon','sermon'],
+  shane:['Eyes on the hard camera','showboat'], robby:['Let me hear you','showboat'], leroy:['Points to his mates','showboat'],
+  crimson:['Straight to the ring','veteran'], tex:['Checks the steps','veteran'], nate:['Takes a breath','face'],
+  damian:['Throws a fist to the rafters','showboat'], lucky:['Soaks it all in','showboat'], connor:['Dares them to come closer','showboat'],
+  rocco:['Stalks to the apron','heavy'], cal:['Walks straight through the noise','heavy'], duke:['Makes them wait','heavy'],
+  bull:['Makes a point of being seen','showboat'], accountant:['Doesn’t look up','veteran'], clean:['All business','veteran']
+});
+const WALKOUT_LENGTH=Object.freeze({fast:2550,still:1400,sermon:720000});
+let entranceRun=null;
+const entranceOrganCache=new WeakMap();
+function entranceFighter(key,name,ready,partner='') {
+  const [line,style]=WALKOUT_GIMMICKS[key]||['Heads to the ring','veteran'];
+  return {key,name,ready,pose:KAYFABE_SPOTLIGHT[key]||ready,partner,line,style};
+}
+function entranceKeyForArt(art){
+  return Object.keys(KAYFABE_CAST).find(k=>KAYFABE_CAST[k].art===art) || '';
+}
+function entranceClock(ms) {
+  const secs=Math.max(0,Math.floor(ms/1000));
+  return String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');
+}
+// Original, seamless eight-bar pipe-organ phrase: squared hall envelopes
+// and quiet upper stops make it sound like an organ, not a MIDI alarm.
+function entranceOrganBuffer(context) {
+  if(entranceOrganCache.has(context))return entranceOrganCache.get(context);
+  const rate=24000,bar=3,phrase=[[38,50,57,62,65],[34,46,55,58,62],[41,53,60,65,69],[36,48,55,60,64],
+    [43,55,62,67,70],[39,51,58,63,67],[33,45,52,57,61],[33,45,52,57,64]];
+  const notes=[74,72,69,67,65,67,69,73,74,77,75,72,73,69,64,69];
+  const buf=context.createBuffer(1,rate*bar*phrase.length,rate), out=buf.getChannelData(0);
+  const swell=(midi,start,duration,amp)=>{
+    const w=2*Math.PI*440*2**((midi-69)/12)/rate, length=Math.floor(duration*rate), from=Math.floor(start*rate);
+    for(let i=0;i<length && from+i<out.length;i++){
+      const env=Math.min(1,i/(rate*.13),(length-1-i)/(rate*.25));
+      const t=w*i;
+      out[from+i]+=amp*env*(Math.sin(t)+.32*Math.sin(2*t)+.15*Math.sin(3*t)+.065*Math.sin(4*t));
+    }
+  };
+  phrase.forEach((chord,i)=>chord.forEach((n,j)=>swell(n,i*bar,bar,j===0?.077:.024)));
+  notes.forEach((n,i)=>swell(n,i*bar/2,bar/2,.047));
+  entranceOrganCache.set(context,buf);
+  return buf;
+}
+function syncEntranceOrgan(){
+  const run=entranceRun;if(!run?.sermon)return;
+  if(muted || musicMuted || document.hidden || !actx){
+    if(run.organ){run.organ.stop();run.organ.disconnect();run.organ=null;}
+    return;
+  }
+  if(run.organ)return;
+  try {
+    const organ=actx.createBufferSource();
+    organ.buffer=entranceOrganBuffer(actx);organ.loop=true;
+    organ.connect(soundBus);
+    organ.start(0,((performance.now()-run.started)/1000)%organ.buffer.duration);
+    run.organ=organ;
+  } catch {}
+}
+function dismissRingEntrance(ringBell=true){entranceRun?.finish(ringBell);}
+function playRingEntrance({left,right,mode,venue,crowd='clap',heelLeft=false},onBell){
+  dismissRingEntrance(false);
+  if(FAST || document.hidden || document.querySelector('dialog[open]') || !left.ready || !right.ready){onBell();return;}
+  const priest=[left,right].find(x=>x.style==='sermon'), sermon=!!priest;
+  const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const duration=sermon?WALKOUT_LENGTH.sermon:quiet?WALKOUT_LENGTH.still:WALKOUT_LENGTH.fast;
+  const node=(tag,cls,copy)=>{
+    const n=document.createElement(tag);if(cls)n.className=cls;if(copy)n.textContent=copy;return n;
+  };
+  const modal=node('dialog','ring-walkout');
+  modal.setAttribute('aria-label',sermon?'Cleric Declan’s entrance':'Wrestler entrances');
+  modal.dataset.presentation=mode;modal.dataset.sermon=String(sermon);modal.dataset.still=String(quiet);
+  const head=node('header','ring-walkout-head');
+  head.append(node('span','',mode==='tv'?'HEAT SPORTS · LIVE':mode==='circuit'?'CIRCUIT · LIVE CARD':'INDIE HEAT · BEFORE THE BELL'),
+    node('strong','',sermon?'THE LAST SERMON':venue||'ENTRANCES'));
+  const stage=node('div','ring-walkout-stage');
+  for(const [side,fighter] of [['blue',left],['red',right]]){
+    const lane=node('figure','ring-walkout-lane');lane.dataset.corner=side;lane.dataset.style=fighter.style;lane.dataset.heel=String((side==='blue')===heelLeft);
+    lane.dataset.single=String(fighter.ready===fighter.pose);
+    const img=(cls,path,fallback)=>{
+      const i=node('img',cls);i.alt='';i.src=artworkURL(path);
+      i.onerror=()=>{i.onerror=null;if(fallback&&fallback!==path)i.src=artworkURL(fallback);else i.hidden=true;};return i;
+    };
+    lane.append(img('walkout-step',fighter.ready),img('walkout-pose',fighter.pose,fighter.ready));
+    if(fighter.partner)lane.append(img('walkout-partner',fighter.partner));
+    const cap=node('figcaption','ring-walkout-name');
+    cap.append(node('strong','',fighter.name),node('small','',fighter.line));lane.append(cap);stage.append(lane);
+  }
+  const footer=node('footer','ring-walkout-footer'), status=node('span','ring-walkout-status');
+  const time=node('span','ring-walkout-time'), gag=node('span','ring-walkout-gag');
+  status.append(time,gag);
+  const skip=node('button','ring-walkout-skip','Skip entrance');skip.type='button';
+  skip.setAttribute('aria-keyshortcuts','Escape');skip.autofocus=true;
+  footer.append(status,skip);
+  if(sermon){
+    const music=node('button','ring-walkout-music');music.type='button';music.setAttribute('data-audio-music','');
+    const labelMusic=()=>{music.textContent=(muted || musicMuted)?'Music: Off':'Music: On';music.setAttribute('aria-pressed',String(musicMuted));};
+    labelMusic();music.disabled=muted;
+    music.onclick=()=>{toggleMusic();labelMusic();syncEntranceOrgan();};
+    footer.insertBefore(music,skip);
+  }
+  modal.append(head,stage,footer);$('game').append(modal);
+  const prev=document.activeElement, listeners=new AbortController();
+  const started=performance.now();
+  let timer, clock;
+  const run={sermon,started,organ:null,finish(ringBell){
+    if(entranceRun!==run)return;
+    entranceRun=null;clearTimeout(timer);clearInterval(clock);listeners.abort();
+    if(run.organ){run.organ.stop();run.organ.disconnect();}
+    if(modal.open)modal.close();
+    modal.remove();
+    if(prev?.isConnected)prev.focus({preventScroll:true});
+    if(ringBell)onBell();
+  }};
+  entranceRun=run;
+  skip.onclick=()=>run.finish(true);
+  modal.addEventListener('cancel',ev=>{ev.preventDefault();run.finish(true);},{signal:listeners.signal});
+  modal.addEventListener('close',()=>run.finish(true),{signal:listeners.signal});
+  // Catch Escape before the Story Pause listener; it skips only the walkout.
+  modal.addEventListener('keydown',ev=>{
+    if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();run.finish(true);}
+  },{signal:listeners.signal});
+  document.addEventListener('visibilitychange',syncEntranceOrgan,{signal:listeners.signal});
+  try{modal.showModal();}catch{run.finish(true);return;}
+  skip.focus({preventScroll:true});
+  const tick=()=>{
+    const age=performance.now()-started;
+    if(age>=duration){run.finish(true);return;}
+    if(!sermon){time.textContent='AT THE CURTAIN';return;}
+    time.textContent=entranceClock(age)+' / 12:00';
+    const gagIndex=Math.floor(age/15000)%5;
+    gag.textContent=['The congregation rises.','Someone asks if it’s intermission.','The organist turns another page.',
+      'A kid in the front row has finished their chips.','Cleric has just found a second aisle.'][gagIndex];
+  };
+  tick();
+  timer=setTimeout(()=>run.finish(true),duration);
+  if(sermon)clock=setInterval(tick,1000);
+  playCues([sermon?'boo':crowd]);
+  syncEntranceOrgan();
+}
 const ringerSeen = new WeakSet();
 const EXCHANGE_RECAP_LABEL = {
   lock:'Worked the lock-up',play:'Played to the crowd',breath:'Caught your breath',
@@ -18097,10 +18236,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const b = it.b, last = b.last, result = last?.result;
   renderPreviousExchange(!last && b.previousExchange);
   $('vn').toggleAttribute('data-merc-corners',!!b.mask && !b.drill || b.circuitPersona==='heel');
-  if ((!b.drill && b.phase===0 || earlyYardDrill(b) && b.phase===earlyYardDrill(b).phase) && !last && !ringerSeen.has(b)) {
-    ringerSeen.add(b);
-    playCues(['openingBell']);
-  }
+  const firstBell=(!b.drill && b.phase===0 || earlyYardDrill(b) && b.phase===earlyYardDrill(b).phase)
+    && !last && !ringerSeen.has(b);
+  if(firstBell)ringerSeen.add(b);
   const turn = !!b.turnDisplayed;
   const ending = matchEnding(b,result);
   const countedFinish = !turn && ending === 'pin';
@@ -18319,6 +18457,25 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         bushidoMatchArt[pose].dataset.ready = '';
         bushidoMatchArt[pose].setAttribute('href', href);
       }
+    }
+  }
+  if(firstBell) {
+    const bell=()=>playCues(['openingBell']);
+    // The live-mic scene already walked them down the aisle. A drill has no audience entrance.
+    if(b.drill||b.liveMicAnswer)bell();
+    else {
+      const entryKey=mercRingLook(b)?'merc':circuitRingRoster()?(s.circuit.wrestler||''):
+        hasBushidoMatchArt(b,s,activeRingBilling(it))?'bushido':'';
+      const leftArt=johnny?ROBBY_RING.ready:bushidoMatchArt.stance.getAttribute('href');
+      const rightKey=entranceKeyForArt(baseOpponentStance)
+        || (opponent==='Cleric Declan'?'cleric':isRobby?'robby':leroy?'leroy':'');
+      const rightArt=baseOpponentStance||opponentArtwork(opponent,who,'n');
+      playRingEntrance({
+        left:entranceFighter(johnny?'robby':entryKey,johnny?'Robby & '+activeRingBilling(it):activeRingBilling(it)+(team?' & Robby':''),leftArt,team?.youApron),
+        right:entranceFighter(rightKey,opponent,rightArt,team?.oppApron),
+        mode:s.circuit?'circuit':'story',venue:it.ctx?.loc||'Tonight’s card',heelLeft:mercRingLook(b)||b.circuitPersona==='heel'||!!b.heelCharacter,
+        crowd:it.venue==='pcyc'||b.carny==='party'?'clap':b.mask||b.heelCharacter?'boo':b.heat>=3?'cheer':'clap'
+      },bell);
     }
   }
   art.dataset.drill = String(!!b.drill);
@@ -23114,7 +23271,7 @@ $('dbox').addEventListener('click', ev => {
 });
 $('inboxFromPause').onclick=()=>openCareerInbox();
 document.addEventListener('keydown', ev => {
-  if ($('careerInbox').open || $('posterReader')?.open) return;
+  if (entranceRun || $('careerInbox').open || $('posterReader')?.open) return;
   if (ev.key === 'Escape' && !$('careerNotebook').open && !filesDialog.open
     && ($('play').classList.contains('active') || $('chapter').classList.contains('active'))) {
     ev.preventDefault();
@@ -23694,7 +23851,13 @@ function renderKayfabe(){
       if(followers.length)panel.append(el('p','ktv-tag','CONGREGATION · '+followers.map(key=>KAYFABE_CAST[key].name).join(' / ')));
       const choices=kayfabeAngleKeys(run);
       if(!angle&&choices.length)for(const key of choices)controls.append(pick(KAYFABE_ANGLES[key].name+' · '+KAYFABE_ANGLES[key].benefit,()=>{if(kayfabeAngle(run,key))step();}));
-      else controls.append(pick('Ring the bell',()=>{if(kayfabeBell(run))step(['bell']);}));
+      else controls.append(pick('Start match',()=>{
+        if(!kayfabeBell(run))return;
+        step();
+        const tvFighter=(key,name)=>entranceFighter(key,name||KAYFABE_CAST[key].name,KAYFABE_CAST[key].art);
+        playRingEntrance({left:tvFighter(run.player),right:tvFighter(rival,card.thrall?'The Hollow Enforcer':''),
+          mode:'tv',venue:card.name,heelLeft:['merc','leroy'].includes(run.player),crowd:['merc','leroy'].includes(run.player)?'boo':'cheer'},()=>playCues(['bell']));
+      }));
     } else if(run.phase==='recap'){
       const last=run.results.at(-1);
       panel.append(header(card.name+' · AFTER THE BELL',last.won?'Decision: victory':'Decision: defeat',run.log+' The season continues.'));
