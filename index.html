@@ -2604,7 +2604,7 @@
   </div>
   <div id="end" class="screen">
     <div class="endwrap">
-      <figure class="end-hero" id="endHero" hidden><img id="endHeroArt" alt=""><img id="endWarMark" class="end-war-mark" alt="" hidden></figure>
+      <figure class="end-hero" id="endHero" hidden><img id="endHeroArt" alt=""><figcaption id="endCircuitGraphic" hidden><small id="endCircuitStatus"></small><strong id="endCircuitName"></strong><span id="endCircuitPersona"></span></figcaption><img id="endWarMark" class="end-war-mark" alt="" hidden></figure>
       <div class="endcard">
         <div class="ek" id="endKick">Career Result</div>
         <div class="et" id="endTitle">—</div>
@@ -7708,6 +7708,16 @@ function ending(){
   $('endKick').textContent = en.kick; $('endTitle').textContent = en.title;
   const hero=$('endHero'), heroImg=$('endHeroArt'), notes=$('endCareerNotes');
   hero.hidden=!en.art;
+  const graphic=$('endCircuitGraphic');
+  graphic.hidden=!en.circuitGraphic;
+  hero.toggleAttribute('data-circuit-poster',!!en.circuitGraphic);
+  if(en.circuitGraphic) {
+    const {name,status,persona,color}=en.circuitGraphic;
+    $('endCircuitName').textContent=name;
+    $('endCircuitStatus').textContent=status;
+    $('endCircuitPersona').textContent=persona;
+    hero.style.setProperty('--circuit-ink',color);
+  } else hero.style.removeProperty('--circuit-ink');
   showWarMark($('endWarMark'),s.circuit?.war==='signed' || !s.circuit && s.f.showPath && !s.f.cancelledShow && en.title==='Your Own Show');
   $('end').toggleAttribute('data-illustrated',!!en.art);
   if(en.art) {
@@ -7823,12 +7833,58 @@ function validCircuitRoad(run,state) {
   if(run.path==null ? run.marks!=null || run.worked!=null :
     !Object.hasOwn(CIRCUIT_PATHS,run.path) || !names(run.worked,run.shows) || !names(run.marks,2) ||
     run.marks.some(name=>!run.worked.includes(name)))return false;
+  if(run.personas!=null && (!circuitYear(state) || typeof run.personas!=='object' || Array.isArray(run.personas) ||
+      Object.entries(run.personas).some(([month,key])=>!/^(?:[1-9]|1[0-2])$/.test(month) || Number(month)>state.monthN ||
+        !['face','heel','selfish','pro'].includes(key))))return false;
   if(run.war==null)return run.trial==null;
   if(state.monthN!==circuitMonths(state) || state.mode || !['invited','wrestling','signed','passed-over','declined'].includes(run.war))return false;
   if(['invited','declined'].includes(run.war))return run.trial==null;
   return Object.hasOwn(CIRCUIT_TRIALS,run.trial);
 }
+const CIRCUIT_PERSONAS=Object.freeze({
+  face:{name:'Fan favourite',line:'They still reach for your hand on the way out.'},
+  heel:{name:'Crowd villain',line:'They paid to boo you. The booker knows that takes work.'},
+  selfish:{name:'Out for yourself',line:'Everybody knows your name. Fewer people answer your calls.'},
+  pro:{name:'Locker-room pro',line:'By the end of the run, people are asking to work with you.'},
+  neutral:{name:'Still finding your voice',line:''}
+});
+const CIRCUIT_EPILOGUES=Object.freeze({
+  original:['Your Name on the Wall','#52bfc2','No one can tell you what the name means anymore. They have to tell you about the match they saw.','The name is still on your gear. You don’t have to take it off just because there isn’t a date beside it.'],
+  nate:['No Longer the Rookie','#63dac3','A new trainee asks if you’ll run the opening with him. You realise he’s asking you the way you used to ask the veterans.','You hand the opening you finally got right to a trainee. He asks you to show him again.'],
+  cal:['Strong Enough to Wait','#dc8e62','Cal writes the other wrestler’s best spot next to his own. He wants the tape to show both of them.','Cal watches the one exchange he almost cut for time. It’s the one the front row stayed on its feet for.'],
+  damian:['The Near Fall They Bought','#ed629c','Someone at the rail is still arguing that your near fall was three. You let them argue.','The lighting truck’s gone. Damian stays for one more look at the mark he missed. He doesn’t tell anyone he’s practising.'],
+  shane:['Turn the Camera Around','#f4a65c','Shane’s mate asks what to put in the trailer. This time there’s enough on the tape that he has to choose.','Shane watches the footage until the end, past the bit he normally sends around. He’s got some calls to make.'],
+  tex:['One More Round','#72a6e9','Tex finds his name on the working sheet, not on the tribute poster. “Good. I brought my boots.”','Tex pulls a chair up next to the new kid and explains how he got the crowd back when the room went quiet.'],
+  rocco:['More Than the Shed','#ec7158','The first person to ask for a shirt wasn’t there for Redgum. Rocco has to ask where they saw him.','Rocco stacks his shirts by the door. He leaves one out for the regular who always asked about the next match.'],
+  lucky:['The Smile Worked','#d4df75','The poster goes up with the name spelled right and a fee in writing. Lucky checks both before putting his thumbs up.','A crew member asks for a photo by the empty ring. Lucky gives him the pose even though the poster is already down.'],
+  connor:['Three Steps Ahead','#b496f3','Connor pauses the tape on the moment the crowd spots what he’s doing. He used to let that moment go by too fast.','There’s half a plan on the notes app. Connor clears the old finish and starts writing one that’ll travel.'],
+  bull:['They Felt It','#f46868','The booker books another date across from someone who won’t back away. Brayden reads the other name twice.','Brayden counts the hands that went up for the comeback, not the seats that were empty. There were more than last time.'],
+  duke:['Not a Farewell Tour','#e4a767','The Duke ties his own boots and lets the young bloke take the last word. He’s got another date to look forward to.','The Duke sticks around long enough to tell the next pair exactly where he went wrong. No one asks him to leave.'],
+  accountant:['It All Adds Up','#e1c668','The Accountant draws a line under the year’s receipts. The date on the other side is the first one he’s happy to underline.','The Accountant folds the running order into the ledger. Even the costly nights have something in the credit column.'],
+  clean:['No Shortcut Needed','#a8caec','Mister Clean gets asked which of his holds made the tape. “None of them,” he says. “It’s the bit where they started watching.”','Mister Clean takes his boots home clean. In his pocket is the one running order they didn’t have to rewrite.'],
+  robby:['The Room Came With You','#f0a6fa','The music comes on and one of the loudest voices knows the words already. Robby hadn’t told them when he was coming back.','Robby starts a chant as the crew take the ring down. A few stay to finish it. He lets them have the last line.'],
+  crimson:['Still the First Through','#ff7775','Crimson waits behind the curtain until the next wrestler is ready. It’s the split second on tape that nobody else notices.','Crimson opens the hall on Monday and sets out an extra chair. Someone from the last card said they might come by to learn.']
+});
+function circuitPersona(state) {
+  const trail=Object.entries(state.circuit.personas||{}).sort((a,b)=>Number(b[0])-Number(a[0]));
+  const count=Object.create(null);
+  for(const [,key] of trail)count[key]=(count[key]||0)+1;
+  const largest=Math.max(0,...Object.values(count));
+  return trail.find(([,key])=>count[key]===largest)?.[1] || 'neutral';
+}
 function circuitEnding(){
+  const ending=circuitEndingBase();
+  if(!circuitYear(s))return ending;
+  const key=Object.hasOwn(CIRCUIT_EPILOGUES,s.circuit.wrestler)?s.circuit.wrestler:'original';
+  const [headline,color,signed,local]=CIRCUIT_EPILOGUES[key];
+  const persona=CIRCUIT_PERSONAS[circuitPersona(s)], name=billedName(s);
+  const reached=s.circuit.war==='signed';
+  const status=reached?'WAR · Next card':s.circuit.war==='passed-over'?'WAR tryout · Back to the locals':ending.title;
+  return {...ending, kick:headline,art:circuitWrestlerStand(CIRCUIT_ROSTER[key])||'assets/action-poses/bushido-ready.webp',
+    artAlt:name+' in ring gear',circuitGraphic:{name,status,persona:persona.name,color},
+    text:ending.text+'\n\n'+(reached?signed:local)+(persona.line?' '+persona.line:'')};
+}
+function circuitEndingBase(){
   const {shows, venues} = s.circuit;
   const goals = circuitRunRead(s).goalMet;
   if(s.circuit.war==='signed' || s.circuit.war==='passed-over') {
@@ -8836,6 +8892,12 @@ function renderBoard(){
     progress.className = 'booking-notices';
     progress.textContent = 'Road to WAR · '+circuitRunRead(s).progress+' · Finish with bills paid';
     messages.append(progress);
+    if(circuitYear(s)) {
+      const persona=document.createElement('p');
+      persona.className='booking-notices';
+      persona.textContent='Current reputation · '+CIRCUIT_PERSONAS[circuitPersona(s)].name;
+      messages.append(persona);
+    }
     const read=circuitRunRead(s);
     if(read.styleLine){const style=document.createElement('p');style.className='booking-notices';style.textContent='Road to WAR · '+read.styleLine;messages.append(style);}
     for (const text of mo.circuitMail || []) {
@@ -14493,9 +14555,35 @@ function showCallPrepRead(b, approach) {
     windText,
     next.scouted && !b.scouted ? 'Unlock a read when they take control' : ''].filter(Boolean).join(' · ');
 }
+const CIRCUIT_APPROACHES=Object.freeze({
+  talk:{persona:'pro'},fire:{persona:'face'},
+  'circuit-heel':{persona:'heel',crowd:2,trust:-1,line:'You needle the home fans. They boo you all the way to the bell. Your opponent asks you not to make this about him.'},
+  'circuit-selfish':{persona:'selfish',crowd:1,trust:-1,appeal:2,rep:-1,line:'You get the crew to film your entrance instead of the other wrestler’s. That clip is yours. He notices what you took.'}
+});
+function recordCircuitApproach(state,b,opponent,approach) {
+  const plan=CIRCUIT_APPROACHES[approach];
+  if(!plan || !b.circuitHeadline || !circuitYear(state))return null;
+  const roles=state.circuit.personas ||= {};
+  if(roles[b.circuitHeadline])return null;
+  roles[b.circuitHeadline]=plan.persona;
+  if(plan.line) {
+    b.heat=boutLimit(b.heat+plan.crowd,6);
+    b.trust=boutLimit(b.trust+plan.trust,4);
+  }
+  if(plan.persona==='selfish' && state.peers[opponent]!=='burned')state.peers[opponent]='overruled';
+  b.circuitPersona=plan.persona;
+  return plan;
+}
 function showCallChoiceRead(it, approach) {
   const b = it.bout.b, canCall = hasPull();
-  if (['talk','check','fire','lift'].includes(approach)) return showCallPrepRead(b, approach);
+  const angle=CIRCUIT_APPROACHES[approach];
+  if(b.circuitHeadline && angle?.line) {
+    const heat=boutLimit(b.heat+angle.crowd,6)-b.heat,trust=boutLimit(b.trust+angle.trust,4)-b.trust;
+    return [CIRCUIT_PERSONAS[angle.persona].name,heat?'+'+heat+' Opening Crowd':'Crowd already full',trust?'−1 Starting Trust':'Trust already empty',
+      ...(angle.appeal?choiceStatLabels({ca:angle.appeal,rp:angle.rep}).concat('Opponent remembers next time'):[])].join(' · ');
+  }
+  if (['talk','check','fire','lift'].includes(approach))
+    return showCallPrepRead(b, approach)+(b.circuitHeadline && angle?' · '+CIRCUIT_PERSONAS[angle.persona].name:'');
   return ({
     photo: 'Give up the warm-up chat. Keep the finish and '+(b.production==='camera'?'hit the camera corner for a usable clip.':'get the crowd up for a usable photo.'),
     pull: 'No travel cost · Miss the booking and lose 2 Rep',
@@ -14723,6 +14811,7 @@ function renderShowCall(it){
     ['talk', b.faceCoach ? 'Walk the rookie through the calls before doors' : 'Walk through the match together'],
     ['check', b.carny === 'party' ? 'Warm up and check the ropes' : 'Check the ring and watch the opener'],
     ['fire', b.carny === 'party' ? 'Get the kids chanting before the bell' : 'Work the aisle before the bell'],
+    ...(b.circuitHeadline ? [['circuit-heel','Wind up the home crowd'],['circuit-selfish','Keep the entrance camera for yourself']] : []),
     ...(b.carny !== 'party' && hasRingsideCamera(it) ? [['photo', b.production === 'camera' ? 'Talk to the ringside camera operator' : 'Talk to the ringside photographer']] : [])
     ])
   ];
@@ -14837,8 +14926,10 @@ function takeShowCall(it, approach){
       const dealt = settlePolitics(bout, approach);
       s.q.splice(s.qi, 1, R({ ...payoff, speaker:'The Promoter', head:dealt.head, txt:dealt.txt+crewLine+passengerLine, e:{...trip,...dealt.e,...(arrival.body ? {bod:(dealt.e?.bod || 0)-arrival.body} : {})}, look:'wrestler', mood:'a' }), bout);
     } else {
+    const angle=recordCircuitApproach(s,bout.b,bout.opp,approach);
     let setup;
-    if(bout.b.reelAgenda && ['reel-all','reel-trade','reel-no'].includes(approach)){
+    if(angle?.line)setup=angle.line;
+    else if(bout.b.reelAgenda && ['reel-all','reel-trade','reel-no'].includes(approach)){
       const b=bout.b;
       s.f['reelTalk_'+bout.venue]=true;
       b.reelPlan=approach.slice(5);
@@ -14882,7 +14973,7 @@ function takeShowCall(it, approach){
       : setup + (!s.circuit ? showTripPaidLine(it,lift) :
         bout.venue === 'av' ? ' Fuel, parking, food and gear for the show cost you fifty.' : '');
     s.q.splice(s.qi, 1, R({ ...payoff, head:lift ? 'A seat in the van' : 'Ready for the bell',
-      txt:txt+crewLine+passengerLine, e:lift ? { bod:-2 } : { ...trip, ...(practiced ? {sk:1} : {}) }, look:'wrestler',
+      txt:txt+crewLine+passengerLine, e:lift ? { bod:-2 } : { ...trip, ...(practiced ? {sk:1} : {}), ...(angle?.appeal?{ca:angle.appeal,rp:angle.rep}:{}) }, look:'wrestler',
       mood:lift ? 'tired' : 'd' }), ...entranceMicQueue(bout), bout);
     }
   }
@@ -17819,7 +17910,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   meetStoryPerson(null,it.opp);
   const b = it.b, last = b.last, result = last?.result;
   renderPreviousExchange(!last && b.previousExchange);
-  $('vn').toggleAttribute('data-merc-corners',!!b.mask && !b.drill);
+  $('vn').toggleAttribute('data-merc-corners',!!b.mask && !b.drill || b.circuitPersona==='heel');
   if ((!b.drill && b.phase===0 || earlyYardDrill(b) && b.phase===earlyYardDrill(b).phase) && !last && !ringerSeen.has(b)) {
     ringerSeen.add(b);
     playCues(['openingBell']);
@@ -19634,6 +19725,8 @@ function finishBout(it, result) {
   else if (appeal >= 2) text = 'You can still hear the front row from behind the curtain. Someone on the next match leans out to see what happened. You leave with a room that already knows you.';
   else text = 'The ring announcer is already calling the next match by the time you get off the apron. The booker still saw you do the job.';
   if(circuitProof)text+='\n\n'+circuitProof;
+  if(b.circuitPersona==='heel' && b.heat>=4)text+='\n\nThe people at the rail are still booing your name. The booker can hear it through the curtain.';
+  if(b.circuitPersona==='selfish' && !result.changedFinish)text+='\n\nYour opponent wants to know if the camera will ever be on him next time.';
   if (b.letHim && !result.changedFinish && !result.fumbled) {
     text += '\n\nYou let him have it. The booker saw who wouldn’t share. A couple of the regulars are already saying he made himself look stupid.';
   }
@@ -19873,7 +19966,7 @@ function finishBout(it, result) {
     else if (result.changedFinish) s.peers[it.opp] = 'burned';
     else if (b.spotResponse === 'take-spot') s.peers[it.opp] = 'overruled';
     else if (repairWorked || b.spotResponse === 'shorten-spot') s.peers[it.opp] = 'trusted';
-    else if (!b.rookie && !b.ringTrade && rep >= 3 && b.trust >= 3) s.peers[it.opp] = 'trusted';
+    else if (!b.rookie && !b.ringTrade && b.circuitPersona!=='selfish' && rep >= 3 && b.trust >= 3) s.peers[it.opp] = 'trusted';
   }
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   if (b.circuitHeadline)return [recap,circuitHeadlineEnvelope(it)];
@@ -21192,6 +21285,7 @@ function validBout(it) {
       && Object.values(LIVE_MICS).some(mic=>mic.name===it.opp))
     && (!(b.storySpot==='daybreakDebut' || daybreakShowdown(b)) || it.venue==='johnny' && it.opp===(daybreakShowdown(b)?'Leroy':'Lucky Lachlan') && b.format==='sprint' &&
       b.finish==='win' && !b.tag && !b.drill && !b.mask)
+    && (b.circuitPersona==null || !!b.circuitHeadline && ['face','heel','selfish','pro'].includes(b.circuitPersona))
     && (b.circuitHeadline==null || circuitHeadline(b.circuitHeadline)?.v===it.venue && circuitHeadline(b.circuitHeadline)?.w===it.w && !b.drill && !b.mask)
     && (b.warTrial==null || Object.hasOwn(CIRCUIT_TRIALS,b.warTrial) && it.venue==='johnny' && it.opp===CIRCUIT_TRIALS[b.warTrial].name &&
       b.finish===CIRCUIT_TRIALS[b.warTrial].finish && b.caller===CIRCUIT_TRIALS[b.warTrial].caller && b.sixBeat===true &&
