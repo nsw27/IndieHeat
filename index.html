@@ -2048,6 +2048,7 @@
           <button id="contBtn" class="mode-panel" onclick="continueGame()" hidden><img alt="" data-menu-art="title-career"><span id="contLabel">Continue</span></button>
           <button id="startBtn" class="mode-panel" onclick="newGame()"><img alt="" data-menu-art="title-career"><span id="startLabel">Start Career</span></button>
           <button id="circuitBtn" class="mode-panel" onclick="openCircuitMenu()"><img alt="" data-menu-art="title-circuit"><span>The Circuit</span></button>
+          <button id="kayfabeBtn" class="mode-panel" type="button" onclick="openKayfabe()"><img alt="" data-menu-art="title-circuit"><span>Kayfabe <small>· TV Special</small></span></button>
         </div>
         <template id="aboutCopy"><p class="menu-hint">Pause / Save keeps your place. Choose Main menu to come back here. Use the arrows to browse moves, then Choose Move to commit. A planned loss can still be a good match and earn you Rep.</p><p class="disclaimer">This is a work of fiction. It is inspired by real events, but it is not a documentary and it is not a factual account. Characters, names, places and details have been changed, combined or invented for the story. Any resemblance to real people or organisations is for storytelling and is not a claim about any real person.</p></template>
         <div class="title-tools">
@@ -2067,6 +2068,13 @@
         </footer>
       </div>
     </div>
+  </div>
+  <div id="kayfabe" class="screen title">
+    <section class="ktv-shell" aria-labelledby="ktvShow">
+      <header class="ktv-mast"><span><b id="ktvLive">● LIVE</b> HEAT SPORTS</span><strong id="ktvShow">Saturday Night Showdown</strong><span id="ktvClock">SPECIAL BROADCAST</span></header>
+      <div id="ktvContent" class="ktv-content"></div>
+      <footer class="ktv-footer"><button type="button" class="ghostbtn" onclick="leaveKayfabe()">Main menu</button><small>Fictional broadcast · Story and Circuit saves are separate</small></footer>
+    </section>
   </div>
   <div id="circuitMenu" class="screen title">
     <div class="namecard circuit-roster-card">
@@ -23153,6 +23161,156 @@ document.addEventListener('keydown', ev => {
   }
   else if ($('chapter').classList.contains('active')) { ev.preventDefault(); leaveChapter(); }
 });
+
+/* An in-universe broadcast, not a career save. */
+const KAYFABE_CAST=Object.freeze({
+  bushido:{name:'Bushido',strap:'THE PEOPLE’S CHALLENGER',art:'assets/action-poses/bushido-ready.webp',
+    line:'I don’t want you to like me. I want you to look me in the eye when the ref counts three.'},
+  merc:{name:'Merc',strap:'THE MASK THEY PAID TO BOO',art:'assets/action-poses/merc-ready.webp',
+    line:'The room can boo all it likes. The belt can’t hear them.'},
+  shane:{name:'Shane Danger',strap:'THE HIGHLIGHT REEL',art:'assets/wrestlers/shane-ring.png',
+    line:'That little red light’s on. Try not to look away when they play it back.'},
+  rocco:{name:'Rocco Steel',strap:'THE SHED’S ENFORCER',art:'assets/wrestlers/bcw-brace.png',
+    line:'There’s no camera angle that’ll make this look better for you.'}
+});
+const KAYFABE_TELLS=Object.freeze({
+  rush:{line:'He’s coming straight at you.',counter:'counter'},
+  brace:{line:'He plants his feet and waits for you to charge.',counter:'hold'},
+  pose:{line:'He turns away to play to the hard camera.',counter:'strike'}
+});
+const KAYFABE_MOVES=Object.freeze({
+  counter:{label:'Catch him coming in',cost:1},hold:{label:'Take control with a hold',cost:1},
+  strike:{label:'Hit the opening',cost:1},recover:{label:'Cover up and breathe',cost:0},
+  pin:{label:'Go for the pin',cost:0}
+});
+function newKayfabe(player) {
+  if(!['bushido','merc'].includes(player))return null;
+  return {player,ladder:['shane','rocco',player==='bushido'?'merc':'bushido'],round:0,results:[],phase:'card'};
+}
+function kayfabeBell(run) {
+  if(run.phase!=='card')return false;
+  Object.assign(run,{phase:'match',body:10,other:9+run.round,wind:4,momentum:0,turn:0,log:'There’s the bell.'});
+  return true;
+}
+function kayfabeTell(run) {
+  const order=run.round===0?['pose','rush','brace']:run.round===1?['rush','brace','rush','pose']:['brace','pose','rush','brace'];
+  return order[run.turn%order.length];
+}
+function kayfabeChoices(run) {
+  if(run.phase!=='match')return [];
+  if(run.other<=2 && run.momentum>=2)return ['pin','recover'];
+  return run.wind ? ['counter','hold','strike','recover'] : ['recover'];
+}
+function kayfabeCall(run,key) {
+  if(!kayfabeChoices(run).includes(key))return false;
+  const opponent=run.ladder[run.round], name=KAYFABE_CAST[opponent].name;
+  if(key==='pin'){
+    run.results.push({opponent,won:true});
+    run.phase=run.round===run.ladder.length-1?'champion':'break';
+    run.log='One. Two. Three! '+KAYFABE_CAST[run.player].name+' gets the pin!';
+    return true;
+  }
+  if(key==='recover'){
+    run.wind=Math.min(5,run.wind+2);
+    run.log='You give away the centre but catch your breath. '+name+' is still right there.';
+    if(kayfabeTell(run)==='rush')run.body--;
+  }else{
+    run.wind-=KAYFABE_MOVES[key].cost;
+    if(KAYFABE_TELLS[kayfabeTell(run)].counter===key){
+      run.other=Math.max(0,run.other-(key==='counter'?3:2));
+      run.momentum=Math.min(3,run.momentum+1);
+      run.log=key==='counter'?'You catch him coming in! The crowd is on its feet.':
+        key==='hold'?'Nowhere to go. You take the centre and make him fight out.':'He turned his back and you made him pay for it!';
+    }else{
+      run.body=Math.max(0,run.body-2);
+      run.other=Math.max(0,run.other-1);
+      run.log=name+' reads you first. You hit the canvas and the ref already has an eye on your shoulders.';
+    }
+  }
+  run.turn++;
+  if(run.body<=0){
+    run.results.push({opponent,won:false});
+    run.phase='defeat';
+    run.log=name+' hooks the leg. One. Two. Three. That’s the match.';
+  }
+  return true;
+}
+function kayfabeNext(run) {
+  if(run.phase!=='break')return false;
+  run.round++;run.phase='card';return true;
+}
+function kayfabeSignOff(run) {
+  if(run.phase==='champion')return {
+    heading:'And new!',outro:run.player==='merc'
+      ? 'Merc is the new Showdown Champion. They’re booing him all the way up the aisle, and he’s holding the belt higher with every step.'
+      : 'Bushido is the new Showdown Champion! The front row is calling his name, and he’s taking the belt back down to let them see it.',
+    ticker:'FINAL REPLAY · THREE MATCHES · THREE PINS',hero:run.player
+  };
+  if(run.phase==='defeat')return {
+    heading:run.round===run.ladder.length-1?'The title slips away':'The run ends here',
+    outro:run.round===run.ladder.length-1?'The belt goes the other way tonight. Listen to this room. They’re already asking for another match.':
+      'There’s the three. The winner moves on, and this crowd has seen exactly how hard the road to the title is.',
+    ticker:'FINAL REPLAY · THE REF’S DECISION STANDS',hero:run.ladder[run.round]
+  };
+  return null;
+}
+let kayfabeRun=null;
+function openKayfabe() {
+  kayfabeRun=null; showScreen('kayfabe'); renderKayfabe(); 
+}
+function leaveKayfabe() {
+  kayfabeRun=null; showScreen('title'); $('kayfabeBtn').focus();
+}
+function renderKayfabe(){
+  const panel=$('ktvContent'), run=kayfabeRun;
+  const finish=run && kayfabeSignOff(run);
+  panel.replaceChildren();panel.dataset.episode=run?.phase || 'intro';
+  const el=(tag,klass,copy)=>{const node=document.createElement(tag);if(klass)node.className=klass;if(copy)node.textContent=copy;return node;};
+  const pick=(caption,click)=>{const b=el('button','ktv-call',caption);b.type='button';b.onclick=click;return b;};
+  const star=(key,side)=>{const a=KAYFABE_CAST[key],v=el('figure','ktv-star');v.dataset.corner=side;const img=el('img');img.src=artworkURL(a.art);img.alt='';v.append(img,el('figcaption','',a.name));return v;};
+  const table=el('div','ktv-board'), controls=el('div','ktv-controls');
+  $('ktvLive').textContent=finish?'● SIGN-OFF':'● LIVE';
+  $('ktvClock').textContent=finish?'END OF TRANSMISSION':run?(run.round===2?'TITLE MATCH':'MATCH '+(run.round+1)+' OF 3'):'SPECIAL BROADCAST';
+  if(!run){
+    const intro=el('header','ktv-copy');intro.append(el('p','ktv-tag','FROM THE SOLD-OUT HEAT SPORTS ARENA'),el('h2','','Three falls to glory'),el('p','','Good evening. Three matches, one challenger, and the Showdown title at the end of the night. Who’s coming through that curtain?'));
+    table.append(star('bushido','blue'),el('b','ktv-vs','OR'),star('merc','red'));
+    panel.append(intro,table);for(const key of ['bushido','merc'])controls.append(pick('Enter as '+KAYFABE_CAST[key].name,()=>{kayfabeRun=newKayfabe(key);playCues(['cheer']);renderKayfabe();}));
+  } else if(finish){
+    const ending=el('header','ktv-copy');ending.append(el('p','ktv-tag',finish.ticker),el('h2','',finish.heading),el('p','',finish.outro));
+    const results=el('ol','ktv-results');
+    run.results.forEach(row=>results.append(el('li','',(row.won?'Won by pinfall · ':'Lost by pinfall · ')+KAYFABE_CAST[row.opponent].name)));
+    table.append(star(finish.hero,run.phase==='champion'?'gold':'red'),results);
+    panel.append(ending,table,el('p','ktv-tag','FOR HEAT SPORTS, GOOD NIGHT.'));
+    controls.append(pick('Watch another special',openKayfabe));
+    playCues(run.phase==='champion'?['bell','cheer']:['bell']);
+  } else {
+    const rival=run.ladder[run.round], show=el('header','ktv-copy');
+    if(run.phase==='card'){
+      show.append(el('p','ktv-tag',run.round===2?'THE SHOWDOWN TITLE IS ON THE LINE':KAYFABE_CAST[rival].strap),el('h2','','Tale of the tape'),
+        el('p','',KAYFABE_CAST[rival].name+': “'+KAYFABE_CAST[rival].line+'”'));
+      controls.append(pick('Ring the bell',()=>{if(kayfabeBell(run)){playCues(['bell']);renderKayfabe();}}));
+    } else if(run.phase==='break'){
+      show.append(el('p','ktv-tag','AFTER THE BELL'),el('h2','','Through to the next match'),el('p','',run.log));
+      controls.append(pick('Back from the break',()=>{if(kayfabeNext(run))renderKayfabe();}));
+    } else {
+      const tell=KAYFABE_TELLS[kayfabeTell(run)].line;
+      show.append(el('p','ktv-tag','RINGSIDE COMMENTARY'),el('h2','',run.other<=2 && run.momentum>=2?'He’s down!':'Read the opening'),
+        el('p','ktv-tell',run.other<=2 && run.momentum>=2?'You’ve got him down and the momentum to keep him there.':tell));
+      const stats=el('p','ktv-score','Body '+run.body+'/10 · Stamina '+run.wind+'/5 · Momentum '+run.momentum+'/3 · Rival Body '+run.other+'/'+(9+run.round));
+      stats.setAttribute('role','status');
+      table.append(stats);
+      show.append(el('p','ktv-callout',run.log));
+      for(const key of kayfabeChoices(run))controls.append(pick(KAYFABE_MOVES[key].label,()=>{
+        if(kayfabeCall(run,key)){playCues(key==='pin'?['pinSlap','bell']:key==='recover'?[]:['mat']);renderKayfabe();}
+      }));
+    }
+    table.append(star(run.player,'blue'),el('b','ktv-vs','VS'),star(rival,'red'));
+    panel.append(show,table);
+  }
+  panel.append(controls);
+  controls.querySelector('button')?.focus({preventScroll:true});
+}
+
 
 /* Title screen backdrop, sound toggle and any saved career */
 ComicHud.mountStatusArt();
