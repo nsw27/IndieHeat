@@ -26,14 +26,19 @@ const {chromium}=require('playwright');
    p=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
    await p.goto(process.env.GAME_URL+'?fast=1',{waitUntil:'domcontentloaded'});
    const rendered=await p.evaluate(move=>{
-    s=freshState();showScreen('play');resetPlayUI();
-    const it=makeEarlyYardBout('opening');s.q=[it];s.qi=0;renderQ();
+    s=freshState();Object.assign(s,{name:'Andrew',ringName:'Bushido',stageSeen:1,scene:story.findIndex(r=>r.stage===1)});showScreen('play');resetPlayUI();
+    const it=makeEarlyYardBout('opening');s.q=[it];s.qi=0;renderQ();finishTyping();
     if(!wrestleBeat(it.b,move))throw Error('No '+move);
     renderBout(it,true);
     const art=$('boutArt');
     return [art.dataset.yardVisual,art.dataset.trainPose];
    },move);
    assert.deepEqual(rendered,[move,pose]);
+   if(move==='lock'){
+    await p.waitForFunction(()=>getComputedStyle($('yardLockPair')).display==='inline');
+    assert.equal(await p.locator('#trainTrainee').evaluate(n=>getComputedStyle(n).display),'none');
+    if(process.env.PRACTICE_LOCK_SHOT)await p.screenshot({path:process.env.PRACTICE_LOCK_SHOT});
+   }
    await p.evaluate(()=>toName('face'));
    assert.doesNotMatch(await p.locator('#nameIntro').textContent(),/first practice match/i);
    await p.close();
