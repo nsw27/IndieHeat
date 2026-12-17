@@ -1,0 +1,31 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync(require('node:path').resolve(__dirname,'../index.html'),'utf8');
+const source=html.slice(html.indexOf('const STAGES ='),html.indexOf('</script>',html.indexOf('const STAGES =')));
+const c=vm.createContext({});
+vm.runInContext(source+'\nout={story,endingFor,STAGES,KESTREL_TUNEUP_COST};',c);
+const {story,STAGES,KESTREL_TUNEUP_COST}=c.out;
+assert.equal(story.length,39);assert.equal(STAGES.length,8);
+const choices=story.flatMap(s=>s.steps).filter(s=>s.choice);
+const step=label=>choices.find(x=>x.label===label);
+function paid(row,amount){
+ assert.equal(row.e.mon,-amount);
+ assert.equal(row.if({mon:amount-1,f:{missedKestrelShift:true}}),false);
+ assert.equal(row.if({mon:amount,f:{missedKestrelShift:true}}),true);
+ assert.ok(row.t.includes('$'+amount));
+}
+const gear=step('Gear');
+paid(gear.options[0],300);paid(gear.options[2],150);
+assert.equal(gear.options[1].e.mon,undefined);assert.ok(!gear.options[1].if);
+const pictures=step('Footage and photos');
+paid(pictures.options[1],100);assert.ok(!pictures.options[0].if);
+assert.equal(KESTREL_TUNEUP_COST,58);
+const promo=step('How do you approach the promo?');
+paid(promo.options[0],58);assert.ok(promo.options[1].if({mon:0,f:{missedKestrelShift:true}}));
+assert.match(html,/session with a regular is \$50, plus the \$8 bus fare/);
+assert.doesNotMatch(html,/pay back the fifty-five|eighty dollars you won’t have for fuel/);
+assert.match(html,/practically the front row: nobody’s paid extra for the VIP seats/);
+assert.match(html,/No tabs, no refunds/);
+assert.match(html,/The bruise hangs around for three months/);
+assert.match(html,/I believed you\. After tonight, don’t put my name on anything/);
+assert.match(html,/hand the last wrestler their envelope before the trailer leaves/);
+console.log('Story edit checks passed: 8 chapters, 39 core scenes, prices and free fallback options, plus downstream callbacks.');
