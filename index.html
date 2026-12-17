@@ -23164,10 +23164,12 @@ document.addEventListener('keydown', ev => {
 
 /* Standalone, fictional Heat Sports season. Never touches a career save. */
 const KAYFABE_SAVE='indieheat.kayfabe.season.v1';
-const KAYFABE_CAST=Object.freeze(Object.fromEntries(Object.entries(CIRCUIT_ROSTER)
-  .filter(([key])=>key!=='original').map(([key,entry])=>[key,{
+const KAYFABE_CAST=Object.freeze({
+  ...Object.fromEntries(Object.entries(CIRCUIT_ROSTER).filter(([key])=>key!=='original').map(([key,entry])=>[key,{
     name:entry.name,strap:entry.type,art:circuitWrestlerStand(entry)
-  }])));
+  }])),
+  cleric:{name:'Cleric Declan',strap:'THE LAST SERMON',art:'assets/wrestlers/declan-ready.webp'}
+});
 const KAYFABE_EPISODES=Object.freeze([
   ['Open Challenge','standard','Marlowe takes the mic: “Everyone says they should be on my show. First one through that curtain gets to prove it.”'],
   ['The Cheap Shot','standard','Your opponent interrupts the replay of last month’s match. Marlowe tells security to clear the aisle. “Save it for the bell.”'],
@@ -23187,7 +23189,16 @@ const KAYFABE_ANGLES=Object.freeze({
  heel:{name:'Dare them to boo',line:'Keep booing. I want him to hear you when the referee gets to three.',benefit:'+2 Momentum · −1 Stamina'},
  focus:{name:'Let your wrestling answer',line:'Leave the mic on the desk. There’s nothing left to say out here.',benefit:'+1 opening Stamina'},
  ally:{name:'Take their corner help',line:'Stay where I can see you. We walk out of here together.',benefit:'+1 starting Body this match'},
- solo:{name:'Tell them to stay out of it',line:'I put my name on that contract, not yours.',benefit:'+1 opening Momentum'}
+  solo:{name:'Tell them to stay out of it',line:'I put my name on that contract, not yours.',benefit:'+1 opening Momentum'},
+  recruit:{name:'Promise your recruit a shot at the gold',line:'Carry my banner and I will put your name on the championship card.',benefit:'+1 Body here · A promise they will remember'},
+  enthrall:{name:'Take a follower who can’t say no',line:'There’s no contract for what I’m offering. There’s only the mask.',benefit:'+2 Momentum on your first show together'},
+  alone:{name:'Refuse a second',line:'The congregation can wait. I want you to see what I can do alone.',benefit:'+1 opening Stamina'},
+  honour:{name:'Give your recruit the chance you promised',line:'You earned a place on this card. Stand beside me while I name you the next challenger.',benefit:'+1 opening Momentum · Your recruit stays loyal'},
+  grow:{name:'Bring a second wrestler into the congregation',line:'Stand under the light. Let them count how many of us there are now.',benefit:'+1 opening Body · Add a second follower'},
+  protect:{name:'Keep the circle closed',line:'There’s room for only one other voice out here tonight.',benefit:'+1 opening Stamina'},
+  hoard:{name:'Turn the spotlight back on yourself',line:'You can stand with me, but you won’t stand over me. The gold stays with the congregation.',benefit:'+2 opening Momentum · Your recruit may turn'},
+  appeal:{name:'Bring out the tape and appeal the count',line:'Your honour, pause it. Not there. The frame before that.',benefit:'+1 opening Momentum'},
+  ignore:{name:'Leave the evidence to the replay desk',line:'Give the ref his bell back. We’re doing this in the ring.',benefit:'+1 opening Stamina'}
 });
 const KAYFABE_TELLS=Object.freeze({
   rush:{line:'He’s coming straight at you.',counter:'counter'},
@@ -23198,7 +23209,7 @@ const KAYFABE_MOVES=Object.freeze({
   counter:{label:'Catch him coming in',cost:1},hold:{label:'Take control with a hold',cost:1},
   strike:{label:'Hit the opening',cost:1},recover:{label:'Cover up and breathe',cost:0},
   signature:{label:'Hit your signature',cost:2},shortcut:{label:'Take the No DQ shortcut',cost:1},
-  pin:{label:'Go for the pin',cost:0}
+  pin:{label:'Go for the pin',cost:0}, release:{label:'Call them by their name and break the spell',cost:0}
 });
 const KAYFABE_SELLS=Object.freeze({
   bushido:'assets/action-poses/bushido-sell-recoil.webp',merc:'assets/action-poses/merc-sell-recoil.webp',
@@ -23206,18 +23217,65 @@ const KAYFABE_SELLS=Object.freeze({
   cal:'assets/wrestlers/cal-sell.webp',damian:'assets/wrestlers/damian-sell.webp',nate:'assets/wrestlers/nate-sell.webp',
   robby:'assets/wrestlers/robby-sell.webp',crimson:'assets/wrestlers/crimson-sell.webp',connor:'assets/wrestlers/connor-sell.webp',
   lucky:'assets/wrestlers/lucky-sell.webp',bull:'assets/wrestlers/bull-sell.webp',duke:'assets/wrestlers/duke-sell.webp',
-  accountant:'assets/wrestlers/accountant-sell.webp',clean:'assets/wrestlers/mister-clean-sell.webp'
+  accountant:'assets/wrestlers/accountant-sell.webp',clean:'assets/wrestlers/mister-clean-sell.webp',cleric:'assets/wrestlers/declan-sell.webp'
 });
 function newKayfabe(player,seed=0) {
   if(!Object.hasOwn(KAYFABE_CAST,player))return null;
-  const group=['shane','rocco','tex','damian','cal','nate','lucky','connor','bull','duke','accountant','clean','crimson','robby','bushido','merc'].filter(key=>key!==player);
+  const group=['shane','rocco','tex','damian','cal','nate','lucky','connor','bull','duke','accountant','clean','crimson','robby','bushido','merc','cleric'].filter(key=>key!==player);
   const rotation=seed%group.length;
   const field=group.slice(rotation).concat(group.slice(0,rotation));
   const champion=player==='merc'?'bushido':'merc';
-  return {player,field,rival:field[0],ally:field.find(key=>key!==champion && key!==field[0]),champion,initialChampion:champion,
-    round:0,results:[],phase:'card',active:null,angles:{},wonQualifier:false,rivalRuined:false};
+  const rival=field.find(key=>key!=='cleric' && key!==champion);
+  return {player,field,rival,ally:field.find(key=>key!==champion && key!==rival && key!=='cleric'),champion,initialChampion:champion,
+    round:0,results:[],phase:'card',active:null,angles:{},wonQualifier:false,rivalRuined:false,
+    saga:{freed:false,returnedBelt:false}};
+}
+function kayfabePossessed(run) {
+  return run.angles[3]==='ally' ? run.ally : run.field.find(key=>key!==run.rival && key!==run.initialChampion && key!=='cleric');
+}
+function kayfabeFollowers(run) {
+  if(run.player!=='cleric' || !run.saga)return [];
+  const first=['recruit','enthrall'].includes(run.angles[3])?[run.ally]:[];
+  const second=run.field.find(key=>![run.rival,run.ally,run.initialChampion,'cleric'].includes(key));
+  return [...first,...(run.angles[5]==='grow' && second?[second]:[])];
 }
 function kayfabeCard(run) {
+  const b=kayfabePlainCard(run);
+  if(!run.saga)return b;
+  const i=run.round, villain=run.player==='cleric', target=kayfabePossessed(run), who=key=>KAYFABE_CAST[key].name;
+  const opposition=run.rival;
+  // Each role is separate from billing. Nobody is a second copy of the playable character.
+  if(i===3 && villain)return {...b,story:'Marlowe thinks he’s here to witness a contract. You’ve slipped a black envelope under it. '+who(run.ally)+' is waiting to hear what you offer.'};
+  if(i===4)return {...b,story:villain?'The lights go out before the cage comes down. When they come back, there’s an empty chair where your next follower was sitting. Marlowe locks the door anyway.':
+    'The entrance music starts. Nobody walks out. Replay catches a robed shape at the curtain. '+who(target)+' is gone. Marlowe gets you into the cage before the crowd can follow the light.'};
+  if(i===5) {
+    if(villain)return {...b,opponent:opposition,story:run.angles[3]==='alone'?
+      who(opposition)+' calls your empty corner proof that nobody will follow you. You ask the camera to stay on the vacant chair.':
+      'The mask is at your side now. '+who(opposition)+' tells the crowd to look away from the lights and listen to the person under it.'};
+    return {...b,name:'The Hollow Enforcer',opponent:target,thrall:true,story:'The missing wrestler walks out in a blank mask. The announcer starts to say “'+who(target)+'” and stops. The crowd chants the name anyway.'};
+  }
+  if(i===6)return {...b,name:'Exhibit A · The Ref Is Summoned',opponent:run.player==='lucky'?opposition:'lucky',
+    story:run.player==='lucky'?'You wheel a VCR into the ring and put on your powdered wig. Marlowe says he’ll watch one frame, then you can settle this in the ring.':
+      'Lucky swears the ref counted three. He wheels in a VCR and wears a powdered wig. The tape catches him lifting his own opponent’s shoulder. Marlowe books a match before he can call his next witness.'};
+  if(i===8)return {...b,story:(b.belt?'The rematch is still on. ':'The match is still on. ')+(villain?
+    'The champion opens the case on live TV. You’ve left a cheap plastic replica. Shane announces he’s found the real one and films the wrong loading bay.':
+    'The champion opens the case on live TV. Inside is a plastic replica. '+(run.player==='shane'?'Your camera crew swears they had eyes on the real case.':'Shane films an exclusive at the wrong loading bay.')+' Behind the curtain, a black envelope points to Cleric.')};
+  if(i===9)return {...b,opponent:villain?opposition:b.opponent,story:villain?
+    'The real gold shines on your altar. Marlowe offers you a No DQ match while his security checks the wrong room. The congregation sees who you put first.':
+    'The real belt is on Cleric’s altar. Marlowe won’t strike the title from the card, but he does take disqualification off tonight’s match. The crowd saw where the belt went.'};
+  if(i===10)return {...b,name:villain?'The congregation comes due':'The Last Sermon',opponent:villain?
+    ((['recruit','enthrall'].includes(run.angles[3])&&run.angles[9]==='hoard')?run.ally:opposition):'cleric',
+    story:villain?(run.angles[9]==='hoard'&&run.angles[3]!=='alone'?'Your follower takes the mask off and puts it in your hands. “You remember what you promised me.”':
+      'The opposition walks through the smoke and straight into your circle. You’ve got one match to make them look away.'):
+      (run.saga.freed?who(target)+' is in the front row, with their own entrance music queued again. Cleric has to walk through that chant alone.':
+        'Cleric comes down alone. You look behind him for the missing wrestler. The curtain doesn’t move.')};
+  if(i===11)return {...b,opponent:b.belt?b.opponent:(villain?opposition:'cleric'),story:b.story+
+    (villain?' The congregation wheels the altar to the foot of the ramp. Whoever leaves with the belt leaves in front of the whole room.':
+      run.saga.returnedBelt?' The original championship belt is back under the spotlight.':
+      ' The original is still missing. One way or another, the last broadcast will settle who gets the gold back.')};
+  return b;
+}
+function kayfabePlainCard(run) {
   const i=run.round,[name,rule,intro]=KAYFABE_EPISODES[i],won=run.results.filter(row=>row.won).length;
   const title=rule==='title' && (run.champion===run.player || run.wonQualifier || (i===7?won>=4:won>=5));
   const defense=i===8 && run.champion===run.player;
@@ -23240,6 +23298,12 @@ function kayfabeAngle(run,key) {
   run.angles[run.round]=key;return true;
 }
 function kayfabeAngleKeys(run){
+  if(run.saga && run.round===6)return ['appeal','ignore'];
+  if(run.saga && run.player==='cleric'){
+    if(run.round===3)return ['recruit','enthrall','alone'];
+    if(run.round===5)return ['grow','protect'];
+    if(run.round===9 && ['recruit','enthrall'].includes(run.angles[3]))return ['honour','hoard'];
+  }
   return run.round===3?['ally','solo']:[0,2,5,7,11].includes(run.round)?['crowd','heel','focus']:[];
 }
 function kayfabeBell(run) {
@@ -23248,9 +23312,9 @@ function kayfabeBell(run) {
   if(kayfabeAngleKeys(run).length&&!angle)return false;
   const card=kayfabeCard(run);
   const maxOther=8+Math.min(3,Math.floor(run.round/4))+(card.belt?2:0);
-  Object.assign(run,{active:card,phase:'match',body:angle==='ally'?11:10,maxBody:angle==='ally'?11:10,
-    other:maxOther,maxOther,wind:angle==='heel'?3:angle==='focus'?5:4,
-    momentum:angle==='heel'?2:angle==='crowd'||angle==='solo'?1:0,
+  Object.assign(run,{active:card,phase:'match',body:['ally','recruit','grow'].includes(angle)?11:10,maxBody:['ally','recruit','grow'].includes(angle)?11:10,
+    other:maxOther,maxOther,wind:angle==='heel'?3:['focus','ignore','alone','protect'].includes(angle)?5:4,
+    momentum:['heel','enthrall','hoard'].includes(angle)?2:['crowd','solo','honour','appeal'].includes(angle)?1:0,
     turn:0,signature:false,shortcut:false,lastVisual:'',log:'There’s the bell.'});
   return true;
 }
@@ -23262,7 +23326,7 @@ function kayfabeTell(run) {
 }
 function kayfabeChoices(run) {
   if(run.phase!=='match')return [];
-  if(run.other<=2 && run.momentum>=2)return ['pin','recover'];
+  if(run.other<=2 && run.momentum>=2)return ['pin',...(run.active.thrall && !run.saga.freed?['release']:[]),'recover'];
   return [...(run.wind?['counter','hold','strike']:[]),
     ...(run.wind>=2&&run.momentum>=2&&!run.signature?['signature']:[]),
     ...(run.wind&&run.active.rule==='nodq'&&!run.shortcut?['shortcut']:[]),'recover'];
@@ -23276,12 +23340,17 @@ function kayfabeFinish(run,won){
  if([6,10].includes(run.round) && won)run.wonQualifier=true;
  if(run.round===7)run.wonQualifier=false;
  if(run.round===11 && won && !belt)run.rivalRuined=true;
+ if(run.saga && won && [10,11].includes(run.round) && run.player!=='cleric')run.saga.returnedBelt=true;
  run.phase=run.round===11?'finale':'recap';
 }
 function kayfabeCall(run,key) {
   if(!kayfabeChoices(run).includes(key))return false;
   const name=KAYFABE_CAST[run.active.opponent].name;
   run.lastVisual='';
+  if(key==='release'){
+    run.saga.freed=true;run.log='The mask comes off. The crowd calls their name until they hear it. The ref raises your hand after the fall.';
+    kayfabeFinish(run,true);return true;
+  }
   if(key==='pin'){
     run.log='One. Two. Three! '+KAYFABE_CAST[run.player].name+' gets the pin!';
     kayfabeFinish(run,true);return true;
@@ -23325,6 +23394,14 @@ function kayfabeNext(run) {
 function kayfabeSignOff(run) {
   if(run.phase!=='finale')return null;
   const last=run.results.at(-1);
+  if(run.player==='cleric' && run.saga && run.champion===run.player)return {
+    heading:'The congregation has its champion',outro:run.angles[9]==='hoard'
+      ?'The gold is yours. The chair you set for your follower is empty. On the last camera, the mask sits on the canvas where they took it off.'
+      :'The congregation holds the gold under violet lights. You name the next challenger before the station can take you off air.',
+    ticker:'SEASON FINALE · THE LAST SERMON',hero:'cleric'};
+  if(run.saga && run.saga.freed && run.champion!==run.player && (run.rivalRuined || run.saga.returnedBelt))return {
+    heading:'They came back as themselves',outro:'No belt tonight. You return the gold to the desk, and toss the mask into the empty case. The wrestler you brought back is the one holding the ropes open for you.',
+    ticker:'SEASON FINALE · THE SPELL IS BROKEN',hero:run.player};
   if(run.champion===run.player)return {
     heading:last?.won&&last.belt?'The champion stands tall':'Still your champion',
     outro:run.player==='merc'?'Merc holds the belt higher the louder they boo. That’s the last shot of the season.':
@@ -23343,7 +23420,7 @@ function kayfabeRead(){
   try {
     const x=JSON.parse(localStorage.getItem(KAYFABE_SAVE)||'null'),has=key=>Object.hasOwn(KAYFABE_CAST,key);
     if(!x || ![x.player,x.rival,x.ally,x.champion,x.initialChampion].every(has) ||
-      !Array.isArray(x.field) || x.field.length!==Object.keys(KAYFABE_CAST).length-1 || new Set(x.field).size!==x.field.length ||
+      !Array.isArray(x.field) || ![Object.keys(KAYFABE_CAST).length-1,...(!x.saga?[Object.keys(KAYFABE_CAST).length-2]:[])].includes(x.field.length) || new Set(x.field).size!==x.field.length ||
       !x.field.every(key=>has(key)&&key!==x.player) || !Number.isInteger(x.round) || x.round<0 || x.round>11 ||
       !['card','match','recap','finale'].includes(x.phase) || !Array.isArray(x.results) ||
       x.results.length!==x.round+Number(x.phase==='recap'||x.phase==='finale') ||
@@ -23355,6 +23432,10 @@ function kayfabeRead(){
   }catch{return null;}
 }
 const KAYFABE_PACKAGES=Object.freeze({
+  blackout:{art:'assets/kayfabe/empty-entrance.webp',bug:'LIVE · NO SIGN OF THE WRESTLER'},
+  mask:{art:'assets/kayfabe/hollow-mask.webp',bug:'ENTRANCE CAM · THE HOLLOW ENFORCER'},
+  court:{art:'assets/kayfabe/lucky-court.webp',bug:'REPLAY · EXHIBIT A'},
+  altar:{art:'assets/kayfabe/cleric-altar.webp',bug:'BACKSTAGE · THE REAL BELT'},
   signing:{art:'assets/kayfabe/contract-desk.webp',bug:'AT RINGSIDE · CONTRACT CAM'},
   cage:{art:'assets/kayfabe/steel-cage.webp',bug:'CAM 02 · INSIDE THE CAGE'},
   replay:{art:'assets/kayfabe/blackout-replay.webp',bug:'REPLAY · BACKSTAGE FEED'},
@@ -23365,6 +23446,12 @@ const KAYFABE_PACKAGES=Object.freeze({
 function kayfabePackage(run,attract) {
   if(!run)return attract==='opening'?'intro':'';
   if(run.phase==='finale')return 'finale';
+  if(run.saga){
+    if(run.round===4 && run.phase==='card')return 'blackout';
+    if(run.round===5 && (run.phase==='card' || run.phase==='match' && run.active?.thrall))return 'mask';
+    if(run.round===6 && run.phase==='card')return 'court';
+    if([9,10].includes(run.round) && run.phase==='card')return 'altar';
+  }
   if(run.round===3 && run.phase==='card')return 'signing';
   if(run.round===5 && run.phase==='card')return 'replay';
   const card=run.active||kayfabeCard(run);
@@ -23439,6 +23526,8 @@ function renderKayfabe(){
       const angle=run.angles[run.round];
       panel.append(header(card.belt?'THE SHOWDOWN TITLE IS ON THE LINE':card.rule==='cage'?'STEEL CAGE · PINFALL ONLY':card.rule==='nodq'?'NO DISQUALIFICATION':'GM MARLOWE · TONIGHT’S CARD',card.name,card.story));
       if(angle)panel.append(el('p','ktv-angle',KAYFABE_CAST[run.player].name+': “'+KAYFABE_ANGLES[angle].line+'”'));
+      const followers=kayfabeFollowers(run);
+      if(followers.length)panel.append(el('p','ktv-tag','CONGREGATION · '+followers.map(key=>KAYFABE_CAST[key].name).join(' / ')));
       const choices=kayfabeAngleKeys(run);
       if(!angle&&choices.length)for(const key of choices)controls.append(pick(KAYFABE_ANGLES[key].name+' · '+KAYFABE_ANGLES[key].benefit,()=>{if(kayfabeAngle(run,key))step();}));
       else controls.append(pick('Ring the bell',()=>{if(kayfabeBell(run))step(['bell']);}));
@@ -23459,13 +23548,15 @@ function renderKayfabe(){
         rail.setAttribute('aria-hidden','true');rail.append(ink);meter.append(line,rail);stats.append(meter);
       }
       table.append(stats);
-      const moment=run.lastVisual==='signature'?'SIGNATURE!':ready?'COVER HIM!':run.lastVisual==='player'?'COUNTERED!':'';
+      const moment=run.lastVisual==='signature'?'SIGNATURE!':ready?(card.thrall?'BREAK THE SPELL?':'COVER HIM!'):run.lastVisual==='player'?'COUNTERED!':'';
       if(moment)table.append(el('strong','ktv-impact',moment));
       for(const key of kayfabeChoices(run)){
         const label=key==='signature'?(run.player==='bushido'?'360 heel kick':run.player==='merc'?'Chokeslam':KAYFABE_MOVES[key].label):KAYFABE_MOVES[key].label;
         controls.append(pick(label,()=>{if(kayfabeCall(run,key))step(run.phase!=='match'?['bell']:key==='recover'?[]:['mat']);}));
       }
     }
+    if(card.thrall && !run.saga.freed)table.dataset.thrall='true';
+    if(feed==='altar')table.dataset.occult='true';
     const signing=feed==='signing';
     table.append(star(run.player,'blue',run.lastVisual==='player'&&run.phase==='match',run.lastVisual==='signature'&&run.phase==='match'),
       el('b','ktv-vs',signing?'SIGN':'VS'),

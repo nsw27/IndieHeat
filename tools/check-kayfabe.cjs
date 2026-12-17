@@ -6,15 +6,15 @@ const c=vm.createContext({localStorage:{setItem:(k,v)=>memory.set(k,v),getItem:k
 vm.runInContext(cut('const CIRCUIT_ROSTER','const CIRCUIT_UNLOCK_KEY')+
  cut('function circuitWrestlerStand','function circuitWrestlerDown')+
  cut('const KAYFABE_SAVE','/* Title screen backdrop')+
- '\napi={KAYFABE_CAST,KAYFABE_EPISODES,newKayfabe,kayfabeBell,kayfabeTell,kayfabeChoices,kayfabeCall,kayfabeNext,kayfabeSignOff,kayfabeCard,kayfabeAngle,kayfabeAngleKeys,kayfabeSave,kayfabeRead,kayfabePackage,kayfabeMeters,KAYFABE_PACKAGES};',c);
+ '\napi={KAYFABE_CAST,KAYFABE_EPISODES,newKayfabe,kayfabeBell,kayfabeTell,kayfabeChoices,kayfabeCall,kayfabeNext,kayfabeSignOff,kayfabeCard,kayfabeAngle,kayfabeAngleKeys,kayfabeSave,kayfabeRead,kayfabePackage,kayfabeMeters,kayfabeFollowers,KAYFABE_PACKAGES};',c);
 const A=c.api, counter={rush:'counter',brace:'hold',pose:'strike'};
-assert.equal(Object.keys(A.KAYFABE_CAST).length,16);
+assert.equal(Object.keys(A.KAYFABE_CAST).length,17);
 assert.equal(A.KAYFABE_EPISODES.length,12);
 assert.equal(A.newKayfabe('unknown'),null);
 assert.equal(A.kayfabePackage(null,'opening'),'intro');
 assert.equal(A.kayfabePackage(null,'select'),'');
 const visual=A.newKayfabe('merc');
-for(const [month,expected] of [[3,'signing'],[4,'cage'],[5,'replay']]){
+for(const [month,expected] of [[3,'signing'],[4,'blackout'],[5,'mask'],[6,'court'],[9,'altar']]){
  visual.round=month;assert.equal(A.kayfabePackage(visual,'opening'),expected);
 }
 visual.round=11;visual.phase='finale';assert.equal(A.kayfabePackage(visual,'opening'),'finale');
@@ -31,19 +31,21 @@ for(const player of Object.keys(A.KAYFABE_CAST)){
   const card=A.kayfabeCard(r);
   assert.notEqual(card.opponent,player);
   if(month===4)assert.equal(card.rule,'cage');
-  if(month===5){assert.match(card.story,/watching your back/);assert.equal(card.opponent,r.ally);}
+  if(month===5&&player!=='cleric'){assert.equal(card.thrall,true);assert.equal(card.opponent,r.ally);}
+  if(month===6){assert.match(card.name,/Exhibit A/);assert.equal(card.opponent,player==='lucky'?r.rival:'lucky');}
+  if(month===10)assert.equal(card.opponent,player==='cleric'?r.ally:'cleric');
   if(month===7||month===8||month===11)assert.equal(card.belt,true);
   const angles=A.kayfabeAngleKeys(r);
   if(angles.length){
    assert.equal(A.kayfabeBell(r),false);
-   assert.ok(A.kayfabeAngle(r,month===3?'ally':'focus'));
+   assert.ok(A.kayfabeAngle(r,month===3?(player==='cleric'?'recruit':'ally'):month===5&&player==='cleric'?'grow':month===6?'appeal':month===9&&player==='cleric'?'hoard':'focus'));
   }
   assert.ok(A.kayfabeBell(r));assert.equal(A.kayfabeCall(r,'pin'),false);assert.equal(A.kayfabeMeters(r).length,4);
   A.kayfabeSave(r);
   const reloaded=A.kayfabeRead();assert.equal(JSON.stringify(reloaded),JSON.stringify(r));
   for(let t=0;t<45&&r.phase==='match';t++){
    const options=A.kayfabeChoices(r);
-   const key=options.includes('pin')?'pin':options.includes('signature')?'signature':options.includes('shortcut')?'shortcut':
+   const key=options.includes('release')?'release':options.includes('pin')?'pin':options.includes('signature')?'signature':options.includes('shortcut')?'shortcut':
      r.wind?counter[A.kayfabeTell(r)]:'recover';
    assert.ok(options.includes(key));assert.ok(A.kayfabeCall(r,key));assert.ok(r.wind>=0&&r.wind<=5);
   }
@@ -51,6 +53,8 @@ for(const player of Object.keys(A.KAYFABE_CAST)){
   if(month<11)assert.ok(A.kayfabeNext(r));
  }
  assert.equal(r.champion,player);assert.match(A.kayfabeSignOff(r).heading,/champion/);
+ if(player==='cleric'){assert.equal(A.kayfabeFollowers(r).length,2);assert.match(A.kayfabeSignOff(r).outro,/empty/);}
+ else {assert.ok(r.saga.freed);assert.ok(r.saga.returnedBelt);}
 }
 const lost=A.newKayfabe('bushido');A.kayfabeAngle(lost,'crowd');A.kayfabeBell(lost);
 for(let i=0;i<20&&lost.phase==='match';i++){
@@ -68,5 +72,14 @@ late.wonQualifier=true;assert.equal(A.kayfabeCard(late).belt,true);
 const defense=A.newKayfabe('bushido');defense.round=8;defense.champion='bushido';defense.lastChampion='merc';
 assert.equal(A.kayfabeCard(defense).belt,true);A.kayfabeBell(defense);defense.body=2;A.kayfabeCall(defense,'strike');
 assert.equal(defense.champion,'merc');assert.equal(defense.phase,'recap');
+for(const p of Object.keys(A.KAYFABE_CAST))for(let seed=0;seed<48;seed++){
+ const r=A.newKayfabe(p,seed);
+ for(let round=0;round<12;round++){
+  r.round=round;
+  assert.notEqual(A.kayfabeCard(r).opponent,p,'No wrestler doubles as their own scene opponent');
+ }
+}
+const older=A.newKayfabe('cal');delete older.saga;older.field=older.field.filter(k=>k!=='cleric');
+A.kayfabeSave(older);assert.equal(A.kayfabeRead().player,'cal');
 for(const [,js] of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(js);
-console.log('All 16 wrestlers, twelve-match careers, title win/defense/loss, betrayal, last chance, loss continuation, and standalone save round-trips passed.');
+console.log('All 17 wrestlers, twelve-match careers, title win/defense/loss, betrayal, last chance, loss continuation, and standalone save round-trips passed.');
