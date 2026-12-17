@@ -2567,6 +2567,8 @@
                 <path d="M12 138Q250 152 488 138" stroke="#3c7ec8" stroke-width="5"/>
               </g>
               </svg>
+              <img class="match-plate-art" id="matchPlateArt" alt="" hidden>
+              <div class="match-corner-bills" aria-hidden="true"><strong id="matchLeftBill"></strong><strong id="matchRightBill"></strong></div>
               <div class="pin-count" id="pinCount" aria-hidden="true" hidden><span>1</span><span>2</span><span>3</span></div>
               <div id="ringCoverRelease" class="cover-release-stamp" hidden aria-hidden="true">ONLY TWO <b>·</b> KICK OUT!</div>
               <figure id="crowdInsert" class="ring-crowd-insert" hidden aria-hidden="true">
@@ -2618,6 +2620,18 @@
           <div class="prep-status" id="prepStatus" hidden></div>
           <p class="bout-brief" id="boutBrief" hidden><span><b>Booker’s call</b> <span id="briefRequest"></span></span><span id="briefProgress"></span></p>
           <div class="practice-coach" id="practiceCoach" hidden><div><small id="practiceBeat" class="practice-beat"></small><strong>Crimson Star</strong><span id="practiceTip"></span></div></div>
+          <figure class="match-crowd-panel" id="matchCrowdPanel" hidden><img alt=""><figcaption></figcaption></figure>
+          <svg class="match-cake" viewBox="0 0 180 138" aria-hidden="true">
+            <defs><pattern id="cake-print-dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#624218" opacity=".34"/></pattern></defs>
+            <g fill="none" stroke="#21171a" stroke-width="3" stroke-linecap="round"><path d="M20 53L9 46M29 36l-8-9M155 35l9-11m-2 31 12-7"/></g>
+            <ellipse cx="90" cy="119" rx="77" ry="13" fill="#80cbee" stroke="#21171a" stroke-width="4"/>
+            <path d="M26 76H154V112Q145 126 90 126T26 112Z" fill="#f59b58" stroke="#21171a" stroke-width="4"/>
+            <path d="M26 92Q46 83 66 94T106 94T154 92V112Q145 126 90 126T26 112Z" fill="url(#cake-print-dots)"/>
+            <path d="M26 75Q26 60 90 59t64 16v15q-10 12-21 4-9-9-20 3-10 10-21-2-9-8-20 2-10 10-21-2-9-10-25 1z" fill="#fff4dc" stroke="#21171a" stroke-width="4"/>
+            <g stroke="#21171a" stroke-width="3"><path d="M51 75V43h10v32zm34-8V29h10v38zm34 7V40h10v34z" fill="#58b7dc"/><path d="m53 48 6 5m28-17 6 6m28 3 6 7" fill="none"/>
+            <path d="M56 39c-14-3-7-12 1-25 6 10 12 22-1 25zm35-14C78 21 84 9 92 2c6 10 11 19-1 23zm33 11c-13-3-6-15 1-24 6 10 12 20-1 24z" fill="#ffca45"/></g>
+            <g fill="#f36e64" stroke="#21171a" stroke-width="1.5"><circle cx="39" cy="107" r="4"/><circle cx="68" cy="114" r="4"/><circle cx="106" cy="116" r="4"/><circle cx="139" cy="104" r="4"/></g>
+          </svg>
           <div id="matchPrompt" class="match-prompt" aria-live="polite" hidden></div>
           <p id="matchJob" class="match-job" hidden></p>
           <details id="previousExchange" class="previous-exchange" hidden><summary></summary><p></p><ul aria-label="Stat changes"></ul></details>
@@ -15945,6 +15959,9 @@ function showBoutLayout(visible) {
     clearRingRecovery();
     clearCrowdInsert();
     delete $('ringFrame').dataset.partyComic;
+    $('vn').removeAttribute('data-print-sheet');
+    $('matchCrowdPanel').hidden=true;
+    $('matchPlateArt').hidden=true;
     delete $('boutArt').dataset.ringLife;
     delete document.body.dataset.momentum;
     delete document.body.dataset.stage;
@@ -16676,7 +16693,8 @@ function updateBoutCamera() {
   const motion = art.dataset.motion || '';
   const roster=circuitRingRoster();
   const bushidoGear = art.dataset.bushidoGear === 'true';
-  const openingWide=!cameraChoiceMade && $('ringFrame').dataset.partyComic==='opening';
+  const openingWide=!cameraChoiceMade && $('ringFrame').dataset.partyComic==='opening' &&
+    ($('matchPlateArt').hidden || !comicExchangeDesktop.matches);
   const wide = openingWide || keepWideView || !!ringCoverScene || art.dataset.resultPose && art.dataset.getUp!=='recoil' || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
     || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   const training = art.dataset.drill === 'true';
@@ -16800,6 +16818,7 @@ function updateBoutCamera() {
   layoutNpcMove(art);
   layoutRingCover();
   $('boutCamera').setAttribute('aria-pressed', String(keepWideView || openingWide));
+  $('ringFrame').toggleAttribute('data-wide-picked',keepWideView);
 }
 
 // Follow the available stage when a window moves between windowed and fullscreen.
@@ -18991,6 +19010,20 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const crowdBar = $('crowdBar');
   crowdBar.hidden = !chant && (!last || ComicHud.crowdRead(b)[0]==='watch');
   $('crowdChant').textContent = chant;
+  $('vn').toggleAttribute('data-print-sheet', !b.drill && !b.tag && !turn && !last);
+  $('vn').toggleAttribute('data-print-party',b.carny==='party');
+  $('matchLeftBill').textContent=$('pname').textContent;
+  $('matchRightBill').textContent=$('rname').textContent;
+  const reaction=$('matchCrowdPanel'), crowdShot=reaction.querySelector('img');
+  const crowdPath=b.carny==='party'?'birthday':b.mask||b.heelLed?'boos':'front-row';
+  const crowdSrc=artworkURL('assets/crowd-inserts/'+crowdPath+'.webp');
+  if(crowdShot.getAttribute('src')!==crowdSrc){
+    crowdShot.src=crowdSrc;
+    crowdShot.onerror=()=>{reaction.hidden=true;};
+  }
+  reaction.hidden=!$('vn').hasAttribute('data-print-sheet');
+  reaction.querySelector('figcaption').textContent=chant||(b.heat>=3?'The crowd’s with you!':'They’re watching…');
+  setBirthdaySplash(it, partyOpen, opponent);
   const signWord = b.mask ? ['','','BOO','BOO','OUT','BOO','NO'][b.heat]
     : ['','','HEY','YES','GO','UP','YES'][b.heat];
   document.querySelectorAll('.sign-word').forEach(node => { node.textContent = signWord || ''; });
@@ -19001,6 +19034,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const dialogue = $('dialogue'), choices = $('choices'), ringCue = $('ringCue');
   choices.removeAttribute('data-ring-board-folded');
   choices.removeAttribute('data-call-deck');
+  choices.removeAttribute('data-move-spread');
   const headline = last ? ringsideReaction(b) : ringsideCall(b);
   $('matchPrompt').hidden = !!last && !turn;
   const read = !gabeComeback(b) && !pressureReply(b) && !shaneLiveRead(b) && canUseScoutedRead(b);
@@ -19031,7 +19065,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   job.replaceChildren();
   job.hidden=!!last;
   if(!job.hidden){
-    const label=document.createElement('b');label.textContent='Your job';
+    const label=document.createElement('b');label.textContent=b.carny==='party'?'Booker’s call':'Your job';
     const jobLine=document.createElement('strong');jobLine.textContent=matchJobHeadline(b,opponent,turn);
     job.append(label,jobLine);
     if(spotRead || nearRopes(b) && b.phase===3 || b.wind<=1 || b.careerAccess?.restricted){
@@ -19690,6 +19724,16 @@ function mountRingPayoff(it,box) {
 function carouselIndex(index,step,length) {
   return length>0 ? ((index+step)%length+length)%length : 0;
 }
+function setBirthdaySplash(it,opening,opponent){
+  const frame=$('matchPlateArt');
+  const show=opening && opponent==='Mister Clean' && !mercRingLook(it.b) &&
+    it.b.bushidoGear!==false && !s.circuit;
+  frame.hidden=!show;
+  if(!show)return;
+  const path=artworkURL('assets/moments/party-clean-lock.webp');
+  if(frame.getAttribute('src')!==path)frame.src=path;
+  frame.onerror=()=>{frame.hidden=true;};
+}
 function mountCallCarousel(box,heading,count,open,locked) {
   let index=0,showingLocks=!open.length && !!locked.length;
   box.dataset.callDeck='carousel';
@@ -19707,6 +19751,7 @@ function mountCallCarousel(box,heading,count,open,locked) {
   confirm.type='button';confirm.className='move-slide-confirm';
   const locks=document.createElement('button');locks.type='button';
   const cards=[...open,...locked];
+  const contactSheet=matchMedia('(min-width:1150px) and (min-height:650px)');
   const previews=new Map(cards.map((el,i)=>{
     if(i<9 && !el.hasAttribute('aria-keyshortcuts'))el.setAttribute('aria-keyshortcuts',String(i+1));
     const view=document.createElement('div');view.className='move-slide-card';
@@ -19738,7 +19783,18 @@ function mountCallCarousel(box,heading,count,open,locked) {
     const list=deck(), active=list[index];
     count.textContent=list.length?(showingLocks?'Locked ':'Move ')+(index+1)+' of '+list.length:'No moves';
     heading.toggleAttribute('data-locks-open',showingLocks);
-    for(const [card,view] of previews)view.hidden=card!==active;
+    const print=!showingLocks && list.length>=2 && list.length<=3 && contactSheet.matches &&
+      $('vn').hasAttribute('data-print-sheet');
+    box.toggleAttribute('data-move-spread',print);
+    for(const [card,view] of previews){
+      const slot=list.indexOf(card);
+      view.hidden=card!==active && (!print || slot<0);
+      view.toggleAttribute('data-current-call',card===active);
+      if(slot>=0)view.style.setProperty('--call-number',String(slot+2));
+      if(print && slot>=0)view.onclick=()=>{index=slot;draw();confirm.focus({preventScroll:true});};
+      else view.onclick=null;
+    }
+    confirm.style.setProperty('--call-number',String(index+2));
     prev.disabled=next.disabled=list.length<2;
     confirm.disabled=showingLocks || !active;
     confirm.textContent=showingLocks?'Move locked':'Choose Move';
@@ -19771,8 +19827,12 @@ function mountCallCarousel(box,heading,count,open,locked) {
   };
   locks.onclick=()=>{showingLocks=!showingLocks;index=0;draw();};
   if(open.length && locked.length)nav.append(locks);
+  nav.refreshPrint=draw;
   heading.append(nav);draw();
 }
+matchMedia('(min-width:1150px) and (min-height:650px)').addEventListener('change',()=>{
+  document.querySelector('.match-call-pages')?.refreshPrint?.();
+});
 function arrangeMatchCalls(box) {
   const cards=[...box.querySelectorAll('button[data-move]')];
   const open=cards.filter(el=>!el.hasAttribute('data-locked'));
