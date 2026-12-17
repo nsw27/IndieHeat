@@ -1197,9 +1197,9 @@
   .canvas-foreground, .painted-contact { display: none; }
   .bout-art[data-canvas-shot="down"] .canvas-foreground { opacity: .86; }
   .bout-art[data-painted-feet="planted"] .painted-contact { display: inline; }
-  .bout-art[data-canvas-shot] .arena-ropes .rope-depth { opacity: .40; }
-  .bout-art[data-canvas-shot] .rope-front { stroke-width: 1.85; opacity: .76; }
-  .bout-art[data-canvas-shot] .rope-low { stroke-width: 2.05; opacity: .79; }
+  .bout-art[data-canvas-shot] .arena-side-ropes { opacity: .7; }
+  .bout-art[data-canvas-shot] .rope-front { stroke-width: 1.85; opacity: 1; }
+  .bout-art[data-canvas-shot] .rope-low { stroke-width: 2.05; opacity: 1; }
   .bout-art[data-canvas-shot] #boutBushido { transform-origin: 173px 153px; }
   .bout-art[data-canvas-shot][data-position="corner"] #boutBushido { translate: -13px -2px; }
   .bout-art[data-canvas-shot][data-position="ropes"] #boutBushido { translate: -15px -2px; }
@@ -2369,7 +2369,7 @@
               </g>
               <g id="boutCrowd" class="bout-crowd"></g>
               <g id="venueSpectators" aria-hidden="true"></g>
-              <image id="ringPlate" x="0" y="-52" width="500" height="375" preserveAspectRatio="none"/>
+              <image id="ringPlate" x="0" y="-52" width="500" height="375" preserveAspectRatio="xMidYMid meet"/>
               <path class="arena-wash" d="M0 97h500v53H0z" fill="url(#arenaEdge)" opacity=".8"/>
               <path class="arena-wash" d="M12 140h476l-13 10H25z" fill="#070609" opacity=".78"/>
               <g class="arena-ring">
@@ -2416,6 +2416,7 @@
                   <path d="M-4 7v12m4-13v13m4-12v12m-9-10-6 9m16-8 8 8" stroke="#d4c9bf" fill="none" stroke-width="1.6"/>
                   <path d="M-5 9-18 5M5 9l13-4" class="ref-rope-break"/>
                 </g>
+                <g class="wide-only arena-side-ropes"><path class="bout-rope rope-depth" d="M100 38 26 61M100 48 26 82M100 58 26 103M400 38 474 61M400 48 474 82M400 58 474 103"/></g>
                 <g id="tagApronActors" aria-hidden="true">
                   <g id="tagApronHome"><g class="tag-apron-depth"><image id="tagApronHomeArt" preserveAspectRatio="xMidYMax meet"/></g></g>
                   <g id="tagApronAway"><g class="tag-apron-depth"><image id="tagApronAwayArt" preserveAspectRatio="xMidYMax meet"/></g></g>
@@ -2555,14 +2556,11 @@
                   <path d="m5-13 5-4 3 6" fill="#8e634a"/>
                 </g>
                 <g class="arena-ropes wide-only">
-                  <path class="bout-rope rope-depth" d="M100 38 26 61M100 48 26 82M100 58 26 103M400 38 474 61M400 48 474 82M400 58 474 103"/>
-                  <path class="bout-rope rope-low" d="M26 103Q250 111 474 103"/>
-                  <path class="bout-rope rope-front" d="M26 61Q250 64 474 61M26 82Q250 88 474 82"/>
-                  <path class="rope-glint" d="M26 60Q250 63 474 60M26 81Q250 87 474 81M26 102Q250 110 474 102"/>
-                  <path class="rope-thread" d="M26 61Q250 64 474 61M26 82Q250 88 474 82M26 103Q250 111 474 103"/>
+                  <path class="bout-rope rope-low" d="M-6 103Q250 112 506 103"/>
+                  <path class="bout-rope rope-front" d="M-6 61Q250 65 506 61M-6 82Q250 89 506 82"/>
+                  <path class="rope-glint" d="M-6 60Q250 64 506 60M-6 81Q250 88 506 81M-6 102Q250 111 506 102"/>
+                  <path class="rope-thread" d="M-6 61Q250 65 506 61M-6 82Q250 89 506 82M-6 103Q250 112 506 103"/>
                 </g>
-                <use class="wide-only" href="#arenaCorner" x="20" y="55" width="12" height="89"/>
-                <use class="wide-only" href="#arenaCorner" x="468" y="55" width="12" height="89"/>
                 <g class="ring-incident ring-entrant" transform="translate(449 70)">
                   <circle cx="0" cy="-18" r="6" fill="#d29b78"/>
                   <path d="M-5-11H5L9 8 2 16-5 10z" fill="#ad8b53"/>
@@ -16866,7 +16864,9 @@ function updateBoutCamera() {
     art.dataset.plate = 'on';
     art.dataset.shot = 'wide';
     art.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    art.setAttribute('viewBox', '0 0 500 207');
+    const ratio = art.clientWidth / Math.max(1, art.clientHeight);
+    const width = Math.max(355, Math.min(500, 207 * (ratio || 2.4)));
+    art.setAttribute('viewBox', [(500-width)/2,0,width,207].join(' '));
   } else {
     delete art.dataset.plate;
     art.dataset.shot = wide && !tightTag && !tightBell ? 'wide' : 'depth';
@@ -18781,7 +18781,7 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
     const ropePoints=[[220,62,740,62,924,425,36,425],[220,105,740,105,924,445,36,445],[220,148,740,148,924,465,36,465]];
     const loop=([lx,ly,rx,ry,frx,fry,flx,fly])=>'M'+lx+' '+ly+'L'+rx+' '+ry+' '+frx+' '+fry+' '+flx+' '+fly+'Z';
     const ropes=ropePoints.map(coords=>'<path class="walkout-rope" d="'+loop(coords)+'" stroke="#16131d" stroke-width="9"/><path d="'+loop(coords)+'" stroke="#bac0de" stroke-width="3.5"/>').join('');
-    floor.innerHTML='<svg viewBox="0 0 960 490" preserveAspectRatio="none">'+
+    floor.innerHTML='<svg viewBox="0 0 960 490" preserveAspectRatio="xMidYMid meet">'+
       '<defs><linearGradient id="walkoutMat" x2="0" y2="1"><stop stop-color="#9c8894"/><stop offset="1" stop-color="#d7c6ae"/></linearGradient><pattern id="walkoutDots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".7" fill="#101024" opacity=".25"/></pattern></defs>'+
       '<path d="M220 196H740L924 485H36Z" fill="url(#walkoutMat)" stroke="#251f2a" stroke-width="6"/>'+
       '<path d="M220 196H740L924 485H36Z" fill="url(#walkoutDots)"/>'+
@@ -18791,7 +18791,7 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
       '<path d="M220 52v21m0 22v21m0 22v21M740 52v21m0 22v21m0 22v21M36 415v18m0 4v16m0 4v16M924 415v18m0 4v16m0 4v16" stroke="#843c4d" stroke-width="24"/></g></svg>';
     const plate=node('img','walkout-venue-plate');plate.alt='';
     const front=node('div','walkout-foreground');front.setAttribute('aria-hidden','true');
-    front.innerHTML='<svg viewBox="0 0 960 490" preserveAspectRatio="none"><path d="M36 425H924M36 445H924M36 465H924" fill="none" stroke="#16131d" stroke-width="9"/><path d="M36 425H924M36 445H924M36 465H924" fill="none" stroke="#bac0de" stroke-width="3.5"/></svg>';
+    front.innerHTML='<svg viewBox="0 0 960 490" preserveAspectRatio="xMidYMid meet"><path d="M36 425H924M36 445H924M36 465H924" fill="none" stroke="#16131d" stroke-width="9"/><path d="M36 425H924M36 445H924M36 465H924" fill="none" stroke="#bac0de" stroke-width="3.5"/></svg>';
     const source=artworkURL('assets/entrances/venue-'+walkoutVenue+'.webp');
     plate.onload=()=>{
       floor.dataset.painted='true';art.dataset.painted='true';

@@ -12942,7 +12942,7 @@ body dialog:is(#saveFiles,#aboutGame) .notebook-body button:focus-visible {
 }
 @media (min-width:700px) {
   #game .ring-walkout[data-solo] .ring-walkout-art[data-painted] .walkout-foreground {
-    background:var(--walkout-foreground-plate) center/100% 100% no-repeat;
+    background:var(--walkout-foreground-plate) center/contain no-repeat;
     clip-path:inset(0 6% 0 6%);
     mask-image:linear-gradient(to bottom,transparent 81.15%,#000 81.15% 84%,transparent 84% 86.75%,#000 86.75% 89.4%,transparent 89.4% 91.3%,#000 91.3% 94.4%,transparent 94.4%);
   }
@@ -13106,10 +13106,6 @@ body dialog:is(#saveFiles,#aboutGame) .notebook-body button:focus-visible {
     background:#fff4dc;
   }
   #game .ring-walkout[data-solo] .ring-walkout-lane {border:3px solid #181620;}
-  /* Same lens move for the mat and the composited front ropes. */
-  #game .ring-walkout[data-solo] .ring-walkout-art[data-painted] :is(.walkout-ring,.walkout-foreground) {
-    transform:scale(1.22);transform-origin:50% 79%;
-  }
   #game .ring-walkout[data-solo] .ring-walkout-art .walkout-actor[data-slot=lead] {inset:34% auto auto 7%;height:50%;}
   #game .ring-walkout[data-solo] .ring-walkout-art[data-walkout-venue=tv] .walkout-actor[data-slot=lead] {inset:28% auto auto 7%;height:51%;}
   #game .ring-walkout[data-solo] .ring-walkout-art[data-painted] .walkout-ref {bottom:17%;height:53%;}
@@ -13129,18 +13125,43 @@ body dialog:is(#saveFiles,#aboutGame) .notebook-body button:focus-visible {
 @keyframes entry-rail-rush {0%{transform:scale(1.01);} 56%{transform:scale(1.12) translateY(1%);}100%{transform:scale(1.08);}}
 @keyframes entry-rail-punch {0%,100%{transform:scale(1);}38%{transform:scale(1.17) rotate(-1deg);}66%{transform:scale(1.07);}}
 @keyframes entry-rail-letter {0%{opacity:0;transform:rotate(-6deg) scale(.81);}65%{opacity:1;transform:rotate(-3deg) scale(1.04);}100%{opacity:1;transform:rotate(-3deg);}}
-#game .walkout-camera {position:absolute;inset:0;isolation:isolate;transform-origin:50% 71%;}
+/* Paint, foreground rope masks, referee and performers share one proportional
+   camera. On a narrow page the panels reflow; the ring itself never stretches. */
+#game .ring-walkout[data-solo] .ring-walkout-art {
+  container-type:size;
+  --walkout-scene-ratio:1.95918367; /* vector fallback: 960 × 490 */
+}
 @media (min-width:700px) {
-  #game .ring-walkout[data-solo][data-still=true] .walkout-camera {transform:scale(1.30);}
+  #game .ring-walkout[data-solo] .ring-walkout-art[data-painted] {--walkout-scene-ratio:2.34432234;} /* venue plates: 1920 × 819 */
+}
+#game .walkout-camera {
+  position:absolute;inset:auto;left:50%;top:70%;translate:-50% -70%;isolation:isolate;
+  transform-origin:50% 71%;
+  --walkout-pose-zoom:1.38;--walkout-hold-zoom:1.30;
+  width:clamp(100cqw,calc(100cqh * var(--walkout-scene-ratio)),158cqw);
+  height:calc(clamp(100cqw,100cqh * var(--walkout-scene-ratio),158cqw) / var(--walkout-scene-ratio));
+}
+#game .ring-walkout[data-solo] .walkout-venue-plate {object-fit:contain;}
+/* Short, wide panels crop the lights, not the near edge of the mat. */
+@container (min-aspect-ratio: 5 / 2) {
+  #game .walkout-camera {
+    top:94%;translate:-50% -94%;
+    width:120cqw;height:calc(120cqw / var(--walkout-scene-ratio));
+    --walkout-pose-zoom:1.04;--walkout-hold-zoom:1.04;
+  }
+  #game .ring-walkout[data-solo] .walkout-camera .walkout-ref {translate:0 8cqh;}
+}
+@media (min-width:700px) {
+  #game .ring-walkout[data-solo][data-still=true] .walkout-camera {transform:scale(var(--walkout-hold-zoom));}
 }
 @media (min-width:700px) and (prefers-reduced-motion:no-preference) {
   #game .ring-walkout[data-solo][data-sermon=false] .walkout-camera {animation:entry-pose-camera 2.36s both;}
   #game .ring-walkout[data-solo][data-sermon=true] .walkout-camera {animation:entry-sermon-camera 1.8s both;}
 }
 @keyframes entry-pose-camera {
-  0%,29%{transform:scale(1);} 53%,76%{transform:scale(1.38);} 100%{transform:scale(1.04);}
+  0%,29%{transform:scale(1);} 53%,76%{transform:scale(var(--walkout-pose-zoom));} 100%{transform:scale(1.04);}
 }
-@keyframes entry-sermon-camera {0%,33%{transform:scale(1);}100%{transform:scale(1.30);}}
+@keyframes entry-sermon-camera {0%,33%{transform:scale(1);}100%{transform:scale(var(--walkout-hold-zoom));}}
 @media (min-width:780px) {
   #game #vn.in-bout .bout-stage #crowdInsert[data-call=pin-tension]:not([hidden]) {bottom:auto;top:12%;animation:none;}
   #game #vn.in-bout #crowdInsert[data-call=pin-tension] figcaption {background:#fff2d5;}
@@ -14088,7 +14109,7 @@ body {
 #game #boutArt {--tag-home-step:129px;--tag-home-drop:60px;}
 #game #boutArt .tag-rear-rail {display:none;}
 #game #boutArt[data-tag-tight] {--tag-home-step:69px;--tag-home-drop:68px;}
-#game #boutArt[data-tag-tight] :is(#tagApronDecks,use[href="#arenaCorner"],.arena-ropes .rope-depth,.arena-ring .rope-depth,.arena-apron,.arena-decor,.arena-name) {display:none;}
+#game #boutArt[data-tag-tight] :is(#tagApronDecks,use[href="#arenaCorner"],.arena-side-ropes,.arena-ring .rope-depth,.arena-apron,.arena-decor,.arena-name) {display:none;}
 #game #boutArt[data-tag-tight] #tagApronHome {translate:60px -8px;}
 #game #boutArt[data-tag-tight] #tagApronAway {translate:-60px -8px;}
 #game #boutArt[data-tag-tight] .tag-rear-rail {display:inline;pointer-events:none;}
