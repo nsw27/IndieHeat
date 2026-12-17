@@ -23,8 +23,10 @@ add('Named opponents: base art, strikes, slams and covers',Object.entries(roster
 const ROBBY_RING=value(index,'ROBBY_RING');
 const OPPONENT_SELL_ART=value(index,'OPPONENT_SELL_ART',{ROBBY_RING});
 const rise=value(index,'OPPONENT_RISE_ART',{OPPONENT_SELL_ART});
-add('Named standing sells, mat rises and second-angle chop',[
- ...Object.values(OPPONENT_SELL_ART),...Object.values(rise),'assets/wrestlers/action/lucky-strike-prep.webp']);
+add('Named standing sells and mat rises',[
+ ...Object.values(OPPONENT_SELL_ART),...Object.values(rise)]);
+add('Separate anticipation and impact cels',Object.entries(value(index,'NPC_STRIKE_FRAMES')).flatMap(([name,frames])=>
+ Object.values(frames).map(cel=>'assets/wrestlers/action/'+name+'-'+cel+'.webp')));
 add('Named ground poses',Object.values(value(index,'OPPONENT_DOWN_BY_STANCE')).map(p=>'assets/wrestlers/downed/'+p+'.webp'));
 const own=value(index,'OWN_RING_KIT_BY_STANCE');
 add('Billed alternate wrestler kits',Object.entries(own).flatMap(([ready,key])=>[ready,'assets/wrestlers/action/'+key+'-cover.webp']));
