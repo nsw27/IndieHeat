@@ -25,3 +25,11 @@ Scope: Story from the title menu through all eight chapters and its six ending p
 4. Run a full Circuit month with no cash cushion; verify the board shows a viable next step and doesn't imply a guaranteed return date.
 
 Automated coverage: nine bout fixtures, six ending states, early practice including old saves, both rebound routes, tag timing, wrist/catch animation guards, interstate costs and story callbacks. Browser rendering, live Controller/Windows input, pacing by actual play time and visual clipping are not signed off.
+
+## Follow-up cleanup
+
+- Open-practice choices state the later debut route. Kestrel’s paid tune-up stays visible if short of cash, and the prompt points to the free ring-crew route. The main opening is not rewritten.
+- The first public result distinguishes the match Crowd meter from career Crowd Appeal, Rep and individual goodwill. Tags identify the wrestler in the ring in words.
+- Find saved footage takes you to the corresponding weekly card, without taking the night. The reel distinguishes a public post from an introduction or a pitch to a known contact. New reel sessions can be previewed, saved and left without using the night or taking a missed-request penalty. Export spends the night exactly once; already-committed legacy sessions retain their old behavior.
+- The Circuit now shows the actual 35 Body target up front, and shows current goals, fare reserve and bills on the booking board. The win criteria are unchanged.
+- The automated audit and first-career hand-off fixtures passed. Short-height screen layout, full Windows session, and full three-month Circuit play are still playtest items.
