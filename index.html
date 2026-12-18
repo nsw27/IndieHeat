@@ -25664,6 +25664,10 @@ function kayfabeAngleKeys(run){
   }
   return run.round===3?['ally','solo']:[0,2,5,7,11].includes(run.round)?['crowd','heel','focus']:[];
 }
+function leroyAftermath(run,row,round){
+  return run.player==='leroy' && round>=0 && round<11 && row &&
+    !['void','sacrifice'].includes(row.method) && (row.won || [2,6,10].includes(round));
+}
 function kayfabeBell(run) {
   if(run.phase!=='card')return false;
   const angle=run.angles[run.round];
@@ -25676,6 +25680,7 @@ function kayfabeBell(run) {
     turn:0,signature:false,shortcut:false,lastVisual:'',escapeSide:null,log:'There’s the bell.',
     damage:{ribs:0,legs:0,shoulder:0},theirDamage:{ribs:0,legs:0,shoulder:0},position:'centre',
     nearFall:false,escaped:false,kickouts:0,cover:false,holds:0,retreat:0,lastAttack:null,attackRead:false,rivalResolve:card.belt?2:1});
+  if(leroyAftermath(run,run.results.at(-1),run.round-1))run.body--;
   return true;
 }
 function kayfabeTell(run) {
@@ -26107,6 +26112,21 @@ function kayfabeBackstageScenes(run,after=false) {
   const gm='marlowe', invisible='invisible', open=run.initialChampion;
   if(after){
     if(!last)return [];
+    if(leroyAftermath(run,last,round)){
+      const crew=run.field.find(k=>kayfabeLegalOpponent(player,k) && k!==last.opponent && k!=='cleric');
+      const attacker=round%4===1 && crew?crew:last.opponent;
+      const angles=[
+        ['curtain','The music doesn’t last', 'You make it as far as the curtain before they come after you. Your victory music keeps playing in an empty ring.'],
+        ['locker','The crew comes to collect', 'You told the crew to collect after the match. They took you at your word. When the camera comes back, you’re on the floor.'],
+        ['tunnel','Nobody comes back for you', 'The hallway empties as they close in. The same people who swore they had your back already have their bags.'],
+        ['curtain','The replay won’t bury it', 'You tell the camera to cut. It catches the blow instead. The station runs your match result under the shot of you on the floor.']
+      ];
+      const [channel,headline,line]=angles[round%angles.length];
+      return [{...shot(channel,headline,[player,attacker],[
+        ['broadcast',line],
+        [gm,last.won?'The win stands. Somebody get the trainer back here.':'The loss stands. You can put the camera down now.']
+      ]),reckoning:true}];
+    }
     if(round===0)return [shot('locker','Right after the bell',[player,gm],[
       [gm,last.won?'You took your spot tonight. The Invisible Man wants to know how he gets a match with you.':
         'You’re still on next month’s card. The Invisible Man offered to work your corner.'],
@@ -26417,6 +26437,8 @@ function renderKayfabe(beat=null,meterBefore=null){
   const staged=run?.backstage, after=run?.phase==='recap' && staged?.after;
   const scenes=staged && (run.phase==='card' || after) ? kayfabeBackstageScenes(run,after) : [];
   const scene=scenes[staged?.shot];
+  const reckoningPlay=!!scene?.reckoning && beat?.kind==='leroy-reckoning' && !FAST &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const controls=$('ktvControls');
   panel.replaceChildren();controls.replaceChildren();delete controls.dataset.settling;panel.scrollTop=0;
   panel.dataset.episode=scene?'backstage':displayPhase || (kayfabeIntro==='select'?'select':'intro');
@@ -26560,11 +26582,13 @@ function renderKayfabe(beat=null,meterBefore=null){
     return;
   }
   if(scene){
-    const actorName=key=>key==='marlowe'?'GM Marlowe':key==='invisible'?'The Invisible Man':KAYFABE_CAST[key].name;
+    const actorName=key=>key==='marlowe'?'GM Marlowe':key==='invisible'?'The Invisible Man':
+      key==='broadcast'?'Heat Sports':KAYFABE_CAST[key].name;
     const channel={open:'HARD CAMERA',locker:'LOCKER ROOM',curtain:'GORILLA POSITION',tunnel:'BACKSTAGE CAM'}[scene.channel];
     $('ktvLive').textContent='● '+channel;
     const film=el('section','ktv-backstage-frame');
     film.dataset.channel=scene.channel;film.dataset.shot=String(staged.shot);
+    if(scene.reckoning)film.dataset.reckoning=reckoningPlay?'live':'aftermath';
     film.setAttribute('aria-label',channel+' · '+scene.headline);
     film.style.setProperty('--ktv-backstage-plate','url("'+artworkURL(KAYFABE_BACKSTAGE_PLATES[scene.channel])+'")');
     const picture=el('div','ktv-backstage-picture');picture.append(el('span','ktv-backstage-bug','● LIVE · '+channel));
@@ -26573,10 +26597,19 @@ function renderKayfabe(beat=null,meterBefore=null){
       const actor=el('figure','ktv-backstage-actor');
       actor.dataset.wrestler=key;actor.dataset.primary=String(key===run.player);
       const img=el('img');img.alt='';
-      img.src=artworkURL(key==='marlowe'?'assets/story-cast/marlowe.png':entranceFighter(key,actorName(key)).portrait||KAYFABE_CAST[key].art);
+      const normal=key==='marlowe'?'assets/story-cast/marlowe.png':entranceFighter(key,actorName(key)).portrait||KAYFABE_CAST[key].art;
+      img.src=artworkURL(scene.reckoning && key===run.player && !reckoningPlay?kayfabePose(key,'down'):normal);
+      if(scene.reckoning && reckoningPlay){
+        const sell=el('img','ktv-reckoning-cel');sell.alt='';
+        sell.dataset.reckoningCel=key===run.player?'down':'contact';
+        sell.src=artworkURL(kayfabePose(key,key===run.player?'down':'call-attack'));
+        sell.onerror=()=>{sell.onerror=null;sell.src=artworkURL(normal);};
+        actor.append(sell);img.dataset.reckoningCel='ready';
+      }
       const plate=el('figcaption','',actorName(key));actor.append(img,plate);cast.append(actor);
     }
     picture.append(cast);
+    if(reckoningPlay)picture.append(el('strong','ktv-reckoning-stamp','WHAM!'));
     if(scene.prop){
       const prop=el('figure','ktv-backstage-prop');prop.dataset.prop=scene.prop;
       const ink=el('div','ktv-prop-ink');
@@ -26603,13 +26636,21 @@ function renderKayfabe(beat=null,meterBefore=null){
       bubble.dataset.voice=who===run.player?'player':who==='marlowe'?'gm':'rival';
       bubble.append(el('b','',actorName(who)),el('p','','“'+line+'”'));script.append(bubble);
     }
+    if(scene.reckoning)script.append(el('p','ktv-reckoning-cost','Next match: start with 1 less Health'));
     film.append(picture,script);panel.append(film);
     const next=pick(after?'Next month on Heat Sports':staged.shot+1<scenes.length?'Next scene':'View tonight’s card',()=>{
       if(after){if(kayfabeNext(run))step();}else{staged.shot++;step();}
     });
     next.dataset.sceneNext='';
     if(!after && scenes.length>1)controls.append(pick('Skip to the card',()=>{staged.shot=scenes.length;step();}));
-    controls.append(next);next.focus({preventScroll:true});
+    controls.append(next);
+    if(reckoningPlay){
+      next.disabled=true;
+      const active=()=>film.isConnected && run===kayfabeRun;
+      setTimeout(()=>{if(active())playCues(['clothesline']);},460);
+      setTimeout(()=>{if(active())playCues(['mat']);},810);
+      setTimeout(()=>{if(active())renderKayfabe();},1680);
+    }else next.focus({preventScroll:true});
     return;
   }
   if(!run && kayfabeIntro==='opening'){
@@ -26750,7 +26791,9 @@ function renderKayfabe(beat=null,meterBefore=null){
     }
     if(run.phase==='card'){
       const angle=run.angles[run.round];
-      panel.append(header(card.belt?'THE SHOWDOWN TITLE IS ON THE LINE':card.rule==='cage'?'STEEL CAGE · PINFALL ONLY':card.rule==='nodq'?'NO DISQUALIFICATION':'GM MARLOWE · TONIGHT’S CARD',card.name,card.story));
+      const roughedUp=leroyAftermath(run,run.results.at(-1),run.round-1);
+      panel.append(header(card.belt?'THE SHOWDOWN TITLE IS ON THE LINE':card.rule==='cage'?'STEEL CAGE · PINFALL ONLY':card.rule==='nodq'?'NO DISQUALIFICATION':'GM MARLOWE · TONIGHT’S CARD',card.name,
+        card.story+(roughedUp?' Last show’s attack: −1 starting Health.':'')));
       if(angle)panel.append(el('p','ktv-angle',KAYFABE_CAST[run.player].name+': “' +kayfabeAngleCopy(run,angle).line+'”'));
       const followers=kayfabeFollowers(run);
       if(followers.length)panel.append(el('p','ktv-tag','CONGREGATION · '+followers.map(key=>KAYFABE_CAST[key].name).join(' / ')));
@@ -26782,10 +26825,13 @@ function renderKayfabe(beat=null,meterBefore=null){
         animatedPin?'The cover':verdict,animatedPin?'The referee checks the shoulders.':copy);
       panel.append(decision);
       const next=pick(awaitingFinalCount?'Season sign-off':'Next month on Heat Sports',()=>{if(kayfabeNext(run))step();});
-      const fallout=run.backstage && !awaitingFinalCount && kayfabeBackstageScenes(run,true).length
-        ? pick('Backstage fallout',()=>{run.backstage={shot:0,after:true};step();}) : null;
+      const reckoning=leroyAftermath(run,last,run.round);
+      const fallout=(run.backstage||reckoning) && !awaitingFinalCount && kayfabeBackstageScenes(run,true).length
+        ? pick(reckoning?'Follow Leroy backstage':'Backstage fallout',()=>{
+          run.backstage={shot:0,after:true};step([],reckoning?{kind:'leroy-reckoning'}:null);
+        }) : null;
       if(fallout){fallout.dataset.sceneNext='';controls.append(fallout);}
-      controls.append(next);
+      if(!reckoning)controls.append(next);
       if(animatedPin){
         next.disabled=true;if(fallout)fallout.disabled=true;
         setTimeout(()=>{
