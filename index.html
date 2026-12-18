@@ -12938,32 +12938,27 @@ function renderCanteenShift(it) {
   box.replaceChildren(panel);actions.firstElementChild.focus({preventScroll:true});
 }
 
-/* Tape study rewards reading what changes, not reaction speed. */
+/* Match tape: spot the signal in a chronological, illustrated strip.
+   One tap per clip. These are spot diagrams, not actual video. */
 const TAPE_READS = [
-  { stamp:'01:42', label:'Spot the cutoff', frames:['The crowd rises as the rookie starts to fight back.','The regular catches his eye and steps into his path.','The regular lifts a forearm just before he takes over.'],
-    ask:'What tells you the regular is about to stop the comeback?',
-    answers:[['He steps in with his forearm ready.',true],['The front row gets to its feet.',false],['The rookie starts to rally.',false]],
-    lesson:'Watch the regular step across the rookie’s path. The crowd tells you the comeback is working, not when the regular will stop it.' },
-  { stamp:'03:16', label:'Spot the handoff', frames:['The regular has kept the rookie down for a long stretch.','The regular leans in and says “Ready?” so only his partner can hear.','He leaves space for the rookie to get back to his feet.'],
-    ask:'What confirms the regular is giving the rookie room to fight back?',
-    answers:[['He says “Ready?” and gives him space.',true],['He’s kept him down for a long time.',false],['The rookie is still on the mat.',false]],
-    lesson:'It’s the quiet word and the space he leaves. Time spent on the mat isn’t a cue by itself.' },
-  { stamp:'02:05', label:'Spot the spot', frames:['The regular whips the rookie into the ropes.','On the rebound the regular bends low and taps his own hip twice.','The rookie leaps and rolls over his back.'],
-    ask:'What told the rookie to go over the top?',
-    answers:[['The two taps on the hip as he bent low.',true],['The speed off the ropes.',false],['The regular shouting at the crowd before the whip.',false]],
-    lesson:'The hip tap is the call for a leapfrog or a roll. Speed off the ropes is the same for every spot that follows a whip.' },
-  { stamp:'04:40', label:'Spot the finish', frames:['Both men are slow to get up after a long exchange.','The ref kneels and says something to the regular while checking his arm.','The regular nods once and grabs a front headlock.'],
-    ask:'How did the regular learn it was time to go home?',
-    answers:[['The ref passed it on while he checked the arm.',true],['They’re both tired, so it must be the end.',false],['He grabbed a front headlock.',false]],
-    lesson:'The ref carries the message from the back. A tired room or a familiar hold doesn’t tell you the finish is on.' },
-  { stamp:'00:58', label:'Spot the heat', frames:['The rookie offers a handshake before the lock-up.','The regular slaps it away and turns his back to the hard camera side.','He leans on the ropes and lets the front row abuse him.'],
-    ask:'What was the regular actually doing by turning away?',
-    answers:[['Giving the front row time to boo him.',true],['Avoiding the rookie’s handshake.',false],['Catching his breath before the lock-up.',false]],
-    lesson:'A heel turns away to let the room react. Slapping the hand is the action; giving them time to boo is the cue for what comes next.' },
-  { stamp:'05:22', label:'Spot the change', frames:['The rookie has the regular in a side headlock.','The regular squeezes the rookie’s wrist twice, quietly.','A beat later he shoots him off into the ropes.'],
-    ask:'What did the regular do to tell the rookie the hold was ending?',
-    answers:[['Two quiet squeezes on the wrist.',true],['He shot him off into the ropes.',false],['The hold had gone on for a while.',false]],
-    lesson:'The squeeze comes first and the move follows. If you only watch for the big movement, you’ll always be a beat late.' }
+  { ask:'Which panel warns the rookie the comeback is about to be cut off?', cue:1,
+    frames:[['comic-buttons/crowd','Crowd gets up'],['comic-choices/rising-forearm','Forearm comes up'],['comic-buttons/strike','The forearm lands']],
+    lesson:'The raised forearm is the warning. The hit is already too late.' },
+  { ask:'Which panel tells the rookie it’s their turn to fight back?', cue:1,
+    frames:[['comic-choices/hold','Still in the hold'],['comic-choices/story-break-hold','Grip loosens','READY?'],['comic-choices/recover','Rookie gets up']],
+    lesson:'“Ready?” and a loose grip tell the rookie to start. Standing up is what happens next.' },
+  { ask:'Which panel tells the rookie to go over their opponent?', cue:1,
+    frames:[['action-poses/bushido-rebound-run','Off the ropes'],['comic-choices/down','Opponent ducks','TAP TAP'],['comic-choices/dive','Rookie goes over']],
+    lesson:'Two taps on the hip are the signal. The duck gives the rookie space to go over.' },
+  { ask:'Which panel gives the wrestler the call to finish?', cue:0,
+    frames:[['story-moments/crimson-quiet-finish','Ref passes the call','TAKE IT HOME'],['comic-choices/hold','Back in a hold'],['comic-buttons/cover','The cover']],
+    lesson:'The ref passes on the finish. The hold and cover follow the call.' },
+  { ask:'Which panel shows the heel giving the crowd time to boo?', cue:2,
+    frames:[['comic-choices/advance','Hand offered'],['comic-choices/counter','Hand swatted away'],['comic-buttons/crowd','Heel turns to the rail','BOOO!']],
+    lesson:'The insult starts it. The heel waits on the ropes to let the boos build.' },
+  { ask:'Which panel signals that the headlock is about to end?', cue:1,
+    frames:[['comic-choices/hold','Headlock stays on'],['action-poses/bushido-wrist-setup','Wrist squeezed twice','SQUEEZE ×2'],['action-poses/bushido-rebound-run','Rookie sent to ropes']],
+    lesson:'Two squeezes are the quiet signal. Running to the ropes is the response.' }
 ];
 const TAPE_PER_STUDY = 2;
 function tapeReadsFor(it) {
@@ -12984,9 +12979,8 @@ function renderTapeStudy(it) {
   dialogue.textContent=it.txt;
   box.replaceChildren();
   const tape=document.createElement('section'); tape.className='tape-game'; tape.setAttribute('aria-label','Read the match tape');
-  tape.innerHTML='<div class="tape-header"><img alt="Andrew studying a wrestling clip at home"><strong>Read the tape</strong><span></span></div>'
-    + '<div class="tape-film"></div><div class="tape-round"></div>';
-  tape.querySelector('.tape-header img').src=artworkURL('assets/moments/training-tape-review.webp');
+  tape.innerHTML='<header class="tape-strip-head"><strong>Spot the cue</strong><span></span></header>'
+    + '<p class="tape-question"></p><div class="tape-answers"></div><div class="tape-round"></div>';
   box.append(tape);
   let round=0, score=0, settled=false;
   const reads=tapeReadsFor(it);
@@ -12995,52 +12989,59 @@ function renderTapeStudy(it) {
     if (settled || !tape.isConnected || s.q?.[s.qi]!==it || round!==reads.length) return;
     settled=true;
     const earned=score===reads.length && bonus;
-    const txt=it.txt+' '+(earned ? 'You read both cues without a prompt. You keep both notes for the next time you’re in there.' :
-      'You rewind the exchanges and keep the notes. Spotting a cue on tape and getting the timing right in the ring are two different things.');
+    const txt=earned?'You spotted both signals. Now watch for them in the ring.':
+      'You’ve seen which signals come before the moves. Watch for them in the ring.';
     s.q.splice(s.qi,1,R({kind:'tape',speaker:'Tape Study',head:earned ? 'You caught both cues' : 'Two notes for next time',
       txt,e:{...it.e, sk:it.e.sk+(earned ? 1 : 0)},w:it.w,ctx:it.ctx,mood:'n'}));
     renderQ();
   };
   const roundBox=tape.querySelector('.tape-round');
   const renderFrame = () => {
-    const read=reads[round], strip=tape.querySelector('.tape-film');
-    tape.querySelector('.tape-header span').textContent='CLIP '+(round+1)+' / '+reads.length+' · '+read.stamp;
-    strip.replaceChildren();
-    read.frames.forEach((frame,i)=>{
-      const cell=document.createElement('div'); const n=document.createElement('b');
-      n.textContent='FRAME 0'+(i+1); cell.append(n,document.createTextNode(frame));strip.append(cell);
-    });
-    roundBox.replaceChildren();
-    const q=document.createElement('p'); q.className='tape-question'; q.textContent=read.ask; roundBox.append(q);
-    const list=document.createElement('div'); list.className='tape-answers'; roundBox.append(list);
-    const pivot=(it.w+round+1)%read.answers.length;
-    for(const [label,correct] of [...read.answers.slice(pivot),...read.answers.slice(0,pivot)]) {
-      const button=document.createElement('button'); button.type='button'; button.className='choice-btn';
-      button.textContent=label; button.dataset.read=correct?'cue':'detail';
+    const read=reads[round], list=tape.querySelector('.tape-answers');
+    tape.querySelector('.tape-strip-head span').textContent='Clip '+(round+1)+' / '+reads.length;
+    const ask=tape.querySelector('.tape-question');
+    ask.textContent=read.ask;ask.id='tapeCueQuestion';list.setAttribute('role','group');
+    list.setAttribute('aria-labelledby',ask.id);
+    list.replaceChildren();roundBox.replaceChildren();
+    for(const [i,[path,label,ink]] of read.frames.entries()){
+      const button=document.createElement('button');button.type='button';button.className='choice-btn tape-cue-card';
+      button.dataset.read=i===read.cue?'cue':'detail';
+      const art=document.createElement('span');art.className='tape-cue-art';art.setAttribute('aria-hidden','true');
+      const pic=document.createElement('img');pic.alt='';pic.draggable=false;pic.src=artworkURL('assets/'+path+'.webp');art.append(pic);
+      if(ink){const cue=document.createElement('b');cue.textContent=ink;cue.className='tape-cue-ink';art.append(cue);}
+      const caption=document.createElement('span');caption.className='tape-cue-caption';
+      const order=document.createElement('span');order.textContent=i+1;order.setAttribute('aria-hidden','true');
+      caption.append(order,document.createTextNode(label));
+      if(ink)button.setAttribute('aria-label',label+' · '+ink);
+      button.append(art,caption);
       button.onclick=()=>{
-        if (!tape.isConnected || !button.isConnected || s.q?.[s.qi]!==it) return;
-        if (correct) score++;
+        if(!tape.isConnected||!button.isConnected||tape.hasAttribute('data-read-result')||s.q?.[s.qi]!==it)return;
+        const correct=i===read.cue;
+        if(correct)score++;
         tape.dataset.readResult=correct?'hit':'miss';
+        for(const card of list.children)card.disabled=true;
+        list.children[read.cue].dataset.answer='correct';if(!correct)button.dataset.answer='miss';
         playCues(correct?['clap']:['blockedMove']);
-        roundBox.replaceChildren();
-        const note=document.createElement('p'); note.className='tape-feedback'; note.setAttribute('role','status');
-        note.textContent=(correct?'✓ Good read. ':'Look again. ')+read.lesson;
-        const next=document.createElement('button'); next.type='button'; next.className='choice-btn';
+        const note=document.createElement('p');note.className='tape-feedback';note.setAttribute('role','status');
+        note.textContent=(correct?'That’s the cue. ':'Watch panel '+(read.cue+1)+'. ')+read.lesson;
+        const next=document.createElement('button');next.type='button';next.className='choice-btn';
+        next.dataset.primary='cont';
         next.textContent=round+1<reads.length?'Next clip':'Finish tape study';
         next.onclick=()=>{
-          if(!next.isConnected) return;
+          if(!next.isConnected||s.q?.[s.qi]!==it)return;
           delete tape.dataset.readResult;
           round++;
-          if(round<reads.length)renderFrame(); else finish();
+          if(round<reads.length)renderFrame();else finish();
         };
-        roundBox.append(note,next);next.focus({preventScroll:true});
+        roundBox.replaceChildren(note,next);next.focus({preventScroll:true});
       };
       list.append(button);
     }
-    const footer=document.createElement('span'); footer.className='tape-upside';
-    footer.textContent=bonus?'Read both cues for +1 extra Skill. No timer.':'Read both cues at your own pace. No timer.';
+    const footer=document.createElement('p');footer.className='tape-upside';
+    footer.textContent=bonus?'Tap a panel. No timer. Catch both cues for +1 extra Skill.':'Tap a panel. No timer.';
     roundBox.append(footer);
-    list.querySelector('button').focus({preventScroll:true});
+    const prior=document.activeElement;
+    if(prior===document.body||!prior?.closest('dialog[open]'))list.querySelector('button').focus({preventScroll:true});
   };
   renderFrame();
 }
