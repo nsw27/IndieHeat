@@ -25947,7 +25947,9 @@ function kayfabeCall(run,key) {
 }
 function kayfabeNext(run) {
   if(run.phase!=='recap')return false;
-  run.round++;run.phase='card';run.active=null;return true;
+  run.round++;run.phase='card';run.active=null;
+  if(run.backstage)run.backstage={shot:0,after:false};
+  return true;
 }
 function kayfabeSignOff(run) {
   if(run.phase!=='finale')return null;
@@ -25998,6 +26000,8 @@ function kayfabeRead(){
       x.results.length!==x.round+Number(x.phase==='recap'||x.phase==='finale') ||
       !x.results.every(row=>row && has(row.opponent) && row.opponent!==x.player && typeof row.won==='boolean' && typeof row.belt==='boolean') ||
       !x.angles || Object.entries(x.angles).some(([month,key])=>!/^(?:[0-9]|1[01])$/.test(month) || !Object.hasOwn(KAYFABE_ANGLES,key)))return null;
+    if(x.backstage && (!Number.isInteger(x.backstage.shot) || x.backstage.shot<0 || x.backstage.shot>3 ||
+      typeof x.backstage.after!=='boolean'))delete x.backstage;
     if(x.saga?.possessed!=null && !x.field.includes(x.saga.possessed))return null;
     if(x.phase!=='card' && (!x.active || !has(x.active.opponent) || x.active.opponent===x.player))return null;
     if(x.phase==='match' && [x.body,x.maxBody,x.other,x.maxOther,x.wind,x.momentum,x.turn].some(n=>!Number.isInteger(n)||n<0))return null;
@@ -26014,6 +26018,95 @@ function kayfabeRead(){
     return x;
   }catch{return null;}
 }
+// The broadcast shots are staging, not a second match state. Older careers
+// can carry on from their existing card, and a new season saves each cut.
+const KAYFABE_COLD_LINES=Object.freeze({
+  bushido:'I didn’t come here to talk my way onto the card. Point me at the curtain.',
+  merc:'They can boo the whole way through my entrance. They’ll still watch the count.',
+  robby:'If they’re still in their seats when I’m done, somebody’s put the wrong tape in.',
+  shane:'Start on my good side. On second thought, take the wide shot. I want them to see the whole thing.',
+  rocco:'Tell the camera to stay out of my way. I’m not walking through there twice.',
+  tex:'Everybody looks fast in their own highlight reel. Let’s see them make me move.',
+  damian:'You can cross my name off the poster. You still have to get through me.',
+  cal:'He can have the entrance. I want the middle of the ring.',
+  nate:'They keep calling me the new kid. Fine. Say it again after the bell.',
+  lucky:'I’ve already written my victory speech. Would you like the short version or the version with exhibits?',
+  connor:'I watched this show from the cheap seats. Now I want to know how it sounds from the canvas.',
+  bull:'Keep that opening wide. I don’t plan on slowing down for the camera.',
+  duke:'I’ve seen a hundred hot prospects come through that curtain. They all stop smiling eventually.',
+  accountant:'I don’t need the crowd to like the numbers. I just need the referee to get to three.',
+  clean:'I want a clean count. Make sure the other camera gets it too.',
+  crimson:'I’ve been first on the card and last out of the building. Tonight I’m here to see who can hang.',
+  cleric:'You hear a crowd. I hear a congregation that hasn’t found its voice.',
+  leroy:'Someone’s name goes on the cheque. Someone else’s goes in the loss column. I don’t intend to be both.'
+});
+const KAYFABE_BACKSTAGE_PLATES=Object.freeze({
+  open:'assets/entrances/venue-tv.webp',
+  curtain:'assets/locations/off-ring/framehouse-backstage.webp',
+  locker:'assets/locations/off-ring/hall-locker.webp',
+  tunnel:'assets/locations/off-ring/coast-locker.webp'
+});
+function kayfabeBackstageScenes(run,after=false) {
+  const cast=key=>KAYFABE_CAST[key].name, card=run.active||kayfabeCard(run), foe=card.opponent;
+  const player=run.player, last=run.results.at(-1), round=run.round;
+  const shot=(channel,headline,actors,lines)=>({channel,headline,actors,lines});
+  const gm='marlowe', open=run.initialChampion;
+  if(after){
+    if(!last)return [];
+    if(round===0)return [shot('locker','Right after the bell',[player,gm],[
+      [gm,last.won?'You wanted a place on this show. You just took one. Next month someone’s coming to take it off you.':
+        'One bad count isn’t the end of your season. You’re on next month’s card. Make the next count yours.'],
+      [player,last.won?'Then don’t cut away when they come looking for me.':'Leave the replay in. I know what I have to change.']
+    ])];
+    if(round===5 && run.saga && player!=='cleric')return [shot('curtain','The camera stays on the curtain',[player],[
+      [player,run.saga.freed?'I heard them answer to their own name. If the mask comes back, I’m not letting this room forget that.':
+        'I saw them under that mask. Don’t put “missing” on the screen again. They’re still here.']
+    ])];
+    if(round===10)return [shot('tunnel','One broadcast left',[player,gm],[
+      [gm,last.won?'That’s a win going into the finale. The last card goes up next.':
+        'That’s a loss, and the whole room saw it. You still get one more walk through that curtain.']
+    ])];
+    return [];
+  }
+  if(round===0)return [
+    shot('open','One belt. Twelve broadcasts.',[gm,open],[
+      [gm,'Welcome to Saturday Night Showdown. '+cast(open)+' holds the gold. Everyone else starts at the same curtain.'],
+      [open,'They can call it an open challenge. I call it a long way to my belt.']
+    ]),
+    shot('locker','The first interview',[player],[[player,KAYFABE_COLD_LINES[player]]]),
+    shot('curtain','The curtain is open',[player,foe],[
+      [foe,KAYFABE_COLD_LINES[foe]],
+      [gm,'Camera two, stay with '+cast(player)+' and '+cast(foe)+'. They’re first on the card.']
+    ])
+  ];
+  if(round===1)return [shot('curtain','The replay won’t stay in the truck',[player,foe],[
+    [gm,last?.won?'Play the finish one more time. Then cut to tonight’s challenger.':
+      'We’ve seen last month’s finish. Stay with tonight’s challenger.'],
+    [foe,'I didn’t come here to watch '+cast(last?.opponent||run.rival)+' on a monitor. I came for you.']
+  ])];
+  if(round===2)return [shot('tunnel','No comment for the desk',[player,foe],[
+    [foe,'You can have the last word out here. I’m taking the last count.'],
+    [player,'Walk to the ring, then.']
+  ])];
+  if(round===7)return [shot('curtain',card.belt?'The last minutes before the title match':'Outside the title picture',[player,gm],[
+    [gm,card.belt?'The title is on the line tonight. If you leave with it, everyone on that wall comes for you next.':
+      'You’re in the showcase, not the title match. Make it hard for me to leave your name off the finale.']
+  ])];
+  if(round===8)return [shot('locker','The case is still closed',[player,gm],[
+    [gm,card.belt?'The rematch is official. The belt case stays shut until the cameras are live.':
+      'Your match is official. The belt hasn’t been promised to anyone on this card.']
+  ])];
+  if(round===10)return [shot('tunnel','The last call sheet',[player,foe],[
+    [gm,'One match left before the finale. Don’t look past the name across from you.'],
+    [foe,foe==='cleric'?'I’ll be waiting where the light ends.':'You can worry about the finale after you get out of this one.']
+  ])];
+  if(round===11)return [shot('curtain','The walk to the last bell',[player,foe],[
+    [gm,card.belt?'The title match is next. No second bell and no second take.':
+      'This is the final match on your card. No title on the line. Make them remember the finish.']
+  ])];
+  return [];
+}
+
 const KAYFABE_PACKAGES=Object.freeze({
   empty:{art:'assets/kayfabe/empty-entrance.webp',bug:'ENTRANCE CAM · NO FOLLOWER'},
   blackout:{art:'assets/kayfabe/empty-entrance.webp',bug:'LIVE · NO SIGN OF THE WRESTLER'},
@@ -26163,9 +26256,12 @@ function renderKayfabe(beat=null,meterBefore=null){
     !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const displayPhase=awaitingFinalCount?'recap':run?.phase;
   const finish=run && !awaitingFinalCount && kayfabeSignOff(run);
+  const staged=run?.backstage, after=run?.phase==='recap' && staged?.after;
+  const scenes=staged && (run.phase==='card' || after) ? kayfabeBackstageScenes(run,after) : [];
+  const scene=scenes[staged?.shot];
   const controls=$('ktvControls');
   panel.replaceChildren();controls.replaceChildren();delete controls.dataset.settling;panel.scrollTop=0;
-  panel.dataset.episode=displayPhase || (kayfabeIntro==='select'?'select':'intro');
+  panel.dataset.episode=scene?'backstage':displayPhase || (kayfabeIntro==='select'?'select':'intro');
   ComicHud.sceneMotion(panel,[panel.dataset.episode,run?.round,run?.angles?.[run?.round]||''].join(':'),
     [['.ktv-tag','ink'],['.ktv-copy h2',run?.phase==='match'?'beat':'stamp',50]]);
   // The decision stays in the arena. Dropping this flag at the pin would
@@ -26301,13 +26397,52 @@ function renderKayfabe(beat=null,meterBefore=null){
   $('ktvLive').textContent=finish?'● SIGN-OFF':'● LIVE';
   $('ktvClock').textContent=finish?'END OF SEASON':run?'MONTH '+(run.round+1)+' / 12':'SEASON PREMIERE';
   const header=(eyebrow,title,line)=>{const box=el('header','ktv-copy');box.append(el('p','ktv-tag',eyebrow),el('h2','',title),el('p','',line));return box;};
+  if(scene){
+    const actorName=key=>key==='marlowe'?'GM Marlowe':KAYFABE_CAST[key].name;
+    const channel={open:'HARD CAMERA',locker:'LOCKER ROOM',curtain:'GORILLA POSITION',tunnel:'BACKSTAGE CAM'}[scene.channel];
+    $('ktvLive').textContent='● '+channel;
+    const film=el('section','ktv-backstage-frame');
+    film.dataset.channel=scene.channel;film.dataset.shot=String(staged.shot);
+    film.setAttribute('aria-label',channel+' · '+scene.headline);
+    film.style.setProperty('--ktv-backstage-plate','url("'+artworkURL(KAYFABE_BACKSTAGE_PLATES[scene.channel])+'")');
+    const picture=el('div','ktv-backstage-picture');picture.append(el('span','ktv-backstage-bug','● LIVE · '+channel));
+    const cast=el('div','ktv-backstage-cast');
+    for(const key of scene.actors){
+      const actor=el('figure','ktv-backstage-actor');
+      actor.dataset.wrestler=key;actor.dataset.primary=String(key===run.player);
+      const img=el('img');img.alt='';
+      img.src=artworkURL(key==='marlowe'?'assets/story-cast/marlowe.png':entranceFighter(key,actorName(key)).portrait||KAYFABE_CAST[key].art);
+      const plate=el('figcaption','',actorName(key));actor.append(img,plate);cast.append(actor);
+    }
+    picture.append(cast);
+    const script=el('div','ktv-backstage-script');
+    const headline=header((after?'AFTER THE BELL':run.round===0?'SEASON PREMIERE':'BEFORE THE BELL')+' · '+(staged.shot+1)+' / '+scenes.length,scene.headline,'');
+    script.append(headline);
+    for(const [who,line] of scene.lines){
+      const bubble=el('div','ktv-backstage-bubble');
+      bubble.dataset.voice=who===run.player?'player':who==='marlowe'?'gm':'rival';
+      bubble.append(el('b','',actorName(who)),el('p','','“'+line+'”'));script.append(bubble);
+    }
+    film.append(picture,script);panel.append(film);
+    const next=pick(after?'Next month on Heat Sports':staged.shot+1<scenes.length?'Next scene':'View tonight’s card',()=>{
+      if(after){if(kayfabeNext(run))step();}else{staged.shot++;step();}
+    });
+    next.dataset.sceneNext='';
+    if(!after && scenes.length>1)controls.append(pick('Skip to the card',()=>{staged.shot=scenes.length;step();}));
+    controls.append(next);next.focus({preventScroll:true});
+    return;
+  }
   if(!run && kayfabeIntro==='opening'){
     const copy=header('12 EPISODES · ONE CHAMPIONSHIP','There’s only one belt',
       'Pick your wrestler and fight for the title. GM Marlowe makes the matches. What happens after the bell is up to you.');
     table.append(copy);
     panel.append(table);
     const saved=kayfabeRead();
-    if(saved)controls.append(pick(saved.phase==='finale'?'View season sign-off':'Resume · '+KAYFABE_CAST[saved.player].name+' · Month '+(saved.round+1),()=>{kayfabeRun=saved;renderKayfabe();}));
+    if(saved)controls.append(pick(saved.phase==='finale'?'View season sign-off':'Resume · '+KAYFABE_CAST[saved.player].name+' · Month '+(saved.round+1),()=>{
+      // Don't rewind an angle the player already picked or a match in flight.
+      if(!saved.backstage)saved.backstage={shot:saved.angles[saved.round]?3:0,after:false};
+      kayfabeRun=saved;kayfabeSave(saved);renderKayfabe();
+    }));
     controls.append(pick('Select your wrestler',()=>{kayfabeIntro='select';renderKayfabe();}));
   } else if(!run){
     const selected=KAYFABE_CAST[kayfabePick];
@@ -26320,7 +26455,7 @@ function renderKayfabe(beat=null,meterBefore=null){
     }
     panel.append(grid);
     const goLive=pick(selected?'Go live as '+selected.name:'Go live',()=>{
-      const begin=()=>{kayfabeRun=newKayfabe(kayfabePick,Math.floor(Math.random()*32));kayfabeSave(kayfabeRun);playCues(['cheer']);renderKayfabe();};
+      const begin=()=>{kayfabeRun=newKayfabe(kayfabePick,Math.floor(Math.random()*32));kayfabeRun.backstage={shot:0,after:false};kayfabeSave(kayfabeRun);playCues(['cheer']);renderKayfabe();};
       if(kayfabeRead())return IndieController.confirmAction('Start a new Kayfabe season? It will replace the previous Kayfabe season only.',begin);
       begin();
     });
@@ -26467,16 +26602,19 @@ function renderKayfabe(beat=null,meterBefore=null){
         animatedPin?'The cover':verdict,animatedPin?'The referee checks the shoulders.':copy);
       panel.append(decision);
       const next=pick(awaitingFinalCount?'Season sign-off':'Next month on Heat Sports',()=>{if(kayfabeNext(run))step();});
+      const fallout=run.backstage && !awaitingFinalCount && kayfabeBackstageScenes(run,true).length
+        ? pick('Backstage fallout',()=>{run.backstage={shot:0,after:true};step();}) : null;
+      if(fallout){fallout.dataset.sceneNext='';controls.append(fallout);}
       controls.append(next);
       if(animatedPin){
-        next.disabled=true;
+        next.disabled=true;if(fallout)fallout.disabled=true;
         setTimeout(()=>{
           if(!table.isConnected)return;
           if(awaitingFinalCount){renderKayfabe();return;}
           decision.querySelector('.ktv-tag').textContent=card.name+' · AFTER THE BELL';
           decision.querySelector('h2').textContent=verdict;
           decision.lastElementChild.textContent=copy;
-          next.disabled=false;next.focus({preventScroll:true});celebrate();
+          next.disabled=false;if(fallout)fallout.disabled=false;(fallout||next).focus({preventScroll:true});celebrate();
         },beat.ms);
       } else requestAnimationFrame(celebrate);
     } else {
