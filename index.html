@@ -3407,6 +3407,7 @@ const INTERSTATE_PLATES = Object.freeze({
 });
 
 const KICK_FOOTAGE_COST = 20;
+const CRIMSON_SHOW_COST = 30;
 const story = [
   /* ---------------- 1. THE FLIER ---------------- */
   { stage:0, loc:'Wattleford', place:'The western suburbs · Thursday lunch break', bg:'lunchPoster', steps:[
@@ -4174,13 +4175,14 @@ const story = [
     { who:'narr', txt:"Crimson rings at lunch. He’s booked an actual venue and paid to bring wrestlers in from overseas. He wants you on the card. Then he asks how much room there is in your boot. You should’ve seen that bit coming." },
     { who:'narr', txt:"The local scene has been working against it for weeks. Posters down. People warned off. Threats about losing other spots if you work it. That isn’t him. That’s the bitching you didn’t get at WAL." },
     { who:'tnt', mood:'s', txt:"I know what they’re saying. I’d understand if you pulled out." },
-    { who:'you', choice:true, label:"Crimson Star’s show", prompt:"Working his show could make you a few enemies. What do you do?", options:[
+    { who:'you', choice:true, label:"Crimson Star’s show", prompt:()=> "The trip costs $"+CRIMSON_SHOW_COST+". There’s no envelope for this one. Working the show could also cost you dates elsewhere. What do you do?", options:[
       { t:"Take the booking. Back Crimson Star.",
-        preview:"You work his show. Some people remember which side you were on.", e:{mon:-30, rp:-2, ow:3}, f:'tnt',
+        preview:"Work the card without pay. Crimson’s crew will remember you backed the show.", e:{mon:-CRIMSON_SHOW_COST, rp:-2, ow:3}, f:'tnt',
         res:"One promoter stops replying. Two of Crimson Star’s regulars see your name on the card and offer to help with setup if you ever run a show yourself." },
       { t:"Sit this one out like everyone’s telling you.",
-        preview:"You stay home. You keep the peace. You miss the show.", e:{},
-        res:"You stay home. You tell yourself it’s business. It is business. That’s the problem with it." }
+        preview:"Keep your cash and stay off the card. No change to Rep or Locker-room Pull.", e:{},
+        res:state=>state.mon<CRIMSON_SHOW_COST ? "You can’t cover the trip this time. You stay home, but that doesn’t make it any easier to watch people turn on his show."
+          : "You stay home. You tell yourself it’s business. It is business. That’s the problem with it." }
     ]},
     { if:s=>s.f.tnt, who:'narr', txt:"You can count the crowd before your music starts. There’s more space between the chairs than there was at the first show you took your wife to. A few wrestlers who tried to talk people out of coming are here, phones out. None has offered to move a chair." },
     { if:s=>s.f.tnt, who:'narr', bout:'internationalTitle' },
@@ -9061,9 +9063,12 @@ function offerFare(o) {
   return fuel + parking + showCosts + featured;
 }
 function framehouseExpenses(ctx) {
-  return R({ speaker:'Show costs', head:'Fifty dollars before the bell',
-    txt:'Fuel, parking, a feed on the way and the gear you need for the match. You’ve put fifty aside out of your wages. Now you get to see how much of it comes back.',
-    e:{ mon:-offerFare({v:'av'}) }, mood:'tired', ctx });
+  const cost=offerFare({v:'av'}), paid=Math.min(s.mon,cost);
+  return R({ speaker:'Show costs', head:'What it costs to get here',
+    txt:'Fuel, parking, food and gear come to $'+cost+'. '+(paid<cost
+      ? paid ? 'You put the last $'+paid+' of the wrestling money toward it.' : 'There’s nothing left in the wrestling fund to put toward it.'
+      : 'It comes out of your wrestling money. Now you get to see how much of it comes back.'),
+    e:{ mon:-paid }, mood:'tired', ctx });
 }
 function fareDescription(v) {
   return VENUES[v].parking ? (VENUES[v].fuel ? 'return fuel and parking' : 'parking') : VENUES[v].showCosts ? 'show costs' : 'fuel';
