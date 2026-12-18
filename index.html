@@ -25077,6 +25077,17 @@ const KAYFABE_SIGNATURE_LABELS=Object.freeze({
   lucky:'Kneeling elbow drop',clean:'Sweeping lariat'
 });
 const KAYFABE_RISE=Object.freeze({
+  // Additional approved one-knee recovery cels are registered here.
+  accountant:'assets/kayfabe/poses/accountant-rise.webp',bull:'assets/kayfabe/poses/bull-rise.webp',
+  damian:'assets/kayfabe/poses/damian-rise.webp',
+  nate:'assets/kayfabe/poses/nate-rise.webp',
+  robby:'assets/kayfabe/poses/robby-rise.webp',
+  crimson:'assets/kayfabe/poses/crimson-rise.webp',
+  tex:'assets/kayfabe/poses/tex-rise.webp',
+  clean:'assets/kayfabe/poses/clean-rise.webp',
+  connor:'assets/kayfabe/poses/connor-rise.webp',
+  duke:'assets/kayfabe/poses/duke-rise.webp',
+  cleric:'assets/kayfabe/poses/cleric-rise.webp',
   bushido:'assets/action-poses/bushido-sell-rise.webp',merc:'assets/action-poses/merc-sell-rise.webp',leroy:'assets/leroy/ring-recover.webp',
   rocco:'assets/wrestlers/rocco-rise.webp',shane:'assets/wrestlers/shane-rise.webp',
   cal:'assets/wrestlers/cal-rise.webp',lucky:'assets/wrestlers/lucky-rise.webp'
@@ -25168,7 +25179,7 @@ function kayfabeRingPoses(run) {
   if(run.lastVisual==='trade')return ['sell','sell'];
   const tell=kayfabeTell(run);
   const rivalPose=run.active.opponent==='duke' || tell==='brace'?'ready':'spotlight';
-  return [run.lastVisual==='recover'?'rise':'ready',rivalPose];
+  return ['ready',rivalPose]; // Taking a breath while standing is not a mat recovery.
 }
 function newKayfabe(player,seed=0) {
   if(!Object.hasOwn(KAYFABE_CAST,player))return null;
@@ -25743,7 +25754,7 @@ function kayfabeExchangeBeat(run,key,wasCover) {
   if(key==='pin' && run.lastVisual!=='ropes')return {kind:'pin',side:'blue',ms:670,hit:.18,
     sounds:run.phase==='recap'?['pinSlap','pinSlap','pinSlap']:['pinSlap','pinSlap']};
   if(run.cover && !wasCover)return {kind:'pin',side:'red',ms:620,hit:.15,sounds:['pinSlap','pinSlap']};
-  if(run.lastVisual==='kickout')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:420,hit:.12,sounds:['pinSlap']};
+  if(run.lastVisual==='kickout')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:450,hit:.12,releasesCover:wasCover,sounds:['pinSlap']};
   if(run.lastVisual==='ropes')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:365,hit:0,sounds:['ropes']};
   if(run.lastVisual==='signature' && run.player==='robby')return {kind:'splash',side:'blue',ms:1800,hit:1.133,sounds:['slam']};
   if(run.lastVisual==='signature'&&run.player==='merc')return {kind:'signature',side:'blue',ms:1430,hit:.91,chokeslam:true,sounds:['slam']};
@@ -25780,7 +25791,7 @@ function renderKayfabe(beat=null){
     if(side==='blue'&&pose==='signature'&&['nate','cleric','shane','rocco','cal'].includes(key))v.style.left='30%';
     if(side==='blue'&&pose==='signature'&&['robby','lucky','clean'].includes(key))v.dataset.extraSignature=key;
     if(pose==='sell')v.dataset.reel='';
-    if(pose==='rise' && ['rocco','shane','cal','lucky'].includes(key))v.dataset.kneeling='';
+    if(pose==='rise' && Object.hasOwn(KAYFABE_RISE,key))v.dataset.kneeling='';
     const img=el('img');img.alt='';
     const ringLive=run?.phase==='match';
     const dukeTaunt=ringLive && key==='duke' && side==='red' && pose==='ready'
@@ -25854,6 +25865,11 @@ function renderKayfabe(beat=null){
         const shown=beat.from?.[side];
         if(Number.isFinite(shown?.mark))v.style.setProperty('--ktv-hold-start',shown.mark+'%');
         if(shown)cel(shown.pose||'ready','grip-load',shown);
+      } else if(beat.releasesCover){
+        const shown=beat.from?.[side];
+        const previous=side==='blue'?'down':'cover';
+        if(Number.isFinite(shown?.mark))v.style.setProperty('--ktv-escape-start',shown.mark+'%');
+        cel(previous,'escape-load',shown?.pose===previous?shown:null);
       } else if(beat.kind==='pin'){
         cel(side===beat.side?'cover':'down','pin');
       } else if(['strike','counter','trade'].includes(beat.kind)){
@@ -26195,6 +26211,7 @@ function renderKayfabe(beat=null){
         table.dataset.hitBeat=beat.kind;table.dataset.hitSide=beat.side;
         if(beat.kind==='pin')table.dataset.hitCount=String((beat.fromCount||1)+beat.sounds.length-1);
         table.style.setProperty('--ktv-beat-ms',beat.ms+'ms');
+        if(beat.releasesCover)table.dataset.releasePin='';
         if(beat.chokeslam)table.dataset.chokeslam='';
         if(beat.rosterThrow)table.dataset.rosterThrow='';
         if(beat.rosterStrike)table.dataset.rosterStrike=run.player;
