@@ -4,7 +4,8 @@ const path = require('node:path');
 
 const STUDIO_LINKS = new Set([
   'https://www.thatcherproductions.org/',
-  'https://www.patreon.com/cw/thatcherproductions'
+  'https://www.patreon.com/cw/thatcherproductions',
+  'https://www.patreon.com/thatcherproductions'
 ]);
 
 function openStudioLink({url}, openExternal = shell.openExternal) {
