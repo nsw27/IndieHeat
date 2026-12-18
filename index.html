@@ -3915,37 +3915,37 @@ const story = [
     { who:'you', choice:true, label:"The photo", sceneBeat:'redgumProof',
       ctx:{loc:'Redgum',place:'Shed · Looking at the test shot',bg:'redgumShed'},
       prompt:"The light’s washing you out. Eighteen dollars buys some tan and a bit more contrast. A plain shot still gets your face on the card. Or you can wear the singlet you’d actually be comfortable wrestling in. Which picture do you want people meeting before they meet you?", options:[
-      { t:"Get the tan and do the photo.", preview:'Pay $18 for more contrast under the lights. Your next match starts with +1 Crowd.', f:'photoTan', e:{mon:-18},
+      { t:"Get the tan and do the photo.", preview:'Boost the teaser. +1 Opening Crowd at the filmed Framehouse singles, not at practice.', f:'photoTan', e:{mon:-18},
         lines:[{ who:'you', mood:'d', txt:"I’ll try it. Tell me if I’ve missed a patch. I’m still learning how to pose, never mind paint myself." }],
         res:"The second shot doesn’t wash out. You let Marlowe use it. When the teaser goes up, someone asks which match you’re in. You’ve never had to answer that from a stranger before." },
-      { t:"Go shirtless and ask for a quick shot.", preview:'Give Marlowe a quick extra take for his teaser. No travel money spent; no opening crowd or stamina boost.', f:'photoNatural', e:{rp:1},
+      { t:"Go shirtless and ask for a quick shot.", preview:'Give Marlowe a quick extra take for his teaser. No cost and no in-ring bonus.', f:'photoNatural', e:{rp:1},
         lines:[{ who:'you', mood:'s', txt:"One good shot. Then I’m putting my shirt back on till they call me." }],
         res:"You pick a frame where you look like yourself and put your shirt back on. Marlowe has two shots to cut between and credits you for making the deadline. You’ve kept your eighteen dollars, and you can stop waiting for the mirror to tell you you’re ready." },
-      { t:"Wear the singlet and take the photo in it.", preview:'Put the gear you’ll actually wear on the poster. +1 Stamina in your next match.', f:'photoSinglet', e:{},
+      { t:"Wear the singlet and take the photo in it.", preview:'Wear the gear you’re comfortable in. +1 Starting Stamina at the filmed Framehouse singles, up to 6.', f:'photoSinglet', e:{},
         lines:[{ who:'you', mood:'d', txt:"This is what I’m comfortable working in tonight. If it’s good enough for the match it can go on the card." }],
         res:"Your shoulders drop once the singlet’s on. You ask Marlowe to use that shot. If somebody comes to see the bloke on the flyer, you don’t have to step through the curtain dressed as somebody else." }
     ]},
     { who:'narr', txt:"Thursday night. The roller door’s shut and the thermometer says forty. They send you through another set of falls and rolls, then change drills without explaining what the last one was for. A trainee sits by the door feeling sick. You miss a cue when they finally get to match practice. The veteran from the photos says he does thirty-five-dollar sessions for blokes who ‘aren’t ready to be seen yet’. He mentions putting a word in about your next booking. He doesn’t say where or when." },
     { who:'you', choice:true, label:"The last round in the shed", prompt:"You’ve got a practice match in a minute. The trainer wants another conditioning round. The veteran wants a yes about his paid session before you go out.", options:[
       { t:"Sit out the last round and save what you have for practice.", f:'shedTookBreak', e:{bod:2},
-        preview:'Start the practice match with full Stamina. The trainer notes that you sat down.',
+        preview:() => shedPracticeStaminaRead(false)+' The trainer notes that you sat down.',
         lines:[{ who:'you', mood:'d', txt:"I’m sitting this one out. I want to be able to look after the other bloke when we get in." }],
         res:"The trainer makes a note of who sat down. You still get your match, and you’ve kept enough in reserve to work it." },
       { t:"Ask for one thing to fix. Don’t buy the extra session.", f:'shedAskedForCue', e:{},
-        preview:'+1 Trust in the practice match. You still start with full Stamina.',
+        preview:() => shedPracticeStaminaRead(false)+' +1 Starting Trust.',
         lines:[
           { who:'you', mood:'d', txt:"Forget the photo. In the drill just now, which call did I miss?" },
           { who:'trainee', mood:'n', txt:"When I took the wrist. I’ll say “Cutoff” when we’re close this time. If I lose my place, say “Back to the hold.”" }
         ],
         res:"The veteran shrugs and goes to talk to somebody else. You sit the last round out and agree on one cue with the person you’re actually working. It’s the first useful answer you’ve had all afternoon." },
       { t:"Pay the veteran $35 to watch a private session.", f:'shedBoughtPitch', if:s=>s.mon>=35, e:{mon:-35, sk:2},
-        preview:'Extra drills before the match, so you start it tired. No named show, opponent or date.',
+        preview:() => shedPracticeStaminaRead(true)+' The session buys training, not a booked match.',
         lines:[
           { who:'narr', txt:"You hand it over. He sends another pair in first and takes you aside to run drills. When you slow down he tells you that’s why you need another session. When you ask about the booking, he says that isn’t his decision." }
         ],
         res:"You get an extra session but not the booking he hinted at. The thirty-five is gone. You still have to get through the practice match with the partner you’ve got." },
       { t:"Do the last round so the trainer can’t say you quit.", f:'shedDidExtra', e:{bod:-3, rp:2},
-        preview:'The trainer sees you finish. You start the practice match tired.',
+        preview:() => 'The trainer sees you finish. '+shedPracticeStaminaRead(true),
         lines:[{ who:'narr', txt:"You finish the round. When the trainer calls your name for the match, your shirt is sticking to the ropes just from leaning against them." }],
         res:"The trainer stops watching you. Your partner asks if you need a minute before the bell. You can’t think of a single call you learnt from that last round." }
     ]},
@@ -7432,7 +7432,7 @@ function show(){
       const ctx = {loc:'Redgum Practice', place:'Training shed · Forty degrees', bg:'redgumTraining'};
       const match = makeBout({opp:'Redgum Trainee', caller:'veteran', drill:true, finish:'loss', ctx});
       Object.assign(match.b, {phase:0, interruptions:'shed',
-        wind:s.f.shedDidExtra || s.f.shedBoughtPitch ? 2 : 4});
+        wind:shedPracticeStamina(s.f.shedDidExtra || s.f.shedBoughtPitch)});
       if (s.f.shedAskedForCue) match.b.trust = Math.min(4,match.b.trust+1);
       s.q = [match];
       s.qi = 0;
@@ -14520,6 +14520,8 @@ function renderSelfPromo(it) {
   }
   typeText(dl,'You can’t talk the booker into giving you a spot. Can you give people a reason to ask for you?');
 }
+function shedPracticeStamina(extraDrills){ return extraDrills ? 2 : 4; }
+function shedPracticeStaminaRead(extraDrills){ return 'Start practice at '+shedPracticeStamina(extraDrills)+'/6 Stamina.'; }
 const REDGUM_BELL={loc:'Redgum',place:'Dressing room · Before the short slot',bg:'backstage'};
 function redgumPressureOpening(){
   const lines=[
