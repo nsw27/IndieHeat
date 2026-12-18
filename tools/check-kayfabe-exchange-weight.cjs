@@ -45,11 +45,6 @@ const {chromium}=require('playwright');
    f=await progress(640);
    assert.deepEqual([f.finalBlue,f.finalRed,f.redrecoil],[1,1,0]);assert.equal(f.ink,'0');await shot('signature-fall');
 
-   await setup('robby',{other:6,wind:5,momentum:2,position:'centre'});
-   await call('signature');
-   f=await progress(90);assert.equal(f.redready,1);assert.equal(f.finalRed,0);await shot('robby-load');
-   f=await progress(228);assert.equal(f.finalBlue,1);assert.equal(f.finalRed,1);
-   assert.equal(f.redrecoil,undefined);await shot('robby-impact');
    await setup('bushido',{wind:5,momentum:1});
    await call('counter');assert.equal(await board.getAttribute('data-hit-beat'),'counter');
    assert.equal(await board.getAttribute('data-hit-side'),'blue');

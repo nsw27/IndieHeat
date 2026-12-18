@@ -24817,6 +24817,7 @@ function kayfabeRingPoses(run) {
   }
   if(run.phase!=='match')return ['ready','ready'];
   if(run.cover)return ['down','cover'];
+  if(run.lastVisual==='signature'&&run.player==='robby')return ['signature','down'];
   if(run.lastVisual==='hold')return ['grip','sell'];
   if(run.lastVisual==='rival-charge')return ['sell','charge'];
   if(run.lastVisual==='counter')return ['spotlight',run.other<=0?'down':'sell'];
@@ -25355,8 +25356,9 @@ function kayfabeExchangeBeat(run,key,wasCover) {
   if(run.cover && !wasCover)return {kind:'pin',side:'red',ms:620,hit:.15,sounds:['pinSlap','pinSlap']};
   if(run.lastVisual==='kickout')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:420,hit:.12,sounds:['pinSlap']};
   if(run.lastVisual==='ropes')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:365,hit:0,sounds:['ropes']};
+  if(run.lastVisual==='signature' && run.player==='robby')return {kind:'splash',side:'blue',ms:1450,hit:.783,sounds:['slam']};
   if(run.lastVisual==='signature')return {kind:'signature',side:'blue',ms:610,hit:.19,
-    ground:['robby','lucky'].includes(run.player),sounds:run.player==='merc'||run.player==='robby'?['slam']:['strike']};
+    ground:run.player==='lucky',sounds:run.player==='merc'||run.player==='robby'?['slam']:['strike']};
   if(run.lastVisual==='hold')return {kind:'hold',side:'blue',ms:520,hit:.16,sounds:['lock']};
   if(run.lastVisual==='counter')return {kind:'counter',side:'blue',ms:470,hit:.14,sounds:['strike']};
   if(run.lastVisual==='trade')return {kind:'trade',side:'both',ms:470,hit:.14,sounds:['strike','strike']};
@@ -25408,7 +25410,16 @@ function renderKayfabe(beat=null){
         span.classList.toggle('ktv-face-inward',shown ? shown.mirror : state!=='down'&&looksLeft!==(side==='red'));
         v.append(span);
       };
-      if(beat.kind==='pin'){
+      if(beat.kind==='splash'){
+        if(side==='blue'){
+          cel('ready','splash-launch');
+          cel('cover','splash-brace');
+          cel('ready','splash-stand');
+        } else {
+          const shown=beat.from?.[side];
+          if(shown)cel(shown.pose||'ready','splash-drop',shown);
+        }
+      } else if(beat.kind==='pin'){
         cel(side===beat.side?'cover':'down','pin');
       } else if(beat.kind!=='escape'){
         // Reuse the already decoded outgoing image for the load. If an
@@ -25665,7 +25676,11 @@ function renderKayfabe(beat=null){
         table.dataset.hitBeat=beat.kind;table.dataset.hitSide=beat.side;
         if(beat.kind==='pin')table.dataset.hitCount=String(beat.sounds.length);
         table.style.setProperty('--ktv-beat-ms',beat.ms+'ms');
-        if(['signature','strike','counter','trade'].includes(beat.kind)){
+        if(beat.kind==='splash'){
+          const shadow=el('span','ktv-splash-shadow');shadow.setAttribute('aria-hidden','true');
+          table.append(shadow);
+        }
+        if(['signature','strike','counter','trade','splash'].includes(beat.kind)){
           const ink=el('span','ktv-hit-ink');ink.setAttribute('aria-hidden','true');
           ink.innerHTML='<svg viewBox="0 0 68 44"><path d="M29 17l-8-12m22 13L55 9M25 26L8 28m33-1 14 6" fill="none" stroke="#211729" stroke-width="5.5" stroke-linecap="round"/><path d="M29 17l-8-12m22 13L55 9M25 26L8 28m33-1 14 6" fill="none" stroke="#ffe2a0" stroke-width="2.2" stroke-linecap="round"/></svg>';
           table.append(ink);
