@@ -19412,7 +19412,47 @@ function renderPreviousExchange(previous) {
   }));
   details.querySelector('p').textContent=previous?.text || '';
 }
-function renderBout(it, animate = false, {countShown = false} = {}) {
+/* Project the setup cost without touching the career. Choose the response
+   before the first cel moves; old in-progress saves still use the standard
+   incoming-rebound menu if the game is reloaded during the sequence. */
+function chooseWhipFollowThrough(it,root,onChoose,onBack){
+  const projected=structuredClone(it.b);
+  if(!wrestleBeat(projected,'rebound-send',{random:()=>.99}))return;
+  projected.last=null;
+  // The existing deck stays in the layout under the tray, preserving
+  // the camera panel and the action row even in short windows.
+  for(const node of root.children)node.inert=true;
+  const tray=document.createElement('div');tray.className='whip-plan';
+  const heading=document.createElement('h3');heading.textContent='Irish whip · Call the follow-through';
+  const cards=document.createElement('div');cards.className='whip-plan-cards';
+  const signed=n=>(n<0?'−':'+')+Math.abs(n);
+  for(const [key,label,locked] of ropeRunReplyOptions(projected,{includeLocked:true})){
+    const button=document.createElement('button');button.className='choice-btn';
+    button.type='button';button.dataset.move=key;
+    const name=document.createElement('strong');name.textContent=label;button.append(name);
+    const stakes=document.createElement('small');
+    if(locked.length){
+      button.disabled=true;stakes.textContent='Needs '+locked.join(' · ');
+    }else{
+      const read=matchChoiceReadout(projected,key);
+      const net=new Map(read.impacts.filter(i=>i.name!=='Body wear').map(i=>[i.name,i.value]));
+      net.set('Stamina',(net.get('Stamina')||0)+projected.wind-it.b.wind);
+      const details=[...net].filter(([,value])=>value).map(([stat,value])=>signed(value)+' '+stat);
+      if(!net.get('Stamina'))details.push('No net Stamina cost');
+      if(read.body?.max)details.push('−'+read.body.max+' Body after the bell');
+      if(read.next==='near-fall')details.push('Keeps near fall');
+      if(read.next==='skip-near-fall')details.push('Skips near fall');
+      stakes.textContent=details.join(' · ');
+      button.onclick=()=>{if(button.isConnected && s.q?.[s.qi]===it)onChoose(key);};
+    }
+    button.append(stakes);cards.append(button);
+  }
+  const back=document.createElement('button');back.type='button';back.className='choice-btn whip-plan-back';
+  back.textContent='Back to moves';back.onclick=onBack;
+  tray.append(heading,cards,back);root.append(tray);
+  (cards.querySelector('button:not(:disabled)')||back).focus({preventScroll:true});
+}
+function renderBout(it, animate = false, {countShown = false, autoRebound = false} = {}) {
   clearRingPersona();
   clearOpponentSelling();
   document.querySelectorAll('.in-ring-targets,.match-thread-read').forEach(node=>node.remove());
@@ -20196,6 +20236,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     const next = b.johnnyAngle ? 'Hear the announcement' : b.drill ? 'Back to training' : b.storySpot === 'expo' ? 'Step down to the crowd' : b.carny==='party' ? 'Step down to the lawn' : 'Through the curtain';
     if (last.result?.method==='medical' && last.injuryPressure && !b.medicalAccount) {
       appendMedicalAccountChoices(it,choices);
+    } else if(autoRebound && last.move==='rebound-send') {
+      const cue=document.createElement('strong');cue.className='whip-plan-running';cue.textContent='OFF THE ROPES…';choices.append(cue);
     } else choices.append(contButton(last.result ? next : groundDropWindow(b) ? 'Choose a follow-up' : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='shane-feed-focus' && shaneCueReady(b) ? 'Take Shane’s cue' : last.move==='rebound-send' ? 'Choose the follow-through' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.move==='declan-yield-finish' && b.declanRepeat==='pending' ? 'He goes again' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
     // Only the player advances a resolved exchange. Keep the result readable
@@ -20516,7 +20558,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       if(body&&!b.drill||regional||careerImpacts.length) effects('After bell',careerImpacts,regional);
       if(nextBeat){
         const route=document.createElement('span');route.className='move-next-beat';
-        route.textContent={rebound:'Next: choose how to meet the rebound','shane-cue':'Next: Shane gives you an opening','near-fall':'Next: near fall',
+        route.textContent={rebound:'Choose the follow-through before the whip','shane-cue':'Next: Shane gives you an opening','near-fall':'Next: near fall',
           'skip-near-fall':'Next: finish · Skip the near fall'}[nextBeat];
         note.append(route);
       }
@@ -20547,8 +20589,8 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
       if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); return; }
       const timingKind = matchTimingKind(b,key);
       if(timingKind && choices.dataset.callDeck==='carousel')choices.removeAttribute('data-call-deck');
-      const go = (delivery, countShown = false) => {
-      if (s.q?.[s.qi] !== it || !wrestleBeat(b,key,{delivery})) return;
+      const go = (delivery, countShown = false, moveKey = key, autoRebound = false) => {
+      if (s.q?.[s.qi] !== it || !wrestleBeat(b,moveKey,{delivery})) return;
       delete b.previousExchange;
       if (key==='rehearsed-comeback'){s.f.comebackLesson='used';delete b.comebackRehearsed;}
       if (!b.wayMarked && ['fire-stiff','stiff-out'].includes(key)) { b.wayMarked = true; markWay('shooter'); }
@@ -20578,9 +20620,32 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
         const cueDelay=reduced?0:ringVisualContactDelay(audioImpact,moveBeat,family);
         playCues([...cue, ...cameraCue, ...crowdCue],cueDelay);
       }
-      renderBout(it, true, {countShown});
+      renderBout(it, true, {countShown,autoRebound});
       choices.querySelector('button')?.focus({ preventScroll:true });
       };
+      if(key==='rebound-send'){
+        chooseWhipFollowThrough(it,choices,follow=>{
+          go(undefined,false,key,true);
+          const setup=b.last;
+          if(setup?.move!=='rebound-send')return;
+          const continueRun=()=>{
+            if(s.q?.[s.qi]!==it || b.last!==setup)return;
+            recordComicPanel(it);
+            b.last=null;
+            go(undefined,false,follow);
+            // If another rule unexpectedly blocks the follow-through,
+            // restore the ordinary rebound choice rather than stall play.
+            if(!b.last)renderBout(it);
+          };
+          if(FAST || matchMedia('(prefers-reduced-motion: reduce)').matches)continueRun();
+          else {
+            // The send cel reaches the common return mark at ~740 ms.
+            // Leave only the rope recoil, never a second player decision.
+            delayChallenge($('boutArt'),continueRun,780);
+          }
+        },()=>renderBout(it));
+        return;
+      }
       if (timingKind === 'five-count') {
         runTagFiveCount(choices,it,count=>go({kind:'five-count',count}),()=>{
           renderBout(it);

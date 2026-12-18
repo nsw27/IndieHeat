@@ -33,12 +33,39 @@ const {chromium}=require('playwright');
     return rep;
    },ms);
    const choose=key=>page.evaluate(key=>{
-    const root=$('choices'), btn=root.querySelector('[data-move="'+key+'"]'), pages=root.querySelector('.match-call-pages');
+    const root=$('choices');
+    const planned=root.querySelector('.whip-plan [data-move="'+key+'"]');
+    if(planned){planned.click();return;}
+    const btn=root.querySelector('[data-move="'+key+'"]'), pages=root.querySelector('.match-call-pages');
     if(!btn)throw Error('Missing live move '+key);
     if(pages){pages.reveal(btn);root.querySelector('.move-slide-confirm').click();}else btn.click();
    },key);
+   const before=await page.evaluate(()=>{const b=s.q[0].b;return [b.wind,b.heat,b.wear,b.finish];});
+   const move=reduced?'rebound-catch':'rebound-clothesline';
    await choose('rebound-send');
+   assert.equal(await page.locator('.whip-plan-cards button').count(),3);
+   const dimensions=await page.evaluate(()=>{
+    const ring=$('boutArt').getBoundingClientRect(),card=document.querySelector('.whip-plan').getBoundingClientRect(),back=document.querySelector('.whip-plan-back').getBoundingClientRect();
+    return [ring.width/innerWidth,card.width/innerWidth,back.bottom/innerHeight];
+   });
+   assert.ok(dimensions[0]>.4&&dimensions[1]>.5&&dimensions[2]<=1.01,'Ring and choices fit on the same screen: '+JSON.stringify(dimensions));
+   assert.equal(await page.evaluate(()=>s.q[0].b.last),null,'Planning does not start or charge for the move');
+   if(!reduced){
+    assert.match(await page.locator('.whip-plan [data-move=rebound-clothesline]').innerText(),/−2 Stamina/);
+    await page.getByRole('button',{name:'Back to moves',exact:true}).click();
+    assert.equal(await page.evaluate(()=>s.q[0].b.wind),before[0]);
+    await choose('rebound-send');
+    await page.clock.install();await page.clock.pauseAt(await page.evaluate(()=>Date.now()+4));
+   }
+   await choose(move);
+   if(reduced){
+    assert.equal(await page.evaluate(()=>s.q[0].b.last.move),move);
+    assert.equal((await snap(340)).anim,false);
+    assert.deepEqual(errors,[]);await page.close();console.log('Reduced motion: resolves in one input');continue;
+   }
    assert.equal(await page.evaluate(()=>s.q[0].b.last.move),'rebound-send');
+   assert.equal(await page.getByRole('button',{name:/choose the follow-through/i}).count(),0,'Never stop for a second choice');
+   assert.ok(await page.locator('.whip-plan-running').count());
    await page.waitForFunction(()=>$('oppGlow').getAttribute('href')?.includes('shane-sell.webp'));
    const ready=await snap(0),hold=await snap(210),release=await snap(340),pre=await snap(479),peak=await snap(545),back=await snap(640),rest=await snap(1025);
    if(reduced){
@@ -76,19 +103,13 @@ const {chromium}=require('playwright');
      await page.screenshot({path:process.env.SHOT_DIR+'/'+mode+'-rebound-'+w+'x'+h+'.png'});
     }
    }
-   await page.getByRole('button',{name:/choose the follow-through/i}).click();
-   const readyToReturn=await snap(0);
-   if(!reduced)assert.deepEqual([readyToReturn.runner,readyToReturn.depth],[rest.runner,rest.depth],'No snap to idle while choosing the follow-through');
-   const options=await page.evaluate(()=>s.q[0].b&&boutOptions(s.q[0].b).map(e=>e[0]));
-   assert.deepEqual(options,['rebound-catch','rebound-clothesline','rebound-dropkick']);
-   const before=await page.evaluate(()=>{const b=s.q[0].b;return [b.wind,b.heat,b.wear,b.finish];});
-   const move=!reduced?'rebound-clothesline':'rebound-catch';
-   if(move==='rebound-clothesline')await page.clock.install();
-   await choose(move);
-   assert.equal(await page.evaluate(()=>s.q[0].b.last.move),move);
+   await page.clock.runFor(779);
+   assert.equal(await page.evaluate(()=>s.q[0].b.last.move),'rebound-send');
+   await page.clock.runFor(1);
+   assert.equal(await page.evaluate(()=>s.q[0].b.last.move),move,'Payoff plays immediately without another input');
+   const readyToReturn=rest;
    assert.equal((await snap(345)).anim,false,'The follow-up does not replay the rope contact');
    if(move==='rebound-clothesline'){
-    await page.clock.pauseAt(await page.evaluate(()=>Date.now()+4));
     const returning=await snap(0),contact=await snap(270);
     assert.deepEqual([returning.runner,returning.depth],[readyToReturn.runner,readyToReturn.depth],'He starts the return from the choice pose');
     assert.deepEqual([contact.runner,contact.depth],['-3px 18px',1],'Both wrestlers meet on the same mat plane');
@@ -119,7 +140,7 @@ const {chromium}=require('playwright');
     });
     await page.clock.runFor(50);
     assert.deepEqual(await page.evaluate(()=>{const b=s.q[0].b;return [b.wind,b.heat,b.wear,b.finish,b.position,b.reboundRun,b.last.motion];}),
-      [before[0]-1,before[1]+2,before[2],before[3],'centre','spent','strike']);
+      [before[0]-2,before[1]+2,before[2],before[3],'centre','spent','strike']);
     await page.waitForFunction(()=>$('boutArt').dataset.opponentDown==='impact');
     const down=await page.evaluate(()=>({visible:getComputedStyle($('opponentDownPose')).display!=='none',src:$('opponentDownArt').getAttribute('href')}));
     assert.ok(down.visible && /shane/.test(down.src),JSON.stringify(down));
