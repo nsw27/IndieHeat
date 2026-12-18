@@ -776,11 +776,14 @@ function inRingPayoff(b) {
     !pressureReply(b) && !opponentTell(b) && !crowdRallyCue(b);
 }
 function matchThreadCue(b) {
-  return ({
+  const response=b.ringTrade==='shared' ? 'You gave him his shot. Now he feeds you the opening. ' :
+    b.ringTrade==='took' ? 'You stole his spot earlier. He’s keeping the next call close. ' :
+    b.ringTrade==='paced' ? 'The break gave you room. He’s waiting to see what you call next. ' : '';
+  return response+(({
     wrist:'He grabs your wrist again.',
     ropes:'He’s watching the ropes for another dropkick.',
     crowd:'The front row starts calling your name.'
-  })[b.matchThread];
+  })[b.matchThread] || '');
 }
 function payoffRingCalls(b) {
   const headline={
@@ -788,7 +791,8 @@ function payoffRingCalls(b) {
     ropes:['payoff-ropes','Pay off the opening dropkick'],
     crowd:['payoff-crowd','Bring the front row in with you']
   }[b.matchThread];
-  return [headline,['payoff-push','Take the big opening'],['payoff-ground','Keep it on the mat']];
+  return [headline,['payoff-push',b.matchThread==='ropes'?'Wrong-foot him with a clothesline':'Take the big opening'],
+    ['payoff-ground',b.ringTrade==='took'?'Give him the next call and reset':'Keep it on the mat']];
 }
 function crowdRallyCue(b) {
   return b.familyRail===true && hasRopeRun(b) && b.phase===2 && !b.careerAccess?.restricted &&
@@ -888,7 +892,9 @@ function canOpenGroundDrop(b,move,motion) {
   return b.groundDropEnabled && !b.groundDrop && !b.drill && !b.tag && !b.mask && !b.heelLed &&
     !b.storySpot && !b.carny && !b.interruptions && !b.reelPlan && !b.liberty && !b.inRingInjury &&
     b.bushidoGear!==false && !b.restricted && !b.careerAccess?.restricted && !['timed','rumble'].includes(b.format) &&
-    (b.phase===0 && move==='rush' && motion==='strike' || b.phase===2 && (move==='slam' || move==='suplex' && b.wind>=1) && motion==='slam');
+    (b.phase===0 && move==='rush' && motion==='strike' ||
+      b.phase===2 && ((move==='slam'||move==='suplex'&&b.wind>=1)&&motion==='slam' ||
+        ['rebound-clothesline','rebound-dropkick','payoff-ropes','payoff-push'].includes(move)&&motion==='strike'));
 }
 function boutCue(b) {
   if(groundDropWindow(b)) return 'He’s down. Follow up now, or let him get back to his feet.';
@@ -1253,11 +1259,12 @@ function matchMoveRequirements(b, key) {
   if (key==='rocco-switch') wind(1);
   if (key==='rocco-stand') wind(2);
   if (key==='lucky-cut-in') wind(1);
-  if (key==='payoff-wrist' || key==='payoff-crowd') wind(1);
+  if (['payoff-wrist','payoff-crowd'].includes(key) && b.ringTrade!=='shared') wind(1);
   if (key==='payoff-wrist') trust(2);
+  if (key==='payoff-ropes' && b.ringTrade==='took') trust(3);
   if (key==='payoff-crowd' && b.heat<2) missing.push('Crowd '+b.heat+'/2');
   if (key==='payoff-ropes' || key==='payoff-push') {
-    wind(2);
+    wind(key==='payoff-ropes' && b.ringTrade==='shared'?1:2);
     if (ready!=null && ready<45) missing.push('Body '+ready+'/45');
     if (b.conditioningSlip) missing.push('Conditioning slipped');
     if (key==='payoff-ropes' || b.matchThread!=='ropes') {
@@ -1489,7 +1496,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
   }
   if (groundDropWindow(b)) {
     const calls=Object.entries(GROUND_DROP_CALLS)
-      .filter(([key])=>key!=='ground-press-cover'||b.phase===2)
+      .filter(([key])=>key!=='ground-press-cover'||b.phase===2&&!nearRopes(b))
       .map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
     return includeLocked ? calls.sort((a,z)=>Number(!!a[2].length)-Number(!!z[2].length)) :
       calls.filter(([, ,missing])=>!missing.length).map(([key,label])=>[key,label]);
@@ -1609,9 +1616,9 @@ function matchChoiceHint(b, key) {
       ...(b.heat > 0 ? ['Crowd cools'] : [])].join(' · ');
   }
   switch (key) {
-    case 'ground-elbow-drop': return 'Quick follow-up while he’s down';
+    case 'ground-elbow-drop': return 'Give him room to sell it · Get back to centre together';
     case 'ground-leg-drop': return 'Bigger reaction while he’s down';
-    case 'ground-back-off': return 'Save your legs and let him stand';
+    case 'ground-back-off': return 'Save your legs · Give him room to stand and take his cue';
     case 'ground-press-cover': {
       const reply=storyKickoutProfile(b);
       return reply.line+' The booked winner stays the same.';
@@ -1720,12 +1727,12 @@ function matchChoiceHint(b, key) {
     case 'declan-break': return 'Ref forces a break. No new fall · You stay by the ropes';
     case 'declan-reverse': return 'Take control without another fall · Make him follow your lead';
     case 'declan-give': return 'Fastest way to get him back on the plan · Another hard landing';
-    case 'payoff-wrist': return 'Escape on your feet · No extra Body wear';
+    case 'payoff-wrist': return b.ringTrade==='shared'?'He feeds the escape · No Stamina spent':'Escape on your feet · No extra Body wear';
     case 'payoff-ropes': return 'Make him brace too early for the repeat · Near the ropes · +1 Crowd Appeal if you keep the finish';
-    case 'payoff-crowd': return 'Turn the early cheer into a chant · Come back on your feet';
+    case 'payoff-crowd': return b.ringTrade==='shared'?'He feeds the comeback · No Stamina spent':'Turn the early cheer into a chant · Come back on your feet';
     case 'payoff-push': return b.matchThread==='ropes' ? 'Surprise him with the clothesline instead · Keep the action in centre' :
       'New move, bigger risk · Land near the ropes and give up the earlier setup';
-    case 'payoff-ground': return 'Get a breath back · No extra wear · Give up the big reaction';
+    case 'payoff-ground': return b.ringTrade==='took'?'Give him the next call · Repair Trust and catch your breath':'Get a breath back · No extra wear · Give up the big reaction';
     case 'gabe-catch': return 'Take your comeback, then give Gabe the pin';
     case 'gabe-wait': return 'Catch your breath · You’ll finish by the ropes';
     case 'gabe-reset': return 'Save your breath · The room cools down';
@@ -2034,14 +2041,14 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       const reply=applyStoryKickout(b);kickoutStyle=reply.kind;
       text='You get a quick two. '+reply.line;
     } else if (move==='ground-back-off') {
-      b.wind++;
+      b.wind+=2;b.heat--;
       motion='reset';
-      text='You back up and take a breath while he gets to his feet.';
+      text='You back up and take two breaths while he gets to his feet. The front row eases back too.';
     } else {
       const leg=move==='ground-leg-drop';
       b.wind-=leg?2:1;
       b.heat+=leg?2:1;
-      if(leg)b.wear++;
+      if(leg)b.wear++;else b.trust++;
       motion='strike';
       text=leg ? 'The leg drop lands and the front row jumps. He stays down for a beat, then rolls out of reach.' :
         'You drop the elbow and the front row claps. He rolls onto his side before getting up.';
@@ -2342,22 +2349,25 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     }
   } else if (move.startsWith('payoff-')) {
     if(move==='payoff-wrist'){
-      b.wind--;b.trust++;b.heat++;b.position='centre';motion='lock';
-      text='You slip his grip and take centre ring. He turns around a step too late.';
+      if(b.ringTrade!=='shared')b.wind--;
+      b.trust++;b.heat++;b.position='centre';motion='lock';
+      text=b.ringTrade==='shared'?'He loosens the grip on the cue you earned. You slip it without spending a breath.':'You slip his grip and take centre ring. He turns around a step too late.';
     } else if(move==='payoff-ropes'){
-      b.wind-=2;b.wear++;b.heat+=3;b.position='ropes';motion='strike';
+      b.wind-=b.ringTrade==='shared'?1:2;b.wear++;b.heat+=3;b.position='ropes';motion='strike';
       b.comebackStandout=true;
       text='He braces early. Your dropkick lands and sends him towards the ropes.';
     } else if(move==='payoff-crowd'){
-      b.wind--;b.heat+=3;b.trust--;b.position='centre';motion='strike';
-      text='You come up on their chant. It carries into the back row.';
+      if(b.ringTrade!=='shared'){b.wind--;b.trust--;}
+      b.heat+=3;b.position='centre';motion='strike';
+      text=b.ringTrade==='shared'?'He gives you the beat back and you come up on the chant. It carries into the back row.':'You come up on their chant. It carries into the back row.';
     } else if(move==='payoff-push'){
-      b.wind-=2;b.wear+=2;b.heat+=2;b.trust--;b.position=b.matchThread==='ropes'?'centre':'ropes';motion='strike';
+      b.wind-=2;b.wear++;b.heat+=3;b.trust--;b.position=b.matchThread==='ropes'?'centre':'ropes';motion='strike';
+      if(b.sixBeat && heatBefore<=4)b.comebackStandout=true;
       text=b.matchThread==='ropes' ? 'He braces for the dropkick. You stay on your feet and take him the other way. It gets a cheer, but he wasn’t set for it.'
         : 'You leave the earlier setup behind and take the big opening. They’re up for the fall. You hit harder on the way down than you meant to.';
     } else {
-      b.wind++;b.heat--;b.trust++;b.position='centre';motion='reset';
-      text='You slow it down and catch your breath. The crowd cools.';
+      b.wind++;b.heat--;b.trust+=b.ringTrade==='took'?2:1;b.position='centre';motion='reset';
+      text=b.ringTrade==='took'?'You hand him the next call. He gives you the middle and a breath once he knows you’ll listen. The crowd cools.':'You slow it down and catch your breath. The crowd cools.';
     }
   } else if (move==='crowd-ride' || move==='crowd-breathe') {
     b.rallySpent=true;
@@ -3082,7 +3092,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   } : null;
   if (preview === 'choice') {
     const nextPhase=holdPhase ? b.phase : nextBoutPhase({...b,last:{move}});
-    const next = result ? '' : move==='suplex' && canOpenGroundDrop(b,move,motion) ? 'ground-follow-up'
+    const next = result ? '' : canOpenGroundDrop(b,move,motion) ? 'ground-follow-up'
       : move==='rebound-send' ? 'rebound'
       : move==='shane-feed-focus' && b.shaneCue==='offered' ? 'shane-cue'
       : kickoutStyle ? (b.position==='ropes'?'rival-ropes':kickoutStyle==='power'?'quick-two':kickoutStyle==='technical'?'technical-two':kickoutStyle==='show'?'show-two':'centre-two')

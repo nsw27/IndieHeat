@@ -4450,10 +4450,10 @@ const story = [
     { who:'johnny', mood:'d', txt:"A four-hour drive to be miserable. You’ve got to admire the dedication." },
     { who:'you', choice:true, label:"The haters’ livestream", prompt:"They want to film it failing. How do you handle it?", options:[
       { t:"Announce an ‘official livestream’ so they stay home.",
-        preview:"You tell them to stay home. Fewer people come.", e:{rp:5, ow:4},
+        preview:"Keep the hecklers away from the title match. +1 Starting Trust with Robby, up to 4.", f:'ternhavenStreamDecoy', e:{rp:5, ow:4},
         res:"The announcement works. The ones who were coming to film and bury it stay home. On the night the ‘stream’ isn’t the show. It’s a still photo of every wrestler who posted about it dying before it started. They see it. The room laughs. It’s the funniest thing all night, and none of them are in the building." },
       { t:"Ignore them. Work the show so well it doesn’t matter.", e:{rp:3, bod:-4, ca:3},
-        preview:'Their footage of a good match gets around.',
+        preview:'Work through the heckling. Start the title match with +2 Crowd, up to 6. Their clips get around.', f:'ternhavenStreamWorked',
         res:"Four of them turn up with phones. Robby spots them while you’re taping up. “If they’re that keen to film it, let’s give them a match.”" }
     ]},
     { who:'narr', post:{ venue:'widebay', win:true, tag:true, foundingTagTitle:true } },
@@ -4682,14 +4682,14 @@ const story = [
     { if:s=>!s.f.charityCalled, who:'narr', beats:charityIntervalBeats },
     { if:s=>!s.f.charityCalled, who:'you', choice:true, label:"The host", prompt:"She’s ready to walk before the second half. The room is already in.", options:[
       { t:"Tell Marlowe, in writing, that it stops.",
-        preview:"You write it down. He has it in writing.", f:'hostBacked', e:{rp:3, ow:3},
-        res:"You send it where the other wrestlers can see it. She stays and gets the crowd up for the main. Marlowe doesn’t come back through the curtain." },
+        preview:"With her permission, put the boundary in writing where the crew can see it. She may host WAR if Marlowe stays out.", f:'hostBacked', e:{rp:3, ow:3},
+        res:"You read her what you’ve written. She says send it. The crew sees it, and Marlowe doesn’t come back through the curtain. She stays and gets the crowd up for the main." },
       { t:"Ask her what she wants to do.",
-        preview:"You ask her. She decides.", f:'hostAsked', e:{rp:1},
-        res:"She stays for the second half and leaves when the last match is on. She doesn’t want you fixing it for her. She wants it to stop." },
-      { t:"Hand the mic to Robby and don’t make a scene.",
-        preview:"You hand him the mic. You don’t make a scene.", f:'hostSwapped', e:{rp:-3},
-        res:"Robby gets through the second half. She goes home. Two of the women on the card see who you protected." }
+        preview:"Let her set the terms in private. More locker-room pull, no public Rep. She may host WAR if you keep Marlowe out.", f:'hostAsked', e:{ow:4},
+        res:"She asks you to keep him out of the host’s area, not put her on the group chat. The crew respects that. She stays for the second half and says she’d work with you again if he isn’t there." },
+      { t:"Get her out now and have Robby take the mic.",
+        preview:"She can leave straight away. Robby gets the room behind him, but you won’t have her for a future show.", f:'hostSwapped', e:{rp:-3,ca:3},
+        res:"You walk her to the door. Robby gets the crowd laughing and carries the second half. She tells you she’s finished with wrestling shows for now. You don’t ask her to reconsider." }
     ]},
     { if:s=>!s.f.walked, who:'narr', txt:"Robby rings about his next card. You’re still the first number he tries when he needs help filling a room. You’d like to know if he’d ring just to see how you’re doing." },
     { who:'narr', reveal:true, sceneBeat:'daybreakPoster', txt:s => {
@@ -4727,7 +4727,7 @@ const story = [
         preview:"No match or pay. The next career decision stays open.", if:state=>!daybreakMayWrestle(state), f:'daybreakMedicalWithdrawal',
         res:"You tell the ref you’re not cleared. He crosses your name off the running order. Nothing about the poster makes it worth taking a fall you can’t take." },
       { t:"Work the debut. Don’t pretend you’re fine.",
-        preview:"Work an unpaid, non-title singles match. Keep your word tonight without committing to another Daybreak date.", if:daybreakMayWrestle, e:{rp:-4}, f:'didshow',
+        preview:"Work an unpaid, non-title singles match. Finish for +3 Crowd Appeal. The tape can add +1 Starting Trust on the later local booking.", if:daybreakMayWrestle, e:{rp:-4}, f:'didshow',
         lines:[
           { who:'you', mood:'n', txt:"I’ll do the singles. Put my bag somewhere I don’t have to walk past him." },
           { who:'johnny', mood:'n', txt:"Kitchen through the fire door. I put some chips aside for you." },
@@ -4797,7 +4797,7 @@ const story = [
     ]}
   ]},
   { stage:7, promotes:true, loc:'The Host', place:'Two weeks out', bg:'home', steps:[
-    { if:s=>!warWorksWithMarlowe(s), who:'narr', txt:s=>s.f.hostBacked
+    { if:s=>!warWorksWithMarlowe(s), who:'narr', txt:s=>(s.f.hostBacked || s.f.hostAsked)
         ? "The host from the charity show sees the call sheet. Marlowe isn’t on it. She agrees to come back and asks if she can introduce the rookie herself."
         : "You book an independent host. You give her the running order and the door contact. Nobody else gets her number." },
     { if:warWorksWithMarlowe, who:'narr', txt:"You tell the charity host who’s filming. ‘Last time I sent you the screenshots,’ she says. ‘I’m not doing another one with him.’ You take her off the sheet and keep her number private." },
@@ -5348,7 +5348,7 @@ function cardSupportText(state, initial = false) {
   if (initial && ['bumped','burned'].includes(state.peers['Dazza Blaze'])) notes.push('Dazza says he still remembers who took his spot. He leaves you to find someone else.');
   if (initial && state.peers['Cal Mercer'] === 'overruled') notes.push('Cal asks who would get to call his match. The conversation ends there.');
   if (initial && state.f.warOwned) notes.push('You already paid for the webseries camera and gave them their matches.');
-  if (initial && state.f.hostBacked) notes.push('The host from the charity show says she’ll work if Marlowe isn’t in the building.');
+  if (initial && (state.f.hostBacked || state.f.hostAsked)) notes.push('The host from the charity show says she’ll work if Marlowe isn’t in the building.');
   if (state.f.favour_share==='guarantee') notes.push('Shane is on the card. His extra $20 is in the budget. The petrol money he owes hasn’t come back.');
   if (initial && state.f.favour_share==='no') notes.push('Shane hasn’t shared the flyer since you said there wasn’t a spot in it for him.');
   return notes.join(' ');
@@ -5750,7 +5750,7 @@ function localDatePrompt(state) {
     : 'There’s still a booking message on your phone. They haven’t heard you’re finished in the ring.';
   const limit = body.localOnly ? 'The long drive is out. You can still do a short match down the road.'
     : body.shortMatch ? 'They can keep the match short and leave the lifts out.' : 'It’s a short slot at the hall down the road.';
-  return careerPartner(state) + ' has a date close to home. ' + limit + ' You have $' + state.mon + '. Return fuel is $'+LATE_LOCAL_RETURN_FUEL+' and there’s no purse.' +
+  return careerPartner(state) + ' has a date close to home. ' + limit + (state.f.daybreakDebutOnTape?' They watched the Daybreak tape: +1 Starting Trust.':'') + ' You have $' + state.mon + '. Return fuel is $'+LATE_LOCAL_RETURN_FUEL+' and there’s no purse.' +
     (state.mon<LATE_LOCAL_RETURN_FUEL ? ' You’re $'+(LATE_LOCAL_RETURN_FUEL-state.mon)+' short.' : '');
 }
 function walkAwayMemory(state) {
@@ -7618,6 +7618,7 @@ function show(){
       const ctx = {loc:'The Hall Down the Road', place:'Saturday · Short slot', bg:'hall'};
       const match = makeBout({opp, caller:OPP_CALLERS[opp], finish:'loss', venue:'pcyc', ctx});
       Object.assign(match.b, { format:'sprint', lastLocal:true, restricted:injuryRestrictions(s).shortMatch });
+      if(s.f.daybreakDebutOnTape)match.b.trust=boutLimit(match.b.trust+1,4);
       s.q = [match];
       s.qi = 0;
       return renderQ();
@@ -9087,7 +9088,11 @@ function genPost(cfg, scene){
         it.b.wind=Math.max(1,it.b.wind-loss);it.b.tag.wind=Math.max(1,it.b.tag.wind-1);
       }
     }
-    if (cfg.foundingTagTitle) it.b.awardCard='tag';
+    if (cfg.foundingTagTitle) {
+      it.b.awardCard='tag';
+      if(s.f.ternhavenStreamDecoy)it.b.trust=boutLimit(it.b.trust+1,4);
+      else if(s.f.ternhavenStreamWorked)it.b.heat=boutLimit(it.b.heat+2,6);
+    }
     const entrancePlan=cfg.entranceRib ? ENTRANCE_RIB_PLANS[s.f.entranceRibChoice] : null;
     if (entrancePlan) {
       if (entrancePlan.heat) it.b.entranceRibDance=true;
@@ -16520,9 +16525,7 @@ function makeBout({ opp, caller, finish, drill = false, tutorial = false, agreed
   });
   if (b.sixBeat && !drill) b.regional={...s.injuries};
   const bout={ t:'bout', opp, b, venue, vague, w, ctx, overbooked };
-  if(!s.circuit && !drill && curStage()>=4 && ['av','bcw'].includes(venue) &&
-      ['Shane Danger','Cal Mercer','Gabe Ward','Lucky Lachlan','Rocco Steel'].includes(opp) &&
-      opponentDownKey(pinnedOpponentStance(bout))) b.groundDropEnabled=true;
+  if(!drill && (s.circuit || curStage()>=3) && opponentDownKey(pinnedOpponentStance(bout))) b.groundDropEnabled=true;
   return bout;
 }
 
@@ -22689,7 +22692,14 @@ function finishBout(it, result) {
     return [recap,L('opp',caught?'I thought they were waiting for you to kick out. Then I heard my name.':'I thought you were going to wave me off when it went quiet. Thanks for waiting.','h',{ctx:art,nm:'Nate Vale'}),
       L('you','That was yours. Don’t look at me. Look at them.','h',{ctx:art})];
   }
-  if (b.storySpot==='daybreakDebut' || daybreakShowdown(b)) return [recap,...daybreakFallout('worked',result,b.last?.move)];
+  if (b.storySpot==='daybreakDebut' || daybreakShowdown(b)) {
+    if (b.storySpot==='daybreakDebut' && !result.method && !result.fumbled) {
+      s.f.daybreakDebutOnTape=true;
+      recap.e.ca += 3;
+      recap.txt += '\n\nThe singles clip gets shared. It builds your Crowd Appeal and gives you something to show a local booker.';
+    }
+    return [recap,...daybreakFallout('worked',result,b.last?.move)];
+  }
   if (b.firstTag) {
     s.f.oneOffReturnedRing=true;
     return [recap,...firstTagAftermath(it,result)];
@@ -24006,7 +24016,7 @@ function validBout(it,state) {
     && (b.damianSuplex==null || b.damianSuplex===true && it.venue==='country' && it.opp==='Damian')
     && (b.expoCrossbody==null || b.expoCrossbody===true && it.venue==='tntInter' && it.opp==='Damian')
     && (b.mercPowerbomb==null || b.mercPowerbomb===true && it.venue==='bcw' && it.opp==='Rocco Steel')
-    && (b.groundDropEnabled==null || b.groundDropEnabled===true && !b.drill && ['av','bcw'].includes(it.venue))
+    && (b.groundDropEnabled==null || b.groundDropEnabled===true && !b.drill && !!opponentDownKey(pinnedOpponentStance(it)))
     && (b.groundDrop==null || b.groundDropEnabled && !b.tag && !b.mask &&
       (b.groundDrop==='spent' || b.groundDrop==='open' && [0,2].includes(b.phase) && !b.inRingInjury &&
         (!b.last || b.last.holdPhase===true && canOpenGroundDrop({...b,groundDrop:null},b.last.move,b.last.motion))))
@@ -26403,7 +26413,7 @@ function kayfabeMovePreview(run,key) {
     else if(result?.won)effects.push({text:key==='pin'?'Wins if the ref counts three':'Finishes by submission',tone:'gain'});
   }
   if((key==='pin' && kayfabeRivalRope(run)) || key==='centre'){
-    reason=key==='pin'?'Can’t pin: they can reach the rope. Reset in the centre.':'Pull them out of reach of the rope.';
+    reason=key==='pin'?'Can’t pin: they can reach the rope. Get a breath back, but give them one too.':'Pull them out of reach of the rope.';
     effects.unshift({text:kayfabeCanCover(next)?'Rival stays down · Pin available':'Rival has time to recover',
       tone:kayfabeCanCover(next)?'gain':'cost'});
   }
@@ -26427,6 +26437,10 @@ function kayfabeMovePreview(run,key) {
   if(key==='stay')reason=kayfabeChoices(run).length>1?'Take the loss instead of escaping':'No escape left';
   if(result && !result.won && result.method!=='sacrifice')
     effects.push({text:'You lose this match',tone:'cost'});
+  if(key==='suplex' && kayfabeCanCover(run) && kayfabeRivalRope(run)) {
+    reason='Spend the extra breath to leave them down in centre, not just out of reach of the rope';
+    if(kayfabeCanCover(next))effects.push({text:'Pin available in centre',tone:'gain'});
+  }
   if(key==='recover' && next.body<run.body)reason+=' · Rival closes in';
   if(readout.fatigue)effects.push({text:'Gassed: hit hurts more',tone:'cost'});
   if(key==='strike' && exchange?.foe>run.other && kayfabeTell(run)==='rush')reason='Build extra Momentum and work the ribs, but take a hit';
@@ -26447,11 +26461,15 @@ function kayfabeChoices(run) {
   if(run.cover)return [
     ...(run.wind>=kayfabeKickCost(run)?['kickout']:[]),
     ...(kayfabeRopeAvailable(run)?['rope']:[]),'stay'];
-  if(kayfabeCanCover(run))return ['pin',
-    ...(run.active.thrall && !run.saga?.freed?['release']:[]),
-    ...(kayfabeSubmissionAllowed(run) && !kayfabeRivalRope(run) && (run.holds||0)>=2?['submit']:[]),
-    ...(kayfabeRivalRope(run) && run.wind>=1?['centre']:[]),
-    ...(!kayfabeSignatureLock(run)?['signature']:[]),...(run.wind<5?['recover']:[])];
+  if(kayfabeCanCover(run)){
+    const rope=kayfabeRivalRope(run);
+    return [...(!rope?['pin']:run.wind>0?['centre']:[]),
+      ...(rope && run.wind<5?['pin']:[]),
+      ...(rope && run.other>0 && run.wind>=2 && run.momentum>=2?['suplex']:[]),
+      ...(run.active.thrall && !run.saga?.freed?['release']:[]),
+      ...(kayfabeSubmissionAllowed(run) && !rope && (run.holds||0)>=2?['submit']:[]),
+      ...(!kayfabeSignatureLock(run)?['signature']:[]),...(run.wind<5?['recover']:[])];
+  }
   const tell=kayfabeTell(run);
   const cappedCharge=kayfabeTradingIsRedundant(run);
   const circle=tell!=='rush' && (run.momentum<3 || run.position!=='centre');
@@ -27668,7 +27686,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       for(const key of displayed){
         const label=(key==='signature'&&KAYFABE_SIGNATURE_LABELS[run.player])||KAYFABE_MOVES[key].label;
         const read=kayfabeTell(run);
-        const call=pick(({pin:kayfabeRivalRope(run)?'Reset off the ropes':label,stay:kayfabeChoices(run).length>1?'Stay down · Take the three':label,counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
+        const call=pick(({pin:kayfabeRivalRope(run)?'Take the rope break and recover':label,stay:kayfabeChoices(run).length>1?'Stay down · Take the three':label,counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
           strike:read==='rush'?'Stand and trade':'Hit the opening',recover:'Catch your breath'})[key]||label,
           ()=>{
             const own={...run.damage}, rival={...run.theirDamage}, wasCover=run.cover;
