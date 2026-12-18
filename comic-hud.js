@@ -265,6 +265,18 @@ const ComicHud = (() => {
     lastCrowdCast=cast;picks.set(key,src);
     return src;
   }
+  // The reaction strip sits to camera-right. Mirror only the painted
+  // right-facing cuts, never the captions or the wide venue plates.
+  const rightLookingCrowd=new Set([
+    'crowd-inserts/boo-crew.webp','crowd-inserts/cheer-crew.webp','crowd-inserts/chop-wince.webp',
+    'crowd-inserts/declan-one-clap.webp','crowd-inserts/fan-thumbs-up.webp','crowd-inserts/kid-chant.webp',
+    'story-moments/saltline-front-row.webp'
+  ]);
+  function aimCrowdAtRing(node,path) {
+    const art=path?.replace(/^assets\//,'');
+    node.toggleAttribute('data-crowd-mirror',rightLookingCrowd.has(art));
+    node.toggleAttribute('data-crowd-boo-close',art==='crowd-inserts/boo-crew.webp');
+  }
   function matchCrowd(b,{under=false,counted=false}={}) {
     const heel=!!(b.mask || b.heelLed || b.heelCharacter || b.circuitPersona==='heel');
     const hit=b.last, cooling=b.heat<(hit?.heatBefore??b.heat);
@@ -389,6 +401,6 @@ const ComicHud = (() => {
     }
     target.append(layer);
   }
-  return {celebrate,sceneMotion,screenMotion,storyMotion,moveArt,moveInk,movePicture,careerArt,crowdArt,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue};
+  return {celebrate,sceneMotion,screenMotion,storyMotion,moveArt,moveInk,movePicture,careerArt,crowdArt,aimCrowdAtRing,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue};
 })();
 

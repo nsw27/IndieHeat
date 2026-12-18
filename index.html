@@ -13671,6 +13671,7 @@ function runComebackClap(box, onDone, opts = {}) {
   const insert=party ? 'assets/crowd-inserts/birthday.webp' :
     (crowd && ComicHud.crowdArt(crowd,wrap,'hall')) || 'assets/minigames/ringside-clap.webp';
   wrap.style.setProperty('--clap-comic','url("'+artworkURL(insert)+'")');
+  ComicHud.aimCrowdAtRing(wrap.querySelector('.clap-print'),insert);
   for (let i = 0; i <= lead; i++) {
     const tile = document.createElement('i');
     tile.innerHTML = comicMiniMark(i < lead ? 'clap' : 'go')+'<b>'+(i < lead ? (i+1) : 'GO!')+'</b>';
@@ -16010,7 +16011,9 @@ function renderEntranceMic(it) {
   }
   if(answering && crowd){
     const hit=node('div','mic-crowd',crowd);hit.dataset.boo=String(masked);
-    hit.style.setProperty('--mic-crowd-art','url("'+artworkURL(ComicHud.crowdArt(ComicHud.crowdMood(b.heat,{heel:masked}),it.last||it))+'")');
+    const path=ComicHud.crowdArt(ComicHud.crowdMood(b.heat,{heel:masked}),it.last||it);
+    hit.style.setProperty('--mic-crowd-art','url("'+artworkURL(path)+'")');
+    ComicHud.aimCrowdAtRing(hit,path);
     stage.append(hit);
   }
   const control=node('div','entrance-mic-options');
@@ -18554,6 +18557,12 @@ function layoutRingCover() {
     art.dataset.tagSave=state.tagAction;
   }
 }
+function setRingsideImage(image,path) {
+  ComicHud.aimCrowdAtRing(image,path);
+  const src=artworkURL(path);
+  if(image.getAttribute('src')!==src)image.src=src;
+  return src;
+}
 function beginRingCover(it,side,mode,rope=false) {
   clearRingCover();
   preloadRingCoverArt();
@@ -18568,10 +18577,10 @@ function showPinCrowd(state, counted) {
   if(state.side!=='under' || state.it.b.drill)return;
   const mood=ComicHud.matchCrowd(state.it.b,{under:true,counted});
   if(mood.pose!=='watch' || mood.level==='quiet')return;
-  const rail=$('crowdInsert'), image=rail.querySelector('img'), src=artworkURL(mood.art);
+  const rail=$('crowdInsert'), image=rail.querySelector('img');
   rail.dataset.call='pin-tension';rail.dataset.scene='worried';
   image.onerror=()=>{if(rail.dataset.call==='pin-tension')rail.hidden=true;};
-  if(image.getAttribute('src')!==src)image.src=src;
+  setRingsideImage(image,mood.art);
   rail.querySelector('figcaption').textContent=mood.text;
   rail.hidden=false;
 }
@@ -18681,7 +18690,7 @@ function queueCrowdInsert(it,{contact=0,nearResolved=false}={}) {
   insert.dataset.call=birthdayTurn?'birthday-turn':boos?'boo':near?'two':'rally';
   insert.querySelector('img').onerror=null;
   const railMood=ComicHud.crowdMood(b.heat,{heel:boos,party});
-  insert.querySelector('img').src=artworkURL(ComicHud.crowdArt(railMood,last,party?'yard':'hall'));
+  setRingsideImage(insert.querySelector('img'),ComicHud.crowdArt(railMood,last,party?'yard':'hall'));
   insert.querySelector('figcaption').textContent=birthdayTurn?'COME ON!':boos?'BOOO!':near?'THAT WAS CLOSE!':'COME ON!';
   const show=()=>{
     if(!current() || ringCoverScene)return;
@@ -18966,10 +18975,10 @@ new MutationObserver(()=>{
     const item=s.q?.[s.qi], b=item?.b;
     const under=near?near.dataset.side==='under':b?.finish==='loss';
     const mood=b ? ComicHud.matchCrowd(b,{under}) : ComicHud.crowdMood(0);
-    const image=aside.querySelector('img'), src=artworkURL(ComicHud.crowdArt(mood,near||pin,b?.carny==='party'?'yard':'hall'));
+    const image=aside.querySelector('img');
     aside.dataset.crowdLevel=mood.level;
     aside.dataset.crowdMood=under && mood.pose==='watch' && mood.level!=='quiet'?'worried':mood.pose;
-    if(image.getAttribute('src')!==src)image.src=src;
+    setRingsideImage(image,ComicHud.crowdArt(mood,near||pin,b?.carny==='party'?'yard':'hall'));
     aside.querySelector('figcaption').textContent=mood.text;
     aside.querySelector('.pin-comic-read strong').textContent=near?(under?'Kick out on two!':'Hook the leg!'):(under?'Sell the pin!':'Take the pin!');
     const prompt=(near||pin).querySelector('p');
@@ -19043,7 +19052,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
     const corner=b.saltlineOvertime==='corner', loud=b.heat>=3;
     const picture=panel.querySelector('img');
     picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
-    picture.src=artworkURL(corner?'assets/comic-moves/lock-up.webp':loud?'assets/story-moments/saltline-front-row.webp':ComicHud.matchCrowd(b).art);
+    setRingsideImage(picture,corner?'assets/comic-moves/lock-up.webp':loud?'assets/story-moments/saltline-front-row.webp':ComicHud.matchCrowd(b).art);
     panel.querySelector('blockquote').textContent=corner?'I’VE GOT YOU.':loud?'ONE MORE!':'THEY’RE WATCHING…';
     panel.querySelector('figcaption').textContent=corner?'Robby · Back in step':loud?'The front row joins in':'Still a quiet room';
     panel.dataset.speaker=corner?'you':'crowd';
@@ -19062,7 +19071,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   if(last.move==='chest-chop'){
     const picture=panel.querySelector('img');
     picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
-    picture.src=artworkURL('assets/crowd-inserts/chop-wince.webp');
+    setRingsideImage(picture,'assets/crowd-inserts/chop-wince.webp');
     panel.querySelector('blockquote').textContent=last.chopOnBeat?'OOOH!':'Oof!';
     panel.querySelector('figcaption').textContent='Front row';
     panel.dataset.speaker='crowd';panel.dataset.beat='exchange';panel.dataset.reaction='chop-crowd';
@@ -19076,8 +19085,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   if(firstTagPanel) {
     const picture=panel.querySelector('img');
     picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
-    const src=artworkURL(firstTagPanel.path);
-    if(picture.getAttribute('src')!==src)picture.src=src;
+    setRingsideImage(picture,firstTagPanel.path);
     panel.querySelector('blockquote').textContent=firstTagPanel.words;
     panel.querySelector('figcaption').textContent=firstTagPanel.caption;
     panel.dataset.speaker=firstTagPanel.kind==='first-tag-robby'?'you':'crowd';
@@ -19095,8 +19103,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
     const robby=b.tag.legal==='johnny', name=robby?'Robby':activeRingBilling(it);
     const picture=panel.querySelector('img');
     picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
-    const src=artworkURL(robby?'assets/robby/hot-tag-close.webp':'assets/wrestlers/bushido-hot-tag-close.webp');
-    if(picture.getAttribute('src')!==src)picture.src=src;
+    setRingsideImage(picture,robby?'assets/robby/hot-tag-close.webp':'assets/wrestlers/bushido-hot-tag-close.webp');
     panel.querySelector('blockquote').textContent='HOT TAG!';
     panel.querySelector('figcaption').textContent=name+' is legal';
     panel.dataset.speaker='you';
@@ -19165,6 +19172,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   // Start from the matched cut-out each time; use the billed identity, not
   // a generic portrait if somebody else is legal.
   picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
+  ComicHud.aimCrowdAtRing(picture,path);
   if(picture.getAttribute('src')!==src)picture.src=src;
   panel.querySelector('blockquote').textContent=words;
   panel.querySelector('figcaption').textContent=focusedWhip ? player : named?.speaker || (ref ? 'Referee' : useOpponent ? opponent : player);
@@ -19411,10 +19419,10 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
     const reactions=node('aside','walkout-reactions');
     reactions.dataset.level=mood.level;reactions.dataset.pose=mood.pose;
     const close=node('figure','walkout-reaction-close'), cut=node('figure','walkout-reaction-hands');
-    const shot=node('img');shot.alt='';shot.src=artworkURL(ComicHud.crowdArt(mood,fighter,walkoutVenue));
+    const shot=node('img');shot.alt='';setRingsideImage(shot,ComicHud.crowdArt(mood,fighter,walkoutVenue));
     const hands=node('img');
     hands.alt=mood.pose==='up'?'A front-row fan gives a thumbs-up.':'';
-    hands.src=artworkURL(mood.pose==='up'?'assets/crowd-inserts/fan-thumbs-up.webp':mood.detail);
+    setRingsideImage(hands,mood.pose==='up'?'assets/crowd-inserts/fan-thumbs-up.webp':mood.detail);
     const cheer=!fighter.heel && Number(crowdRating)>=5 ? fighter.name.toUpperCase()+'!' : mood.text;
     close.append(shot,node('figcaption','',cheer));
     cut.append(hands);
@@ -20088,14 +20096,12 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   const reaction=$('matchCrowdPanel'), crowdShot=reaction.querySelector('img');
   const tagCut=!!b.tag && !turn && !result;
   const crowdMood=ComicHud.matchCrowd(b);
-  const crowdSrc=artworkURL(ComicHud.crowdArt(crowdMood,b,b.carny==='party'?'yard':'hall'));
+  const crowdPath=ComicHud.crowdArt(crowdMood,b,b.carny==='party'?'yard':'hall');
   reaction.toggleAttribute('data-tag-cut',tagCut);
   if(tagCut) $('resultSummary').before(reaction);
   else if($('practiceCoach').nextElementSibling!==reaction)$('practiceCoach').after(reaction);
-  if(crowdShot.getAttribute('src')!==crowdSrc){
-    crowdShot.src=crowdSrc;
-    crowdShot.onerror=()=>{reaction.hidden=true;};
-  }
+  setRingsideImage(crowdShot,crowdPath);
+  crowdShot.onerror=()=>{reaction.hidden=true;};
   reaction.hidden=!tagCut && !$('vn').hasAttribute('data-print-sheet');
   reaction.querySelector('figcaption').textContent=tagCut?crowdMood.text:chant||(b.heat>=3?'The crowd’s with you!':'They’re watching…');
   const partyTieUp=b.carny==='party' && !b.drill && !b.tag && !b.mask && !b.heelLed && last?.move==='lock' && !result;
@@ -20106,7 +20112,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   const cut=$('exchangeCrowdPanel');
   cut.hidden=!printPayoff;
   if(printPayoff){
-    cut.querySelector('img').src=crowdSrc;
+    setRingsideImage(cut.querySelector('img'),crowdPath);
     cut.querySelector('figcaption').textContent=partyStrength && b.heat>last.heatBefore?'Push back!':chant || 'Eyes on the ring.';
     const streak=cut.querySelector('strong');
     streak.hidden=!(b.streak>=2);
@@ -20204,8 +20210,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   if (!last && crowdRallyCue(b)) {
     const rail=$('crowdInsert'), img=rail.querySelector('img');
     rail.dataset.call='kid-chant';
-    img.onerror=()=>{img.onerror=null;img.src=artworkURL('assets/crowd-inserts/front-row.webp');};
-    img.src=artworkURL('assets/crowd-inserts/kid-chant.webp');
+    img.onerror=()=>{img.onerror=null;setRingsideImage(img,'assets/crowd-inserts/front-row.webp');};
+    setRingsideImage(img,'assets/crowd-inserts/kid-chant.webp');
     rail.querySelector('figcaption').textContent=billedName().split(' ')[0]+'! '+billedName().split(' ')[0]+'!';
     rail.hidden=false;
   }
@@ -25060,6 +25066,7 @@ function kayfabePose(key,pose='ready') {
     ['bushido','merc','robby'].includes(key)?'assets/action-poses/pin/'+key+'-cover.webp':KAYFABE_SELLS[key];
   if(pose==='charge')art=KAYFABE_NPC_CELS[key]?'assets/wrestlers/action/'+KAYFABE_NPC_CELS[key]+'-strike.webp':KAYFABE_SPOTLIGHT[key];
   if(pose==='sell')art=KAYFABE_SELLS[key];
+  if(pose==='duke-guard')art=KAYFABE_SPOTLIGHT.duke;
   if(pose==='spotlight')art=KAYFABE_SPOTLIGHT[key];
   if(pose==='signature')art=KAYFABE_SIGNATURES[key]||KAYFABE_SPOTLIGHT[key];
   if(pose==='rise')art=KAYFABE_RISE[key]||KAYFABE_SELLS[key];
@@ -25091,8 +25098,9 @@ function kayfabeRingPoses(run) {
   if(run.lastVisual==='rival')return ['ready','sell'];
   if(run.lastVisual==='player')return ['sell','ready'];
   if(run.lastVisual==='trade')return ['sell','sell'];
-  if(run.lastVisual==='recover')return ['rise',kayfabeTell(run)==='brace'?'ready':'spotlight'];
-  return ['ready',kayfabeTell(run)==='brace'?'ready':'spotlight'];
+  const tell=kayfabeTell(run);
+  const rivalPose=run.active.opponent==='duke' || tell==='brace'?'ready':'spotlight';
+  return [run.lastVisual==='recover'?'rise':'ready',rivalPose];
 }
 function newKayfabe(player,seed=0) {
   if(!Object.hasOwn(KAYFABE_CAST,player))return null;
@@ -25245,7 +25253,8 @@ const KAYFABE_GIMMICKS=Object.freeze({
   rocco:{rush:'Rocco charges out of the tight corner.',brace:'Rocco digs in and dares you to move him.'},
   lucky:{pose:'Lucky stops to appeal to the referee. Again.'},
   cleric:{brace:'Cleric plants himself and spreads his arms. He wants you to come to him.',rush:'Cleric surges out as the lights flare.'},
-  merc:{rush:'Merc steps through the middle, right in your path.',pose:'Merc turns to taunt the crowd.'}
+  merc:{rush:'Merc steps through the middle, right in your path.',pose:'Merc turns to taunt the crowd.'},
+  duke:{rush:'The Duke squares up to you and comes forward.',brace:'The Duke sets his feet and keeps his eyes on you.',pose:'The Duke turns toward the front row. There’s your opening.'}
 });
 function kayfabePressure(run) {
   const tell=kayfabeTell(run);
@@ -25618,14 +25627,15 @@ function animateKayfabeFootwork(table,run,beat) {
     const blue=star.dataset.corner==='blue',gassed=blue&&run.wind<=2;
     const image=star.querySelector(':scope > img');
     const delay=beat?(beat.ms+45):0,side=blue?1:-1;
-    const breathe=gassed?'1.023 1.045':'1.016 1.030';
+    const facing=image.classList.contains('ktv-face-inward')?-1:1;
+    const rest=facing+' 1', breathe=(facing*(gassed?1.023:1.016))+' '+(gassed?1.045:1.030);
     image.animate([
-      {scale:'1 1',transformOrigin:'50% 99%'},
+      {scale:rest,transformOrigin:'50% 99%'},
       {scale:breathe,transformOrigin:'50% 99%'},
-      {scale:'1 1',transformOrigin:'50% 99%'}
+      {scale:rest,transformOrigin:'50% 99%'}
     ],{duration:blue?(gassed?1360:2150):2430,delay,iterations:Infinity,easing:'ease-in-out',id:'ktv-breathe'});
     if(star.dataset.pose==='ready'||star.dataset.pose==='spotlight'){
-      star.animate([{translate:'0 0'},{translate:(side*8)+'px 0'},{translate:(side*-3)+'px 0'},{translate:'0 0'}],
+      star.animate([{translate:'-50% 0'},{translate:'calc(-50% + '+(side*8)+'px) 0'},{translate:'calc(-50% + '+(-side*3)+'px) 0'},{translate:'-50% 0'}],
         {duration:blue?3450:3970,delay,iterations:Infinity,easing:'ease-in-out',id:'ktv-footwork'});
     }
   }
@@ -25639,7 +25649,7 @@ function prewarmKayfabeBeat(run,rival) {
   if(key===tvPrewarmKey)return;
   tvPrewarmKey=key;
   const paths=[...new Set([run.player,rival].flatMap(wrestler=>
-    ['ready','signature','sell','call-attack','cover','down'].map(pose=>kayfabePose(wrestler,pose))))];
+    ['ready','signature','sell','call-attack','cover','down',...(wrestler==='duke'?['duke-guard']:[])].map(pose=>kayfabePose(wrestler,pose))))];
   if(run.player==='robby')paths.push('assets/action-poses/robby-forearm.webp');
   if(run.player==='merc')paths.push(kayfabePose('merc','choke-lift'));
   tvPrewarmCels=paths.map(path=>{const img=new Image();img.src=artworkURL(path);return img;});
@@ -25684,27 +25694,30 @@ function renderKayfabe(beat=null){
     if(pose==='sell')v.dataset.reel='';
     if(pose==='rise' && (key==='rocco'||key==='shane'))v.dataset.kneeling='';
     const img=el('img');img.alt='';
-    const art=kayfabePose(key,pose);
-    // Painted cels own their orientation. A right-facing Rocco charge
-    // must be mirrored in the red corner just like Merc's ready stance.
-    const faceInward=(path,state)=>{
+    const ringLive=run?.phase==='match';
+    const dukeTaunt=ringLive && key==='duke' && side==='red' && pose==='ready'
+      && kayfabeTell(run)==='pose' && (!run.lastVisual || run.lastVisual==='recover');
+    if(dukeTaunt)v.dataset.taunting='';
+    const livePose=state=>ringLive && key==='duke' && state==='ready' && !dukeTaunt?'duke-guard':state;
+    const art=kayfabePose(key,livePose(pose));
+    const needsMirror=(path,state)=> {
+      if(state==='down' || (dukeTaunt && path===a.art))return false;
       const looksLeft=path===a.art?WALKOUT_IDLE_LEFT.has(key)&&key!=='rocco':
-        state==='cover' && /-cover\.webp$/.test(path) ? key!=='robby' :
-        (key==='shane'&&path===KAYFABE_SPOTLIGHT.shane);
-      img.classList.toggle('ktv-face-inward',!!run&&!finish&&side!=='gold'&&state!=='down'&&looksLeft!==(side==='red'));
+        (state==='cover' && /-cover\.webp$/.test(path)) ? key!=='robby' :
+        (state==='call-attack' && path.startsWith('assets/wrestlers/action/')) ||
+        (key==='duke' && path.endsWith('/duke-strike.webp')) ||
+        (key==='shane' && path===KAYFABE_SPOTLIGHT.shane);
+      return looksLeft!==(side==='red');
     };
+    const faceInward=(path,state)=>img.classList.toggle('ktv-face-inward',!!run&&!finish&&side!=='gold'&&needsMirror(path,state));
     img.src=artworkURL(art);faceInward(art,pose);
     if(beat && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches && side!=='gold'){
       const cel=(state,stage,shown=null)=>{
         const span=el('span','ktv-beat-cel');span.dataset.beatCel=stage;span.dataset.celPose=state;
         span.setAttribute('aria-hidden','true');
-        const path=shown?.path||kayfabePose(key,state);
+        const path=shown?.path||kayfabePose(key,livePose(state));
         span.style.setProperty('--ktv-cel','url("'+artworkURL(path)+'")');
-        const looksLeft=path===a.art?WALKOUT_IDLE_LEFT.has(key)&&key!=='rocco':
-          state==='cover' && /-cover\.webp$/.test(path) ? key!=='robby' :
-          state==='call-attack' && path.startsWith('assets/wrestlers/action/') ? true :
-          key==='shane'&&path===KAYFABE_SPOTLIGHT.shane;
-        span.classList.toggle('ktv-face-inward',shown ? shown.mirror : state!=='down'&&looksLeft!==(side==='red'));
+        span.classList.toggle('ktv-face-inward',shown ? shown.mirror : needsMirror(path,state));
         v.append(span);
       };
       if(beat.kind==='splash'){
@@ -25947,7 +25960,7 @@ function renderKayfabe(beat=null){
       const tvMood=ComicHud.crowdMood(kayfabeCrowdRating(run),{under:run.cover,heel:kayfabeHeel(run)});
       const rail=el('figure','ktv-rail');rail.dataset.reaction=tvMood.pose;rail.dataset.level=tvMood.level;
       const shot=el('img');shot.alt='';
-      shot.src=artworkURL(ComicHud.crowdArt(tvMood,run.active,'tv'));
+      setRingsideImage(shot,ComicHud.crowdArt(tvMood,run.active,'tv'));
       rail.append(shot,el('figcaption','',tvMood.text));panel.append(rail);
       for(const key of kayfabeChoices(run)){
         const label=(key==='signature'&&KAYFABE_SIGNATURE_LABELS[run.player])||KAYFABE_MOVES[key].label;
