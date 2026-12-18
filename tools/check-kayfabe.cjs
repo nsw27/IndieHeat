@@ -33,6 +33,12 @@ for(const pose of sightlines){
    assert.equal(buf.subarray(8,12).toString(),'WEBP',art);
  }
 }
+for(const wrestler of Object.keys(A.KAYFABE_CAST)){
+ const impact=A.kayfabePose(wrestler,'signature');
+ assert.notEqual(impact,A.kayfabePose(wrestler,'spotlight'),wrestler+' signature must not fall back to an idle cel');
+ assert.notEqual(impact,A.kayfabePose(wrestler,'ready'),wrestler+' signature must not reuse the ready cel');
+}
+
 const seeing=A.newKayfabe('bushido',0);
 assert.ok(A.kayfabeAngle(seeing,'focus'));
 assert.ok(A.kayfabeBell(seeing));
