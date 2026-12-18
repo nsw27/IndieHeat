@@ -47,15 +47,15 @@ const {chromium}=require('playwright');
    await card.press('Enter');
    assert.match(await page.locator('.ktv-callout').innerText(),/hold|shoulder|arm/i);
    await seed('merc',{charge:true,wind:5,momentum:2,rule:'nodq'});
-   assert.deepEqual(await cards(),{counter:'counter',hold:'hold',strike:'trade',signature:'chokeslam',shortcut:'strike',recover:'recover'});
+   assert.deepEqual(await cards(),{counter:'counter',hold:'hold',strike:'trade',signature:'chokeslam',shortcut:'no-dq',recover:'pressured-rest'});
    if(process.env.SHOT_DIR && width===1280){
     await page.evaluate(()=>Promise.all([...document.querySelectorAll('.ktv-board img,.ktv-rail img')].map(i=>i.decode().catch(()=>{}))));
     await page.screenshot({path:process.env.SHOT_DIR+'/kayfabe-inked-six-cards.png'});
    }
    await seed('robby',{other:2,wind:5,momentum:2,position:'ropes'});
-   assert.deepEqual(await cards(),{pin:'rope-break',centre:'drag',signature:'dive',recover:'recover'});
+   assert.deepEqual(await cards(),{pin:'rope-break',centre:'drag',signature:'dive',recover:'pressured-rest'});
    await seed('robby',{other:2,wind:5,momentum:2,position:'centre',holds:2});
-   assert.deepEqual(await cards(),{pin:'pin',submit:'submit',signature:'dive',recover:'recover'});
+   assert.deepEqual(await cards(),{pin:'pin',submit:'submit',signature:'dive',recover:'pressured-rest'});
    if(process.env.SHOT_DIR && width===1366){
     await page.evaluate(()=>Promise.all([...document.querySelectorAll('.ktv-board img,.ktv-rail img')].map(i=>i.decode().catch(()=>{}))));
     await page.screenshot({path:process.env.SHOT_DIR+'/kayfabe-inked-finish-cards.png'});
@@ -65,10 +65,13 @@ const {chromium}=require('playwright');
    await seed('bushido',{other:2,wind:5,momentum:2,thrall:true});
    assert.equal((await cards()).release,'release');
    const roster=await page.evaluate(()=>Object.keys(KAYFABE_CAST));
+   const signatures=new Set();
    for(const kit of roster){
     await seed(kit,{wind:5,momentum:2,turn:1});
     assert.equal((await cards()).hold,'hold');
-    assert.ok((await cards()).signature);
+    const pose=(await cards()).signature;
+    assert.ok(pose && !signatures.has(pose),kit+" must have its own signature art");
+    signatures.add(pose);
    }
    assert.deepEqual(errors,[]);
    console.log(width+'×'+height+': choice art, match canvas and stat chips fit throughout '+roster.length+' wrestlers, including six simultaneous calls, pin defence and keyboard selection.');

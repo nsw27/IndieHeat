@@ -20578,7 +20578,9 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     const actionInk=ComicHud.moveArt(suplex?'suplex':key,b,hasBushidoMatchArt(b,s,activeRingBilling(it)));
     if ((partyOpen && opponent==='Mister Clean' && key==='lock' && !$('matchPlateArt').hidden) || key==='party-test-strength') {
       const art=actionInk.querySelector('img');
-      if(art)art.src=artworkURL(key==='party-test-strength'?'assets/moments/party-clean-strength.webp':'assets/moments/party-clean-lock.webp');
+      const src=artworkURL(key==='party-test-strength'?'assets/moments/party-clean-strength.webp':'assets/moments/party-clean-lock.webp');
+      if(art)art.src=src;
+      actionInk.style.setProperty('--call-plate','url("'+src+'")');
       actionInk.dataset.callArt='scene';
     }
     button.append(actionInk);
@@ -25255,8 +25257,25 @@ const KAYFABE_SIGNATURE_LABELS=Object.freeze({
   ...KAYFABE_THROW_LABELS,...KAYFABE_STRIKE_SIGNATURES,
   bushido:'360 heel kick',merc:'Chokeslam',shane:'High side kick',
   rocco:'Running forearm smash',cal:'Rising forearm',robby:'Diving splash',
-  lucky:'Kneeling elbow drop',clean:'Sweeping lariat'
+  lucky:'Kneeling elbow drop',clean:'Sweeping lariat',
+  damian:'Leaping knee',nate:'Shoulder rush',cleric:'Cleric’s lariat'
 });
+const KAYFABE_SIGNATURE_CARD=Object.freeze({
+  bushido:'kick',merc:'chokeslam',robby:'dive',lucky:'elbow',shane:'side-kick',
+  crimson:'shoulder-block',leroy:'cheap-forearm',rocco:'running-forearm',cal:'rising-forearm',
+  clean:'sweep',tex:'power-slam',connor:'ring-slam',duke:'power-toss',bull:'heavy-throw',
+  accountant:'closing-slam',damian:'leaping-knee',nate:'shoulder-rush',cleric:'cleric-lariat'
+});
+function kayfabeCardPose(run,key){
+  const tell=kayfabeTell(run);
+  return ({
+    counter:tell==='rush'?'counter':'advance',hold:'hold',strike:tell==='rush'?'trade':'strike',
+    recover:tell==='rush'||(run.retreat||0)>=1?'pressured-rest':'recover',
+    signature:KAYFABE_SIGNATURE_CARD[run.player],shortcut:'no-dq',
+    pin:kayfabeRivalRope(run)?'rope-break':'pin',submit:'submit',centre:'drag',
+    kickout:'kickout',rope:'rope',stay:'down',release:'release'
+  })[key];
+}
 const KAYFABE_RISE=Object.freeze({
   // Additional approved one-knee recovery cels are registered here.
   accountant:'assets/kayfabe/poses/accountant-rise.webp',bull:'assets/kayfabe/poses/bull-rise.webp',
@@ -26382,12 +26401,7 @@ function renderKayfabe(beat=null,meterBefore=null){
             } else step(run.phase==='finale'&&run.player==='leroy'?['sacrificeCut']:run.phase!=='match'?['bell']:[],null,before);
           });
         call.dataset.move=key;
-        const signaturePose={bushido:'kick',shane:'kick',merc:'chokeslam',robby:'dive',lucky:'elbow',
-          crimson:'strike',leroy:'strike',rocco:'strike',cal:'strike',clean:'strike'};
-        const pose=({counter:read==='rush'?'counter':'advance',hold:'hold',strike:read==='rush'?'trade':'strike',
-          recover:'recover',signature:signaturePose[run.player]||(KAYFABE_THROW_LABELS[run.player]?'lift':'rally'),
-          shortcut:'strike',pin:kayfabeRivalRope(run)?'rope-break':'pin',submit:'submit',centre:'drag',
-          kickout:'kickout',rope:'rope',stay:'down',release:'release'})[key];
+        const pose=kayfabeCardPose(run,key);
         const copy=el('span','ktv-choice-copy');
         copy.append(el('strong','ktv-choice-title',call.textContent));
         call.replaceChildren(ComicHud.choiceSilhouette(pose),copy);

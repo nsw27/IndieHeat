@@ -182,9 +182,21 @@ const ComicHud = (() => {
   // Full-bleed artwork is separate from the ring sprite library. Generic
   // variants keep the illustrated move family rather than borrow an actor.
   const panelArt='assets/comic-moves/';
+  // These authored calls show their exact beat rather than using Regroup.
+  const storyCallArt=Object.freeze({
+    'lawn-comeback':'break-hold','lawn-cut-breathe':'rest-in-hold',
+    'lawn-cut-sell':'sell-on-knee','lawn-hope-clap':'rally-on-knee',
+    'lawn-hope-reach':'almost-rope','lucky-cut-in':'interrupt-argument',
+    'lucky-join-in':'join-the-bit','lucky-reset':'rest-while-he-argues',
+    'pair-hot-screen':'apron-screen','party-rope-break':'clean-break',
+    'scramble-call':'simple-exchange','scramble-crowd':'front-row-comeback',
+    'shane-take-cue':'clothesline-cue','shane-bank-cue':'bank-the-hold',
+    'ground-back-off':'back-off','party-test-strength':'test-strength'
+  });
   function movePicture(key,bout,storyBushido=false) {
     const bushido=storyBushido && !bout?.mask && bout?.bushidoGear!==false;
     const ink=moveInk(key,bout,bushido);
+    if(Object.hasOwn(storyCallArt,key))return {ink:storyCallArt[key],src:'assets/comic-choices/story-'+storyCallArt[key]+'.webp',scene:true,illustrated:true};
     let panel;
     if(key==='pair-hot') panel=bushido ? bout?.tag?.legal==='you' ? 'bushido-to-robby' :
       bout?.tag?.legal==='johnny' ? 'robby-to-bushido' : 'hot-tag' : 'hot-tag';
@@ -205,13 +217,16 @@ const ComicHud = (() => {
     const tile=artStrip(art.ink,'comic-move-art',art.src);
     if(art.src===panelArt+'bushido-heel-kick.webp') tile.dataset.heelFinisher='';
     if(key==='party-high-five')tile.dataset.focal='high-five';
-    tile.dataset.callArt=art.scene?'scene':'plate';
+    tile.dataset.callArt=art.illustrated?'inked':art.scene?'scene':'plate';
     tile.style.setProperty('--call-plate','url("'+artworkURL(art.src)+'")');
     return tile;
   }
   // Matching portrait-scale art for each call, independent of the roster.
   const choicePoses=new Set(['advance','counter','hold','strike','trade','recover','pin','kickout',
-    'rope','down','drag','lift','kick','dive','release','rally','chokeslam','elbow','submit','rope-break']);
+    'rope','down','drag','lift','kick','dive','release','rally','chokeslam','elbow','submit','rope-break',
+    'side-kick','shoulder-block','cheap-forearm','running-forearm','rising-forearm','sweep',
+    'power-slam','ring-slam','power-toss','heavy-throw','closing-slam','leaping-knee',
+    'shoulder-rush','cleric-lariat','no-dq','pressured-rest']);
   function choiceSilhouette(pose){
     const art=document.createElement('span');
     art.className='choice-silhouette';art.dataset.pose=pose;
