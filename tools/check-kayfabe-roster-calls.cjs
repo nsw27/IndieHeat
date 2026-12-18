@@ -55,6 +55,63 @@ const {chromium}=require('playwright');
    await setup('bushido','rocco');await call('recover');
    const enemy=await frame(195);
    assert.equal(enemy[1].frames[0].stage,'call-first');assert.ok(enemy[1].frames[0].path.includes('rocco-strike.webp'));
+   for(const [player,rival,hp] of [['tex','rocco',6],['connor','shane',8],['duke','bushido',6],['bull','merc',8],['accountant','robby',6]]){
+     await setup(player,rival);
+     await page.evaluate(hp=>{Object.assign(kayfabeRun,{wind:5,momentum:2,other:hp});renderKayfabe();},hp);
+     await ring.locator('.ktv-star > img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+     const signature=page.locator('#ktvControls [data-move=signature]');
+     assert.doesNotMatch(await signature.innerText(),/hit your signature/i);
+     await call('signature');
+     assert.equal(await ring.getAttribute('data-roster-throw'),'');
+     assert.equal(await ring.getAttribute('data-mat-impact'),'solid');
+     const before=await frame(200),contact=await frame(365),landing=await frame(520),final=await frame(950);
+     for(const sample of [before,contact,landing,final])assert.deepEqual(sample.map(x=>x.frames.length),[1,1]);
+     assert.deepEqual(contact.map(x=>x.kit),[player,rival]);
+     assert.equal(contact[0].frames[0].stage,'throw-drive');
+     assert.ok(contact[0].frames[0].path.includes('/'+player+'-slam.webp'));
+     assert.equal(contact[0].frames[0].flip,true);
+     assert.equal(contact[1].frames[0].stage,'throw-flight');
+     assert.equal(landing[1].frames[0].stage,'throw-down');
+     assert.ok(await page.evaluate(()=>kayfabeRun.other)<hp,'Signature still deals damage');
+     if(process.env.SHOT_DIR && player==='tex'){
+       for(const [time,phase] of [[270,'load'],[380,'drive'],[520,'land']]){
+         await frame(time);await page.screenshot({path:process.env.SHOT_DIR+'/tex-throw-'+phase+'-'+width+'.png'});
+       }
+     }
+   }
+   for(const [player,rival,art] of [['crimson','cal','crimson-impact.webp'],['leroy','tex','leroy-impact.webp']]){
+     await setup(player,rival);
+     await page.evaluate(()=>{Object.assign(kayfabeRun,{wind:5,momentum:2,other:6});renderKayfabe();});
+     await ring.locator('.ktv-star > img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+     const signature=page.locator('#ktvControls [data-move=signature]');
+     assert.match(await signature.innerText(),/shoulder block|cheap.shot forearm/i);
+     await call('signature');
+     const hit=await frame(207);
+     assert.equal(hit[0].frames[0].stage,'call-first');
+     assert.ok(hit[0].frames[0].path.includes('/'+art));
+     assert.equal(hit[0].frames[0].flip,false);
+     assert.ok(await page.evaluate(()=>kayfabeRun.other)<6);
+     if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/'+player+'-signature-'+width+'.png'});
+   }
+   const ropeQuotes=await page.evaluate(()=>{
+     const run=newKayfabe('tex',1);
+     kayfabeAngle(run,'focus');kayfabeBell(run);
+     Object.assign(run,{wind:2,other:2,momentum:3,position:'centre'});
+     const before=JSON.stringify(run), probe=(r,k)=>kayfabeMovePreview(r,k).effects.map(e=>e.text);
+     const standard=probe(run,'recover');
+     const cage=probe({...run,active:{...run.active,rule:'cage'}},'recover');
+     const injured=probe({...run,theirDamage:{...run.theirDamage,legs:2}},'recover');
+     const atRopes={...run,position:'ropes'};
+     const move=probe(atRopes,'centre'), pin=probe(atRopes,'pin');
+     return {standard,cage,injured,move,pin,untouched:before===JSON.stringify(run)};
+   });
+   assert.ok(ropeQuotes.standard.includes('Rival can reach a rope'));
+   assert.ok(!ropeQuotes.cage.includes('Rival can reach a rope'));
+   assert.ok(!ropeQuotes.injured.includes('Rival can reach a rope'));
+   assert.ok(ropeQuotes.move.includes('Rival loses the rope escape'));
+   assert.ok(ropeQuotes.pin.includes('Rope break'));
+   assert.ok(!ropeQuotes.pin.some(x=>x.includes('Wins')));
+   assert.ok(ropeQuotes.untouched);
    await page.emulateMedia({reducedMotion:'reduce'});await setup('cal','shane');await call('strike');
    assert.equal(await ring.locator('.ktv-beat-cel').count(),0);
    assert.equal(await ring.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.id.startsWith('ktv-')).length),0);

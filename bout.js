@@ -3170,14 +3170,14 @@ function tagChoiceRead(b, move) {
     case 'pair-hot-screen': return 'Recover 1 of your Stamina · Spend 1 of Robby’s · Ref sees your corner for the finish · Crowd eases';
     case 'pair-hot': return t.lane ? 'Visible tag · Bigger crowd reaction' : 'Draw the ref around first · Costs 1 stamina';
     case 'pair-double': return tagFiveCountReady(b) ? 'Clear the ring before five' : t.sync>=3&&stamina>=2 ? 'Ready · Costs the legal wrestler 2 stamina' : t.sync<3 ? 'Risky · Needs at least 3 Teamwork' : 'Risky · Legal wrestler needs 2 stamina';
-    case 'pair-use-shortcut': return t.lane ? 'The ref sends the extra wrestler back out' : 'The ref misses it, but your corner falls out of step';
+    case 'pair-use-shortcut': return t.lane ? 'The ref is watching. The shortcut will fail' : 'Risk the shortcut for a cheer without tagging. Costs Teamwork';
     case 'pair-stop-shortcut': return t.lane ? 'Clean tag · Builds Teamwork' : 'Clean tag once the ref turns · Costs 1 stamina';
     case 'pair-stay': return 'Keep the same wrestler legal · No wear'+
       (stamina < 6 ? ' · Recover 1 Stamina' : ' · Stamina already full')+
       (t.sync < 4 ? ' · Build Teamwork' : '');
     case 'pair-fresh-finish': return 'Ref can see the tag · Keep the booked winner · Crowd cools a little';
     case 'pair-recall-finish': return 'Get back in sync · Keep the booked winner · Crowd cools a little';
-    case 'pair-near-save': return 'Their corner can still break the count. No change to who’s legal';
+    case 'pair-near-save': return 'Their partner is in position to break the count. Open a follow-up without switching the legal wrestler';
     case 'pair-screen-save': return 'Your spare cuts off their spare. Finish with the same wrestler legal';
     case 'pair-bait-save': return 'Sell the fake to pull him in. Your own corner gets less warning';
     case 'pair-simple': return 'Keep the booked result · +1 base Rep · Skip the full sequence';
