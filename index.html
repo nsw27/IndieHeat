@@ -17373,7 +17373,7 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
 function resultIsHeelKick(last) { return ['bushido-360','kick-booked-pin'].includes(last?.move) && last?.result?.heelKick===true; }
 function ringMoveBeat(impact,b) {
   if(impact==='clothesline' && b?.last?.move==='rebound-clothesline')
-    return {...MOVE_BEATS.clothesline,delay:.19,duration:.76,line:'Clothesline on the rebound'};
+    return {...MOVE_BEATS.clothesline,delay:.27,duration:.90,line:'Clothesline on the rebound'};
   const base=MOVE_BEATS[impact];
   if(impact==='chop' && b.last?.chopOnBeat)
     return {...base,jolt:[7,2],scale:1.07,line:'The chop lands on the cue'};
@@ -17695,6 +17695,12 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
   const entry = preloadOpponentDown(stance), last = it.b.last;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const live=animate && !FAST && !reduced;
+  // Warm the actual SVG image, not just an offscreen Image decoder. Keep
+  // the mat cel in the paint tree before the falling cel hands over.
+  const warmRebound=!!entry?.aspect && !reduced &&
+    (it.b.reboundRun==='incoming' || last?.move==='rebound-clothesline');
+  $('boutArt').toggleAttribute('data-rebound-mat-ready',warmRebound);
+  if(warmRebound)layoutOpponentDown($('boutArt'),entry,'impact');
   const followsGround=last && ['ground-leg-drop','ground-elbow-drop','ground-back-off'].includes(last.move);
   const risePath=entry && OPPONENT_RISE_ART[opponentSellingArt(stance,opponentSellBilling(it))];
   const rise=risePath && warmRingPersona(risePath);
@@ -17745,12 +17751,14 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
   }
   const beat = ringMoveBeat(impact,it.b);
   const finishLanding = ['heel360','chokeslam'].includes(impact) && live;
+  const reboundLanding = live && last.move==='rebound-clothesline' && $('boutArt').dataset.oppArt==='true';
+  const renderedLanding = finishLanding || reboundLanding;
   const delay = reduced || FAST || !beat ? 0 : Math.round((beat.delay+(beat.recoil||0))*1000) + (['slam','heel360','chokeslam'].includes(impact) ? 0 : 105);
   const now = challengeNow();
   clearOpponentDown();
-  const state = liveOpponentDown = {entry,item:it,last,timed:true,mode:pin?'pin':'impact',bounce:finishLanding || live && ['slam','arm-drag'].includes(impact),starts:finishLanding?Infinity:now+delay,ends:pin?Infinity:now+delay+1140};
+  const state = liveOpponentDown = {entry,item:it,last,timed:true,mode:pin?'pin':'impact',bounce:renderedLanding || live && ['slam','arm-drag'].includes(impact),starts:renderedLanding?Infinity:now+delay,ends:pin?Infinity:now+delay+1140};
   const refresh = () => { if (liveOpponentDown === state) syncOpponentDown(); };
-  if (finishLanding) {
+  if (renderedLanding) {
     // The rendered recoil can start a frame (or one slow paint) after renderBout.
     // Let that animation finish before swapping to the separate mat sprite.
     const art=$('boutArt'), opponent=$('paintedOpponent');
@@ -17759,13 +17767,14 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
       state.cancelLanding();
       if (liveOpponentDown !== state || s.q?.[s.qi] !== it || it.b.last !== last) return;
       state.starts=challengeNow();
+      if(reboundLanding)state.ends=state.starts+1140;
       refresh();
       if (art.dataset.opponentDown) playCues(['mat']);
     };
     const fallback=delayChallenge(art,land,delay+650);
     state.cancelLanding=()=>{stop.abort();cancelChallengeJob(fallback);};
     opponent.addEventListener('animationend',event=>{
-      if(event.target===opponent && event.animationName===(impact==='chokeslam'?'merc-chokeslam-sell':'heel360-recoil'))land();
+      if(event.target===opponent && event.animationName===(reboundLanding?'rebound-into-line':impact==='chokeslam'?'merc-chokeslam-sell':'heel360-recoil'))land();
     },{signal:stop.signal});
   } else {
     const jobs=[];
@@ -17880,9 +17889,10 @@ function stageChestChop(){
   const art=$('boutArt');
   art.toggleAttribute('data-chop-aim',true);updateBoutCamera();
 }
-function layoutWhipBrace(center,brace) {
+function layoutWhipBrace(center,brace,id='boutActionArt') {
   const h=100,w=h*brace.aspect,x=center-91-w*.76;
-  setSvgArt($('boutActionArt'),'assets/action-poses/bushido-rebound-brake.webp',{x,y:137-h,width:w,height:h});
+  setSvgArt($(id),'assets/action-poses/bushido-rebound-brake.webp',{x,y:137-h,width:w,height:h});
+  if(id!=='boutActionArt')return;
   const planted=$('boutKickShadow');
   for(const [attr,value] of Object.entries({cx:x+w*.50,cy:136,rx:w*.29}))planted.setAttribute(attr,value);
 }
@@ -17945,6 +17955,25 @@ function layoutMoveAccent(art) {
   }
   const view=art.viewBox.baseVal;
   const floor=141;
+  if(pose==='clothesline' && art.hasAttribute('data-rebound-clothesline')){
+    const target=$('oppGlow');
+    const isShane=ringOpponentPath===OPPONENT_SELL_ART.shane;
+    const measured=target.hasAttribute('href') && target.dataset.ready==='true';
+    // Contact uses ring coordinates, not projected screen pixels. The
+    // opponent steps onto the same mat plane as the attacker at contact.
+    const brace=matchPoseReady['bushido-rebound-brake'];
+    if(brace?.aspect)layoutWhipBrace(center,brace,'boutSetupArt');
+    const tx=-3,ty=18;
+    const shoulderX=measured ? 656-(+target.getAttribute('x')+(+target.getAttribute('width'))*(isShane?.44:.52))+tx : center;
+    const shoulderY=measured ? +target.getAttribute('y')+(+target.getAttribute('height'))*(isShane?.236:.24)+ty : 66;
+    const forearmX=.865,forearmY=.25;
+    const h=Math.max(88,Math.min(110,(floor-shoulderY)/(1-forearmY))),w=h*sprite.aspect;
+    const left=shoulderX-w*forearmX,top=floor-h;
+    setSvgArt(image,'assets/action-poses/bushido-clothesline.webp',{x:left,y:top,width:w,height:h});
+    for(const [attr,value] of Object.entries({cx:left+w*.67,cy:floor-1,rx:w*.29}))shadow.setAttribute(attr,value);
+    $('boutActionFX').setAttribute('transform','translate('+shoulderX+' '+(top+h*forearmY)+')');
+    return;
+  }
   if(pose==='heel360'){
     // The trimmed horizontal cel includes an extended leg, so its full
     // width is not standing height. Match body/head size and place the heel

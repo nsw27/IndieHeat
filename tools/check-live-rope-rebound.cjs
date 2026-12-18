@@ -83,15 +83,41 @@ const {chromium}=require('playwright');
    assert.deepEqual(options,['rebound-catch','rebound-clothesline','rebound-dropkick']);
    const before=await page.evaluate(()=>{const b=s.q[0].b;return [b.wind,b.heat,b.wear,b.finish];});
    const move=!reduced?'rebound-clothesline':'rebound-catch';
+   if(move==='rebound-clothesline')await page.clock.install();
    await choose(move);
    assert.equal(await page.evaluate(()=>s.q[0].b.last.move),move);
    assert.equal((await snap(345)).anim,false,'The follow-up does not replay the rope contact');
    if(move==='rebound-clothesline'){
-    const returning=await snap(0),contact=await snap(190);
+    await page.clock.pauseAt(await page.evaluate(()=>Date.now()+4));
+    const returning=await snap(0),contact=await snap(270);
     assert.deepEqual([returning.runner,returning.depth],[readyToReturn.runner,readyToReturn.depth],'He starts the return from the choice pose');
-    assert.deepEqual([contact.runner,contact.depth],['-3px',1],'Clothesline reaches full size at the return mark');
-    const burstDelay=await page.evaluate(()=>Math.round($('boutContactInk').querySelector('.contact-strike-snap').getAnimations()[0].effect.getTiming().delay));
-    assert.equal(burstDelay,190,'Impact ink and contact share the same cue');
+    assert.deepEqual([contact.runner,contact.depth],['-3px 18px',1],'Both wrestlers meet on the same mat plane');
+    const contactMarks=await page.evaluate(async()=>{
+      const hit=$('boutActionArt'),target=$('oppGlow'),ink=$('boutContactInk');
+      const anchor=(image,u,v)=>new DOMPoint(+image.getAttribute('x')+u*(+image.getAttribute('width')),
+        +image.getAttribute('y')+v*(+image.getAttribute('height'))).matrixTransform(image.getScreenCTM());
+      const hand=anchor(hit,.865,.25),shoulder=anchor(target,.44,.236);
+      const spark=new DOMPoint(0,0).matrixTransform(ink.getScreenCTM());
+      const point=async(n,u,v)=>{
+        const pic=new Image();pic.src=n.getAttribute('href');await pic.decode();
+        const canvas=document.createElement('canvas');canvas.width=pic.naturalWidth;canvas.height=pic.naturalHeight;
+        const ctx=canvas.getContext('2d');ctx.drawImage(pic,0,0);
+        return ctx.getImageData(Math.floor(canvas.width*u),Math.floor(canvas.height*v),1,1).data[3];
+      };
+      return {gap:Math.hypot(hand.x-shoulder.x,hand.y-shoulder.y),inkGap:Math.hypot(spark.x-shoulder.x,spark.y-shoulder.y),
+        arm:await point(hit,.865,.25),shoulder:await point(target,.44,.236),
+        delay:Math.round(ink.querySelector('.contact-strike-snap').getAnimations()[0].effect.getTiming().delay)};
+    });
+    assert.ok(contactMarks.arm>200&&contactMarks.shoulder>200,JSON.stringify(contactMarks));
+    assert.ok(contactMarks.gap<3&&contactMarks.inkGap<8,JSON.stringify(contactMarks));
+    assert.equal(contactMarks.delay,288,'Ink follows contact by one frame and never precedes it');
+    assert.equal(await page.evaluate(()=>$('boutArt').dataset.opponentDown),undefined,'The receiver remains upright on the actual contact frame');
+    if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/'+mode+'-line-contact.png'});
+    await page.evaluate(()=>{
+      const sell=$('paintedOpponent').getAnimations().find(a=>a.animationName==='rebound-into-line');
+      if(sell)sell.finish();
+    });
+    await page.clock.runFor(50);
     assert.deepEqual(await page.evaluate(()=>{const b=s.q[0].b;return [b.wind,b.heat,b.wear,b.finish,b.position,b.reboundRun,b.last.motion];}),
       [before[0]-1,before[1]+2,before[2],before[3],'centre','spent','strike']);
     await page.waitForFunction(()=>$('boutArt').dataset.opponentDown==='impact');
