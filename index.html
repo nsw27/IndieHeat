@@ -5872,8 +5872,10 @@ function circuitWrestlerStand(entry=circuitWrestler()) {
   return entry?.art || (entry?.file?'assets/wrestlers/'+entry.file:'');
 }
 function circuitWrestlerPose(entry,pose,move='') {
-  return entry?.style==='original' && pose!=='stance'
-    ? 'assets/circuit-original/'+(pose==='guard'?'sell':['dropkick','clothesline'].includes(move)?move:'strike')+'.webp' : circuitWrestlerStand(entry);
+  if(entry?.style==='original' && pose!=='stance')
+    return 'assets/circuit-original/'+(pose==='guard'?'sell':['dropkick','clothesline'].includes(move)?move:'strike')+'.webp';
+  const stance=circuitWrestlerStand(entry);
+  return pose==='guard' ? opponentSellingArt(stance,entry?.name)||stance : stance;
 }
 function circuitWrestlerDown(entry=circuitRingRoster()) {
   if(entry?.style==='original')return 'assets/circuit-original/down.webp';
@@ -6685,7 +6687,8 @@ function castArt(who, mood) {
 const OWN_RING_KIT_BY_STANCE = Object.freeze({
   'assets/wrestlers/dazza-ring.webp':'dazza',
   'assets/wrestlers/nico-ring.webp':'nico',
-  'assets/wrestlers/cade-ring.webp':'cade'
+  'assets/wrestlers/cade-ring.webp':'cade',
+  'assets/wrestlers/crimson-star-ring.webp':'crimson'
 });
 const NAMED_WRESTLER_ART = {
   'dazza blaze':{n:'dazza-ring.webp'},
@@ -17170,10 +17173,18 @@ function updateBoutCamera() {
         const path=circuitWrestlerPose(roster,pose,matchMoveBeat(bout?.last,bout));
         const airborne=path.endsWith('/circuit-original/dropkick.webp');
         const running=path.endsWith('/circuit-original/clothesline.webp');
-        const native=roster.style==='original'?CIRCUIT_ORIGINAL_ASPECT[path.split('/').at(-1).split('.')[0]] || .68:.68;
+        const decoded=warmRingPersona(path);
+        if(!decoded.complete)decoded.addEventListener('load',updateBoutCamera,{once:true});
+        const ratio=decoded.naturalWidth/decoded.naturalHeight;
+        const native=roster.style==='original'?CIRCUIT_ORIGINAL_ASPECT[path.split('/').at(-1).split('.')[0]] || .68:ratio||.68;
         const [left,top,span,tall,aspect]=PORTRAIT_FRAMES[path] || [0,0,1,1,native];
-        const height=(airborne?68:roster.style==='original' && pose==='guard'?95:105)/tall,width=height*aspect,center=airborne?218:running?219:166,floor=airborne?119:140;
-        for(const [key,value] of Object.entries({x:center-width*(left+span/2),y:floor-height*(top+tall),width,height}))player.setAttribute(key,value);
+        const selling=pose==='guard' && path!==circuitWrestlerStand(roster);
+        const height=(airborne?68:selling?95:105)/tall,width=height*aspect,center=airborne?218:running?219:166,floor=airborne?119:140;
+        const x=center-width*(left+span/2);
+        for(const [key,value] of Object.entries({x,y:floor-height*(top+tall),width,height}))player.setAttribute(key,value);
+        const facing=circuitReplayPartner(s);
+        if(!selling && WALKOUT_IDLE_LEFT.has(facing) && facing!=='rocco')player.setAttribute('transform','translate('+(2*x+width)+' 0) scale(-1 1)');
+        else player.removeAttribute('transform');
         paintBushidoContacts(center,width*span,airborne?140:floor);
         art.dataset.playerGround='ready';
       } else if (!stance || ready?.aspect || art.dataset.approvedGear!=='false') {
@@ -18421,6 +18432,7 @@ const PIN_POSES = Object.freeze({
   'dazza-cover':'assets/wrestlers/action/dazza-cover.webp',
   'nico-cover':'assets/wrestlers/action/nico-cover.webp',
   'cade-cover':'assets/wrestlers/action/cade-cover.webp',
+  'crimson-cover':'assets/kayfabe/poses/crimson-cover.webp',
   'original-cover':'assets/circuit-original/cover.webp',
   'original-down':'assets/circuit-original/down.webp',
   'ollie-cover':OLLIE_RING.cover,
@@ -18529,7 +18541,8 @@ function layoutRingCover() {
   shade('coverBackContact',opponentCut+vw*.29,backY,vw*.22,2.4);
   setImage('coverPressArt',press,{x:coverRight-cw,y:mat-ch,width:cw,height:ch});
   const presser=$('coverPressArt');
-  if(under && winner==='robby') presser.setAttribute('transform','translate('+(coverRight*2-cw)+' 0) scale(-1 1)');
+  const faceLeft=!!NPC_RING_STYLES[winner]; // NPC cels are authored for the right-hand lane.
+  if(under ? ['robby','crimson'].includes(winner) : faceLeft) presser.setAttribute('transform','translate('+(coverRight*2-cw)+' 0) scale(-1 1)');
   else presser.removeAttribute('transform');
   shade('coverPressShadow',coverRight-cw*.57,mat-2,cw*.32,3.4);
   if(style==='lateral'){
@@ -19755,6 +19768,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   const fightbackPose=!roster && !mercRingLook(b) && b.bushidoGear!==false && !b.drill && !b.tag && !turn && !result &&
     last?.motion==='strike' && ['reel-take-back','call-comeback','rehearsed-comeback','steady-comeback'].includes(last.move);
   art.toggleAttribute('data-fightback-pose',fightbackPose);
+  if(!roster)for(const pose of ['stance','reach','guard'])bushidoMatchArt[pose].removeAttribute('transform');
   if (mercRingLook(b)) {
     for (const [pose, file] of Object.entries(MERC_RING)) {
       const href=artworkURL('assets/action-poses/merc-'+file+'.webp');
@@ -20024,7 +20038,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     }
   }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2140);
   ringFrame.querySelector('.suplex-cut-in')?.remove();
-  const panel = last && COMIC_SIGNATURE_PLATES[comicFrameKind(last,b)];
+  const panel = last && signaturePlate(comicFrameKind(last,b),coverPlayer(it),pinnedOpponentStance(it));
   if (animate && panel) {
     const cut=document.createElement('img');
     cut.className='suplex-cut-in';
@@ -21185,8 +21199,9 @@ function comicActors(frame) {
       return [['pair',pair],['ref',PIN_POSES['ref-slap']]];
     const own=PIN_POSES[OWN_RING_KIT_BY_STANCE[opponent]+'-cover'];
     const cover=under ? (own || (style ? 'assets/wrestlers/action/'+style+'-cover.webp' : opponent)) : playerCover;
-    if (under) return [['left-low',(kind==='kickout' && PIN_POSES[partner+'-escape']) || playerDown],['cover-right',cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
-    return [['right-low',fallen],['cover-left',cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
+    const faceLeft=under ? /\/(robby|crimson)-cover\.webp$/.test(cover) : !!NPC_RING_STYLES[partner];
+    if (under) return [['left-low',(kind==='kickout' && PIN_POSES[partner+'-escape']) || playerDown],['cover-right'+(faceLeft?' mirror':''),cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
+    return [['right-low',fallen],['cover-left'+(faceLeft?' mirror':''),cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
   }
   if (kind==='npc-strike' || kind==='npc-slam') {
     const src=style ? 'assets/wrestlers/action/'+style+(kind==='npc-slam'?'-slam':'-strike')+'.webp' : opponent;
@@ -21194,17 +21209,25 @@ function comicActors(frame) {
   }
   if(kind==='heel360')return [['strike','assets/action-poses/bushido-heel360.webp'],['right-low',fallen]];
   if(kind==='chokeslam')return [['strike','assets/action-poses/merc-chokeslam.webp'],['right-low',fallen]];
+  const throwBeat=['slam','suplex','powerbomb'].includes(kind);
+  if(throwBeat && avatar && NPC_RING_STYLES[partner] && !['bushido','merc','robby'].includes(partner))
+    return [['named-throw','assets/wrestlers/action/'+partner+'-slam.webp'],['right-low',fallen]];
   const originalMove=partner==='original' && ['clothesline','dropkick'].includes(kind);
   const matching=COMBAT_POSE_GEARS[partner]?.includes(kind);
   return [[originalMove||matching?'strike':'left',originalMove?'assets/circuit-original/'+kind+'.webp':matching?'assets/action-poses/'+partner+'-'+kind+'.webp':ready],
     [['slam','leg-drop','elbow-drop'].includes(kind)?'right-low':'right',['slam','leg-drop','elbow-drop'].includes(kind)?fallen:opponent]];
+}
+function signaturePlate(kind,partner,opponent) {
+  const cast=kind==='powerbomb' ? ['merc','assets/wrestlers/bcw-brace.png']
+    : ['suplex','crossbody'].includes(kind) ? ['bushido','assets/wrestlers/mismatched-punk.png'] : null;
+  return cast && partner===cast[0] && opponent===cast[1] ? COMIC_SIGNATURE_PLATES[kind] : '';
 }
 function comicReplayPlate(frame) {
   if (frame.kind==='tag') {
     const slug=frame.namedTag ? (frame.partner==='robby'?'bushido-to-robby':'robby-to-bushido') : 'hot-tag';
     return 'assets/comic-moves/'+slug+'.webp';
   }
-  return Object.hasOwn(COMIC_SIGNATURE_PLATES,frame.kind) ? COMIC_SIGNATURE_PLATES[frame.kind] : '';
+  return signaturePlate(frame.kind,frame.partner,frame.opponent);
 }
 function openComicReplay(it,trigger) {
   if (document.querySelector('.comic-replay[open]') || s.q?.[s.qi]!==it || !validComicPanels(it.comicPanels)) return;
@@ -25055,7 +25078,8 @@ const KAYFABE_SIGNATURE_LABELS=Object.freeze({
 });
 const KAYFABE_RISE=Object.freeze({
   bushido:'assets/action-poses/bushido-sell-rise.webp',merc:'assets/action-poses/merc-sell-rise.webp',leroy:'assets/leroy/ring-recover.webp',
-  rocco:'assets/wrestlers/rocco-rise.webp',shane:'assets/wrestlers/shane-rise.webp'
+  rocco:'assets/wrestlers/rocco-rise.webp',shane:'assets/wrestlers/shane-rise.webp',
+  cal:'assets/wrestlers/cal-rise.webp',lucky:'assets/wrestlers/lucky-rise.webp'
 });
 const KAYFABE_DOWN_KEYS=Object.freeze({
   cal:'cal-ready',shane:'shane-ring',tex:'tex-ready',cleric:'declan',robby:'robby',damian:'mismatched-punk',
@@ -25065,31 +25089,50 @@ const KAYFABE_DOWN_KEYS=Object.freeze({
 const KAYFABE_OWN_COVERS=Object.freeze({crimson:'assets/kayfabe/poses/crimson-cover.webp',leroy:'assets/kayfabe/poses/leroy-cover.webp'});
 const KAYFABE_NPC_CELS=Object.freeze({rocco:'rocco',shane:'shane',tex:'tex',cal:'cal',nate:'nate',lucky:'lucky',connor:'connor',duke:'duke',bull:'bull',accountant:'accountant',clean:'clean',cleric:'declan',damian:'venom'});
 const KAYFABE_CALL_ATTACKS=Object.freeze({
+  crimson:'assets/kayfabe/signatures/crimson-impact.webp',leroy:'assets/kayfabe/signatures/leroy-impact.webp',
   bushido:'assets/action-poses/bushido-chop.webp',merc:'assets/action-poses/merc-clothesline.webp',
   robby:'assets/action-poses/robby-forearm.webp',cal:'assets/wrestlers/action/cal-strike-contact-drive.webp',
   clean:'assets/wrestlers/action/clean-strike-contact-sweep.webp',tex:'assets/wrestlers/action/tex-strike-contact-forearm.webp',
   shane:'assets/wrestlers/action/shane-strike-contact-pivot.webp'
 });
-const KAYFABE_GRIPS=Object.freeze({
-  bushido:'assets/kayfabe/poses/bushido-grip.webp',
-  merc:'assets/kayfabe/poses/merc-grip.webp',
-  robby:'assets/kayfabe/poses/robby-grip.webp'
-});
-// Each value is the wrist in the authored cel, measured from the image
-// centre horizontally and from the boots vertically, in image heights.
+// Points are authored on the alpha-trimmed sprites, in units of body height.
 const KAYFABE_GRIP_POINTS=Object.freeze({
-  bushido:[.318,.66],merc:[.310,.651],robby:[.306,.656],rocco:[-.243,.657]
+  bushido:[.318,.66],merc:[.310,.651],robby:[.306,.656],
+  nate:[.285,.680],
+  shane:[.300,.670],
+  damian:[.260,.650],
+  cal:[.293,.675],
+  cleric:[.303,.645],
+  duke:[.345,.665],
+  leroy:[.295,.675],
+  tex:[.295,.675],
+  bull:[.280,.680],
+  accountant:[.293,.680],
+  crimson:[.300,.660],
+  rocco:[.293,.655],
+  connor:[.293,.675],
+  clean:[.308,.650],
+  lucky:[.290,.650],
 });
+const KAYFABE_GRIPS=Object.freeze(Object.fromEntries(
+  Object.keys(KAYFABE_GRIP_POINTS).map(key=>[key,'assets/kayfabe/poses/'+key+'-grip.webp'])
+));
+function kayfabeGripPoint(key,side) {
+  if(side==='red'&&key==='rocco')return [-.243,.657];
+  const [x,y]=KAYFABE_GRIP_POINTS[key];
+  return [side==='red'?-x:x,y];
+}
 function kayfabePose(key,pose='ready') {
   let art;
   if(pose==='call-attack')art=KAYFABE_CALL_ATTACKS[key]||
     (KAYFABE_NPC_CELS[key]?'assets/wrestlers/action/'+KAYFABE_NPC_CELS[key]+'-strike.webp':KAYFABE_SPOTLIGHT[key]);
   if(pose==='choke-lift'&&key==='merc')art='assets/action-poses/merc-chokeslam-lift.webp';
-  if(pose==='grip')art=KAYFABE_GRIPS[key]||KAYFABE_SPOTLIGHT[key];
-  if(pose==='caught'&&key==='rocco')art='assets/kayfabe/poses/rocco-caught-wrist.webp';
+  if(pose==='grip')art=KAYFABE_GRIPS[key]||KAYFABE_CAST[key].art;
+  if(pose==='caught')art=key==='rocco'?'assets/kayfabe/poses/rocco-caught-wrist.webp':KAYFABE_GRIPS[key];
   if(pose==='cover')art=KAYFABE_OWN_COVERS[key] || (KAYFABE_NPC_CELS[key]?'assets/wrestlers/action/'+KAYFABE_NPC_CELS[key]+'-cover.webp':
     ['bushido','merc','robby'].includes(key)?'assets/action-poses/pin/'+key+'-cover.webp':KAYFABE_SELLS[key]);
-  if(pose==='charge')art=KAYFABE_NPC_CELS[key]?'assets/wrestlers/action/'+KAYFABE_NPC_CELS[key]+'-strike.webp':KAYFABE_SPOTLIGHT[key];
+  if(pose==='charge')art=key==='bushido'?'assets/action-poses/bushido-rebound-run.webp':
+    key==='merc'?'assets/action-poses/merc-reach.webp':kayfabePose(key,'call-attack');
   if(pose==='sell')art=KAYFABE_SELLS[key];
   if(pose==='duke-guard')art=KAYFABE_SPOTLIGHT.duke;
   if(pose==='spotlight')art=KAYFABE_SPOTLIGHT[key];
@@ -25111,7 +25154,7 @@ function kayfabeRingPoses(run) {
   if(run.cover)return ['down','cover'];
   if(run.lastVisual==='signature'&&run.player==='robby')return ['signature','down'];
   if(run.lastVisual==='signature'&&(run.player==='merc'||Object.hasOwn(KAYFABE_STRIKE_SIGNATURES,run.player)))return ['ready',run.other<=2?'down':'sell'];
-  if(run.lastVisual==='hold')return ['grip',run.active.opponent==='rocco'&&KAYFABE_GRIPS[run.player]?'caught':'sell'];
+  if(run.lastVisual==='hold')return ['grip',(run.active.opponent==='rocco'||KAYFABE_GRIPS[run.active.opponent])&&KAYFABE_GRIPS[run.player]?'caught':'sell'];
   if(run.lastVisual==='rival-charge')return ['sell','charge'];
   if(run.lastVisual==='counter')return ['ready',run.other<=0?'down':'sell'];
   if(['kickout','ropes'].includes(run.lastVisual)){
@@ -25684,11 +25727,11 @@ function prewarmKayfabeBeat(run,rival) {
   if(key===tvPrewarmKey)return;
   tvPrewarmKey=key;
   const paths=[...new Set([run.player,rival].flatMap(wrestler=>
-    ['ready','signature','sell','call-attack','cover','down',...(wrestler==='duke'?['duke-guard']:[])].map(pose=>kayfabePose(wrestler,pose))))];
+    ['ready','signature','sell','call-attack','charge','cover','rise','down',...(wrestler==='duke'?['duke-guard']:[])].map(pose=>kayfabePose(wrestler,pose))))];
   if(run.player==='robby')paths.push('assets/action-poses/robby-forearm.webp');
   if(KAYFABE_GRIPS[run.player]){
     paths.push(kayfabePose(run.player,'grip'));
-    if(rival==='rocco')paths.push(kayfabePose(rival,'caught'));
+    if(rival==='rocco'||KAYFABE_GRIPS[rival])paths.push(kayfabePose(rival,'caught'));
   }
   if(run.player==='merc')paths.push(kayfabePose('merc','choke-lift'));
   tvPrewarmCels=paths.map(path=>{const img=new Image();img.src=artworkURL(path);return img;});
@@ -25737,7 +25780,7 @@ function renderKayfabe(beat=null){
     if(side==='blue'&&pose==='signature'&&['nate','cleric','shane','rocco','cal'].includes(key))v.style.left='30%';
     if(side==='blue'&&pose==='signature'&&['robby','lucky','clean'].includes(key))v.dataset.extraSignature=key;
     if(pose==='sell')v.dataset.reel='';
-    if(pose==='rise' && (key==='rocco'||key==='shane'))v.dataset.kneeling='';
+    if(pose==='rise' && ['rocco','shane','cal','lucky'].includes(key))v.dataset.kneeling='';
     const img=el('img');img.alt='';
     const ringLive=run?.phase==='match';
     const dukeTaunt=ringLive && key==='duke' && side==='red' && pose==='ready'
@@ -25750,7 +25793,8 @@ function renderKayfabe(beat=null){
       const looksLeft=path===a.art?WALKOUT_IDLE_LEFT.has(key)&&key!=='rocco':
         (state==='cover' && /-cover\.webp$/.test(path)) ? key!=='robby' && !Object.hasOwn(KAYFABE_OWN_COVERS,key) :
         (state==='signature' && Object.hasOwn(KAYFABE_THROW_LABELS,key)) ||
-        (state==='call-attack' && path.startsWith('assets/wrestlers/action/')) ||
+        ((state==='call-attack'||state==='charge') && path.startsWith('assets/wrestlers/action/')) ||
+        (state==='rise' && (key==='cal'||key==='lucky')) ||
         (state==='caught' && key==='rocco') ||
         (key==='duke' && path.endsWith('/duke-strike.webp')) ||
         (key==='shane' && path===KAYFABE_SPOTLIGHT.shane);
@@ -25836,6 +25880,7 @@ function renderKayfabe(beat=null){
     if(pose!=='ready')img.onerror=()=>{img.onerror=null;img.src=artworkURL(a.art);faceInward(a.art,'ready');delete v.dataset.pose;delete v.dataset.kneeling;};
     v.append(img,el('figcaption','',a.name));return v;};
   const table=el('div','ktv-board');
+  let placeHold=null;
   const feed=kayfabePackage(run,kayfabeIntro), packageArt=KAYFABE_PACKAGES[feed];
   const cuts=run?.phase==='card'?KAYFABE_CUTS[feed]:null;
   if(packageArt) {
@@ -25898,7 +25943,7 @@ function renderKayfabe(beat=null){
     if(run.phase==='match'||run.phase==='recap'){
       table.dataset.ring='';
       table.dataset.exchange=run.lastVisual||'ready';
-      const joinedGrip=run.lastVisual==='hold'&&rival==='rocco'&&KAYFABE_GRIPS[run.player];
+      const joinedGrip=run.lastVisual==='hold'&&!run.cover&&(rival==='rocco'||KAYFABE_GRIPS[rival])&&KAYFABE_GRIPS[run.player];
       if(joinedGrip)table.dataset.joinedGrip='';
       table.dataset.position=run.position||'centre';
       if(run.cover)table.dataset.cover='';
@@ -25926,20 +25971,27 @@ function renderKayfabe(beat=null){
       table.append(nearRopes);
       // Both rope layers share one aspect-correct projection. A wider
       // viewport exposes more canvas, not a flattened version of the ring.
+      if(joinedGrip)placeHold=(height=ring.getBoundingClientRect().height)=>{
+          if(!height)return;
+          // The ring can become wider without stretching the cel or
+          // opening up a gap between the two hands on short displays.
+          const actor=kayfabeGripPoint(run.player,'blue'), trapped=kayfabeGripPoint(rival,'red');
+          const spriteH=height*.99*.72-22, rivalH=spriteH*.94;
+          table.style.setProperty('--ktv-hold-blue',`calc(50% - ${spriteH*actor[0]}px)`);
+          table.style.setProperty('--ktv-hold-red',`calc(50% - ${rivalH*trapped[0]}px)`);
+          // Put the rival a fraction deeper on the mat so the boots are
+          // on separate lanes; keep the wrist at the shared contact mark.
+          const difference=spriteH*actor[1]-rivalH*trapped[1];
+          table.style.setProperty('--ktv-hold-red-height',(rivalH+22)+'px');
+          table.style.setProperty('--ktv-hold-blue-lift',Math.round(-difference*.35)+'px');
+          table.style.setProperty('--ktv-hold-red-lift',Math.round(difference*.65)+'px');
+      };
       kayfabeRingObserver=new ResizeObserver(([entry])=>{
         const {width,height}=entry.contentRect;
         if(!width||!height)return;
         const span=400*width/height;
         table.style.setProperty('--ktv-choke-h',height+'px');
-        if(joinedGrip){
-          // The ring can become wider without stretching the cel or
-          // opening up a gap between the two hands on short displays.
-          const actor=KAYFABE_GRIP_POINTS[run.player], trapped=KAYFABE_GRIP_POINTS.rocco;
-          const spriteH=height*.99*.72-22;
-          table.style.setProperty('--ktv-hold-blue',`calc(50% - ${spriteH*actor[0]}px)`);
-          table.style.setProperty('--ktv-hold-red',`calc(50% - ${spriteH*trapped[0]}px)`);
-          table.style.setProperty('--ktv-hold-red-lift',Math.round(spriteH*(actor[1]-trapped[1]))+'px');
-        }
+        placeHold?.(height);
         // Match Rocco's prone head and ribcage to his standing artwork;
         // width is authored from ring height rather than the generic roster lane.
         table.style.setProperty('--ktv-rocco-ground-width',Math.min(width*.46,height*.865)+'px');
@@ -26199,6 +26251,7 @@ function renderKayfabe(beat=null){
       table.append(bill);
     }
     panel.append(table);
+    placeHold?.();
     if(table.hasAttribute('data-ring'))animateKayfabeFootwork(table,run,beat);
   }
   if(!run && kayfabeIntro==='select')panel.querySelector('[aria-pressed=true], [data-fighter]')?.focus({preventScroll:true});

@@ -112,6 +112,23 @@ const {chromium}=require('playwright');
    assert.ok(ropeQuotes.pin.includes('Rope break'));
    assert.ok(!ropeQuotes.pin.some(x=>x.includes('Wins')));
    assert.ok(ropeQuotes.untouched);
+   for(const player of ['crimson','leroy']){
+     await setup(player,'shane');await call('strike');
+     const contact=await frame(195);
+     assert.equal(contact[0].kit,player);
+     assert.equal(contact[0].frames[0].stage,'call-first');
+     assert.ok(contact[0].frames[0].path.includes('/'+player+'-impact.webp'));
+     assert.equal(contact[0].frames[0].flip,false);
+   }
+   for(const player of ['cal','lucky']){
+     await setup(player,'shane');
+     await page.evaluate(()=>{Object.assign(kayfabeRun,{cover:true,body:0,wind:5});renderKayfabe();});
+     await call('kickout');
+     const img=ring.locator('.ktv-star[data-corner=blue][data-kneeling][data-pose=rise] > img');
+     await img.evaluate(img=>img.decode());
+     assert.ok((await img.getAttribute('src')).includes('/'+player+'-rise.webp'));
+     assert.ok((await img.getAttribute('class')).includes('ktv-face-inward'));
+   }
    await page.emulateMedia({reducedMotion:'reduce'});await setup('cal','shane');await call('strike');
    assert.equal(await ring.locator('.ktv-beat-cel').count(),0);
    assert.equal(await ring.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.id.startsWith('ktv-')).length),0);

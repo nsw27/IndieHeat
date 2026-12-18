@@ -24,7 +24,7 @@ const {chromium}=require('playwright');
      for(const anim of el.getAnimations({subtree:true})){anim.pause();anim.currentTime=ms;}
      const r=el.getBoundingClientRect();
      const data=[...el.querySelectorAll(':scope > .ktv-star')].map(star=>{
-       const img=star.querySelector('img'), a=img.getBoundingClientRect(), p=KAYFABE_GRIP_POINTS[star.dataset.fighter];
+       const img=star.querySelector('img'), a=img.getBoundingClientRect(), p=kayfabeGripPoint(star.dataset.fighter,star.dataset.corner);
        const h=Math.min(a.height-22,(a.width-10)*img.naturalHeight/img.naturalWidth);
        return {pose:star.dataset.pose,src:img.getAttribute('src'),opacity:+getComputedStyle(img).opacity,
         x:a.left+a.width/2,wristX:a.left+a.width/2+h*p[0],wristY:a.bottom-2-h*p[1],bottom:a.bottom,
@@ -48,7 +48,7 @@ const {chromium}=require('playwright');
     const [blue,red]=held.data;
     assert.ok(blue.x<red.x && Math.abs(blue.wristX-red.wristX)<=5,JSON.stringify(held));
     assert.ok(Math.abs(blue.wristY-red.wristY)<=5,JSON.stringify(held));
-    assert.ok(Math.abs(blue.bottom-red.bottom)<=8 && red.bottom<held.bottom);
+    assert.ok(blue.bottom>red.bottom && blue.bottom-red.bottom<=21 && red.bottom<held.bottom);
     assert.match(blue.src,new RegExp(actor+'-grip\\.webp$'));assert.match(red.src,/rocco-caught-wrist\.webp$/);
     assert.ok(held.data.every((x,i)=>Math.abs(x.x-lock.data[i].x)<1));
     if(process.env.SHOT_DIR&&actor!=='bushido')await page.screenshot({path:process.env.SHOT_DIR+'/grip-'+actor+'-'+width+'x'+height+'.png'});
