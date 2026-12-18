@@ -27,6 +27,13 @@ try {
  assert.equal(send('clear',key).ok,true);
  assert.equal(send('read',other).ok,true);
  assert.equal(send('read',key).raw,null);
+ const tv='indieheat.kayfabe.season.v1', season=JSON.stringify({player:'leroy',round:2,phase:'match',field:['cal'],results:[]});
+ assert.equal(send('read',tv).raw,null);
+ assert.equal(send('write',tv,state(72)).ok,false,'Story data must not overwrite Kayfabe');
+ assert.equal(send('write',tv,season).ok,true);
+ assert.equal(fs.readFileSync(path.join(folder,'Indie Heat Saves','Kayfabe.json'),'utf8'),season);
+ assert.equal(send('read',tv).raw,season);
+ assert.equal(send('write',key,season).ok,false,'Kayfabe must not overwrite Story');
  const f=desktop(path.join(root,'read-only'),true);
  const where=f.handlers['indie-heat:save-folder']({sender:f.sender});
  assert.equal(where.portable,false);

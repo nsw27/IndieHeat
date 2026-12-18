@@ -26068,11 +26068,17 @@ function kayfabeSignOff(run) {
     ticker:'SEASON FINALE · THE GM’S NEXT CARD AWAITS',hero:run.champion};
 }
 function kayfabeSave(run) {
-  try{localStorage.setItem(KAYFABE_SAVE,JSON.stringify(run));return true;}catch{return false;}
+  try{
+    const raw=JSON.stringify(run), desktop=globalThis.indieHeatDesktop;
+    if(desktop?.writeCareerFile)return !!desktop.writeCareerFile(KAYFABE_SAVE,raw)?.ok;
+    localStorage.setItem(KAYFABE_SAVE,raw);return true;
+  }catch{return false;}
 }
 function kayfabeRead(){
   try {
-    const x=JSON.parse(localStorage.getItem(KAYFABE_SAVE)||'null'),has=key=>Object.hasOwn(KAYFABE_CAST,key);
+    const disk=globalThis.indieHeatDesktop?.readCareerFile?.(KAYFABE_SAVE);
+    if(disk && !disk.ok)return null;
+    const x=JSON.parse(disk?.raw??localStorage.getItem(KAYFABE_SAVE)??'null'),has=key=>Object.hasOwn(KAYFABE_CAST,key);
     const legacy=Array.isArray(x?.field)&&x.player!=='leroy'&&!x.field.includes('leroy');
     const expected=Object.keys(KAYFABE_CAST).length-1;
     const fieldSizes=[expected,...(legacy?[expected-1,...(!x.saga&&!x.field.includes('cleric')?[expected-2]:[])]:[])];
@@ -26115,6 +26121,7 @@ function kayfabeRead(){
         }
       }
     }
+    if(disk?.ok && disk.raw===null)kayfabeSave(x);
     return x;
   }catch{return null;}
 }
@@ -26722,6 +26729,11 @@ function renderKayfabe(beat=null,meterBefore=null){
     panel.append(grid);
     const goLive=pick(selected?'Go live as '+selected.name:'Go live',()=>{
       const begin=()=>{kayfabeRun=newKayfabe(kayfabePick,Math.floor(Math.random()*32));kayfabeRun.backstage={shot:0,after:false};kayfabeSave(kayfabeRun);playCues(['cheer']);renderKayfabe();};
+      const disk=globalThis.indieHeatDesktop?.readCareerFile?.(KAYFABE_SAVE);
+      if(disk && !disk.ok || (disk?.raw??localStorage.getItem(KAYFABE_SAVE))!=null && !kayfabeRead()){
+        if(!panel.querySelector('.ktv-save-error'))panel.querySelector('.ktv-copy').append(el('p','ktv-save-error','The Kayfabe save could not be read. No new season was started. Check the save folder.'));
+        return;
+      }
       if(kayfabeRead())return IndieController.confirmAction('Start a new Kayfabe season? It will replace the previous Kayfabe season only.',begin);
       begin();
     });

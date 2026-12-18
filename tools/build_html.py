@@ -86,18 +86,35 @@ def build_desktop(output):
 
 
 def build_windows_icon(output):
-    source = ROOT / "assets/bushido/wrestler/Determined Bushido Tightens His Glove-6.png"
-    with Image.open(source) as portrait:
-        rgba = portrait.convert("RGBA")
-        # Keep the face and upper body legible on the Windows taskbar.
-        width, height = rgba.size
-        frame = rgba.crop((width * .20, height * .02, width * .80, height * .62))
-        from PIL import ImageOps
-        tile = ImageOps.fit(frame, (236, 236), method=Image.Resampling.LANCZOS)
-        icon = Image.new("RGBA", (256, 256), "#8b3d38")
-        icon.alpha_composite(tile, (10, 10))
-        output.parent.mkdir(parents=True, exist_ok=True)
-        icon.save(output, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    """Draw a compact, high-contrast Indie Heat badge at seven icon sizes."""
+    from PIL import ImageDraw
+
+    scale = 4
+    image = Image.new("RGBA", (256 * scale, 256 * scale))
+    ink = ImageDraw.Draw(image)
+
+    def polygon(colour, points):
+        ink.polygon([(x * scale, y * scale) for x, y in points], fill=colour)
+
+    # Cream paper rim, midnight ink, red corner. Keep the centre free of
+    # small decorative lines so the amber monogram is still clear at 16px.
+    polygon("#f9e9b9", [(27, 5), (233, 5), (251, 23), (251, 229), (230, 251), (23, 251), (5, 233), (5, 26)])
+    polygon("#152239", [(31, 15), (229, 15), (241, 27), (241, 225), (225, 241), (27, 241), (15, 229), (15, 30)])
+    polygon("#942c39", [(241, 24), (241, 80), (204, 55), (229, 15)])
+    polygon("#cf4a43", [(15, 226), (46, 194), (182, 194), (143, 241), (27, 241)])
+    for y in (208, 218, 228):
+        polygon("#f49a65", [(48, y), (130, y), (126, y + 3), (45, y + 3)])
+    i_shape = [(44, 49), (109, 49), (104, 73), (89, 73), (73, 159), (90, 159), (85, 183), (21, 183),
+               (25, 159), (40, 159), (57, 73), (39, 73)]
+    h_shape = [(123, 49), (155, 49), (145, 100), (178, 100), (189, 49), (222, 49), (195, 183),
+               (162, 183), (173, 129), (139, 129), (128, 183), (96, 183)]
+    for glyph in (i_shape, h_shape):
+        polygon("#090f19", [(x + 4, y + 5) for x, y in glyph])
+        polygon("#ffcc43", glyph)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    image.resize((256, 256), Image.Resampling.LANCZOS).save(output, sizes=[
+        (16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)
+    ])
 
 
 if __name__ == "__main__":

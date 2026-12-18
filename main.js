@@ -19,7 +19,8 @@ const DISPLAY_SETTINGS_VERSION = 2;
 
 const CAREER_FILES = new Map([
   ['indieheat.save', 'Story Mode.json'],
-  ['indieheat.circuit.save', 'The Circuit.json']
+  ['indieheat.circuit.save', 'The Circuit.json'],
+  ['indieheat.kayfabe.season.v1', 'Kayfabe.json']
 ]);
 const MAX_SAVE_BYTES = 2 * 1024 * 1024;
 let saveDirectory;
@@ -58,7 +59,11 @@ function careerFile(event, operation, key, raw) {
     }
     if (operation !== 'write' || typeof raw !== 'string' || Buffer.byteLength(raw) > MAX_SAVE_BYTES) return {ok:false};
     const save = JSON.parse(raw);
-    if (!save || save.v !== 3 || typeof save.s?.name !== 'string' ||
+    if (key === 'indieheat.kayfabe.season.v1') {
+      if (!save || typeof save.player !== 'string' || !Number.isInteger(save.round) ||
+          save.round < 0 || save.round > 11 || !['card','match','recap','finale'].includes(save.phase) ||
+          !Array.isArray(save.results) || !Array.isArray(save.field)) return {ok:false};
+    } else if (!save || save.v !== 3 || typeof save.s?.name !== 'string' ||
         !!save.s.circuit !== (key === 'indieheat.circuit.save')) return {ok:false};
     const tmp = file + '.tmp-' + process.pid;
     try {
