@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--renderer-process-limit=1']});
  try{
- const page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
+ const page=await browser.newPage({viewport:{width:Number(process.env.VIEW_W||1366),height:Number(process.env.VIEW_H||768)},reducedMotion:'reduce'});
  page.on('pageerror',e=>console.error('PAGE',e.message));
  if(process.env.UI_ONLY)await page.route('**/*',r=>r.request().resourceType()==='image'?r.fulfill({contentType:'image/gif',body:Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64')}):r.continue());
  if(process.env.UI_ONLY)await page.addInitScript(()=>document.addEventListener("DOMContentLoaded",()=>{const style=document.createElement("style");style.textContent="#boutArt,.screen-bg{visibility:hidden!important}";document.head.append(style);}));
@@ -101,6 +101,17 @@ const {chromium}=require('playwright');
      return {avatars,job:s.q[s.qi].matchCard?.job,partner:s.q[s.qi].comicPanels?.at(-1)?.partner};
    });
    assert.equal(probe.avatars,17);assert.equal(probe.partner,'cal');assert.match(probe.job,/Job done/);
+   async function checkReceipt(){
+     const receipt=page.getByRole('group',{name:'Career results'});
+     await receipt.waitFor();
+     assert.match(await receipt.innerText(),/Booked finish kept[\s\S]*Booker’s brief delivered[\s\S]*Finish before curfew[\s\S]*Technician proof 1\/2/);
+     assert.ok(await receipt.locator('.recap-career-chip').evaluateAll(chips=>chips.every(e=>{
+       const r=e.getBoundingClientRect();
+       return r.width>0 && r.height>0 && r.top>=0 && r.bottom<=innerHeight+1 &&
+         e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+     })),'Career receipt chips should all be fully visible');
+   }
+   await checkReceipt();
    console.log('17 avatar replay saves, legacy Crimson/spent rest, and rejection of unknown partner passed.');
    await page.reload({waitUntil:'domcontentloaded'});
    await page.locator('#circuitBtn').click();
@@ -113,6 +124,7 @@ const {chromium}=require('playwright');
    });
    assert.ok(resumed.actors.some(([,url])=>url?.includes('/cal-')));
    assert.match(resumed.job,/Job done/);
+   await checkReceipt();
    console.log('Cal browser reload + Resume Circuit restored '+resumed.head+', job verdict and Cal replay art.');
  }
  if(!process.env.UI_ONLY)await page.screenshot({path:'/tmp/ih-circuit-curfew-current.png',timeout:6000});

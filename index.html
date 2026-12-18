@@ -2089,7 +2089,7 @@
     <section class="ktv-shell" aria-labelledby="ktvShow">
       <header class="ktv-mast"><span><b id="ktvLive">● LIVE</b> HEAT SPORTS</span><strong id="ktvShow"><span>Saturday Night</span> <em>Showdown</em></strong><span id="ktvClock">SPECIAL BROADCAST</span></header>
       <div id="ktvContent" class="ktv-content"></div>
-      <footer class="ktv-footer"><nav class="ktv-exits" aria-label="Leave Kayfabe"><button id="kayfabeMainMenu" type="button" class="ghostbtn" data-nav-action="menu" aria-keyshortcuts="Escape" title="Save and return to Main menu (Esc)" onclick="leaveKayfabe()">Main menu</button><button id="quitFromKayfabe" data-nav-action="quit" type="button" title="Quit game">Quit game</button></nav><div id="ktvControls" class="ktv-controls"></div></footer>
+      <footer class="ktv-footer"><nav class="ktv-exits" aria-label="Leave Kayfabe"><button id="kayfabeMainMenu" type="button" class="ghostbtn" data-nav-action="menu" title="Return to main menu" onclick="leaveKayfabe()">Main menu</button><button id="kayfabePauseBtn" class="ghostbtn" data-nav-action="menu" type="button" aria-haspopup="dialog" aria-keyshortcuts="Escape" title="Pause / Save (Esc)" hidden>Pause / Save</button><button id="quitFromKayfabe" data-nav-action="quit" type="button" title="Quit game">Quit game</button></nav><div id="ktvControls" class="ktv-controls"></div></footer>
     </section>
   </div>
   <div id="circuitMenu" class="screen title">
@@ -2782,6 +2782,17 @@
     </div>
   </div>
 </div>
+<dialog id="kayfabePause" aria-labelledby="kayfabePauseHeading" aria-describedby="kayfabePauseExplanation">
+  <form method="dialog">
+    <h2 id="kayfabePauseHeading">Paused</h2>
+    <p id="kayfabePauseExplanation">Resume where you left off or save your place and leave.</p>
+    <div class="quit-actions">
+      <button type="submit" data-nav-action="resume" autofocus>Resume</button>
+      <button type="button" id="kayfabeSaveExit" data-nav-action="menu">Save &amp; return to menu</button>
+      <button type="button" id="kayfabePauseQuit" data-nav-action="quit">Quit game</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="quitConfirm" class="quit-confirm" aria-labelledby="quitHeading" aria-describedby="quitExplanation">
   <form method="dialog">
     <h2 id="quitHeading">Quit Indie Heat?</h2>
@@ -3418,10 +3429,8 @@ const story = [
         lines:[
           { who:'wife', mood:'n', ctx:CAR_PARK, txt:"I’ll wait in the car. Don’t take long. The sitter’s already texted." },
           { who:'tnt', nm:'Voice on the phone', mood:'tired', txt:`WAL training. Hang on. Leave those boards on the trailer, brother. Sorry. You after the Sunday intro? It’s ${TNT_INTRO_FEE} dollars at the gate.` },
-          { who:'you', mood:'d', txt:"Yeah. I was just at the show. Do I need to have done anything before?" },
-          { who:'tnt', nm:'Voice on the phone', mood:'n', txt:"Bring runners and a notebook. Sunday’s an intro to the craft. Come see if it’s something you want to take seriously. Coaching starts when a block is paid, in my hand, before anyone gets paired." },
-          { who:'you', mood:'n', txt:"Are you packing the ring away? I’m right outside. I can give you a quick hand if you want." },
-          { who:'narr', txt:"He tells you to come around the side. By the time you get back to the car, you’ve carried over a dozen boards and heard the same bloke call you ‘new guy’ twice." }
+          { who:'tnt', nm:'Voice on the phone', mood:'n', txt:"No experience needed. Bring runners and a notebook. Sunday’s an intro to the craft. Coaching starts when a block is paid, in my hand, before anyone gets paired." },
+          { who:'narr', txt:"You offer to help pack up. He tells you to come around the side. By the time you get back to the car, you’ve carried over a dozen boards and heard the same bloke call you ‘new guy’ twice." }
         ],
         res:"Crimson Star remembers you stayed to help with the boards. That’s +3 Rep. You’ll pay for the intro at the gate; coaching costs extra." },
       { t:"Take the flier home and sleep on it.", f:'calledLater', e:{bod:3},
@@ -7678,8 +7687,16 @@ function daybreakRevealCard(){
 const STORY_PANEL_FIELDS = new Set(['t','who','txt','mood','ctx','w']);
 function shortStoryPanel(lines,index,stage){
   const first=lines[index], second=lines[index+1], base={line:first,count:1};
-  // Keep the opening, every decision, reveal, letter, and an authored pause.
-  if (stage===0 || s.circuit || !first || !second ||
+  // Join authored pages for display only. Saved scene and step indices stay put.
+  if (!s.circuit && lines===story[1].steps) {
+    const opener = index===1 ? {count:2,txt:'The music cuts out halfway through the first entrance. The wrestler keeps walking. After the bell the bad guy sends the ref to check on the crowd, then catches his opponent with a low blow. Somebody’s nan is screaming like he owes her money. Your mate puts his phone down and tells the ref to turn around.'}
+      : index===4 ? {count:3,txt:'“I know why you dragged me here. You’ve got that look again.” When you ask what look, she nods towards the curtain. “You’re already doing the entrance in your head, aren’t you? I didn’t like watching the whole ring move when they hit the ropes. What would you actually have to do to learn this?”'} : null;
+    if (opener) return {line:{...first,txt:opener.txt},count:opener.count};
+  }
+  // Leave decisions, reveal art, scene changes and voiced exchanges alone.
+  if (!s.circuit && lines===story[2].steps && index===3) return {count:3,line:{...first,
+    txt:'Crimson Star keeps every pad in the bag. “This is the talk. Coaching’s a separate block.” Crimson does this for a living. When a parent asks about fees, he wants it settled before anyone gets paired. A few kids slip out before he’s finished. You write down the bit about the soft handshake: if you can control a grip, the person trusting you with a match has one less thing to worry about.'}};
+  if (s.circuit || !first || !second ||
       ![first,second].every(it=>it.who==='narr' && typeof it.txt==='string' &&
         (!it.t || it.t==='line') && Object.keys(it).every(key=>STORY_PANEL_FIELDS.has(key)))) return base;
   const ctx=first.ctx;
@@ -8189,6 +8206,12 @@ function circuitKeptFinish(b,result) {
   return !result.fumbled && !result.changedFinish && !result.method &&
     (b.finish==='draw'?!!result.draw:!result.draw && !!result.won===(b.finish==='win'));
 }
+function validCareerReceipt(receipt) {
+  const validLabel=entry=>entry && typeof entry.label==='string' && entry.label.length<=140 && typeof entry.kept==='boolean';
+  return receipt==null || typeof receipt==='object' && typeof receipt.kept==='boolean' &&
+    (receipt.brief==null || validLabel(receipt.brief)) &&
+    (receipt.proof==null || validLabel(receipt.proof) && typeof receipt.proof.detail==='string' && receipt.proof.detail.length<=140);
+}
 function circuitRecordProof(run,it,result,wear) {
   if(!run.path)return '';
   if(!run.worked.includes(it.opp))run.worked.push(it.opp);
@@ -8196,6 +8219,14 @@ function circuitRecordProof(run,it,result,wear) {
   if(run.marks.length>=2 || run.marks.includes(it.opp) || !circuitKeptFinish(it.b,result) || !style.pass(it.b,wear))return '';
   run.marks.push(it.opp);
   return style.name+' proof '+run.marks.length+'/2 · '+it.opp+' match accepted towards a WAR tryout.';
+}
+function circuitProofChip(run,it,result,earned) {
+  if(!run.path)return null;
+  const style=CIRCUIT_PATHS[run.path], complete=run.marks.length>=2;
+  const detail=earned ? 'New proof earned' : complete ? 'Both proofs earned' :
+    run.marks.includes(it.opp) ? 'You’ve already earned proof against this opponent' :
+    !circuitKeptFinish(it.b,result) ? 'Keep the booked finish to earn proof' : style.target;
+  return {label:style.name+' proof '+run.marks.length+'/2',detail,kept:!!earned || complete};
 }
 function circuitWarContext() {
   return {loc:'Wrestling Amongst Revolution',place:'WAR · Invitation card',bg:'ownHall'};
@@ -10165,8 +10196,8 @@ function renderQRes(it){
   if (it.paySlip) extra = showEnvelopeReceipt(it);
   if (it.kind === 'bills' && s.mo && !s.circuit) extra = monthLedger();
   if (it.matchCard) {
-    const {opp, tone, line, tag, masked, stars, best, streak, behind, job} = it.matchCard;
-    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind, job});
+    const {opp, tone, line, tag, masked, stars, best, streak, behind, job, careerReceipt} = it.matchCard;
+    extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind, job, careerReceipt});
   }
   const circuitGym=s.circuit && it.kind==='gym';
   const cleanGymCopy=circuitGym ? it.txt.replace(/ At home she lifts the little one[\s\S]*?arm again\./,'').replace(/ You get home after dinner\.[\s\S]*?missed\./,'') : it.txt;
@@ -11601,7 +11632,7 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
     }
     verdict.append(label);
     score.append(verdict);
-    if(recap.job){
+    if(recap.job && !recap.careerReceipt){
       const job=document.createElement('span');job.className='recap-job';
       job.dataset.kept=String(recap.job.startsWith('Job done'));
       job.textContent=recap.job;score.append(job);
@@ -11640,6 +11671,24 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
         streak.textContent = 'Best streak: ' + recap.streak + ' in a row' + (recap.streak >= 3 ? ' · boosted rating' : '');
         commentary.append(streak);
       }
+    }
+    if(recap.careerReceipt){
+      const {kept,brief,proof}=recap.careerReceipt;
+      const bit=(tag,cls,copy)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(copy)el.textContent=copy;return el;};
+      const receipt=bit('div','recap-career-receipt');
+      receipt.setAttribute('role','group');
+      receipt.setAttribute('aria-label','Career results');
+      const add=(label,detail,met)=>{
+        const item=bit('div','recap-career-chip');
+        item.dataset.kept=String(met);
+        item.append(bit('strong','',label));
+        if(detail)item.append(bit('small','',detail));
+        receipt.append(item);
+      };
+      add(kept?'Booked finish kept':'Booked finish not kept','',kept);
+      if(brief)add(brief.kept?'Booker’s brief delivered':'Booker’s brief missed',brief.label,brief.kept);
+      if(proof)add(proof.label,proof.detail,proof.kept);
+      card.append(receipt);
     }
     card.append(score);
     if (commentary.childElementCount) card.append(commentary);
@@ -15198,7 +15247,8 @@ function showCallPrepRead(b, approach) {
   const next = {...b, tag:b.tag ? {...b.tag} : b.tag};
   applyShowCallPrep(next, approach);
   const wind = next.wind - b.wind, heat = next.heat - b.heat;
-  const windText = wind > 0 ? '+'+wind+' Starting Stamina' : wind < 0 ? 'Costs '+(-wind)+' Stamina' : 'No Stamina change';
+  const windText = wind > 0 ? '+'+wind+' Starting Stamina' : wind < 0 ? 'Costs '+(-wind)+' Stamina'
+    : approach==='check' && b.wind===6 ? 'Starting Stamina already full' : 'No Stamina change';
   if (approach === 'talk') return ['Rehearse the finish',
     next.trust>b.trust ? '+1 Starting Trust' : 'Trust already full',
     next.tag && next.tag.sync>b.tag.sync ? '+1 Teamwork' : '',
@@ -15206,9 +15256,10 @@ function showCallPrepRead(b, approach) {
   if (approach === 'fire') return [heat ? '+'+heat+' Opening Crowd' : 'Crowd already at full volume',windText].join(' · ');
   if (approach === 'lift') return 'Help unload in exchange for a seat · '+windText;
   if (approach === 'check' && b.carny === 'party') return 'Unlock a clean rope break · No extra Body wear';
-  return [b.ring==='soft' ? 'Find firm footing for lifts' : b.ring==='tight' ? 'Learn the rope-break reach' : 'Check the mat and ropes',
-    windText,
-    next.scouted && !b.scouted ? 'Unlock a read when they take control' : ''].filter(Boolean).join(' · ');
+  const mat = b.ring==='soft' ? 'Find firm footing for lifts'
+    : b.ring==='tight' ? 'Learn which rope the ref can see'
+    : b.circuitHeadline && !wind && !next.scouted ? 'No extra match bonus' : 'Check the mat and ropes';
+  return [mat,windText,next.scouted && !b.scouted ? 'Unlock a read when they take control' : ''].filter(Boolean).join(' · ');
 }
 const CIRCUIT_APPROACHES=Object.freeze({
   talk:{persona:'pro'},fire:{persona:'face'},
@@ -21181,7 +21232,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
           : 'Press the button as the needle crosses gold. Clean timing can add +1 Crowd.';
         runTimingBeat(choices, prompt, (hit,quality) => {
           go({kind:'timing',quality});
-        },pin?{tag:'pin',match:it,onBack:returnToCall,bought:{hit:'+1 Crowd',miss:'−1 Crowd · Same winner'},...(earlyYardDrill(b)?{speed:1.8,zone:[.33,.67]}:{})}:{onBack:returnToCall});
+        },pin?{tag:'pin',match:it,onBack:returnToCall,bought:{hit:'+1 Crowd',miss:'−1 Crowd · Same winner'},...(b.yardLesson==='opening'?{speed:2.4,zone:[.27,.73]}:earlyYardDrill(b)?{speed:1.8,zone:[.33,.67]}:{})}:{onBack:returnToCall});
         return;
       }
       if (timingKind === 'rope') {
@@ -21476,7 +21527,7 @@ function matchWearScenarios(b,timing) {
   return (outcomes[timing]||[]).map(quality=>({kind:timing,quality}));
 }
 function matchTimingKind(b,key) {
-  if(earlyYardDrill(b))return b.yardLesson==='pressure' ? key==='ropes'?'rope':key==='booked'?'timing':'' : '';
+  if(earlyYardDrill(b))return key==='booked'?'timing':key==='ropes' && b.yardLesson==='pressure'?'rope':'';
   if (b.drill) return '';
   if (key === 'eat-stiff' && tuckReadReady(b)) return 'tuck';
   if (key === 'expo-crossbody') return 'crossbody';
@@ -22054,7 +22105,14 @@ function finishBout(it, result) {
     s.circuit.shows++;
     if (!s.circuit.venues.includes(it.venue)) s.circuit.venues.push(it.venue);
   }
-  const circuitProof=s.circuit && !b.drill && !b.mask ? circuitRecordProof(s.circuit,it,result,wear) : '';
+  const circuitRecap=!!s.circuit && !b.drill && !b.mask;
+  const proofEarned=circuitRecap ? circuitRecordProof(s.circuit,it,result,wear) : '';
+  const circuitProof=circuitRecap ? circuitProofChip(s.circuit,it,result,proofEarned) : null;
+  const careerReceipt=circuitRecap ? {
+    kept:circuitKeptFinish(b,result),
+    ...(b.production ? {brief:{label:briefLabel(b)||'Booker’s brief',kept:!result.changedFinish && !result.opponentChanged && !result.fumbled && !result.method && briefSatisfied(b)}} : {}),
+    ...(circuitProof ? {proof:circuitProof} : {})
+  } : null;
   let text;
   if (b.drill) text = b.trust >= 2
     ? 'Your partner gives you a tap on the shoulder. Crimson Star saw you give him space to work.'
@@ -22073,7 +22131,6 @@ function finishBout(it, result) {
   else if (behind) text = CROWD_BEHIND_TEXT[behind];
   else if (appeal >= 2) text = 'You can still hear the front row from behind the curtain. Someone on the next match leans out to see what happened. You leave with a room that already knows you.';
   else text = 'The ring announcer is already calling the next match by the time you get off the apron. The booker still saw you do the job.';
-  if(circuitProof)text+='\n\n'+circuitProof;
   if(b.circuitPersona==='heel' && b.heat>=4)text+='\n\nThe people at the rail are still booing your name. The booker can hear it through the curtain.';
   if(b.circuitPersona==='selfish' && !result.changedFinish)text+='\n\nYour opponent wants to know if the camera will ever be on him next time.';
   if (b.letHim && !result.changedFinish && !result.fumbled) {
@@ -22271,6 +22328,7 @@ function finishBout(it, result) {
     ...(expo ? {expoRingside:true} : b.carny === 'party' ? {partyRingside:true} : {}),
     plate:storyMatchPayoffPlate(b,result,matchEnding(b,result),s.circuit)||undefined,
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',job:jobVerdict(b,result),
+      ...(careerReceipt ? {careerReceipt} : {}),
       line:(award ? award.name+' · '+finishLine : savedReel && !won && !draw ? 'Lost as agreed' : finishLine)+(savedReel ? ' · Clip ready for your next free weeknight' : ''), ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
     e:b.mask ? { bod:-wear, ...(doubleCash?{mon:doubleCash}:{}), rp:bookedHoodWin ? 2 : jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? rushedDebutRep(rep) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     faceVictory:false, // The live winner beat owns applause and confetti; don’t replay it on the receipt.
@@ -23112,7 +23170,7 @@ function coursePrompt(it){
   if (it.shifts) bits.push(`Extra shift weeks so far: ${it.shifts} of 4.`);
   if (it.side) bits.push('Weekend job done.');
   if (it.didMonth) bits.push('The month covering the late client accounts is done.');
-  if (it.block === 1 && s.f.triedOneOnOne) bits.push('Trial already paid.');
+  if (it.block === 1 && s.f.triedOneOnOne) bits.push('Trial paid separately. You can continue to open practice without buying a block.');
   if (s.tuition) bits.push(`Old training balance: $${s.tuition}. That still comes off at the end of the month. It doesn’t buy this block.`);
   bits.push('He doesn’t run an account.');
   return price + ' ' + bits.join(' ');
@@ -23179,9 +23237,9 @@ function courseButtons(it){
     'For a month the late calls are yours. By the time you finish amending contracts, the others have already left the ring. After work costs, $' + MONTH_PAY + ' goes into your wallet, and the coached group has been meeting the whole time.',
     { didMonth:true }, late ? 'The pairs are already set. This only adds cash.' : 'The pairs get set while you work. Pay after it and you start late: ' + lateCost + '.'));
   if (it.block === 1 && !s.f.triedOneOnOne && s.mon >= TRIAL_FEE) out.push({
-    label:'Pay $' + TRIAL_FEE + ' for the one-on-one trial.',
+    label:'Take two private sessions for $' + TRIAL_FEE + '.',
     effects:{mon:-TRIAL_FEE,rp:1,bod:2},
-    preview:'+1 Stamina in your first practice match. It doesn’t hold a place in the pairs.',
+    preview:'Then return to this board. +1 Starting Stamina in the first full practice match, after the two drills. No coached place.',
     run(){
       s.f.triedOneOnOne = true;
       s.log.push({ stage:curStage(), loc:it.ctx.loc, t:'Paid for the one-on-one trial.' });
@@ -23227,9 +23285,9 @@ function courseButtons(it){
     }
   });
   out.push({
-    label: it.block === 2 ? 'Keep the cash. Come to open practice.' : 'Don’t pay. Let the coached places go.',
-    preview: it.block === 2 ? 'Keep $' + BLOCK_FEE + '. No Trust bonus in your second practice match.'
-      : 'Keep your cash. With no coached partner: −1 Trust in your first practice match.',
+    label: 'Continue to open practice without a block',
+    preview: it.block === 2 ? 'No block fee. No Trust bonus in the second full practice match.'
+      : 'No block fee. Start the first full practice match at −1 Trust without a coached partner.',
     run(){
       if (it.block !== 2) s.f.delayedTraining = true;
       finishCourse(it, it.block === 2 ? 'Left the second block.' : 'Left the coached block.', {
@@ -23907,7 +23965,8 @@ function validState(x){
         && (i.matchCard.behind == null || Object.hasOwn(CROWD_BEHIND_RECAP, i.matchCard.behind))
         && (i.matchCard.streak == null || Number.isInteger(i.matchCard.streak) && i.matchCard.streak >= 2 && i.matchCard.streak <= 30)
         && (i.matchCard.stars == null || Number.isFinite(i.matchCard.stars) && i.matchCard.stars >= 0.5 && i.matchCard.stars <= 5 && Number.isInteger(i.matchCard.stars * 2))
-        && (i.matchCard.best == null || typeof i.matchCard.best === 'boolean'))
+        && (i.matchCard.best == null || typeof i.matchCard.best === 'boolean')
+        && validCareerReceipt(i.matchCard.careerReceipt))
       && (i.impact == null || typeof i.impact === 'object' && !Array.isArray(i.impact)
         && Object.entries(i.impact).every(([site, amount]) => Object.hasOwn(INJURIES, site)
           && Number.isInteger(amount) && amount > 0 && amount <= 5))
@@ -25245,7 +25304,7 @@ function quitGame() {
   const leave=()=>{
     if(inCareer){cancelChallengeJobs();stopTyping();}
     if($('kayfabe').classList.contains('active')){
-      kayfabeRingObserver?.disconnect();kayfabeRun=null;
+      $('kayfabePause').close();kayfabeRingObserver?.disconnect();kayfabeRun=null;tvBodyIncident=null;
       $('ktvContent').replaceChildren();$('ktvControls').replaceChildren();
     }
     try { $('careerNotebook').close(); } catch (e) {}
@@ -25284,6 +25343,9 @@ document.addEventListener('focusin', e => { const el = e.target.closest && e.tar
 document.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('[data-note]')) $('tip').hidden = true; });
 $('quitFromPause').onclick = askToQuit;
 $('quitFromKayfabe').onclick = askToQuit;
+$('kayfabePauseBtn').onclick = openKayfabePause;
+$('kayfabeSaveExit').onclick = leaveKayfabe;
+$('kayfabePauseQuit').onclick = askToQuit;
 
 let selectedSave;
 let fileRequest = 0;
@@ -25413,12 +25475,12 @@ document.addEventListener('keydown', ev => {
   if (entranceRun || ev.defaultPrevented || $('careerInbox').open || $('posterReader')?.open) return;
   if (ev.key === 'Escape' && $('kayfabe').classList.contains('active')) {
     // The entrance keeps its existing Skip shortcut, and open dialogs get
-    // their native Escape action. A held key must not skip and then leave.
+    // their native Escape action. A held key must not skip and then pause.
     if (ev.repeat || ev.isComposing || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey ||
         document.querySelector('dialog[open]') ||
         ev.target?.closest?.('input,select,textarea,[contenteditable]:not([contenteditable="false"])')) return;
     ev.preventDefault();
-    leaveKayfabe();
+    if(kayfabeRun)openKayfabePause();else leaveKayfabe();
     return;
   }
   if (ev.key === 'Escape' && !$('careerNotebook').open && !filesDialog.open
@@ -25676,6 +25738,7 @@ function kayfabeRingPoses(run) {
   if(run.lastVisual==='counter')return ['ready',run.other<=0?'down':'sell'];
   if(['kickout','ropes'].includes(run.lastVisual)){
     if(run.escapeSide==='player')return ['rise','ready'];
+    if(run.lastVisual==='ropes' && run.escapeSide==='rival' && kayfabeCanCover(run))return ['ready','down'];
     return run.escapeSide==='rival'?['ready',run.lastVisual==='kickout' && kayfabeKickoutProfile(run).kind==='show'?'spotlight':'rise']:['ready','ready'];
   }
   if(run.lastVisual==='rival-rise')return ['ready','rise'];
@@ -25991,9 +26054,11 @@ function kayfabeMovePreview(run,key) {
     else if(next.lastVisual==='kickout')effects.push({text:'Kickout at two',tone:'neutral'});
     else if(result?.won)effects.push({text:key==='pin'?'Wins if the ref counts three':'Finishes by submission',tone:'gain'});
   }
-  if(key==='pin' && kayfabeRivalRope(run))
-    reason=next.wind>run.wind?'Get to centre and catch a breath; they recover 1 Health':
-      'Get to centre without spending Stamina; they recover 1 Health';
+  if((key==='pin' && kayfabeRivalRope(run)) || key==='centre'){
+    reason=key==='pin'?'Can’t pin: they can reach the rope. Reset in the centre.':'Pull them out of reach of the rope.';
+    effects.unshift({text:kayfabeCanCover(next)?'Rival stays down · Pin available':'Rival has time to recover',
+      tone:kayfabeCanCover(next)?'gain':'cost'});
+  }
   if(key==='signature'){
     if(run.other===0)reason='Hit your finisher before the cover';
     else if(run.other<=2)reason='Land your finisher and make the cover harder to escape';
@@ -26002,7 +26067,10 @@ function kayfabeMovePreview(run,key) {
   }
   if(exchange?.read)effects.push({text:'Rival reads the repeat',tone:'cost'});
   if(key==='kickout' && kayfabeKickouts(run)>0)reason='Another kick-out takes more Stamina';
-  if(key==='recover' && run.other===0)reason='Catch your breath, but let them get back up';
+  if(key==='recover' && run.other===0){
+    reason='Get more breath, but give them time to get up.';
+    effects.unshift({text:'Rival starts to rise',tone:'cost'});
+  }
   if(key==='stay')reason=kayfabeChoices(run).length>1?'Take the loss instead of escaping':'No escape left';
   if(result && !result.won && result.method!=='sacrifice')
     effects.push({text:'You lose this match',tone:'cost'});
@@ -26499,8 +26567,14 @@ const tvBodyDelta=(before,after)=>Object.keys(TV_BODY_PARTS).flatMap(key=>
 function openKayfabe() {
   kayfabeRun=null;kayfabeIntro='opening';kayfabePick=null;showScreen('kayfabe');renderKayfabe();
 }
+function openKayfabePause() {
+  const dialog=$('kayfabePause');
+  if(!kayfabeRun || entranceRun || document.querySelector('dialog[open]'))return;
+  dialog.showModal();
+}
 function leaveKayfabe() {
   const leave=()=>{
+    $('kayfabePause').close();
     kayfabeRingObserver?.disconnect();kayfabeRun=null;tvBodyIncident=null;
     // Remove the frame so queued sound and animation end with the show.
     $('ktvContent').replaceChildren();$('ktvControls').replaceChildren();
@@ -26668,6 +26742,9 @@ function renderInvisibleExhibition(run,scene,beat,{panel,controls,el,pick,step,h
 function renderKayfabe(beat=null,meterBefore=null){
   kayfabeRingObserver?.disconnect();
   const panel=$('ktvContent'), run=kayfabeRun;
+  $('kayfabeMainMenu').hidden=!!run;
+  $('quitFromKayfabe').hidden=!!run;
+  $('kayfabePauseBtn').hidden=!run;
   const awaitingFinalCount=run?.phase==='finale' && beat?.kind==='pin' &&
     !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const displayPhase=awaitingFinalCount?'recap':run?.phase;
@@ -27112,14 +27189,18 @@ function renderKayfabe(beat=null,meterBefore=null){
         },beat.ms);
       } else requestAnimationFrame(()=>celebrate({play:!!beat||tvLiveVerdict===last}));
     } else {
-      const tell=kayfabePressure(run),ready=kayfabeChoices(run).includes('pin');
+      const tell=kayfabePressure(run),ready=kayfabeCanCover(run);
+      const rising=run.lastVisual==='rival-rise';
+      const ropeBlocksPin=ready && kayfabeRivalRope(run);
       const kickedOut=run.lastVisual==='kickout' && run.escapeSide==='rival';
       const position=run.position==='ropes'?'At the ropes':'Centre ring';
       const rule=kayfabeRuleBill(card);
       const coverRead=card.rule==='cage'?'No rope break inside the cage.':kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.';
-      const reading=header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ready?'He’s down!':'In the ring',
+      const reading=header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ropeBlocksPin?'Too close to the ropes':rising?'They’re getting up!':ready?'Pin opening!':'In the ring',
         run.cover?coverRead:
-        kickedOut?({ropes:'Drag them to centre before you cover.',power:'They’re coming right back. Catch the charge or take a risk and trade.',technical:'Rebuild your opening. Take centre or work another hold.',show:'They’re playing to the front row. Cover again or take the opening for your finisher.'}[kayfabeKickoutProfile(run).kind]||'They broke the cover. Go back to the pin or use another opening.'):ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell);
+        kickedOut?({ropes:'Drag them to centre before you cover.',power:'They’re coming right back. Catch the charge or take a risk and trade.',technical:'Rebuild your opening. Take centre or work another hold.',show:'They’re playing to the front row. Cover again or take the opening for your finisher.'}[kayfabeKickoutProfile(run).kind]||'They broke the cover. Go back to the pin or use another opening.'):ready?(ropeBlocksPin?'They can grab the rope. Reset in the middle or pull them clear.':
+          rising?'They’re getting up, but you still have an opening to cover.':'Go for the pin now, or use the opening to set up your finish.'):
+          tell+(run.other<=2?' Build to 2 Momentum to open up a pin, or take their Health to zero.':' A pin opens at 2 Rival Health with 2 Momentum, or at 0 Rival Health with any Momentum.'));
       const settling=!!beat && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       const counting=settling && beat.kind==='pin', dirtySpot=settling && beat.dirtyFinish;
       const verb=reading.querySelector('h2'), detail=reading.lastElementChild;

@@ -177,7 +177,7 @@ const IndieController=(()=>{
       }
       if(root.id==='circuitMenu')root.querySelector('#circuitBack')?.click();
       else if(root.id==='name')root.querySelector('#nameBack')?.click();
-      else if(root.id==='kayfabe')root.querySelector('.ktv-footer button')?.click();
+      else if(root.id==='kayfabe')root.querySelector('#kayfabePauseBtn:not([hidden]), #kayfabeMainMenu:not([hidden])')?.click();
       else if(root.id==='play'){
         const cancel=[...root.querySelectorAll('#choices button')].find(x=>available(x)&&
           /^(back to calls|back to moves|back to match choices)$/i.test(x.textContent.trim()));

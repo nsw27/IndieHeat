@@ -13,6 +13,7 @@ const { chromium } = require('playwright');
    await page.evaluate(()=>{
     s=freshState();s.name='Ari';s.ringName='North';s.babyfaceNamed=true;
     s.scene=story.findIndex(sc=>sc.loc==='The Bumps');s.stageSeen=story[s.scene].stage;s.step=story[s.scene].steps.findIndex(st=>st.label==='How hard do you train?');
+    s.f.yardLesson_pressure=true; // Start at the decision, after the separate pressure drill.
     buildTimeline();showScreen('play');show();finishTyping();
    });
    await page.getByRole('button',{name}).click();
@@ -27,7 +28,7 @@ const { chromium } = require('playwright');
     s.res=null;s.q=[it];s.qi=0;show();
    });
    const cue=await page.locator('#prepStatus').textContent();
-   assert.equal(cue.includes('Watch for the wrist squeeze'),film);
+   assert.equal(cue.includes('Listen for “Cutoff.”'),film);
   }
   console.log('Extra rounds earn approval; sitting out costs Rep; tape study gives only a personal cue, including after reload.');
  }finally{await browser.close();}

@@ -72,7 +72,9 @@ const {chromium}=require('playwright');
    // Both available routes are useful: give the rival a little breath at
    // no Stamina cost, or spend the point and preserve the submission.
    await seed({other:2,momentum:2,holds:2,wind:2,position:'ropes',rivalResolve:1});
-   assert.match(await label('pin'),/Reset off the ropes|recover 1 Health/);
+   const ropeReset=await label('pin');
+   assert.match(ropeReset,/can’t pin: they can reach the rope/i);
+   assert.match(ropeReset,/\+1 Stamina[\s\S]*\+1 Rival Health/);
    assert.equal(await page.locator('#ktvControls [data-move=submit]').count(),0);
    await click('centre');
    assert.match(await label('submit'),/Finishes by submission/);

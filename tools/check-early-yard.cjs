@@ -41,8 +41,10 @@ for (const paid of [false,true]){
   if(lesson==='pressure')assert.equal(b.last.motion,'rope-break');
   b.phase=a.nextBoutPhase(b);b.last=null;
   assert.equal(b.phase,3);
-  assert.equal(a.matchTimingKind(b,'booked'),lesson==='pressure'?'timing':'');
-  assert.equal(a.wrestleBeat(b,lesson==='pressure'?'booked':'safe-singles',{delivery:{kind:'timing',quality:'hit'}}),true);
+  assert.equal(a.matchTimingKind(b,'booked'),'timing');
+  const beforePin=b.heat;
+  assert.equal(a.wrestleBeat(b,'booked',{delivery:{kind:'timing',quality:'hit'}}),true);
+  assert.equal(b.heat,beforePin+1,'both lessons award Crowd on a timed hit');
   assert.equal(b.last.result.won,false);
   assert.ok(a.validBout(json(item)),'resolved pin validates after a save/reload');
  }
@@ -58,7 +60,7 @@ for(const quality of ['hit','late','untimed']){
  assert.equal(b.last.motion,'pin-loss');
 }
 assert.match(html,/if\(earlyYardDrill\(it\.b\)\)return \[[\s\S]*?R\(\{speaker:'Crimson Star',head:'Practice complete'.*e:\{\}/);
-assert.match(html,/earlyYardDrill\(b\)\?\{speed:1\.8,zone:\[\.33,\.67\]\}/);
+assert.match(html,/b\.yardLesson==='opening'\?\{speed:2\.4,zone:\[\.27,\.73\]\}:earlyYardDrill\(b\)\?\{speed:1\.8,zone:\[\.33,\.67\]\}/);
 assert.match(html,/earlyYardDrill\(b\)\?5:b\.wind/);
 assert.equal([...html.matchAll(/yardLesson:"(?:opening|pressure)"/g)].length,2);
 assert.ok(html.indexOf('yardLesson:"pressure"')<html.indexOf("bout:'tutorial'"));

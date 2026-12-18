@@ -226,7 +226,7 @@ function yardDrillCalls(b) {
 function yardDrillTip(b) {
   const last=b.last;
   if(last?.result) return last.move==='booked'
-    ? 'Your timing changed how the finish looked, not who got the three.'
+    ? 'The timing changes how the crowd reacts, not who gets the three.'
     : 'That’s the finish you agreed on. You can give someone the pin and still make it a good match.';
   if(last?.move==='lock') return 'Trust went up. A hold can build a reaction without spending any Stamina.';
   if(last?.move==='play') return 'Watch Crowd rise while Stamina holds. You got their attention without taking a fall.';
@@ -236,7 +236,7 @@ function yardDrillTip(b) {
   if(last?.move==='sell') return 'Giving your partner room to lead builds Trust. You don’t have to fight for every exchange.';
   if(b.phase===3) return b.yardLesson==='pressure'
     ? 'Your partner gets the pin. Try the gold timing window, or take the simple cover and move on.'
-    : 'Your partner gets the pin. Take the simple cover or time the count to get a reaction.';
+    : 'Your partner gets the pin. Try the slow gold timing window, or use the simple cover.';
   return b.yardLesson==='opening'
     ? 'Use the arrows to see both calls and what they do to the meters. Choose Move commits your call.'
     : 'You’re near the ropes. Try reaching with quick taps, or let your partner lead and keep the finish simple.';
