@@ -17779,11 +17779,15 @@ function layoutSharedRingHold(art) {
 let snapSuplexRig=null;
 function prepareSnapSuplex(it,stance,show) {
   const art=$('boutArt'), player=sharedRingPlayerKey(it), rival=sharedRingOpponentKey(it,stance);
-  const left=KAYFABE_GRIPS[player], right=KAYFABE_GRIPS[rival] && kayfabePose(rival,'caught');
   snapSuplexRig=null;
   delete art.dataset.snapRig;
+  const custom=player==='original', customPath='assets/circuit-original/';
+  // Use the billed opponent's normal cel if this identity doesn't have a
+  // drawn grapple. Borrowing a named wrestler's arms would swap identities.
+  const left=custom?customPath+'suplex-grip.webp':KAYFABE_GRIPS[player];
+  const right=KAYFABE_GRIPS[rival]?kayfabePose(rival,'caught'):stance;
   if(!left||!right)return;
-  const paths=[left,right,kayfabePose(player,'suplex-drive')];
+  const paths=[left,right,custom?customPath+'suplex-drive.webp':kayfabePose(player,'suplex-drive')];
   const cels=paths.map(path=>[path,warmRingPersona(path)]);
   if(!show || it.b.last?.move!=='suplex' || it.b.last.motion!=='slam' || FAST ||
       matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -17797,7 +17801,8 @@ function layoutSnapSuplex(art) {
   if(!rig || s.q?.[s.qi]!==rig.it || rig.last!==rig.it.b.last ||
       !art.hasAttribute('data-snap-suplex') || !rig.cels.every(([,im])=>im.naturalWidth))return;
   const view=art.viewBox.baseVal,mark=Math.max(view.x+108,Math.min(283,view.x+view.width-106));
-  const actor=kayfabeGripPoint(rig.player,'blue'), caught=kayfabeGripPoint(rig.rival,'red');
+  const actor=rig.player==='original'?[.27,.675]:kayfabeGripPoint(rig.player,'blue');
+  const caught=KAYFABE_GRIPS[rig.rival]?kayfabeGripPoint(rig.rival,'red'):[-.19,.66];
   const h=Math.min(91,view.height*.70),rh=h*.96,floor=137;
   const px=mark-actor[0]*h,rx=mark-caught[0]*rh;
   const rfloor=floor-actor[1]*h+caught[1]*rh;
