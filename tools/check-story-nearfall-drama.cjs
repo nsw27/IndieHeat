@@ -4,7 +4,7 @@ const path=require('node:path');
 
 (async()=>{for(const [width,height,reducedMotion] of [[1366,768,'no-preference'],[1280,480,'no-preference'],[1024,576,'reduce']]){
  if(process.env.COUNT_VIEW&&process.env.COUNT_VIEW!==width+'x'+height)continue;
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-gpu','--renderer-process-limit=1']});
  try{
   const page=await browser.newPage({viewport:{width,height},reducedMotion});
   page.setDefaultTimeout(9000);
@@ -22,6 +22,12 @@ const path=require('node:path');
    });window.countObserver.observe(pin,{attributes:true,attributeFilter:['data-beat']});
   });
   await fixture();
+  const stageGlow=await page.locator('#ringFrame .bout-stage').evaluate(e=>{
+   const fx=getComputedStyle(e,'::after');
+   return [fx.backgroundImage,fx.content];
+  });
+  assert.match(stageGlow[0],/radial-gradient/,'Normal match atmosphere keeps its existing venue glow');
+  assert.equal(stageGlow[1],'""');
   await page.waitForFunction(()=>ringCoverCache['ref-ready']?.aspect>0&&ringCoverCache['ref-slap']?.aspect>0);
   await page.evaluate(()=>{
    document.querySelector('.match-call-pages').reveal(document.querySelector('[data-move=give-two]'));
@@ -32,6 +38,7 @@ const path=require('node:path');
   const input=page.locator('.nearfall-hit');
   await input.evaluate(el=>el.click());
   await page.clock.runFor(460);
+  const activeInput=await input.boundingBox();
   const ring=page.locator('#boutArt');
   const pin=page.locator('#pinCount');
   const ref=page.locator('#coverRefArt');
@@ -67,6 +74,12 @@ const path=require('node:path');
   let next=0;
   while(await pin.getAttribute('data-beat')!=='2'&&next++<20) await page.clock.runFor(40);
   assert.equal(await pin.getAttribute('data-beat'),'2');
+  assert.deepEqual(await input.boundingBox(),activeInput,'Lettering cannot push the timing control');
+  const ink=await page.evaluate(()=>{
+   const pin=$('pinCount'), stage=pin.closest('.bout-stage');
+   return [getComputedStyle(pin,'::before').animationName,getComputedStyle(stage,'::after').animationName];
+  });
+  assert.deepEqual(ink,reducedMotion==='no-preference'?['cover-letter-ink','cover-edge-flare']:['none','none']);
   assert.match(await ref.getAttribute('href'),/ref-slap\.webp$/);
   if(process.env.COUNT_SHOTS&&width!==1024){
    await page.evaluate(()=>{
@@ -78,6 +91,13 @@ const path=require('node:path');
   await input.evaluate(el=>el.click());
   assert.equal(await stamp.locator('strong').textContent(),'SHOULDER UP!');
   assert.equal(await ring.getAttribute('data-cover-release'),'shoulder');
+  assert.deepEqual(await input.boundingBox(),activeInput,'The release sticker cannot move the timing control');
+  const escapeInk=await page.evaluate(()=>{
+   const stamp=$('ringCoverRelease');
+   return [getComputedStyle(stamp,'::before').animationName,
+    getComputedStyle(stamp.closest('.bout-stage'),'::after').animationName];
+  });
+  assert.deepEqual(escapeInk,reducedMotion==='no-preference'?['cover-release-ink','cover-edge-release']:['none','none']);
   assert.equal(await snap.evaluate(e=>getComputedStyle(e).display!=='none'),reducedMotion==='no-preference');
   assert.equal(await ring.getAttribute('data-ref-slap'),null,'The slap flash clears on the same frame as the escape');
   if(process.env.COUNT_SHOTS&&width!==1024){

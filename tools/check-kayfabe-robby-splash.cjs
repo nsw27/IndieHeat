@@ -29,6 +29,9 @@ const {chromium}=require('playwright');
      brace:opacity(cel('splash-brace')),stand:opacity(cel('splash-stand')),
      rival:opacity(red.querySelector('img')),rivalOut:red.querySelector('[data-beat-cel=splash-drop]')?opacity(red.querySelector('[data-beat-cel=splash-drop]')):0,ink:opacity(el.querySelector('.ktv-hit-ink')),
      launchBox:rect(cel('splash-launch')),airBox:rect(blue.querySelector('img')),standBox:rect(cel('splash-stand')),
+     stroke:opacity(el.querySelector('.ktv-splash-streaks')),wave:opacity(el.querySelector('.ktv-splash-wave')),
+     word:opacity(el.querySelector('.ktv-comic-sound')),wordBox:rect(el.querySelector('.ktv-comic-sound')),
+     wordText:el.querySelector('.ktv-comic-sound').textContent,
      rivalBox:rect(red.querySelector('img')),ring:rect(el),rope:rect(el.querySelector('.ktv-near-ropes svg')),
      sameRing:el.querySelectorAll('.ktv-ring svg,.ktv-near-ropes svg').length===2,
      fixedRopes:getComputedStyle(el.querySelector('.ktv-near-ropes')).zIndex==='2'};
@@ -39,12 +42,14 @@ const {chromium}=require('playwright');
    assert.equal(await board.getAttribute('data-hit-beat'),'splash');
    assert.deepEqual(await page.evaluate(()=>[kayfabeRun.other,kayfabeRun.wind,kayfabeRun.signature]),[2,3,true]);
    await board.locator('.ktv-star[data-pose=signature] > img').evaluate(img=>img.decode());
-   const launch=await progress(305);assert.ok(launch.launch>.9&&launch.air===0);await shot('launch');
-   const apex=await progress(565);assert.ok(apex.air>.9&&apex.ink===0&&apex.rival>.9);await shot('apex');
-   const contact=await progress(800);assert.ok(contact.air>.9&&contact.ink>.8&&contact.rival>.9);await shot('contact');
+   const launch=await progress(305);assert.ok(launch.launch>.9&&launch.air===0&&launch.stroke>.55&&launch.wave===0);await shot('launch');
+   const apex=await progress(565);assert.ok(apex.air>.9&&apex.ink===0&&apex.rival>.9&&apex.wave===0&&apex.word===0);await shot('apex');
+   const contact=await progress(800);assert.ok(contact.air>.9&&contact.ink>.8&&contact.rival>.9&&contact.wave>.7&&contact.word>.9);
+   assert.equal(contact.wordText,'THOOM!');
+   assert.ok(contact.wordBox.l>contact.ring.l+contact.ring.w*.55&&contact.wordBox.r<=contact.ring.r+2);await shot('contact');
    const brace=await progress(1090);assert.ok(brace.brace>.9&&brace.rival>.9&&brace.air===0);await shot('push-up');
    const stand=await progress(1480);assert.ok(stand.stand>.9&&stand.rival>.9&&stand.air===0);await shot('standing');
-   assert.ok((contact.airBox.b-apex.airBox.b)/apex.ring.h>=.28,JSON.stringify({apex:apex.airBox,contact:contact.airBox,ring:apex.ring}));
+   assert.ok((contact.airBox.b-apex.airBox.b)/apex.ring.h>=.43,JSON.stringify({apex:apex.airBox,contact:contact.airBox,ring:apex.ring}));
    assert.ok(Math.abs(stand.standBox.b-contact.rivalBox.b)<apex.ring.h*.06);
    for(const frame of [launch,apex,contact,brace,stand]){
     assert.deepEqual(frame.rope,apex.rope);
@@ -65,10 +70,10 @@ const {chromium}=require('playwright');
    await page.emulateMedia({reducedMotion:'reduce'});
    await setup();await call('signature');
    assert.equal(await board.getAttribute('data-hit-beat'),null);
-   assert.equal(await board.locator('.ktv-beat-cel,.ktv-hit-ink').count(),0);
+   assert.equal(await board.locator('.ktv-beat-cel,.ktv-hit-ink,.ktv-comic-sound,.ktv-splash-wave,.ktv-splash-streaks').count(),0);
    assert.equal(await board.locator('.ktv-star[data-corner=blue]').getAttribute('data-pose'),'signature');
    assert.deepEqual(errors,[]);await page.close();
   }
-  console.log('Robby launches, peaks 28%+ of ring height above touchdown, lands once, braces, and stands with unmoving ropes at both dimensions; match rules and reduced motion unchanged.');
+  console.log('Robby launches, peaks 43%+ of ring height above touchdown, lands once, braces, and stands with unmoving ropes at both dimensions; match rules and reduced motion unchanged.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -2588,16 +2588,26 @@
                 </g>
                 <g id="boutContactInk" aria-hidden="true">
                   <g class="contact-ink contact-ink-strike">
-                    <path d="M-12-2l8-1m2-7 4 5m4 2 8-4M6 2l8 2m-14 0-4 4"/>
-                    <path class="contact-ink-core" d="m-4 0 5-4-1 4 6 1-6 1-1 4-1-4-5-1z"/>
+                    <path class="contact-speed-ink" d="M-78-20l37 11-24-3-13-8zm13 40 35-11-18 9-17 2zm53-32-35-1 29 4-17-7zm-5 31-29 11 30-7-7 3z"/>
+                    <g class="contact-strike-snap">
+                      <path class="contact-ink-core" d="M-17 2l12-5-4-11 10 6 9-10-1 12 13 1-10 6 9 10-14-4-5 12-2-12-13 5 5-9z"/>
+                      <path class="contact-strike-light" d="m-8 1 8-3 5-6-1 7 8 2-8 2-3 7-2-7z"/>
+                      <path class="contact-strike-ticks" d="m19-14 9-7M24 3l12-1M17 16l8 7M-14 14l-9 6"/>
+                    </g>
                   </g>
                   <g class="contact-ink contact-ink-mat">
-                    <ellipse class="contact-mat-ring" rx="52" ry="4"/>
-                    <path class="contact-mat-dust" d="M-42 0l-12-4-9 1-6-4m27 1-6-6m92 12 12-4 9 1 6-4M43-5l6-6m-54 15-12 1m44-1 12 2"/>
+                    <path class="contact-mat-burst" d="M-78 2l19-4-11-9 22 6-2-13 15 14 17-4 10 6 17-2 13-6 13 6 18-13-5 12 26-10-16 12 22 4-24 3-20-1-14 2-28-1-17 2-23-3-25 1z"/>
+                    <ellipse class="contact-mat-ring" rx="63" ry="4.1"/>
+                    <ellipse class="contact-mat-ring contact-mat-ring-second" rx="70" ry="6"/>
+                    <path class="contact-mat-dust" d="M-48 1l-13-5-9 1-9-6m31 2-8-9m78 17 16-2 12-9M43-4l15-11m-27 8 6-8m-54 20-15 2m69-3 17 3m-123-13-5-5M71-3l8-8"/>
                   </g>
                   <g class="contact-ink contact-ink-hold">
-                    <path d="m-18-5 5 5-5 5m36-10-5 5 5 5M-10-8l2 3m18-3-2 3"/>
-                    <path class="contact-hold-release" d="m-8 8-8 4m24-4 8 4"/>
+                    <path class="contact-hold-grip" d="m-25-9 5 8-6 8m52-16-7 8 5 8m-36-17 4 5m18-6-3 6m-36 1 4 3m58-4-4 3"/>
+                    <path class="contact-hold-release" d="m-13 8-13 7m39-7 14 7M-20 13l-5 6m46-6 4 6"/>
+                  </g>
+                  <g class="contact-ink contact-ink-signature">
+                    <path d="m-49 5-17 3 10-7-20-4 26-1m99 9 17 3-10-7 20-4-26-1M-42-7l-14-8m95 7 15-8M-42 14l-12 7m98-6 11 6"/>
+                    <path class="contact-signature-bright" d="m-34-4 4-7 3 6 7 3-8 2-4 7-2-7-7-1zm59-1 4-8 3 7 6 3-7 2-3 8-2-8-6-1z"/>
                   </g>
                 </g>
                 <g class="ring-incident ring-dog" transform="translate(287 112)" fill="#d1a26f" stroke="#3b2b25" stroke-width="1.3">
@@ -18013,7 +18023,11 @@ function layoutContactInk(art) {
   // The art still owns the silhouettes and the front ropes still paint above them.
   const view=art.viewBox.baseVal;
   x=Math.max(view.x+19,Math.min(view.x+view.width-19,x));
-  $('boutContactInk').setAttribute('transform','translate('+x+' '+y+')');
+  const leftward=impact==='npc-strike';
+  $('boutContactInk').setAttribute('transform','translate('+x+' '+y+')'+(leftward?' scale(-1 1)':''));
+  // Strike accents are kept under the head line by a few world units;
+  // the approach strokes use the true left/right direction.
+  $('boutContactInk').querySelector('.contact-ink-strike').setAttribute('transform','translate(0 4)');
 }
 
 const RING_SFX = {
@@ -19524,6 +19538,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   delete ringFrame.dataset.impact;
   delete art.dataset.contactInk;
   delete ringFrame.dataset.contactInk;
+  delete ringFrame.dataset.contactSignature;
   ringFrame.style.removeProperty('--contact-ink-at');
   art.dataset.legal = b.tag?.legal || '';
   art.dataset.turn = String(turn);
@@ -19702,6 +19717,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const ink=animate && !FAST && ringContactFamily(last,impact,spriteBeat,turn);
   if(ink){
     art.dataset.contactInk=ringFrame.dataset.contactInk=ink;
+    if(['heel360','chokeslam','powerbomb'].includes(impact))ringFrame.dataset.contactSignature=ink;
     // The chokeslam has a suspended release before the body lands.
     ringFrame.style.setProperty('--contact-ink-at',ringVisualContactDelay(impact,moveBeat,ink)+'s');
   }
@@ -25676,14 +25692,34 @@ function renderKayfabe(beat=null){
         table.dataset.hitBeat=beat.kind;table.dataset.hitSide=beat.side;
         if(beat.kind==='pin')table.dataset.hitCount=String(beat.sounds.length);
         table.style.setProperty('--ktv-beat-ms',beat.ms+'ms');
+        const firstStar=table.querySelector('.ktv-star');
+        const draw=(klass,svg)=>{
+          const ink=el('span',klass);ink.setAttribute('aria-hidden','true');ink.innerHTML=svg;
+          table.insertBefore(ink,firstStar);return ink;
+        };
         if(beat.kind==='splash'){
-          const shadow=el('span','ktv-splash-shadow');shadow.setAttribute('aria-hidden','true');
-          table.append(shadow);
+          draw('ktv-splash-shadow','');
+          draw('ktv-splash-streaks','<svg viewBox="0 0 300 180"><path d="M18 161L220 14 193 35 41 168ZM0 126L172 25 157 42 23 141ZM54 171L258 55 233 83 69 175ZM112 170L291 85 273 105 130 176Z" fill="#fff0be" stroke="#392044" stroke-width="3"/><path d="M28 154L147 67 132 89 41 162ZM77 152L258 55 232 75 92 158Z" fill="#ffad45"/></svg>');
+          draw('ktv-splash-wave','<svg viewBox="0 0 300 86"><ellipse cx="150" cy="43" rx="140" ry="32" fill="none" stroke="#3a2144" stroke-width="8"/><ellipse cx="150" cy="43" rx="140" ry="32" fill="none" stroke="#ffce62" stroke-width="3.5" stroke-dasharray="137 12 42 31 66 22"/><ellipse cx="150" cy="43" rx="84" ry="19" fill="none" stroke="#fff4ba" stroke-width="2.3" opacity=".78"/></svg>');
         }
-        if(['signature','strike','counter','trade','splash'].includes(beat.kind)){
-          const ink=el('span','ktv-hit-ink');ink.setAttribute('aria-hidden','true');
-          ink.innerHTML='<svg viewBox="0 0 68 44"><path d="M29 17l-8-12m22 13L55 9M25 26L8 28m33-1 14 6" fill="none" stroke="#211729" stroke-width="5.5" stroke-linecap="round"/><path d="M29 17l-8-12m22 13L55 9M25 26L8 28m33-1 14 6" fill="none" stroke="#ffe2a0" stroke-width="2.2" stroke-linecap="round"/></svg>';
-          table.append(ink);
+        if(['signature','strike','counter','trade','splash','hold','escape'].includes(beat.kind)){
+          const heavy=['signature','splash'].includes(beat.kind);
+          const accent=heavy
+            ? '<svg viewBox="0 0 168 128"><path d="M85 7L97 43 132 17 123 49 162 46 133 67 161 91 123 88 128 122 97 99 82 126 71 96 41 117 47 91 6 100 35 70 2 57 40 50 29 20 63 39Z" fill="#ffb631" stroke="#2d1937" stroke-width="7" stroke-linejoin="round"/><path d="M84 19L94 52 119 33 113 57 140 54 120 69 140 83 110 78 116 106 94 89 82 112 75 88 53 103 60 82 26 88 46 68 21 59 51 55 42 37 67 50Z" fill="#fff3c0"/></svg>'
+            : beat.kind==='hold'||beat.kind==='escape'
+              ? '<svg viewBox="0 0 96 64"><path d="M24 8q-17 22 0 43M39 13q-12 17 0 35M71 8q17 22 0 43M56 13q12 17 0 35" fill="none" stroke="#231932" stroke-width="6" stroke-linecap="round"/><path d="M24 8q-17 22 0 43M39 13q-12 17 0 35M71 8q17 22 0 43M56 13q12 17 0 35" fill="none" stroke="#dfe9ff" stroke-width="2.4" stroke-linecap="round"/></svg>'
+              : '<svg viewBox="0 0 110 76"><path d="M5 59l42-13L30 67Zm35-37L58 0l-3 29ZM72 34l32-15-20 26Zm-8 15 43 17-49-1Z" fill="#ffcb65" stroke="#291829" stroke-width="3" stroke-linejoin="round"/></svg>';
+          draw('ktv-hit-ink',accent);
+          const words={splash:'THOOM!',signature:'BOOM!',strike:'CRACK!',counter:'WHAM!',trade:'BAM! BAM!',hold:'LOCKED!',escape:run.lastVisual==='ropes'?'BREAK!':'UP!'};
+          const stamp=el('b','ktv-comic-sound',words[beat.kind]);stamp.setAttribute('aria-hidden','true');
+          table.append(stamp);
+        }
+        if(beat.kind==='pin'){
+          const count=el('span','ktv-comic-count');count.setAttribute('aria-hidden','true');
+          ['ONE!','TWO!','THREE!'].slice(0,beat.sounds.length).forEach((word,i)=>{
+            const number=el('b','',word);number.dataset.slap=String(i+1);count.append(number);
+          });
+          table.append(count);
         }
       }
       const bill=el('div','ktv-billing');bill.setAttribute('aria-hidden','true');

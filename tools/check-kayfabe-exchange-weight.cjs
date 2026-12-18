@@ -22,7 +22,10 @@ const {chromium}=require('playwright');
     const anims=el.getAnimations({subtree:true});
     for(const animation of anims){animation.pause();animation.currentTime=ms;}
     const opacity=(corner,selector)=>Number(getComputedStyle(el.querySelector('[data-corner='+corner+'] > '+selector)).opacity);
-    const data={finalBlue:opacity('blue','img'),finalRed:opacity('red','img'),anims:anims.length,
+    const word=el.querySelector('.ktv-comic-sound');
+    const nums=[...el.querySelectorAll('.ktv-comic-count b')];
+    const data={word:word?.textContent||null,wordOpacity:word?+getComputedStyle(word).opacity:0,
+     counts:nums.filter(n=>+getComputedStyle(n).opacity>.55).map(n=>n.textContent),finalBlue:opacity('blue','img'),finalRed:opacity('red','img'),anims:anims.length,
      soleRing:el.querySelectorAll('.ktv-ring svg,.ktv-near-ropes svg').length===2,
      ink:el.querySelector('.ktv-hit-ink')?getComputedStyle(el.querySelector('.ktv-hit-ink')).opacity:null};
     for(const corner of ['blue','red'])for(const cel of ['ready','pin','recoil']){
@@ -41,26 +44,31 @@ const {chromium}=require('playwright');
    assert.ok(f.soleRing&&f.anims>4);await shot('signature-load');
    f=await progress(224);
    assert.deepEqual([f.blueready,f.redready,f.finalBlue,f.finalRed,f.redrecoil],[0,0,1,0,1]);
-   assert.ok(Number(f.ink)>.5);await shot('signature-impact');
+   assert.ok(Number(f.ink)>.5);assert.equal(f.word,'BOOM!');assert.ok(f.wordOpacity>.75);await shot('signature-impact');
    f=await progress(640);
    assert.deepEqual([f.finalBlue,f.finalRed,f.redrecoil],[1,1,0]);assert.equal(f.ink,'0');await shot('signature-fall');
 
    await setup('bushido',{wind:5,momentum:1});
    await call('counter');assert.equal(await board.getAttribute('data-hit-beat'),'counter');
    assert.equal(await board.getAttribute('data-hit-side'),'blue');
-   f=await progress(190);assert.ok(Number(f.ink)>.5);await shot('counter-hit');
+   f=await progress(190);assert.ok(Number(f.ink)>.5);assert.equal(f.word,'WHAM!');await shot('counter-hit');
+   await setup('bushido',{wind:5,momentum:1});
+   await call('recover');assert.equal(await board.getAttribute('data-hit-beat'),'strike');
+   f=await progress(187);assert.equal(f.word,'CRACK!');assert.ok(f.wordOpacity>.75);await shot('strike-hit');
 
    await setup('bushido',{wind:5,momentum:1});
    await call('hold');assert.equal(await board.getAttribute('data-hit-beat'),'hold');
-   f=await progress(280);assert.equal(f.ink,null);assert.equal(f.finalBlue,1);
+   f=await progress(280);assert.ok(Number(f.ink)>.5);assert.equal(f.word,'LOCKED!');assert.equal(f.finalBlue,1);
    await shot('hold-set');
 
    await setup('bushido',{other:0,momentum:3,rivalResolve:0});
    await call('pin');assert.equal(await page.locator('#ktvContent').getAttribute('data-episode'),'recap');
    assert.equal(await board.getAttribute('data-hit-beat'),'pin');
    assert.equal(await board.getAttribute('data-hit-count'),'3');
-   f=await progress(220);
+   f=await progress(220);assert.deepEqual(f.counts,['ONE!']);
    assert.deepEqual([f.bluepin,f.redpin,f.finalBlue,f.finalRed],[1,1,0,0]);await shot('pin-count');
+   assert.deepEqual((await progress(365)).counts,['TWO!']);
+   assert.deepEqual((await progress(515)).counts,['THREE!']);
    f=await progress(695);assert.deepEqual([f.bluepin,f.redpin,f.finalBlue,f.finalRed],[0,0,1,1]);
 
    await setup('robby',{other:6,wind:5,momentum:2,position:'centre'});
@@ -73,7 +81,7 @@ const {chromium}=require('playwright');
      return new Promise(resolve=>setTimeout(()=>{
        playCues=oldPlay;resolve({disconnected:!hero.isConnected,newBeat:next.dataset.hitBeat||null,
          cues:seen,cels:next.querySelectorAll('[data-beat-cel]').length});
-     },720));
+     },950));
    });
    assert.ok(fast.disconnected);
    assert.ok(fast.cels<=3);
