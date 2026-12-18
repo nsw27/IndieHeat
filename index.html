@@ -8888,9 +8888,11 @@ function genPost(cfg, scene){
       }
     }
     if (cfg.foundingTagTitle) it.b.awardCard='tag';
-    if (cfg.entranceRib && s.f.entranceRibChoice==='dance') {
-      it.b.entranceRibDance=true;
-      it.b.heat=boutLimit(it.b.heat+2,6);
+    const entrancePlan=cfg.entranceRib ? ENTRANCE_RIB_PLANS[s.f.entranceRibChoice] : null;
+    if (entrancePlan) {
+      if (entrancePlan.heat) it.b.entranceRibDance=true;
+      it.b.heat=boutLimit(it.b.heat+entrancePlan.heat,6);
+      it.b.trust=boutLimit(it.b.trust+entrancePlan.trust,4);
     }
     if (cfg.venue==='interstate') return [
       L('narr','The bloke in sneakers shuffles through the curtain. Then you and Robby walk out in proper gear, with an entrance you’ve actually rehearsed. One of the regulars sits up and puts his phone down. You’ve got his attention. Now give him a reason to keep watching.',
@@ -14357,14 +14359,22 @@ function renderCornerNight(it) {
   }
   typeText(dl,'Nate hesitates halfway through a hold. He glances at your chair. There’s time for one thing from you.');
 }
+const ENTRANCE_RIB_PLANS={
+  dance:{label:'Grab Robby and dance out together',heat:2,trust:0,appeal:1},
+  reset:{label:'Ask for your usual music and check the finish',heat:0,trust:1,appeal:0}
+};
 const ENTRANCE_RIB_CTX={loc:'The wrong entrance music',place:'Ternhaven · At the curtain',bg:'coastHall'};
 function renderEntranceRib(it) {
   hideRight(); setLeft('d'); setAccent(CAST.you.rim); showStoryBeat(null,false);
   const dl=$('dialogue'), box=$('choices');
   $('speaker').textContent='Your Call'; $('speaker').className='speaker';
   dl.className='dialogue'; box.replaceChildren();
-  for (const [key,label] of [['dance','Grab Robby and dance out together'],['reset','Ask for your usual music and start again']]) {
+  for (const [key,plan] of Object.entries(ENTRANCE_RIB_PLANS)) {
+    const {label,heat,trust,appeal}=plan;
     const btn=document.createElement('button'); btn.type='button'; btn.className='choice-btn'; btn.textContent=label;
+    appendChoiceImpacts(btn,choiceStatLabels({ca:Math.min(100-s.ca,appeal)}));
+    appendChoicePreview(btn,heat ? '+'+heat+' Opening Crowd · Clap Robby in first' :
+      '+'+trust+' Starting Trust · No entrance crowd boost');
     btn.onclick=()=>{
       if (busy || !btn.isConnected || it!==s.q[s.qi]) return;
       if (typing) {finishTyping();return;}
@@ -14376,10 +14386,10 @@ function renderEntranceRib(it) {
       const lines=dance ? [
         L('narr','You clap twice on the beat. Robby points at you like that was the signal all along. You keep it going through the ropes. Once you’re in the ring, you go left, he goes right, and you nearly take each other out. The front row laughs, then the whole room starts clapping in time.',null,{ctx:{...it.ctx,place:'Ternhaven · In the ring before the bell',bg:'entranceDance'}}),
         L('johnny','We’re telling everyone we rehearsed that.', 'h',{ctx:{...it.ctx,place:'Ternhaven · In the ring before the bell',bg:'entranceLaugh'}}),
-        R({speaker:'The crowd',head:'Leave that track on',ctx:it.ctx,e:{ca:1},
-          txt:'The bloke on sound reaches for the fader. The front row boos him for trying to stop it. Let them have the chorus. You’ve got their attention before the bell. The match starts with +2 Heat.'})
+        R({speaker:'The crowd',head:'Leave that track on',ctx:it.ctx,e:{ca:appeal},
+          txt:'The bloke on sound reaches for the fader. The front row boos him for trying to stop it. Let them have the chorus. You’ve got their attention before the bell. The match starts with +'+heat+' Crowd.'})
       ] : [
-        L('narr','You make the cut sign. He lets it run another bar until Robby points straight at the sound desk. The right riff comes on. You walk out together while the room settles.',null,{ctx:it.ctx})
+        L('narr','You make the cut sign. While they find the right track, you and Robby catch the visitors and confirm the last cover. The right riff comes on. You walk out with the finish clear and the room still quiet.',null,{ctx:it.ctx})
       ];
       s.q.splice(s.qi,1,...lines); busy=false; renderQ();
     };
