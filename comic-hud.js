@@ -224,7 +224,7 @@ const ComicHud = (() => {
   // Matching portrait-scale art for each call, independent of the roster.
   const choicePoses=new Set(['advance','counter','hold','strike','trade','recover','pin','kickout',
     'rope','down','drag','lift','kick','dive','release','rally','chokeslam','elbow','submit','rope-break',
-    'side-kick','shoulder-block','cheap-forearm','running-forearm','rising-forearm','sweep',
+    'side-kick','shoulder-block','cheap-forearm','blind-spot','running-forearm','rising-forearm','sweep',
     'power-slam','ring-slam','power-toss','heavy-throw','closing-slam','leaping-knee',
     'shoulder-rush','cleric-lariat','no-dq','pressured-rest']);
   function choiceSilhouette(pose){

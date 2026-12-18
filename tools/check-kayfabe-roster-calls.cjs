@@ -52,7 +52,7 @@ const {chromium}=require('playwright');
    assert.ok(reply[1].frames[0].path.includes('duke-strike.webp'));
    assert.equal(reply[1].frames[0].flip,false);
    if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/merc-duke-trade-'+width+'x'+height+'.png'});
-   await setup('bushido','rocco');await call('recover');
+   await setup('bushido','rocco');await page.evaluate(()=>{kayfabeRun.wind=4;renderKayfabe();});await call('recover');
    const enemy=await frame(410);
    assert.equal(enemy[1].frames[0].stage,'call-first');assert.ok(enemy[1].frames[0].path.includes('rocco-strike.webp'));
    for(const [player,rival,hp] of [['tex','rocco',6],['connor','shane',8],['duke','bushido',6],['bull','merc',8],['accountant','robby',6]]){
@@ -79,14 +79,14 @@ const {chromium}=require('playwright');
        }
      }
    }
-   for(const [player,rival,art] of [['crimson','cal','crimson-impact.webp'],['leroy','tex','leroy-impact.webp']]){
+   for(const [player,rival,art] of [['crimson','cal','crimson-impact.webp'],['leroy','tex','leroy-blind-spot.webp']]){
      await setup(player,rival);
      await page.evaluate(()=>{Object.assign(kayfabeRun,{wind:5,momentum:2,other:6});renderKayfabe();});
      await ring.locator('.ktv-star > img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
      const signature=page.locator('#ktvControls [data-move=signature]');
-     assert.match(await signature.innerText(),/shoulder block|cheap.shot forearm/i);
+     assert.match(await signature.innerText(),/shoulder block|low blow/i);
      await call('signature');
-     const hit=await frame(420);
+     const hit=await frame(player==='leroy'?510:420);
      assert.equal(hit[0].frames[0].stage,'call-first');
      assert.ok(hit[0].frames[0].path.includes('/'+art));
      assert.equal(hit[0].frames[0].flip,false);

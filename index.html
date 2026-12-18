@@ -25253,12 +25253,13 @@ const KAYFABE_SPOTLIGHT=Object.freeze({
     .split(' ').map(key=>[key,'assets/kayfabe/poses/'+key+'.webp'])),
   leroy:'assets/wrestlers/leroy-ring-callout.webp'
 });
-const KAYFABE_STRIKE_SIGNATURES=Object.freeze({crimson:'Crimson shoulder block',leroy:'Cheap-shot forearm'});
+const KAYFABE_STRIKE_SIGNATURES=Object.freeze({crimson:'Crimson shoulder block',leroy:'The Blind Spot · Low blow'});
 const KAYFABE_THROW_LABELS=Object.freeze({tex:'Power slam',connor:'Ring-shaking slam',duke:'Power toss',bull:'Heavy throw',accountant:'Closing slam'});
 const KAYFABE_SIGNATURES=Object.freeze({
   ...Object.fromEntries(Object.keys(KAYFABE_STRIKE_SIGNATURES).map(key=>[key,'assets/kayfabe/signatures/'+key+'-impact.webp'])),
   ...Object.fromEntries(Object.keys(KAYFABE_THROW_LABELS).map(key=>[key,'assets/wrestlers/action/'+key+'-slam.webp'])),
   bushido:'assets/action-poses/bushido-heel360.webp',merc:'assets/action-poses/merc-chokeslam.webp',
+  leroy:'assets/kayfabe/signatures/leroy-blind-spot.webp',
   damian:'assets/kayfabe/signatures/damian.webp',nate:'assets/kayfabe/signatures/nate.webp',
   cleric:'assets/kayfabe/signatures/cleric.webp',
   shane:'assets/kayfabe/signatures/shane.webp',rocco:'assets/kayfabe/signatures/rocco.webp',
@@ -25275,7 +25276,7 @@ const KAYFABE_SIGNATURE_LABELS=Object.freeze({
 });
 const KAYFABE_SIGNATURE_CARD=Object.freeze({
   bushido:'kick',merc:'chokeslam',robby:'dive',lucky:'elbow',shane:'side-kick',
-  crimson:'shoulder-block',leroy:'cheap-forearm',rocco:'running-forearm',cal:'rising-forearm',
+  crimson:'shoulder-block',leroy:'blind-spot',rocco:'running-forearm',cal:'rising-forearm',
   clean:'sweep',tex:'power-slam',connor:'ring-slam',duke:'power-toss',bull:'heavy-throw',
   accountant:'closing-slam',damian:'leaping-knee',nate:'shoulder-rush',cleric:'cleric-lariat'
 });
@@ -25669,6 +25670,7 @@ function kayfabeMovePreview(run,key) {
   if(key==='signature'){
     if(run.other===0)reason='Hit your finisher before the cover';
     else if(run.other<=2)reason='Land your finisher and make the cover harder to escape';
+    if(run.player==='leroy')reason='The ref misses the low blow, leaving the rival open for a cover';
     record('Crowd',kayfabeCrowdRating(next)-kayfabeCrowdRating(run));
   }
   if(exchange?.read)effects.push({text:'Rival reads the repeat',tone:'cost'});
@@ -25809,10 +25811,11 @@ function kayfabeCall(run,key) {
       if(key==='signature')run.signature=true;
       else {run.shortcut=true;run.body=Math.max(0,run.body-1);}
       run.other=Math.max(0,run.other-(key==='signature'?4:3));
-      kayfabeMark(run,'theirDamage','ribs');run.position='centre';
+      if(key!=='signature'||run.player!=='leroy')kayfabeMark(run,'theirDamage','ribs');
+      run.position='centre';
       run.momentum=Math.min(3,run.momentum+1);run.lastVisual=key==='signature'?'signature':'rival';
       run.log=key==='shortcut'?'The referee can’t disqualify you tonight. The crowd lets you know exactly what they thought of that.':
-        (run.player==='bushido'?'The 360 heel kick lands!':run.player==='merc'?'Merc lands the chokeslam!':Object.hasOwn(KAYFABE_THROW_LABELS,run.player)?KAYFABE_THROW_LABELS[run.player]+' shakes the canvas!':Object.hasOwn(KAYFABE_STRIKE_SIGNATURES,run.player)?KAYFABE_STRIKE_SIGNATURES[run.player]+' lands!':'The signature lands!')+(kayfabeCrowdRating(run)>=4?' The room comes alive.':'');
+        (run.player==='leroy'?'The Blind Spot! The ref misses the low blow. The crowd sees it and lets Leroy hear it.':run.player==='bushido'?'The 360 heel kick lands!':run.player==='merc'?'Merc lands the chokeslam!':Object.hasOwn(KAYFABE_THROW_LABELS,run.player)?KAYFABE_THROW_LABELS[run.player]+' shakes the canvas!':Object.hasOwn(KAYFABE_STRIKE_SIGNATURES,run.player)?KAYFABE_STRIKE_SIGNATURES[run.player]+' lands!':'The signature lands!')+(run.player!=='leroy'&&kayfabeCrowdRating(run)>=4?' The room comes alive.':'');
     } else {
       if(exchange.foe>0)run.lastAttack=key;
       const cost=(exchange.own||0)+(exchange.own && run.active.rule==='cage'?1:0);
@@ -26049,6 +26052,9 @@ function kayfabeExchangeBeat(run,key,wasCover) {
   if(run.lastVisual==='ropes')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:760,hit:.13,sounds:['ropeSnap']};
   if(run.lastVisual==='signature' && run.player==='robby')return {kind:'splash',side:'blue',ms:1800,hit:1.133,sounds:['signatureCanvas']};
   if(run.lastVisual==='signature'&&run.player==='merc')return {kind:'signature',side:'blue',ms:1430,hit:.91,chokeslam:true,sounds:['signatureCanvas']};
+  if(run.lastVisual==='signature' && run.player==='leroy')return {
+    kind:'strike',side:'blue',ms:1350,hit:.419,rosterStrike:true,dirtyFinish:true,sounds:['comicChop']
+  };
   if(run.lastVisual==='signature' && Object.hasOwn(KAYFABE_STRIKE_SIGNATURES,run.player))return {kind:'strike',side:'blue',ms:1050,hit:.336,rosterStrike:true,sounds:['strike']};
   if(run.lastVisual==='signature' && Object.hasOwn(KAYFABE_THROW_LABELS,run.player))return {kind:'signature',side:'blue',ms:1320,hit:.66,rosterThrow:true,sounds:['signatureCanvas']};
   if(run.lastVisual==='signature')return {kind:'signature',side:'blue',ms:1180,hit:.3776,
@@ -26313,12 +26319,14 @@ function renderKayfabe(beat=null,meterBefore=null){
       const ref=el('img','ktv-ref');
       const refereeCel=(img,pose)=>{
         img.alt='';img.dataset.refCel=pose;
-        img.src=artworkURL(pose==='stand'?'assets/referee/club.webp':'assets/action-poses/pin/ref-'+(pose==='slap'?'slap':'ready')+'.webp');
+        img.src=artworkURL(pose==='stand'?'assets/referee/club.webp':pose==='turned'?'assets/referee/club-turn-away.webp':'assets/action-poses/pin/ref-'+(pose==='slap'?'slap':'ready')+'.webp');
         img.onerror=()=>img.remove();
         table.append(img);return img;
       };
       const countBeat=beat?.kind==='pin' && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       refereeCel(ref,run.cover&&!countBeat?'count':'stand');
+      if(beat?.dirtyFinish && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+        refereeCel(el('img','ktv-ref'),'turned');
       if(countBeat){
         const raised=refereeCel(el('img','ktv-ref'),'count'), slap=refereeCel(el('img','ktv-ref'),'slap');
         // Match the hand to the same impact times used for the count audio.
@@ -26391,10 +26399,11 @@ function renderKayfabe(beat=null,meterBefore=null){
         run.cover?coverRead:
         kickedOut?'They broke the cover. You can try again or use another opening.':ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell);
       const settling=!!beat && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const counting=settling && beat.kind==='pin';
+      const counting=settling && beat.kind==='pin', dirtySpot=settling && beat.dirtyFinish;
       const verb=reading.querySelector('h2'), detail=reading.lastElementChild;
-      const beforeCount=counting?[verb.textContent,detail.textContent]:null;
+      const beforeBeat=counting||dirtySpot?[verb.textContent,detail.textContent]:null;
       if(counting){verb.textContent='The cover';detail.textContent='The referee checks the shoulders.';}
+      if(dirtySpot){verb.textContent='The cheap shot';detail.textContent='The crowd has a better view than the referee.';}
       const exchangeLine=el('p','ktv-callout',counting?'The referee drops to count.':run.log);
       panel.append(reading,exchangeLine);
       const stats=el('div','ktv-score');
@@ -26455,8 +26464,8 @@ function renderKayfabe(beat=null,meterBefore=null){
           for(const move of controls.querySelectorAll('[data-waiting]')){
             move.removeAttribute('data-waiting');move.disabled=move.hasAttribute('data-locked');
           }
+          if(beforeBeat)[verb.textContent,detail.textContent]=beforeBeat;
           if(counting){
-            [verb.textContent,detail.textContent]=beforeCount;
             exchangeLine.textContent=run.log;
             const cue=table.querySelector('.ktv-impact');
             if(cue && moment)cue.textContent=moment;
@@ -26501,6 +26510,7 @@ function renderKayfabe(beat=null,meterBefore=null){
                 if(nextBeat.kind==='splash'&&!quiet&&nextBeat.from?.red?.pose!=='down')cue(['strike'],.18);
                 if(nextBeat.kind==='trade'&&!quiet)nextBeat.sounds.forEach((sound,i)=>cue([sound],i?nextBeat.reply:nextBeat.hit));
                 else cue(nextBeat.sounds,quiet?0:nextBeat.hit);
+                if(nextBeat.dirtyFinish)cue(['boo'],quiet?.16:nextBeat.hit+.19);
                 if(run.lastVisual==='signature'&&run.other<=2&&!['merc','robby'].includes(run.player)&&!nextBeat.rosterThrow)
                   cue(['mat'],quiet ? .10 : nextBeat.ms * .62 / 1000);
               }
@@ -26551,6 +26561,7 @@ function renderKayfabe(beat=null,meterBefore=null){
         if(beat.releasesCover)table.dataset.releasePin='';
         if(beat.chokeslam)table.dataset.chokeslam='';
         if(beat.rosterThrow)table.dataset.rosterThrow='';
+        if(beat.dirtyFinish)table.dataset.dirtyFinish='';
         if(beat.rosterStrike){
           table.dataset.rosterStrike=run.player;
           table.style.setProperty('--ktv-strike-at',beat.hit+'s');
@@ -26583,7 +26594,7 @@ function renderKayfabe(beat=null,meterBefore=null){
               ? '<svg viewBox="0 0 96 64"><path d="M24 8q-17 22 0 43M39 13q-12 17 0 35M71 8q17 22 0 43M56 13q12 17 0 35" fill="none" stroke="#231932" stroke-width="6" stroke-linecap="round"/><path d="M24 8q-17 22 0 43M39 13q-12 17 0 35M71 8q17 22 0 43M56 13q12 17 0 35" fill="none" stroke="#dfe9ff" stroke-width="2.4" stroke-linecap="round"/></svg>'
               : '<svg viewBox="0 0 110 76"><path d="M5 59l42-13L30 67Zm35-37L58 0l-3 29ZM72 34l32-15-20 26Zm-8 15 43 17-49-1Z" fill="#ffcb65" stroke="#291829" stroke-width="3" stroke-linejoin="round"/></svg>';
           draw('ktv-hit-ink',accent);
-          const words={splash:'THOOM!',signature:beat.chokeslam?'THOOM!':'BOOM!',strike:beat.rosterStrike?'WHAM!':'CRACK!',counter:'WHAM!',trade:'BAM! BAM!',hold:'LOCKED!',escape:run.lastVisual==='ropes'?'BREAK!':'UP!'};
+          const words={splash:'THOOM!',signature:beat.chokeslam?'THOOM!':'BOOM!',strike:beat.dirtyFinish?'LOW BLOW!':beat.rosterStrike?'WHAM!':'CRACK!',counter:'WHAM!',trade:'BAM! BAM!',hold:'LOCKED!',escape:run.lastVisual==='ropes'?'BREAK!':'UP!'};
           const stamp=el('b','ktv-comic-sound',words[beat.kind]);stamp.setAttribute('aria-hidden','true');
           table.append(stamp);
         }
