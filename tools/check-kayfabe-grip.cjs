@@ -40,7 +40,7 @@ const {chromium}=require('playwright');
     assert.deepEqual(await page.evaluate(()=>[kayfabeRun.other,kayfabeRun.wind,kayfabeRun.holds,kayfabeRun.theirDamage]),expectation);
     assert.equal(await board.getAttribute('data-hit-beat'),'hold');
     await board.locator('.ktv-star > img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
-    const windup=await frame(0), lock=await frame(264), held=await frame(540);
+    const windup=await frame(0), lock=await frame(490), held=await frame(1010);
     assert.deepEqual(windup.data.map(x=>[x.opacity,x.load]),[[0,1],[0,1]]);
     assert.deepEqual(held.data.map(x=>[x.opacity,x.load]),[[1,0],[1,0]]);
     assert.ok(windup.data[0].x<lock.data[0].x-12 && windup.data[1].x>lock.data[1].x+12);

@@ -72,7 +72,7 @@ const {chromium}=require('playwright');
    // Both available routes are useful: give the rival a little breath at
    // no Stamina cost, or spend the point and preserve the submission.
    await seed({other:2,momentum:2,holds:2,wind:2,position:'ropes',rivalResolve:1});
-   assert.match(await label('pin'),/Force a rope break|recover 1 Health/);
+   assert.match(await label('pin'),/Reset off the ropes|recover 1 Health/);
    assert.equal(await page.locator('#ktvControls [data-move=submit]').count(),0);
    await click('centre');
    assert.match(await label('submit'),/Finishes by submission/);
@@ -81,7 +81,7 @@ const {chromium}=require('playwright');
 
    await seed({other:2,momentum:2,holds:2,wind:0,position:'ropes',rivalResolve:1});
    await click('pin');
-   assert.deepEqual(await page.evaluate(()=>[kayfabeRun.position,kayfabeRun.other,kayfabeRun.wind]),['centre',3,0]);
+   assert.deepEqual(await page.evaluate(()=>[kayfabeRun.position,kayfabeRun.other,kayfabeRun.wind]),['centre',3,1]);
    await seed({other:8,wind:5,body:4});
    await click('recover');await click('recover');
    assert.equal(await page.evaluate(()=>kayfabeRun.cover),true,'Retreating under pressure still puts you in danger');

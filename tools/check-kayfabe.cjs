@@ -63,7 +63,7 @@ for(const player of Object.keys(A.KAYFABE_CAST)){
   if(month===4)assert.equal(card.rule,'cage');
   if(month===5&&player!=='cleric'){assert.equal(card.thrall,true);assert.equal(card.opponent,r.ally);}
   if(month===6){assert.match(card.name,/Exhibit A/);assert.equal(card.opponent,player==='lucky'?r.rival:'lucky');}
-  if(month===10)assert.equal(card.opponent,player==='cleric'?r.ally:'cleric');
+  if(month===10){if(player==='leroy')assert.notEqual(card.opponent,'cleric');else assert.equal(card.opponent,player==='cleric'?r.ally:'cleric');}
   if(month===7||month===8||month===11)assert.equal(card.belt,player!=='leroy'||month===11);
   const angles=A.kayfabeAngleKeys(r);
   if(angles.length){

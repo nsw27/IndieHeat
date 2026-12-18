@@ -30,10 +30,12 @@ const {chromium}=require('playwright');
      for(let i=0;i<30;i++){
        const x=await state();
        if(x.phase==='recap')break;
+       await controls.first().waitFor({state:'visible'});
+       const legal=await state();
        await fit();
-       const natural={rush:'counter',brace:'hold',pose:'strike'}[x.tell];
+       const natural={rush:'counter',brace:'hold',pose:'strike'}[legal.tell];
        const preferred=['release','kickout','rope','centre','pin','signature',natural,'recover','stay'];
-       const pick=preferred.find(k=>x.options.includes(k));
+       const pick=preferred.find(k=>legal.options.includes(k));
        assert.ok(pick,JSON.stringify(x));
        await page.locator('#ktvControls [data-move='+pick+']').click();
      }

@@ -2089,7 +2089,7 @@
     <section class="ktv-shell" aria-labelledby="ktvShow">
       <header class="ktv-mast"><span><b id="ktvLive">● LIVE</b> HEAT SPORTS</span><strong id="ktvShow"><span>Saturday Night</span> <em>Showdown</em></strong><span id="ktvClock">SPECIAL BROADCAST</span></header>
       <div id="ktvContent" class="ktv-content"></div>
-      <footer class="ktv-footer"><button type="button" class="ghostbtn" onclick="leaveKayfabe()">Main menu</button><div id="ktvControls" class="ktv-controls"></div></footer>
+      <footer class="ktv-footer"><button type="button" class="ghostbtn" aria-keyshortcuts="Escape" title="Main menu (Esc)" onclick="leaveKayfabe()">Main menu</button><div id="ktvControls" class="ktv-controls"></div></footer>
     </section>
   </div>
   <div id="circuitMenu" class="screen title">
@@ -25124,7 +25124,17 @@ $('dbox').addEventListener('click', ev => {
 });
 $('inboxFromPause').onclick=()=>openCareerInbox();
 document.addEventListener('keydown', ev => {
-  if (entranceRun || $('careerInbox').open || $('posterReader')?.open) return;
+  if (entranceRun || ev.defaultPrevented || $('careerInbox').open || $('posterReader')?.open) return;
+  if (ev.key === 'Escape' && $('kayfabe').classList.contains('active')) {
+    // The entrance keeps its existing Skip shortcut, and open dialogs get
+    // their native Escape action. A held key must not skip and then leave.
+    if (ev.repeat || ev.isComposing || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey ||
+        document.querySelector('dialog[open]') ||
+        ev.target?.closest?.('input,select,textarea,[contenteditable]:not([contenteditable="false"])')) return;
+    ev.preventDefault();
+    leaveKayfabe();
+    return;
+  }
   if (ev.key === 'Escape' && !$('careerNotebook').open && !filesDialog.open
     && ($('play').classList.contains('active') || $('chapter').classList.contains('active'))) {
     ev.preventDefault();
@@ -25358,7 +25368,7 @@ function kayfabePose(key,pose='ready') {
 function kayfabeRingPoses(run) {
   // Left-to-right: chosen wrestler, opponent. A rescue or rope break is not
   // a fall; it must not put the wrong wrestler on the mat.
-  if(run.phase==='recap'){
+  if(run.phase==='recap'||run.phase==='finale'&&run.results.at(-1)?.method!=='sacrifice'){
     const result=run.results.at(-1);
     if(result?.method==='submit')return ['spotlight','rise'];
     return result?.won?['spotlight','down']:['down','spotlight'];
@@ -25405,6 +25415,27 @@ function kayfabeFollowers(run) {
   return [...first,...(run.angles[5]==='grow' && second?[second]:[])];
 }
 function kayfabeCard(run) {
+  const card=kayfabeAuthoredCard(run), previous=run.results.at(-1)?.opponent;
+  if(!previous || card.opponent!==previous)return card;
+  // Keep an advertised title defence and the two-part antagonist finale.
+  // The saved result is the source of truth, not the proposed prior card.
+  if(card.belt || run.saga && run.round===11 && card.opponent==='cleric')
+    return {...card,story:(/rematch/i.test(card.story)?'':'A rematch from the last broadcast. ')+card.story};
+  const alternate=run.field.find(key=>key!==previous && key!==run.player &&
+    key!==run.champion && key!=='cleric' && key!==kayfabePossessed(run) &&
+    (run.round!==9 || key!==run.rival && key!==run.ally));
+  // These specialty episodes explicitly introduce the opponent. Usually the
+  // preceding match rotates instead; retain the advertised role for old saves.
+  if(!alternate || run.saga && (run.round===5 || run.round===10 && run.player!=='leroy'))
+    return {...card,story:'A rematch from the last broadcast. '+card.story};
+  if(run.round===6 && run.saga && run.player!=='leroy')
+    return {...card,opponent:alternate,story:'Lucky wheels in the VCR to appeal the last decision. The referee has seen enough. Marlowe keeps Lucky off the card and brings in '+KAYFABE_CAST[alternate].name+' for the match.'};
+  return {...card,opponent:alternate,
+    ...(run.round===8?{story:card.story.replace(/^The (?:rematch|match) is still on\. /,'')
+      .replace(/^The contract gives your rival the rematch they’ve been asking for\. Marlowe makes it official\./,
+        'Marlowe puts a different challenger on tonight’s card.')}:{} )};
+}
+function kayfabeAuthoredCard(run) {
   const b=kayfabePlainCard(run);
   if(!run.saga)return b;
   const i=run.round, villain=run.player==='cleric', target=kayfabePossessed(run), who=key=>KAYFABE_CAST[key].name;
@@ -25415,14 +25446,14 @@ function kayfabeCard(run) {
     if(i===7)return {...b,name:'One Line in the Contract',
       story:'Marlowe points to the small print. The title match is off the table tonight. Win this one, and he’ll have to live with the last date written on the contract.'};
     if(i===9)return {...b,story:'Cleric stops beside you on his way to the altar. “You’ve spent the year deciding who pays.” He taps the black envelope. Marlowe stops the camera before you can open it.'};
-    if(i===10)return {...b,name:'A Place at the Altar',opponent:'cleric',
+    if(i===10)return {...b,name:'A Place at the Altar',opponent:b.opponent==='cleric'?run.rival:b.opponent,
       story:'You ask Cleric what your name is doing on the envelope. He doesn’t answer. Behind him, Marlowe is already taking your photo off next season’s poster.'};
     if(i===11)return {...b,name:'One Last Booking',opponent:b.belt?b.opponent:'cleric',
       story:(b.belt?'The title is on the line; that much of the contract still stands. ':'You get the last match, not a shot at the belt. ')+
         'You turn over the page you never read. No rematch. No next season. Marlowe reaches for the page; you fold it into your boot and walk out anyway.'};
   }
   if(i===3 && villain)return {...b,story:'Marlowe thinks he’s here to witness a contract. You’ve slipped a black envelope under it. '+who(run.ally)+' is waiting to hear what you offer.'};
-  if(i===4)return {...b,story:villain?'The lights go out before the cage comes down. When they come back, there’s an empty chair where your next follower was sitting. Marlowe locks the door anyway.':
+  if(i===4)return {...b,...(villain?{opponent:run.field.find(key=>![opposition,run.champion,run.results.at(-1)?.opponent].includes(key))||b.opponent}:{}),story:villain?'The lights go out before the cage comes down. When they come back, there’s an empty chair where your next follower was sitting. Marlowe locks the door anyway.':
     (run.angles[3]==='ally' ? 'Your corner is empty. '+who(target)+' never made it from the curtain. ' :
       'You kept your corner empty. Now '+who(target)+' misses their entrance too. ')+
     'Replay catches a robed shape at the curtain. Marlowe gets you into the cage before you can follow.'};
@@ -25438,7 +25469,7 @@ function kayfabeCard(run) {
   if(i===8)return {...b,story:(b.belt?'The rematch is still on. ':'The match is still on. ')+(villain?
     'The champion opens the case on live TV. You’ve left a cheap plastic replica. Shane announces he’s found the real one and films the wrong loading bay.':
     'The champion opens the case on live TV. Inside is a plastic replica. '+(run.player==='shane'?'Your camera crew swears they had eyes on the real case.':'Shane films an exclusive at the wrong loading bay.')+' Behind the curtain, a black envelope points to Cleric.')};
-  if(i===9)return {...b,opponent:villain?opposition:b.opponent,story:villain?
+  if(i===9)return {...b,opponent:villain?(run.field.find(key=>![opposition,run.ally,run.champion,run.results.at(-1)?.opponent].includes(key))||b.opponent):b.opponent==='cleric'?(run.field.find(key=>!['cleric',run.champion,run.results.at(-1)?.opponent].includes(key))||b.opponent):b.opponent,story:villain?
     'The real gold shines on your altar. Marlowe offers you a No DQ match while his security checks the wrong room. The congregation sees who you put first.':
     'The real belt is on Cleric’s altar. Marlowe makes tonight’s match No DQ, but the championship is not on the line. The crowd saw where the belt went.'};
   if(i===10)return {...b,name:villain?'The congregation comes due':'The Last Sermon',opponent:villain?
@@ -25617,7 +25648,7 @@ function kayfabeMovePreview(run,key) {
     // Once you have survived a cover, the spent escape cannot defend you
     // again; the rival can still use the ropes when you go for a pin.
     if(hasRope && !hadRope) effects.push({text:'Rival can reach a rope',tone:'cost'});
-    else if(hadRope && !hasRope && key!=='pin' && key!=='submit')
+    else if(hadRope && !hasRope)
       effects.push({text:'Rival loses the rope escape',tone:'gain'});
   }
   if(next.cover && !run.cover)effects.push({text:'Rival goes for the pin',tone:'cost'});
@@ -25626,7 +25657,14 @@ function kayfabeMovePreview(run,key) {
     else if(next.lastVisual==='kickout')effects.push({text:'Kickout at two',tone:'neutral'});
     else if(result?.won)effects.push({text:key==='pin'?'Wins if the ref counts three':'Finishes by submission',tone:'gain'});
   }
-  if(key==='pin' && kayfabeRivalRope(run))reason='No Stamina cost, but they recover 1 Health';
+  if(key==='pin' && kayfabeRivalRope(run))
+    reason=next.wind>run.wind?'Get to centre and catch a breath; they recover 1 Health':
+      'Get to centre without spending Stamina; they recover 1 Health';
+  if(key==='signature'){
+    if(run.other===0)reason='Hit your finisher before the cover';
+    else if(run.other<=2)reason='Land your finisher and make the cover harder to escape';
+    record('Crowd',kayfabeCrowdRating(next)-kayfabeCrowdRating(run));
+  }
   if(exchange?.read)effects.push({text:'Rival reads the repeat',tone:'cost'});
   if(key==='recover' && next.wind===run.wind)reason='Full Stamina · give up centre';
   if(key==='stay')reason=kayfabeChoices(run).length>1?'Take the loss instead of escaping':'No escape left';
@@ -25638,6 +25676,13 @@ function kayfabeMovePreview(run,key) {
   if(!effects.length && key==='recover')effects.push({text:'No Stamina gained',tone:'neutral'});
   return {reason,effects};
 }
+function kayfabeSignatureLock(run) {
+  if(run.signature)return 'Finisher already used this match';
+  if(run.wind<2 && run.momentum<2)return 'Needs 2 Stamina and 2 Momentum';
+  if(run.wind<2)return 'Needs 2 Stamina';
+  if(run.momentum<2)return 'Needs 2 Momentum';
+  return '';
+}
 function kayfabeChoices(run) {
   if(run.phase!=='match')return [];
   if(run.cover)return [
@@ -25647,13 +25692,13 @@ function kayfabeChoices(run) {
     ...(run.active.thrall && !run.saga?.freed?['release']:[]),
     ...(run.active.rule!=='cage' && !run.active.thrall && !kayfabeRivalRope(run) && (run.holds||0)>=2?['submit']:[]),
     ...(kayfabeRivalRope(run) && run.wind>=1?['centre']:[]),
-    ...(run.other>0&&run.wind>=2&&run.momentum>=2&&!run.signature?['signature']:[]),'recover'];
+    ...(!kayfabeSignatureLock(run)?['signature']:[]),'recover'];
   const tell=kayfabeTell(run);
   const cappedCharge=kayfabeTradingIsRedundant(run);
   const circle=tell!=='rush' && (run.momentum<3 || run.position!=='centre');
   return [...(circle || tell==='rush' && run.wind?['counter']:[]),
     ...(run.wind?['hold',...(!cappedCharge?['strike']:[])]:[]),
-    ...(run.wind>=2&&run.momentum>=2&&!run.signature?['signature']:[]),
+    ...(!kayfabeSignatureLock(run)?['signature']:[]),
     ...(run.wind&&run.active.rule==='nodq'&&!run.shortcut?['shortcut']:[]),'recover'];
 }
 function kayfabeFinish(run,won,method='pin'){
@@ -25704,8 +25749,9 @@ function kayfabeCall(run,key) {
   }
   if(key==='pin'||key==='submit'){
     if(kayfabeRivalRope(run)){
-      run.position='centre';run.other=Math.min(run.maxOther,run.other+1);
-      run.log='The ref spots a hand on the rope. No fall! You drag the match back to the middle.';
+      const breathingRoom=run.wind<5;
+      run.position='centre';run.other=Math.min(run.maxOther,run.other+1);run.wind=Math.min(5,run.wind+1);
+      run.log='The ref sees the hand on the rope. You reset in the middle'+(breathingRoom?' with a breath back.':'.');
       run.lastVisual='ropes';run.escapeSide='rival';return true;
     }
     const resolve=run.rivalResolve ?? (run.nearFall?0:run.active.belt?2:1);
@@ -25905,7 +25951,7 @@ function kayfabeHeel(run) {
 function kayfabeCrowdRating(run) {
   const angle=run.angles?.[run.round];
   const form=(run.results||[]).slice(-3).filter(r=>r.won).length;
-  return Math.min(6,1+form+Math.max(run.momentum||0,angle==='crowd'||angle==='heel'?2:0));
+  return Math.min(6,1+form+Math.max(run.momentum||0,angle==='crowd'||angle==='heel'?2:0)+Number(run.signature===true));
 }
 function kayfabeMeters(run) {
   return [['Health',run.body,run.maxBody,'body'],['Stamina',run.wind,5,'wind'],
@@ -25922,7 +25968,12 @@ function openKayfabe() {
 function leaveKayfabe() {
   kayfabeRingObserver?.disconnect();
   if(kayfabeRun)kayfabeSave(kayfabeRun);
-  kayfabeRun=null;showScreen('title');$('kayfabeBtn').focus();
+  kayfabeRun=null;
+  tvBodyIncident=null;
+  // Remove the departed frame, so its queued impact sounds and animations
+  // do not carry over into the title screen.
+  $('ktvContent').replaceChildren();$('ktvControls').replaceChildren();
+  showScreen('title');$('kayfabeBtn').focus();
 }
 let kayfabeRingObserver;
 function animateKayfabeFootwork(table,run,beat) {
@@ -25964,35 +26015,41 @@ function prewarmKayfabeBeat(run,rival) {
   if(run.player==='merc')paths.push(kayfabePose('merc','choke-lift'));
   tvPrewarmCels=paths.map(path=>{const img=new Image();img.src=artworkURL(path);return img;});
 }
-const KAYFABE_PIN_GAP=.16;
+const KAYFABE_COUNT_HITS=Object.freeze([.40,1.10,1.99]);
+const kayfabeCountAt=(beat,i)=>beat.hits[i];
+
 function kayfabeExchangeBeat(run,key,wasCover) {
-  if(run.phase==='finale')return null;
-  if(wasCover && key==='stay' && run.phase==='recap')return {kind:'pin',side:'red',ms:440,hit:.18,fromCount:3,sounds:['pinSlap']};
-  if(key==='pin' && run.lastVisual!=='ropes')return {kind:'pin',side:'blue',ms:670,hit:.18,
-    sounds:run.phase==='recap'?['pinSlap','pinSlap','pinSlap']:['pinSlap','pinSlap']};
-  if(run.cover && !wasCover)return {kind:'pin',side:'red',ms:620,hit:.15,sounds:['pinSlap','pinSlap']};
-  if(run.lastVisual==='kickout')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:450,hit:.12,releasesCover:wasCover,sounds:['shoulderEscape']};
-  if(run.lastVisual==='ropes')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:365,hit:0,sounds:['ropeSnap']};
+  if(run.phase==='finale' && run.results.at(-1)?.method==='sacrifice')return null;
+  const decided=run.phase==='recap'||run.phase==='finale';
+  if(wasCover && key==='stay' && decided)return {kind:'pin',side:'red',ms:1040,hits:[.53],fromCount:3,sounds:['pinSlap']};
+  if(key==='pin' && run.lastVisual!=='ropes')return {kind:'pin',side:'blue',ms:decided?2600:1810,hits:KAYFABE_COUNT_HITS,
+    sounds:decided?['pinSlap','pinSlap','pinSlap']:['pinSlap','pinSlap']};
+  if(run.cover && !wasCover)return {kind:'pin',side:'red',ms:1810,hits:KAYFABE_COUNT_HITS,sounds:['pinSlap','pinSlap']};
+  if(run.lastVisual==='kickout')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:800,hit:.22,releasesCover:wasCover,sounds:['shoulderEscape']};
+  if(run.lastVisual==='ropes')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:760,hit:.13,sounds:['ropeSnap']};
   if(run.lastVisual==='signature' && run.player==='robby')return {kind:'splash',side:'blue',ms:1800,hit:1.133,sounds:['signatureCanvas']};
   if(run.lastVisual==='signature'&&run.player==='merc')return {kind:'signature',side:'blue',ms:1430,hit:.91,chokeslam:true,sounds:['signatureCanvas']};
-  if(run.lastVisual==='signature' && Object.hasOwn(KAYFABE_STRIKE_SIGNATURES,run.player))return {kind:'strike',side:'blue',ms:520,hit:.16,rosterStrike:true,sounds:['strike']};
-  if(run.lastVisual==='signature' && Object.hasOwn(KAYFABE_THROW_LABELS,run.player))return {kind:'signature',side:'blue',ms:900,hit:.45,rosterThrow:true,sounds:['signatureCanvas']};
-  if(run.lastVisual==='signature')return {kind:'signature',side:'blue',ms:610,hit:.19,
+  if(run.lastVisual==='signature' && Object.hasOwn(KAYFABE_STRIKE_SIGNATURES,run.player))return {kind:'strike',side:'blue',ms:1050,hit:.336,rosterStrike:true,sounds:['strike']};
+  if(run.lastVisual==='signature' && Object.hasOwn(KAYFABE_THROW_LABELS,run.player))return {kind:'signature',side:'blue',ms:1320,hit:.66,rosterThrow:true,sounds:['signatureCanvas']};
+  if(run.lastVisual==='signature')return {kind:'signature',side:'blue',ms:1180,hit:.3776,
     ground:run.player==='lucky',sounds:run.player==='merc'||run.player==='robby'?['slam']:['strike']};
-  if(run.lastVisual==='hold')return {kind:'hold',side:'blue',ms:520,hit:.229,sounds:['lock']};
-  if(run.lastVisual==='counter')return {kind:'counter',side:'blue',ms:470,hit:.14,sounds:['strike']};
-  if(run.lastVisual==='trade')return {kind:'trade',side:'both',ms:470,hit:.14,sounds:['strike','strike']};
+  if(run.lastVisual==='hold')return {kind:'hold',side:'blue',ms:980,hit:.4312,sounds:['lock']};
+  if(run.lastVisual==='counter')return {kind:'counter',side:'blue',ms:980,hit:.29204,sounds:['strike']};
+  if(run.lastVisual==='trade')return {kind:'trade',side:'both',ms:1280,hit:.38144,reply:.66816,sounds:['strike','strike']};
   if(['rival','player','rival-charge'].includes(run.lastVisual))return {kind:'strike',
-    side:run.lastVisual==='rival'?'blue':'red',ms:470,hit:.14,sounds:['strike']};
+    side:run.lastVisual==='rival'?'blue':'red',ms:980,hit:.29204,sounds:['strike']};
   return null;
 }
 function renderKayfabe(beat=null,meterBefore=null){
   kayfabeRingObserver?.disconnect();
   const panel=$('ktvContent'), run=kayfabeRun;
-  const finish=run && kayfabeSignOff(run);
+  const awaitingFinalCount=run?.phase==='finale' && beat?.kind==='pin' &&
+    !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const displayPhase=awaitingFinalCount?'recap':run?.phase;
+  const finish=run && !awaitingFinalCount && kayfabeSignOff(run);
   const controls=$('ktvControls');
-  panel.replaceChildren();controls.replaceChildren();panel.scrollTop=0;
-  panel.dataset.episode=run?.phase || (kayfabeIntro==='select'?'select':'intro');
+  panel.replaceChildren();controls.replaceChildren();delete controls.dataset.settling;panel.scrollTop=0;
+  panel.dataset.episode=displayPhase || (kayfabeIntro==='select'?'select':'intro');
   ComicHud.sceneMotion(panel,[panel.dataset.episode,run?.round,run?.angles?.[run?.round]||''].join(':'),
     [['.ktv-tag','ink'],['.ktv-copy h2',run?.phase==='match'?'beat':'stamp',50]]);
   // The decision stays in the arena. Dropping this flag at the pin would
@@ -26173,7 +26230,7 @@ function renderKayfabe(beat=null,meterBefore=null){
     controls.append(pick('Back to the broadcast menu',openKayfabe));
   } else {
     const card=run.active||kayfabeCard(run), rival=card.opponent;
-    if(run.phase==='match'||run.phase==='recap'){
+    if(displayPhase==='match'||displayPhase==='recap'){
       table.dataset.ring='';
       table.dataset.exchange=run.lastVisual||'ready';
       const joinedGrip=run.lastVisual==='hold'&&!run.cover&&(rival==='rocco'||KAYFABE_GRIPS[rival])&&KAYFABE_GRIPS[run.player];
@@ -26249,8 +26306,8 @@ function renderKayfabe(beat=null,meterBefore=null){
         const frames=(up,down)=>{
           const stamps=[{offset:0,opacity:up}];
           beat.sounds.forEach((_,i)=>{
-            const at=((beat.hit+i*KAYFABE_PIN_GAP)*1000)/beat.ms;
-            stamps.push({offset:at,opacity:down},{offset:Math.min(1,at+70/beat.ms),opacity:up});
+            const at=kayfabeCountAt(beat,i)*1000/beat.ms;
+            stamps.push({offset:at,opacity:down},{offset:Math.min(1,at+125/beat.ms),opacity:up});
           });
           return stamps.concat({offset:1,opacity:up}).map(frame=>({...frame,easing:'steps(1,end)'}));
         };
@@ -26277,7 +26334,7 @@ function renderKayfabe(beat=null,meterBefore=null){
         playRingEntrance({left:tvFighter(run.player),right:tvFighter(rival,card.thrall?'The Hollow Enforcer':''),
           mode:'tv',venue:card.name,heelLeft:kayfabeHeel(run),heelRight:!!card.thrall || heels.includes(rival),crowdRating:kayfabeCrowdRating(run)},()=>playCues(['bell']));
       }));
-    } else if(run.phase==='recap'){
+    } else if(displayPhase==='recap'){
       const last=run.results.at(-1);
       const animatedPin=beat?.kind==='pin' && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       const celebrate=()=>{
@@ -26291,12 +26348,13 @@ function renderKayfabe(beat=null,meterBefore=null){
       const decision=header(card.name+' · '+(animatedPin?'THE COUNT':'AFTER THE BELL'),
         animatedPin?'The cover':verdict,animatedPin?'The referee checks the shoulders.':copy);
       panel.append(decision);
-      const next=pick('Next month on Heat Sports',()=>{if(kayfabeNext(run))step();});
+      const next=pick(awaitingFinalCount?'Season sign-off':'Next month on Heat Sports',()=>{if(kayfabeNext(run))step();});
       controls.append(next);
       if(animatedPin){
         next.disabled=true;
         setTimeout(()=>{
           if(!table.isConnected)return;
+          if(awaitingFinalCount){renderKayfabe();return;}
           decision.querySelector('.ktv-tag').textContent=card.name+' · AFTER THE BELL';
           decision.querySelector('h2').textContent=verdict;
           decision.lastElementChild.textContent=copy;
@@ -26309,10 +26367,16 @@ function renderKayfabe(beat=null,meterBefore=null){
       const position=run.position==='ropes'?'At the ropes':'Centre ring';
       const rule=kayfabeRuleBill(card);
       const coverRead=card.rule==='cage'?'No rope break inside the cage.':kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.';
-      panel.append(header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ready?'He’s down!':'In the ring',
+      const reading=header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ready?'He’s down!':'In the ring',
         run.cover?coverRead:
-        kickedOut?'They broke the cover. You can try again or use another opening.':ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell),
-        el('p','ktv-callout',run.log));
+        kickedOut?'They broke the cover. You can try again or use another opening.':ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell);
+      const settling=!!beat && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const counting=settling && beat.kind==='pin';
+      const verb=reading.querySelector('h2'), detail=reading.lastElementChild;
+      const beforeCount=counting?[verb.textContent,detail.textContent]:null;
+      if(counting){verb.textContent='The cover';detail.textContent='The referee checks the shoulders.';}
+      const exchangeLine=el('p','ktv-callout',counting?'The referee drops to count.':run.log);
+      panel.append(reading,exchangeLine);
       const stats=el('div','ktv-score');
       stats.setAttribute('role','status');
       for(const [label,value,max,key] of kayfabeMeters(run)) {
@@ -26354,16 +26418,36 @@ function renderKayfabe(beat=null,meterBefore=null){
         if(hurts.length)strip.append(el('span','ktv-rival-damage','Rival: '+hurts.map(p=>KAYFABE_DAMAGE[p].label).join(', ')));
         panel.append(strip);
       }
-      if(moment)table.append(el('strong','ktv-impact',moment));
+      if(moment)table.append(el('strong','ktv-impact',counting?'THE COVER':moment));
       const tvMood=ComicHud.crowdMood(kayfabeCrowdRating(run),{under:run.cover,heel:kayfabeHeel(run)});
       const rail=el('figure','ktv-rail');rail.dataset.reaction=tvMood.pose;rail.dataset.level=tvMood.level;
       const shot=el('img');shot.alt='';
       setRingsideImage(shot,ComicHud.crowdArt(tvMood,run.active,'tv'));
       rail.append(shot,el('figcaption','',tvMood.text));panel.append(rail);
-      for(const key of kayfabeChoices(run)){
+      const available=kayfabeChoices(run);
+      const signatureLocked=!run.cover?kayfabeSignatureLock(run):'';
+      const displayed=signatureLocked?[...available,'signature']:available;
+      if(settling){
+        controls.dataset.settling='';
+        setTimeout(()=>{
+          if(!table.isConnected)return;
+          delete controls.dataset.settling;
+          for(const move of controls.querySelectorAll('[data-waiting]')){
+            move.removeAttribute('data-waiting');move.disabled=move.hasAttribute('data-locked');
+          }
+          if(counting){
+            [verb.textContent,detail.textContent]=beforeCount;
+            exchangeLine.textContent=run.log;
+            const cue=table.querySelector('.ktv-impact');
+            if(cue && moment)cue.textContent=moment;
+          }
+          if(document.activeElement===document.body)controls.querySelector('button:enabled')?.focus({preventScroll:true});
+        },beat.ms);
+      } else delete controls.dataset.settling;
+      for(const key of displayed){
         const label=(key==='signature'&&KAYFABE_SIGNATURE_LABELS[run.player])||KAYFABE_MOVES[key].label;
         const read=kayfabeTell(run);
-        const call=pick(({pin:kayfabeRivalRope(run)?'Force a rope break':label,stay:kayfabeChoices(run).length>1?'Stay down · Take the three':label,counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
+        const call=pick(({pin:kayfabeRivalRope(run)?'Reset off the ropes':label,stay:kayfabeChoices(run).length>1?'Stay down · Take the three':label,counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
           strike:read==='rush'?'Stand and trade':'Hit the opening',recover:'Catch your breath'})[key]||label,
           ()=>{
             const own={...run.damage}, rival={...run.theirDamage}, wasCover=run.cover;
@@ -26383,22 +26467,22 @@ function renderKayfabe(beat=null,meterBefore=null){
             if(nextBeat){
               nextBeat.from=from;step([],nextBeat,before);
               const quiet=FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
-              // Leave the next call responsive. Any unplayed accent belongs to
-              // this frame only and disappears with it on a fast next input.
+              // Every impact belongs to this board. Leaving the match still
+              // cancels scheduled cues and never traps the player in a replay.
               const frame=panel.querySelector('.ktv-board[data-ring]');
               const cue=(sounds,delay=0)=>{
                 const play=()=>{if(frame?.isConnected)playCues(sounds);};
                 if(delay>0)setTimeout(play,Math.round(delay*1000));else play();
               };
               if(nextBeat.kind==='pin'){
-                nextBeat.sounds.forEach((sound,i)=>cue([sound],quiet?i*.13:nextBeat.hit+i*KAYFABE_PIN_GAP));
-                if(run.phase==='recap')cue(['bell'],quiet?.4:nextBeat.fromCount===3?.40:.65);
+                nextBeat.sounds.forEach((sound,i)=>cue([sound],quiet?i*.13:kayfabeCountAt(nextBeat,i)));
+                if(run.phase==='recap'||run.phase==='finale')cue(['bell'],quiet?.4:kayfabeCountAt(nextBeat,nextBeat.sounds.length-1)+.24);
               } else {
                 if(nextBeat.kind==='splash'&&!quiet&&nextBeat.from?.red?.pose!=='down')cue(['strike'],.18);
-                if(nextBeat.kind==='trade'&&!quiet)nextBeat.sounds.forEach((sound,i)=>cue([sound],nextBeat.hit+i*.105));
+                if(nextBeat.kind==='trade'&&!quiet)nextBeat.sounds.forEach((sound,i)=>cue([sound],i?nextBeat.reply:nextBeat.hit));
                 else cue(nextBeat.sounds,quiet?0:nextBeat.hit);
                 if(run.lastVisual==='signature'&&run.other<=2&&!['merc','robby'].includes(run.player)&&!nextBeat.rosterThrow)
-                  cue(['mat'],quiet ? .10 : nextBeat.rosterStrike ? .32 : .35);
+                  cue(['mat'],quiet ? .10 : nextBeat.ms * .62 / 1000);
               }
             } else step(run.phase==='finale'&&run.player==='leroy'?['sacrificeCut']:run.phase!=='match'?['bell']:[],null,before);
           });
@@ -26407,7 +26491,10 @@ function renderKayfabe(beat=null,meterBefore=null){
         const copy=el('span','ktv-choice-copy');
         copy.append(el('strong','ktv-choice-title',call.textContent));
         call.replaceChildren(ComicHud.choiceSilhouette(pose),copy);
-        const preview=kayfabeMovePreview(run,key);
+        const locked=key==='signature' && !!signatureLocked;
+        if(locked){call.dataset.locked='';call.disabled=true;}
+        if(settling){call.dataset.waiting='';call.disabled=true;}
+        const preview=locked?{reason:signatureLocked,effects:[]}:kayfabeMovePreview(run,key);
         copy.append(el('small','ktv-cost',preview.reason));
         if(preview.effects.length){
           const receipt=el('span','ktv-effects');
@@ -26444,10 +26531,13 @@ function renderKayfabe(beat=null,meterBefore=null){
         if(beat.releasesCover)table.dataset.releasePin='';
         if(beat.chokeslam)table.dataset.chokeslam='';
         if(beat.rosterThrow)table.dataset.rosterThrow='';
-        if(beat.rosterStrike)table.dataset.rosterStrike=run.player;
+        if(beat.rosterStrike){
+          table.dataset.rosterStrike=run.player;
+          table.style.setProperty('--ktv-strike-at',beat.hit+'s');
+        }
         // Drive the ring from the same instant as the landing sound, not
         // from the wind-up or a strike that leaves both wrestlers standing.
-        if(beat.kind==='splash' || (beat.kind==='signature' && (beat.ground || beat.sounds[0]==='slam')) || (beat.rosterStrike && run.other<=2)){
+        if(beat.kind==='splash' || (beat.kind==='signature' && (beat.ground || beat.chokeslam || beat.rosterThrow || beat.sounds[0]==='slam')) || (beat.rosterStrike && run.other<=2)){
           table.dataset.matImpact=beat.kind==='splash'||beat.chokeslam?'heavy':'solid';
           table.style.setProperty('--ktv-mat-at',beat.hit+'s');
         }
@@ -26482,7 +26572,7 @@ function renderKayfabe(beat=null,meterBefore=null){
           const first=(beat.fromCount||1)-1;
           ['ONE!','TWO!','THREE!'].slice(first,first+beat.sounds.length).forEach((word,i)=>{
             const number=el('b','',word);number.dataset.slap=String(first+i+1);
-            number.style.setProperty('--count-at',(beat.hit+i*KAYFABE_PIN_GAP)+'s');
+            number.style.setProperty('--count-at',kayfabeCountAt(beat,i)+'s');
             count.append(number);
           });
           table.append(count);
@@ -26502,7 +26592,7 @@ function renderKayfabe(beat=null,meterBefore=null){
     if(table.hasAttribute('data-ring'))animateKayfabeFootwork(table,run,beat);
   }
   if(!run && kayfabeIntro==='select')panel.querySelector('[aria-pressed=true], [data-fighter]')?.focus({preventScroll:true});
-  else controls.querySelector('button')?.focus({preventScroll:true});
+  else controls.querySelector('button:enabled')?.focus({preventScroll:true});
 }
 
 /* Title screen backdrop, sound toggle and any saved career */

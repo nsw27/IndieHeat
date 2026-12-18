@@ -39,7 +39,7 @@ const {chromium}=require('playwright');
    };
    const cards=async()=>Object.fromEntries(await page.locator('#ktvControls button[data-move]').evaluateAll(buttons=>buttons.map(b=>[b.dataset.move,b.querySelector('[data-pose]').dataset.pose])));
    await seed('robby',{turn:1});
-   assert.deepEqual(await cards(),{counter:'advance',hold:'hold',strike:'strike',recover:'recover'});
+   assert.deepEqual(await cards(),{counter:'advance',hold:'hold',strike:'strike',recover:'recover',signature:'dive'});
    const card=page.locator('#ktvControls [data-move=hold]');
    await card.focus();
    await page.evaluate(()=>Promise.all([...document.querySelectorAll('.ktv-board img,.ktv-rail img')].map(i=>i.decode().catch(()=>{}))));

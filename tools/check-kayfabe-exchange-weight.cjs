@@ -50,10 +50,10 @@ const {chromium}=require('playwright');
    let f=await progress(75);
    assert.deepEqual([f.blueready,f.redready,f.finalBlue,f.finalRed,f.redrecoil],[1,1,0,0,0]);
    assert.ok(f.soleRing&&f.anims>4);await shot('signature-load');
-   f=await progress(224);
+   f=await progress(433);
    assert.deepEqual([f.blueready,f.redready,f.finalBlue,f.finalRed,f.redrecoil],[0,0,1,0,1]);
    assert.ok(Number(f.ink)>.5);assert.equal(f.word,'BOOM!');assert.ok(f.wordOpacity>.75);await shot('signature-impact');
-   f=await progress(640);
+   f=await progress(1220);
    assert.deepEqual([f.finalBlue,f.finalRed,f.redrecoil],[1,1,0]);assert.equal(f.ink,'0');assert.equal(f.deck,0);await shot('signature-fall');
    assert.equal(await board.getAttribute('data-mat-impact'),null,'A kick finisher does not shake the ring on contact');
 
@@ -67,14 +67,14 @@ const {chromium}=require('playwright');
    await setup('bushido',{wind:5,momentum:1});
    await call('counter');assert.equal(await board.getAttribute('data-hit-beat'),'counter');
    assert.equal(await board.getAttribute('data-hit-side'),'blue');
-   f=await progress(190);assert.ok(Number(f.ink)>.5);assert.equal(f.word,'WHAM!');await shot('counter-hit');
+   f=await progress(392);assert.ok(Number(f.ink)>.5);assert.equal(f.word,'WHAM!');await shot('counter-hit');
    await setup('bushido',{wind:5,momentum:1});
    await call('recover');assert.equal(await board.getAttribute('data-hit-beat'),'strike');
-   f=await progress(187);assert.equal(f.word,'CRACK!');assert.ok(f.wordOpacity>.75);await shot('strike-hit');
+   f=await progress(388);assert.equal(f.word,'CRACK!');assert.ok(f.wordOpacity>.75);await shot('strike-hit');
 
    await setup('bushido',{wind:5,momentum:1});
    await call('hold');assert.equal(await board.getAttribute('data-hit-beat'),'hold');
-   f=await progress(280);assert.ok(Number(f.ink)>.5);assert.equal(f.word,'LOCKED!');assert.equal(f.finalBlue,1);
+   f=await progress(528);assert.ok(Number(f.ink)>.5);assert.equal(f.word,'LOCKED!');assert.equal(f.finalBlue,1);
    await shot('hold-set');
 
    await setup('bushido',{other:0,momentum:3,rivalResolve:0});
@@ -84,17 +84,17 @@ const {chromium}=require('playwright');
    await board.locator('.ktv-ref').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
    const refHome=(await progress(0)).refStand;
    assert.ok(refHome.visible);
-   assert.ok((await progress(110)).refStand.x>refHome.x);
-   f=await progress(220);assert.deepEqual(f.counts,['ONE!']);
+   assert.ok((await progress(220)).refStand.x>refHome.x);
+   f=await progress(485);assert.deepEqual(f.counts,['ONE!']);
    assert.ok(f.refCount.visible&&!f.refStand.visible&&f.refCount.fit>=55&&f.refCount.x>refHome.x&&f.refCount.bottom>refHome.bottom);
-   assert.ok((await progress(800)).refStand.visible);
-   await progress(220);
+   assert.ok((await progress(2530)).refStand.visible);
+   await progress(485);
    // Match/recap surface transition is outside the ring; leave it time to finish.
    await page.waitForTimeout(620);
    assert.deepEqual([f.bluepin,f.redpin,f.finalBlue,f.finalRed],[1,1,0,0]);await shot('pin-count');
-   assert.deepEqual((await progress(365)).counts,['TWO!']);
-   assert.deepEqual((await progress(515)).counts,['THREE!']);
-   f=await progress(695);assert.deepEqual([f.bluepin,f.redpin,f.finalBlue,f.finalRed],[0,0,1,1]);
+   assert.deepEqual((await progress(1180)).counts,['TWO!']);
+   assert.deepEqual((await progress(2120)).counts,['THREE!']);
+   f=await progress(2360);assert.deepEqual([f.bluepin,f.redpin,f.finalBlue,f.finalRed],[0,0,1,1]);
 
    await setup('robby',{other:6,wind:5,momentum:2,position:'centre'});
    const fast=await page.evaluate(()=>{
@@ -102,15 +102,15 @@ const {chromium}=require('playwright');
      document.querySelector('#ktvControls [data-move=signature]').click();
      const hero=document.querySelector('.ktv-board[data-ring]');
      document.querySelector('#ktvControls [data-move=recover]').click();
-     const next=document.querySelector('.ktv-board[data-ring]');
+     const refused=hero.isConnected;
+     leaveKayfabe();
      return new Promise(resolve=>setTimeout(()=>{
-       playCues=oldPlay;resolve({disconnected:!hero.isConnected,newBeat:next.dataset.hitBeat||null,
-         cues:seen,cels:next.querySelectorAll('[data-beat-cel]').length});
+       playCues=oldPlay;resolve({disconnected:!hero.isConnected,refused,cues:seen});
      },1280));
    });
    assert.ok(fast.disconnected);
-   assert.ok(fast.cels<=3);
-   assert.ok(!fast.cues.includes('slam')&&!fast.cues.includes('mat'),'Abandoned signature audio leaked: '+JSON.stringify(fast));
+   assert.ok(fast.refused);
+   assert.ok(!fast.cues.includes('signatureCanvas')&&!fast.cues.includes('mat'),'Abandoned signature audio leaked: '+JSON.stringify(fast));
    await page.emulateMedia({reducedMotion:'reduce'});
    await setup('robby',{other:6,wind:5,momentum:2,position:'centre'});
    await call('signature');
