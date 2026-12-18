@@ -3328,7 +3328,8 @@ function expoOvertime(state) {
   return {shifts, earned:shifts*EXPO_OT_NET, body:Math.min(state.bod,shifts*EXPO_OT_BODY)};
 }
 function attendedExpo(state) { return !!(state.f.supa || state.f.expoOvertime); }
-const WAR_HALL_DEPOSIT=80, WAR_RING_HIRE=75, WAR_RING_BUY=5000;
+const WAR_HALL_HIRE=500, WAR_HALL_DEPOSIT=100, WAR_RING_HIRE=500, WAR_RING_BUY=5000;
+const WAR_SMALL_WRESTLERS=8, WAR_FULL_WRESTLERS=12, WAR_WRESTLER_PAY=50, WAR_CREW_BASE=100, WAR_TICKET=25, WAR_ROOM_CAP=90;
 const WAR_FAMILY_DRAW_CAP=2500, WAR_FAMILY_FLOOR=1500, WAR_FAMILY_FIRST_PAYMENT=100, WAR_OPERATING_FLOAT=100;
 const LATE_LOCAL_RETURN_FUEL=24;
 const LATE_STORY_PLATES = Object.freeze({
@@ -4754,11 +4755,11 @@ const story = [
       options:[
       { t:"Book the hall yourself. Hire the ring independently.",
         preview:s=>warRingPreview(s,false,0), if:s=>!warNeedsMarlowe(s), e:{mon:-WAR_HALL_DEPOSIT, ow:8, rp:3}, f:'clean',
-        res:s=>{s.f.warRingHire=true; return "You transfer the deposit yourself. The crew chief holds the ring for your date. He sends an invoice, not a footage agreement."; } },
+        res:s=>{s.f.warVenueQuote=true;s.f.warRingHire=true; return "You transfer the $100 deposit yourself. The crew chief holds the ring for your date. He sends an invoice, not a footage agreement."; } },
       { t:"Save for a paid card. Hire the ring yourself.",
         preview:s=>warHireSavingsPreview(s), if:warNeedsMarlowe,
-        e:s=>({mon:warHireSavings(s)-WAR_HALL_DEPOSIT,bod:-4,ow:8,rp:3}), f:'clean',
-        res:s=>{s.f.warRingHire=true; return "You ask the hall for a later Saturday and take extra shifts. When you transfer the deposit, you’ve still got the estimated bills and a smaller paid card covered. Nobody has to ask Marlowe for their own match."; } },
+        e:s=>({mon:warHireSavings(s)-WAR_HALL_DEPOSIT,bod:-warHireWear(s),ow:8,rp:3}), f:'clean',
+        res:s=>{s.f.warVenueQuote=true;s.f.warRingHire=true; return "You pick a later Saturday and save through the extra shifts. You pay the deposit once the rest of the $500 hall hire, $500 ring hire, people’s pay and the upcoming bills are covered. Nobody has to ask Marlowe for their own match."; } },
       { t:"Buy the gym’s used ring outright.",
         preview:s=>warRingPreview(s,true,0), reserve:s=>warRingBudget(s,true,0).total, e:{mon:-WAR_RING_BUY-WAR_HALL_DEPOSIT,ow:8,rp:3}, f:'clean', res:warBuyRing },
       { t:"Take extra shifts and buy the used ring.",
@@ -4773,6 +4774,7 @@ const story = [
       { t:"Last resort: let Marlowe pay the deposit and supply the ring.",
         if:warNeedsMarlowe, preview:warMarlowePreview, f:'marloweShowRights', e:{rp:-4, ow:-3},
         res:s=>{
+          s.f.warVenueQuote=true;
           const losses=ownCardPlan(s).lostToMarlowe;
           return "Marlowe holds the date and puts his trailer on the call sheet. He wants every file before he takes the ring home. " +
             (losses.length ? losses.join(', ') + (losses.length===1 ? " crosses their name off the running order. " : " cross their names off the running order. ") : "") +
@@ -4796,19 +4798,21 @@ const story = [
         : s.f.charityCalled
           ? "The charity card never opened. You’ve gone back to the same venue for a separate booking, under your own name. This time you’re there to put on a show and pay the wrestlers."
           : "It’s your first card. The venue gets paid first, then the ring crew and the wrestlers. You haven’t promised the ticket money to anybody else." },
-    { who:'narr', ctx:LATE_STORY_PLATES.budget, txt:"The hall keeps the bar. Part of the hire is covered through the venue deal, but the rest is on you. Write down what’s still needed for the card, the crew, and the wrestlers’ envelopes." },
+    { who:'narr', ctx:LATE_STORY_PLATES.budget, txt:s=>warVenueTerms(s).hallBalance
+      ? "The hall keeps the bar. The $100 deposit came off the $500 hire, so there’s $400 still due before doors. Then the ring, crew and wrestlers’ envelopes."
+      : "The hall keeps the bar. Your original hall booking is already settled. Write down what’s still needed for the card, the crew, and the wrestlers’ envelopes." },
     { who:'narr', txt:s=>warWorksWithMarlowe(s) ? "The rival promoters hear who backed the date. They start putting their flyers over yours." : "Someone from a rival promotion starts putting their flyers over yours. They don’t need Marlowe as an excuse." },
     { if:warWorksWithMarlowe, who:'narr', txt:"One rival promoter is telling people the whole thing is a scam." },
     { who:'wife', mood:'d', txt:s=>cardSupportText(s) },
     { who:'you', choice:true, label:"Show night", ctx:LATE_STORY_PLATES.budget, prompt:cardDecisionPrompt, options:[
       { t:"Run it. Pay people. Give them their matches.",
-        preview:s=>"Keep the full running order and fund the envelopes. "+warCashAfter(s,ownCardPlan(s).fullCost), if:s=>ownCardPlan(s).canRunFull,
+        preview:s=>warCardPayLine(s,true)+" "+warCashAfter(s,ownCardPlan(s).fullCost), if:s=>ownCardPlan(s).canRunFull,
         e:s=>({mon:-ownCardPlan(s).fullCost, ow:12, rp:6}), res:s=>cardNightResult(s, true) },
       { t:"Scale it back to something you can control.",
-        preview:s=>"A shorter running order. Everyone on it still gets paid. "+warCashAfter(s,ownCardPlan(s).smallCost), if:s=>s.mon>=ownCardPlan(s).smallCost, f:'smallOwnCard',
+        preview:s=>warCardPayLine(s,false)+" "+warCashAfter(s,ownCardPlan(s).smallCost), if:s=>s.mon>=ownCardPlan(s).smallCost, f:'smallOwnCard',
         e:s=>({mon:-ownCardPlan(s).smallCost, ow:6, rp:2}), res:s=>cardNightResult(s, false) },
       { t:"Postpone it. Pick up shifts and book the hall again.",
-        preview:s=>warDepositCopy(s)+" Keep the cash on hand. A later date needs a new $80 deposit.", if:canPostponeWarCard,
+        preview:s=>warDepositCopy(s)+" Keep the cash on hand. The new deposit is $"+warVenueTerms(s).deposit+".", if:canPostponeWarCard,
         e:{rp:-4, ow:-3}, f:'rebookPending',
         res:s=>{ const deposit=warDepositCopy(s); s.f.showRebooks = (s.f.showRebooks || 0) + 1; s.f.showRebooked = true;
           return "You ring everyone on the card yourself. "+deposit+" A couple of the wrestlers say ‘next time, then’ like they’re waiting to see if you mean it. People who saw the poster hear it’s off. You stick the hire quote back on the fridge."; } },
@@ -4824,23 +4828,23 @@ const story = [
     { if:s=>s.f.rebookPending, who:'narr', txt:"For the next few weeks it’s the day job and every extra shift going. Each payday a little goes in the envelope marked ‘hall’. You stop answering the group chat about Saturdays." },
     { if:s=>s.f.rebookPending, who:'you', choice:true, label:"Saving for the hall", rewind:'Show night', prompt:s=>{
         const plan = ownCardPlan(s);
-        return 'The hall has another Saturday free. You need a new $80 deposit. After that the smaller card needs $' + plan.smallCost + (plan.confirmed.length >= 2 ? ' and the full card $' + plan.fullCost : '') + '. You have $' + s.mon + '. How long do you keep working before you book it?';
+        return 'The hall has another Saturday free. You need a new $'+warVenueTerms(s).deposit+' deposit. After that the smaller card needs $' + plan.smallCost + (plan.confirmed.length >= 2 ? ' and the full card $' + plan.fullCost : '') + '. You have $' + s.mon + '. How long do you keep working before you book it?';
       }, options:[
       { t:"Work until the smaller card is covered, then book it.",
         preview:s=>warRebookPreview(s,false), f:'rebookSmall',
-        e:s=>({ mon:Math.max(40, ownCardPlan(s).smallCost - s.mon + 30), bod:-3 }),
-        res:"You pay the new $80 deposit out of the extra shifts. The card will be shorter, but it’ll be paid for before doors." },
+        e:s=>({ mon:warRebookFunds(s,false).net, bod:-3 }),
+        res:"You pay the new hall deposit out of the extra shifts. The card will be shorter, but it’ll be paid for before doors." },
       { t:"Keep working until you can pay for the full card.",
         preview:s=>warRebookPreview(s,true), if:s=>ownCardPlan(s).confirmed.length >= 2, f:'rebookFull',
-        e:s=>({ mon:Math.max(70, ownCardPlan(s).fullCost - s.mon + 30), bod:-6 }),
-        res:"You work a few more weeks than you’d like. You pay the new $80 deposit, and by the time you ring the card again the money for every envelope is already in the tin." }
+        e:s=>({ mon:warRebookFunds(s,true).net, bod:-6 }),
+        res:"You work a few more weeks than you’d like. You pay the new hall deposit, and by the time you ring the card again the money for every envelope is already in the tin." }
     ]},
     { if:warLiveShow, who:'you', choice:true, label:"At the door", prompt:"The rival’s old flyer has a different start time. A dad at the door asks if the show’s even on. The host is almost ready and a rookie on the card is waiting at the curtain. How do you get everyone on the same page?", options:[
       { t:"Go to the queue. Tell them what's changed.",
         preview:"Answer for the card yourself. The host stays on the mic.", e:{rp:1}, f:'warDoorPersonal',
         res:s=>"You walk the line with the real running order. You tell them when the first bell goes and where their seats are. The dad turns his phone off. ‘Right. We’re here, then.’"+warDoorMemory(s) },
       { t:"Put up the new running order and give the host the first word.",
-        preview:"Get the door and the room working from the same sheet.", e:{ow:1}, f:'warDoorTeam',
+        preview:s=>s.f.warDoorCost?"Clear up the wrong start time: up to 4 more paying fans.":"Get the door and the room working from the same sheet.", e:{ow:1}, f:'warDoorTeam',
         res:s=>"The person on the door tapes up the new sheet. From inside, the host reads the first two names and tells the queue which time to trust. The dad reads it back to the people behind him."+warDoorMemory(s) }
     ]},
     { if:warLiveShow, who:'narr', txt:s=>s.f.smallOwnCard
@@ -4849,10 +4853,8 @@ const story = [
     { if:warLiveShow, who:'narr', beats:warRookieOpener },
     { if:warLiveShow, who:'you', choice:true, label:"Pay the card", prompt:"The last bell goes. People are already reaching for boards, and one of the first wrestlers has their car keys out. The crew and wrestlers’ envelopes are in the tin, funded when you booked the card.", options:[
       { t:"Hand out the envelopes before anyone leaves.",
-        preview:s=>warFamilyPayment(s)
-          ? "The envelopes are already funded. Put $"+warFamilyPayment(s)+" back into the emergency fund and keep at least $100 on hand."
-          : "Check the running order yourself. The envelopes are already funded; no second charge.", f:'warEnvelopesPaid',
-        e:s=>({mon:-warFamilyPayment(s)}), res:warPayCardText }
+        preview:warDoorPreview, f:'warEnvelopesPaid',
+        e:s=>({mon:warDoorTake(s)-warFamilyPayment(s)}), res:warPayCardText }
     ]}
   ]},
   { stage:7, promotes:true, loc:'Pack-Down', place:'Car park · 1am', bg:'street', steps:[
@@ -5231,6 +5233,13 @@ function helpedMickWithBoots(state) {
   // The one-off always includes the lacing scene. Older saves didn't record it separately.
   return !!(state.f.lacedBoots || state.f.oneOffReturnedRing);
 }
+function warVenueTerms(state) {
+  // Honour terms already accepted in a career from the previous version.
+  const old=!state.f.warVenueQuote && (state.f.warRingHire || state.f.warRingOwned ||
+    state.f.marloweShowRights || state.f.keptShowCopies || state.f.warShowBooked);
+  return old ? {deposit:80,hallBalance:0,ringHire:75,legacy:true} :
+    {deposit:WAR_HALL_DEPOSIT,hallBalance:WAR_HALL_HIRE-WAR_HALL_DEPOSIT,ringHire:WAR_RING_HIRE,legacy:false};
+}
 function ownCardPlan(state) {
   const crew = state.f.tnt ? {name:'Crimson Star', task:'brings two regulars to load in and pack down'}
     : helpedMickWithBoots(state) ? {name:'Mick Doyle', task:'brings his van and one of the boys to move the boards'}
@@ -5251,12 +5260,16 @@ function ownCardPlan(state) {
   const lostToFootage = [...lostToEarlierFootage, ...lostToMarlowe];
   const confirmed = uniqueWrestlers.filter(name => !lostToFootage.includes(name));
   const body = injuryRestrictions(state);
-  const crewCost = crew ? 0 : body.noLifting ? 45 : 25;
+  const terms=warVenueTerms(state);
+  const crewCost = (terms.legacy?0:WAR_CREW_BASE) + (crew ? 0 : body.noLifting ? 45 : 25);
   const shaneGuarantee=state.f.favour_share==='guarantee'?20:0;
-  const ringCost = state.f.warRingHire && !state.f.warRingOwned ? WAR_RING_HIRE : 0;
-  const smallCost = 30 + ringCost + crewCost + shaneGuarantee + (confirmed.length ? 0 : 20);
-  const fullCost = 90 + ringCost + crewCost + shaneGuarantee;
-  return { crew, crewCost, ringCost, confirmed, lostToEarlierFootage, lostToMarlowe, smallCost, fullCost,
+  const ringCost = state.f.warRingHire && !state.f.warRingOwned ? terms.ringHire : 0;
+  const hallBalance=terms.hallBalance;
+  const smallWages=terms.legacy?30:WAR_SMALL_WRESTLERS*WAR_WRESTLER_PAY;
+  const fullWages=terms.legacy?90:WAR_FULL_WRESTLERS*WAR_WRESTLER_PAY;
+  const smallCost = smallWages + hallBalance + ringCost + crewCost + shaneGuarantee + (terms.legacy && !confirmed.length ? 20 : 0);
+  const fullCost = fullWages + hallBalance + ringCost + crewCost + shaneGuarantee;
+  return { crew, crewCost, ringCost, hallBalance, smallWages, fullWages, legacy:terms.legacy, confirmed, lostToEarlierFootage, lostToMarlowe, smallCost, fullCost,
     canRunFull:confirmed.length >= 2 && state.mon >= fullCost };
 }
 function warVisionBeats() {
@@ -5328,7 +5341,7 @@ function cardSupportText(state, initial = false) {
   return notes.join(' ');
 }
 function warRingBudget(state,owned,wear=0) {
-  const planned={...state,bod:boutLimit(state.bod-wear,100),f:{...state.f,warRingHire:!owned,warRingOwned:owned}};
+  const planned={...state,bod:boutLimit(state.bod-wear,100),f:{...state.f,warRingHire:!owned,warRingOwned:owned,warVenueQuote:true}};
   const card=ownCardPlan(planned).smallCost;
   const bills=forecastBills({...state,monthN:state.monthN+1})+Math.min(state.tuition||0,150);
   return {card,bills,total:WAR_HALL_DEPOSIT+(owned?WAR_RING_BUY:0)+card+bills};
@@ -5336,11 +5349,16 @@ function warRingBudget(state,owned,wear=0) {
 function warNeedsMarlowe(state) {
   return state.mon < warRingBudget(state,false).total;
 }
+function warHireWear(state) {
+  return Math.max(4,Math.min(12,Math.ceil((warRingBudget(state,false).total-state.mon)/100)));
+}
 function warHireSavings(state) {
-  return Math.max(0,warRingBudget(state,false,4).total-state.mon);
+  const gap=warRingBudget(state,false,warHireWear(state)).total-state.mon;
+  return Math.max(0,Math.ceil(gap/OVERTIME_CASH)*OVERTIME_CASH);
 }
 function warHireSavingsPreview(state) {
-  return "Earn $"+warHireSavings(state)+" first. "+warRingPreview(state,false,0,4,warHireSavings(state));
+  const earned=warHireSavings(state);
+  return "Save $"+earned.toLocaleString('en-AU')+" over "+(earned/OVERTIME_CASH)+" extra shifts. "+warRingPreview(state,false,0,warHireWear(state),earned);
 }
 function warRingShifts(state) {
   if (state.mon>=warRingBudget(state,true).total) return 0;
@@ -5352,9 +5370,9 @@ function warRingShifts(state) {
 function warRingPreview(state,owned,shifts=0,wear=3*shifts,earned=shifts*OVERTIME_CASH) {
   const {card,bills}=warRingBudget(state,owned,wear);
   const cash=state.mon+earned-WAR_HALL_DEPOSIT-(owned?WAR_RING_BUY:0);
-  return (owned?"$5,000 ring + $80 hall deposit. ":"$80 hall deposit. No footage deal. ")+
-    "$"+cash+" left: $"+card+" for the smaller show"+(owned?"":" incl. $75 hire")+
-    ", $"+bills+" for upcoming bills. Keep this money aside.";
+  return (owned?"$5,000 ring + ":"")+"$"+WAR_HALL_DEPOSIT+" hall deposit. "+
+    "$"+cash.toLocaleString('en-AU')+" left: $"+card.toLocaleString('en-AU')+" for the small show ($400 hall balance"+(owned?"":", $500 ring hire")+
+    " included), plus $"+bills+" for bills.";
 }
 function warFamilyGap(state) {
   return Math.max(0,warRingBudget(state,true).total-state.mon);
@@ -5368,16 +5386,16 @@ function warFamilyPreview(state) {
     WAR_FAMILY_FLOOR.toLocaleString('en-AU')+" untouched. Cover the smaller card and bills. Refill it from wages before booking again.";
 }
 function warFamilyPayment(state) {
-  return Math.max(0,Math.min(WAR_FAMILY_FIRST_PAYMENT,(state.f.warFamilyDraw||0)-(state.f.warFamilyRepaid||0),state.mon-WAR_OPERATING_FLOAT));
+  return Math.max(0,Math.min(WAR_FAMILY_FIRST_PAYMENT,(state.f.warFamilyDraw||0)-(state.f.warFamilyRepaid||0),state.mon+warDoorTake(state)-WAR_OPERATING_FLOAT));
 }
 function warBuyRing(state) {
-  state.f.warRingOwned=true;
+  state.f.warVenueQuote=true;state.f.warRingOwned=true;
   return "The gym gives you a signed receipt for the ring. A separate crew checks it before you take delivery. You pay the hall deposit. You mark the smaller card and next month’s bills in the budget before you spend anything else. When the next booker asks whose ring it is, you can say WAR’s.";
 }
 function warWorksWithMarlowe(state) { return state.f.marloweShowRights || state.f.keptShowCopies; }
 function warMarlowePreview(state) {
-  const plan=ownCardPlan({...state, f:{...state.f, marloweShowRights:true}});
-  return "Pay $0 for the deposit or ring. Give Marlowe the masters and raw footage. Lose the charity host" +
+  const plan=ownCardPlan({...state, f:{...state.f, marloweShowRights:true,warVenueQuote:true}});
+  return "He covers the deposit and ring. You still need $"+plan.smallCost.toLocaleString('en-AU')+" for the small show. He keeps your footage. Lose the charity host" +
     (plan.lostToMarlowe.length ? ' and ' + plan.lostToMarlowe.join(', ') : '') + '.' +
     (plan.confirmed.length < 2 ? ' Smaller card only.' : '');
 }
@@ -5386,10 +5404,14 @@ function warDepositCopy(state) {
     ? "The hall keeps Marlowe’s deposit, not your cash."
     : "The hall keeps the deposit you paid.";
 }
+function warRebookFunds(state,full) {
+  const plan=ownCardPlan({...state,bod:boutLimit(state.bod-(full?6:3),100)});
+  const cost=full?plan.fullCost:plan.smallCost;
+  return {cost,net:Math.max(full?70:40,cost-state.mon+30),deposit:warVenueTerms(state).deposit};
+}
 function warRebookPreview(state, full) {
-  const plan=ownCardPlan(state), cost=full?plan.fullCost:plan.smallCost;
-  const net=Math.max(full?70:40,cost-state.mon+30);
-  return "Earn $"+(net+WAR_HALL_DEPOSIT)+" from shifts and pay the new $80 deposit. You’ll have $"+(state.mon+net)+" for the $"+cost+" card.";
+  const {cost,net,deposit}=warRebookFunds(state,full);
+  return "Earn $"+(net+deposit)+" from shifts and pay the new $"+deposit+" deposit. You’ll have $"+(state.mon+net)+" for the $"+cost+" card.";
 }
 function warCashAfter(state,cost) {
   return '$'+Math.max(0,state.mon-cost)+' left after paying.';
@@ -5399,15 +5421,47 @@ function canPostponeWarCard(state) {
   return (state.f.showRebooks||0)<2 &&
     (state.mon<plan.smallCost || plan.confirmed.length>=2 && state.mon<plan.fullCost);
 }
+function warNightCost(state,full) {
+  const plan=ownCardPlan(state);
+  const selfPaidDeposit=(!state.f.marloweShowRights || state.f.showRebooked) ? warVenueTerms(state).deposit : 0;
+  return (full?plan.fullCost:plan.smallCost)+selfPaidDeposit;
+}
+function warDoorForecast(state) {
+  return Math.min(WAR_ROOM_CAP,7+Math.floor(state.ca*.52)+Math.min(16,ownCardPlan(state).confirmed.length*4)+
+    (state.f.fanHeadbands?5:0)+(state.f.redgumPressPitch?7:0));
+}
+function warDoorCount(state) {
+  return state.f.warDoorCost ? Math.min(WAR_ROOM_CAP,warDoorForecast(state)+(state.f.warDoorTeam?4:0)) : 0;
+}
+function warDoorTake(state) { return warDoorCount(state)*WAR_TICKET; }
+function warDoorPreview(state) {
+  const repay=warFamilyPayment(state);
+  const ticketLine=state.f.warDoorCost
+    ? warDoorCount(state)+" paid at the door: $"+warDoorTake(state).toLocaleString('en-AU')+". "
+    : "";
+  return ticketLine+(repay
+    ? "The envelopes are already funded. Put $"+repay+" back into the emergency fund and keep at least $100 on hand."
+    : "The envelopes are already funded; no second charge.");
+}
+function warDoorBalance(state) {
+  return state.f.warDoorReceipts==null ? null : state.f.warDoorReceipts-state.f.warDoorCost;
+}
+function warCardPayLine(state,full) {
+  const plan=ownCardPlan(state);
+  if (plan.legacy) return full?"Keep the full running order and fund the envelopes.":"A shorter running order. Everyone on it still gets paid.";
+  const people=full?WAR_FULL_WRESTLERS:WAR_SMALL_WRESTLERS;
+  return (people/2)+" singles matches. "+people+" wrestlers × $"+WAR_WRESTLER_PAY+" = $"+(full?plan.fullWages:plan.smallWages)+" in envelopes.";
+}
 function cardDecisionPrompt(state) {
   const plan=ownCardPlan(state);
   const notes=['These are the remaining costs before doors. Don’t count on ticket money to pay the card.'];
+  if (plan.hallBalance) notes.push('The remaining $'+plan.hallBalance+' hall hire is included. Your Crowd Appeal and local support point to about '+warDoorForecast(state)+' paid seats at $'+WAR_TICKET+' each. Budget without the door money.');
   if (plan.crewCost) notes.push('Ring crew is included ($'+plan.crewCost+').');
   if (plan.ringCost) notes.push('Independent ring hire is included ($'+plan.ringCost+').');
   if (state.f.warRingOwned) notes.push('WAR owns the ring. No hire charge.');
   if (state.f.marloweShowRights) notes.push('Marlowe supplies the ring. You still pay the people working the show.');
   if (state.f.favour_share==='guarantee') notes.push('Shane’s extra $20 is included.');
-  if (plan.confirmed.length<2) notes.push('The full card needs two confirmed wrestlers.');
+  if (plan.confirmed.length<2) notes.push('The full card needs two confirmed names to anchor it; the other spots are filled locally.');
   if (canPostponeWarCard(state) && state.mon>=plan.smallCost) notes.push('You can run smaller now or save for the full card.');
   return notes.join(' ');
 }
@@ -5422,12 +5476,12 @@ function showWarChoiceBudget(box,state,label) {
   const quote=cost=>state.mon<cost ? '$'+(cost-state.mon)+' short' : '$'+(state.mon-cost)+' left';
   const cells=label==='Marlowe’s offer' ? [
       ['Cash on hand','$'+state.mon,'Before this decision'],
-      ['Hire + small card + bills','$'+hire.total,quote(hire.total)+' · $75 hire included'],
+      ['Hire + small card + bills','$'+hire.total,quote(hire.total)+' · $500 hall + $500 ring included'],
       ['Buy + small card + bills','$'+buy.total.toLocaleString('en-AU'),quote(buy.total)+' · $5,000 ring included']]
     : [
       ['Cash on hand','$'+state.mon,'Ticket sales not counted'],
-      ['Smaller card','$'+plan.smallCost,quote(plan.smallCost)],
-      ['Full card','$'+plan.fullCost,plan.confirmed.length<2 ? 'Needs two confirmed' : quote(plan.fullCost)]];
+      ['Smaller card','$'+plan.smallCost.toLocaleString('en-AU'),(plan.legacy?'':'8 wrestlers · ')+quote(plan.smallCost)+(label==='Show night'&&!plan.legacy?' · '+Math.ceil(warNightCost(state,false)/WAR_TICKET)+' paid to break even':'')],
+      ['Full card','$'+plan.fullCost.toLocaleString('en-AU'),(plan.legacy?'':'12 wrestlers · ')+(plan.confirmed.length<2 ? 'Needs two lead bookings' : quote(plan.fullCost)+(label==='Show night'&&!plan.legacy?' · '+Math.ceil(warNightCost(state,true)/WAR_TICKET)+' paid to break even':''))]];
   for(const [name,number,detail] of cells){
     const cell=document.createElement('span');
     const title=document.createElement('small'),value=document.createElement('b'),note=document.createElement('span');
@@ -5540,11 +5594,16 @@ function warPackDownNews(state) {
 }
 function warPayCardText(state) {
   const repayment=warFamilyPayment(state);
+  const attendance=warDoorCount(state),take=warDoorTake(state);
+  if (state.f.warDoorCost) {
+    state.f.warDoorAttendance=attendance;state.f.warDoorReceipts=take;
+  }
   if (repayment) state.f.warFamilyRepaid=(state.f.warFamilyRepaid||0)+repayment;
   return 'You call each name on the sheet, including the crew. Nate has his keys out. He stops when he hears his name and counts the cash once before he puts it in his gear bag.' +
     (state.f.oneOffReturnedRing
       ? ' You remember Wade’s tin, how loud those few coins sounded in an empty hall. You call the last name, wait until they’ve got their envelope, then help with the boards.'
       : ' You tick the last name off before anyone starts pulling up boards.')+
+    (state.f.warDoorCost?' Door count: '+attendance+' paid. After your show costs, you '+(take===state.f.warDoorCost?'broke even.':(take<state.f.warDoorCost?'lost':'made')+' $'+Math.abs(take-state.f.warDoorCost).toLocaleString('en-AU')+'.'):'')+
     (repayment?' You transfer $'+repayment+' of what’s left back into the household emergency fund.':'');
 }
 function warFamilyInTheRoom(state,ctx) {
@@ -5578,6 +5637,7 @@ function warRookieOpener(state) {
 function cardNightResult(state, full) {
   state.f.warShowBooked = true;
   const plan = ownCardPlan(state);
+  if (!plan.legacy) state.f.warDoorCost=warNightCost(state,full);
   const loadIn = plan.crew ? plan.crew.name + ' gets the ring up. ' : 'The hired crew put the ring up. ';
   const firstMatch = plan.confirmed.length ? plan.confirmed[0] + ' is dressed and ready before doors. '
     : 'The local wrestlers you found at short notice make it in. ';
@@ -5638,7 +5698,7 @@ function careerDecisionPrompt(state) {
   if (!options.promote) {
     if (state.rp<35) reasons.push('You need Rep 35 to get a hall and a card under your own name. You have '+state.rp+'.');
     if (state.ow<16 && ownCardPlan(state).confirmed.length<2) reasons.push('You need more locker-room pull or two wrestlers willing to commit to your card.');
-  } else if (state.mon<80) reasons.push('You can plan your own card now. The $80 hall deposit can wait while you save, or you can hear Marlowe out.');
+  } else if (warNeedsMarlowe(state)) reasons.push('The hall and independent ring cost $1,000 together before wages. You can start planning while you save.');
   const first = careerPartners(state)[0];
   const message = first ? ' ' + first + ' has already asked what you’re doing next.' : '';
   return 'You helped Robby get his show off the ground. He went with Leroy’s crew. Now most of them are gone, and he’s back looking for people. Where do you put your time next?' + message +
@@ -5703,8 +5763,18 @@ function endingFor(state){
     else if (state.f.keptShowCopies) costs.push('Marlowe helped with the hall; the wrestlers still got copies of their matches.');
     else if (state.f.clean) costs.push('You paid for the room yourself and kept the footage with the wrestlers.');
   }
+  if (state.f.warVenueQuote && state.f.warShowBooked && !state.f.cancelledShow) {
+    costs.push('The $500 hall hire included the $100 deposit.'+(state.f.warEnvelopesPaid?' '+warCardPayLine(state,!state.f.smallOwnCard):''));
+  }
   if (state.f.warRingOwned) costs.push('You own the inspected ring. The $5,000 included the haul and first month of storage; future cards still need their crew and storage paid.');
   else if (state.f.warRingHire && !state.f.cancelledShow) costs.push('You hired the ring without selling anyone’s footage. You can keep hiring and put money aside for a ring when the shows can support it.');
+  const doorBalance=warDoorBalance(state);
+  if (doorBalance!=null) {
+    costs.push(state.f.warDoorAttendance+' paid seats at $'+WAR_TICKET+' brought in $'+state.f.warDoorReceipts.toLocaleString('en-AU')+
+      '. Your booked show cost $'+state.f.warDoorCost.toLocaleString('en-AU')+
+      (doorBalance===0?'; the night broke even.':'; it '+(doorBalance<0?'lost':'made')+' $'+Math.abs(doorBalance).toLocaleString('en-AU')+'.')+
+      ' Earlier forfeited deposits aren’t included.');
+  }
   if (state.f.warFamilyDraw) {
     const fromFund=state.f.warFamilyDraw, putBack=state.f.warFamilyRepaid||0;
     costs.push('You used $'+fromFund.toLocaleString('en-AU')+' from shared emergency savings for the ring.'+
@@ -5720,16 +5790,20 @@ function endingFor(state){
     'Bushido hands a sealed envelope to a member of the crew while the ring comes down behind them.',
     (state.f.marloweShowRights
       ? 'At Wrestling Amongst Revolution, the main event helps pack the ring and everyone gets paid. But the charity host and the wrestlers who walked aren’t there to see it. When a rookie asks for their match, you have to give them Marlowe’s number. Marlowe offers the trailer for next month if you give him the files again. You don’t answer. You ask the independent crew chief when his ring is free.'
-      : 'At Wrestling Amongst Revolution, the main event takes one end of a board at pack-down. You hand the last wrestler their envelope before the trailer leaves. A rookie and a veteran film a promo on somebody’s phone while they wait. Both get a copy. Next month a kid at the rail knows the rookie’s line better than he does.') +
+      : 'At Wrestling Amongst Revolution, the main event takes one end of a board at pack-down. You hand the last wrestler their envelope before the trailer leaves. A rookie and a veteran film a promo on somebody’s phone while they wait. Both get a copy. A kid from the front row quotes the rookie’s line when the clip goes up.') +
     (state.f.marloweShowRights
       ? '\n\nTwo familiar faces offer to bring their boys if they can write the next card. “Nah, we’re good.” You know what the first favour cost you.'
       : '\n\nTwo familiar faces offer to bring their boys if they can write the card. “Nah, we’re good. Nobody brings their own card here.”') +
-    (state.f.warRookieResult==='breakout' ? '\n\nThe kid who started the Nate chant brings a sign to the next show. You didn’t ask for your name on it. It doesn’t need it.'
+    (state.f.warRookieResult==='breakout' ? (doorBalance!=null && doorBalance<0
+      ? '\n\nA kid from the front row sends in a photo of a Nate sign. You forward it to him. Your name isn’t on it. It doesn’t need to be.'
+      : '\n\nThe kid who started the Nate chant brings a sign to the next show. You didn’t ask for your name on it. It doesn’t need it.')
       : state.f.warRookieResult==='clean' ? '\n\nAt pack-down, Nate asks whether he did enough. You point him toward the kids still waiting by the rail. They’re holding out the new flyer for him to sign.'
       : state.f.warRookieResult==='corner' ? '\n\nNate saves a seat by his corner for next time. You put it on the running order. It’s a job, not a consolation prize.'
       : state.f.warRookieResult==='stopped' ? '\n\nNate still got his envelope after the ref stopped the opener. You ring him before the next card. He has a match whether you’re cleared or not.' : '') +
     (state.f.warRingOwned ? '\n\nAt the lockup you put your own padlock on the door. The next promoter who asks for a ring gets a hire price in writing. Their camera stays theirs.' : '') +
-    '\n\nA booker up the road borrows the idea. In his next clip, a trainee gets an entrance of her own. She’s got no mates on the committee. She’s just good. You watch her whole match.');
+    (doorBalance!=null && doorBalance<0
+      ? '\n\nThe hall offers another Saturday. You don’t confirm it. Until you can cover wages on a quiet night, there’s no second flyer. Nate still got paid. You’re not changing that part.'
+      : '\n\nA booker up the road borrows the idea. In his next clip, a trainee gets an entrance of her own. She’s got no mates on the committee. She’s just good. You watch her whole match.'));
   if (state.f.cancelledShow) return epilogue('The Room Stays Dark','Ending · Called off the show','ending-room-dark',
     'Bushido takes down the flyer at the locked hall on a rainy evening.',
     'You ring the crew before they leave home. ' +
@@ -24109,6 +24183,11 @@ function validState(x){
   if (!Number.isInteger(x.step) || x.step < 0 || x.step > story[x.scene].steps.length) return false;
   if (!Number.isInteger(x.stageSeen) || x.stageSeen < -1 || x.stageSeen >= STAGES.length) return false;
   if (!x.f || typeof x.f !== 'object' || !Array.isArray(x.log)) return false;
+  if (x.f.warDoorCost!=null && (x.circuit || x.f.warVenueQuote!==true || x.f.warShowBooked!==true || !Number.isInteger(x.f.warDoorCost) || x.f.warDoorCost<1 || x.f.warDoorCost>10000)) return false;
+  if (x.f.warDoorReceipts!=null || x.f.warDoorAttendance!=null) {
+    if (x.f.warDoorCost==null || x.f.warEnvelopesPaid!==true || !Number.isInteger(x.f.warDoorAttendance) ||
+        x.f.warDoorAttendance<0 || x.f.warDoorAttendance>WAR_ROOM_CAP || x.f.warDoorReceipts!==x.f.warDoorAttendance*WAR_TICKET) return false;
+  }
   if (x.f.warFamilyDraw!=null && (x.circuit || x.f.warRingOwned!==true || !Number.isInteger(x.f.warFamilyDraw) || x.f.warFamilyDraw<1 || x.f.warFamilyDraw>WAR_FAMILY_DRAW_CAP)) return false;
   if (x.f.warFamilyRepaid!=null && (!x.f.warFamilyDraw || x.f.warEnvelopesPaid!==true ||
       !Number.isInteger(x.f.warFamilyRepaid) || x.f.warFamilyRepaid<1 || x.f.warFamilyRepaid>Math.min(WAR_FAMILY_FIRST_PAYMENT,x.f.warFamilyDraw))) return false;
