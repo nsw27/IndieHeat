@@ -52,6 +52,10 @@ const {resolve}=require('node:path');
    });
    assert.match(await page.locator('[data-circuit-mic-choice=respect]').innerText(),/Trust unchanged.*Build goodwill for the return/is);
    assert.match(await page.locator('[data-circuit-mic-choice=rival]').innerText(),/Start a rivalry for the return/i);
+   assert.ok(await page.locator('[data-circuit-mic-choice]').evaluateAll(cards=>cards.length===3 && cards.every(card=>{
+    const r=card.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight+1 &&
+      card.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+   })),'All three Month 3 mic choices must fit at once');
    const noTitle=await page.evaluate(()=>showCallChoiceRead({bout:{b:{politics:'title',finish:'win'}}},'no-title'));
    assert.match(noTitle,/Keep the original win without the title/);
    assert.deepEqual(errors,[]);
