@@ -17136,7 +17136,9 @@ function updateBoutCamera() {
   const wide = openingWide || keepWideView || !!ringCoverScene || art.dataset.resultPose && art.dataset.getUp!=='recoil' || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
     || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   const training = art.dataset.drill === 'true';
-  const matClose=ringCoverScene?.mode==='near' && $('vn').hasAttribute('data-near-comic') && matchMedia('(min-width:780px)').matches;
+  const matClose=ringCoverScene?.mode==='near' &&
+    ($('vn').hasAttribute('data-near-comic') || $('ringFrame').hasAttribute('data-near-replay')) &&
+    matchMedia('(min-width:780px)').matches;
   const pinSetup=(ringCoverScene?.mode==='setup' || matClose) && !keepWideView && !art.dataset.legal && !training;
   const tightBell=!training && !keepWideView && !isTag && ringCoverScene?.mode==='finish';
   const matInsert=!keepWideView && !isTag && !training && !ringCoverScene &&
@@ -18879,7 +18881,7 @@ function showRingCoverCount(n) {
 function teaseRingCover() {
   if (activeRingCover(ringCoverScene)) $('boutArt').dataset.coverTease='true';
 }
-function releaseRingCover() {
+function releaseRingCover({riseMs=310,explain=false}={}) {
   const state=ringCoverScene;
   if (!activeRingCover(state)) return;
   cancelChallengeJob(state.refJob);
@@ -18894,7 +18896,10 @@ function releaseRingCover() {
   $('boutArt').dataset.coverRelease=stamp.dataset.release;
   const call=document.createElement('strong'), note=document.createElement('small');
   call.textContent=stamp.dataset.release==='tag'?'SAVE AT TWO!':state.rope?'ROPE BREAK!':'SHOULDER UP!';
-  note.textContent='NO FALL';
+  const style=state.it.b.last?.kickoutStyle;
+  note.textContent=explain&&stamp.dataset.release==='shoulder'?({
+    ropes:'THEY HEAD FOR THE ROPES',power:'BACK ON ONE KNEE',technical:'THE GRIP COMES APART',show:'PLAYING TO THE FRONT ROW'
+  }[style]||'NO FALL'):'NO FALL';
   stamp.replaceChildren(note,call);
   stamp.hidden=false;
   const b=state.it.b;
@@ -18912,17 +18917,19 @@ function releaseRingCover() {
         state.phase='recover';layoutRingCover();
       };
       if(FAST||matchMedia('(prefers-reduced-motion: reduce)').matches)stand();
-      else state.recoveryJob=delayChallenge(stamp,stand,310);
+      else state.recoveryJob=delayChallenge(stamp,stand,riseMs);
     }
   }
   layoutRingCover();
-  playCues(state.tagAction==='break'?['mat','ringRise']:state.rope?['ropes',...(state.it.b.heat>=4?['ringRise']:[])]:[ComicHud.matchCrowd(state.it.b).cue].filter(Boolean));
+  playCues(state.tagAction==='break'?['mat','ringRise']:state.rope?['ropes',...(state.it.b.heat>=4?['ringRise']:[])]:
+    [explain?'shoulderEscape':null,ComicHud.matchCrowd(state.it.b).cue].filter(Boolean));
 }
 function stopPinVictory({holdCover=false}={}) {
   cancelChallengeJob(pinVictoryTimer);
   pinVictoryTimer=null;
   pinVictoryPending=null;
   delete $('ringFrame').dataset.nearPending;
+  delete $('ringFrame').dataset.nearReplay;
   if(holdCover && activeRingCover(ringCoverScene)){
     cancelChallengeJob(ringCoverScene.refJob);
     ringCoverScene.refStrike=false;
@@ -18996,17 +19003,26 @@ function ropeFalseFinish(last) { return last?.motion==='rope-break' && ['two-rop
 function runNearFallReplay(it, under, rope=false) {
   if (FAST) return;
   const count=$('pinCount'), next=$('choices').querySelector('button');
-  const ms=matchMedia('(prefers-reduced-motion: reduce)').matches?260:570;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const full=it.b.last?.text||'';
+  const dialogue=$('dialogue'),ringCue=$('ringCue'),resolutionCue=ringCue.textContent;
+  const pace=reduced ? {setup:65,second:245,tease:0,escape:145,read:285}
+    : {setup:340,second:740,tease:170,escape:475,read:1160};
   pinVictoryPending=it;
+  dialogue.textContent='The referee checks the shoulders.';
+  ringCue.hidden=false;ringCue.textContent='THE COVER';
   if(next)next.disabled=true;
   $('ringFrame').dataset.nearPending='true';
+  $('ringFrame').toggleAttribute('data-near-replay',!reduced);
   beginRingCover(it,under?'under':'over','near',rope);
   const step=n=>{
     if(pinVictoryPending!==it || !activeRingCover(ringCoverScene))return;
     showRingCoverCount(n);
     pinVictoryTimer=delayChallenge(count,()=>{
       if(n===1){step(2);return;}
-      releaseRingCover();
+      releaseRingCover({riseMs:385,explain:true});
+      dialogue.textContent=full;
+      ringCue.textContent=resolutionCue||'NO FALL';
       delete $('ringFrame').dataset.nearPending;
       pinVictoryTimer=delayChallenge(count,()=>{
         const gotUp=ringCoverScene?.phase==='recover';
@@ -19023,13 +19039,14 @@ function runNearFallReplay(it, under, rope=false) {
         drawExchangePanel(it,it.opp,opponentFace(it.b,it.opp),true,null,true);
         updateBoutCamera();
         if (!rope) queueCrowdInsert(it,{nearResolved:true});
-      },420);
-    },n===1?ms:rope?400:under?245:430);
-    if (n===2 && !under) delayChallenge(count,()=>{
+      },pace.read);
+    },n===1?pace.second:pace.escape);
+    if(n===2 && !reduced)dialogue.textContent='Two. The referee’s hand comes up again.';
+    if (n===2 && !under && pace.tease) delayChallenge(count,()=>{
       if(pinVictoryPending===it && activeRingCover(ringCoverScene))teaseRingCover();
-    },180);
+    },pace.tease);
   };
-  pinVictoryTimer=delayChallenge(count,()=>step(1),100);
+  pinVictoryTimer=delayChallenge(count,()=>step(1),pace.setup);
 }
 function storyFinishCrowd(it,{replay=false}={}) {
   const b=it.b,result=b.last?.result,frame=$('ringFrame'),art=$('boutArt');
@@ -26540,10 +26557,11 @@ function kayfabeExchangeBeat(run,key,wasCover) {
   if(run.phase==='finale' && run.results.at(-1)?.method==='sacrifice')return null;
   const decided=run.phase==='recap'||run.phase==='finale';
   if(wasCover && key==='stay' && decided)return {kind:'pin',side:'red',ms:1040,hits:[.53],fromCount:3,sounds:['pinSlap']};
-  if(key==='pin' && run.lastVisual!=='ropes')return {kind:'pin',side:'blue',ms:decided?2600:1810,hits:KAYFABE_COUNT_HITS,
+  if(key==='pin' && run.lastVisual!=='ropes')return {kind:'pin',side:'blue',ms:decided?2600:2700,hits:KAYFABE_COUNT_HITS,
+    ...(!decided && run.lastVisual==='kickout'?{shoulderAt:1.54}:{}),
     sounds:decided?['pinSlap','pinSlap','pinSlap']:['pinSlap','pinSlap']};
   if(run.cover && !wasCover)return {kind:'pin',side:'red',ms:1810,hits:KAYFABE_COUNT_HITS,sounds:['pinSlap','pinSlap']};
-  if(run.lastVisual==='kickout')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:800,hit:.22,releasesCover:wasCover,sounds:['shoulderEscape']};
+  if(run.lastVisual==='kickout')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:1100,hit:.30,releasesCover:wasCover,sounds:['shoulderEscape']};
   if(run.lastVisual==='ropes')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:760,hit:.13,sounds:['ropeSnap']};
   if(run.lastVisual==='suplex')return {kind:'signature',side:'blue',ms:1540,hit:.77,rosterThrow:true,suplex:true,sounds:['signatureCanvas']};
   if(run.lastVisual==='signature' && run.player==='robby')return {kind:'splash',side:'blue',ms:1800,hit:1.133,sounds:['signatureCanvas']};
@@ -27162,6 +27180,23 @@ function renderKayfabe(beat=null,meterBefore=null){
       const displayed=signatureLocked?[...available,'signature']:available;
       if(settling){
         controls.dataset.settling='';
+        if(counting && beat.shoulderAt){
+          const cueAt=(seconds,action)=>setTimeout(()=>{if(table.isConnected)action();},Math.round(seconds*1000));
+          cueAt(kayfabeCountAt(beat,1),()=>{
+            exchangeLine.textContent='Two. The referee’s hand comes up again.';
+          });
+          cueAt(beat.shoulderAt,()=>{
+            table.dataset.kickoutBeat='escape';
+            const cue=table.querySelector('.ktv-impact');
+            if(cue)cue.textContent='SHOULDER UP!';
+            verb.textContent='Shoulder up!';
+          });
+          cueAt(beat.shoulderAt+.37,()=>{
+            table.dataset.kickoutBeat='recovery';
+            if(beforeBeat)detail.textContent=beforeBeat[1];
+            exchangeLine.textContent=run.log;
+          });
+        }
         setTimeout(()=>{
           if(!table.isConnected)return;
           delete controls.dataset.settling;
@@ -27209,6 +27244,7 @@ function renderKayfabe(beat=null,meterBefore=null){
               };
               if(nextBeat.kind==='pin'){
                 nextBeat.sounds.forEach((sound,i)=>cue([sound],quiet?i*.13:kayfabeCountAt(nextBeat,i)));
+                if(nextBeat.shoulderAt)cue(['shoulderEscape'],quiet?.27:nextBeat.shoulderAt);
                 if(run.phase==='recap'||run.phase==='finale')cue(['bell'],quiet?.4:kayfabeCountAt(nextBeat,nextBeat.sounds.length-1)+.24);
               } else {
                 if(nextBeat.kind==='splash'&&!quiet&&nextBeat.from?.red?.pose!=='down')cue(['strike'],.18);
