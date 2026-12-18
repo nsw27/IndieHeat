@@ -879,6 +879,65 @@ function storyKickoutProfile(b) {
   const fallback=b.caller==='bully'?'power':b.caller==='showboat'?'show':'neutral';
   return kickoutProfile(b.kickoutOpponent || (b.opponentStyle==='venom'?'damian':b.opponentStyle==='declan'?'cleric':b.opponentStyle),fallback);
 }
+const KICKOUT_REPLIES = Object.freeze({
+  power: {
+    cue:'They power up and come straight back at you. Use the rush or tie them up before the finish.',
+    moves:{
+      'reply-power-drag':{label:'Turn their charge into an arm drag',wind:-1,crowd:2,motion:'strike',standout:true,
+        text:'They rush straight in after the kick-out. You catch the arm and turn the charge into a throw. They take a moment on the mat before getting up for the finish.'},
+      'reply-power-headlock':{label:'Catch their rush in a wristlock',wind:1,trust:1,crowd:-1,
+        text:'You catch them on the way in and slow them down with a wristlock. You both get a breath. The room eases back as you agree the finish.'}
+    }
+  },
+  technical: {
+    cue:'They peel your hands apart and come back up low. Follow them into another hold or change the pace.',
+    moves:{
+      'reply-tech-hammer':{label:'Follow the roll into a hammerlock',wind:1,trust:1,
+        text:'You follow the shoulder roll and turn their wrist back into a hammerlock. You get a breath without breaking the exchange. They give you the nod for the finish.'},
+      'reply-tech-line':{label:'Catch them rising with a short clothesline',wind:-1,crowd:2,trust:-1,motion:'strike',standout:true,
+        text:'They reach for another grip. You change levels and take the clothesline as they rise. It wakes the room up, but you cut across the call they had ready.'}
+    }
+  },
+  show: {
+    cue:'They use the kick-out to play to the front row. Cut the pose short or use it to get your breath.',
+    moves:{
+      'reply-show-line':{label:'Catch the pose with a clothesline',wind:-1,crowd:2,trust:-1,motion:'strike',standout:true,
+        text:'They turn to complain about the count. You step into the space they left and take them over with a clothesline. The people they were playing to get right back up.'},
+      'reply-show-wrist':{label:'Let them pose, then take the wrist',wind:2,trust:1,crowd:-1,
+        text:'You let them have their moment and take the wrist when they turn back. Your breath comes back. They give you a clear cue while the front row quiets.'}
+    }
+  },
+  ropes: {
+    cue:'They roll to the bottom rope after two. Clear the ropes before trying to finish.',
+    moves:{
+      'reply-rope-drag':{label:'Arm drag them away from the ropes',wind:-1,crowd:1,trust:1,motion:'strike',
+        text:'They use the rope to pull themselves up. You catch the arm as they let go and bring them down in the middle. The ref has room for the finish now.'},
+      'reply-rope-circle':{label:'Give the clean break and tie up in centre',wind:1,crowd:-1,
+        text:'You let the referee make the break. They step out to meet you in a new lock-up. You get one breath and the next cover is clear of the ropes.'}
+    }
+  }
+});
+function activeKickoutReply(b) {
+  return b.phase===3 && !b.inRingInjury && b.controlLostAt==null && Object.hasOwn(KICKOUT_REPLIES,b.kickoutReply)
+    ? KICKOUT_REPLIES[b.kickoutReply] : null;
+}
+function hasKickoutReply(b,kind) {
+  return Object.hasOwn(KICKOUT_REPLIES,kind) && b.sixBeat && usesRingTrades(b) &&
+    !b.reelPlan && !b.awardCard && !b.lastLocal && !b.restricted && !b.careerAccess?.restricted &&
+    !['curfew','camera'].includes(b.production) && ['win','loss'].includes(b.finish) &&
+    [2,4].includes(b.phase) && !b.inRingInjury;
+}
+function kickoutReplyRows(b) {
+  const plan=activeKickoutReply(b);
+  if(!plan)return [];
+  return Object.entries(plan.moves).filter(([key,m])=>{
+    // Don't leave a cost for nothing when the room or both recovery meters
+    // are already full. The regular booked finish stays on the board.
+    if(key==='reply-rope-circle')return true;
+    if(m.wind<0)return b.kickoutReply==='ropes' || b.heat<6 || m.standout&&!b.comebackStandout;
+    return b.wind<6 || m.trust>0 && b.trust<4;
+  }).map(([key,m])=>[key,m.label]);
+}
 function applyStoryKickout(b) {
   const {kind,line}=storyKickoutProfile(b);
   if(kind==='ropes')b.position='ropes';
@@ -886,6 +945,7 @@ function applyStoryKickout(b) {
   if(kind==='power' && b.wind>0)b.wind--;
   if(kind==='technical')b.trust++;
   if(kind==='show')b.heat++;
+  if(hasKickoutReply(b,kind))b.kickoutReply=kind;
   const close={ropes:' Bring them back to the middle before the finish.',power:' The shove takes an extra breath if you have one left.',
     technical:' They give you the next call clean.',show:' The front row gives them an answer.',neutral:''};
   return {kind,line:line+close[kind]};
@@ -907,6 +967,8 @@ function canOpenGroundDrop(b,move,motion) {
 }
 function boutCue(b) {
   if(groundDropWindow(b)) return 'He’s down. Follow up now, or let him get back to his feet.';
+  const follow=activeKickoutReply(b);
+  if(follow && kickoutReplyRows(b).length)return follow.cue;
   if(earlyYardDrill(b))return yardDrillTip(b);
   if (b.reboundRun==='incoming' && !b.last) return b.trust>=3
     ? 'He pushes off the far ropes. Catch him in a hold, meet him with a clothesline, or spend more breath on a dropkick.'
@@ -1276,6 +1338,8 @@ function matchMoveRequirements(b, key) {
   if (key==='play' && usesRingTrades(b) && b.phase===0 && b.wind>=6 && !openingCrowdGain(b))
     missing.push('Stamina full and the front row isn’t picking up a chant');
   if (key==='pair-rush' && b.heat>=5) missing.push('The simple tag opener gets the same Crowd without a fall');
+  const replyMove=activeKickoutReply(b)?.moves[key];
+  if(replyMove?.wind<0)wind(-replyMove.wind);
   if (key==='opening-arm-drag') {
     wind(1);
     if(b.heat>=5)missing.push('A lock-up gets the same Crowd without spending Stamina');
@@ -1583,11 +1647,15 @@ function boutOptions(b, {includeLocked = false} = {}) {
       .filter(row=>includeLocked || !row[2].length).map(row=>includeLocked?row:row.slice(0,2));
   }
   if (b.phase===2 && b.reboundRun==='incoming' && hasRopeRun(b)) return ropeRunReplyOptions(b,{includeLocked});
-  if (b.phase===3 && b.reboundRun==='spent' && nearRopes(b)) {
-    const exits=[['centre-cover','Move to centre for the full finish'],
-      ['safe-singles','Bring him off the ropes into a simple cover']];
+  if (b.phase===3 && (b.reboundRun==='spent' || activeKickoutReply(b)) && nearRopes(b)) {
+    const replies=kickoutReplyRows(b);
+    const exits=[...replies,...(!replies.length?[['centre-cover','Move to centre for the full finish']]:[]),
+      ['safe-singles','Bring them off the ropes into a simple cover']];
     const signature=careerSignatureRow(b);
-    return includeLocked ? [...exits.map(row=>[...row,[]]),...(signature?[[...signature,matchMoveRequirements(b,signature[0])]]:[])] : exits;
+    const rows=exits.map(row=>[...row,matchMoveRequirements(b,row[0])]);
+    if(signature)rows.push([...signature,matchMoveRequirements(b,signature[0])]);
+    return includeLocked ? rows.sort((a,z)=>Number(!!a[2].length)-Number(!!z[2].length)) :
+      rows.filter(row=>!row[2].length).map(row=>row.slice(0,2));
   }
   if (kickIncidentMatch(b)) return kickIncidentCalls(b).map(row=>includeLocked?[...row,[]]:row);
   if (warRookieMatch(b)) return warRookieCalls(b).map(row=>includeLocked?[...row,[]]:row);
@@ -1663,6 +1731,8 @@ function boutOptions(b, {includeLocked = false} = {}) {
       b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you practised']);
   }
   if (!b.heelLed && !b.faceCoach && canCallAudible(b)) options.push(['audible', 'Ask for a reset in centre ring']);
+  const kickoutCalls=kickoutReplyRows(b);
+  if(kickoutCalls.length)options.splice(finishCard && !matchMoveRequirements(b,finishCard[0]).length?1:0,0,...kickoutCalls);
   // A tired wrestler loses access to the lift, not all control of the finish.
   // Leave medical stoppages and explicit story/safety overrides above intact.
   if (!b.tag && !b.drill && (b.phase===3 && b.carny==='party' || options.filter(([key])=>!matchMoveRequirements(b,key).length).length<2)) {
@@ -1682,6 +1752,9 @@ function boutOptions(b, {includeLocked = false} = {}) {
 
 // Reasons are visible before the call. Use only what the wrestler knows, never its roll or a story reveal.
 function matchChoiceHint(b, key) {
+  if(activeKickoutReply(b)?.moves[key])return activeKickoutReply(b).moves[key].standout && !b.comebackStandout
+    ? '+1 Crowd Appeal after a clean finish'
+    : 'One follow-up, then the booked finish stays on';
   if (key === 'audible') {
     const gain = resetStaminaGain(b);
     return [gain ? '+' + gain + ' Stamina' : 'No Stamina needed', 'Reset in centre · Once per match',
@@ -2090,6 +2163,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const tagRepBefore=b.tagCraftRep||0;
   const breatherChance=breatherRisk(b,move);
   const tradeResponse=ringTradeResponse(b,move);
+  const replyMove=activeKickoutReply(b)?.moves[move];
+  if(b.phase===3 && b.kickoutReply)delete b.kickoutReply;
   const playerLegal = !b.tag || b.tag.legal === 'you';
   const tagBefore = b.tag ? {partnerWindBefore:b.tag.wind, syncBefore:b.tag.sync} : {};
   const tagCount=move==='pair-double' && delivery?.kind==='five-count' && tagFiveCountReady(b) && Number.isInteger(delivery.count) && delivery.count>=1 && delivery.count<=5 ? delivery.count : null;
@@ -2108,6 +2183,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     motion=result.won?'pin-win':'pin-loss';
     text=result.won ? 'Your opponent takes a simple cover and gives you the booked win without another fall.'
       : 'You call off the big spots and give your partner the booked pin from a simple hold.';
+  } else if(replyMove) {
+    b.wind+=replyMove.wind||0; b.heat+=replyMove.crowd||0; b.trust+=replyMove.trust||0; b.position='centre';
+    if(replyMove.standout)b.comebackStandout=true;
+    holdPhase=true; motion=replyMove.motion||'lock';text=replyMove.text;
   } else if (move==='cut-wrist-switch') {
     b.wind++; b.trust++; b.position='centre'; motion='lock';
     text='You turn the wristlock into a hammerlock. They slip out of it, but you get a breath without stopping the wrestling. They turn in and give you the next call.';
@@ -2576,7 +2655,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   } else if (move === 'safe-singles') {
     if(b.signatureTwo==='cover')b.signatureTwo='spent';
     const won=b.finish==='win';
-    const afterRebound=b.reboundRun==='spent' && nearRopes(b);
+    const afterRebound=nearRopes(b);
     if(afterRebound)b.position='centre';
     b.heat--;
     motion=won?'pin-win':'pin-loss';
@@ -3208,6 +3287,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     const next = result ? '' : canOpenGroundDrop(b,move,motion) ? 'ground-follow-up'
       : move==='rebound-send' ? 'rebound'
       : move==='shane-feed-focus' && b.shaneCue==='offered' ? 'shane-cue'
+      : b.kickoutReply ? 'reply-'+b.kickoutReply
       : kickoutStyle ? (b.position==='ropes'?'rival-ropes':kickoutStyle==='power'?'quick-two':kickoutStyle==='technical'?'technical-two':kickoutStyle==='show'?'show-two':'centre-two')
       : move==='lawn-cut-cake' ? 'short-finish'
       : b.format==='feature' && b.phase===2 && nextPhase===3 ? 'skip-near-fall'
@@ -3266,6 +3346,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const forcedSpot=injuryPressure ? ignoredStoppage(b,injuryAlert) : null;
   if (injuryAlert) {
     b.inRingInjury=injuryAlert;
+    delete b.kickoutReply;
     if (injuryAlert.kind==='stop') {
       b.phase=3; holdPhase=false;
       result={won:false,rep:0,method:'medical'};

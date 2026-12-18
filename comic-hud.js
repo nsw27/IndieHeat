@@ -5,11 +5,11 @@ const ComicHud = (() => {
   // Named calls own their artwork. Matching words like “kick” used to
   // turn a kick-out into a flying strike, and unmatched cards came up blank.
   const moveFamilies={
-    'lock-up':'pair-hot-drag lock heel-lock heel-heat-hold cut-quiet back-to-hold call-receipt framehouse-short slow-ash mentor-short-call mentor-recover mentor-full-call war-let-lead daybreak-pace kick-settle turn-centre payoff-ground',
-    reset:'cut-wrist-switch opening-arm-drag lawn-comeback rehearsed-comeback flash steady-comeback trained skill-chain skill-redirect squeeze-slow squeeze-ok rocco-switch payoff-wrist torch-reversal clean-johnny heel-shine-arm',
+    'lock-up':'reply-rope-circle reply-power-headlock pair-hot-drag lock heel-lock heel-heat-hold cut-quiet back-to-hold call-receipt framehouse-short slow-ash mentor-short-call mentor-recover mentor-full-call war-let-lead daybreak-pace kick-settle turn-centre payoff-ground',
+    reset:'reply-power-drag reply-rope-drag reply-tech-hammer reply-show-wrist cut-wrist-switch opening-arm-drag lawn-comeback rehearsed-comeback flash steady-comeback trained skill-chain skill-redirect squeeze-slow squeeze-ok rocco-switch payoff-wrist torch-reversal clean-johnny heel-shine-arm',
     regroup:'go-home wrap lawn-cut-cake nearfall-show audible return-stall ask-opening rep-opening quiet-call keep-sequence retry-spot shorten-spot take-spot mentor-follow war-find-the-cue daybreak-reset kick-keep-cue call-owner work-dog check-watcher keep-watcher hold-steward pair-recall-finish rocco-talk',
     'ref-reset':'ask-ref tell-ref let-ref-see return-ref signal-steward swerve-witness pair-ref injury-adjust heel-go-home',
-    forearm:'cutoff turn-counter catch-showboat fire-stiff stiff-out quick-counter shane-steal-focus hope-flurry call-comeback give-hope face-aisle trade-his-reel reel-take-back mentor-comeback mentor-rehearsed daybreak-stiff framehouse-return',
+    forearm:'reply-tech-line reply-show-line cutoff turn-counter catch-showboat fire-stiff stiff-out quick-counter shane-steal-focus hope-flurry call-comeback give-hope face-aisle trade-his-reel reel-take-back mentor-comeback mentor-rehearsed daybreak-stiff framehouse-return',
     'sell-bump':'sell turn-sell cut-sell rep-cue cut-stick vet-extend eat-stiff feed-spot feed-his-reel rocco-stand mentor-feed-cut hope-feed heel-feed heel-take-come-back heel-call-big heel-call-steady party-big-bump sell-chop kick-sell-turn pair-cutoff-sell',
     lift:'slam extra-finish cover-it declan-give give-ash-finisher declan-yield-finish daybreak-bait heel-heat-slam npc-receive-slam',
     rope:'ropes lawn-cut-rope hope-reach hope-tease mentor-hope declan-break skin-the-rope two-rope return-rope return-leverage ride-boos heel-crawl-rope heel-take-powder heel-fake-break copy-johnny dump-out daybreak-rope',

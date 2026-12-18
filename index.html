@@ -16839,6 +16839,8 @@ function bodyRead(b) {
   return bits.join(' ');
 }
 function ringsideCall(b) {
+  if(activeKickoutReply(b) && kickoutReplyRows(b).length)return activeKickoutReply(b).cue;
+  if(groundDropWindow(b))return boutCue(b);
   if (gabeComeback(b) || shaneCueReady(b) || warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming' || pressureReply(b) || opponentTell(b) || b.tag?.save==='broken' || threatensBookedFinish(b)) return boutCue(b);
   if (inRingPayoff(b)) return matchThreadCue(b);
   if (crowdRallyCue(b)) return 'One kid starts your chant. The next seats pick it up. Come up now or use the moment to breathe?';
@@ -17792,6 +17794,8 @@ function matchMoveBeat(last, b) {
   const {move,motion}=last;
   if (move==='ground-leg-drop') return 'leg-drop';
   if (move==='ground-elbow-drop') return 'elbow-drop';
+  if (['reply-power-drag','reply-rope-drag'].includes(move))return 'arm-drag';
+  if (['reply-tech-line','reply-show-line'].includes(move))return 'clothesline';
   if (move==='chest-chop' && motion==='strike')return 'chop';
   if (move==='pair-hot' && b?.tag?.hotRun==='ready' && motion==='tag') return 'clothesline';
   if (move==='pair-double' && motion==='strike' && b.tag?.legal==='johnny' && !b.drill) return 'robby-forearm';
@@ -17830,7 +17834,7 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
   if (!animate || turn || quiet || !last || last.result || last.injuryAlert || last.injuryPressure) return '';
   if (last.motion==='tag' && b.tag && ['you','johnny'].includes(b.tag.legal))
     return b.tag.legal==='johnny' ? 'tag-to-robby' : 'tag-to-you';
-  if (last.motion==='rope-break') return 'break';
+  if (last.motion==='rope-break' || last.move==='reply-rope-circle') return 'break';
   if (last.move==='rebound-send') return 'to-far-ropes';
   if (last.move==='rebound-catch') return 'rebound-catch';
   if (last.move==='gabe-wait' || last.move==='shane-steal-focus' && last.motion==='lock') return 'walk-to-rope';
@@ -17838,7 +17842,7 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
   if (['gabe-reset','daybreak-reset','shane-bank-cue','lucky-reset'].includes(last.move)) return 'measured-reset';
   if (matchMoveBeat(last,b)==='arm-drag') return 'arm-drag';
   if (last.motion==='lock' && !b.tag) {
-    if (['payoff-wrist','cut-wrist-switch'].includes(last.move) || last.move==='wrap' && shortMatchPsychology(b) && b.carny==='party') return 'wrist-escape';
+    if (['payoff-wrist','cut-wrist-switch','reply-power-headlock','reply-tech-hammer','reply-show-wrist'].includes(last.move) || last.move==='wrap' && shortMatchPsychology(b) && b.carny==='party') return 'wrist-escape';
     if (['lawn-cut-breathe','lawn-hope-ground'].includes(last.move)) return 'wrist-slow';
     if (last.move==='lawn-comeback-turn') return 'wrist-escape';
     if (['lawn-cut-cake','nearfall-show'].includes(last.move)) return 'wrist-ready';
@@ -21011,7 +21015,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     if (!b.drill) {
       const wearAdded = b.wear - (last.wearBefore ?? b.wear);
       for (const [label,style] of [[wearAdded > 0 ? 'Body −'+wearAdded+' after match' : '', 'down'],
-        [b.comebackStandout && (last.move === 'slam' && last.motion === 'slam' || ['payoff-ropes','rebound-dropkick','body-rebound','ground-leg-drop'].includes(last.move) || b.signatureTwo==='cover' && ['bushido-kick-two','merc-slam-two','roster-signature'].includes(last.move)) ? 'Crowd Appeal +1 after match if you keep the agreed result' : '', 'up']]) {
+        [b.comebackStandout && (last.move === 'slam' && last.motion === 'slam' || ['payoff-ropes','rebound-dropkick','body-rebound','ground-leg-drop','reply-power-drag','reply-tech-line','reply-show-line'].includes(last.move) || b.signatureTwo==='cover' && ['bushido-kick-two','merc-slam-two','roster-signature'].includes(last.move)) ? 'Crowd Appeal +1 after match if you keep the agreed result' : '', 'up']]) {
         if (!label) continue;
         const chip=document.createElement('span');
         chip.className='chip '+style; chip.textContent=label; payoff.append(chip);
@@ -21394,6 +21398,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         const route=document.createElement('span');route.className='move-next-beat';
         route.textContent={rebound:'Choose the follow-through before the whip','shane-cue':'Next: Shane gives you an opening','near-fall':'Next: near fall',
           'ground-follow-up':'Next: choose a move while they’re down','rival-ropes':'After two: they move to the ropes','quick-two':'After two: they power out in centre',
+          'reply-power':'After two: counter their charge or tie them up','reply-technical':'After two: follow their roll or cut them off',
+          'reply-show':'After two: catch their pose or take a breath','reply-ropes':'After two: they roll to the ropes; choose how to clear them',
           'technical-two':'After two: they give you a clean reset','show-two':'After two: they play to the front row','centre-two':'After two: stay in centre','short-finish':'Next: booked finish · Skip the comeback','skip-near-fall':'Next: finish · Skip the near fall'}[nextBeat];
         note.append(route);
       }
@@ -21589,7 +21595,10 @@ const COMPACT_MATCH_CALLS={
   'declan-yield-finish':'Give him the finisher','crowd-ride':'Come up on the chant','crowd-breathe':'Breathe; lose the chant',
   flash:'Quick escape',slam:'Big slam','catch-showboat':'Cut in on his pose',
   'wait-crowd':'Stay down and breathe',
-  'opening-arm-drag':'Opening arm drag','quick-cradle':'Inside cradle','cut-wrist-switch':'Hammerlock reversal','lawn-comeback':'Arm drag','lawn-comeback-turn':'Wristlock reversal',
+  'opening-arm-drag':'Opening arm drag','quick-cradle':'Inside cradle','cut-wrist-switch':'Hammerlock reversal',
+  'reply-power-drag':'Counter arm drag','reply-power-headlock':'Catch the wrist','reply-tech-hammer':'Follow into a hammerlock',
+  'reply-tech-line':'Short clothesline','reply-show-line':'Clothesline the pose','reply-show-wrist':'Wait and take the wrist',
+  'reply-rope-drag':'Arm drag to centre','reply-rope-circle':'Clean break to centre','lawn-comeback':'Arm drag','lawn-comeback-turn':'Wristlock reversal',
   'body-rebound':'Jumping side kick','merc-powerbomb':'Sit-out powerbomb','expo-crossbody':'Top-rope crossbody','skill-chain':'Chain the wrist escape',
   'rehearsed-comeback':'Use the rehearsed cue','known-chant':'Start their chant',
   'rep-opening':'Ask for your comeback','rep-cue':'Ask for a clear cue',
@@ -24074,6 +24083,8 @@ function validBout(it,state) {
       && Number.isInteger(b.last.tagCount) && b.last.tagCount>=1 && b.last.tagCount<=5 && !b.last.result)
     && (b.fullSpotSaved == null || b.fullSpotSaved===true && !!b.botchedSpot && b.spotResponse==='retry-spot')
     && (b.circuitSignature==null || state?.circuit && !b.drill && ['bushido','merc',...Object.keys(CIRCUIT_CLOSERS)].includes(b.circuitSignature))
+    && (b.kickoutReply==null || (b.phase===3 || [2,4].includes(b.phase) && b.last?.kickoutStyle===b.kickoutReply) &&
+      Object.hasOwn(KICKOUT_REPLIES,b.kickoutReply) && usesRingTrades(b) && !b.inRingInjury)
     && (b.signatureTwo==null || b.phase===3 && b.sixBeat && !b.tag && !b.drill && b.finish==='loss' && ['cover','spent'].includes(b.signatureTwo))
     && (b.last?.result?.heelKick == null || b.last.result.heelKick===true && b.last.result.won===true &&
       (b.last.move==='bushido-360' && bushidoHeelKickCall(b) || b.last.move==='kick-booked-pin' && kickIncidentMatch(b) && b.phase===3))
@@ -24139,7 +24150,7 @@ function validBout(it,state) {
             && (b.last.move === 'pair-fresh-finish' && b.last.motion === 'tag' || b.last.move === 'pair-recall-finish' && b.last.motion === 'reset')
           : (!b.drill || b.tutorial && b.last.move === 'wait-crowd')
           && (b.groundDrop==='open' && canOpenGroundDrop({...b,groundDrop:null},b.last.move,b.last.motion)
-            || b.phase === 3 && (b.last.move === 'centre-cover' || b.last.move === 'booked' && b.last.motion === 'rope-break' ||
+            || b.phase === 3 && (Object.values(KICKOUT_REPLIES).some(plan=>Object.hasOwn(plan.moves,b.last.move)) || b.last.move === 'centre-cover' || b.last.move === 'booked' && b.last.motion === 'rope-break' ||
               b.finish==='loss' && ['cover','spent'].includes(b.signatureTwo) &&
                 ['bushido-kick-two','merc-slam-two','roster-signature','signature-cover-two'].includes(b.last.move))
             || (b.phase === 1 || b.phase === 2) && b.audibleUsed === true && b.last.move === 'audible' && b.last.motion === 'reset'
