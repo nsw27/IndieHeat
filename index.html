@@ -3322,7 +3322,7 @@ const RUSH_OVERTIME_BONUS=25, RUSH_OVERTIME_BODY=4;
 const WEIGHTS_DUES = 50, RING_SESSION_FEE = 50, CIRCUIT_RING_FEE = 10, COMEBACK_CLINIC_FEE = 10;
 var COURSE_FEE = 1500, BLOCK_FEE = 400, TRIAL_FEE = 60, WEEK_PETROL = 24;
 const SHIFT_WEEK_PAY = WEEKLY_WORK_CASH, SIDE_JOB_PAY = 75, MONTH_PAY = 4 * WEEKLY_WORK_CASH;
-const EXPO_PARKING = 50, EXPO_OT_NET = OVERTIME_CASH, EXPO_OT_BODY = 3;
+const EXPO_PARKING = 50, EXPO_OT_NET = OVERTIME_CASH, EXPO_OT_BODY = 3, EXPO_CROWD_GOAL = 4;
 function expoOvertime(state) {
   const shifts = Math.ceil(Math.max(0,EXPO_PARKING-state.mon)/EXPO_OT_NET);
   return {shifts, earned:shifts*EXPO_OT_NET, body:Math.min(state.bod,shifts*EXPO_OT_BODY)};
@@ -3841,12 +3841,12 @@ const story = [
         : 'You can cover the $50 parking now. It’s four hours on the road and the pay isn’t guaranteed. Is the chance to work a new crowd worth it?';
     }, options:[
       { t:"Pay for parking and work the convention.", e:{mon:-EXPO_PARKING, rp:7}, f:'supa',
-        preview:'Pay $50 upfront. No extra shifts; bring the Body you have now.',
+        preview:'No overtime fatigue. The chance of a $50 envelope comes after the match; it isn’t guaranteed.',
         lines:[{ who:'narr', ctx:{loc:'The drive to Larkhaven',place:'Convention morning · On the road',bg:'road'}, txt:"The rope bags are in the boot before sun-up. You put the parking money aside so you don’t have to touch the rest on the drive." }],
         resultCtx:{loc:'Art & Comic Expo',place:'Larkhaven · Before the doors open',bg:'convention'}, resultHead:'Your spot at the convention',
         res:"You pay for parking and help set the ring up between the stalls. By the time Crimson calls you over, people are already leaning over the rail to ask when it starts." },
       { t:"Take overtime to cover parking, then wrestle.", if:s=>s.mon<EXPO_PARKING, f:'expoOvertime',
-        preview:s=>{const a=expoOvertime(s);return (a.shifts===1?'One extra client session.':a.shifts+' extra client sessions.')+' Start the match tired.';},
+        preview:s=>{const a=expoOvertime(s);return (a.shifts===1?'One extra client session.':a.shifts+' extra client sessions.')+' Start the convention match with 1 less Stamina. The show may not pay.';},
         impacts:s=>{const a=expoOvertime(s);return ['+$'+a.earned+' Cash','−$'+EXPO_PARKING+' Parking',...(a.body ? ['−'+a.body+' Body'] : ['Body unchanged']),'+7 Rep'];},
         e:s=>{const a=expoOvertime(s);return {mon:a.earned-EXPO_PARKING,bod:-a.body,rp:7};},
         lines:[
@@ -8310,6 +8310,11 @@ function validCircuitMicArc(arc,state) {
       Number.isInteger(arc.returned) && arc.returned>=10 && arc.returned<=12 && arc.returned<=state.monthN
       && Object.hasOwn(CIRCUIT_MIC_CHOICES,arc.answer) && (arc.resolved==null || ['clean','rough'].includes(arc.resolved)));
 }
+function circuitPendingMicOpponent(state) {
+  const a=state.circuit?.micArc;
+  return circuitYear(state) && state.monthN>=10 && state.monthN<=CIRCUIT_MONTHS &&
+    a && !a.returned && !circuitMirror(a.opponent,state) ? a.opponent : '';
+}
 function circuitMicSummary(state) {
   const a=state.circuit?.micArc;
   if(!a || !circuitYear(state))return '';
@@ -8317,7 +8322,8 @@ function circuitMicSummary(state) {
     'Live mic · The return with '+a.opponent+' didn’t go to plan.';
   if(a.returned)return 'Live mic · '+a.opponent+' took the return date.';
   return 'Live mic · '+a.opponent+
-    (a.tone==='respect'?' wants to work with you again.':a.tone==='selfish'?' wants the camera back.':' wants another shot at you.');
+    (a.tone==='respect'?' wants to work with you again.':a.tone==='selfish'?' wants the camera back.':' wants another shot at you.')+
+    (circuitPendingMicOpponent(state) ? ' Accept this card to work the return.' : ' Watch for their return from Month 10.');
 }
 function circuitMicBeat(state,bout) {
   const m=bout.b.circuitHeadline,a=state.circuit?.micArc;
@@ -8594,8 +8600,8 @@ function chooseFreshOpponent(pool, previous, worked=[],roll=Math.random) {
 const OPPS = Object.keys(OPP_CALLERS).filter(opp =>
   !['Nate Vale','Cal Mercer','Al “The Duke” Mercer','Connor'].includes(opp));
 function circuitReturnOpponent(state,pool,previous) {
-  const arc=state.circuit.micArc;
-  if(arc && !arc.returned && circuitYear(state) && state.monthN>=10 && pool.includes(arc.opponent))return arc.opponent;
+  const micOpponent=circuitPendingMicOpponent(state);
+  if(micOpponent && pool.includes(micOpponent))return micOpponent;
   const roll=circuitDice(state,1471);
   if(!roll || state.monthN!==10+Math.floor(roll()*2))return '';
   // One late callback per run: someone with a reason to want to work you again.
@@ -8611,8 +8617,8 @@ function bookingOpponentPool(state, venue) {
   if(state.peers['Cal Mercer'])names.push('Cal Mercer');
   if(state.circuit) {
     if(state.monthN>=2)names.push('Al “The Duke” Mercer','Connor');
-    const arc=state.circuit.micArc;
-    if(circuitYear(state) && state.monthN>=10 && arc && !arc.returned && !names.includes(arc.opponent))names.push(arc.opponent);
+    const micOpponent=circuitPendingMicOpponent(state);
+    if(micOpponent && !names.includes(micOpponent))names.push(micOpponent);
     return names.filter(opp=>!circuitMirror(opp,state));
   }
   const visited=location=>story.some((scene,index)=>scene.loc===location&&index<state.scene);
@@ -9781,8 +9787,10 @@ function updateBoardUI(){
         status + (!sel && tripShort ? ' · Plan to earn $'+tripShort+' before the selected shows.' : '') +
           (balance ? ' · $'+balance+' still owed from earlier shows' : '');
     } else {
+      const micOpponent=o.headline ? circuitPendingMicOpponent(s) : '';
+      const returnLine=micOpponent ? (s.monthN===CIRCUIT_MONTHS?'Last chance: ':'Live mic return: ')+micOpponent+' · ' : '';
       b.querySelector('.st').textContent = o.passed ? 'Gone. They put someone else on the poster.' :
-        o.headline ? (sel ? 'On your card · ' : '')+'$'+o.pay+' agreed pay'+(o.twist?' · '+CIRCUIT_CARD_TWISTS[o.twist].read:'')+(short?' · Earn $'+short+' before the trip':'') :
+        o.headline ? (sel ? 'On your card · ' : '')+returnLine+'$'+o.pay+' agreed pay'+(o.twist?' · '+CIRCUIT_CARD_TWISTS[o.twist].read:'')+(short?' · Earn $'+short+' before the trip':'') :
         broke ? 'You’re $' + short + ' short. Tap for options.' :
         o.standby ? (sel ? 'On your card · ' : '') + 'Standby · you give up the Saturday shift' :
         o.traineeLead ? (sel ? 'On your card · ' : '') + 'Late opening · no pay promised' :
@@ -20308,13 +20316,14 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
 
   if (b.headbands) prepLabels.push('Your headbands in the front row');
   const brief = $('boutBrief'), progress = $('briefProgress');
-  brief.hidden = !b.production || it.w == null || turn || (!!last && !result);
+  // The scripted convention has no calendar week, but it still has a scored crowd brief.
+  brief.hidden = !b.production || (it.w == null && b.storySpot!=='expo') || turn || (!!last && !result);
   if (!brief.hidden) {
     const met = briefSatisfied(b) && !result?.changedFinish && !result?.fumbled && !result?.method;
     $('briefRequest').textContent = briefLabel(b);
     progress.dataset.status = met ? 'ready' : result ? 'missed' : 'pending';
     progress.textContent = result ? (met ? 'Delivered' : 'Missed')
-      : b.production === 'walkup' ? 'Crowd heat ' + b.heat + ' / 4'
+      : b.storySpot==='expo' ? 'Crowd '+b.heat+'/6' : b.production === 'walkup' ? 'Crowd heat ' + b.heat + ' / 4'
       : b.production === 'community' ? (met ? 'Within wear limit' : 'Too much wear')
       : met ? 'On track' : 'Still to do';
   }
@@ -21836,12 +21845,13 @@ function advanceBout(it, {receipt} = {}) {
 }
 
 function briefLabel(b) {
+  if(b.storySpot==='expo')return 'Finish as booked with Crowd '+EXPO_CROWD_GOAL+'/6 or higher';
   if (b.carny === 'party') return 'Finish in time for cake';
   if (b.production === 'camera') return b.storySpot==='firstFramehouse' ? 'Get a clear exchange on camera' : b.format === 'sprint' ? 'Get the opening on camera' : 'Get the comeback on camera';
   return SHOW_BRIEFS[b.production];
 }
 function briefSatisfied(b) {
-  if (b.production === 'walkup') return b.heat >= 4;
+  if (b.production === 'walkup') return b.heat >= (b.storySpot==='expo' ? EXPO_CROWD_GOAL : 4);
   if (b.production === 'community') return b.wear < 3;
   return !!b.delivered;
 }
@@ -22141,7 +22151,7 @@ function finishBout(it, result) {
   const rep = (result.changedFinish && !result.opponentChanged && !result.method ? surprisePinRep(won) : result.rep) + (featureDelivered ? 2 : 0)
     + (savedCalSpot ? 1 : 0) + (drawCost ? -1 : 0) - Number(b.saltlineClock==='extra') + (b.tagCraftRep||0);
   const expo = b.storySpot === 'expo';
-  const expoWonOver = expo && !result.changedFinish && !result.method && !result.fumbled && b.heat >= 4;
+  const expoWonOver = expo && !result.changedFinish && !result.method && !result.fumbled && briefSatisfied(b);
   const behind = crowdBehind(b, result);
   const earnedAppeal = Math.max(0,matchCrowdAppeal(b, result)-(b.reelDelivered==='all'||b.reelOutcome==='ceded'?1:0)) + Number(expoWonOver) + (featureDelivered ? 2 : 0) + (behind === 'roar' || behind === 'warm' ? 1 : 0);
   const conditioning=conditioningMatchCost(b,result,earnedAppeal);
@@ -22154,9 +22164,9 @@ function finishBout(it, result) {
   const circuitRecap=!!s.circuit && !b.drill && !b.mask;
   const proofEarned=circuitRecap ? circuitRecordProof(s.circuit,it,result,wear) : '';
   const circuitProof=circuitRecap ? circuitProofChip(s.circuit,it,result,proofEarned) : null;
-  const careerReceipt=circuitRecap ? {
+  const careerReceipt=circuitRecap || expo ? {
     kept:circuitKeptFinish(b,result),
-    ...(b.production ? {brief:{label:briefLabel(b)||'Booker’s brief',kept:!result.changedFinish && !result.opponentChanged && !result.fumbled && !result.method && briefSatisfied(b)}} : {}),
+    ...(b.production ? {brief:{label:briefLabel(b)||'Booker’s brief',kept:expo ? expoWonOver : !result.changedFinish && !result.opponentChanged && !result.fumbled && !result.method && briefSatisfied(b)}} : {}),
     ...(circuitProof ? {proof:circuitProof} : {})
   } : null;
   let text;
@@ -22484,7 +22494,10 @@ function finishBout(it, result) {
       L('promo','The kid in the front row spent the first minute asking his mum when the next match was. Then he stood up to see whether you’d get back to your feet. You still gave Gabe his three. That’s the part I’ll remember.','n',{ctx:rail,nm:'Pat · Kestrel booker'}),
       L('promo','I’ll look for another slot for you. And if somebody asks me who can work a room full of kids, I know what to tell them now.','n',{ctx:rail,nm:'Pat · Kestrel booker'}));
   }
-  if (expo && s.f.robbyExpoIntro) beats.unshift(L('johnny','I watched from the rail. They stopped to see if you’d get back up. Half of them didn’t even know what a three-count was when you went out.','h',{ctx:TAG_INTRO_CTX}));
+  if (expo && s.f.robbyExpoIntro) beats.unshift(L('johnny',expoWonOver
+    ? 'I watched from the rail. They stayed for the three-count. Half of them didn’t even know what a three-count was when you went out.'
+    : 'I watched from the rail. Soon as the PA called the costumes, the aisle got thin. We’ll know to turn the next exchange towards them next time.',
+    expoWonOver?'h':'n',{ctx:TAG_INTRO_CTX}));
   if (it.venue === 'bcw' && b.headbands && !b.mask && !b.tag && !result.method) {
     const afterRing = beats.findIndex(beat => beat.ctx?.place !== 'Ringside · After the bell');
     beats.splice(afterRing < 0 ? beats.length : afterRing, 0,
@@ -26376,8 +26389,9 @@ function kayfabeSignOff(run) {
     ticker:'SEASON FINALE · THE SPELL IS BROKEN',hero:run.player};
   if(run.champion===run.player)return {
     heading:last?.won&&last.belt?'The champion stands tall':'Still your champion',
-    outro:run.player==='merc'?'Merc holds the belt higher the louder they boo. That’s the last shot of the season.':
-      'The champion takes the belt to the front row. They’re still on their feet as we go off air.',
+    outro:(run.saga?.freed?KAYFABE_CAST[kayfabePossessed(run)].name+' holds the ropes open for you, unmasked. ':'')+
+      (run.player==='merc'?'Merc holds the belt higher the louder they boo. That’s the last shot of the season.':
+      'The champion takes the belt to the front row. They’re still on their feet as we go off air.'),
     ticker:'SEASON FINALE · TITLE HELD',hero:run.player
   };
   if(run.rivalRuined)return {heading:'The feud ends tonight',outro:'No belt tonight, but the replay settles who won this feud. What that earns you next season is another story.',ticker:'SEASON FINALE · GRUDGE SETTLED',hero:run.player};
@@ -26956,10 +26970,6 @@ function renderKayfabe(beat=null,meterBefore=null){
     table.style.setProperty('--ktv-feed','url("'+artworkURL(packageArt.art)+'")');
     table.append(el('span','ktv-feed',packageArt.bug));
   }
-  if(finish && !finish.sacrifice && run.champion===run.player){
-    table.dataset.wonTitle='';
-    table.append(el('span','ktv-gold','SHOWDOWN CHAMPION'));
-  }
   $('ktvLive').textContent=finish?'● SIGN-OFF':'● LIVE';
   $('ktvClock').textContent=finish?'END OF SEASON':run?'MONTH '+(run.round+1)+' / 12':'SEASON PREMIERE';
   const header=(eyebrow,title,line)=>{const box=el('header','ktv-copy');box.append(el('p','ktv-tag',eyebrow),el('h2','',title),el('p','',line));return box;};
@@ -27079,8 +27089,11 @@ function renderKayfabe(beat=null,meterBefore=null){
   } else if(finish){
     panel.append(header(finish.ticker,finish.heading,finish.outro));
     const results=el('ol','ktv-results');
+    const recoveryRound=run.saga?.returnedBelt?(run.results[10]?.won?10:11):-1;
     run.results.forEach((row,i)=>results.append(el('li','',(i+1)+'. '+(row.method==='void'?'Booking voided':(row.method==='sacrifice'?'No contest · ':row.won?'Won · ':'Lost · ')+KAYFABE_CAST[row.opponent].name)+
-      (row.method==='submit'?' · Submission':'')+(row.belt?' · Title match':''))));
+      (row.method==='submit'?' · Submission':'')+(row.belt?' · Title match':'')+
+      (i===5 && row.won && run.saga?.freed?' · Spell broken':'')+
+      (i===recoveryRound && row.won?' · Belt recovered':''))));
     table.append(star(finish.hero,!finish.sacrifice && run.champion===run.player?'gold':'red',finish.sacrifice?'spotlight':'ready'));
     if(finish.sacrifice){
       const ledger=el('details','ktv-sacrifice-ledger');
@@ -27090,7 +27103,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       const finale=el('div','ktv-finale-layout');
       const ledger=el('section','ktv-season-ledger');
       ledger.setAttribute('aria-label','Season results');
-      ledger.append(el('h3','','Season results'),results);
+      ledger.append(el('h3','',run.champion===run.player?'Season results · Showdown champion':'Season results'),results);
       finale.append(table,ledger);panel.append(finale,el('p','ktv-tag','FOR HEAT SPORTS, GOOD NIGHT.'));
     }
     controls.append(pick('Back to the broadcast menu',openKayfabe));
@@ -27228,7 +27241,9 @@ function renderKayfabe(beat=null,meterBefore=null){
       const titleResult=last.belt
         ? (run.champion===run.player?' You hold the Showdown title.':' '+KAYFABE_CAST[run.champion].name+' holds the Showdown title.')
         : '';
-      const verdict=last.method==='void'?'Booking voided':last.won?'Decision: victory':'Decision: defeat', copy=run.log+titleResult+' The season continues.';
+      const recoveredBelt=run.round===10 && last.won && run.saga?.returnedBelt?' The original belt is back.':'';
+      const verdict=last.method==='void'?'Booking voided':last.won?'Decision: victory':'Decision: defeat',
+        copy=run.log+titleResult+recoveredBelt+(awaitingFinalCount?' The season ends here.':' The season continues.');
       const decision=header(card.name+' · '+(animatedPin?'THE COUNT':'AFTER THE BELL'),
         animatedPin?'The cover':verdict,animatedPin?'The referee checks the shoulders.':copy);
       panel.append(decision);
@@ -27261,10 +27276,11 @@ function renderKayfabe(beat=null,meterBefore=null){
       const position=run.position==='ropes'?'At the ropes':'Centre ring';
       const rule=kayfabeRuleBill(card);
       const coverRead=card.rule==='cage'?'No rope break inside the cage.':kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.';
+      const ropeRead=run.wind>0?'They can grab the rope. Reset in the middle or pull them clear.':
+        'No Stamina to pull them clear. Reset in the middle; they recover 1 Health.';
       const reading=header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ropeBlocksPin?'Too close to the ropes':rising?'They’re getting up!':ready?'Pin opening!':'In the ring',
-        run.cover?coverRead:
-        kickedOut?({ropes:'Drag them to centre before you cover.',power:'They’re coming right back. Catch the charge or take a risk and trade.',technical:'Rebuild your opening. Take centre or work another hold.',show:'They’re playing to the front row. Cover again or take the opening for your finisher.'}[kayfabeKickoutProfile(run).kind]||'They broke the cover. Go back to the pin or use another opening.'):ready?(ropeBlocksPin?'They can grab the rope. Reset in the middle or pull them clear.':
-          rising?'They’re getting up, but you still have an opening to cover.':'Go for the pin now, or use the opening to set up your finish.'):
+        run.cover?coverRead:ropeBlocksPin?ropeRead:
+        kickedOut?({ropes:'Drag them to centre before you cover.',power:'They’re coming right back. Catch the charge or take a risk and trade.',technical:'Rebuild your opening. Take centre or work another hold.',show:'They’re playing to the front row. Cover again or take the opening for your finisher.'}[kayfabeKickoutProfile(run).kind]||'They broke the cover. Go back to the pin or use another opening.'):ready?(rising?'They’re getting up, but you still have an opening to cover.':'Go for the pin now, or use the opening to set up your finish.'):
           tell+(run.other<=2?' Build to 2 Momentum to open up a pin, or take their Health to zero.':' A pin opens at 2 Rival Health with 2 Momentum, or at 0 Rival Health with any Momentum.'));
       const settling=!!beat && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       const counting=settling && beat.kind==='pin', dirtySpot=settling && beat.dirtyFinish;
