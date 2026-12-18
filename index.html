@@ -4695,7 +4695,7 @@ const story = [
       ? "Leroy stays on the poster. Your singles booking is still against one of the visitors. Do you honour it or take your name off the card?"
       : "Leroy stays on the poster. You’re not cleared to wrestle, and Robby still hasn’t spoken to you about the change.", options:[
       { t:"Take your name off the card.",
-        preview:"Give up the Daybreak date. Keep the boundary you set.", f:'lineHeld', e:{ow:10, rp:3},
+        preview:"Give up the Daybreak date. Keep the boundary you set.", if:daybreakMayWrestle, f:'lineHeld', e:{ow:10, rp:3},
         lines:[
           { who:'you', mood:'d', txt:"I told you before we made the flyer. I’m not on it if he is. I thought it mattered to you that I’d be there." },
           { who:'johnny', mood:'s', txt:"I know. Can I at least tell them you had to work?" },
@@ -4707,8 +4707,11 @@ const story = [
             ] }
         ],
         res:"You lose the date. Lachlan and Tex offer to work a card of yours. You were hoping to hear from Robby." },
+      { t:"Tell the ref you’re not cleared. Come off the card.",
+        preview:"No match or pay. The next career decision stays open.", if:state=>!daybreakMayWrestle(state), f:'daybreakMedicalWithdrawal',
+        res:"You tell the ref you’re not cleared. He crosses your name off the running order. Nothing about the poster makes it worth taking a fall you can’t take." },
       { t:"Work the debut. Don’t pretend you’re fine.",
-        preview:"Keep your word to the people you booked. No pay, and some of the room will think you backed down.", if:daybreakMayWrestle, e:{rp:-4}, f:'didshow',
+        preview:"Work an unpaid, non-title singles match. Keep your word tonight without committing to another Daybreak date.", if:daybreakMayWrestle, e:{rp:-4}, f:'didshow',
         lines:[
           { who:'you', mood:'n', txt:"I’ll do the singles. Put my bag somewhere I don’t have to walk past him." },
           { who:'johnny', mood:'n', txt:"Kitchen through the fire door. I put some chips aside for you." },
@@ -4854,11 +4857,11 @@ const story = [
   ]},
   { stage:7, promotes:false, loc:'One More Saturday', place:'Kitchen table · Thursday night', bg:'home', steps:[
     { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'narr', txt:s=>s.f.limitedDates
-      ? (s.f.didshow ? "A booker saw footage of your singles match at Daybreak and offers a date. You ask who you’ll be working and whether they can tell you the finish up front."
+      ? (s.f.didshow && !s.f.daybreakMedicalWithdrawal ? "A booker saw footage of your singles match at Daybreak and offers a date. You ask who you’ll be working and whether they can tell you the finish up front."
         : "Someone from the old circuit sends you a date. They tell you who you’re working before they ask you to say yes. It shouldn’t be that unusual.")
       : "A promoter wants you on Saturday. Same drive. Same spot. He uses your real name in the message. First time that’s happened." },
-    { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'narr', txt:s=>s.f.didshow
-      ? "Another year and Leroy’s still talking about you and your wife. You had him in front of a room full of people and it didn’t make him any less small. You don’t need another match to find that out."
+    { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'narr', txt:s=>s.f.didshow && !s.f.daybreakMedicalWithdrawal
+      ? "Another year and Leroy’s still talking about you and your wife. You worked the Daybreak debut against Lucky. It didn’t settle anything with Leroy, and you don’t owe him a match to prove that."
       : "Another year and the same story is still moving. Leroy is still talking. About you. About your wife. You told him you wouldn’t stand for it. You hear it again." },
     { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'you', mood:'a', txt:"That’s it. That’s the last of it." },
     { if:s=>!s.f.steppedAway && !s.f.forcedRetirement, who:'narr', txt:"You used to count down to Saturday. Now you find yourself counting how many hours until you can take the tape off. The finish changes in the car park; the rumours follow you home. Your family saw the good nights too. But they’re also the ones who see you take the stairs one at a time on Sunday. You’re allowed to count that part." },
@@ -5059,11 +5062,15 @@ function daybreakMayWrestle(state) {
 }
 const DAYBREAK_BACKSTAGE={loc:'The Line',place:'Daybreak Pro Wrestling’s first show · Backstage',bg:'backstage'};
 function johnnyLaunchAftermath(state) {
+  if (state.f.daybreakMedicalWithdrawal) return daybreakFallout('withdrawal',null,null,state);
   if (!state.f.didshow) return daybreakFallout('walk',null,null,state);
-  if (!daybreakMayWrestle(state)) return [
-    L('narr','Your name comes off the running sheet when you tell the ref you’re not cleared. You don’t have to take a bump to prove you kept your word.', 'n',{ctx:DAYBREAK_BACKSTAGE}),
-    ...daybreakFallout('walk',null,null,state)
-  ];
+  if (!daybreakMayWrestle(state)) {
+    state.f.daybreakMedicalWithdrawal=true;
+    return [
+      L('narr','Your name comes off the running sheet when you tell the ref you’re not cleared. You don’t have to take a bump to prove you kept your word.', 'n',{ctx:DAYBREAK_BACKSTAGE}),
+      ...daybreakFallout('withdrawal',null,null,state)
+    ];
+  }
   const match=makeBout({opp:'Lucky Lachlan',caller:'showboat',finish:'win',venue:'johnny',
     ctx:{loc:'Daybreak Pro Wrestling',place:'Debut card · Non-title singles',bg:'ownHall'}});
   Object.assign(match.b,{storySpot:'daybreakDebut',format:'sprint',ring:'standard',trust:2});
@@ -5088,14 +5095,16 @@ function daybreakFallout(route,result=null,move=null,state=s) {
     L('leroy','Tell them I went along with it. They know I could’ve taken it if I wanted.', 's',{ctx}),
     L('narr','He says it a second time. The ref is looking for the bell. His mates have gone through the curtain without him, and the people by the rail are still laughing.', 'n',{ctx})
   );
-  const walked=route==='walk';
+  const walked=route==='walk', withdrawn=route==='withdrawal';
   aftermath.push(
     L('narr', walked ? 'The first photo from Daybreak comes through in the old tag chat. Robby’s in the ring under the lights. The flyer you helped make is taped to the guardrail. Somebody’s folded your name out of sight.'
+      : withdrawn ? 'Robby gets the Daybreak photo under the lights. You see it later. The running order you helped put together has someone else in your spot.'
       : route==='medical' ? 'You’re still with the ref when they call everyone in for the Daybreak photo. Robby goes out to stand in the middle of it.'
       : 'You head towards the curtain on his side out of habit. Robby’s already in the middle of the ring getting the Daybreak photo taken.', 'n',{ctx}),
-    L('opp',walked?'They didn’t need Leroy to fill the card. They needed Robby to pick a side.':'Tex could’ve called me himself. Giving Leroy the card had nothing to do with filling that spot.', 'n',{ctx,nm:'Lucky Lachlan'}),
+    L('opp',withdrawn?'You did right telling the ref. You don’t owe anybody a match when you’re not cleared.':walked?'They didn’t need Leroy to fill the card. They needed Robby to pick a side.':'Tex could’ve called me himself. Giving Leroy the card had nothing to do with filling that spot.', 'n',{ctx,nm:'Lucky Lachlan'}),
     L('narr','By the second card, the crew who wanted Leroy in charge are together on another poster. Not one offers to help with Daybreak. Robby’s already paid for the hall. His name’s still on the hire sheet.', 'n',{ctx}),
     L('narr', walked ? 'You’d have liked to find out what you could do with a run at that belt. You still would. That doesn’t mean you should’ve stayed.'
+      : withdrawn ? 'You don’t have a match to show for the night. You still have a choice about what comes next.'
       : result?.won ? 'They raised your hand that night. You got to hear the room behind you. You won’t hear it again at Daybreak, and the title shot Robby promised isn’t coming.'
       : 'You still think about the run at the belt Robby talked about. There’s no second date. You wouldn’t take it from him now, even if he rang to offer it.', 'n',{ctx}),
     ...daybreakGoodbye(state)
