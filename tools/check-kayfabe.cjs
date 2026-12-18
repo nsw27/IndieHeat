@@ -147,7 +147,8 @@ for(const p of Object.keys(A.KAYFABE_CAST))for(let seed=0;seed<48;seed++){
 const retire=A.newKayfabe('leroy');
 retire.round=11;assert.equal(A.kayfabeCard(retire).opponent,'cleric');
 assert.ok(A.kayfabeAngle(retire,'focus'));assert.ok(A.kayfabeBell(retire));
-Object.assign(retire,{body:1,escaped:true});
+Object.assign(retire,{body:1,wind:1,kickouts:2,escaped:true});
+retire.damage.legs=2;
 assert.ok(A.kayfabeCall(retire,'strike'));
 assert.equal(retire.phase,'finale');assert.equal(retire.results.at(-1).won,false);
 assert.ok(A.kayfabeSignOff(retire).sacrifice);
@@ -174,6 +175,7 @@ console.log('All 18 wrestlers, twelve-match careers, title win/defense/loss, bet
 
 const previewRun=A.newKayfabe('bushido',1);
 A.kayfabeAngle(previewRun,'focus');A.kayfabeBell(previewRun);
+previewRun.wind=4;
 const savedRun=JSON.stringify(previewRun);
 const text=(run,key)=>Array.from(A.kayfabeMovePreview(run,key).effects,e=>e.text);
 assert.ok(text(previewRun,'counter').includes('−3 Rival Health'));

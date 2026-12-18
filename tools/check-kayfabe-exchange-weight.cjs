@@ -68,7 +68,7 @@ const {chromium}=require('playwright');
    await call('counter');assert.equal(await board.getAttribute('data-hit-beat'),'counter');
    assert.equal(await board.getAttribute('data-hit-side'),'blue');
    f=await progress(392);assert.ok(Number(f.ink)>.5);assert.equal(f.word,'WHAM!');await shot('counter-hit');
-   await setup('bushido',{wind:5,momentum:1});
+   await setup('bushido',{wind:4,momentum:1});
    await call('recover');assert.equal(await board.getAttribute('data-hit-beat'),'strike');
    f=await progress(388);assert.equal(f.word,'CRACK!');assert.ok(f.wordOpacity>.75);await shot('strike-hit');
 

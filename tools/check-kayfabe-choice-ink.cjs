@@ -38,7 +38,7 @@ const {chromium}=require('playwright');
     assert.equal(fits,true,JSON.stringify({width,height,kit,patch,fits}));
    };
    const cards=async()=>Object.fromEntries(await page.locator('#ktvControls button[data-move]').evaluateAll(buttons=>buttons.map(b=>[b.dataset.move,b.querySelector('[data-pose]').dataset.pose])));
-   await seed('robby',{turn:1});
+   await seed('robby',{turn:1,wind:4});
    assert.deepEqual(await cards(),{counter:'advance',hold:'hold',strike:'strike',recover:'recover',signature:'dive'});
    const card=page.locator('#ktvControls [data-move=hold]');
    await card.focus();
@@ -46,15 +46,15 @@ const {chromium}=require('playwright');
    if(process.env.SHOT_DIR && width===1366)await page.screenshot({path:process.env.SHOT_DIR+'/kayfabe-inked-move-cards.png'});
    await card.press('Enter');
    assert.match(await page.locator('.ktv-callout').innerText(),/hold|shoulder|arm/i);
-   await seed('merc',{charge:true,wind:5,momentum:2,rule:'nodq'});
+   await seed('merc',{charge:true,wind:4,momentum:2,rule:'nodq'});
    assert.deepEqual(await cards(),{counter:'counter',hold:'hold',strike:'trade',signature:'chokeslam',shortcut:'no-dq',recover:'pressured-rest'});
    if(process.env.SHOT_DIR && width===1280){
     await page.evaluate(()=>Promise.all([...document.querySelectorAll('.ktv-board img,.ktv-rail img')].map(i=>i.decode().catch(()=>{}))));
     await page.screenshot({path:process.env.SHOT_DIR+'/kayfabe-inked-six-cards.png'});
    }
-   await seed('robby',{other:2,wind:5,momentum:2,position:'ropes'});
+   await seed('robby',{other:2,wind:4,momentum:2,position:'ropes'});
    assert.deepEqual(await cards(),{pin:'rope-break',centre:'drag',signature:'dive',recover:'pressured-rest'});
-   await seed('robby',{other:2,wind:5,momentum:2,position:'centre',holds:2});
+   await seed('robby',{other:2,wind:4,momentum:2,position:'centre',holds:2});
    assert.deepEqual(await cards(),{pin:'pin',submit:'submit',signature:'dive',recover:'pressured-rest'});
    if(process.env.SHOT_DIR && width===1366){
     await page.evaluate(()=>Promise.all([...document.querySelectorAll('.ktv-board img,.ktv-rail img')].map(i=>i.decode().catch(()=>{}))));
