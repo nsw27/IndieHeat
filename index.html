@@ -26000,6 +26000,7 @@ function kayfabeRead(){
       x.results.length!==x.round+Number(x.phase==='recap'||x.phase==='finale') ||
       !x.results.every(row=>row && has(row.opponent) && row.opponent!==x.player && typeof row.won==='boolean' && typeof row.belt==='boolean') ||
       !x.angles || Object.entries(x.angles).some(([month,key])=>!/^(?:[0-9]|1[01])$/.test(month) || !Object.hasOwn(KAYFABE_ANGLES,key)))return null;
+    if(!['wait','chase'].includes(x.invisibleExhibition))delete x.invisibleExhibition;
     if(x.backstage && (!Number.isInteger(x.backstage.shot) || x.backstage.shot<0 || x.backstage.shot>3 ||
       typeof x.backstage.after!=='boolean'))delete x.backstage;
     if(x.saga?.possessed!=null && !x.field.includes(x.saga.possessed))return null;
@@ -26088,8 +26089,8 @@ function kayfabeBackstageScenes(run,after=false) {
   ])];
   if(round===2)return [shot('tunnel','No comment for the desk',[player,foe],[
     [foe,'You can have the last word out here. I’m taking the last count.'],
-    [player,'Walk to the ring, then.']
-  ])];
+    [gm,'Before you two settle it, we’ve got a one-fall exhibition. Our challenger insists he’s already in the ring.']
+  ]),{headline:'Now you don’t see him',exhibition:true}];
   if(round===3)return [shot('tunnel','An independent witness',[player,gm],[
     [gm,'The Invisible Man is our independent witness. Nobody saw him talking to either corner.'],
     [player,'That’s not what independent means.'],
@@ -26100,7 +26101,8 @@ function kayfabeBackstageScenes(run,after=false) {
     return [shot('locker','The witness takes the stand',[player,player===judge?gm:judge],[
       [judge,'Your Honour, I call the Invisible Man as an eyewitness.'],
       [gm,'Can you point to him for the camera?'],
-      [invisible,'He has been. That’s the coat rack.']
+      [invisible,run.invisibleExhibition==='wait'?'I saw the three in my own match. Your camera saw the far turnbuckle.':
+        run.invisibleExhibition==='chase'?'I pinned '+cast(player)+'. Your replay shows them losing to a draft.':'He has been. That’s the coat rack.']
     ],invisible)];
   }
   if(round===7)return [shot('curtain',card.belt?'The last minutes before the title match':'Outside the title picture',[player,gm],[
@@ -26267,6 +26269,91 @@ function kayfabeExchangeBeat(run,key,wasCover) {
     side:run.lastVisual==='rival'?'blue':'red',ms:980,hit:.29204,sounds:['strike']};
   return null;
 }
+function renderInvisibleExhibition(run,scene,beat,{panel,controls,el,pick,step,header}){
+  const result=run.invisibleExhibition;
+  const timed=!!result && beat?.kind==='invisible-exhibition' && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const frame=el('section','ktv-backstage-frame ktv-invisible-exhibition');
+  frame.dataset.shot=String(run.backstage.shot);
+  frame.setAttribute('aria-label','Bonus bout against the Invisible Man');
+  if(result)frame.dataset.result=result;
+  if(timed)frame.dataset.playing='';
+  $('ktvLive').textContent='● BONUS BOUT';
+  const picture=el('div','ktv-backstage-picture');
+  picture.style.setProperty('--ktv-backstage-plate','url("'+artworkURL(KAYFABE_BACKSTAGE_PLATES.open)+'")');
+  picture.append(el('span','ktv-backstage-bug','● LIVE · NON-TITLE EXHIBITION'));
+  const deck=el('div','ktv-invisible-ring');
+  deck.setAttribute('aria-hidden','true');
+  deck.innerHTML='<svg viewBox="0 0 640 320" preserveAspectRatio="none">'+
+    '<defs><pattern id="ktvExMat" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="#242538" opacity=".14"/></pattern></defs>'+
+    '<path d="M0 143H640V320H0Z" fill="#d5c8b8"/><path d="M0 143H640V320H0Z" fill="url(#ktvExMat)"/>'+
+    '<path class="ktv-invisible-rear" d="M0 73h640m-640 31h640m-640 31h640" fill="none"/>'+
+    '<path d="M0 143H640" stroke="#201a2b" stroke-width="5"/></svg>';
+  const near=el('div','ktv-invisible-near');
+  near.setAttribute('aria-hidden','true');
+  near.innerHTML='<svg viewBox="0 0 640 320" preserveAspectRatio="none"><path class="ktv-invisible-rope" d="M0 153 Q320 153 640 153 M0 192 Q320 192 640 192 M0 231 Q320 231 640 231" fill="none"/>'+
+    '<path class="ktv-invisible-core" d="M0 153 Q320 153 640 153 M0 192 Q320 192 640 192 M0 231 Q320 231 640 231" fill="none"/></svg>';
+  const name=KAYFABE_CAST[run.player].name;
+  const fighter=el('img','ktv-invisible-fighter');fighter.alt='';
+  fighter.src=artworkURL(kayfabePose(run.player,result==='wait'?'cover':result==='chase'?'down':'ready'));
+  fighter.onerror=()=>{fighter.onerror=null;fighter.src=artworkURL(KAYFABE_CAST[run.player].art);};
+  const ref=el('img','ktv-invisible-official');ref.alt='';
+  const refArt=pose=>artworkURL(pose==='stand'?'assets/referee/club.webp':'assets/action-poses/pin/ref-'+pose+'.webp');
+  ref.src=refArt(timed?'ready':'stand');
+  if(timed)['ready','slap'].forEach(pose=>{const preload=new Image();preload.src=refArt(pose);});
+  const mark=el('span','ktv-invisible-mark','THE INVISIBLE MAN');
+  const bill=el('span','ktv-invisible-bill',name);
+  const stamp=el('strong','ktv-invisible-count',result&&!timed?'THREE!':result?'':'TWANG!');
+  stamp.setAttribute('aria-hidden','true');
+  picture.append(deck,ref,fighter,near,stamp,bill,mark);
+  const script=el('div','ktv-backstage-script');
+  const title=header('BONUS BOUT · NO EFFECT ON THE SEASON RECORD',result?'The official’s decision':scene.headline,'');
+  const speech=el('div','ktv-backstage-bubble');speech.dataset.voice='gm';
+  const speaker=el('b','','At ringside'),line=el('p');
+  function verdict(){
+    speaker.textContent='Official result';
+    line.textContent=result==='wait'?'You catch him on the rebound and get the three. The ref points to a perfectly empty patch of canvas.':
+      'You charge the wrong side. The Invisible Man rolls you up from behind. The hard camera calls it a one-person pile-up.';
+    if(result==='wait')bill.dataset.won='';
+    else mark.dataset.won='';
+  }
+  if(result&&!timed)verdict();
+  else line.textContent=result?'Both shoulders down. The ref starts the count.':'The near ropes twitch. He’s running them, but you can’t see him. Do you wait for the rebound or charge at the noise?';
+  speech.append(speaker,line);script.append(title,speech);
+  if(result&&!timed){
+    const sting=el('div','ktv-backstage-bubble');
+    sting.append(el('b','','The Invisible Man'),el('p','',result==='wait'?'“I want a replay. And this time, try following me.”':'“Told you I was in the corner.”'));
+    script.append(sting);
+  }
+  frame.append(picture,script);panel.append(frame);
+  const next=pick('View tonight’s card',()=>{run.backstage.shot++;step();});
+  next.dataset.sceneNext='';
+  const choose=key=>{
+    if(run.invisibleExhibition || !frame.isConnected)return;
+    run.invisibleExhibition=key;
+    step(['mat'],{kind:'invisible-exhibition'});
+  };
+  if(!result){
+    const wait=pick('Read the ropes',()=>choose('wait'));wait.dataset.exhibitionCall='wait';
+    const chase=pick('Charge at the noise',()=>choose('chase'));chase.dataset.exhibitionCall='chase';
+    controls.append(wait,chase,pick('Skip the exhibition',()=>{run.backstage.shot++;step();}));wait.focus({preventScroll:true});
+  }else{
+    controls.append(next);next.disabled=timed;
+    if(timed){
+      const onAir=()=>frame.isConnected && kayfabeRun===run;
+      KAYFABE_COUNT_HITS.forEach((at,index)=>{
+        setTimeout(()=>{
+          if(!onAir())return;
+          stamp.textContent=['ONE!','TWO!','THREE!'][index];
+          ref.src=refArt('slap');
+          frame.dataset.count=String(index+1);playCues(['pinSlap']);
+        },at*1000);
+        setTimeout(()=>{if(onAir())ref.src=refArt(index===2?'stand':'ready');},at*1000+135);
+      });
+      setTimeout(()=>{if(onAir()){playCues(['bell']);renderKayfabe();}},2440);
+    }else next.focus({preventScroll:true});
+  }
+}
+
 function renderKayfabe(beat=null,meterBefore=null){
   kayfabeRingObserver?.disconnect();
   const panel=$('ktvContent'), run=kayfabeRun;
@@ -26415,6 +26502,10 @@ function renderKayfabe(beat=null,meterBefore=null){
   $('ktvLive').textContent=finish?'● SIGN-OFF':'● LIVE';
   $('ktvClock').textContent=finish?'END OF SEASON':run?'MONTH '+(run.round+1)+' / 12':'SEASON PREMIERE';
   const header=(eyebrow,title,line)=>{const box=el('header','ktv-copy');box.append(el('p','ktv-tag',eyebrow),el('h2','',title),el('p','',line));return box;};
+  if(scene?.exhibition){
+    renderInvisibleExhibition(run,scene,beat,{panel,controls,el,pick,step,header});
+    return;
+  }
   if(scene){
     const actorName=key=>key==='marlowe'?'GM Marlowe':key==='invisible'?'The Invisible Man':KAYFABE_CAST[key].name;
     const channel={open:'HARD CAMERA',locker:'LOCKER ROOM',curtain:'GORILLA POSITION',tunnel:'BACKSTAGE CAM'}[scene.channel];
