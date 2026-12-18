@@ -3328,7 +3328,8 @@ function expoOvertime(state) {
   return {shifts, earned:shifts*EXPO_OT_NET, body:Math.min(state.bod,shifts*EXPO_OT_BODY)};
 }
 function attendedExpo(state) { return !!(state.f.supa || state.f.expoOvertime); }
-const WAR_HALL_DEPOSIT=80, WAR_RING_HIRE=75, WAR_RING_BUY=1200;
+const WAR_HALL_DEPOSIT=80, WAR_RING_HIRE=75, WAR_RING_BUY=5000;
+const WAR_FAMILY_DRAW_CAP=2500, WAR_FAMILY_FLOOR=1500, WAR_FAMILY_FIRST_PAYMENT=100, WAR_OPERATING_FLOAT=100;
 const LATE_LOCAL_RETURN_FUEL=24;
 const LATE_STORY_PLATES = Object.freeze({
   footage:{loc:'The Line',place:'Daybreak · Putting a match on tape',bg:'daybreakCameraTerms'},
@@ -4739,31 +4740,36 @@ const story = [
   { stage:7, promotes:true, loc:'Your Own Card', place:'Home · Planning Wrestling Amongst Revolution (WAR)', bg:'home', steps:[
     { who:'narr', beats:warVisionBeats },
     { who:'narr', favourBeat:'share', beats:cardCalls },
-    { who:'wife', mood:'n', txt:"Put the venue deposit down first. Then insurance, the ring and the host. Don’t tell me we’ll make the wages back on the door. I want to know what we do if the door’s quiet." },
+    { who:'wife', mood:'n', txt:s=>warFamilyAvailable(s)
+      ? "You’ve already saved most of what we need. We could use some of our emergency money for the gap. But we leave $1,500 untouched, bills and wages come first, and we put the money back out of your shifts before booking another show."
+      : "Put the venue deposit down first. Then insurance, the ring and the host. Don’t tell me we’ll make the wages back on the door. I want to know what we do if the door’s quiet." },
     { who:'you', mood:'d', txt:s=>cardSupportText(s, true) },
     { who:'narr', txt:"A gym up the coast is selling its spare ring. You can also hire one from a retired crew chief who doesn’t film. Neither of them needs a say in your card." },
     { if:warNeedsMarlowe, who:'av', mood:'h', txt:"I can hold the date. My ring, my trailer, and I’ll cover the deposit. I get every camera file, even the walk-throughs. None of it goes out until I say so." },
     { if:warNeedsMarlowe, who:'you', mood:'a', txt:"You’ve got people working for a copy of a match they already wrestled. I know exactly what that deal buys you." },
     { who:'narr', txt:"The gym will sell you its used ring outright. The quote includes a haul, an independent inspection and the first month of lockup space. The crew still get paid to put it up." },
     { who:'you', choice:true, label:"Marlowe’s offer", prompt:s=>warNeedsMarlowe(s)
-      ? "The deposit holds the hall. It doesn’t fund the show. You can save toward an independent card or take Marlowe’s footage deal."
-      : "You can open without Marlowe. Hire a ring for this card or buy one outright and keep it for the next.",
+      ? "Save for the hall, a paid card and next month’s bills. Hiring lets you start without buying. Marlowe covers the deposit and ring, but keeps the footage."
+      : "You can open without Marlowe. Hire for this card, or buy only if you can still cover the show and next month’s bills.",
       options:[
       { t:"Book the hall yourself. Hire the ring independently.",
-        preview:s=>"Pay the $80 hall deposit now. The $75 dry hire is in your show-night budget. "+warCashAfter(s,WAR_HALL_DEPOSIT), if:s=>s.mon>=WAR_HALL_DEPOSIT, e:{mon:-WAR_HALL_DEPOSIT, ow:8, rp:3}, f:'clean',
+        preview:s=>warRingPreview(s,false,0), if:s=>!warNeedsMarlowe(s), e:{mon:-WAR_HALL_DEPOSIT, ow:8, rp:3}, f:'clean',
         res:s=>{s.f.warRingHire=true; return "You transfer the deposit yourself. The crew chief holds the ring for your date. He sends an invoice, not a footage agreement."; } },
-      { t:"Turn Marlowe down. Work until you can pay the deposit.",
-        preview:s=>"Earn the missing $"+(WAR_HALL_DEPOSIT-s.mon)+" first. Take a later Saturday. Ring hire is still $75. The extra shifts cost 4 Body.",
-        if:s=>s.mon<WAR_HALL_DEPOSIT, e:s=>({mon:-s.mon,bod:-4,ow:8,rp:3}), f:'clean',
-        res:s=>{s.f.warRingHire=true; return "You tell Marlowe no and ask the hall for a later Saturday. The extra shifts leave you sore, but you transfer the full eighty yourself. Nobody has to ask Marlowe for their own match."; } },
+      { t:"Save for a paid card. Hire the ring yourself.",
+        preview:s=>warHireSavingsPreview(s), if:warNeedsMarlowe,
+        e:s=>({mon:warHireSavings(s)-WAR_HALL_DEPOSIT,bod:-4,ow:8,rp:3}), f:'clean',
+        res:s=>{s.f.warRingHire=true; return "You ask the hall for a later Saturday and take extra shifts. When you transfer the deposit, you’ve still got the estimated bills and a smaller paid card covered. Nobody has to ask Marlowe for their own match."; } },
       { t:"Buy the gym’s used ring outright.",
-        preview:s=>"$1,200 for the inspected ring, haul and first month of storage. $80 for the hall. "+warCashAfter(s,WAR_RING_BUY+WAR_HALL_DEPOSIT)+" Crew and envelopes still due.",
-        if:s=>warRingShort(s)===0, e:{mon:-WAR_RING_BUY-WAR_HALL_DEPOSIT,ow:8,rp:3}, f:'clean', res:warBuyRing },
+        preview:s=>warRingPreview(s,true,0), reserve:s=>warRingBudget(s,true,0).total, e:{mon:-WAR_RING_BUY-WAR_HALL_DEPOSIT,ow:8,rp:3}, f:'clean', res:warBuyRing },
       { t:"Take extra shifts and buy the used ring.",
-        preview:s=>"Work "+warRingShifts(s)+" extra shifts. Cover the $1,200 ring, $80 deposit and a paid small card. −"+(3*warRingShifts(s))+" Body.",
-        if:s=>warRingShifts(s)>0&&warRingShifts(s)<=6,
-        e:s=>({mon:warRingShifts(s)*OVERTIME_CASH-WAR_RING_BUY-WAR_HALL_DEPOSIT,bod:-3*warRingShifts(s),ow:8,rp:3}), f:'clean',
+        preview:s=>{const shifts=warRingShifts(s);return "Earn $"+(shifts*OVERTIME_CASH)+" in "+shifts+" extra "+(shifts===1?"shift":"shifts")+". "+warRingPreview(s,true,shifts);},
+        if:s=>warRingShifts(s)>0,
+        e:s=>{const shifts=warRingShifts(s);return {mon:shifts*OVERTIME_CASH-WAR_RING_BUY-WAR_HALL_DEPOSIT,bod:-3*shifts,ow:8,rp:3};}, f:'clean',
         res:s=>{s.f.warRingSaved=true;return "You keep the later Saturday and leave the overtime in a separate account until the ring and a paid card are both covered. "+warBuyRing(s); } },
+      { t:"Agree together to use part of the emergency fund.",
+        preview:s=>warFamilyPreview(s), if:warFamilyAvailable,
+        e:s=>({mon:warFamilyGap(s)-WAR_RING_BUY-WAR_HALL_DEPOSIT,ow:8,rp:3}), f:'clean',
+        res:s=>{s.f.warFamilyDraw=warFamilyGap(s);return "Your wife puts the two numbers on paper: what stays in savings and what goes back from your wages. You both agree. "+warBuyRing(s); } },
       { t:"Last resort: let Marlowe pay the deposit and supply the ring.",
         if:warNeedsMarlowe, preview:warMarlowePreview, f:'marloweShowRights', e:{rp:-4, ow:-3},
         res:s=>{
@@ -4843,8 +4849,10 @@ const story = [
     { if:warLiveShow, who:'narr', beats:warRookieOpener },
     { if:warLiveShow, who:'you', choice:true, label:"Pay the card", prompt:"The last bell goes. People are already reaching for boards, and one of the first wrestlers has their car keys out. The crew and wrestlers’ envelopes are in the tin, funded when you booked the card.", options:[
       { t:"Hand out the envelopes before anyone leaves.",
-        preview:"Check the running order yourself. The money is already set aside; no second charge.", f:'warEnvelopesPaid',
-        res:warPayCardText }
+        preview:s=>warFamilyPayment(s)
+          ? "The envelopes are already funded. Put $"+warFamilyPayment(s)+" back into the emergency fund and keep at least $100 on hand."
+          : "Check the running order yourself. The envelopes are already funded; no second charge.", f:'warEnvelopesPaid',
+        e:s=>({mon:-warFamilyPayment(s)}), res:warPayCardText }
     ]}
   ]},
   { stage:7, promotes:true, loc:'Pack-Down', place:'Car park · 1am', bg:'street', steps:[
@@ -5319,18 +5327,52 @@ function cardSupportText(state, initial = false) {
   if (initial && state.f.favour_share==='no') notes.push('Shane hasn’t shared the flyer since you said there wasn’t a spot in it for him.');
   return notes.join(' ');
 }
+function warRingBudget(state,owned,wear=0) {
+  const planned={...state,bod:boutLimit(state.bod-wear,100),f:{...state.f,warRingHire:!owned,warRingOwned:owned}};
+  const card=ownCardPlan(planned).smallCost;
+  const bills=forecastBills({...state,monthN:state.monthN+1})+Math.min(state.tuition||0,150);
+  return {card,bills,total:WAR_HALL_DEPOSIT+(owned?WAR_RING_BUY:0)+card+bills};
+}
 function warNeedsMarlowe(state) {
-  const plan=ownCardPlan({...state,f:{...state.f,warRingHire:true}});
-  return state.mon < WAR_HALL_DEPOSIT+plan.smallCost;
+  return state.mon < warRingBudget(state,false).total;
 }
-function warRingShort(state) {
-  const plan=ownCardPlan({...state,f:{...state.f,warRingOwned:true}});
-  return Math.max(0,WAR_RING_BUY+WAR_HALL_DEPOSIT+plan.smallCost-state.mon);
+function warHireSavings(state) {
+  return Math.max(0,warRingBudget(state,false,4).total-state.mon);
 }
-function warRingShifts(state) { return Math.ceil(warRingShort(state)/OVERTIME_CASH); }
+function warHireSavingsPreview(state) {
+  return "Earn $"+warHireSavings(state)+" first. "+warRingPreview(state,false,0,4,warHireSavings(state));
+}
+function warRingShifts(state) {
+  if (state.mon>=warRingBudget(state,true).total) return 0;
+  for (let shifts=1;shifts<=6;shifts++) {
+    if (state.mon+shifts*OVERTIME_CASH>=warRingBudget(state,true,3*shifts).total) return shifts;
+  }
+  return 0;
+}
+function warRingPreview(state,owned,shifts=0,wear=3*shifts,earned=shifts*OVERTIME_CASH) {
+  const {card,bills}=warRingBudget(state,owned,wear);
+  const cash=state.mon+earned-WAR_HALL_DEPOSIT-(owned?WAR_RING_BUY:0);
+  return (owned?"$5,000 ring + $80 hall deposit. ":"$80 hall deposit. No footage deal. ")+
+    "$"+cash+" left: $"+card+" for the smaller show"+(owned?"":" incl. $75 hire")+
+    ", $"+bills+" for upcoming bills. Keep this money aside.";
+}
+function warFamilyGap(state) {
+  return Math.max(0,warRingBudget(state,true).total-state.mon);
+}
+function warFamilyAvailable(state) {
+  const gap=warFamilyGap(state);
+  return gap>0 && gap<=WAR_FAMILY_DRAW_CAP && !warRingShifts(state);
+}
+function warFamilyPreview(state) {
+  return "Use $"+warFamilyGap(state).toLocaleString('en-AU')+" from shared savings; leave at least $"+
+    WAR_FAMILY_FLOOR.toLocaleString('en-AU')+" untouched. Cover the smaller card and bills. Refill it from wages before booking again.";
+}
+function warFamilyPayment(state) {
+  return Math.max(0,Math.min(WAR_FAMILY_FIRST_PAYMENT,(state.f.warFamilyDraw||0)-(state.f.warFamilyRepaid||0),state.mon-WAR_OPERATING_FLOAT));
+}
 function warBuyRing(state) {
   state.f.warRingOwned=true;
-  return "The gym gives you a signed receipt for the ring. A separate crew checks it before you take delivery. You pay the hall deposit and leave the first card’s wages untouched. When the next booker asks whose ring it is, you can say WAR’s.";
+  return "The gym gives you a signed receipt for the ring. A separate crew checks it before you take delivery. You pay the hall deposit. You mark the smaller card and next month’s bills in the budget before you spend anything else. When the next booker asks whose ring it is, you can say WAR’s.";
 }
 function warWorksWithMarlowe(state) { return state.f.marloweShowRights || state.f.keptShowCopies; }
 function warMarlowePreview(state) {
@@ -5376,12 +5418,12 @@ function showWarChoiceBudget(box,state,label) {
   budget.setAttribute('role','group');
   budget.setAttribute('aria-label','WAR budget');
   const plan=ownCardPlan(state);
-  const independent=ownCardPlan({...state,f:{...state.f,warRingHire:true}});
+  const hire=warRingBudget(state,false), buy=warRingBudget(state,true);
   const quote=cost=>state.mon<cost ? '$'+(cost-state.mon)+' short' : '$'+(state.mon-cost)+' left';
   const cells=label==='Marlowe’s offer' ? [
       ['Cash on hand','$'+state.mon,'Before this decision'],
-      ['Your deposit','$80',quote(80)],
-      ['Small card + deposit','$'+(WAR_HALL_DEPOSIT+independent.smallCost),quote(WAR_HALL_DEPOSIT+independent.smallCost)+' · incl. $75 hire']]
+      ['Hire + small card + bills','$'+hire.total,quote(hire.total)+' · $75 hire included'],
+      ['Buy + small card + bills','$'+buy.total.toLocaleString('en-AU'),quote(buy.total)+' · $5,000 ring included']]
     : [
       ['Cash on hand','$'+state.mon,'Ticket sales not counted'],
       ['Smaller card','$'+plan.smallCost,quote(plan.smallCost)],
@@ -5497,10 +5539,13 @@ function warPackDownNews(state) {
   return canHearTernhavenNews(state) ? [next,...ternhavenAfterYou(state)] : [next];
 }
 function warPayCardText(state) {
+  const repayment=warFamilyPayment(state);
+  if (repayment) state.f.warFamilyRepaid=(state.f.warFamilyRepaid||0)+repayment;
   return 'You call each name on the sheet, including the crew. Nate has his keys out. He stops when he hears his name and counts the cash once before he puts it in his gear bag.' +
     (state.f.oneOffReturnedRing
       ? ' You remember Wade’s tin, how loud those few coins sounded in an empty hall. You call the last name, wait until they’ve got their envelope, then help with the boards.'
-      : ' You tick the last name off before anyone starts pulling up boards.');
+      : ' You tick the last name off before anyone starts pulling up boards.')+
+    (repayment?' You transfer $'+repayment+' of what’s left back into the household emergency fund.':'');
 }
 function warFamilyInTheRoom(state,ctx) {
   if(!state.f.saltlineFamilyPhotos) return [];
@@ -5658,8 +5703,14 @@ function endingFor(state){
     else if (state.f.keptShowCopies) costs.push('Marlowe helped with the hall; the wrestlers still got copies of their matches.');
     else if (state.f.clean) costs.push('You paid for the room yourself and kept the footage with the wrestlers.');
   }
-  if (state.f.warRingOwned) costs.push('You own the inspected ring. The $1,200 included the haul and first month of storage; future cards still need their crew and storage paid.');
-  else if (state.f.warRingHire && !state.f.cancelledShow) costs.push('You hired the ring without selling anyone’s footage. You can put the next show’s savings towards a used ring.');
+  if (state.f.warRingOwned) costs.push('You own the inspected ring. The $5,000 included the haul and first month of storage; future cards still need their crew and storage paid.');
+  else if (state.f.warRingHire && !state.f.cancelledShow) costs.push('You hired the ring without selling anyone’s footage. You can keep hiring and put money aside for a ring when the shows can support it.');
+  if (state.f.warFamilyDraw) {
+    const fromFund=state.f.warFamilyDraw, putBack=state.f.warFamilyRepaid||0;
+    costs.push('You used $'+fromFund.toLocaleString('en-AU')+' from shared emergency savings for the ring.'+
+      (putBack?' You put $'+putBack+' back after paying the card.':'')+
+      ' Refill the remaining $'+(fromFund-putBack).toLocaleString('en-AU')+' from your wages before booking another show.');
+  }
   if (unpaid) costs.push(`There’s still $${unpaid} in unpaid envelopes on your list.`);
   if (state.mon < 0) costs.push(`You’re $${-state.mon} in the hole. Your wages will have to cover it.`);
   const notes = [injuries.join(' '), costs.join(' ')].filter(Boolean).join(' ');
@@ -24058,6 +24109,9 @@ function validState(x){
   if (!Number.isInteger(x.step) || x.step < 0 || x.step > story[x.scene].steps.length) return false;
   if (!Number.isInteger(x.stageSeen) || x.stageSeen < -1 || x.stageSeen >= STAGES.length) return false;
   if (!x.f || typeof x.f !== 'object' || !Array.isArray(x.log)) return false;
+  if (x.f.warFamilyDraw!=null && (x.circuit || x.f.warRingOwned!==true || !Number.isInteger(x.f.warFamilyDraw) || x.f.warFamilyDraw<1 || x.f.warFamilyDraw>WAR_FAMILY_DRAW_CAP)) return false;
+  if (x.f.warFamilyRepaid!=null && (!x.f.warFamilyDraw || x.f.warEnvelopesPaid!==true ||
+      !Number.isInteger(x.f.warFamilyRepaid) || x.f.warFamilyRepaid<1 || x.f.warFamilyRepaid>Math.min(WAR_FAMILY_FIRST_PAYMENT,x.f.warFamilyDraw))) return false;
   if (Object.keys(OUTREACH_LEADS).some(v=>x.f['outreach_'+v]!=null &&
       (x.circuit || !['sent','answered'].includes(x.f['outreach_'+v])))) return false;
   if (x.f.gymMember!=null && (x.circuit || typeof x.f.gymMember!=='boolean')) return false;
