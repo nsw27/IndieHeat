@@ -2800,7 +2800,7 @@
 </div>
 <dialog id="kayfabePause" aria-labelledby="kayfabePauseHeading" aria-describedby="kayfabePauseExplanation">
   <form method="dialog">
-    <h2 id="kayfabePauseHeading">Paused</h2>
+    <div class="pause-masthead"><span class="pause-issue">Heat Sports · On hold</span><h2 id="kayfabePauseHeading">Paused</h2></div>
     <p id="kayfabePauseExplanation">Resume where you left off or save your place and leave.</p>
     <div class="quit-actions">
       <button type="submit" data-nav-action="resume" autofocus>Resume</button>
@@ -2811,16 +2811,17 @@
 </dialog>
 <dialog id="quitConfirm" class="quit-confirm" aria-labelledby="quitHeading" aria-describedby="quitExplanation">
   <form method="dialog">
-    <h2 id="quitHeading">Quit Indie Heat?</h2>
+    <div class="pause-masthead"><span class="pause-issue">Leave the game</span><h2 id="quitHeading">Quit Indie Heat?</h2></div>
     <p id="quitExplanation"></p>
     <div class="quit-actions">
-      <button id="keepPlaying" type="submit" value="stay" data-nav-action="menu" autofocus>Keep playing</button>
+      <button id="keepPlaying" type="submit" value="stay" data-nav-action="resume" autofocus>Keep playing</button>
       <button type="button" id="confirmQuit" data-nav-action="quit">Quit game</button>
     </div>
   </form>
 </dialog>
 <dialog class="career-notebook" id="careerNotebook" aria-labelledby="notebookTitle">
-  <form method="dialog" class="notebook-top"><h2 id="notebookTitle">Paused</h2>
+  <form method="dialog" class="notebook-top">
+    <div class="pause-masthead"><span class="pause-issue" id="pauseIssue">Story · On hold</span><h2 id="notebookTitle">Paused</h2></div>
     <div class="notebook-exits" aria-label="Career navigation">
       <button id="notebookClose" type="submit" data-nav-action="resume" autofocus>Resume</button>
       <button id="returnToTitle" data-nav-action="menu" type="button">Main menu</button>
@@ -21823,6 +21824,8 @@ function mountCallCarousel(box,heading,count,open,locked) {
   box.dataset.callDeck='carousel';
   const nav=document.createElement('div');nav.className='match-call-pages';
   count.setAttribute('aria-live','polite');count.setAttribute('aria-atomic','true');
+  const position=document.createElement('span');position.className='match-call-position';position.setAttribute('aria-hidden','true');
+  count.after(position);
   const arrow=(step,label)=>{
     const el=document.createElement('button');
     el.type='button';el.className='move-slide-arrow move-slide-'+(step<0?'prev':'next');
@@ -21872,6 +21875,8 @@ function mountCallCarousel(box,heading,count,open,locked) {
     box.toggleAttribute('data-single-call',single);
     count.textContent=agreed?'Agreed finish':single?'One move':list.length?(showingLocks?'Locked ':'Move ')+(index+1)+' of '+list.length:'No moves';
     heading.toggleAttribute('data-locks-open',showingLocks);
+    position.hidden=list.length<2;
+    if(!position.hidden)position.style.setProperty('--call-progress',((index+1)/list.length*100)+'%');
     const print=allowSpread && !showingLocks && list.length>=2 && list.length<=3 && contactSheet.matches &&
       $('vn').hasAttribute('data-print-sheet');
     box.toggleAttribute('data-move-spread',print);
@@ -25648,6 +25653,7 @@ function openSavedRecap() {
   dialog.removeAttribute('data-injury-alert');
   dialog.removeAttribute('data-ringside-map');
   $('notebookTitle').textContent='Career recap';$('notebookClose').textContent='Close recap';
+  $('pauseIssue').textContent='Saved career';
   $('pauseLead').textContent=state.name+' · Saved career';
   $('returnToTitle').hidden=true;$('quitFromPause').hidden=true;
   $('pauseTools').hidden=true;$('notebookFileStatus').hidden=true;$('notebookViews').hidden=false;$('viewDetails').hidden=true;
@@ -25659,9 +25665,11 @@ function openNotebook(initialView, focus) {
   if (dialog.open || !($('play').classList.contains('active') || $('chapter').classList.contains('active'))) return;
   const saved = save();
   const chapter = s.circuit ? `The Circuit · month ${s.monthN}` : `Chapter ${Math.max(0, s.stageSeen) + 1}`;
+  const match=$('vn').classList.contains('in-bout'), inChallenge=!!$('choices').querySelector(CHALLENGE_PANEL);
+  $('pauseIssue').textContent=(s.circuit?'Circuit':'Story')+(match?' · Match on hold':' · On hold');
   $('pauseLead').textContent = saved
-    ? `Saved. ${s.name || 'Your career'} · ${chapter}. Resume to carry on, Main menu to leave, or Quit to close the game.` +
-      ($('choices').querySelector(CHALLENGE_PANEL) ? ' Leaving before the result restarts this choice without charging or scoring it.' : '')
+    ? `Saved on this device · ${s.name || 'Your career'} · ${chapter}` +
+      (inChallenge ? '. If you leave now, this timing challenge restarts when you return.' : '')
     : SAVE_RESCUE;
   body.replaceChildren();
   const injuryAlert=initialView==='injuries' && focus?.injuryAlert;
