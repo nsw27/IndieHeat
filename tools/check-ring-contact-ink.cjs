@@ -34,6 +34,7 @@ const tests=[
    const skip=page.getByRole('button',{name:'Skip entrance',exact:true});
    if(await skip.count())await skip.click();
    await page.waitForFunction(()=>!!ringDownEntry?.aspect && !!matchPoseReady['bushido-dropkick']?.aspect);
+   if(t.signature)await page.waitForFunction(()=>['heel360','heel360-launch','heel360-spin','kneel'].every(p=>matchPoseReady['bushido-'+p]?.aspect>0));
    assert.equal(await skip.count(),0,'The shot must show live match, not walkout');
    const choose=async key=>{
     await page.evaluate(key=>{
@@ -100,7 +101,54 @@ const tests=[
     assert.ok(before.hidden,'No new decoration with reduced motion');
    }else{
     assert.equal(before.alpha,0);
-    await page.clock.runFor(t.cue+65);
+    let landedAt=0;
+    if(t.signature){
+     // Sample the actual kick arc and its heel-tip contact before decorative
+     // ink can cover the boot. Both use the recorded move in the live ring.
+     const atPose=async (time,id)=>{
+      await page.clock.runFor(time-landedAt);landedAt=time;
+      await evalInk(time);
+      return page.evaluate(async id=>{
+       const cel=$(id), shadow=$('boutKickShadow'), target=$('oppGlow'), art=$('boutArt');
+       const bbox=cel.getBoundingClientRect(), mat=shadow.getBoundingClientRect();
+       const layout=art.getBoundingClientRect();
+       const active=+getComputedStyle(cel).opacity===1;
+       const a=n=>+cel.getAttribute(n);
+       const tip=new DOMPoint(a('x')+a('width')*.978,a('y')+a('height')*.132).matrixTransform(cel.getScreenCTM());
+       const torso=new DOMPoint(a('x')+a('width')*.39,a('y')+a('height')*.49).matrixTransform(cel.getScreenCTM());
+       const ringScale=Math.hypot(cel.getScreenCTM().a,cel.getScreenCTM().b);
+       let tipDistance=null;
+       if(id==='boutActionArt'){
+        const image=new Image();
+        image.src=target.getAttribute('href');
+        await image.decode();
+        const c=document.createElement('canvas');
+        c.width=image.naturalWidth;c.height=image.naturalHeight;
+        const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
+        const cell=target.getScreenCTM();
+        const fit=Math.min(+target.getAttribute('width')/c.width,+target.getAttribute('height')/c.height);
+        const left=+target.getAttribute('x')+(+target.getAttribute('width')-c.width*fit)/2;
+        const top=+target.getAttribute('y'); // xMidYMin meet
+        for(let dx=-20;dx<=20;dx+=2)for(let dy=-20;dy<=20;dy+=2){
+         const ray=new DOMPoint(tip.x+dx,tip.y+dy).matrixTransform(cell.inverse());
+         const x=Math.floor((ray.x-left)/fit),y=Math.floor((ray.y-top)/fit);
+         if(x<0||y<0||x>=c.width||y>=c.height||ctx.getImageData(x,y,1,1).data[3]<140)continue;
+         tipDistance=Math.min(tipDistance??Infinity,Math.hypot(dx,dy));
+        }
+       }
+       return {active,shadowVisible:+getComputedStyle(shadow).opacity>0,gap:(mat.top-bbox.bottom)/ringScale,groundScale:ringScale,
+        span:a('width'),align:(mat.left+mat.width/2-torso.x)/ringScale,tipDistance,wellFramed:bbox.top>=layout.top&&bbox.left>=layout.left&&bbox.right<=layout.right};
+      },id);
+     };
+     const peak=await atPose(410,'heel360SpinArt');
+     if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/heel-arc-'+t.w+'x'+t.h+'.png',animations:'allow'});
+     assert.ok(peak.active && peak.shadowVisible && peak.gap>=18 && peak.wellFramed,JSON.stringify(peak));
+     const heel=await atPose(t.cue,'boutActionArt');
+     if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/heel-contact-clear-'+t.w+'x'+t.h+'.png',animations:'allow'});
+     assert.ok(heel.active && heel.shadowVisible && heel.gap>=16 && heel.wellFramed && heel.span<=117 && Math.abs(heel.align)<=4,JSON.stringify(heel));
+     assert.ok(heel.tipDistance!==null && heel.tipDistance<=8*heel.groundScale,JSON.stringify(heel));
+    }
+    await page.clock.runFor(t.cue+65-landedAt);
     const during=await evalInk(t.cue+65);
     assert.ok(during.alpha>.4 && !during.hidden && during.core.width>0,`${t.move}: ${JSON.stringify(during)}`);
     if(t.signature)assert.ok(during.accentAlpha>.45,'The signature accent reaches peak only after the hit');
@@ -119,6 +167,36 @@ const tests=[
      assert.match(lettering.text,/360° HEEL KICK/);
      assert.ok(lettering.alpha>.45 && lettering.inRing,JSON.stringify(lettering));
      if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/signature-lettering-'+t.w+'x'+t.h+'.png',animations:'allow'});
+     // Complete the real CSS recoil on the same virtual clock before
+     // checking the bridge, just as the unpaused browser does at .76s.
+     const recoilEnd=t.cue+240;
+     await page.clock.runFor(recoilEnd-(t.cue+183));
+     await page.evaluate(()=>{
+      const recoil=$('paintedOpponent').getAnimations().find(a=>a.animationName==='heel360-recoil');
+      if(recoil)recoil.finish();
+     });
+     await page.clock.runFor(990-recoilEnd);
+     await evalInk(990);
+     const bridge=await page.evaluate(()=>{
+      const a=$('boutArt'),land=$('heel360LandArt');
+      return [a.dataset.coverScene??'',+getComputedStyle(land).opacity,getComputedStyle($('boutBushido')).visibility,
+       Number(land.getAttribute('y'))+Number(land.getAttribute('height')),s.q[0].b.last.result.won];
+     });
+     assert.deepEqual(bridge,['',1,'hidden',141,true],'The landed knee bridges the handoff without flashing the idle sprite');
+     if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/heel-landing-'+t.w+'x'+t.h+'.png',animations:'allow'});
+     // The original cover can wait until the prone cel has shown for a
+     // moment. Observe its first slap rather than forging a count.
+     let coverAt=990;
+     do{await page.clock.runFor(32);coverAt+=32;}
+     while(coverAt<1950&&await page.locator('#pinCount').getAttribute('data-beat')===null);
+     await evalInk(coverAt);
+     const cover=await page.evaluate(()=>{
+      const a=$('boutArt');
+      return [a.dataset.coverScene??'',a.dataset.coverState??'',getComputedStyle($('boutActionFigure')).display,
+       getComputedStyle($('ringCoverTableau')).display,getComputedStyle(a.closest('.bout-stage').querySelector('.ring-sfx')).display,$('pinCount').dataset.beat];
+     });
+     assert.deepEqual(cover,['finish','cover','none','inline','none','1'],'The existing count takes over without the airborne layers or lettering');
+     if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/heel-cover-'+t.w+'x'+t.h+'.png',animations:'allow'});
     }
     assert.equal((await evalInk(t.cue+700)).alpha,0);
    }

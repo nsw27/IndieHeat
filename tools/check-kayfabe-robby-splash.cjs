@@ -27,7 +27,11 @@ const {chromium}=require('playwright');
       const r=e.getBoundingClientRect();return {l:r.left,r:r.right,t:r.top,b:r.bottom,h:r.height,w:r.width};
     };
     const thoom=el.querySelector('.ktv-comic-sound:not(.ktv-knock-word)');
-    return {knockLoad:opacity(cel('knock-load')),forearm:opacity(cel('knock-forearm')),
+    const ref=el.querySelector('.ktv-ref[data-ref-cel=stand]');
+    const refRect=rect(ref), fitted=Math.min(refRect.w,refRect.h*ref.naturalWidth/ref.naturalHeight);
+    const refFeet={l:(refRect.l+refRect.r-fitted)/2,r:(refRect.l+refRect.r+fitted)/2,t:refRect.b-refRect.h*.12,b:refRect.b};
+    const activeActors=[...el.querySelectorAll('.ktv-star img')].filter(img=>opacity(img)>.8).map(rect);
+    return {refFeet,activeActors,knockLoad:opacity(cel('knock-load')),forearm:opacity(cel('knock-forearm')),
      knockStands:opacity(redcel('knock-standing')),knockReel:opacity(redcel('knock-reel')),crack:opacity(el.querySelector('.ktv-knock-word')),
      uprightBox:rect(redcel('knock-standing')),reelBox:rect(redcel('knock-reel')),reelAngle:parseFloat(getComputedStyle(redcel('knock-reel')).rotate),air:opacity(blue.querySelector('img')),launch:opacity(cel('splash-launch')),
      brace:opacity(cel('splash-brace')),stand:opacity(cel('splash-stand')),
@@ -44,6 +48,7 @@ const {chromium}=require('playwright');
    const shot=async n=>{if(process.env.KTV_SPLASH_SHOTS)await page.screenshot({path:process.env.KTV_SPLASH_SHOTS+'/'+n+'-'+width+'x'+height+'.png'});};
    await setup();await page.waitForTimeout(650);
    await call('signature');
+   await board.locator('.ktv-ref').evaluate(img=>img.decode());
    assert.equal(await board.getAttribute('data-hit-beat'),'splash');
    assert.deepEqual(await page.evaluate(()=>[kayfabeRun.other,kayfabeRun.wind,kayfabeRun.signature]),[2,3,true]);
    await board.locator('.ktv-star[data-pose=signature] > img').evaluate(img=>img.decode());
@@ -72,6 +77,12 @@ const {chromium}=require('playwright');
    const downHead=dropped.rivalBox.w*84/551,uprightHead=load.uprightBox.h*93/537;
    assert.ok(downHead/uprightHead>=.95&&downHead/uprightHead<=1.25,{downHead,uprightHead});
    assert.ok(dropped.rivalBox.r<=dropped.ring.r+1);
+   for(const [name,frame] of Object.entries({forearm,fall,dropped,launch,apex,contact,brace,stand})){
+    const {refFeet,ring,activeActors}=frame;
+    assert.ok(refFeet.l>=ring.l&&refFeet.r<=ring.r&&refFeet.b>=ring.t+ring.h*.5125,'Referee must stand on the mat');
+    assert.ok(activeActors.every(actor=>refFeet.r<=actor.l||refFeet.l>=actor.r||refFeet.b<=actor.t||refFeet.t>=actor.b),JSON.stringify({name,refFeet,activeActors}));
+    assert.deepEqual(refFeet,apex.refFeet,'Referee changed lanes during the move');
+   }
    for(const frame of [launch,apex,contact,brace,stand]){
     assert.deepEqual(frame.rope,apex.rope);
     assert.ok(frame.fixedRopes&&frame.sameRing);

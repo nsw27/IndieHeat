@@ -23,8 +23,15 @@ const {chromium}=require('playwright');
     for(const animation of anims){animation.pause();animation.currentTime=ms;}
     const opacity=(corner,selector)=>Number(getComputedStyle(el.querySelector('[data-corner='+corner+'] > '+selector)).opacity);
     const word=el.querySelector('.ktv-comic-sound');
+    const refInfo=role=>{
+      const ref=el.querySelector('.ktv-ref[data-ref-cel='+role+']');
+      if(!ref)return null;
+      const r=ref.getBoundingClientRect();
+      const fit=Math.min(r.width,r.height*ref.naturalWidth/ref.naturalHeight);
+      return {visible:getComputedStyle(ref).visibility==='visible',x:(r.left+r.right)/2,bottom:r.bottom,fit};
+    };
     const nums=[...el.querySelectorAll('.ktv-comic-count b')];
-    const data={word:word?.textContent||null,wordOpacity:word?+getComputedStyle(word).opacity:0,
+    const data={refStand:refInfo('stand'),refCount:refInfo('count'),word:word?.textContent||null,wordOpacity:word?+getComputedStyle(word).opacity:0,
      counts:nums.filter(n=>+getComputedStyle(n).opacity>.55).map(n=>n.textContent),finalBlue:opacity('blue','img'),finalRed:opacity('red','img'),anims:anims.length,
      soleRing:el.querySelectorAll('.ktv-ring svg,.ktv-near-ropes svg').length===2,
      ink:el.querySelector('.ktv-hit-ink')?getComputedStyle(el.querySelector('.ktv-hit-ink')).opacity:null};
@@ -65,7 +72,16 @@ const {chromium}=require('playwright');
    await call('pin');assert.equal(await page.locator('#ktvContent').getAttribute('data-episode'),'recap');
    assert.equal(await board.getAttribute('data-hit-beat'),'pin');
    assert.equal(await board.getAttribute('data-hit-count'),'3');
+   await board.locator('.ktv-ref').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+   const refHome=(await progress(0)).refStand;
+   assert.ok(refHome.visible);
+   assert.ok((await progress(110)).refStand.x>refHome.x);
    f=await progress(220);assert.deepEqual(f.counts,['ONE!']);
+   assert.ok(f.refCount.visible&&!f.refStand.visible&&f.refCount.fit>=55&&f.refCount.x>refHome.x&&f.refCount.bottom>refHome.bottom);
+   assert.ok((await progress(800)).refStand.visible);
+   await progress(220);
+   // Match/recap surface transition is outside the ring; leave it time to finish.
+   await page.waitForTimeout(620);
    assert.deepEqual([f.bluepin,f.redpin,f.finalBlue,f.finalRed],[1,1,0,0]);await shot('pin-count');
    assert.deepEqual((await progress(365)).counts,['TWO!']);
    assert.deepEqual((await progress(515)).counts,['THREE!']);

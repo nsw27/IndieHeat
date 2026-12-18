@@ -2465,6 +2465,7 @@
                     <image id="boutSetupArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="heel360LaunchArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="heel360SpinArt" preserveAspectRatio="xMidYMax meet"/>
+                    <image id="heel360LandArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="mercChokeslamLiftArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="groundDropPrepArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="boutActionArt" preserveAspectRatio="xMaxYMax meet"/>
@@ -17915,10 +17916,44 @@ function layoutMoveAccent(art) {
     for(const [key,value] of Object.entries({cx:x+width*.63,cy:floor-1,rx:width*.22}))shadow.setAttribute(key,value);
     return;
   }
-  const airborne = ['dropkick','sidekick','heel360'].includes(pose);
   const view=art.viewBox.baseVal;
-  const reach=['rebound-run','rebound-brake'].includes(pose)?center-33:pose==='slam'?center-6:['sidekick','bigboot','heel360'].includes(pose)?center+8:center+3;
   const floor=141;
+  if(pose==='heel360'){
+    // The trimmed horizontal cel includes an extended leg, so its full
+    // width is not standing height. Match body/head size and place the heel
+    // itself over the receiver's upper chest on the same camera plane.
+    const contactX=center+5, contactY=54, toeX=.978, toeY=.132;
+    const width=Math.min(117,(contactX-view.x-20)/toeX),height=width/sprite.aspect;
+    const x=contactX-width*toeX,y=contactY-height*toeY;
+    setSvgArt(image,'assets/action-poses/bushido-heel360.webp',{x,y,width,height});
+    const massX=x+width*.39;
+    const launchX=massX-48,turnX=massX-25;
+    for(const [id,key,cx,base,h] of [
+      ['heel360LaunchArt','heel360-launch',launchX,floor,94],
+      ['heel360SpinArt','heel360-spin',turnX,Math.max(119,view.y+97),79]
+    ]){
+      const entry=matchPoseReady['bushido-'+key];
+      if(entry?.aspect){
+        const w=h*entry.aspect;
+        setSvgArt($(id),'assets/action-poses/bushido-'+key+'.webp',{x:cx-w/2,y:base-h,width:w,height:h});
+      }
+    }
+    const landing=matchPoseReady['bushido-kneel'];
+    art.toggleAttribute('data-heel-land',!!landing?.aspect);
+    if(landing?.aspect){
+      const h=77,w=h*landing.aspect;
+      setSvgArt($('heel360LandArt'),'assets/action-poses/bushido-kneel.webp',{x:massX-10-w/2,y:floor-h,width:w,height:h});
+    }
+    const shadowY=floor-1;
+    for (const [key,val] of Object.entries({cx:massX,cy:shadowY,rx:width*.20,ry:3.5}))shadow.setAttribute(key,val);
+    shadow.style.setProperty('--heel-shadow-origin',massX+'px '+shadowY+'px');
+    shadow.style.setProperty('--heel-shadow-launch',(launchX-massX)+'px');
+    shadow.style.setProperty('--heel-shadow-turn',(turnX-massX)+'px');
+    $('boutActionFX').setAttribute('transform','translate('+contactX+' '+contactY+')');
+    return;
+  }
+  const airborne = ['dropkick','sidekick'].includes(pose);
+  const reach=['rebound-run','rebound-brake'].includes(pose)?center-33:pose==='slam'?center-6:['sidekick','bigboot'].includes(pose)?center+8:center+3;
   if (pose==='leg-drop' || pose==='elbow-drop') {
     const mark=opponentMatMark(art,111,'ground');
     const height=pose==='leg-drop'?71:62,width=height*sprite.aspect;
@@ -17956,11 +17991,11 @@ function layoutMoveAccent(art) {
     shadow.setAttribute('rx',w*.34);
     return;
   }
-  const span=Math.min(airborne?(pose==='heel360'?155:pose==='sidekick'?140:146):116, reach-view.x-16);
+  const span=Math.min(airborne?(pose==='sidekick'?140:146):116, reach-view.x-16);
   const height=airborne?span/sprite.aspect:Math.min(pose==='slam'?107:113,span/sprite.aspect);
   const width=height*sprite.aspect;
   setSvgArt(image,'assets/action-poses/'+combatPoseKey(art.dataset.actionGear,pose)+'.webp',
-    {x:reach-width,y:airborne?beat.y-height*(pose==='sidekick'?.34:pose==='heel360'?.23:.42):floor-height,width,height});
+    {x:reach-width,y:airborne?beat.y-height*(pose==='sidekick'?.34:.42):floor-height,width,height});
   const setupKey=art.dataset.moveSetup==='arm-drag'?'bushido-rebound-brake':
     art.dataset.moveSetup==='wrist'?'bushido-wrist-setup':'';
   if(setupKey && matchPoseReady[setupKey]?.aspect){
@@ -17969,16 +18004,6 @@ function layoutMoveAccent(art) {
       {x:reach-w-(setupKey==='bushido-rebound-brake'?7:3),y:floor-h,width:w,height:h});
   }
 
-  if(pose==='heel360'){
-    const frames=[['heel360LaunchArt','heel360-launch',reach-width*.86,98],['heel360SpinArt','heel360-spin',reach-width*.58,92]];
-    for(const [id,key,cx,h] of frames){
-      const entry=matchPoseReady['bushido-'+key];
-      if(entry?.aspect){
-        const w=h*entry.aspect;
-        setSvgArt($(id),'assets/action-poses/bushido-'+key+'.webp',{x:cx-w/2,y:(id==='heel360LaunchArt'?floor:114)-h,width:w,height:h});
-      }
-    }
-  }
   shadow.setAttribute('cx',reach-width*(airborne?.58:.64));
   shadow.setAttribute('cy',floor-1);
   shadow.setAttribute('rx',Math.min(31,width*.27));
@@ -19700,6 +19725,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   delete art.dataset.groundPrep;
   delete art.dataset.groundRecover;
   delete art.dataset.actionPose;
+  art.removeAttribute('data-heel-land');
   delete art.dataset.moveSetup;
   art.removeAttribute('data-chop-aim');
   delete art.dataset.actionGear;
@@ -25358,6 +25384,7 @@ let kayfabeRingObserver;
 // replays a hit. Ready/recoil cels are decorative, and controls stay live.
 let tvPrewarmKey='',tvPrewarmCels=[];
 function prewarmKayfabeBeat(run,rival) {
+  const refReady=new Image();refReady.src=artworkURL('assets/action-poses/pin/ref-ready.webp');
   const key=run.player+':'+rival;
   if(key===tvPrewarmKey)return;
   tvPrewarmKey=key;
@@ -25557,9 +25584,14 @@ function renderKayfabe(beat=null){
       kayfabeRingObserver.observe(ring);
       if(card.rule==='cage')table.dataset.cage='';
       const ref=el('img','ktv-ref');
-      ref.alt='';ref.src=artworkURL(run.cover?'assets/action-poses/pin/ref-ready.webp':'assets/referee/club.webp');
-      ref.onerror=()=>ref.remove();
-      table.append(ref);
+      const refereeCel=(img,counting)=>{
+        img.alt='';img.dataset.refCel=counting?'count':'stand';
+        img.src=artworkURL(counting?'assets/action-poses/pin/ref-ready.webp':'assets/referee/club.webp');
+        img.onerror=()=>img.remove();
+        table.append(img);
+      };
+      refereeCel(ref,!!run.cover&&beat?.kind!=='pin');
+      if(beat?.kind==='pin')refereeCel(el('img','ktv-ref'),true);
     }
     if(run.phase==='card'){
       const angle=run.angles[run.round];
