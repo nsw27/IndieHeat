@@ -16,7 +16,7 @@ const {chromium}=require('playwright');
      showScreen('play');resetPlayUI();buildTimeline();
      const it=makeBout({opp:'Tex Wilde',caller:'veteran',finish:'win',venue:'bcw',ctx:{loc:'Match night',place:'In the ring',bg:'show'}});
      Object.assign(it.b,{phase:kind==='chop'?0:2,wind:6,trust:4,heat:3,sixBeat:true,bushidoGear:true,format:'feature',ring:'standard',position:'centre',
-       chopEnabled:kind==='chop',groundDropEnabled:true,...(kind==='ground'?{groundDrop:'open'}:{})});
+       chopEnabled:kind==='chop',groundDropEnabled:kind!=='slam',...(kind==='ground'?{groundDrop:'open'}:{})});
      it.entranced=true;s.mode='month';s.q=[it];s.qi=0;busy=false;show();finishTyping();
      await Promise.all(['assets/action-poses/bushido-chop.webp','assets/action-poses/bushido-chop-windup.webp'].map(url=>warmRingPersona(url).decode().catch(()=>{})));
     },{kind,circuit});
@@ -66,8 +66,31 @@ const {chromium}=require('playwright');
     await page.waitForFunction(()=>!$('boutArt').dataset.opponentDown);
     await page.waitForFunction(()=>!document.querySelector('#choices button[data-primary=cont]').disabled);
    }
+   await seed('slam');
+   await page.evaluate(()=>{
+    const art=$('boutArt');window.slamStages=[];
+    new MutationObserver(()=>window.slamStages.push(art.dataset.opponentDown||'stand'))
+      .observe(art,{attributes:true,attributeFilter:['data-opponent-down']});
+   });
+   await page.waitForFunction(()=>!!ringDownEntry?.aspect && $('oppGlow').dataset.ready==='true');
+   await move('slam');
+   await page.evaluate(()=>{
+    const tap=document.querySelector('.lift-game .lift-press');
+    if(!tap)throw Error('The slam should enter its lift challenge');
+    for(let i=0;i<16&&tap.isConnected&&!tap.disabled;i++)tap.click();
+   });
+   try{await page.locator('#boutArt[data-opponent-down=impact][data-heavy-recovery]').waitFor({state:'attached'});}
+   catch(e){console.error(await page.evaluate(()=>({last:s.q[0].b.last,art:{...$('boutArt').dataset},states:window.slamStages,stance:$('oppGlow').getAttribute('href'),down:liveOpponentDown?.entry,impact:$('ringFrame').dataset.impact})));throw e;}
+   const slamNext=page.locator('#choices button[data-primary=cont]');
+   assert.equal(await slamNext.isDisabled(),true);
+   await page.locator('#boutArt[data-opponent-down=rise][data-heavy-recovery]').waitFor({state:'attached'});
+   assert.match(await page.locator('#opponentDownArt').getAttribute('href'),/tex-rise\.webp$/);
+   assert.equal(await slamNext.isDisabled(),true);
+   assert.ok(!(await page.evaluate(()=>window.slamStages)).includes('stand'),'No return to idle before the one-knee cel');
+   await page.waitForFunction(()=>!document.querySelector('#choices button[data-primary=cont]').disabled);
+   assert.equal(await page.locator('#boutArt').getAttribute('data-opponent-down'),null);
    assert.deepEqual(errors,[]);
-   console.log(width+'×'+height+': clean/missed chops and two different grounded reactions; Tex completes the get-up before Continue.');
+   console.log(width+'×'+height+': clean/missed chops and two different grounded reactions; and a full slam recovery before Continue.');
    await page.close();
   }
  }finally{await browser.close();}

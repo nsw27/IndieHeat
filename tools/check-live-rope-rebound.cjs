@@ -145,6 +145,21 @@ const {chromium}=require('playwright');
     const down=await page.evaluate(()=>({visible:getComputedStyle($('opponentDownPose')).display!=='none',src:$('opponentDownArt').getAttribute('href')}));
     assert.ok(down.visible && /shane/.test(down.src),JSON.stringify(down));
     if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/clothesline-result.png'});
+    const transition=await page.evaluate(()=>{
+     const art=$('boutArt');window.heavyStages=[];
+     new MutationObserver(()=>window.heavyStages.push(art.dataset.opponentDown||'stand'))
+       .observe(art,{attributes:true,attributeFilter:['data-opponent-down']});
+     return {view:art.getAttribute('viewBox'),armed:art.hasAttribute('data-heavy-recovery')};
+    });
+    assert.equal(transition.armed,true);
+    await page.clock.runFor(670);
+    const knee=await page.evaluate(()=>({mode:$('boutArt').dataset.opponentDown,path:$('opponentDownArt').getAttribute('href'),view:$('boutArt').getAttribute('viewBox')}));
+    assert.equal(knee.mode,'rise');assert.match(knee.path,/shane-rise/);assert.equal(knee.view,transition.view);
+    assert.equal(await page.locator('#choices [data-primary=cont]').isDisabled(),true);
+    assert.ok(!(await page.evaluate(()=>window.heavyStages)).includes('stand'),'No standing frame between the landing and knee');
+    await page.clock.runFor(680);
+    assert.equal(await page.evaluate(()=>$('boutArt').dataset.opponentDown),undefined);
+    assert.equal(await page.locator('#choices [data-primary=cont]').isDisabled(),false);
    }
    assert.deepEqual(errors,[]);
    console.log(mode+' '+w+'x'+h+(reduced?' reduced motion':'')+': live rebound passed');

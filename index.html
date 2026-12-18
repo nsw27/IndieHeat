@@ -17097,7 +17097,8 @@ function updateBoutCamera() {
   const pinSetup=(ringCoverScene?.mode==='setup' || matClose) && !keepWideView && !art.dataset.legal && !training;
   const tightBell=!training && !keepWideView && !isTag && ringCoverScene?.mode==='finish';
   const matInsert=!keepWideView && !isTag && !training && !ringCoverScene &&
-    matchMedia('(max-height:550px)').matches && ['ground','rise'].includes(art.dataset.opponentDown);
+    matchMedia('(max-height:550px)').matches && !art.hasAttribute('data-heavy-recovery') &&
+    ['ground','rise'].includes(art.dataset.opponentDown);
   art.toggleAttribute('data-bell-tight',tightBell);
   art.toggleAttribute('data-pin-close',!!pinSetup);
   if (training) {
@@ -17781,6 +17782,9 @@ function playOpponentSelling(it,stance,idle,impact,animate,turn) {
   const path=opponentSellingArt(stance,opponentSellBilling(it)), still=path && warmRingPersona(path);
   if(!kind || !animate || FAST || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const state=s, down=liveOpponentDown?.last===last && liveOpponentDown?.item===it && liveOpponentDown.mode==='impact' ? liveOpponentDown : null;
+  // The landed figure owns the entire fall, mat hold and rise. A separate
+  // standing-sell timer would put the rival back on their feet between cels.
+  if(down?.recovery)return;
   const current=()=>s===state && s.q?.[s.qi]===it && it.b.last===last && $('vn').classList.contains('in-bout');
   const inRing=!!idle && !b.drill, ready=inRing && warmRingPersona(idle);
   const risePath=liveRingRiseForSell(path), riseArt=risePath && warmRingPersona(risePath);
@@ -17828,8 +17832,10 @@ function syncOpponentDown() {
     delete art.dataset.opponentDown;
     delete art.dataset.opponentDownKey;
     delete art.dataset.downLanding;
+    delete art.dataset.heavyRecovery;
     return;
   }
+  art.toggleAttribute('data-heavy-recovery',!!state.recovery);
   if(state.mode==='rise' && state.rise?.naturalWidth){
     const h=70,w=h*state.rise.naturalWidth/state.rise.naturalHeight;
     const mark=opponentMatMark(art,w,'ground');
@@ -17914,8 +17920,29 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
   const delay = reduced || FAST || !beat ? 0 : Math.round((beat.delay+(beat.recoil||0))*1000) + (['slam','heel360','chokeslam'].includes(impact) ? 0 : 105);
   const now = challengeNow();
   clearOpponentDown();
-  const state = liveOpponentDown = {entry,item:it,last,timed:true,mode:pin?'pin':'impact',bounce:renderedLanding || live && ['slam','arm-drag'].includes(impact),starts:renderedLanding?Infinity:now+delay,ends:pin?Infinity:now+delay+1140};
+  const recovery=!!(!pin && live && rise);
+  const state = liveOpponentDown = {entry,item:it,last,timed:true,mode:pin?'pin':'impact',
+    bounce:renderedLanding || live && ['slam','arm-drag'].includes(impact),
+    starts:renderedLanding?Infinity:now+delay,ends:pin||recovery?Infinity:now+delay+1140,recovery};
+  const art=$('boutArt');
   const refresh = () => { if (liveOpponentDown === state) syncOpponentDown(); };
+  const onMat=()=>{
+    refresh();
+    if(!recovery)return;
+    const jobs=[];
+    state.cancelLanding=()=>jobs.forEach(cancelChallengeJob);
+    // A clothesline leaves them winded; a slam buys a longer beat on the mat.
+    const matHold=impact==='slam'?890:impact==='arm-drag'?490:660;
+    jobs.push(delayChallenge(art,()=>{
+      if(liveOpponentDown!==state)return;
+      if(!rise.naturalWidth){clearOpponentDown();syncOpponentDown();return;}
+      state.mode='rise';state.bounce=false;state.rise=rise;state.risePath=risePath;refresh();
+      jobs.push(delayChallenge(art,()=>{
+        if(liveOpponentDown!==state)return;
+        clearOpponentDown();syncOpponentDown();
+      },560));
+    },matHold));
+  };
   if (renderedLanding) {
     // The rendered recoil can start a frame (or one slow paint) after renderBout.
     // Let that animation finish before swapping to the separate mat sprite.
@@ -17925,8 +17952,8 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
       state.cancelLanding();
       if (liveOpponentDown !== state || s.q?.[s.qi] !== it || it.b.last !== last) return;
       state.starts=challengeNow();
-      if(reboundLanding)state.ends=state.starts+1140;
-      refresh();
+      if(reboundLanding && !recovery)state.ends=state.starts+1140;
+      onMat();
       if (art.dataset.opponentDown) playCues(['mat']);
     };
     const fallback=delayChallenge(art,land,delay+650);
@@ -17936,9 +17963,10 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
     },{signal:stop.signal});
   } else {
     const jobs=[];
-    if (delay) jobs.push(delayChallenge($('boutArt'),refresh,delay+5));
-    if (!pin) jobs.push(delayChallenge($('boutArt'),refresh,delay+1145));
     state.cancelLanding=()=>jobs.forEach(cancelChallengeJob);
+    if (delay) jobs.push(delayChallenge(art,onMat,delay+5));
+    else onMat();
+    if (!pin && !recovery) jobs.push(delayChallenge(art,refresh,delay+1145));
   }
   syncOpponentDown();
 }
@@ -19691,12 +19719,19 @@ function holdBoutExchange(it,button,ms) {
   boutExchangeInFlight=exchange;
   button.disabled=true;
   button.setAttribute('data-exchange-playing','');
-  delayChallenge(button,()=>{
+  const finish=()=>{
     if(boutExchangeInFlight!==exchange || it.b.last!==exchange.last)return;
+    const down=liveOpponentDown;
+    const stillRising=ringRecovery?.reason==='bump' && ringRecovery.item===it &&
+      ringRecovery.last===exchange.last && ringRecoveryActive(ringRecovery);
+    if(stillRising || down?.recovery && down.item===it && down.last===exchange.last){
+      delayChallenge(button,finish,45);return;
+    }
     boutExchangeInFlight=null;
     button.disabled=false;button.removeAttribute('data-exchange-playing');
     if(document.activeElement===document.body)button.focus({preventScroll:true});
-  },ms);
+  };
+  delayChallenge(button,finish,ms);
 }
 function boutExchangeHoldMs(b,last,impact,beat,{animate,turn,kickout,ropeSave,countedFinish,autoRebound}) {
   if(!animate||!last||turn||countedFinish||kickout||ropeSave||autoRebound||
