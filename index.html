@@ -18720,6 +18720,7 @@ function clearRingCover() {
   delete art.dataset.coverSide;
   delete art.dataset.coverState;
   delete art.dataset.coverGear;
+  delete art.dataset.kickoutStyle;
   delete art.dataset.coverStyle;
   delete art.dataset.coverTease;
   delete art.dataset.coverRelease;
@@ -18821,6 +18822,7 @@ function layoutRingCover() {
   art.dataset.coverSide=side;
   art.dataset.coverState=phase;
   art.dataset.coverGear=winner;
+  art.dataset.kickoutStyle=it.b.last?.kickoutStyle||'';
   if(state.tagAction && it.b.tag){
     const team=tagTeamArt(it);
     $('coverTagOpponent').setAttribute('href',artworkURL(team.oppApron));
@@ -19955,6 +19957,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   if(rivalRise)warmRingPersona(rivalRise);
   ringDownEntry=preloadOpponentDown(baseOpponentStance);
   b.opponentStyle = turn ? '' : npcStyleForStance(baseOpponentStance);
+  b.kickoutOpponent=turn?'':sharedRingOpponentKey(it,baseOpponentStance);
   const npcPoses=preloadNpcPoses(b.opponentStyle);
   if (circuitWrestler()) preloadNpcPoses(circuitWrestler().style);
   if (team) {
@@ -20595,6 +20598,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   const liveCue=!last && !turn ? gabeComeback(b) ? 'GABE: NOW!' : (b.tag?.hotRun==='ready'?'HOT TAG · YOU’RE LEGAL':({declan:'HE WANTS ANOTHER LIFT',rocco:'HE’S CUT OFF THE ROPES',lucky:'LUCKY’S ARGUING WITH THE REF'})[pressureReply(b)]) : '';
   if(liveCue) ringCue.textContent=liveCue;
   if (last?.move==='pair-hot-screen' && !result) ringCue.textContent='ROBBY SCREENS THE APRON · YOU STAY LEGAL';
+  if(last?.kickoutStyle && !result)ringCue.textContent=({ropes:'SHOULDER UP · THEY ROLL TO THE ROPES',power:'SHOULDER UP · THEY POWER BACK',
+    technical:'SHOULDER UP · CLEAN RESET',show:'SHOULDER UP · THEY PLAY TO THE RAIL',neutral:'SHOULDER UP'})[last.kickoutStyle];
   ringCue.toggleAttribute('data-tactic-cue',!!liveCue);
   if (!comicExchangeDesktop.matches && firstTagInset && !$('boutArt').dataset.interruption)
     ringCue.textContent=firstTagInset.words;
@@ -20891,7 +20896,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       key === 'quick-counter' ? 'Needs breath and a crowd still behind you · Risks partner trust' :
       key === 'ask-opening' ? 'Needs a moment to breathe and a crowd or partner still with you' :
       key === 'concede-cut' ? 'Get a breath · Give up the comeback and near fall' :
-      key === 'centre-cover' ? (b.wind ? '−1 stamina' : 'Clear the ropes') :
+      key === 'centre-cover' ? (b.wind ? '−1 Stamina to clear the ropes' : 'Clear the ropes slowly · Lose Crowd, not Stamina') :
       (b.phase === 3 || key === 'refuse-finish' ? finishChoiceNote(it, key) : '')) || matchChoiceHint(b, key);
     const timing = matchTimingKind(b,key);
     const carry=careerTradeNote(s,it,key);
@@ -21007,7 +21012,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       if(nextBeat){
         const route=document.createElement('span');route.className='move-next-beat';
         route.textContent={rebound:'Choose the follow-through before the whip','shane-cue':'Next: Shane gives you an opening','near-fall':'Next: near fall',
-          'ground-follow-up':'Next: choose a move while they’re down','rival-ropes':'After two: Shane moves to the ropes','quick-two':'After two: Rocco stays in centre','short-finish':'Next: booked finish · Skip the comeback','skip-near-fall':'Next: finish · Skip the near fall'}[nextBeat];
+          'ground-follow-up':'Next: choose a move while they’re down','rival-ropes':'After two: they move to the ropes','quick-two':'After two: they power out in centre',
+          'technical-two':'After two: they give you a clean reset','show-two':'After two: they play to the front row','centre-two':'After two: stay in centre','short-finish':'Next: booked finish · Skip the comeback','skip-near-fall':'Next: finish · Skip the near fall'}[nextBeat];
         note.append(route);
       }
       if(carry) {
@@ -25653,7 +25659,7 @@ function kayfabeRingPoses(run) {
   if(run.lastVisual==='counter')return ['ready',run.other<=0?'down':'sell'];
   if(['kickout','ropes'].includes(run.lastVisual)){
     if(run.escapeSide==='player')return ['rise','ready'];
-    return run.escapeSide==='rival'?['ready','rise']:['ready','ready'];
+    return run.escapeSide==='rival'?['ready',run.lastVisual==='kickout' && kayfabeKickoutProfile(run).kind==='show'?'spotlight':'rise']:['ready','ready'];
   }
   if(run.lastVisual==='rival-rise')return ['ready','rise'];
   if(run.lastVisual==='suplex')return ['ready',kayfabeCanCover(run)?'down':'rise'];
@@ -25843,8 +25849,17 @@ function kayfabeBell(run) {
   if(leroyAftermath(run,run.results.at(-1),run.round-1))run.body--;
   return true;
 }
+function kayfabeKickoutProfile(run) {
+  return kickoutProfile(run.active.opponent,'neutral',kayfabeRivalRope({...run,position:'ropes'}));
+}
 function kayfabeTell(run) {
   const key=run.active?.opponent;
+  if(run.active && run.lastVisual==='kickout' && run.escapeSide==='rival'){
+    const {kind}=kayfabeKickoutProfile(run);
+    if(kind==='power')return 'rush';
+    if(kind==='technical')return 'brace';
+    if(kind==='show')return 'pose';
+  }
   const order=['shane','damian','lucky','robby','connor'].includes(key)?['pose','rush','brace']:
     ['merc','rocco','bull','duke','cal'].includes(key)?['rush','brace','rush','pose']:['brace','pose','rush','brace'];
   return order[run.turn%order.length];
@@ -25937,6 +25952,8 @@ function kayfabeMovePreview(run,key) {
   let reason=exchange?.reason||KAYFABE_CALL_REASON[key];
   if((next.holds||0)>(run.holds||0) && (run.holds||0)<2 && run.active.rule!=='cage' && !run.active.thrall)
     effects.push({text:'Submission '+Math.min(2,next.holds)+'/2',tone:'gain'});
+  if(Math.min(2,next.holds||0)<Math.min(2,run.holds||0) && run.active.rule!=='cage' && !run.active.thrall)
+    effects.push({text:'Submission setup broken',tone:'cost'});
   for(const [part,zone] of Object.entries(KAYFABE_DAMAGE)){
     record(zone.label+' damage',(next.damage?.[part]||0)-(run.damage?.[part]||0),false);
     record('Rival '+zone.label,(next.theirDamage?.[part]||0)-(run.theirDamage?.[part]||0),true);
@@ -26079,12 +26096,14 @@ function kayfabeCall(run,key,readout=null) {
     const finishStrength=run.momentum+Number((run.theirDamage?.ribs||0)>=2)+Number(run.signature);
     if(key==='pin' && resolve>0 && run.other>0 && finishStrength<(run.other===2?5:4)){
       run.nearFall=true;run.rivalResolve=resolve-1;run.other=1;run.momentum=Math.max(2,run.momentum-1);
-      if(run.active.opponent==='shane' && kayfabeRivalRope({...run,position:'ropes'})){
-        run.position='ropes';
-        run.log='ONE! TWO! Shane turns a shoulder and rolls to the ropes. You’ll need to bring him back to the middle.';
-      } else if(run.active.opponent==='rocco'){
-        run.log='ONE! TWO! Rocco shoves the cover off and comes up on one knee in the middle.';
-      } else run.log='ONE! TWO! Shoulder up. Even the announcer thought that was three.';
+      const profile=kayfabeKickoutProfile(run);
+      run.position=profile.kind==='ropes'?'ropes':'centre';
+      if(profile.kind==='power')run.other=Math.min(run.maxOther,3);
+      if(profile.kind==='technical'){
+        run.holds=0;run.momentum=Math.min(1,run.momentum);
+      }
+      run.log='ONE! TWO! '+profile.line+({ropes:' Bring them back before you cover.',power:' They’re coming right back at you.',
+        technical:' Your pin and submission setups are gone.',show:' You still have the opening for another cover.'}[profile.kind]||'');
       run.lastVisual='kickout';run.escapeSide='rival';return true;
     }
     run.log=key==='submit'?'They tap! The referee calls it.': 'One. Two. Three! '+KAYFABE_CAST[run.player].name+' gets the pin!';
@@ -26920,6 +26939,7 @@ function renderKayfabe(beat=null,meterBefore=null){
     if(displayPhase==='match'||displayPhase==='recap'){
       table.dataset.ring='';
       table.dataset.exchange=run.lastVisual||'ready';
+      if(run.lastVisual==='kickout'&&run.escapeSide==='rival')table.dataset.rivalKickout=kayfabeKickoutProfile(run).kind;
       const joinedGrip=run.lastVisual==='hold'&&!run.cover&&(rival==='rocco'||KAYFABE_GRIPS[rival])&&KAYFABE_GRIPS[run.player];
       if(joinedGrip)table.dataset.joinedGrip='';
       table.dataset.position=run.position||'centre';
@@ -27081,7 +27101,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       const coverRead=card.rule==='cage'?'No rope break inside the cage.':kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.';
       const reading=header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ready?'He’s down!':'In the ring',
         run.cover?coverRead:
-        kickedOut?(kayfabeRivalRope(run)?'Shoulder up, then a roll to the ropes. Drag them to centre before you cover.':'They broke the cover. Go back to the pin or use another opening.'):ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell);
+        kickedOut?({ropes:'Drag them to centre before you cover.',power:'They’re coming right back. Catch the charge or take a risk and trade.',technical:'Rebuild your opening. Take centre or work another hold.',show:'They’re playing to the front row. Cover again or take the opening for your finisher.'}[kayfabeKickoutProfile(run).kind]||'They broke the cover. Go back to the pin or use another opening.'):ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell);
       const settling=!!beat && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       const counting=settling && beat.kind==='pin', dirtySpot=settling && beat.dirtyFinish;
       const verb=reading.querySelector('h2'), detail=reading.lastElementChild;

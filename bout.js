@@ -829,6 +829,54 @@ function lastCallEcho(b) {
   const line = LAST_CALL[b.echoMove];
   return line ? line + ' ' : '';
 }
+// Shared wrestling styles, not shared sprites. The match resolver decides
+// the effect; each presentation selects the actual billed wrestler's art.
+const KICKOUT_PROFILES=Object.freeze({
+  bushido:['technical','Bushido bridges a shoulder up and comes back to a knee.'],
+  merc:['power','Merc throws the cover off and squares up in the middle.'],
+  cal:['power','Cal powers through the cover and plants a boot under him.'],
+  shane:['ropes','Shane slips a shoulder up and rolls toward the camera-side ropes.'],
+  tex:['technical','Tex turns his hips, slips the hook and comes up low.'],
+  cleric:['power','Cleric sits up through the cover and stares straight back.'],
+  robby:['show','Robby gets a shoulder up, then points to the front row like he meant it.'],
+  damian:['ropes','Damian twists free and slides toward the ropes.'],
+  crimson:['technical','Crimson Star peels the hand off the hook and turns to one knee.'],
+  nate:['technical','Nate pulls his leg free first, then follows with a shoulder.'],
+  rocco:['power','Rocco shoves the cover off and comes up on one knee in the middle.'],
+  lucky:['show','Lucky frees a shoulder and immediately wants to argue about the count.'],
+  connor:['ropes','Connor slips out sideways and scoots toward the bottom rope.'],
+  duke:['power','The Duke bridges you off and plants himself back in the middle.'],
+  bull:['power','The Bull throws a shoulder up and braces to come straight back.'],
+  accountant:['technical','The Accountant untangles the grip one wrist at a time.'],
+  clean:['technical','Mister Clean tucks an elbow, frees the shoulder and rolls through.'],
+  leroy:['ropes','Leroy squirms out and backs toward the ropes, shouting about a fast count.'],
+  gabe:['technical','Gabe slips the hook and turns to a steady one-knee base.']
+});
+const KICKOUT_FALLBACKS=Object.freeze({
+  neutral:['neutral','A shoulder comes up at two.'],
+  power:['power','They power the shoulder up and get ready to come back.'],
+  show:['show','They kick out, then appeal to the front row.']
+});
+function kickoutProfile(key, fallback='neutral', ropes=true) {
+  const row=Object.hasOwn(KICKOUT_PROFILES,key)?KICKOUT_PROFILES[key]:KICKOUT_FALLBACKS[fallback]||KICKOUT_FALLBACKS.neutral;
+  return row[0]==='ropes'&&!ropes ? {kind:'neutral',line:'They turn a shoulder and stay in the middle. There’s no rope escape.'} :
+    {kind:row[0],line:row[1]};
+}
+function storyKickoutProfile(b) {
+  const fallback=b.caller==='bully'?'power':b.caller==='showboat'?'show':'neutral';
+  return kickoutProfile(b.kickoutOpponent || (b.opponentStyle==='venom'?'damian':b.opponentStyle==='declan'?'cleric':b.opponentStyle),fallback);
+}
+function applyStoryKickout(b) {
+  const {kind,line}=storyKickoutProfile(b);
+  if(kind==='ropes')b.position='ropes';
+  else b.position='centre';
+  if(kind==='power' && b.wind>0)b.wind--;
+  if(kind==='technical')b.trust++;
+  if(kind==='show')b.heat++;
+  const close={ropes:' Bring them back to the middle before the finish.',power:' The shove takes an extra breath if you have one left.',
+    technical:' They give you the next call clean.',show:' The front row gives them an answer.',neutral:''};
+  return {kind,line:line+close[kind]};
+}
 const GROUND_DROP_CALLS = {
   'ground-elbow-drop':'Elbow drop',
   'ground-leg-drop':'Leg drop',
@@ -1441,7 +1489,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
   }
   if (groundDropWindow(b)) {
     const calls=Object.entries(GROUND_DROP_CALLS)
-      .filter(([key])=>key!=='ground-press-cover'||b.phase===2 && ['rocco','shane'].includes(b.opponentStyle))
+      .filter(([key])=>key!=='ground-press-cover'||b.phase===2)
       .map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
     return includeLocked ? calls.sort((a,z)=>Number(!!a[2].length)-Number(!!z[2].length)) :
       calls.filter(([, ,missing])=>!missing.length).map(([key,label])=>[key,label]);
@@ -1564,8 +1612,10 @@ function matchChoiceHint(b, key) {
     case 'ground-elbow-drop': return 'Quick follow-up while he’s down';
     case 'ground-leg-drop': return 'Bigger reaction while he’s down';
     case 'ground-back-off': return 'Save your legs and let him stand';
-    case 'ground-press-cover': return b.opponentStyle==='shane'?'A quick two. Shane rolls to the ropes; the booked winner stays the same.':
-      'A quick two. Rocco powers out in the middle; the booked winner stays the same.';
+    case 'ground-press-cover': {
+      const reply=storyKickoutProfile(b);
+      return reply.line+' The booked winner stays the same.';
+    }
     case 'rebound-send': return 'One extra exchange · Choose a hold, clothesline or dropkick on the way back';
     case 'rebound-catch': return 'Recover breath and move to centre · No fall';
     case 'rebound-clothesline': return 'Grounded strike · Stay in centre for the next call';
@@ -1961,7 +2011,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const tagBefore = b.tag ? {partnerWindBefore:b.tag.wind, syncBefore:b.tag.sync} : {};
   const tagCount=move==='pair-double' && delivery?.kind==='five-count' && tagFiveCountReady(b) && Number.isInteger(delivery.count) && delivery.count>=1 && delivery.count<=5 ? delivery.count : null;
   const supportBefore = b.heelLed ? b.heelSupport : undefined;
-  let text, motion = 'lock', result = null, holdPhase = false, challengeMiss = false, npcAction = '';
+  let text, motion = 'lock', result = null, holdPhase = false, challengeMiss = false, npcAction = '', kickoutStyle = '';
   const npcOpening=npcStrikeSpot(b);
   const chopOnBeat=move==='chest-chop' && delivery?.kind==='chop' && ['hit','perfect'].includes(delivery.quality);
   const exchange = boutExchange(b)?.moves[move];
@@ -1981,10 +2031,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     if (move==='ground-press-cover') {
       b.wind--; b.heat+=2; b.trust--; motion='near-opp';
       b.skippedNearFall=b.format==='feature' || b.skippedNearFall;
-      if(b.opponentStyle==='shane')b.position='ropes';
-      text=b.opponentStyle==='shane'
-        ? 'You get a quick two. Shane turns his shoulder, then rolls to the ropes and waves it off for the camera. Get him away from the break for the finish.'
-        : 'Rocco powers his shoulder off the mat at two. He comes up angry, right in the middle. The room’s watching what you do next.';
+      const reply=applyStoryKickout(b);kickoutStyle=reply.kind;
+      text='You get a quick two. '+reply.line;
     } else if (move==='ground-back-off') {
       b.wind++;
       motion='reset';
@@ -2352,9 +2400,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     ({text, motion, result} = workLiberty(b, move));
   } else if (move === 'centre-cover') {
     b.position = 'centre';
-    b.wind--;
+    if(b.wind>0)b.wind--;
+    else b.heat--;
     holdPhase = true;
-    text = 'You work the exchange a few feet in from the ropes. The referee checks there’s room for the count. The planned finish is still there.';
+    text = windBefore>0 ? 'You work the exchange a few feet in from the ropes. The referee checks there’s room for the count. The planned finish is still there.' :
+      'You take the slow way back to centre. A few people sit back down, but you clear the ropes without spending another breath.';
   } else if (move === 'refuse-finish') {
     b.position = 'floor';
     b.trust = 0;
@@ -2825,6 +2875,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       } else {
         motion = 'near-opp';
         text = 'You fold him up. The third slap gets halfway down before his shoulder comes up. Two people have already started shouting that you won.';
+        if(!b.drill && !b.tag && !b.storySpot && !b.carny && !b.inRingInjury){
+          const reply=applyStoryKickout(b);kickoutStyle=reply.kind;
+          text='That was close. '+reply.line;
+        }
       }
     } else {
       b.wind--; b.wear += 2; b.trust--; motion = 'bump';
@@ -3031,7 +3085,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     const next = result ? '' : move==='suplex' && canOpenGroundDrop(b,move,motion) ? 'ground-follow-up'
       : move==='rebound-send' ? 'rebound'
       : move==='shane-feed-focus' && b.shaneCue==='offered' ? 'shane-cue'
-      : move==='ground-press-cover' ? (b.position==='ropes'?'rival-ropes':'quick-two')
+      : kickoutStyle ? (b.position==='ropes'?'rival-ropes':kickoutStyle==='power'?'quick-two':kickoutStyle==='technical'?'technical-two':kickoutStyle==='show'?'show-two':'centre-two')
       : move==='lawn-cut-cake' ? 'short-finish'
       : b.format==='feature' && b.phase===2 && nextPhase===3 ? 'skip-near-fall'
       : ['rebound-catch','rebound-clothesline','rebound-dropkick'].includes(move) && nextPhase===4 ? 'near-fall' : '';
@@ -3165,7 +3219,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const streakBefore = b.streak || 0;
   b.streak = move==='rebound-send' ? streakBefore : b.heat > heatBefore ? Math.min(30, (b.streak || 0) + 1) : 0;
   b.bestStreak = Math.max(b.bestStreak || 0, b.streak);
-  b.last = { text, motion, result, ...(npcAction?{npcAction}:{}), ...(chopOnBeat?{chopOnBeat:true}:{}), heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(injuryAlert?{injuryAlert}:{}), ...(injuryPressure?{injuryPressure:true}:{}), ...(forcedSpot?{forcedSpotWear:forcedSpot.wear}:{}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
+  b.last = { text, motion, result, ...(npcAction?{npcAction}:{}), ...(kickoutStyle?{kickoutStyle}:{}), ...(chopOnBeat?{chopOnBeat:true}:{}), heatBefore, streak:b.streak, streakBefore, windBefore, trustBefore, wearBefore, ...tagBefore, ...(tagCount!=null?{tagCount}:{}), ...(risk ? {overreach:risk} : {}), ...(injuryAlert?{injuryAlert}:{}), ...(injuryPressure?{injuryPressure:true}:{}), ...(forcedSpot?{forcedSpotWear:forcedSpot.wear}:{}), ...(Object.keys(moveStrain).length?{moveStrain}:{}), ...(supportBefore == null ? {} : {supportBefore}), move, holdPhase };
   if (result && move === 'steal') b.last.result.changedFinish = true;
   return true;
 }

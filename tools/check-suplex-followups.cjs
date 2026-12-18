@@ -17,7 +17,7 @@ for(const [wind,follow] of [[2,false],[3,true],[4,true]]){
   const branch=structuredClone(bout);branch.last=null;
   const prior=branch.wind;
   assert.equal(A.wrestleBeat(branch,key),true);
-  assert.equal(branch.wind-prior,{'ground-elbow-drop':-1,'ground-leg-drop':-2,'ground-back-off':1,'ground-press-cover':-1}[key]);
+  assert.equal(branch.wind-prior,{'ground-elbow-drop':-1,'ground-leg-drop':-2,'ground-back-off':1,'ground-press-cover':-Math.min(2,prior)}[key]);
   assert.equal(branch.groundDrop,'spent');
   assert.equal(branch.last.result,null);
   assert.equal(branch.finish,'win');
