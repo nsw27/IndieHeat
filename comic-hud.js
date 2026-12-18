@@ -19,7 +19,7 @@ const ComicHud = (() => {
     'double-team':'pair-double pair-screen-save',
     nearfall:'take-two give-two give-cradle heel-close-two war-give-the-nearfall daybreak-kickout',
     pin:'booked pair-finish heel-finish-booked steal last-pin',
-    cover:'safe-singles crowd-cover pair-simple heel-finish-simple centre-cover technical-cover swerve-counter swerve-give pair-near-save pair-bait-save war-cradle war-payoff return-cover daybreak-outwork',
+    cover:'ground-press-cover safe-singles crowd-cover pair-simple heel-finish-simple centre-cover technical-cover swerve-counter swerve-give pair-near-save pair-bait-save war-cradle war-payoff return-cover daybreak-outwork',
     'party-kid':'party-chop party-kid-help',
     'party-hat':'party-hat',
     'camera-call':'frame frame-open framehouse-slip reel-let-go',
@@ -271,6 +271,39 @@ const ComicHud = (() => {
       text:heat>=5?'ON THEIR FEET!':heat>=4?'LET’S GO!':heat===3?'The rail comes alive.':'A few hands go up.',
       cue:heat>=5?'ringRoar':heat>=4?'ringRise':heat===3?'clap':null};
   }
+  function finishCrowd(rating,{heel=false,party=false}={}) {
+    const heat=Math.min(6,Math.max(0,Number(rating)||0));
+    const mood=crowdMood(Math.max(2,heat),{heel,party});
+    const kind=heel?'heel-win':'face-win';
+    return {...mood,kind,
+      text:heel?(heat>=5?'BOOO!':heat>=3?'They boo the winner.':'A few bitter jeers.'):
+        heat>=5?(party?'THE LAWN GOES UP!':'THE ROOF COMES OFF!'):heat>=3?'They’re cheering the winner.':'Applause at the bell.',
+      cue:heel?'boo':heat>=5?'ringRoar':heat>=3?'ringRise':'clap',
+      confetti:!heel&&!party&&heat>=5, litter:heel&&!party&&heat>=5};
+  }
+  const svgns='http://www.w3.org/2000/svg';
+  function finishLitter(svg,{tv=false}={}) {
+    if(!svg || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    svg.querySelector('.ring-litter')?.remove();
+    const group=document.createElementNS(svgns,'g');
+    group.classList.add('ring-litter');group.setAttribute('aria-hidden','true');
+    const mid=tv?480:250, floor=tv?357:Math.min(150,svg.viewBox.baseVal.y+svg.viewBox.baseVal.height-13), scale=tv?2.15:1;
+    for(const [i,spot] of [[-102,0],[-72,6],[93,1],[123,8],[67,9]].entries()){
+      const [x,y]=spot,back=i%2===1,holder=document.createElementNS(svgns,'g');
+      holder.setAttribute('transform','translate('+(mid+x*scale)+' '+(floor+y*scale)+') scale('+scale+')');
+      const piece=document.createElementNS(svgns,'path');
+      piece.setAttribute('d',back?'M-5-6L5-6 3 4H-3Z M-5-6H5':'M-6-1L-4-5 1-4 5-6 6 1 3 5-2 4-5 5Z');
+      piece.dataset.litter=back?'cup':'wrapper';
+      piece.style.setProperty('--paper-x',(x<0?-87:85)+'px');
+      piece.style.setProperty('--paper-wait',(120+i*84)+'ms');
+      piece.style.setProperty('--paper-spin',(x<0?1:-1)*(150+i*61)+'deg');
+      holder.append(piece);group.append(holder);
+    }
+    // In Story the front ropes are SVG siblings; TV has a separate rope
+    // overlay above the ring SVG. Neither route draws paper over the HUD.
+    svg.insertBefore(group,svg.querySelector('.depth-front-ropes'));
+    setTimeout(()=>group.remove(),3400);
+  }
   // Each cut chooses once, not on every repaint. The old cheering and
   // booing panels share faces, so they cannot follow one another immediately.
   const crowdShots=Object.freeze({
@@ -337,7 +370,9 @@ const ComicHud = (() => {
       crowd.append(title,count,art,stack,caption);ring.append(crowd);
     }
     const pinMood=pendingCount ? matchCrowd(b,{under:b.last?.result?.won===false}) : null;
-    const [pose,caption]=pinMood ? [pinMood.pose,pinMood.text] : crowdRead(b);
+    const ended=!pendingCount && b.last?.result?.won && !b.drill && !b.last.result.method;
+    const mood=ended?finishCrowd(b.heat,{heel:b.mask||b.heelCharacter||b.heelLed||b.circuitPersona==='heel'||state.circuit?.wrestler==='merc',party:b.carny==='party'}):pinMood;
+    const [pose,caption]=mood ? [mood.pose,mood.text] : crowdRead(b);
     const reactionChanged=crowd.dataset.reaction!==pose || crowd.querySelector('.comic-crowd-caption').textContent!==caption;
     crowd.dataset.reaction=pose;
     crowd.querySelector('.comic-crowd-count').textContent=b.heat+'/6';
@@ -462,6 +497,6 @@ const ComicHud = (() => {
     }
     target.append(layer);
   }
-  return {celebrate,sceneMotion,screenMotion,storyMotion,moveArt,choiceSilhouette,moveInk,movePicture,careerArt,crowdArt,aimCrowdAtRing,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue,paintMeterPips};
+  return {celebrate,finishCrowd,finishLitter,sceneMotion,screenMotion,storyMotion,moveArt,choiceSilhouette,moveInk,movePicture,careerArt,crowdArt,aimCrowdAtRing,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue,paintMeterPips};
 })();
 

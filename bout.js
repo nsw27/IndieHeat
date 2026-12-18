@@ -832,7 +832,8 @@ function lastCallEcho(b) {
 const GROUND_DROP_CALLS = {
   'ground-elbow-drop':'Elbow drop',
   'ground-leg-drop':'Leg drop',
-  'ground-back-off':'Let him get up'
+  'ground-back-off':'Let him get up',
+  'ground-press-cover':'Float into a quick cover'
 };
 function groundDropWindow(b) { return b.groundDrop==='open' && !b.inRingInjury; }
 function canOpenGroundDrop(b,move,motion) {
@@ -1046,7 +1047,7 @@ function minimumContactWear(b,move,motion,result,playerLegal) {
   // Giving the near fall means taking the bump. Taking the ordinary
   // cover instead costs more breath, but not a fall of your own.
   if (motion==='near-you' || motion==='near-opp')
-    return move==='pair-near-save' || move==='take-two' && motion==='near-opp' && !b.tag ? 0 : 1;
+    return ['pair-near-save','ground-press-cover'].includes(move) || move==='take-two' && motion==='near-opp' && !b.tag ? 0 : 1;
   if (['turn-counter','cutoff','frame','heel-cutoff'].includes(move) && motion==='strike') return 1;
   return 0;
 }
@@ -1186,6 +1187,7 @@ function matchMoveRequirements(b, key) {
   }
   if (key==='ground-elbow-drop') wind(1);
   if (key==='ground-leg-drop') wind(2);
+  if (key==='ground-press-cover') wind(1);
   if (key==='two-rope') { wind(1); trust(1); }
   if (key==='party-test-strength') wind(2);
   if (key==='chest-chop') wind(1);
@@ -1438,7 +1440,9 @@ function boutOptions(b, {includeLocked = false} = {}) {
     return (b.controlLostAt==null ? [exit,...choices] : [exit]).map(row=>includeLocked?[...row,[]]:row);
   }
   if (groundDropWindow(b)) {
-    const calls=Object.entries(GROUND_DROP_CALLS).map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
+    const calls=Object.entries(GROUND_DROP_CALLS)
+      .filter(([key])=>key!=='ground-press-cover'||b.phase===2 && ['rocco','shane'].includes(b.opponentStyle))
+      .map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
     return includeLocked ? calls.sort((a,z)=>Number(!!a[2].length)-Number(!!z[2].length)) :
       calls.filter(([, ,missing])=>!missing.length).map(([key,label])=>[key,label]);
   }
@@ -1560,6 +1564,8 @@ function matchChoiceHint(b, key) {
     case 'ground-elbow-drop': return 'Quick follow-up while he’s down';
     case 'ground-leg-drop': return 'Bigger reaction while he’s down';
     case 'ground-back-off': return 'Save your legs and let him stand';
+    case 'ground-press-cover': return b.opponentStyle==='shane'?'A quick two. Shane rolls to the ropes; the booked winner stays the same.':
+      'A quick two. Rocco powers out in the middle; the booked winner stays the same.';
     case 'rebound-send': return 'One extra exchange · Choose a hold, clothesline or dropkick on the way back';
     case 'rebound-catch': return 'Recover breath and move to centre · No fall';
     case 'rebound-clothesline': return 'Grounded strike · Stay in centre for the next call';
@@ -1972,7 +1978,14 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   } else if (groundDropWindow(b) && Object.hasOwn(GROUND_DROP_CALLS,move)) {
     b.groundDrop='spent';
     b.position='centre';
-    if (move==='ground-back-off') {
+    if (move==='ground-press-cover') {
+      b.wind--; b.heat+=2; b.trust--; motion='near-opp';
+      b.skippedNearFall=b.format==='feature' || b.skippedNearFall;
+      if(b.opponentStyle==='shane')b.position='ropes';
+      text=b.opponentStyle==='shane'
+        ? 'You get a quick two. Shane turns his shoulder, then rolls to the ropes and waves it off for the camera. Get him away from the break for the finish.'
+        : 'Rocco powers his shoulder off the mat at two. He comes up angry, right in the middle. The room’s watching what you do next.';
+    } else if (move==='ground-back-off') {
       b.wind++;
       motion='reset';
       text='You back up and take a breath while he gets to his feet.';
@@ -3018,6 +3031,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     const next = result ? '' : move==='suplex' && canOpenGroundDrop(b,move,motion) ? 'ground-follow-up'
       : move==='rebound-send' ? 'rebound'
       : move==='shane-feed-focus' && b.shaneCue==='offered' ? 'shane-cue'
+      : move==='ground-press-cover' ? (b.position==='ropes'?'rival-ropes':'quick-two')
       : move==='lawn-cut-cake' ? 'short-finish'
       : b.format==='feature' && b.phase===2 && nextPhase===3 ? 'skip-near-fall'
       : ['rebound-catch','rebound-clothesline','rebound-dropkick'].includes(move) && nextPhase===4 ? 'near-fall' : '';

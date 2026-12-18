@@ -11,13 +11,13 @@ for(const [wind,follow] of [[2,false],[3,true],[4,true]]){
  assert.equal(bout.last.holdPhase,follow);
  assert.equal(bout.groundDrop,follow?'open':undefined);
  if(!follow)continue;
- const expected=wind===3?['ground-elbow-drop','ground-back-off']:['ground-elbow-drop','ground-leg-drop','ground-back-off'];
+ const expected=wind===3?['ground-elbow-drop','ground-back-off','ground-press-cover']:['ground-elbow-drop','ground-leg-drop','ground-back-off','ground-press-cover'];
  assert.deepEqual(Array.from(A.boutOptions(bout),row=>row[0]),expected);
  for(const key of expected){
   const branch=structuredClone(bout);branch.last=null;
   const prior=branch.wind;
   assert.equal(A.wrestleBeat(branch,key),true);
-  assert.equal(branch.wind-prior,{'ground-elbow-drop':-1,'ground-leg-drop':-2,'ground-back-off':1}[key]);
+  assert.equal(branch.wind-prior,{'ground-elbow-drop':-1,'ground-leg-drop':-2,'ground-back-off':1,'ground-press-cover':-1}[key]);
   assert.equal(branch.groundDrop,'spent');
   assert.equal(branch.last.result,null);
   assert.equal(branch.finish,'win');
@@ -57,7 +57,7 @@ if(process.env.GAME_URL)(async()=>{
   const follow=page.getByRole('button',{name:'Choose a follow-up'});
   await follow.click();
   assert.equal(await page.locator('#boutArt[data-opponent-down=ground]').count(),1);
-  assert.equal(await page.locator('#choices .match-call-heading').getAttribute('data-available-moves'),'3');
+  assert.equal(await page.locator('#choices .match-call-heading').getAttribute('data-available-moves'),'4');
   await choose('ground-elbow-drop');
   assert.deepEqual(await page.evaluate(()=>[s.q[0].b.wind,s.q[0].b.groundDrop,s.q[0].b.last.move,s.q[0].b.finish]),[1,'spent','ground-elbow-drop','win']);
   await page.evaluate(()=>{

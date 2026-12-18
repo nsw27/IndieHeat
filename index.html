@@ -19029,6 +19029,24 @@ function runNearFallReplay(it, under, rope=false) {
   };
   pinVictoryTimer=delayChallenge(count,()=>step(1),100);
 }
+function storyFinishCrowd(it,{replay=false}={}) {
+  const b=it.b,result=b.last?.result,frame=$('ringFrame'),art=$('boutArt');
+  if(!result?.won || result.method || b.drill || b.turnDisplayed)return null;
+  const mood=ComicHud.finishCrowd(b.heat,{heel:!!(mercRingLook(b)||b.heelLed||b.heelCharacter||b.circuitPersona==='heel'),party:b.carny==='party'});
+  frame.dataset.winnerCrowd=mood.kind;
+  if(mood.kind==='heel-win'){delete art.dataset.cheer;delete frame.dataset.pop;frame.dataset.crowd='boo';}
+  if(replay && !FAST){
+    const rail=$('crowdInsert');
+    rail.dataset.call='finish-crowd';rail.dataset.scene=mood.kind;
+    rail.querySelector('img').onerror=()=>{if(rail.dataset.call==='finish-crowd')rail.hidden=true;};
+    setRingsideImage(rail.querySelector('img'),ComicHud.crowdArt(mood,result,b.carny==='party'?'yard':'hall'));
+    rail.querySelector('figcaption').textContent=mood.text;
+    rail.hidden=false;
+    if(mood.confetti)ComicHud.celebrate(frame.querySelector('.bout-stage'),'victory');
+    if(mood.litter)ComicHud.finishLitter(art);
+  }
+  return mood;
+}
 function runPinFinish(it,pose,impact,won) {
   const frame = $('ringFrame'), art = $('boutArt'), count = $('pinCount'), outcome = $('boutOutcome');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -19063,9 +19081,10 @@ function runPinFinish(it,pose,impact,won) {
       const party=birthdayCleanPin(it.b,it.b.last.result,'pin');
       const partySplash=party && it.b.heat>=4;
       if (!it.b.drill && (!party || partySplash)) finishStamp({won},'pin',line,{party:partySplash});
-      const support=ComicHud.matchCrowd(it.b,{under:!won,counted:true});
+      const victory=storyFinishCrowd(it,{replay});
+      const support=victory||ComicHud.matchCrowd(it.b,{under:!won,counted:true});
       playCues(support.cue?['bell',support.cue]:['bell']);
-      if (!party || partySplash) {
+      if (won && victory?.kind==='face-win' && (!party || partySplash)) {
         art.dataset.cheer = 'true';
         frame.dataset.pop = 'true';
       }
@@ -19089,11 +19108,12 @@ function runPinFinish(it,pose,impact,won) {
   const tick = number => {
     if (pinVictoryPending !== it || !active()) return;
     showRingCoverCount(number);
+    if(number===2 && !reduced)dialogue.textContent='Two. The room holds its breath.';
     pinVictoryTimer=delayChallenge(count,()=>{
       if (pinVictoryPending !== it) return;
       if (number < 3) tick(number+1);
       else present(active());
-    },number===2&&!reduced?beatMs+155:beatMs);
+    },number===2&&!reduced?beatMs+310:number===3&&!reduced?380:beatMs);
   };
   const setCover=()=>{
     if(pinVictoryPending!==it || !active())return;
@@ -19853,6 +19873,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   clearCrowdInsert();
   meetStoryPerson(null,it.opp);
   const b = it.b, last = b.last, result = last?.result;
+  delete $('ringFrame').dataset.winnerCrowd;
+  $('ringFrame').querySelectorAll('.ring-litter,.comic-confetti[data-cue=victory]').forEach(node=>node.remove());
   if(!last)ComicHud.sceneMotion($('play'),[s.scene,s.monthN,s.qi,b.phase,b.storyFlow?.beat,it.opp].join(':'),
     [['#boutSteps .bout-step.on','beat'],['#matchCrowdPanel figcaption','rise',40]]);
   renderPreviousExchange(!last && b.previousExchange);
@@ -20027,6 +20049,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     const behindNow = crowdBehind(b, result);
     const stampLine = behindNow === 'roar' ? 'They’re chanting your name' : behindNow === 'warm' ? 'The rail is still with you' : outcome.textContent;
     finishStamp(result,ending,stampLine);
+    const victory=storyFinishCrowd(it,{replay:animate});
+    if(victory?.cue)playCues([victory.cue],.2);
   }
   const plainBeat = {0:'Opening: give fans someone to root for',1:'Your opponent takes control',5:'A brief chance to get back up',6:'Your opponent stops the first fightback',2:'The big fightback',4:'A pin that nearly reaches three',3:'How the match ends'};
   steps.replaceChildren(...phases.map((phase, i) => {
@@ -20397,7 +20421,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       if (!kickout && !(impact==='heat' && birthdayCrowdTurn(b))) ringSfx(ringFrame, impact, playerHit, opponentHit);
     }
   }
-  if (animate && last && b.heat > last.heatBefore) art.dataset.cheer = 'true';
+  if (animate && last && !last.result && b.heat > last.heatBefore) art.dataset.cheer = 'true';
   drawCrowdStreak(b, last, animate, moveBeat?.delay || 0);
   drawVsStatus(it, animate);
   if (animate && (playerHit || opponentHit)) {
@@ -20473,7 +20497,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     : ['','','HEY','YES','GO','UP','YES'][b.heat];
   document.querySelectorAll('.sign-word').forEach(node => { node.textContent = signWord || ''; });
   ringFrame.dataset.crowd = (b.mask && !b.heelCued || b.storySpot === 'recoveryHeel' && !result) && b.heat >= 2 ? 'boo' : b.heat >= 4 ? 'hot' : '';
-  if (animate && last && b.heat > last.heatBefore) {
+  if (animate && last && !last.result && b.heat > last.heatBefore) {
     ringFrame.dataset.pop = 'true';
   } else delete ringFrame.dataset.pop;
   const dialogue = $('dialogue'), choices = $('choices'), ringCue = $('ringCue');
@@ -20983,7 +21007,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       if(nextBeat){
         const route=document.createElement('span');route.className='move-next-beat';
         route.textContent={rebound:'Choose the follow-through before the whip','shane-cue':'Next: Shane gives you an opening','near-fall':'Next: near fall',
-          'ground-follow-up':'Next: choose a move while they’re down','short-finish':'Next: booked finish · Skip the comeback','skip-near-fall':'Next: finish · Skip the near fall'}[nextBeat];
+          'ground-follow-up':'Next: choose a move while they’re down','rival-ropes':'After two: Shane moves to the ropes','quick-two':'After two: Rocco stays in centre','short-finish':'Next: booked finish · Skip the comeback','skip-near-fall':'Next: finish · Skip the near fall'}[nextBeat];
         note.append(route);
       }
       if(carry) {
@@ -21030,7 +21054,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       const kick = motion === 'near-you' || motion === 'near-opp' || ropeFalseFinish(b.last);
       const responseCue=ComicHud.matchCrowd(b).cue;
       const crowdCue=!result && !kick && b.heat>b.last.heatBefore && responseCue ? [responseCue] : [];
-      const cue = ending === 'elimination' ? (result.won ? ['mat','bell','ringRoar'] : ['mat'])
+      const cue = ending === 'elimination' ? (result.won ? ['mat','bell'] : ['mat'])
         : pin ? ((motion==='slam'||resultIsHeelKick(b.last)) && actionCue ? [actionCue] : [])
         : kick ? []
         : result?.method==='medical' ? ['mat','bell']
@@ -22226,7 +22250,7 @@ function finishBout(it, result) {
     matchCard:b.drill ? undefined : {opp:it.opp, tag:!!b.tag, masked:!!b.mask, tone:result.changedFinish ? 'changed' : won ? 'win' : '',job:jobVerdict(b,result),
       line:(award ? award.name+' · '+finishLine : savedReel && !won && !draw ? 'Lost as agreed' : finishLine)+(savedReel ? ' · Clip ready for your next free weeknight' : ''), ...(stars != null ? {stars, best:careerBest} : {}), ...((b.bestStreak || 0) >= 2 ? {streak:b.bestStreak} : {}), ...(behind ? {behind} : {})},
     e:b.mask ? { bod:-wear, ...(doubleCash?{mon:doubleCash}:{}), rp:bookedHoodWin ? 2 : jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? rushedDebutRep(rep) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
-    faceVictory:won && !b.drill && !b.mask && !b.heelCharacter && b.circuitPersona!=='heel' && !mercRingLook(b),
+    faceVictory:false, // The live winner beat owns applause and confetti; don’t replay it on the receipt.
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
   const carry=finishRingTrade(s,it,result);
   if(carry) recap.txt+='\n\n'+carry;
@@ -25998,6 +26022,7 @@ function kayfabeFinish(run,won,method='pin'){
    return;
  }
  run.results.push({opponent,won,belt,method});
+ if(run===kayfabeRun)tvLiveVerdict=run.results.at(-1);
  if(run.player!=='leroy' && belt && ((won&&run.champion!==run.player)||(!won&&run.champion===run.player))){
    run.lastChampion=run.champion;run.champion=won?run.player:opponent;
  }
@@ -26054,7 +26079,12 @@ function kayfabeCall(run,key,readout=null) {
     const finishStrength=run.momentum+Number((run.theirDamage?.ribs||0)>=2)+Number(run.signature);
     if(key==='pin' && resolve>0 && run.other>0 && finishStrength<(run.other===2?5:4)){
       run.nearFall=true;run.rivalResolve=resolve-1;run.other=1;run.momentum=Math.max(2,run.momentum-1);
-      run.log='ONE! TWO! Shoulder up. Even the announcer thought that was three.';
+      if(run.active.opponent==='shane' && kayfabeRivalRope({...run,position:'ropes'})){
+        run.position='ropes';
+        run.log='ONE! TWO! Shane turns a shoulder and rolls to the ropes. You’ll need to bring him back to the middle.';
+      } else if(run.active.opponent==='rocco'){
+        run.log='ONE! TWO! Rocco shoves the cover off and comes up on one knee in the middle.';
+      } else run.log='ONE! TWO! Shoulder up. Even the announcer thought that was three.';
       run.lastVisual='kickout';run.escapeSide='rival';return true;
     }
     run.log=key==='submit'?'They tap! The referee calls it.': 'One. Two. Three! '+KAYFABE_CAST[run.player].name+' gets the pin!';
@@ -26408,11 +26438,13 @@ function kayfabePackage(run,attract) {
 // TV has no Story Crowd meter. Use the broadcast angle and recent form
 // for the opening reception, then let momentum lift the room during the bout.
 const tvCelebrationsSeen=new WeakSet();
+let tvLiveVerdict=null;
+const KAYFABE_HEELS=new Set(['merc','leroy','cleric','rocco','bull','accountant']);
 function kayfabeRuleBill(card) {
   return card.belt?'SHOWDOWN TITLE':card.rule==='cage'?'STEEL CAGE · PINFALL ONLY':card.rule==='nodq'?'NO DQ · NON-TITLE':'';
 }
 function kayfabeHeel(run) {
-  return run.angles?.[run.round]==='heel' || ['merc','leroy','cleric','rocco','bull','accountant'].includes(run.player);
+  return run.angles?.[run.round]==='heel' || KAYFABE_HEELS.has(run.player);
 }
 function kayfabeCrowdRating(run) {
   const angle=run.angles?.[run.round];
@@ -26996,9 +27028,22 @@ function renderKayfabe(beat=null,meterBefore=null){
     } else if(displayPhase==='recap'){
       const last=run.results.at(-1);
       const animatedPin=beat?.kind==='pin' && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const celebrate=()=>{
-        if(!table.isConnected || !last.won || kayfabeHeel(run) || tvCelebrationsSeen.has(last))return;
-        tvCelebrationsSeen.add(last);ComicHud.celebrate(table,'victory');
+      const mood=last.method==='void'?null:ComicHud.finishCrowd(kayfabeCrowdRating(run),{
+        heel:last.won?kayfabeHeel(run):!!card.thrall || KAYFABE_HEELS.has(last.opponent)});
+      const celebrate=({play=false}={})=>{
+        if(!table.isConnected || !mood)return;
+        table.dataset.winnerCrowd=mood.kind;
+        const rail=el('figure','ktv-win-reaction');
+        rail.dataset.reaction=mood.kind;
+        const img=el('img');img.alt='';
+        setRingsideImage(img,ComicHud.crowdArt(mood,last,'tv'));
+        rail.append(img,el('figcaption','',mood.text));
+        table.querySelector('.ktv-win-reaction')?.remove();table.append(rail);
+        if(!play || tvCelebrationsSeen.has(last))return;
+        tvCelebrationsSeen.add(last);
+        if(mood.cue)playCues([mood.cue]);
+        if(mood.confetti)ComicHud.celebrate(table,'victory');
+        if(mood.litter && card.rule!=='cage')ComicHud.finishLitter(table.querySelector('.ktv-ring svg'),{tv:true});
       };
       const titleResult=last.belt
         ? (run.champion===run.player?' You hold the Showdown title.':' '+KAYFABE_CAST[run.champion].name+' holds the Showdown title.')
@@ -27007,7 +27052,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       const decision=header(card.name+' · '+(animatedPin?'THE COUNT':'AFTER THE BELL'),
         animatedPin?'The cover':verdict,animatedPin?'The referee checks the shoulders.':copy);
       panel.append(decision);
-      const next=pick(awaitingFinalCount?'Season sign-off':'Next month on Heat Sports',()=>{if(kayfabeNext(run))step();});
+      const next=pick(awaitingFinalCount?'Season sign-off':'Next month on Heat Sports',()=>{if(awaitingFinalCount){renderKayfabe();return;}if(kayfabeNext(run))step();});
       const reckoning=leroyAftermath(run,last,run.round);
       const fallout=(run.backstage||reckoning) && !awaitingFinalCount && kayfabeBackstageScenes(run,true).length
         ? pick(reckoning?'Follow Leroy backstage':'Backstage fallout',()=>{
@@ -27017,15 +27062,17 @@ function renderKayfabe(beat=null,meterBefore=null){
       if(!reckoning)controls.append(next);
       if(animatedPin){
         next.disabled=true;if(fallout)fallout.disabled=true;
+        if(beat.sounds.length===3)setTimeout(()=>{
+          if(table.isConnected)decision.lastElementChild.textContent='Two. The room holds its breath.';
+        },Math.round(kayfabeCountAt(beat,1)*1000));
         setTimeout(()=>{
           if(!table.isConnected)return;
-          if(awaitingFinalCount){renderKayfabe();return;}
           decision.querySelector('.ktv-tag').textContent=card.name+' · AFTER THE BELL';
           decision.querySelector('h2').textContent=verdict;
           decision.lastElementChild.textContent=copy;
-          next.disabled=false;if(fallout)fallout.disabled=false;(fallout||next).focus({preventScroll:true});celebrate();
+          next.disabled=false;if(fallout)fallout.disabled=false;(fallout||next).focus({preventScroll:true});celebrate({play:true});
         },beat.ms);
-      } else requestAnimationFrame(celebrate);
+      } else requestAnimationFrame(()=>celebrate({play:!!beat||tvLiveVerdict===last}));
     } else {
       const tell=kayfabePressure(run),ready=kayfabeChoices(run).includes('pin');
       const kickedOut=run.lastVisual==='kickout' && run.escapeSide==='rival';
@@ -27034,7 +27081,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       const coverRead=card.rule==='cage'?'No rope break inside the cage.':kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.';
       const reading=header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ready?'He’s down!':'In the ring',
         run.cover?coverRead:
-        kickedOut?'They broke the cover. You can try again or use another opening.':ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell);
+        kickedOut?(kayfabeRivalRope(run)?'Shoulder up, then a roll to the ropes. Drag them to centre before you cover.':'They broke the cover. Go back to the pin or use another opening.'):ready?(kayfabeRivalRope(run)?'They’re down but close to the ropes. You can move them before the cover.':'You’ve got them down and the momentum to keep them there.'):tell);
       const settling=!!beat && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       const counting=settling && beat.kind==='pin', dirtySpot=settling && beat.dirtyFinish;
       const verb=reading.querySelector('h2'), detail=reading.lastElementChild;
