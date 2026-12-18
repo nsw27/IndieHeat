@@ -3406,6 +3406,7 @@ const INTERSTATE_PLATES = Object.freeze({
   undercard:{loc:SALTLINE,place:'Backstage · An hour to doors',bg:'interstateUndercard'}
 });
 
+const KICK_FOOTAGE_COST = 20;
 const story = [
   /* ---------------- 1. THE FLIER ---------------- */
   { stage:0, loc:'Wattleford', place:'The western suburbs · Thursday lunch break', bg:'lunchPoster', steps:[
@@ -4078,20 +4079,21 @@ const story = [
     { who:'narr', bout:'kickIncident' },
     { who:'narr', beats:kickIncidentBackstage },
     { who:'narr', beats:kickIncidentRumour },
-    { who:'you', choice:true, label:"Unsafe", prompt:"The rumour is moving faster than the truth. What do you do?", options:[
+    { who:'you', choice:true, label:"Unsafe",
+      prompt:()=> "The rumour is moving faster than the truth. What do you do? The show’s $"+offerFare({v:"av"})+" in expenses comes out before you see any pay.", options:[
       { t:"Ask him to tell people what actually happened.",
         preview:"Get his account in the group chat. Pressing him for an answer costs some locker-room goodwill.", e:{rp:3,ow:-1},
         res:"He does. Mostly. “I didn’t get my hand up,” he writes, in a group chat of forty people. Twelve of them read it. A couple ask why you put him on the spot instead of talking to him first." },
       { t:"Stay quiet and let it blow over.",
         preview:"Keep the dispute out of the locker room, but leave the rumour unanswered.", e:{rp:-5},
         res:"It doesn’t blow over. It just gets quieter. Two promoters stop replying. You start keeping a list of the ones who never asked what happened." },
-      { t:"Ask Marlowe for the footage and show anyone who asks.",
-        preview:"$20 for the original angle. Use it privately to answer the rumour.", if:s=>s.mon>=20, e:{rp:4, mon:-20}, f:'avtape',
+      { t:"Buy the original footage and share it privately.",
+        preview:state=>kickFootagePreview(state), e:{rp:4, mon:-KICK_FOOTAGE_COST}, f:'avtape',
         lines:[
           {who:'av',mood:'n',txt:"I’ve got the full clip. Your version doesn’t go anywhere until someone can see that angle. Twenty for the file. And if they ask where you got it, tell them I looked after you."},
           {who:'you',mood:'a',txt:"I wrestled in it. I shouldn’t have to pay to answer for what happened."}
         ],
-        res:"You pay for the original angle and show it privately to the people who ask. There’s enough in the timing to explain why you stopped. It clears things up with a couple of bookers, not everyone. Marlowe keeps the master." }
+        res:"You share the uncut match privately with the bookers who ask. It shows the agreed finish and the referee counting three. It doesn’t show what happened backstage. A couple of bookers drop the rumour. Marlowe keeps the master." }
     ]},
     { who:'narr', beats:kickIncidentPay },
     { who:'narr', month:true }
@@ -5423,12 +5425,19 @@ function kickIncidentRumour() {
     L('narr','A booker who was going to send a date asks if the story is true. Another one just stops answering.',null,{ctx})
   ];
 }
+function kickFootagePreview(state) {
+  const remaining = Math.max(0,state.mon-KICK_FOOTAGE_COST-offerFare({v:'av'}));
+  return 'Use the full match to answer the rumour. $'+remaining+' left before any show pay.';
+}
 function kickIncidentPay() {
+  const cost = offerFare({v:'av'}), charged = Math.min(s.mon,cost);
   const ctx={loc:'The Kick',place:'Framehouse · The envelope',bg:'backstage'};
   const pay=promoterPay('av',false,'quiet',{}).filter(beat=>beat.t!=='line');
   return [
-    R({speaker:'Show costs',head:'What the night cost',txt:'You add up what it took to get to the show. The envelope isn’t going to cover all of it.',
-      e:{mon:-Math.min(s.mon,offerFare({v:'av'}))},ctx,mood:'tired'}),
+    R({speaker:'Show costs',head:'What the night cost',txt:'Fuel, parking, food and gear came to $'+cost+'. '+(charged<cost
+        ? 'You only have $'+charged+' left to put toward those costs before the envelope.'
+        : 'That comes out first. Now you find out how much of it comes back.'),
+      e:{mon:-charged},ctx,mood:'tired'}),
     ...pay.map(beat=>({...beat,ctx}))
   ];
 }
