@@ -2571,6 +2571,11 @@
                         <path class="cover-action-line" d="M-11-1l-6-4m9-1-3-6m6 3 2-7"/>
                       </g>
                     </g>
+                    <g id="coverBootRope" aria-hidden="true">
+                      <path d="M-16 0Q0 2 20 0" fill="none" stroke="#2a1b21" stroke-width="4" stroke-linecap="round"/>
+                      <path d="M-16 0Q0 2 20 0" fill="none" stroke="#fff0a6" stroke-width="1.8" stroke-linecap="round"/>
+                      <path d="M15-3l9-6m-5 9 10-2" fill="none" stroke="#fff0a6" stroke-width="1.7" stroke-linecap="round"/>
+                    </g>
                     <g id="coverTagRush" aria-hidden="true">
                       <image id="coverTagOpponent" x="283" y="50" width="69" height="91" preserveAspectRatio="xMidYMax meet"/>
                       <image id="coverTagTeammate" x="235" y="50" width="68" height="91" preserveAspectRatio="xMidYMax meet"/>
@@ -19086,6 +19091,8 @@ const PIN_POSES = Object.freeze({
   'merc-escape':'assets/action-poses/pin/merc-escape.webp',
   'robby-escape':'assets/action-poses/pin/robby-escape.webp',
   'ref-ready':'assets/action-poses/pin/ref-ready.webp',
+  'ref-break-club':'assets/referee/club-break-close.webp',
+  'ref-break-hall':'assets/referee/hall-break-close.webp',
   'ref-slap':'assets/action-poses/pin/ref-slap.webp',
   'bushido-down':'assets/bushido/match/result-loss.webp',
   'merc-down':'assets/merc/result-loss.webp',
@@ -19163,7 +19170,9 @@ function layoutRingCover() {
     coverOpponent(it)==='robby' ? ringCoverCache['robby-escape'] : null);
   const victim=escaped?.aspect ? escaped : fallen;
   const press=ringCoverCache[winner+'-cover'] || NPC_POSE_CACHE[winner]?.cover;
-  const ref=ringCoverCache[state.refStrike?'ref-slap':'ref-ready'];
+  const breakSignal=state.rope && phase==='escape';
+  const refereeKey=['pcyc','awf','widebay'].includes(it.venue)?'hall':'club';
+  const ref=ringCoverCache[breakSignal?'ref-break-'+refereeKey:state.refStrike?'ref-slap':'ref-ready'];
   if (!(victim?.aspect && press?.aspect && ref?.aspect)) return;
   const mat=it.b.drill?185:142;
   const edge=art.viewBox.baseVal.x;
@@ -19185,11 +19194,11 @@ function layoutRingCover() {
     for(const [k,v] of Object.entries({cx,cy,rx,ry})) $(id).setAttribute(k,v);
   }
   if(phase==='recover' && state.riseArt?.naturalWidth){
-    const h=69,w=h*state.riseArt.naturalWidth/state.riseArt.naturalHeight;
-    const centre=under?173:302;
+    const h=state.riseStyle==='show'?94:69,w=h*state.riseArt.naturalWidth/state.riseArt.naturalHeight;
+    const centre=under?173:state.riseStyle==='ropes'?320:state.riseStyle==='power'?279:302;
     const knee=$('coverVictimArt'), x=Math.max(edge+16,Math.min(centre-w*.5,edge+art.viewBox.baseVal.width-w-15));
     setSvgArt(knee,state.risePath,{x,y:mat-h,width:w,height:h});
-    if(liveRiseFacesLeft(state.risePath)===under)knee.setAttribute('transform','translate('+(x*2+w)+' 0) scale(-1 1)');
+    if(state.riseStyle!=='show' && liveRiseFacesLeft(state.risePath)===under)knee.setAttribute('transform','translate('+(x*2+w)+' 0) scale(-1 1)');
     else knee.removeAttribute('transform');
     shade('coverVictimShadow',x+w*.47,mat-1,w*.38,2.8);
     shade('coverBackContact',x+w*.67,mat-1,w*.15,1.8);
@@ -19226,13 +19235,14 @@ function layoutRingCover() {
   const shoulderX=opponentCut+(under?36:31);
   const refX=shoulderX-rw*(state.refStrike?.91:.94)-(under?3:0);
   const refMat=mat-(under?31:16);
-  setImage('coverRefArt',ref,{x:refX,y:refMat-rh,width:rw,height:rh});
+  setImage('coverRefArt',ref,{x:refX-(breakSignal?4:0),y:refMat-rh,width:rw,height:rh});
   shade('coverRefShadow',refX+rw*.43,refMat-2,rw*.36,2.6);
   art.toggleAttribute('data-ref-slap',!!state.refStrike);
   // The ink belongs to the exact hand and shoulder in this tableau,
   // never the game panel or its timing control.
   if(state.refStrike)$('coverMatSlap').setAttribute('transform','translate('+(refX+rw*.91)+' '+(refMat-1)+')');
   $('coverCountWindup').setAttribute('transform','translate('+(refX+rw*.67)+' '+(refMat-rh*.89)+')');
+  if(breakSignal && under)$('coverBootRope').setAttribute('transform','translate('+(opponentCut+vw*.94)+' '+(mat-4)+')');
   if(phase==='escape' && !state.rope)$('coverShoulderSnap').setAttribute('transform',
     'translate('+(opponentCut+vw*.34)+' '+(mat+1-vh*.64)+')');
   art.dataset.coverScene=state.mode;
@@ -19296,7 +19306,7 @@ function showRingCoverCount(n) {
 function teaseRingCover() {
   if (activeRingCover(ringCoverScene)) $('boutArt').dataset.coverTease='true';
 }
-function releaseRingCover({riseMs=310,explain=false}={}) {
+function releaseRingCover({riseMs=310,explain=false,recoveryOnly=false}={}) {
   const state=ringCoverScene;
   if (!activeRingCover(state)) return;
   cancelChallengeJob(state.refJob);
@@ -19312,7 +19322,9 @@ function releaseRingCover({riseMs=310,explain=false}={}) {
   const call=document.createElement('strong'), note=document.createElement('small');
   call.textContent=stamp.dataset.release==='tag'?'SAVE AT TWO!':state.rope?'ROPE BREAK!':'SHOULDER UP!';
   const style=state.it.b.last?.kickoutStyle;
-  note.textContent=explain&&stamp.dataset.release==='shoulder'?({
+  const ropeRead=state.rope && state.it.b.last?.motion==='rope-break';
+  if(ropeRead)note.textContent='BOOT ON THE ROPE';
+  else note.textContent=explain&&stamp.dataset.release==='shoulder'?({
     ropes:'THEY HEAD FOR THE ROPES',power:'BACK ON ONE KNEE',technical:'THE GRIP COMES APART',show:'PLAYING TO THE FRONT ROW'
   }[style]||'NO FALL'):'NO FALL';
   stamp.replaceChildren(note,call);
@@ -19321,10 +19333,13 @@ function releaseRingCover({riseMs=310,explain=false}={}) {
   if(stamp.dataset.release==='shoulder' && !b.drill && b.storySpot!=='torch' && !b.inRingInjury){
     const stance=pinnedOpponentStance(state.it);
     const own=KAYFABE_RISE[sharedRingPlayerKey(state.it)];
-    const rival=KAYFABE_RISE[sharedRingOpponentKey(state.it,stance)]||liveRingRiseForSell(opponentSellingArt(stance,opponentSellBilling(state.it)));
-    const under=state.side==='under',path=under?own:rival;
+    const rivalKey=sharedRingOpponentKey(state.it,stance);
+    const rival=KAYFABE_RISE[rivalKey]||liveRingRiseForSell(opponentSellingArt(stance,opponentSellBilling(state.it)));
+    const under=state.side==='under',show=!under && style==='show' && KAYFABE_SPOTLIGHT[rivalKey];
+    const path=under?own:show||rival;
     if(path){
       state.risePath=path;state.riseArt=warmRingPersona(path);
+      state.riseStyle=under?'':style;
       state.pressRisePath=under?rival:own;
       if(state.pressRisePath)state.pressRiseArt=warmRingPersona(state.pressRisePath);
       const stand=()=>{
@@ -19336,7 +19351,7 @@ function releaseRingCover({riseMs=310,explain=false}={}) {
     }
   }
   layoutRingCover();
-  playCues(state.tagAction==='break'?['mat','ringRise']:state.rope?['ropes',...(state.it.b.heat>=4?['ringRise']:[])]:
+  if(!recoveryOnly)playCues(state.tagAction==='break'?['mat','ringRise']:state.rope?['ropes',...(state.it.b.heat>=4?['ringRise']:[])]:
     [explain?'shoulderEscape':null,ComicHud.matchCrowd(state.it.b).cue].filter(Boolean));
 }
 function stopPinVictory({holdCover=false}={}) {
@@ -19415,6 +19430,25 @@ function queueCrowdInsert(it,{contact=0,nearResolved=false}={}) {
   crowdInsertJobs.push(delayChallenge(insert,show,delay));
 }
 function ropeFalseFinish(last) { return last?.motion==='rope-break' && ['two-rope','daybreak-rope'].includes(last.move); }
+function playResolvedStoryKickout(it,next) {
+  const b=it.b,last=b.last;
+  if(FAST||s.circuit||b.drill||b.tag||b.inRingInjury||last?.motion!=='near-opp'||
+     !['ropes','power','technical','show'].includes(last.kickoutStyle) || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const stance=pinnedOpponentStance(it), key=sharedRingOpponentKey(it,stance);
+  if(!KAYFABE_RISE[key] && !(last.kickoutStyle==='show' && KAYFABE_SPOTLIGHT[key]))return;
+  // The timing interaction already showed one and two. Return to the
+  // same cover for the visible getaway only, without another slap.
+  beginRingCover(it,'over','near');
+  $('ringFrame').dataset.nearReplay='';
+  pinVictoryPending=it;
+  releaseRingCover({riseMs:265,explain:true,recoveryOnly:true});
+  holdBoutExchange(it,next,1060);
+  pinVictoryTimer=delayChallenge($('ringCoverRelease'),()=>{
+    if(pinVictoryPending!==it||!activeRingCover(ringCoverScene))return;
+    stopPinVictory();
+    updateBoutCamera();
+  },1060);
+}
 function runNearFallReplay(it, under, rope=false) {
   if (FAST) return;
   const count=$('pinCount'), next=$('choices').querySelector('button');
@@ -21148,6 +21182,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     if (countedFinish && animate) runPinFinish(it,pose,impact,pinVictory);
     else if(countedFinish && pose!=='original-win' && !daybreakShowdown(b)) beginRingCover(it,pinVictory?'over':'under','finish');
     else if ((kickout || ropeSave) && !turn && animate && !countShown) runNearFallReplay(it,last.motion!=='near-opp',ropeSave);
+    else if (kickout && !turn && animate && countShown)playResolvedStoryKickout(it,choices.querySelector('[data-primary=cont]'));
     return;
   }
   if (!s.circuit && it.venue==='interstate' && b.tag && b.phase===3 && b.saltlineOvertime==='pending' && !b.inRingInjury) {
