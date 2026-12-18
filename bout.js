@@ -447,6 +447,20 @@ function groundedWrestlingCalls(b) {
     (usesRingTrades(b) || b.carny==='party' && !b.tag && !b.drill) &&
     !(b.restricted || b.careerAccess?.restricted) && !['timed','rumble'].includes(b.format);
 }
+function storyWristSetup(b) {
+  // Let ordinary Story bouts build their own comeback. Do not hand off
+  // from authored incidents, camera jobs, curfews or Circuit matches.
+  return b.phase===6 && b.format==='feature' && !b.circuitSignature && groundedWrestlingCalls(b) &&
+    usesRingTrades(b) && b.production==='local' && !b.lastLocal && !b.reelPlan && !b.ringPersona &&
+    !b.cutoffState && (b.heat<6 || b.wind<6 || b.groundDropEnabled && !b.groundDrop);
+}
+function storyWristCalls(b) {
+  if(b.phase!==2 || b.storyWrist!=='ready' || !groundedWrestlingCalls(b) || b.reboundRun || b.last) return [];
+  return [
+    ...(b.heat<6 || canOpenGroundDrop(b,'wrist-payoff-drag','strike')?[['wrist-payoff-drag','Turn their reach into an arm drag']]:[]),
+    ...(b.wind<6?[['wrist-payoff-ride','Ride the wrist and get a breath']]:[])
+  ];
+}
 function quickCradleAvailable(b) {
   return groundedWrestlingCalls(b) && !nearRopes(b) && [2,5,6].includes(b.phase) &&
     b.trust>=1 && b.heat<=4;
@@ -963,7 +977,7 @@ function canOpenGroundDrop(b,move,motion) {
     b.bushidoGear!==false && !b.restricted && !b.careerAccess?.restricted && !['timed','rumble'].includes(b.format) &&
     (b.phase===0 && move==='rush' && motion==='strike' ||
       b.phase===2 && ((move==='slam'||move==='suplex'&&b.wind>=1)&&motion==='slam' ||
-        ['body-rebound','rebound-clothesline','rebound-dropkick','payoff-ropes','payoff-push'].includes(move)&&motion==='strike'));
+        ['body-rebound','rebound-clothesline','rebound-dropkick','payoff-ropes','payoff-push','wrist-payoff-drag'].includes(move)&&motion==='strike'));
 }
 function boutCue(b) {
   if(groundDropWindow(b)) return 'He’s down. Follow up now, or let him get back to his feet.';
@@ -991,6 +1005,7 @@ function boutCue(b) {
   if (pressureReply(b)==='declan') return 'Declan reaches for another lift before you can get to your feet. He’s not waiting for the call this time. The bottom rope is close enough for the ref to see.';
   if (pressureReply(b)==='rocco') return (b.ringPersona==='rocco'?'Rocco':'He')+' remembers where you went to catch your breath. He blocks your route to the rope. Centre ring is open behind him.';
   if (pressureReply(b)==='lucky') return 'Lucky turns his back and begs the ref to disqualify you for a hold he asked for. The ref is already looking to the crowd for a ruling.';
+  if (storyWristCalls(b).length) return 'He reaches for the wrist you just freed. Use that reach for an arm drag or keep it on the mat for a breath.';
   if (inRingPayoff(b)) return matchThreadCue(b);
   if (opponentTell(b)==='declan') return 'The claps die out. Declan reaches for the same big finish again. He’s looking at the front row, not at you.';
   if (shaneCueReady(b)) return 'The pose is over. Shane finally turns in and gives you the opening. Take it, or keep your feet and save your breath.';
@@ -1689,7 +1704,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
     return includeLocked ? rows : rows.filter(([, ,missing])=>!missing.length).map(row=>row.slice(0,2));
   }
   if(inRingPayoff(b)) {
-    const moves=payoffRingCalls(b);
+    const moves=[...storyWristCalls(b),...payoffRingCalls(b)];
     if(quickCradleAvailable(b))moves.push(['quick-cradle','Catch them in an inside cradle']);
     const rows=moves.map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
     return includeLocked ? rows : rows.filter((row)=>!row[2].length).map(row=>row.slice(0,2));
@@ -1700,7 +1715,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
     return includeLocked ? rows.sort((a,z)=>Number(!!a[2].length)-Number(!!z[2].length))
       : rows.filter(([, ,missing])=>!missing.length).map(row=>row.slice(0,2));
   }
-  const options = baseBoutOptions(b);
+  const options = [...storyWristCalls(b),...baseBoutOptions(b)];
   if(quickCradleAvailable(b))options.unshift(['quick-cradle','Catch them in an inside cradle']);
   if(b.phase===6 && groundedWrestlingCalls(b) && (b.wind<6 || b.trust<4 || nearRopes(b)))
     options.unshift(['cut-wrist-switch','Reverse the hold into a hammerlock']);
@@ -1870,6 +1885,8 @@ function matchChoiceHint(b, key) {
     case 'opening-arm-drag': return 'A quick throw for Crowd · Keep your feet and stay in centre';
     case 'quick-cradle': return 'A quick two, not the finish · No Stamina spent · Surprise costs 1 Trust';
     case 'cut-wrist-switch': return 'Work the counter in centre · Catch one breath without losing the crowd';
+    case 'wrist-payoff-drag': return 'Keep your feet and use their reach · No Stamina cost';
+    case 'wrist-payoff-ride': return 'Keep the room with you while you recover · No extra wear';
     case 'steady-comeback': return groundedWrestlingCalls(b) ?
       'A grounded throw · No Stamina spent · Builds Trust' : 'Safe way back in. No lift, no breath spent';
     case 'give-two': return 'Build Trust by taking the fall and kicking out for him';
@@ -2167,6 +2184,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   if(earlyYardDrill(b))return resolveYardDrill(b,move,delivery,preview);
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   const tagRepBefore=b.tagCraftRep||0;
+  if(b.phase===2 && b.storyWrist)delete b.storyWrist;
   const breatherChance=breatherRisk(b,move);
   const tradeResponse=ringTradeResponse(b,move);
   const replyMove=activeKickoutReply(b)?.moves[move];
@@ -2195,7 +2213,17 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     holdPhase=true; motion=replyMove.motion||'lock';text=replyMove.text;
   } else if (move==='cut-wrist-switch') {
     b.wind++; b.trust++; b.position='centre'; motion='lock';
-    text='You turn the wristlock into a hammerlock. They slip out of it, but you get a breath without stopping the wrestling. They turn in and give you the next call.';
+    text='You turn the wristlock into a hammerlock. They slip out of it, but you get a breath without stopping the wrestling.';
+    if(storyWristSetup(b)){
+      b.storyWrist='ready';
+      text+=' He reaches right back for the same wrist. You can make him follow that reach on your comeback.';
+    } else text+=' He turns in and gives you the next call.';
+  } else if (move==='wrist-payoff-drag'){
+    b.heat+=2;b.position='centre';motion='strike';
+    text='He reaches for the same wrist. You slip outside and turn the reach into a clean arm drag. This time the front row sees it coming.';
+  } else if (move==='wrist-payoff-ride'){
+    b.wind++;b.heat++;b.position='centre';motion='lock';
+    text='You catch the reach again and keep the wrist. The front row has seen who’s in control, and you get a breath without stepping away.';
   } else if (move==='opening-arm-drag') {
     b.wind--; b.heat+=2; b.position='centre'; motion='strike';
     text='They reach for the lock-up. You turn it into a quick arm drag and let them roll through. They’re already back up when the front row claps.';
@@ -3291,6 +3319,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   if (preview === 'choice') {
     const nextPhase=holdPhase ? b.phase : nextBoutPhase({...b,last:{move}});
     const next = result ? '' : canOpenGroundDrop(b,move,motion) ? 'ground-follow-up'
+      : move==='cut-wrist-switch' && b.storyWrist ? 'story-wrist-comeback'
       : move==='rebound-send' ? 'rebound'
       : move==='shane-feed-focus' && b.shaneCue==='offered' ? 'shane-cue'
       : move==='pair-hope-signal' && b.tag.cornerCue ? 'tag-corner-slip'

@@ -16855,7 +16855,7 @@ function bodyRead(b) {
 }
 function ringsideCall(b) {
   if(activeKickoutReply(b) && kickoutReplyRows(b).length)return activeKickoutReply(b).cue;
-  if(groundDropWindow(b))return boutCue(b);
+  if(groundDropWindow(b) || storyWristCalls(b).length)return boutCue(b);
   if (gabeComeback(b) || shaneCueReady(b) || warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming' || pressureReply(b) || opponentTell(b) || b.tag?.save==='broken' || threatensBookedFinish(b)) return boutCue(b);
   if (inRingPayoff(b)) return matchThreadCue(b);
   if (crowdRallyCue(b)) return 'One kid starts your chant. The next seats pick it up. Come up now or use the moment to breathe?';
@@ -17809,7 +17809,7 @@ function matchMoveBeat(last, b) {
   const {move,motion}=last;
   if (move==='ground-leg-drop') return 'leg-drop';
   if (move==='ground-elbow-drop') return 'elbow-drop';
-  if (['reply-power-drag','reply-rope-drag'].includes(move))return 'arm-drag';
+  if (['reply-power-drag','reply-rope-drag','wrist-payoff-drag'].includes(move))return 'arm-drag';
   if (['reply-tech-line','reply-show-line'].includes(move))return 'clothesline';
   if (move==='chest-chop' && motion==='strike')return 'chop';
   if (move==='pair-hot' && b?.tag?.hotRun==='ready' && motion==='tag') return 'clothesline';
@@ -17858,7 +17858,7 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
   if (['gabe-reset','daybreak-reset','shane-bank-cue','lucky-reset'].includes(last.move)) return 'measured-reset';
   if (matchMoveBeat(last,b)==='arm-drag') return 'arm-drag';
   if (last.motion==='lock' && !b.tag) {
-    if (['payoff-wrist','cut-wrist-switch','reply-power-headlock','reply-tech-hammer','reply-show-wrist'].includes(last.move) || last.move==='wrap' && shortMatchPsychology(b) && b.carny==='party') return 'wrist-escape';
+    if (['payoff-wrist','cut-wrist-switch','wrist-payoff-ride','reply-power-headlock','reply-tech-hammer','reply-show-wrist'].includes(last.move) || last.move==='wrap' && shortMatchPsychology(b) && b.carny==='party') return 'wrist-escape';
     if (['lawn-cut-breathe','lawn-hope-ground'].includes(last.move)) return 'wrist-slow';
     if (last.move==='lawn-comeback-turn') return 'wrist-escape';
     if (['lawn-cut-cake','nearfall-show'].includes(last.move)) return 'wrist-ready';
@@ -21415,6 +21415,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       if(nextBeat){
         const route=document.createElement('span');route.className='move-next-beat';
         route.textContent={rebound:'Choose the follow-through before the whip','shane-cue':'Next: Shane gives you an opening','near-fall':'Next: near fall',
+          'story-wrist-comeback':'Comeback: use his next reach',
           'tag-corner-slip':'Next: opens a way to slip the cutoff','tag-lane-open':'Next: clean hot tag available',
           'ground-follow-up':'Next: choose a move while they’re down','rival-ropes':'After two: they move to the ropes','quick-two':'After two: they power out in centre',
           'reply-power':'After two: counter their charge or tie them up','reply-technical':'After two: follow their roll or cut them off',
@@ -21614,6 +21615,7 @@ const COMPACT_MATCH_CALLS={
   'declan-yield-finish':'Give him the finisher','crowd-ride':'Come up on the chant','crowd-breathe':'Breathe; lose the chant',
   flash:'Quick escape',slam:'Big slam','catch-showboat':'Cut in on his pose',
   'wait-crowd':'Stay down and breathe',
+  'wrist-payoff-drag':'Arm drag from the wrist','wrist-payoff-ride':'Ride the wrist',
   'opening-arm-drag':'Opening arm drag','quick-cradle':'Inside cradle','cut-wrist-switch':'Hammerlock reversal',
   'reply-power-drag':'Counter arm drag','reply-power-headlock':'Catch the wrist','reply-tech-hammer':'Follow into a hammerlock',
   'reply-tech-line':'Short clothesline','reply-show-line':'Clothesline the pose','reply-show-wrist':'Wait and take the wrist',
@@ -24040,6 +24042,7 @@ function validBout(it,state) {
     && (b.damianSuplex==null || b.damianSuplex===true && it.venue==='country' && it.opp==='Damian')
     && (b.expoCrossbody==null || b.expoCrossbody===true && it.venue==='tntInter' && it.opp==='Damian')
     && (b.mercPowerbomb==null || b.mercPowerbomb===true && it.venue==='bcw' && it.opp==='Rocco Steel')
+    && (b.storyWrist==null || !state?.circuit && !b.tag && !b.drill && b.storyWrist==='ready' && [6,2].includes(b.phase))
     && (b.groundDropEnabled==null || b.groundDropEnabled===true && !b.drill && !!opponentDownKey(pinnedOpponentStance(it)))
     && (b.groundDrop==null || b.groundDropEnabled && !b.tag && !b.mask &&
       (b.groundDrop==='spent' || b.groundDrop==='open' && [0,2].includes(b.phase) && !b.inRingInjury &&

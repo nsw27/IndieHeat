@@ -6,7 +6,7 @@ const ComicHud = (() => {
   // turn a kick-out into a flying strike, and unmatched cards came up blank.
   const moveFamilies={
     'lock-up':'reply-rope-circle reply-power-headlock pair-hot-drag lock heel-lock heel-heat-hold cut-quiet back-to-hold call-receipt framehouse-short slow-ash mentor-short-call mentor-recover mentor-full-call war-let-lead daybreak-pace kick-settle turn-centre payoff-ground',
-    reset:'reply-power-drag reply-rope-drag reply-tech-hammer reply-show-wrist cut-wrist-switch opening-arm-drag lawn-comeback rehearsed-comeback flash steady-comeback trained skill-chain skill-redirect squeeze-slow squeeze-ok rocco-switch payoff-wrist torch-reversal clean-johnny heel-shine-arm',
+    reset:'wrist-payoff-drag reply-power-drag reply-rope-drag reply-tech-hammer reply-show-wrist cut-wrist-switch opening-arm-drag lawn-comeback rehearsed-comeback flash steady-comeback trained skill-chain skill-redirect squeeze-slow squeeze-ok rocco-switch payoff-wrist torch-reversal clean-johnny heel-shine-arm',
     regroup:'go-home wrap lawn-cut-cake nearfall-show audible return-stall ask-opening rep-opening quiet-call keep-sequence retry-spot shorten-spot take-spot mentor-follow war-find-the-cue daybreak-reset kick-keep-cue call-owner work-dog check-watcher keep-watcher hold-steward pair-recall-finish rocco-talk',
     'ref-reset':'ask-ref tell-ref let-ref-see return-ref signal-steward swerve-witness pair-ref injury-adjust heel-go-home',
     forearm:'reply-tech-line reply-show-line cutoff turn-counter catch-showboat fire-stiff stiff-out quick-counter shane-steal-focus hope-flurry call-comeback give-hope face-aisle trade-his-reel reel-take-back mentor-comeback mentor-rehearsed daybreak-stiff framehouse-return',
@@ -190,6 +190,7 @@ const ComicHud = (() => {
     'lawn-cut-sell':'sell-on-knee','lawn-hope-clap':'rally-on-knee',
     'lawn-hope-reach':'almost-rope','lucky-cut-in':'interrupt-argument',
     'lucky-join-in':'join-the-bit','lucky-reset':'rest-while-he-argues',
+    'wrist-payoff-ride':'bank-the-hold',
     'pair-hot-screen':'apron-screen','pair-corner-slip':'break-hold','party-rope-break':'clean-break',
     'scramble-call':'simple-exchange','scramble-crowd':'front-row-comeback',
     'shane-take-cue':'clothesline-cue','shane-bank-cue':'bank-the-hold',
