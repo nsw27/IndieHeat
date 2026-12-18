@@ -29,6 +29,11 @@ const {chromium}=require('playwright');
      const read=()=>{
        if(tv){
          const board=document.querySelector('.ktv-board[data-rival-kickout]');
+         if(board?.dataset.kickoutBeat==='escape' && times.escape==null){
+           times.escapeLabel=board.querySelector('.ktv-impact')?.textContent;
+           times.escapeLocked=document.getElementById('ktvControls').hasAttribute('data-settling');
+           times.style=board.dataset.rivalKickout;
+         }
          seen('escape',board?.dataset.kickoutBeat==='escape');
          seen('read',board?.dataset.kickoutBeat==='recovery');
          seen('ready',board && !document.getElementById('ktvControls').hasAttribute('data-settling'));
@@ -54,10 +59,7 @@ const {chromium}=require('playwright');
    },mode);
    if(mode==='tv'){
      assert.equal(await page.locator('.ktv-copy h2').textContent(),'The cover');
-     await page.locator('.ktv-board[data-rival-kickout='+style+'][data-kickout-beat=escape]').waitFor();
-     assert.match(await page.locator('.ktv-impact').textContent(),/SHOULDER UP/);
-     assert.equal(await page.locator('#ktvControls[data-settling]').count(),1);
-     await page.locator('.ktv-board[data-kickout-beat=recovery]').waitFor();
+
    }else{
      await page.locator('#pinCount[data-beat="1"]').waitFor({state:'attached'});
      assert.equal(await page.locator('#ringCue').textContent(),'THE COVER');
@@ -75,7 +77,12 @@ const {chromium}=require('playwright');
    await page.waitForFunction(()=>window.pacing.ready!=null);
    const times=await page.evaluate(()=>window.pacing);
    assert.ok(times.escape>1300 && times.read-times.escape>=230 && times.ready-times.read>=550,JSON.stringify(times));
-   if(mode!=='tv')assert.ok(times.two-times.one>=600,JSON.stringify(times));
+   if(mode!=='tv') assert.ok(times.two-times.one>=600,JSON.stringify(times));
+   else {
+     assert.equal(times.style,style);
+     assert.match(times.escapeLabel,/SHOULDER UP/);
+     assert.equal(times.escapeLocked,true);
+   }
    assert.deepEqual(errors,[]);
    console.log(width+'×'+height+' '+mode+' '+style+': '+JSON.stringify(times));
    await page.close();
