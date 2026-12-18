@@ -63,8 +63,8 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    assert.ok(!proof.loud.includes('pair-use-shortcut')&&!proof.loud.includes('pair-double'));
    assert.deepEqual(proof.dangerDog,['call-owner','reset-dog']);
    assert.deepEqual(proof.dangerFan,['check-watcher','ask-ref']);
-   assert.ok(proof.forecast.effects.some(i=>i.text==='Shoulder weakened · Stronger cover'));
-   assert.ok(proof.pin.effects.some(i=>i.text==='Wins if the ref counts three'));
+   assert.ok(/Work the shoulder for a stronger cover/.test(proof.forecast.reason));
+   assert.ok(/let the referee count/.test(proof.pin.reason) && !proof.pin.effects.length);
    assert.equal(proof.shoulder,2);
    assert.equal(proof.rewards[0],proof.rewards[1]+1);
    assert.equal(proof.rewards[2],proof.rewards[3]);

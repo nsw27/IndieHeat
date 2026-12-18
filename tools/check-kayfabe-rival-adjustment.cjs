@@ -30,22 +30,24 @@ const {pathToFileURL}=require('node:url');
     });
    });
    assert.deepEqual(proof.slice(0,4).map(x=>[x.adjustment,x.tell]),[['power','rush'],['technical','brace'],['show','pose'],['ropes','brace']]);
-   assert.deepEqual(proof.map(x=>x.preview),[['Next: Charges back'],['Next: Plants his feet'],['Next: Turns to the crowd'],['Next: Baits you at the ropes'],[]]);
+   assert.deepEqual(proof.map(x=>x.preview),[[],[],[],[],[]]);
    assert.ok(proof.every(x=>x.cleared));
    assert.equal(proof[3].pos,'ropes');assert.ok(proof[3].choices.includes('suplex'));
    await page.evaluate(()=>{kayfabeRun=adjustmentFixture('shane');renderKayfabe();});
    const button=k=>page.locator('#ktvControls button[data-move='+k+']');
+   assert.doesNotMatch(await button('strike').innerText(),/Next:|Back at the ropes/i);
    await button('strike').click();
+   assert.match(await page.locator('#ktvContent .ktv-copy h2').first().innerText(),/In the ring/i);
    await page.waitForFunction(()=>!document.querySelector('#ktvControls').hasAttribute('data-settling'));
-   assert.match(await page.locator('#ktvContent .ktv-copy h2').first().innerText(),/Baits you at the ropes/i);
+   assert.match(await page.locator('#ktvContent .ktv-copy h2').first().innerText(),/Back at the ropes/i);
    await page.evaluate(()=>{kayfabeRun=kayfabeRead();renderKayfabe();});
-   assert.match(await page.locator('#ktvContent .ktv-copy h2').first().innerText(),/Baits you at the ropes/i);
+   assert.match(await page.locator('#ktvContent .ktv-copy h2').first().innerText(),/Back at the ropes/i);
    const box=await button('suplex').boundingBox();assert.ok(box&&box.y>=0&&box.y+box.height<=height);
    await button('suplex').click();
    await page.waitForFunction(()=>!document.querySelector('#ktvControls').hasAttribute('data-settling'));
    assert.deepEqual(await page.evaluate(()=>[kayfabeRun.position,kayfabeRun.lastVisual,kayfabeRun.rivalAdjustment??null]),['centre','suplex',null]);
    assert.deepEqual(errors,[]);
-   console.log(width+'×'+height+': four distinct rival reactions, truthful preview, save/reload, and Shane’s suplex counter.');
+   console.log(width+'×'+height+': four distinct rival reactions, no advance warning, save/reload, and Shane’s suplex counter.');
    await page.close();
   }
  }finally{await browser.close();}

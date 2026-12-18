@@ -29,8 +29,8 @@ const {resolve}=require('node:path');
    await move('strike').click();
    const before=await read();
    assert.deepEqual([before.other,before.wind,before.position],[0,0,'ropes']);
-   assert.match(await move('pin').innerText(),/Can’t pin: they can reach the rope[\s\S]*Rival stays down · Pin available/);
-   assert.match(await move('recover').innerText(),/Rival starts to rise/);
+   assert.match(await move('pin').innerText(),/Reset in the middle rather than cover within reach of the rope/i);
+   assert.match(await move('recover').innerText(),/give them room to get up/);
    for(const key of ['pin','recover']){
     const box=await move(key).boundingBox();
     assert.ok(box && box.y>=0 && box.y+box.height<=height+1);

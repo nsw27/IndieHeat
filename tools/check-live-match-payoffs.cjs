@@ -87,7 +87,7 @@ const {pathToFileURL}=require('node:url');
    assert.deepEqual(tv.quick,[2,2,'centre']);
    assert.deepEqual(tv.thrown,[0,1,'centre']);
    assert.deepEqual(tv.free,[3,1,'centre']);
-   assert.ok(tv.prediction.includes('Pin available in centre'));
+   assert.ok(tv.prediction.includes('−2 Stamina') && !tv.prediction.includes('Pin available in centre'));
    const screen=p.locator('#ktvControls [data-move=suplex]');
    const box=await screen.boundingBox();assert.ok(box&&box.y>=0&&box.y+box.height<=height+1,JSON.stringify(box));
    await screen.click();assert.equal(await p.evaluate(()=>kayfabeRun.other),0);

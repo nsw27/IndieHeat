@@ -26312,10 +26312,10 @@ function kayfabeKickoutProfile(run) {
   return kickoutProfile(run.active.opponent,'neutral',kayfabeRivalRope({...run,position:'ropes'}));
 }
 const KAYFABE_ADAPTATIONS=Object.freeze({
-  power:{tell:'rush',label:'Charges back',copy:'He wants the next exchange fast. Catch the charge or trade with him.'},
-  technical:{tell:'brace',label:'Plants his feet',copy:'He’s set for the repeat. Circle to build Momentum or switch to a different attack.'},
-  show:{tell:'pose',label:'Turns to the crowd',copy:'He plays off the repeat for the crowd. There’s a clean opening if you change the attack.'},
-  ropes:{tell:'brace',label:'Baits you at the ropes',copy:'He backs to the ropes. Bring him back to centre before you try to pin him.'}
+  power:{tell:'rush',label:'Weight forward',copy:'He leans in with his lead foot planted.'},
+  technical:{tell:'brace',label:'Low guard',copy:'He sinks into a low stance, hands up.'},
+  show:{tell:'pose',label:'Eyes on the crowd',copy:'His head turns toward the front row.'},
+  ropes:{tell:'brace',label:'Back at the ropes',copy:'He’s backed up to the bottom rope.'}
 });
 function kayfabeAdjustment(run) {
   if(run.phase!=='match'||run.cover||kayfabeCanCover(run))return null;
@@ -26408,103 +26408,45 @@ const KAYFABE_CALL_REASON=Object.freeze({
   kickout:'Break the cover',rope:'Use the bottom rope',stay:'Can’t get a shoulder up',release:'Break the spell'
 });
 function kayfabeSubmissionAllowed(run) {return run.active.rule!=='cage' && !run.active.thrall;}
+// The card describes the attempt and what the wrestler commits. It must
+// not run the opponent's response, count or storyline in advance.
 function kayfabeMovePreview(run,key) {
-  // This is a prediction from the same exchange rules, not a second
-  // balance table and not a reveal of the eventual story outcome.
-  const next=JSON.parse(JSON.stringify(run));
-  const readout={};
-  if(!kayfabeCall(next,key,readout))return {reason:'Not available',effects:[]};
-  const effects=[], record=(label,delta,good=delta>0)=>{
-    if(delta)effects.push({text:(delta>0?'+':'−')+Math.abs(delta)+' '+label,tone:good?'gain':'cost'});
-  };
-  record('Stamina',next.wind-run.wind);
-  record('Health',next.body-run.body);
-  record('Rival Health',next.other-run.other,next.other<run.other);
-  record('Momentum',next.momentum-run.momentum);
+  if(!kayfabeChoices(run).includes(key))return {reason:'Not available',effects:[]};
+  const effects=[], add=(text,tone='neutral')=>effects.push({text,tone});
   const exchange=kayfabeAttack(run,key);
-  const result=next.results.length>run.results.length ? next.results.at(-1) : null;
-  let reason=exchange?.reason||KAYFABE_CALL_REASON[key];
+  const spend=key==='kickout'?kayfabeKickCost(run):exchange?.cost??KAYFABE_MOVES[key].cost;
+  if(spend>0)add('−'+spend+' Stamina','cost');
   const submissionAllowed=kayfabeSubmissionAllowed(run);
-  if(key==='hold'){
-    if(!submissionAllowed){
-      reason=(exchange?.own?'Take the hit and weaken their shoulder for the cover.':'Work the shoulder to make your cover harder to escape.')+
-        (run.active.rule==='cage'?' Cage: pinfall only.':' Break the spell or win by pin.');
-    } else if((run.holds||0)<2) {
-      reason=exchange?.own?'Take the hit and bank a hold.':'Bank a hold for a tap-out.';
-    } else reason=exchange?.own?'Take a hit to keep working the shoulder.':'Keep working the shoulder; both holds are banked.';
+  const reasons={
+    counter:kayfabeTell(run)==='rush'?'Use their forward movement against them.':'Circle and take centre.',
+    hold:submissionAllowed?'Work the shoulder and build toward a submission.':
+      'Work the shoulder for a stronger cover. '+(run.active.rule==='cage'?'Cage: pinfall only.':'Break the spell or win by pin.'),
+    matHold:submissionAllowed?'Trap the arm while they’re down and build toward a submission.':'Work their shoulder on the mat for a stronger cover.',
+    strike:kayfabeTell(run)==='rush'?'Stand your ground for an exchange. You risk a hit back.':'Step in and throw a shot.',
+    brace:'Spend 1 Momentum to brace for contact.',
+    suplex:'Try a snap suplex to bring them back to centre.',
+    signature:run.player==='leroy'?'Go for The Blind Spot. Risk a cheap shot while the ref is distracted.':'Commit to your finisher.',
+    shortcut:'Risk a shortcut under No DQ rules.',
+    pin:kayfabeRivalRope(run)?'Reset in the middle rather than cover within reach of the rope.':'Hook the leg and let the referee count.',
+    submit:'Lock in the hold and try for a tap-out.',
+    centre:'Pull them away from the bottom rope.',
+    release:'Call to the wrestler under the mask.',
+    recover:run.other===0||run.lastVisual==='suplex'?'Take a breath while they’re down, but give them room to get up.':'Back off and catch your breath. You give up space.',
+    kickout:'Try to get a shoulder up before three.',
+    rope:'Reach for the bottom rope.',
+    stay:kayfabeChoices(run).length>1?'Don’t attempt an escape.':'No escape left.'
+  };
+  if(key==='brace')add('−1 Momentum','cost');
+  if(key==='suplex')add('−1 Momentum','cost');
+  if(key==='rope')add('No Stamina cost');
+  if(key==='recover'){
+    const recovery=Math.min(Math.max(0,5-run.wind),Math.max(1,(run.active.rule==='cage'?1:2)-Number((run.damage?.ribs||0)>=2)));
+    if(recovery)add('+'+recovery+' Stamina','gain');
+    if(run.lastVisual==='suplex' && run.other>0)add('Give up the arm-trap opening','cost');
   }
-  if((run.theirDamage?.shoulder||0)<2 && (next.theirDamage?.shoulder||0)>=2)
-    effects.push({text:'Shoulder weakened · Stronger cover',tone:'gain'});
-  if(key==='matHold'){
-    reason=submissionAllowed?'Work the shoulder and bank a hold before they can get up.':'Work their shoulder on the mat to make a later cover harder to escape.';
-    if(kayfabeCanCover(next))effects.push({text:'Pin opening in centre',tone:'gain'});
-  }
-  if(key==='suplex' && kayfabeMatHoldAvailable(next))effects.push({text:'Opens a grounded arm trap',tone:'gain'});
-  if((next.holds||0)>(run.holds||0) && (run.holds||0)<2 && submissionAllowed)
-    effects.push({text:'Submission '+Math.min(2,next.holds)+'/2 holds',tone:'gain'});
-  if(Math.min(2,next.holds||0)<Math.min(2,run.holds||0) && submissionAllowed)
-    effects.push({text:'Submission setup broken',tone:'cost'});
-  for(const [part,zone] of Object.entries(KAYFABE_DAMAGE)){
-    record(zone.label+' damage',(next.damage?.[part]||0)-(run.damage?.[part]||0),false);
-    record('Rival '+zone.label,(next.theirDamage?.[part]||0)-(run.theirDamage?.[part]||0),true);
-  }
-  if(next.phase==='match' && next.position!==run.position){
-    const wentToRopes=next.position==='ropes';
-    const hadRope=kayfabeRivalRope(run), hasRope=kayfabeRivalRope(next);
-    effects.push({text:wentToRopes?'Move to the ropes':'Move to centre',tone:'neutral'});
-    // Once you have survived a cover, the spent escape cannot defend you
-    // again; the rival can still use the ropes when you go for a pin.
-    if(hasRope && !hadRope) effects.push({text:'Rival can reach a rope',tone:'cost'});
-    else if(hadRope && !hasRope)
-      effects.push({text:'Rival loses the rope escape',tone:'gain'});
-  }
-  if(next.cover && !run.cover)effects.push({text:'Rival goes for the pin',tone:'cost'});
-  if(key==='pin' || key==='submit'){
-    if(next.lastVisual==='ropes')effects.push({text:'Rope break',tone:'cost'});
-    else if(next.lastVisual==='kickout')effects.push({text:'Kickout at two',tone:'neutral'});
-    else if(result?.won)effects.push({text:key==='pin'?'Wins if the ref counts three':'Finishes by submission',tone:'gain'});
-  }
-  if((key==='pin' && kayfabeRivalRope(run)) || key==='centre'){
-    reason=key==='pin'?'Can’t pin: they can reach the rope. Get a breath back, but give them one too.':'Pull them out of reach of the rope.';
-    effects.unshift({text:kayfabeCanCover(next)?'Rival stays down · Pin available':'Rival has time to recover',
-      tone:kayfabeCanCover(next)?'gain':'cost'});
-  }
-  if(key==='release' && next.saga?.freed && result?.won){
-    reason='Reach the wrestler under the mask instead of taking an ordinary pin.';
-    effects.push({text:'Frees '+KAYFABE_CAST[run.active.opponent].name,tone:'gain'},
-      {text:'Wins by pinfall',tone:'gain'});
-  }
-  if(key==='signature'){
-    if(run.other===0)reason='Hit your finisher before the cover';
-    else if(run.other<=2)reason='Land your finisher and make the cover harder to escape';
-    if(run.player==='leroy')reason='The ref misses the low blow, leaving the rival open for a cover';
-    record('Crowd',kayfabeCrowdRating(next)-kayfabeCrowdRating(run));
-  }
-  if(exchange?.read)effects.push({text:'Rival reads the repeat',tone:'cost'});
-  const adjustment=kayfabeAdjustment(next);
-  if(readout.adjusted && adjustment)effects.push({text:'Next: '+adjustment.label,tone:'neutral'});
-  if(key==='kickout' && kayfabeKickouts(run)>0)reason='Another kick-out takes more Stamina';
-  if(key==='recover' && run.other===0){
-    reason='Get more breath, but give them time to get up.';
-    effects.unshift({text:'Rival starts to rise',tone:'cost'});
-  }
-  if(key==='recover' && run.lastVisual==='suplex' && run.other>0){
-    reason='Recover while they’re down. They get to one knee; the arm-trap opening closes.';
-    effects.push({text:'Grounded arm trap closes',tone:'cost'});
-  }
-  if(key==='stay')reason=kayfabeChoices(run).length>1?'Take the loss instead of escaping':'No escape left';
-  if(result && !result.won && result.method!=='sacrifice')
-    effects.push({text:'You lose this match',tone:'cost'});
-  if(key==='suplex' && kayfabeCanCover(run) && kayfabeRivalRope(run)) {
-    reason='Spend the extra breath to leave them down in centre, not just out of reach of the rope';
-    if(kayfabeCanCover(next))effects.push({text:'Pin available in centre',tone:'gain'});
-  }
-  if(key==='recover' && next.body<run.body)reason+=' · Rival closes in';
-  if(readout.fatigue)effects.push({text:'Gassed: hit hurts more',tone:'cost'});
-  if(key==='strike' && exchange?.foe>run.other && kayfabeTell(run)==='rush')reason='Build extra Momentum and work the ribs, but take a hit';
-  if(key==='rope'||key==='kickout')if(!effects.some(e=>e.text.includes('Stamina')))effects.push({text:'No Stamina cost',tone:'neutral'});
-  if(!effects.length && key==='recover')effects.push({text:'No Stamina gained',tone:'neutral'});
-  return {reason,effects};
+  if(['strike','hold','counter'].includes(key)&&run.lastAttack===key&&exchange?.foe>0)add('Repeating this move may be easier to read','cost');
+  if(['recover','strike'].includes(key)&&isGassed(run.wind)&&run.other>0)add('Out of breath · A hit can hurt more','cost');
+  return {reason:reasons[key]||KAYFABE_CALL_REASON[key],effects};
 }
 function kayfabeSignatureLock(run) {
   if(run.signature)return 'Finisher already used this match';
@@ -26705,7 +26647,6 @@ function kayfabeCall(run,key,readout=null) {
         if(Object.hasOwn(KAYFABE_ADAPTATIONS,kind)){
           run.rivalAdjustment=kind;
           if(kind==='ropes')run.position='ropes';
-          if(readout)readout.adjusted=true;
         }
       }
     }
@@ -27678,10 +27619,10 @@ function renderKayfabe(beat=null,meterBefore=null){
       const rule=kayfabeRuleBill(card);
       const coverRead=card.rule==='cage'?'No rope break inside the cage.':kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.';
       const ropeRead=run.wind>0?'They can grab the rope. Reset in the middle or pull them clear.':
-        'No Stamina to pull them clear. Reset in the middle; they recover 1 Health.';
+        'No Stamina to pull them clear. Reset in the middle or take a breather.';
       const reading=header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ropeBlocksPin?'Too close to the ropes':grounded?'Down in the middle':armTrap?'Arm trapped!':rising?'They’re getting up!':ready?'Pin opening!':adjustment?adjustment.label:'In the ring',
         run.cover?coverRead:ropeBlocksPin?ropeRead:
-        kickedOut?({ropes:'Drag them to centre before you cover.',power:'They’re coming right back. Catch the charge or take a risk and trade.',technical:'Rebuild your opening. Take centre or work another hold.',show:'They’re playing to the front row. Cover again or take the opening for your finisher.'}[kayfabeKickoutProfile(run).kind]||'They broke the cover. Go back to the pin or use another opening.'):
+        kickedOut?({ropes:'Drag them to centre before you cover.',power:'They’re back on their feet, leaning forward.',technical:'Rebuild your opening. Take centre or work another hold.',show:'They’re playing to the front row. Cover again or take the opening for your finisher.'}[kayfabeKickoutProfile(run).kind]||'They broke the cover. Go back to the pin or use another opening.'):
         grounded?[ready?'The cover is on.':'They’re down, but not ready to pin.',
           trapOpen?'Trap the arm or let them rise.':'',
           !trapOpen&&run.wind<5?'Take a breath while they get up.':''].filter(Boolean).join(' '):
@@ -27699,10 +27640,11 @@ function renderKayfabe(beat=null,meterBefore=null){
           ready?'Finish with a submission now.':'Get a pin opening away from the ropes to go for the tap.';
         detail.textContent+=' Submission '+holds+'/2 holds.'+(grounded?'':' '+setup);
       }
-      const beforeBeat=counting||dirtySpot?[verb.textContent,detail.textContent]:null;
+      const beforeBeat=settling?[verb.textContent,detail.textContent]:null;
       if(counting){verb.textContent='The cover';detail.textContent='The referee checks the shoulders.';}
       if(dirtySpot){verb.textContent='The cheap shot';detail.textContent='The crowd has a better view than the referee.';}
-      const exchangeLine=el('p','ktv-callout',counting?'The referee drops to count.':run.log);
+      if(settling && !counting && !dirtySpot){verb.textContent='In the ring';detail.textContent='Watch the exchange.';}
+      const exchangeLine=el('p','ktv-callout',counting?'The referee drops to count.':settling?'The exchange is underway.':run.log);
       panel.append(reading,exchangeLine);
       const stats=el('div','ktv-score');
       stats.setAttribute('role','status');
@@ -27745,7 +27687,7 @@ function renderKayfabe(beat=null,meterBefore=null){
         if(hurts.length)strip.append(el('span','ktv-rival-damage','Rival: '+hurts.map(p=>KAYFABE_DAMAGE[p].label).join(', ')));
         panel.append(strip);
       }
-      if(moment)table.append(el('strong','ktv-impact',counting?'THE COVER':moment));
+      if(moment)table.append(el('strong','ktv-impact',counting?'THE COVER':settling?'':moment));
       const tvMood=ComicHud.crowdMood(kayfabeCrowdRating(run),{under:run.cover,heel:kayfabeHeel(run)});
       const rail=el('figure','ktv-rail');rail.dataset.reaction=tvMood.pose;rail.dataset.level=tvMood.level;
       const shot=el('img');shot.alt='';
@@ -27780,18 +27722,16 @@ function renderKayfabe(beat=null,meterBefore=null){
             move.removeAttribute('data-waiting');move.disabled=move.hasAttribute('data-locked');
           }
           if(beforeBeat)[verb.textContent,detail.textContent]=beforeBeat;
-          if(counting){
-            exchangeLine.textContent=run.log;
-            const cue=table.querySelector('.ktv-impact');
-            if(cue && moment)cue.textContent=moment;
-          }
+          exchangeLine.textContent=run.log;
+          const cue=table.querySelector('.ktv-impact');
+          if(cue && moment)cue.textContent=moment;
           if(document.activeElement===document.body)controls.querySelector('button:enabled')?.focus({preventScroll:true});
         },beat.ms);
       } else delete controls.dataset.settling;
       for(const key of displayed){
         const label=(key==='signature'&&KAYFABE_SIGNATURE_LABELS[run.player])||KAYFABE_MOVES[key].label;
         const read=kayfabeTell(run);
-        const call=pick(({pin:kayfabeRivalRope(run)?'Take the rope break and recover':label,stay:kayfabeChoices(run).length>1?'Stay down · Take the three':label,counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
+        const call=pick(({pin:kayfabeRivalRope(run)?'Reset in the middle':label,stay:kayfabeChoices(run).length>1?'Stay down · Take the three':label,counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
           strike:read==='rush'?'Stand and trade':'Hit the opening',recover:grounded?'Let them rise · Catch your breath':'Catch your breath'})[key]||label,
           ()=>{
             const own={...run.damage}, rival={...run.theirDamage}, wasCover=run.cover;

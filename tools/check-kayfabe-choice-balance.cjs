@@ -24,12 +24,11 @@ const {chromium}=require('playwright');
        for(const option of options){
         const copy=JSON.parse(initial), forecast=kayfabeMovePreview(r,option);
         if(!kayfabeCall(copy,option))throw Error('Invalid choice '+option);
-        for(const [report,field] of [['Health','body'],['Rival Health','other'],['Stamina','wind'],['Momentum','momentum']]){
-         const changed=copy[field]-r[field];
-         const effects=forecast.effects.filter(x=>new RegExp('^[+−]\\d+ '+report+'$').test(x.text));
-         if(changed ? !effects.some(x=>x.text===(changed>0?'+':'−')+Math.abs(changed)+' '+report) : effects.length)
-           throw Error(option+' inaccurate '+report+' '+JSON.stringify({before:r[field],after:copy[field],effects}));
-        }
+        if(forecast.effects.some(x=>/Rival Health|Kickout at two|^Next:|wins by|loses this match/i.test(x.text)))
+          throw Error(option+' spoils a response');
+        const alt=JSON.parse(initial);alt.rivalResolve=alt.rivalResolve ? 0 : 2;
+        if(JSON.stringify(kayfabeMovePreview(alt,option))!==JSON.stringify(forecast))
+          throw Error(option+' reveals hidden resolve');
         if(JSON.stringify(r)!==initial)throw Error('Preview mutated match');
         outcomes++;
        }
@@ -45,11 +44,11 @@ const {chromium}=require('playwright');
    assert.ok(checks.outcomes>1000 && checks.paths.length>=7,JSON.stringify(checks));
 
    await seed({});
-   assert.match(await label('counter'),/−3 Rival Health/);
+   assert.match(await label('counter'),/−1 Stamina/);
    await click('counter');
    await click('counter'); // no-contact circle at the following brace
-   assert.match(await label('counter'),/−2 Rival Health/);
-   assert.match(await label('counter'),/Rival reads the repeat/);
+   assert.match(await label('counter'),/−1 Stamina/);
+   assert.match(await label('counter'),/Repeating this move may be easier to read/);
    await click('counter');
    assert.equal(await page.evaluate(()=>kayfabeRun.other),3);
    assert.match(await page.locator('.ktv-callout').innerText(),/saw the repeat/);
@@ -58,26 +57,26 @@ const {chromium}=require('playwright');
 
    await seed({other:8,wind:5,momentum:0});
    await click('counter');await click('hold');
-   assert.match(await label('counter'),/−3 Rival Health/);
-   assert.doesNotMatch(await label('counter'),/reads the repeat/);
+   assert.match(await label('counter'),/−1 Stamina/);
+   assert.doesNotMatch(await label('counter'),/Repeating this move may be easier to read/);
 
    // At max Momentum and against a three-health charge, the expensive
    // trade only remains if reading the repeated counter prevents a KO.
    await seed({other:3,momentum:3,lastAttack:null});
    assert.equal(await page.locator('#ktvControls [data-move=strike]').count(),0);
    await seed({other:3,momentum:3,lastAttack:'counter'});
-   assert.match(await label('strike'),/−3 Rival Health/);
-   assert.match(await label('counter'),/−2 Rival Health/);
+   assert.match(await label('strike'),/−1 Stamina/);
+   assert.match(await label('counter'),/−1 Stamina/);
 
    // Both available routes are useful: give the rival a little breath at
    // no Stamina cost, or spend the point and preserve the submission.
    await seed({other:2,momentum:2,holds:2,wind:2,position:'ropes',rivalResolve:1});
    const ropeReset=await label('pin');
-   assert.match(ropeReset,/can’t pin: they can reach the rope/i);
-   assert.match(ropeReset,/\+1 Stamina[\s\S]*\+1 Rival Health/);
+   assert.match(ropeReset,/reset in the middle/i);
+   assert.doesNotMatch(ropeReset,/Rival Health|Stamina/);
    assert.equal(await page.locator('#ktvControls [data-move=submit]').count(),0);
    await click('centre');
-   assert.match(await label('submit'),/Finishes by submission/);
+   assert.match(await label('submit'),/try for a tap-out/);
    await click('submit');
    assert.equal(await page.evaluate(()=>kayfabeRun.results.at(-1).method),'submit');
 
@@ -85,7 +84,7 @@ const {chromium}=require('playwright');
    await click('pin');
    assert.deepEqual(await page.evaluate(()=>[kayfabeRun.position,kayfabeRun.other,kayfabeRun.wind]),['centre',3,1]);
    await seed({other:8,wind:5,holds:1});
-   assert.match(await label('hold'),/Submission 2\/2 holds/);
+   assert.match(await label('hold'),/build toward a submission/);
    assert.match(await page.locator('#ktvContent .ktv-copy').first().innerText(),/Submission 1\/2 holds/);
    await page.evaluate(()=>{kayfabeRun.active.rule='cage';renderKayfabe();});
    const cageHold=await label('hold');
@@ -96,14 +95,14 @@ const {chromium}=require('playwright');
    });
    assert.match(await label('hold'),/Break the spell or win by pin/);
    await page.evaluate(()=>{kayfabeRun.other=0;renderKayfabe();});
-   assert.match(await label('release'),/Frees .+[\s\S]*Wins by pinfall/);
+   assert.match(await label('release'),/Call to the wrestler under the mask/);
    await click('release');
    assert.equal(await page.evaluate(()=>kayfabeRun.results.at(-1).won && kayfabeRun.saga.freed),true);
    await seed({other:8,wind:0,body:4});
    await click('recover');await click('recover');
    assert.equal(await page.evaluate(()=>kayfabeRun.cover),true,'Retreating under pressure still puts you in danger');
    assert.deepEqual(errors,[]);
-   console.log(width+'×'+height+': '+checks.outcomes+' simulated forecasts match the resolver, and live repeated attacks, safer finishes and rope choices behave as explained.');
+   console.log(width+'×'+height+': '+checks.outcomes+' simulated options hide rival resolve, and live repeated attacks, safer finishes and rope choices behave as explained.');
    await page.close();
   }
  }finally{await browser.close();}
