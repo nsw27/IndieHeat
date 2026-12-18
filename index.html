@@ -4292,7 +4292,7 @@ const story = [
       : "One of them looks properly confused. You’re the guy from the front of the flyer, handing out nuggets and chips." },
     { who:'you', choice:true, label:"Kitchen", prompt:"Your face is on the front of the poster, but nobody’s offered you a match. Tara’s handed you a tray of nuggets and chips. What do you do?", options:[
       { t:"Work the counter. Don’t make it weird.", e:{rp:2, bod:-2}, canteen:true,
-        preview:"Unpaid shift. Service can earn up to 2 extra Rep. You can skip the game and still work the shift." },
+        preview:"Unpaid shift. Serve the queue with or without a timer. Good service can earn up to 2 extra Rep." },
       { t:"Ask why the guy on the poster is in the kitchen.",
         preview:"Take the same shift, but say what others on the poster won’t. Some wrestlers respect it; the booker doesn’t.", e:{rp:-1, bod:-2, ow:2},
         res:"You keep it light. She leaves you with the second tray anyway. By pack-down the promoter has heard you think you’re too good to help. A wrestler unloading the trays tells you he’s glad somebody said it." },
@@ -10307,8 +10307,7 @@ function renderQRes(it){
     const cap=Math.min(RoadArcade.MAX_SAVING,Math.max(0,-(it.real?.mon||0)));
     const drive=contButton('Play the drive · '+(cap?'$'+RoadArcade.CAN_VALUE+' per can, max $'+cap:'No fare paid, no refund'),()=>runDriveArcade(it));
     drive.classList.add('drive-offer');
-    if(normal)normal.textContent='Skip drive · No refund';
-    box.prepend(drive);
+    if(normal)normal.replaceWith(drive);else box.append(drive);
   }
 }
 function runDriveArcade(it) {
@@ -10394,15 +10393,10 @@ function runDriveArcade(it) {
       return button;
     }
     const left=arrow('◀ Left','ArrowLeft A',-1),right=arrow('Right ▶','ArrowRight D',1);
-    foot.replaceChildren(left,right,skip);left.focus({preventScroll:true});
+    foot.replaceChildren(left,right);left.focus({preventScroll:true});
     last=challengeNow();frame=requestAnimationFrame(tick);
   });
-  const skip=contButton('Skip drive',()=>{
-    if(!active()||applied)return;
-    applied=true;cancelAnimationFrame(frame);
-    nextQ();$('choices').querySelector('button')?.focus({preventScroll:true});
-  });
-  foot.append(start,skip);paint();start.querySelector('button').focus({preventScroll:true});
+  foot.append(start);paint();start.querySelector('button').focus({preventScroll:true});
 }
 
 function rollWage(el, amt, animate){
@@ -12028,11 +12022,11 @@ function reelPreviewQueueOK(item,cal) {
   return item.preview===true ? cal[item.w].gap==null && !item.e && item.txt==='' :
     item.preview==null && cal[item.w].gap==='media';
 }
-function commitReelWeek(item,target,quick) {
+function commitReelWeek(item,target) {
   const cell=s.mo.cal[item.w];
   if(item.preview && cell.gap!=null)return false;
   if(item.preview)snubAsk(weekAsk(item.w),[item]);
-  cell.gap=!quick && target==='booker'?'reel-pitch':'media';
+  cell.gap=target==='booker'?'reel-pitch':'media';
   return true;
 }
 function returnFromReelPreview(item) {
@@ -12047,7 +12041,6 @@ function interstateTapeQuality(it,result) {
   if(it.venue!=='interstate' || result.method) return '';
   return !result.changedFinish && !result.fumbled && it.b.heat>=3 ? 'usable' : 'study';
 }
-const originalReelPost=()=>({kind:'media-video',e:{ca:4}});
 const REEL_LEGACY={arena:'camera',opponent:'Archived footage',shot:'exchange',heat:3,trust:2,outcome:'unknown'};
 function matchReelCut(source, target, cut) {
   const [open,close] = cut;
@@ -12125,31 +12118,30 @@ function renderMatchReel(it) {
       card.append(frame(key),title);frames.append(card);
     }
   }
-  const finish=(quick=false)=>{
-    if (done || !panel.isConnected || s.q?.[s.qi]!==it || !quick && selected.length!==2) return;
-    if (!commitReelWeek(it,target,quick)) return;
+  const finish=()=>{
+    if (done || !panel.isConnected || s.q?.[s.qi]!==it || selected.length!==2) return;
+    if (!commitReelWeek(it,target)) return;
     done=true;
-    const result=quick ? originalReelPost() : matchReelCut(source,target,selected);
+    const result=matchReelCut(source,target,selected);
     const shotText=selected.map(key=>shots[key].title.toLowerCase()).join(', then ');
-    const text=quick ? 'You post the uncut exchange with the crowd audible and put the full match link underneath.' :
-      target==='fans' ? 'Your post cuts from '+shotText+'. You credit the operator and leave the ring audio in. It gives people who missed the show a glimpse of the night.' :
+    const text=target==='fans' ? 'Your post cuts from '+shotText+'. You credit the operator and leave the ring audio in. It gives people who missed the show a glimpse of the night.' :
         'You send a private cut: '+shotText+'. The full match link is right underneath. '+
         (route ? 'You ask '+route.name+' about another '+route.show+' date. There’s no booking yet.' : 'The booker can watch the whole match for context.');
-    const goodwill=!quick && target==='booker' && earnsReelGoodwill(route,source,selected,s);
+    const goodwill=target==='booker' && earnsReelGoodwill(route,source,selected,s);
     const effects={...result.e};
     if (it.e?.rp) effects.rp=(effects.rp || 0)+it.e.rp;
-    if (!quick && target==='booker') {
+    if (target==='booker') {
       if (goodwill) s.rel[route.venue]=(s.rel[route.venue]||0)+1;
     }
     delete s.f.matchHighlights; delete s.matchReel;
-    s.q.splice(s.qi,1,R({...result, speaker:target==='booker'&&!quick?'Booking pitch':'Your wrestling page',
-      head:quick?'The original clip':target==='fans'?'Your reel is live':'The booker has your reel',
+    s.q.splice(s.qi,1,R({...result, speaker:target==='booker'?'Booking pitch':'Your wrestling page',
+      head:target==='fans'?'Your reel is live':'The booker has your reel',
       txt:text+(goodwill?' '+route.name+' keeps the clip on file. You’ve gained some goodwill, not a date.':'')+(it.txt ? ' '+it.txt.trim() : ''),e:effects,ctx:it.ctx,w:it.w,mood:'h'}));
     renderQ();
   };
   const paint = (focus='') => {
     for (const el of targets.children) el.setAttribute('aria-pressed',String(el.dataset.target===target));
-    briefing.textContent=target==='fans' ? (hot?'Crowd → finish for views. Exchange → finish for Crowd Appeal. Exchange → crowd for followers.':'Quiet room: exchange → finish builds Crowd Appeal. The original clip is quicker and may get more views.') :
+    briefing.textContent=target==='fans' ? (hot?'Crowd → finish for views. Exchange → finish for Crowd Appeal. Exchange → crowd for followers.':'Quiet room: exchange → finish builds Crowd Appeal.') :
       (route ? 'Ask '+route.name+' for another '+route.show+' date. ' : '')+'Show your timing before the finish. No public views.';
     drawMonitor();
     bank.replaceChildren();
@@ -12190,7 +12182,6 @@ function renderMatchReel(it) {
     } else preview.textContent=selected.length?'Pick one more shot for the ending.':'Pick two shots in the order you want them seen.';
     exportBtn.disabled=!ready;
     exportBtn.textContent=target==='fans'?'Post this cut publicly':route?'Send privately to '+route.name:'Send a private introduction';
-    quickBtn.hidden=target!=='fans';
     if(focus)bank.querySelector('[data-shot="'+focus+'"]')?.focus({preventScroll:true});
   };
   for (const [value,label] of [['fans','Public · Fans'],['booker',route?'Private · '+route.name:'Private · Booker']]){
@@ -12198,11 +12189,7 @@ function renderMatchReel(it) {
     tab.dataset.target=value;targets.append(tab);
   }
   const exportBtn=makeBtn('Post this cut',()=>finish(),'reel-export');
-  const quickBtn=makeBtn('Post the original clip',()=>finish(true),'reel-original');
-  const original=originalReelPost(), appeal=Math.min(100-s.ca,original.e.ca);
-  const reach=previewCareerNumbers(original.kind,s.ca+appeal);
-  appendChoicePreview(quickBtn,'+'+appeal+' Crowd Appeal · +'+reach.gained+' followers · '+reach.views+' views');
-  actions.append(exportBtn,quickBtn);
+  actions.append(exportBtn);
   actions.toggleAttribute('data-reel-preview',it.preview===true);
   if(it.preview) actions.append(makeBtn('Back to Your Week',()=>{
     if(!done && returnFromReelPreview(it))renderQ();
@@ -12350,8 +12337,9 @@ function renderMerchTable(it) {
   let job, nextArrival=0;
   const sellText = () => sold ? 'You count $'+(sold*MERCH_PRICE)+' in the tin from '+sold+' '+(sold===1?'shirt':'shirts')+'.' :
     'You pack the shirts back into the box. No sales tonight.';
+  const canClose=()=>!!mode && (!merchCount(stock) || next===orders.length && q.length===0);
   const receipt = () => {
-    if(done || !panel.isConnected || s.q?.[s.qi]!==it) return;
+    if(done || !panel.isConnected || s.q?.[s.qi]!==it || !canClose()) return;
     done=true; cancelChallengeJob(job);
     const extra = mode==='rush' && clean>=3 ? 1 : 0;
     const gain = Math.min(3,served)+extra;
@@ -12475,6 +12463,7 @@ function renderMerchTable(it) {
     serveButton.disabled=!active || (shortage?!available:!merchCount(tray));
     clearButton.disabled=!merchCount(tray);
     passButton.disabled=!active;
+    finishButton.disabled=!canClose();
   }
   function pulse(force=false) {
     if(done || !panel.isConnected) return;
@@ -12514,7 +12503,7 @@ function renderMerchTable(it) {
     if(mode || done) return;
     mode=style;
     buttons.replaceChildren(serveButton,clearButton,passButton,finishButton);
-    message.textContent='Pick a fan, add the right sizes, then serve.';
+    message.textContent='Pick a fan, add the right sizes, then serve. Close once the queue’s done or you sell out.';
     panel.querySelector('.merch-keys').hidden=false;
     pulse(true);
     fans.querySelector('button')?.focus({preventScroll:true});
@@ -12522,8 +12511,8 @@ function renderMerchTable(it) {
   header.textContent='$'+MERCH_PRICE+' PER SHIRT';
   till.textContent='Stock: '+merchOrderLine(stock);
   message.textContent='Read each size order and serve the matching shirts. Unsold stock carries over.';
-  buttons.append(makeBtn('Open the table · Untimed',()=>begin('steady')), makeBtn('Start the rush · Timed',()=>begin('rush')),makeBtn('Pack up without selling',receipt,'merch-close'));
-  [...buttons.children].forEach((button,i)=>ComicHud.careerArt(button,i===2?'crew':'merch'));
+  buttons.append(makeBtn('Open the table · Untimed',()=>begin('steady')), makeBtn('Start the rush · Timed',()=>begin('rush')));
+  [...buttons.children].forEach(button=>ComicHud.careerArt(button,'merch'));
   buttons.firstElementChild.focus({preventScroll:true});
 }
 
@@ -12564,15 +12553,16 @@ function renderCanteenShift(it) {
     if(shortcut)el.setAttribute('aria-keyshortcuts',shortcut);
     return el;
   };
-  function closeShift(skipped=false) {
-    if(done || !panel.isConnected || s.q?.[s.qi]!==it) return;
+  const serviceOver=()=>!!mode && pending===orders.length && queue.length===0;
+  function closeShift() {
+    if(done || !panel.isConnected || s.q?.[s.qi]!==it || !serviceOver()) return;
     done=true; cancelChallengeJob(job);
     s.f.canteenShiftDone=true;
     const extra=clean===orders.length&&mode==='rush'?2:clean>=4?1:0;
-    const performance=skipped ? 'You serve the food and wash the trays.' : served+' of '+orders.length+' orders go out before you close the window.';
+    const performance=served+' of '+orders.length+' orders go out before you close the window.';
     const note=extra ? ' Tara didn’t have to leave the door to clear the queue.' : ' You hand over the float to Tara.';
     const txt=performance+note+' Your feet ache. The takings belong to Redgum, not you. No pay, and no promise of a match.';
-    s.q.splice(s.qi,1,R({kind:'canteen-receipt',speaker:'Redgum canteen',head:skipped?'Worked the counter':'The window comes down',
+    s.q.splice(s.qi,1,R({kind:'canteen-receipt',speaker:'Redgum canteen',head:'The window comes down',
       txt,e:{rp:2+extra,bod:-2},ctx:CANTEEN_CONTEXT,mood:extra?'h':'n'}));
     renderQ();$('choices').querySelector('button')?.focus({preventScroll:true});
   }
@@ -12679,6 +12669,7 @@ function renderCanteenShift(it) {
       : 'Pick a ticket to start a tray.';
     serve.disabled=!selected || !Object.keys(tray).length;
     clear.disabled=!Object.keys(tray).length;
+    end.disabled=!serviceOver();
     paintClocks(challengeNow());
     const same=(keyFocus && pass.querySelector('[data-food="'+keyFocus+'"]')) ||
       (batchFocus && pass.querySelector('[data-batch="'+batchFocus+'"]')) ||
@@ -12723,8 +12714,8 @@ function renderCanteenShift(it) {
     if(b&&!b.disabled){e.preventDefault();b.click();}
   });
   sub.textContent='NO PAY';
-  status.textContent='Working the shift earns +2 Rep and costs 2 Body even if you skip service. Clean orders can earn up to 1 extra Rep untimed, or 2 in the timed rush.';
-  actions.append(btn('Work the counter · Untimed',()=>begin('steady')),btn('Start the rush · Timed',()=>begin('rush')),btn('Skip service game',()=>closeShift(true)));
+  status.textContent='The shift earns +2 Rep and costs 2 Body. Clean orders can earn up to 1 extra Rep untimed, or 2 in the timed rush. Serve the whole queue before closing.';
+  actions.append(btn('Work the counter · Untimed',()=>begin('steady')),btn('Start the rush · Timed',()=>begin('rush')));
   box.replaceChildren(panel);actions.firstElementChild.focus({preventScroll:true});
 }
 
@@ -12781,13 +12772,12 @@ function renderTapeStudy(it) {
   let round=0, score=0, settled=false;
   const reads=tapeReadsFor(it);
   const base=Math.min(30-s.sk, it.e.sk), bonus=base<30-s.sk;
-  const finish = (played) => {
-    if (settled || !tape.isConnected || s.q?.[s.qi]!==it) return;
+  const finish = () => {
+    if (settled || !tape.isConnected || s.q?.[s.qi]!==it || round!==reads.length) return;
     settled=true;
-    const earned=played && score===reads.length && bonus;
+    const earned=score===reads.length && bonus;
     const txt=it.txt+' '+(earned ? 'You read both cues without a prompt. You keep both notes for the next time you’re in there.' :
-      played ? 'You rewind the exchanges and keep the notes. Spotting a cue on tape and getting the timing right in the ring are two different things.' :
-        'You watch both exchanges through and write down the quiet calls, without stopping to quiz yourself.');
+      'You rewind the exchanges and keep the notes. Spotting a cue on tape and getting the timing right in the ring are two different things.');
     s.q.splice(s.qi,1,R({kind:'tape',speaker:'Tape Study',head:earned ? 'You caught both cues' : 'Two notes for next time',
       txt,e:{...it.e, sk:it.e.sk+(earned ? 1 : 0)},w:it.w,ctx:it.ctx,mood:'n'}));
     renderQ();
@@ -12822,14 +12812,12 @@ function renderTapeStudy(it) {
           if(!next.isConnected) return;
           delete tape.dataset.readResult;
           round++;
-          if(round<reads.length)renderFrame(); else finish(true);
+          if(round<reads.length)renderFrame(); else finish();
         };
         roundBox.append(note,next);next.focus({preventScroll:true});
       };
       list.append(button);
     }
-    const skip=addUntimedButton(roundBox,()=>finish(false));
-    skip.textContent=base?'Watch without the drill (+'+base+' Skill)':'Watch without the drill';
     const footer=document.createElement('span'); footer.className='tape-upside';
     footer.textContent=bonus?'Read both cues for +1 extra Skill. No timer.':'Read both cues at your own pace. No timer.';
     roundBox.append(footer);
@@ -12888,14 +12876,6 @@ function cancelChallengeJobs() {
   for (const job of challengeJobs) cancelChallengeJob(job);
 }
 
-function addUntimedButton(container, onClick) {
-  const button = document.createElement('button');
-  button.type = 'button'; button.className = 'choice-btn untimed-choice';
-  button.textContent = 'Back';
-  button.onclick = onClick;
-  container.append(button);
-  return button;
-}
 const TIMING_BURST = { perfect:['PERFECT!','DEAD ON!','YES!'], hit:['NICE!','ON THE BEAT!','CLEAN!'], early:['EARLY!','TOO SOON!','WAIT!'], late:['LATE!','A BEAT LATE!','GONE!'] };
 function runTimingBeat(box, prompt, onDone, opts = {}) {
   box.replaceChildren();
@@ -22962,7 +22942,6 @@ function runPackDown(box, onDone, opts = {}) {
     done = true; cancelChallengeJob(clockJob);
     wrap.dataset.result = mistakes === 0 ? 'hit' : 'miss';
     wrap.dataset.mistakes = String(mistakes);
-    skip.disabled = true;
     delayChallenge(wrap, () => say(timedOut ? 'TIME’S UP · CREW FINISHED IT' : mistakes === 0 ? 'CLEAN LOAD!' : mistakes === 1 ? 'GOOD ENOUGH' : 'MESSY LOAD', mistakes === 0 ? 'ok' : 'bad'), quiet ? 0 : 380);
     playCues(mistakes === 0 ? ['clap', 'clap'] : []);
     delayChallenge(wrap, () => onDone(mistakes), FAST ? 60 : 1150);
@@ -23028,12 +23007,6 @@ function runPackDown(box, onDone, opts = {}) {
     };
     jobs.append(b);
   }
-  const skip = addUntimedButton(wrap, () => {
-    if (done) return;
-    done=true; cancelChallengeJob(clockJob);
-    onDone(null);
-  });
-  skip.textContent='Load at normal pace';
   box.append(wrap);
   wrap.scrollIntoView({ block:'nearest' });
   jobs.querySelector('button').focus({ preventScroll:true });
@@ -26888,7 +26861,7 @@ function renderInvisibleExhibition(run,scene,beat,{panel,controls,el,pick,step,h
   if(!result){
     const wait=pick('Read the ropes',()=>choose('wait'));wait.dataset.exhibitionCall='wait';
     const chase=pick('Charge at the noise',()=>choose('chase'));chase.dataset.exhibitionCall='chase';
-    controls.append(wait,chase,pick('Skip the exhibition',()=>{run.backstage.shot++;step();}));wait.focus({preventScroll:true});
+    controls.append(wait,chase);wait.focus({preventScroll:true});
   }else{
     controls.append(next);next.disabled=timed;
     if(timed){
@@ -27127,7 +27100,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       if(after){if(kayfabeNext(run))step();}else{staged.shot++;step();}
     });
     next.dataset.sceneNext='';
-    if(!after && scenes.length>1)controls.append(pick('Skip to the card',()=>{staged.shot=scenes.length;step();}));
+    if(!after && scenes.length>1 && !scenes.slice(staged.shot).some(item=>item.exhibition))controls.append(pick('Skip to the card',()=>{staged.shot=scenes.length;step();}));
     controls.append(next);
     if(reckoningPlay){
       next.disabled=true;

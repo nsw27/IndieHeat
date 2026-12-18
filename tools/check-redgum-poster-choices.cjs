@@ -35,14 +35,30 @@ const {pathToFileURL}=require('node:url');
       }
       await go('The Kitchen','Kitchen',59);
       await page.getByRole('button',{name:/Work the counter. Don’t make it weird/i}).click();
-      assert.match(await page.locator('.canteen-status').innerText(),/\+2 Rep and costs 2 Body.*skip service.*1 extra Rep untimed.*2 in the timed rush/i);
+      assert.match(await page.locator('.canteen-status').innerText(),/\+2 Rep and costs 2 Body.*1 extra Rep untimed.*2 in the timed rush/i);
       for(const card of await page.locator('.canteen-actions button').all())await fit(card);
-      await page.getByRole('button',{name:'Skip service game'}).click();
+      assert.equal(await page.locator('.canteen-actions button').count(),2);
+      await page.getByRole('button',{name:/work the counter · untimed/i}).click();
+      const close=page.getByRole('button',{name:'Close the window'});
+      const orders=await page.evaluate(()=>CANTEEN_ORDERS.map(([,food])=>food));
+      for(const order of orders){
+        assert.equal(await close.isDisabled(),true);
+        for(const [food,n] of Object.entries(order)){
+          const portion=page.locator('.canteen-game [data-food='+food+']');
+          for(let i=0;i<n;i++){
+            if(await portion.isDisabled())await page.locator('.canteen-game [data-batch='+food+']').click();
+            await portion.click();
+          }
+        }
+        await page.getByRole('button',{name:'Serve order',exact:true}).click();
+      }
+      assert.equal(await close.isEnabled(),true);
+      await close.click();
       const stats=()=>page.evaluate(()=>[s.mon,s.bod,s.rp,!!s.f.canteenShiftDone]);
-      assert.deepEqual(await stats(),[59,69,21,true]);
+      assert.deepEqual(await stats(),[59,69,22,true]);
       await page.reload();
       await page.locator('#contBtn').click();
-      assert.deepEqual(await stats(),[59,69,21,true],'Reload keeps the result without charging for the shift again');
+      assert.deepEqual(await stats(),[59,69,22,true],'Reload keeps the result without charging for the shift again');
       assert.deepEqual(errors,[]);
       await context.close();
       console.log(width+'×'+height+': merch prices/eligibility and kitchen stakes, controls and receipt reload match.');
