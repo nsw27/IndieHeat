@@ -6,8 +6,9 @@ const IndieController=(()=>{
   const editable='input[type=text],input[type=search],input:not([type]),textarea';
   const vectors={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
   const buttons={0:'accept',1:'back',2:'erase',4:'previous',5:'next',9:'menu'};
-  let mode=false, textEntry=null, recentField=null, heldDirection='', repeatAt=0;
+  let mode=false, textEntry=null, recentField=null;
   const previous=new Map();
+  const repeat=new Map();
 
   function scope(){
     const active=document.activeElement?.closest('dialog[open]');
@@ -25,12 +26,21 @@ const IndieController=(()=>{
     if(!el)return;
     el.focus({preventScroll:true});
     if(scroll)el.scrollIntoView({block:'nearest',inline:'nearest'});
+    if(mode)el.dispatchEvent(new CustomEvent('indie-controller-focus',{bubbles:true}));
   }
   function prime(root){
     const active=document.activeElement;
     if(active&&root.contains(active)&&active.matches(clickable)&&available(active))return active;
-    const priority=root.querySelector('#nameIn, [autofocus], .move-slide-confirm:not(:disabled), button[data-primary=cont]');
-    const fallback=available(priority)?priority:controls(root)[0];
+    // Dynamic scenes replace the focused button. Return to the current action,
+    // not the Pause button or a decorative link above it.
+    const preferred=root.id==='play'?
+      ['.timing-hit','.move-slide-confirm','button[data-primary=cont]','#choices button']:
+      root.id==='chapter'?['#chBtn']:
+      root.id==='kayfabe'?['.ring-walkout button','.ktv-roster [aria-pressed=true]','#ktvControls button']:
+      root.id==='circuitMenu'?['#circuitRoster [aria-pressed=true]','#resumeCircuit','#showCircuitRoster']:
+      root.id==='title'?['#contBtn','#startBtn']:
+      root.id==='name'?['#nameIn']:['[autofocus]'];
+    const fallback=preferred.flatMap(sel=>[...root.querySelectorAll(sel)]).find(available)||controls(root)[0];
     selectFocus(fallback,false);
     return fallback;
   }
@@ -170,14 +180,18 @@ const IndieController=(()=>{
         return;
       }
       if(root.tagName==='DIALOG'){cancelDialog(root);return;}
-      if(action==='menu'&&(root.id==='play'||root.id==='chapter')){
-        root.querySelector('#notebookBtn')?.click();
+      if((action==='menu'&&root.id==='play')||root.id==='chapter'){
+        root.querySelector('#notebookBtn,#pauseFromChapter')?.click();
         if(!document.getElementById('careerNotebook')?.open)window.openNotebook?.();
         return;
       }
       if(root.id==='circuitMenu')root.querySelector('#circuitBack')?.click();
       else if(root.id==='name')root.querySelector('#nameBack')?.click();
-      else if(root.id==='kayfabe')root.querySelector('#kayfabePauseBtn:not([hidden]), #kayfabeMainMenu:not([hidden])')?.click();
+      else if(root.id==='kayfabe'){
+        const rosterBack=root.querySelector('[data-controller-back]');
+        const exit=root.querySelector('#kayfabePauseBtn:not([hidden]), #kayfabeMainMenu:not([hidden])');
+        (action==='back'&&available(rosterBack)?rosterBack:exit)?.click();
+      }
       else if(root.id==='play'){
         const cancel=[...root.querySelectorAll('#choices button')].find(x=>available(x)&&
           /^(back to calls|back to moves|back to match choices)$/i.test(x.textContent.trim()));
@@ -188,9 +202,15 @@ const IndieController=(()=>{
     const direction=action==='previous'?'left':action==='next'?'right':action;
     const horizontal=direction==='left'||direction==='right';
     if(action==='accept'){
+      if(active?.matches('#circuitRoster [data-circuit-wrestler]')){root.querySelector('#startCircuit:not(:disabled)')?.click();return;}
       if(active?.matches(editable)){openKeyboard(active);return;}
       if(active?.tagName==='SELECT'){changeSelect(active,1);return;}
       active?.click();return;
+    }
+    if(horizontal&&root.id==='title'&&active?.matches('.mode-panel')){
+      const cards=[...root.querySelectorAll('.mode-panel')].filter(available);
+      selectFocus(cards[cards.indexOf(active)+(direction==='left'?-1:1)]);
+      return;
     }
     if(horizontal&&active?.tagName==='SELECT'){changeSelect(active,direction==='left'?-1:1);return;}
     if(horizontal&&root.id==='play'){
@@ -228,18 +248,25 @@ const IndieController=(()=>{
     if(document.hidden||typeof navigator.getGamepads!=='function')return;
     let pads;try{pads=Array.from(navigator.getGamepads()).filter(p=>p?.connected&&p.mapping==='standard');}catch{return;}
     const ids=new Set(pads.map(p=>p.index));
-    for(const id of previous.keys())if(!ids.has(id))previous.delete(id);
-    if(!pads.length){heldDirection='';return;}
-    for(const pad of pads){
+    for(const id of previous.keys())if(!ids.has(id)){previous.delete(id);repeat.delete(id);}
+    const inputs=pads.map(pad=>{
       const {on,dir}=controlsFor(pad), was=previous.get(pad.index)||[];
       const action=Object.keys(buttons).find(i=>on(Number(i))&&!was[i]);
       previous.set(pad.index,Array.from(pad.buttons,b=>b.pressed));
-      if(action){padMode(true);act(buttons[action]);return;}
-      if(!dir){heldDirection='';continue;}
-      if(dir!==heldDirection || now>=repeatAt){
-        repeatAt=now+(dir===heldDirection?125:315);heldDirection=dir;
-        padMode(true);act(dir);return;
-      }
+      if(!dir)repeat.delete(pad.index);
+      return {id:pad.index,dir,action};
+    });
+    const button=inputs.find(input=>input.action);
+    if(button){padMode(true);act(buttons[button.action]);return;}
+    for(const {id,dir} of inputs){
+      if(!dir)continue;
+      const last=repeat.get(id), root=scope(), same=last?.dir===dir;
+      // A held direction cannot spill into the next screen or dialog.
+      if(same && (last.root!==root || now<last.at))continue;
+      const arcade=root.id==='play'&&root.querySelector('.drive-arcade[data-live=true]');
+      if(same&&arcade)continue;
+      repeat.set(id,{dir,root,at:now+(same?125:315)});
+      padMode(true);act(dir);return;
     }
   }
 
