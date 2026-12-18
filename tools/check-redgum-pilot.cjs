@@ -16,7 +16,7 @@ const {resolve}=require('node:path');
     Object.assign(s,{name:'Sam',ringName:'Bushido',babyfaceNamed:true,scene:story.findIndex(sc=>sc.stage===4),stageSeen:4,monthN:2,mon:300,bod:85,rp:22,sk:5,mode:'month'});
     s.known.bcw=true;s.f.mercBurn=2;
     s.mo={offers:[{id:'shed',v:'bcw',w:0,name:'A Redgum show in the shed',vague:false,flav:''}],cal:[{show:'shed'},{},{},{}],picked:['shed'],played:0};
-    s.q=[{t:'show',w:0}];s.qi=0;busy=false;showScreen('play');buildTimeline();renderQ();finishTyping();
+    s.q=[{t:'show',w:0}];s.qi=0;busy=false;showScreen('play');buildTimeline();show();finishTyping();
    };
    window.shedMoves=()=>[...$('choices').querySelectorAll('button[data-move]:not([data-locked])')].map(b=>b.dataset.move);
   });
@@ -82,7 +82,7 @@ const {resolve}=require('node:path');
     const prevOpp=await p.evaluate(()=>s.lastSinglesOpponent);
     assert.notEqual(await p.evaluate(()=>s.q[s.qi].bout.opp),prevOpp);
     await p.locator('[data-show-approach=talk]').click();
-    await adv();
+    if((await state()).type!=='bout')await adv();
     for(let i=0;i<8;i++){
      const st=await state();if(st.type!=='bout')break;
      const candidates=await p.evaluate(()=>shedMoves());

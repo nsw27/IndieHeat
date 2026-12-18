@@ -9136,7 +9136,8 @@ function genPost(cfg, scene){
 /* Post-match: winner celebrates or cuts a promo, loser storms or sells, then the hunt for your pay */
 function postBeats(v, won, opp, cfg, vague, ctx){
   const B = [], c = { opp, Opp:capF(opp) };
-  if (cfg.ending === 'elimination') B.push(L('narr', won
+  if (cfg.routineAfter) { /* The match recap already covered the finish. */ }
+  else if (cfg.ending === 'elimination') B.push(L('narr', won
     ? 'The announcer waits for the referee to point at you. You’re the only one left in the ring. The bloke you were meant to go out for is already at the curtain.'
     : 'You pick yourself up on the floor. The rumble is still going. By the time you reach the curtain, somebody else is halfway over the top rope.', 'n', {lm:won ? 'h' : 'n'}));
   else if (cfg.method==='medical') B.push(L('narr','The announcer says the referee stopped the match for assessment. Nobody’s hand goes up.',null, {lm:'s'}));
@@ -10227,6 +10228,9 @@ function renderCal(){
 /* ---------- Queue rendering ---------- */
 function renderQ(){
   dismissPosterSplash();
+  // Direct queue transitions must not keep the booking board's grid/footer
+  // over a match: the board styles can push Continue below the viewport.
+  if(s.mode!=='board')$('vn').classList.remove('booking-board');
   document.querySelector(".promo-vf")?.remove(); $("vn")?.classList.remove("promo-live");
   let it = s.q[s.qi];
   if (it.t === 'gap' || it.t === 'monthEnd') {
@@ -15289,6 +15293,7 @@ function genShow(w){
     if(recall==='threat')bout.b.trust=Math.min(1,bout.b.trust);
     else if(history!=='burned')bout.b.trust=Math.max(3,bout.b.trust);
   }
+  if(history==='overruled' && circuitShortchangesComeback(bout.b))bout.b.heelCut=true;
   if (bookedWinCanBeStolen(s,bout.b,o,w)) bout.b.finishSwerve=true;
   const pilot=!s.circuit && o.v==='bcw' && curStage()>=4 && curStage()<7 && !s.f.shedPilot &&
     !o.reply && !o.held && !o.clipCard && !o.carny && !o.publicShow && !o.vague && !o.earnedFeature && !o.rumble &&
@@ -15587,6 +15592,11 @@ const CIRCUIT_APPROACHES=Object.freeze({
   'circuit-heel':{persona:'heel',crowd:2,trust:-1,line:'You needle the home fans. They boo you all the way to the bell. Your opponent asks you not to make this about him.'},
   'circuit-selfish':{persona:'selfish',crowd:1,trust:-1,appeal:2,rep:-1,line:'You get the crew to film your entrance instead of the other wrestler’s. That clip is yours. He notices what you took.'}
 });
+function circuitShortchangesComeback(b){
+  return !!b.circuitHeadline && b.circuitHeadline>1 && (b.caller==='bully' || b.caller==='veteran') &&
+    (b.format==null || b.format==='feature') && !b.carny && !b.politics && !b.liberty && !b.tag && !b.interruptions &&
+    !['curfew','camera'].includes(b.production);
+}
 function recordCircuitApproach(state,b,opponent,approach) {
   const plan=CIRCUIT_APPROACHES[approach];
   if(!plan || !b.circuitHeadline || !circuitYear(state))return null;
@@ -15598,6 +15608,7 @@ function recordCircuitApproach(state,b,opponent,approach) {
     b.trust=boutLimit(b.trust+plan.trust,4);
   }
   if(plan.persona==='selfish' && state.peers[opponent]!=='burned')state.peers[opponent]='overruled';
+  if(plan.persona==='selfish' && circuitShortchangesComeback(b))b.heelCut=true;
   b.circuitPersona=plan.persona;
   return plan;
 }
@@ -15610,7 +15621,8 @@ function showCallChoiceRead(it, approach) {
   if(b.circuitHeadline && angle?.line) {
     const heat=boutLimit(b.heat+angle.crowd,6)-b.heat,trust=boutLimit(b.trust+angle.trust,4)-b.trust;
     return [CIRCUIT_PERSONAS[angle.persona].name,heat?'+'+heat+' Opening Crowd':'Crowd already full',trust?'−1 Starting Trust':'Trust already empty',
-      ...(angle.appeal?choiceStatLabels({ca:angle.appeal,rp:angle.rep}).concat('Opponent remembers next time'):[])].join(' · ');
+      ...(angle.appeal?choiceStatLabels({ca:angle.appeal,rp:angle.rep}).concat('Opponent remembers next time'):[]),
+      ...(angle.persona==='selfish'&&circuitShortchangesComeback(b)?['Risk: he wants to cut your comeback short']:[])].join(' · ');
   }
   if (['talk','check','fire','lift'].includes(approach))
     return showCallPrepRead({...b, wind:showCallArrivalStamina(it)}, approach)+(b.circuitHeadline && angle?' · '+CIRCUIT_PERSONAS[angle.persona].name:'');
@@ -15640,7 +15652,7 @@ function startingPeerTrust(history) {
 // Reuse the relationship that already seeds the next match's Trust.
 function ordinaryPeerTrade(state,it,move) {
   const {b,opp}=it;
-  if (state.circuit || !Object.hasOwn(OPP_CALLERS,opp) || b.trainingDebut || b.lastLocal) return null;
+  if (state.circuit && !circuitYear(state) || !Object.hasOwn(OPP_CALLERS,opp) || b.trainingDebut || b.lastLocal) return null;
   const before=state.peers[opp] || null, trade=move ? ringTradeResponse(b,move) : b.ringTrade;
   if (!['shared','took'].includes(trade) || ![null,'trusted','overruled'].includes(before)) return null;
   const after=trade==='shared'?'trusted':'overruled';
@@ -15663,8 +15675,7 @@ function finishRingTrade(state,it,result) {
   const {b,opp,venue}=it;
   const clean=!result.method && !result.changedFinish && !result.fumbled &&
     (b.finish==='draw' ? !!result.draw : result.won===(b.finish==='win'));
-  if(state.circuit) return '';
-  if(b.carny==='party') {
+  if(!state.circuit && b.carny==='party') {
     if(b.partyRough) {
       const before=state.rel[venue]||0;
       state.rel[venue]=Math.max(-4,before-1);
@@ -15802,7 +15813,7 @@ function renderShowCall(it){
     bout.rematchPlan === 'grudge' ? ' He points at his name on the poster. “This time I’m getting the pin.”' :
     it.history === 'burned' ? ' He remembers you changing the finish last time.' :
     it.history === 'bumped' ? ' He asks if anybody else’s name was in your slot before you got here.' :
-    it.history === 'overruled' ? ' Cal asks if he’s allowed to call his own spots this time.' :
+    it.history === 'overruled' ? ' '+opp+' asks if he’s allowed to call his own spots this time.' :
     it.history === 'ride-refused' ? ' Shane is still short with you about the lift. He’s not keen to add anything to the call.' :
     it.history === 'reported-pressure' ? ' He’s still telling people you made him look bad in front of the ref. He doesn’t volunteer anything beyond the agreed finish.' :
     it.history === 'trusted' ? ' He nods. “Last one was good. Let’s do it again.”' : '';
@@ -15976,7 +15987,8 @@ function renderShowCall(it){
     btn.className = 'choice-btn';
     btn.textContent = label;
     btn.dataset.showApproach = approach;
-    appendChoicePreview(btn, showCallChoiceRead(it, approach));
+    const next=quickBellPrep(bout,approach)?' · Goes straight to the show':'';
+    appendChoicePreview(btn, showCallChoiceRead(it, approach)+next);
     btn.onclick = () => {
       if (!btn.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
@@ -15990,7 +16002,18 @@ function renderShowCall(it){
     message + ((bout.held || b.redgumPaid) && promised ? ` The booker quoted $${promised} for the date.` : ''));
 }
 
+const BELL_PREP_LABELS=Object.freeze({
+  talk:'Walked through the match',check:'Checked the ring',fire:'Worked the front row',
+  'circuit-heel':'Wound up the home crowd','circuit-selfish':'Put your entrance on camera'
+});
+function quickBellPrep(bout,approach){
+  const b=bout.b;
+  return Object.hasOwn(BELL_PREP_LABELS,approach) && Number.isInteger(bout.w) && !b.drill && !b.tag && !b.mask &&
+    !b.politics && !b.carny && !b.storySpot && !b.redgumPilot && !b.reelAgenda && !b.rookie && !b.interruptions &&
+    !b.awardCard && b.format!=='rumble' && bout.venue!=='country' && !bout.rematchPlan;
+}
 function takeShowCall(it, approach){
+  if(s.q?.[s.qi]!==it)return;
   const { bout, ctx, w } = it;
   const country = bout.venue === 'country';
   if (country && approach !== 'pull' && (approach==='lift' || s.mon<it.fare)) return;
@@ -16066,9 +16089,18 @@ function takeShowCall(it, approach){
     const txt = lift && bout.b.production ? setup + ' ' + SHOW_CARDS[bout.venue].call
       : setup + (!s.circuit ? showTripPaidLine(it,lift) :
         bout.venue === 'av' ? ' Fuel, parking, food and gear for the show cost you fifty.' : '');
-    s.q.splice(s.qi, 1, R({ ...payoff, head:lift ? 'A seat in the van' : 'Ready for the bell',
-      txt:txt+crewLine+passengerLine, e:lift ? { bod:-2 } : { ...trip, ...(practiced ? {sk:1} : {}), ...(angle?.appeal?{ca:angle.appeal,rp:angle.rep}:{}) }, look:'wrestler',
-      mood:lift ? 'tired' : 'd' }), ...entranceMicQueue(bout), ...circuitMicQueue(bout), bout);
+    const joined=[...entranceMicQueue(bout),...circuitMicQueue(bout),bout];
+    const effects=lift?{bod:-2}:{...trip,...(practiced?{sk:1}:{}),...(angle?.appeal?{ca:angle.appeal,rp:angle.rep}:{})};
+    if(quickBellPrep(bout,approach)){
+      const {old,real}=applyEffects(effects);
+      const heading=BELL_PREP_LABELS[approach];
+      recordStatReceipt(heading,real);
+      tallyMonth(payoff,real);
+      bout.b.bellPrep=[heading,...choiceStatLabels(real)].join(' · ');
+      s.q.splice(s.qi,1,...joined);
+      updateBars(old);
+    } else s.q.splice(s.qi,1,R({...payoff,head:lift?'A seat in the van':'Ready for the bell',
+      txt:txt+crewLine+passengerLine,e:effects,look:'wrestler',mood:lift?'tired':'d'}),...joined);
     }
   }
   renderQ();
@@ -20770,6 +20802,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   if (b.phase>1 && b.prep?.drilled) prepLabels.push('Training drill ready');
   if (b.flare) prepLabels.push(INJURIES[b.flare].name + ' flaring up');
 
+  if(b.bellPrep && b.phase===0 && !last)prepLabels.unshift(b.bellPrep);
   if (b.headbands) prepLabels.push('Your headbands in the front row');
   const brief = $('boutBrief'), progress = $('briefProgress');
   // The scripted convention has no calendar week, but it still has a scored crowd brief.
@@ -22972,7 +23005,12 @@ function finishBout(it, result) {
   s.log.push({ stage:curStage(), loc:ctx.loc, t:recap.head + ' vs ' + it.opp });
   if (b.circuitHeadline) {
     const micFallout=circuitMicFallout(s,it,result);if(micFallout)recap.txt+='\n\n'+micFallout;
-    return [recap,circuitHeadlineEnvelope(it)];
+    const paid=circuitHeadlineEnvelope(it);
+    if(paid){
+      recap.e.mon=paid.e.mon;
+      recap.txt+='\n\nHeadline pay: '+fmt('mon',paid.e.mon)+' received, as agreed.';
+    }
+    return [recap];
   }
   if(b.redgumPilot && b.redgumPressure==='taken' && !result.changedFinish && !result.method && s.peers[it.opp]!=='burned')
     s.peers[it.opp]='overruled';
@@ -23008,9 +23046,9 @@ function finishBout(it, result) {
     return [recap,{t:'pay',v:it.venue,won,ctx:{...ctx,place:'Framehouse · Pack-down',bg:'backstage'}}];
   }
   const backstage = expo ? {...ctx,place:'Larkhaven · Crew table after the match',bg:'expoCrew'} : afterMatchContext(ctx,false);
-  const condense=!s.circuit && curStage()>=5 && w!=null && !b.storySpot && !b.tag && !b.carny &&
-    !b.ringTrade && !b.reelAgenda && !b.awardCard && !result.changedFinish && !result.method && !result.fumbled && !draw;
-  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, ending, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, reply:it.reply, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny, partyId:b.partyId, condense }, it.vague, backstage);
+  const routineAfter=!s.circuit && w!=null && !b.storySpot && !b.tag && !b.carny &&
+    !b.awardCard && !result.changedFinish && !result.opponentChanged && !result.method && !result.fumbled && !draw;
+  const beats = postBeats(it.venue, won, it.opp, { ask:true, draw, ending, method:result.method, changed:result.changedFinish, tag:!!b.tag, held:it.held, reply:it.reply, travelAdvance:it.travelAdvance, opponentFace:opponentFace(b, it.opp), carny:b.carny, partyId:b.partyId, routineAfter }, it.vague, backstage);
   if (expo) {
     while (beats[0]?.ctx?.place === 'Ringside · After the bell') beats.shift();
     beats.unshift(L('narr',expoWonOver
@@ -24369,6 +24407,7 @@ function validBout(it,state) {
     && (b.careerAccess == null || b.sixBeat && !b.drill && typeof b.careerAccess === 'object'
       && ['crowd','rep','body'].every(stat => typeof b.careerAccess[stat] === 'boolean')
       && (b.careerAccess.condition == null || Number.isInteger(b.careerAccess.condition) && b.careerAccess.condition >= 0 && b.careerAccess.condition <= 100 && typeof b.careerAccess.restricted === 'boolean'))
+    && (b.bellPrep==null || !b.drill && typeof b.bellPrep==='string' && b.bellPrep.length<=240)
     && (b.redgumPilot==null || b.redgumPilot===true && !state.circuit && it.venue==='bcw' && !b.tag && !b.mask && b.sixBeat && b.format==='sprint')
     && (b.redgumPrep==null || b.redgumPilot===true && Object.hasOwn(SHED_PREP,b.redgumPrep))
     && (b.redgumPressure==null || b.redgumPilot===true && ['sold','changed','taken'].includes(b.redgumPressure))
@@ -27793,18 +27832,29 @@ function renderKayfabe(beat=null,meterBefore=null){
       const followers=kayfabeFollowers(run);
       if(followers.length)panel.append(el('p','ktv-tag','CONGREGATION · '+followers.map(key=>KAYFABE_CAST[key].name).join(' / ')));
       const choices=kayfabeAngleKeys(run);
-      if(!angle&&choices.length)for(const key of choices){
-        const copy=kayfabeAngleCopy(run,key);
-        controls.append(pick(copy.name+' · '+copy.benefit,()=>{if(kayfabeAngle(run,key))step();}));
-      }
-      else controls.append(pick('Start match',()=>{
+      const ringBell=()=>{
         if(!kayfabeBell(run))return;
+        if(run.angles[run.round] && run.round!==0 && run.round!==11){
+          const opener=kayfabeAngleCopy(run,run.angles[run.round]);
+          run.log='At the bell: '+opener.benefit+'.';
+        }
         step();
         const tvFighter=(key,name)=>entranceFighter(key,name||KAYFABE_CAST[key].name);
         const heels=['merc','leroy','cleric','rocco','bull','accountant'];
         playRingEntrance({left:tvFighter(run.player),right:tvFighter(rival,card.thrall?'The Hollow Enforcer':''),
           mode:'tv',venue:card.name,heelLeft:kayfabeHeel(run),heelRight:!!card.thrall || heels.includes(rival),crowdRating:kayfabeCrowdRating(run)},()=>playCues(['bell']));
-      }));
+      };
+      if(!angle&&choices.length){
+        const direct=run.round!==0 && run.round!==11 && !card.belt && !card.thrall && choices.every(key=>['crowd','heel','focus'].includes(key));
+        if(direct)panel.append(el('p','ktv-tag','Pick your approach to start the match'));
+        for(const key of choices){
+          const copy=kayfabeAngleCopy(run,key);
+          controls.append(pick(copy.name+' · '+copy.benefit,()=>{
+            if(!kayfabeAngle(run,key))return;
+            if(direct)ringBell();else step();
+          }));
+        }
+      } else controls.append(pick('Start match',ringBell));
     } else if(displayPhase==='recap'){
       const last=run.results.at(-1);
       const animatedPin=beat?.kind==='pin' && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
