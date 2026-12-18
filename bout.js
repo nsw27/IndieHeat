@@ -1039,7 +1039,10 @@ function minimumContactWear(b,move,motion,result,playerLegal) {
   if (['rehearsed-comeback','skill-chain','body-rebound','expo-crossbody','rush'].includes(move) && motion==='strike')
     return ['body-rebound','expo-crossbody','rush'].includes(move) ? 2 : 1;
   if (motion==='slam' || motion==='bump') return 1;
-  if (motion==='near-you' || motion==='near-opp') return move==='pair-near-save'?0:1;
+  // Giving the near fall means taking the bump. Taking the ordinary
+  // cover instead costs more breath, but not a fall of your own.
+  if (motion==='near-you' || motion==='near-opp')
+    return move==='pair-near-save' || move==='take-two' && motion==='near-opp' && !b.tag ? 0 : 1;
   if (['turn-counter','cutoff','frame','heel-cutoff'].includes(move) && motion==='strike') return 1;
   return 0;
 }
@@ -1318,8 +1321,9 @@ function matchMoveRequirements(b, key) {
   if (key === 'rush') body(MATCH_STAT_THRESHOLDS.jump);
   if (key === 'slam' || key === 'extra-finish') { body(MATCH_STAT_THRESHOLDS.lift); trust(2); }
   if (key === 'turn-counter') trust(2);
+  if (key === 'give-two') { wind(2); trust(1); }
   if (key === 'take-two') {
-    trust(3);
+    wind(3);trust(3);
     if (b.heat < 3) missing.push('Crowd '+b.heat+'/3');
   }
   return missing;
@@ -1336,7 +1340,8 @@ const LOCKED_MOVE_PREVIEWS = Object.freeze({
   'npc-receive-slam':'A bigger reaction, but you take the full bump',
   'extra-finish':'A bigger reaction if it lands · Risks the agreed ending',
   'turn-counter':'Build Crowd without taking the fall · Costs 2 Stamina',
-  'take-two':'Chase a big reaction with a close pin · Costs 3 Stamina',
+  'give-two':'Build Trust with a kick-out · Costs 2 Stamina and a fall',
+  'take-two':'Chase a close pin without taking a fall · Needs 3 Stamina',
   'known-chant':'Get the regulars chanting · Costs 1 Stamina and 1 Trust',
   'rep-cue':'Build Trust and get a clear call for the next opening',
   'rep-opening':'Get your agreed comeback back · Costs 1 Stamina',
@@ -1617,10 +1622,10 @@ function matchChoiceHint(b, key) {
     })[comebackCrowd(b)] + ' · Same exchange';
     case 'frame': return 'Hit the camera mark · Needs 2 Stamina and Trust';
     case 'wrap': return 'Get a breath · Go straight to the finish';
-    case 'breath': return 'Buy the next move. A quiet room can cool';
+    case 'breath': return 'Get your legs back while the room settles';
     case 'steady-comeback': return 'Safe way back in. No lift, no breath spent';
-    case 'give-two': return 'Give him his near fall. He works the finish as agreed';
-    case 'take-two': return 'Take the near fall. The crowd thinks you might win it';
+    case 'give-two': return 'Build Trust by taking the fall and kicking out for him';
+    case 'take-two': return 'Make them think you’ve won without taking the fall yourself';
     case 'two-rope': return 'Make the room believe the pin, then force a break without another bump';
     case 'shane-steal-focus': return 'Steal his spotlight while he’s looking the other way';
     case 'shane-feed-focus': return 'Give him the spotlight. He gives you the next opening';
@@ -1827,7 +1832,7 @@ function baseBoutOptions(b) {
     ['flash', 'Take the wrist and chain a quick comeback'],
     b.production === 'curfew' ? ['wrap', 'Take a hold straight into the finish'] :
       b.production === 'camera' ? ['frame', 'Take the comeback towards the camera'] :
-      ['breath', 'Take a knee and let the crowd come to you']
+      ['breath', 'Take a knee and let the noise settle']
   ];
   if (b.phase === 4) return [
     ['give-two', b.rookie ? 'Give Nate a close two count' : 'Let him get a close two count'],
@@ -2717,13 +2722,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       if (fed) text += ' He feeds you every shot like he promised, bigger than you could have asked for.';
     } else {
       b.wind += 2;
-      if (b.heat >= 3) {
-        b.heat++;
-        text = 'You leave one knee down until the clapping becomes a rhythm. By the time you stand, they’re with you.';
-      } else {
-        b.heat--;
+      b.heat--;
+      if (heatBefore<=1)
         text = 'You get your breath. A few people clap once, then somebody starts talking about where they’re parking.';
-      }
+      else
+        text = 'You take a knee to get your legs back under you. The claps die down a little while you’re catching your breath.';
     }
   } else if (b.phase === 4) {
     if (move === 'two-rope') {

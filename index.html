@@ -10539,6 +10539,14 @@ const ROUTINE_LINES = {
 };
 const STORY_REST_GAIN = [5, 7];
 function bumpLabel(count){ return '+'+count+' '+(count === 1 ? 'Bump' : 'Bumps'); }
+const WEEK_BUMP_RECOVERY = Object.freeze({rest:22,mobility:6,light:4});
+function weekBumpRead(state,k) {
+  if (state.circuit) return '';
+  const after=Math.max(0,(state.bumpLoad||0)-(WEEK_BUMP_RECOVERY[k]||0));
+  if (after===(state.bumpLoad||0)) return '';
+  if (!bumpFatigue(state)) return 'Reduce recent knocks';
+  return bumpFatigue({...state,bumpLoad:after})?'Ease knocks · Fatigue penalty remains':'Clear the knocks penalty';
+}
 function bumpFatigue(state = s){ return (state.bumpLoad || 0) >= ((state.bumpCount || 0) >= 220 ? 28 : 36); }
 function recordBumps(count = 0, recovery = 0, matchWeight = 0){
   if (s.circuit || (!count && !recovery)) return '';
@@ -10633,7 +10641,7 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
   if (k === 'rest') {
     const [min,max] = STORY_REST_GAIN.map(n => capped(n,'bod'));
     return {d,recovery,fitness:recoveryForecast(s,k,STORY_REST_GAIN),hits:[...(max ? [min === max ? body(min) : '+'+min+'–'+max+' Body'] : []),
-      ...(next >= 0 && !carried.rested ? ['+1 Starting Stamina'] : []), ...(!max && (next < 0 || carried.rested) ? ['Recovery week'] : []), ...(bumpFatigue() ? ['Ease bump strain'] : [])]};
+      ...(next >= 0 && !carried.rested ? ['+1 Starting Stamina'] : []), ...(!max && (next < 0 || carried.rested) ? ['Recovery week'] : []), ...(weekBumpRead(s,k)?[weekBumpRead(s,k)]:[])]};
   }
   if (k === 'gym') {
     const styles=trainingPlans(), skill=style=>Math.min(style[4].sk,30-s.sk);
@@ -10678,7 +10686,7 @@ function circuitWeekPreview(k,w,next,carried) {
   if (k==='physio') return storyWeekPreview('physio',w,next,carried);
   if (k==='rest') {
     const result=storyWeekPreview('rest',w,next,carried);
-    const hits=result.hits.filter(label=>label!=='Ease bump strain');
+    const hits=result.hits;
     return circuitYear(s)?{...result,hits}:{...result,hits,recovery:[],fitness:[]};
   }
   if (k==='light') return {d:'Rehearse your calls for free. No falls or extra strain.',hits:[
@@ -11006,7 +11014,7 @@ function renderGap(it){
       ...(!offContact && !gym.injured ? [{...ACTS[1],t:'Wrestling training'}] : []),
       ...(strength ? [{k:'weights',t:'Lift at the gym'}] : []),
       ...(duty!=='leave' ? [{k:'mobility',t:'Move at home'}] : []),
-      ...(!offContact && (!carried.timing || !routine.ring) ? [{...ACTS[2],t:'Rehearse timing'}] : []));
+      ...(!offContact && (!carried.timing || !routine.ring || bumpFatigue(s)) ? [{...ACTS[2],t:'Rehearse timing'}] : []));
     if (carried.promo && s.ca >= 100) acts.splice(acts.findIndex(a => a.k === 'promo'),1);
   }
   if (!fundsFirst && physioAvailable(s)) acts.splice(acts.findIndex(a=>a.k==='rest')+1,0,{k:'physio',t:'Book physio for a lingering injury'});
@@ -11064,7 +11072,8 @@ function renderGap(it){
       circuitWeekPreview(a.k,it.w,next,carried);
     b.querySelector('span').textContent = gymShort ? 'You need $'+fee+(a.k==='weights'?' set aside for monthly dues.':' for this session.') : (preview?.d || details[a.k] || a.d);
     b.querySelector('span').className = 'week-action-detail';
-    const hits = gymShort ? ['Short by $'+(fee-s.mon)] : (preview?.hits || a.hits || []);
+    const hits = gymShort ? ['Short by $'+(fee-s.mon)] : [...(preview?.hits || a.hits || []),
+      ...(['light','mobility'].includes(a.k) && weekBumpRead(s,a.k)?[weekBumpRead(s,a.k)]:[])];
     const recovery=gymShort?[]:(preview?.recovery||[]);
     appendChoiceImpacts(b,[...hits,...recovery.map(c=>c.label),...(trip?[trip]:[])]);
     recovery.forEach((c,i)=>{
@@ -11377,7 +11386,7 @@ function genGap(k, w){
     return [R({kind:k,speaker:mobility ? 'At Home' : 'Weights Gym',head:mobility ? 'Keep moving' : 'A clean set',
       txt:mobility ? 'You walk when you’d usually drive, then clear a spot at home for gentle movement. Getting up tomorrow won’t feel like starting from scratch. No gym fee, and no need to push through pain to prove a point.'
         : 'The last rep moves as cleanly as the first. You leave while you still have something left. You’ve built up your legs without taking a fall. There’s no per-visit charge; the membership comes out at month-end.',
-      e:storyRoutineChoice(k,w).e,injuryRecovery:mobility ? injuryRecoveryPlan(s,k) : undefined,bumpRecovery:mobility ? 6 : 0,plate:place,mood:mobility ? 'n' : 'd',w,
+      e:storyRoutineChoice(k,w).e,injuryRecovery:mobility ? injuryRecoveryPlan(s,k) : undefined,bumpRecovery:mobility ? WEEK_BUMP_RECOVERY.mobility : 0,plate:place,mood:mobility ? 'n' : 'd',w,
       ctx:weekCtx(w,mobility ? 'Home' : 'Weights Gym',place)})];
   }
   if (k === 'gym') {
@@ -11410,7 +11419,7 @@ function genGap(k, w){
   }
   if (k === 'light') return [R({kind:'light', speaker:'Training', head:'Call it before you move',
     txt:'You run the calls and footwork and sit out the extra falls. When the regular comes in to see who’s still training, you’re already changing your shoes. Saturday starts with the timing already in your legs. The big lifts stay where you left them.' + familyNight('light'),
-    e:s.circuit ? (circuitYear(s)?{sk:1}:{}) : storyRoutineChoice('light',w).e,w, bumpRecovery:4, ctx:s.circuit ? weekCtx(w,'Your Week','hall') : weekCtx(w,'Wrestling Training','trainingHall'), mood:'n'})];
+    e:s.circuit ? (circuitYear(s)?{sk:1}:{}) : storyRoutineChoice('light',w).e,w, bumpRecovery:WEEK_BUMP_RECOVERY.light, ctx:s.circuit ? weekCtx(w,'Your Week','hall') : weekCtx(w,'Wrestling Training','trainingHall'), mood:'n'})];
   if (k === 'promo') return [{t:'promo-cut', w, ctx:weekCtx(w,'Filming a promo','home')}];
   const map = { rest:['Rest', 'Rested up', 'rest', { bod:ri(...STORY_REST_GAIN) }, 'n', 'home'] }[k];
   // Recovery results are reported only after the actual Body roll and injury
@@ -11418,7 +11427,7 @@ function genGap(k, w){
   const bookMoment = k === 'rest' && !s.circuit && !s.f.bedtimeArtSeen;
   const family=familyNight(k);
   if (bookMoment) s.f.bedtimeArtSeen = true;
-  return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + family, e:map[3], injuryRecovery:k === 'rest' && (!s.circuit || circuitYear(s)) ? injuryRecoveryPlan(s,k) : undefined, bumpRecovery:k === 'rest' ? 22 : 0, mood:map[4], w, ctx:weekCtx(w, bookMoment ? 'Bedtime at home' : 'Your Week', bookMoment ? 'bedtimeBook' : map[5]) })];
+  return [R({ kind:k, speaker:map[0], head:map[1], txt:pick(map[2], T[map[2]]) + family, e:map[3], injuryRecovery:k === 'rest' && (!s.circuit || circuitYear(s)) ? injuryRecoveryPlan(s,k) : undefined, bumpRecovery:k === 'rest' ? WEEK_BUMP_RECOVERY.rest : 0, mood:map[4], w, ctx:weekCtx(w, bookMoment ? 'Bedtime at home' : 'Your Week', bookMoment ? 'bedtimeBook' : map[5]) })];
 }
 function renderOT(it){
   hideRight(); setLeft('tired');
@@ -25485,7 +25494,7 @@ function kayfabeBell(run) {
     momentum:['heel','enthrall','hoard'].includes(angle)?2:['crowd','solo','honour','appeal'].includes(angle)?1:0,
     turn:0,signature:false,shortcut:false,lastVisual:'',escapeSide:null,log:'There’s the bell.',
     damage:{ribs:0,legs:0,shoulder:0},theirDamage:{ribs:0,legs:0,shoulder:0},position:'centre',
-    nearFall:false,escaped:false,cover:false,holds:0,retreat:0,rivalResolve:card.belt?2:1});
+    nearFall:false,escaped:false,cover:false,holds:0,retreat:0,lastAttack:null,attackRead:false,rivalResolve:card.belt?2:1});
   return true;
 }
 function kayfabeTell(run) {
@@ -25542,6 +25551,17 @@ const KAYFABE_EXCHANGES=Object.freeze({
     strike:{foe:3,heat:1,target:'ribs',place:'ropes',pose:'rival',reason:'Land a clean shot while he showboats',line:'He turns away. You make him pay and send him staggering to the ropes.'}
   }
 });
+function kayfabeAttack(run,key) {
+  const base=KAYFABE_EXCHANGES[kayfabeTell(run)]?.[key];
+  if(!base)return null;
+  // Neutral movement and a breather aren't attacks. They don't make the
+  // rival forget the same grip or shot, but a different attack does.
+  const read=base.foe>1 && run.lastAttack===key;
+  return {...base,foe:base.foe-Number(read),read};
+}
+function kayfabeTradingIsRedundant(run) {
+  return kayfabeTell(run)==='rush' && run.momentum>=3 && run.other<=kayfabeAttack(run,'counter').foe;
+}
 const KAYFABE_CALL_REASON=Object.freeze({
   counter:'Stops a charge',hold:'Controls a planted rival',strike:'Punishes showboating',
   recover:'Get your breath back',signature:'Go for big damage',shortcut:'Risk your own health',
@@ -25560,7 +25580,7 @@ function kayfabeMovePreview(run,key) {
   record('Health',next.body-run.body);
   record('Rival Health',next.other-run.other,next.other<run.other);
   record('Momentum',next.momentum-run.momentum);
-  const exchange=KAYFABE_EXCHANGES[kayfabeTell(run)]?.[key];
+  const exchange=kayfabeAttack(run,key);
   const result=next.results.length>run.results.length ? next.results.at(-1) : null;
   let reason=exchange?.reason||KAYFABE_CALL_REASON[key];
   if((next.holds||0)>(run.holds||0) && (run.holds||0)<2 && run.active.rule!=='cage' && !run.active.thrall)
@@ -25585,8 +25605,9 @@ function kayfabeMovePreview(run,key) {
     else if(next.lastVisual==='kickout')effects.push({text:'Kickout at two',tone:'neutral'});
     else if(result?.won)effects.push({text:key==='pin'?'Wins if the ref counts three':'Finishes by submission',tone:'gain'});
   }
-  if(key==='pin'||key==='submit')if(kayfabeRivalRope(run))reason='They can grab the rope';
-  if(key==='recover' && next.wind===run.wind)reason='Already at full Stamina';
+  if(key==='pin' && kayfabeRivalRope(run))reason='No Stamina cost, but they recover 1 Health';
+  if(exchange?.read)effects.push({text:'Rival reads the repeat',tone:'cost'});
+  if(key==='recover' && next.wind===run.wind)reason='Full Stamina · give up centre';
   if(key==='stay')reason=kayfabeChoices(run).length>1?'Take the loss instead of escaping':'No escape left';
   if(result && !result.won && result.method!=='sacrifice')
     effects.push({text:'You lose this match',tone:'cost'});
@@ -25603,11 +25624,11 @@ function kayfabeChoices(run) {
     ...(kayfabeRopeAvailable(run)?['rope']:[]),'stay'];
   if(run.other<=2 && run.momentum>=2)return ['pin',
     ...(run.active.thrall && !run.saga?.freed?['release']:[]),
-    ...(run.active.rule!=='cage' && !run.active.thrall && (run.holds||0)>=2?['submit']:[]),
+    ...(run.active.rule!=='cage' && !run.active.thrall && !kayfabeRivalRope(run) && (run.holds||0)>=2?['submit']:[]),
     ...(kayfabeRivalRope(run) && run.wind>=1?['centre']:[]),
     ...(run.other>0&&run.wind>=2&&run.momentum>=2&&!run.signature?['signature']:[]),'recover'];
   const tell=kayfabeTell(run);
-  const cappedCharge=tell==='rush' && run.other<=3 && run.momentum>=3 && (run.theirDamage?.ribs||0)>=3;
+  const cappedCharge=kayfabeTradingIsRedundant(run);
   const circle=tell!=='rush' && (run.momentum<3 || run.position!=='centre');
   return [...(circle || tell==='rush' && run.wind?['counter']:[]),
     ...(run.wind?['hold',...(!cappedCharge?['strike']:[])]:[]),
@@ -25638,7 +25659,7 @@ function kayfabeFinish(run,won,method='pin'){
 function kayfabeCall(run,key) {
   if(!kayfabeChoices(run).includes(key))return false;
   const name=KAYFABE_CAST[run.active.opponent].name;
-  run.lastVisual='';run.escapeSide=null;
+  run.lastVisual='';run.escapeSide=null;run.attackRead=false;
   if(key!=='recover')run.retreat=0;
   if(run.cover) {
     run.cover=false;
@@ -25694,8 +25715,10 @@ function kayfabeCall(run,key) {
       if(press)run.position='centre';
     }
   } else {
-    run.wind-=KAYFABE_EXCHANGES[kayfabeTell(run)]?.[key]?.cost ?? KAYFABE_MOVES[key].cost;
+    const exchange=kayfabeAttack(run,key);
+    run.wind-=exchange?.cost ?? KAYFABE_MOVES[key].cost;
     if(key==='signature'||key==='shortcut'){
+      run.lastAttack=null;
       if(key==='signature')run.signature=true;
       else {run.shortcut=true;run.body=Math.max(0,run.body-1);}
       run.other=Math.max(0,run.other-(key==='signature'?4:3));
@@ -25704,7 +25727,7 @@ function kayfabeCall(run,key) {
       run.log=key==='shortcut'?'The referee can’t disqualify you tonight. The crowd lets you know exactly what they thought of that.':
         (run.player==='bushido'?'The 360 heel kick lands!':run.player==='merc'?'Merc lands the chokeslam!':Object.hasOwn(KAYFABE_THROW_LABELS,run.player)?KAYFABE_THROW_LABELS[run.player]+' shakes the canvas!':Object.hasOwn(KAYFABE_STRIKE_SIGNATURES,run.player)?KAYFABE_STRIKE_SIGNATURES[run.player]+' lands!':'The signature lands!')+(kayfabeCrowdRating(run)>=4?' The room comes alive.':'');
     } else {
-      const exchange=KAYFABE_EXCHANGES[kayfabeTell(run)][key];
+      if(exchange.foe>0)run.lastAttack=key;
       const cost=(exchange.own||0)+(exchange.own && run.active.rule==='cage'?1:0);
       const heavyFinish=key==='strike' && kayfabeTell(run)==='rush' && run.other<=3;
       run.body=Math.max(0,run.body-cost);
@@ -25715,7 +25738,8 @@ function kayfabeCall(run,key) {
       run.position=exchange.place;
       run.momentum=Math.min(3,run.momentum+(heavyFinish?2:(exchange.heat||0)));
       run.lastVisual=exchange.pose;
-      run.log=exchange.line;
+      run.attackRead=exchange.read;
+      run.log=exchange.line+(exchange.read?' He saw the repeat coming and took some of the sting out.':'');
     }
   }
   run.turn++;
@@ -26296,6 +26320,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       }
       panel.append(stats);
       const moment=run.cover?'ONE… TWO!':run.lastVisual==='kickout'?'SHOULDER UP!':run.lastVisual==='ropes'?'ROPE BREAK!':
+        run.attackRead&&['hold','trade','rival','counter'].includes(run.lastVisual)?'PARTLY BLOCKED!':
         run.lastVisual==='signature'?'SIGNATURE!':run.lastVisual==='trade'?'TRADING SHOTS!':
         run.lastVisual==='hold'?'HOLD APPLIED!':run.lastVisual==='counter'?'CHARGE STOPPED!':
         run.lastVisual==='rival-charge'?'RIVAL CUTS YOU OFF!':ready?(card.thrall?'BREAK THE SPELL?':'COVER HIM!'):run.lastVisual==='player'?'YOU TOOK A HIT!':'';
@@ -26317,7 +26342,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       for(const key of kayfabeChoices(run)){
         const label=(key==='signature'&&KAYFABE_SIGNATURE_LABELS[run.player])||KAYFABE_MOVES[key].label;
         const read=kayfabeTell(run);
-        const call=pick(({stay:kayfabeChoices(run).length>1?'Stay down · Take the three':label,counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
+        const call=pick(({pin:kayfabeRivalRope(run)?'Force a rope break':label,stay:kayfabeChoices(run).length>1?'Stay down · Take the three':label,counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
           strike:read==='rush'?'Stand and trade':'Hit the opening',recover:'Catch your breath'})[key]||label,
           ()=>{
             const own={...run.damage}, rival={...run.theirDamage}, wasCover=run.cover;
