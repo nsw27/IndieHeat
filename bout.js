@@ -3448,6 +3448,13 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     if (move==='ropes' && motion!=='bump') b.position='ropes';
     text+=' He clocks which side you went to. Next time the route to that rope won’t be clear.';
   }
+  // An awarded break must render as a referee stoppage, even when no
+  // struggle challenge was needed. A blocked reach still ends in a bump.
+  if(move==='ropes' && b.phase===1 && !b.drill && !b.tag && motion==='lock')motion='rope-break';
+  // Show the actual opponent's cutoff instead of dropping the player on
+  // their own. Keep the authored outcome and wear; change the presentation.
+  if(b.phase===6 && !npcAction && !b.drill && !b.tag && !b.mask && !b.storySpot && NPC_RING_STYLES[b.opponentStyle]
+     && ['cut-sell','cut-breathe','cut-stick','vet-extend'].includes(move) && motion==='bump')npcAction='strike';
   if (b.phase===0 && !b.matchThread && canSetMatchThread(b) && OPENING_THREAD[move]) b.matchThread=OPENING_THREAD[move];
   if(tradeResponse) b.ringTrade=tradeResponse;
   if (!result && !holdPhase && !injuryAlert && canOpenGroundDrop(b,move,motion)) {

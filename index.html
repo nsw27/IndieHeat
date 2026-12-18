@@ -17411,7 +17411,10 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
     delay(recoilReady?'recoil':'mat',contact);
     if(gear==='robby'&&!namedKnee)delay('robby-rise',Math.max(1140,contact+625));
     else if(!recoilReady && kneeReady)delay(b.position==='corner' && seatedReady?'seated':'knee',Math.max(965,contact+580));
-  } else if(reason==='rope')move('seated');
+  } else if(reason==='rope'){
+    move('seated');
+    if(storyRopePanel(b,b.last))delay('knee',895);
+  }
   else if(kneeReady)move('knee');
   state.jobs.push(delayChallenge(art,()=>{
     if(!ringRecoveryActive(state))return;
@@ -17420,6 +17423,34 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
     updateBoutCamera();
   },reason==='bump'?(recoilReady?contact+800:Math.max(1510,contact+965)):reason==='rope'?1250:reason==='knee-spot'?850:430));
   return true;
+}
+function storyRopePanel(b,last) {
+  return !s.circuit && !b.drill && !b.tag && !last?.result && last?.motion==='rope-break' &&
+    ['ropes','party-rope-break','lawn-cut-rope','heel-crawl-rope'].includes(last.move);
+}
+function paintStoryRopePanel(it,animate) {
+  const b=it.b, last=b.last, box=$('ringFrame'), art=$('boutArt');
+  box.querySelector('.story-rope-panel')?.remove();
+  delete art.dataset.storyRope;
+  if(!animate || FAST || matchMedia('(prefers-reduced-motion: reduce)').matches || !storyRopePanel(b,last))return;
+  const hand='assets/minigames/rope-hand-'+(mercRingLook(b)?'merc':'bushido')+'.webp';
+  const panel=document.createElement('figure');panel.className='story-rope-panel';panel.setAttribute('aria-hidden','true');
+  const image=document.createElement('img');image.alt='';image.src=artworkURL(hand);
+  const line=document.createElement('i'), word=document.createElement('b');word.textContent='BOTTOM ROPE';
+  panel.append(line,image,word);$('boutArt').after(panel);
+  art.dataset.storyRope='reach';
+  const live=()=>panel.isConnected && it===s.q?.[s.qi] && last===b.last && $('play').classList.contains('active');
+  delayChallenge(panel,()=>{
+    if(!live())return;
+    art.dataset.storyRope='call';word.textContent='BREAK!';
+    const ref=$('boutRefArt'), key=art.dataset.refArt==='hall'?'hall':'club';
+    ref.setAttribute('href',artworkURL('assets/referee/'+key+'-break-close.webp'));
+    playCues(['ropes','ropeSnap']);
+  },420);
+  delayChallenge(panel,()=>{
+    if(!live())return;
+    panel.remove();art.dataset.storyRope='clear';renderRingReferee(b,it.venue);
+  },1550);
 }
 function renderRingReferee(b, venue) {
   const referee=$('boutRefArt').parentElement;
@@ -20267,7 +20298,7 @@ function boutExchangeHoldMs(b,last,impact,beat,{animate,turn,kickout,ropeSave,co
     return Math.round(Math.max(1.55,(beat?.duration||1.12)+.20)*1000);
   if(impact==='blocked-lift'||last.motion==='strike'||last.motion==='bump')
     return Math.round(Math.max(1.20,(beat?.duration||.85)+.15)*1000);
-  if(last.motion==='rope-break')return 840;
+  if(last.motion==='rope-break')return storyRopePanel(b,last)?1650:840;
   if(last.motion==='tag')return 1050;
   if(last.motion==='lock')return 880;
   return 0;
@@ -20770,7 +20801,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   if(!held && animate && !result && playerCanBeDown && ['lawn-hope-clap','lawn-cut-sell'].includes(last?.move))
     startRingRecovery(it,{reason:'knee-spot'});
   if(!held && animate && !result && playerCanBeDown && last?.motion==='rope-break' &&
-     ['ropes','heel-crawl-rope'].includes(last.move))startRingRecovery(it,{reason:'rope'});
+     (storyRopePanel(b,last) || ['ropes','heel-crawl-rope'].includes(last.move)))startRingRecovery(it,{reason:'rope'});
   if(!held && animate && incoming && playerCanBeDown && !roster && (b.mask || b.bushidoGear!==false) &&
      playerSellPlan(b,last)==='mat' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
     if (incoming==='slam') art.dataset.npcLanding='slam';
@@ -20799,6 +20830,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     playOpponentSelling(it,baseOpponentStance,baseOpponentStance,impact,animate,turn);
   if(pinVictory && !animate)showLeroyAfterCount(it);
   paintBirthdaySpot(it,baseOpponentStance,animate,turn);
+  paintStoryRopePanel(it,animate && !turn);
   updateBoutCamera();
   if (animate && !countedFinish && pose && pose !== livePose) renderBout.poseTimer = setTimeout(() => {
     if (s.q?.[s.qi] === it && $('vn').classList.contains('in-bout')) {
@@ -21013,6 +21045,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     (b.opponentStyle==='bull' ? moveBeat.line : 'His '+NPC_RING_STYLES[b.opponentStyle].strike+' lands') : ringMoveBeat(matchMoveBeat(last,b),b)?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
   const liveCue=!last && !turn ? gabeComeback(b) ? 'GABE: NOW!' : (b.tag?.hotRun==='ready'?'HOT TAG · YOU’RE LEGAL':({declan:'HE WANTS ANOTHER LIFT',rocco:'HE’S CUT OFF THE ROPES',lucky:'LUCKY’S ARGUING WITH THE REF'})[pressureReply(b)]) : '';
   if(liveCue) ringCue.textContent=liveCue;
+  if(storyRopePanel(b,last))ringCue.textContent='ROPE BREAK · NO FALL';
   if(last?.move==='cut-wrist-switch' && !result)ringCue.textContent='HAMMERLOCK REVERSAL';
   if(last?.move==='wrist-payoff-ride' && !result)ringCue.textContent='WRIST CONTROL';
   if (last?.move==='pair-corner-slip' && !result)ringCue.textContent='HOLD SLIPPED · REF SEES THE TAG LANE';
@@ -21505,7 +21538,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         const audioImpact=calledImpact || (motion==='strike'?'strike':'');
         const family=ringContactFamily(b.last,audioImpact,ringSpriteBeat(b,b.last,{animate:true,quiet:FAST||reduced}),false);
         const cueDelay=reduced?0:ringVisualContactDelay(audioImpact,moveBeat,family);
-        playCues([...cue, ...cameraCue, ...crowdCue],cueDelay);
+        const stagedRope=storyRopePanel(b,b.last) && !FAST && !reduced;
+        playCues([...(stagedRope?cue.filter(x=>x!=='ropes'):cue), ...cameraCue, ...crowdCue],cueDelay);
       }
       renderBout(it, true, {countShown,autoRebound});
       choices.querySelector('button')?.focus({ preventScroll:true });
