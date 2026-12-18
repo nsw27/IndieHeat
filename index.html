@@ -5587,10 +5587,28 @@ function warDoorMemory(state) {
 }
 function warPackDownNews(state) {
   const ctx={loc:'Pack-Down',place:'Home · A week after WAR',bg:'home'};
-  const next=state.f.cancelledShow
-    ? L('narr','You take the last flier down on the way home. Someone’s stuck another show over half of it. Doors at six. Different number at the bottom.',null,{ctx:{...ctx,place:'Car park · On the way home',bg:'street'}})
-    : L('narr','A week later the hall texts about another Saturday. You leave the message open. There’s a shift in the morning and you still haven’t sat down to count what the first show cost you.',null,{ctx});
-  return canHearTernhavenNews(state) ? [next,...ternhavenAfterYou(state)] : [next];
+  const coast=canHearTernhavenNews(state) ? ternhavenAfterYou(state) : [];
+  if (state.f.cancelledShow) return [
+    L('narr','You take the last flier down on the way home. Someone’s stuck another show over half of it. Doors at six. Different number at the bottom.',null,{ctx:{...ctx,place:'Car park · On the way home',bg:'street'}}),
+    ...coast
+  ];
+  const ripple={loc:'After the First Show',place:'The following week · On your phone',bg:'oneMoreSaturdayOffer'};
+  const room={loc:'Not On Your Own',place:'Across town · Another promotion',bg:'backstage'};
+  const offer={loc:'Put It In Writing',place:'Home · At the kitchen table',bg:'home'};
+  const whatTheySaw=state.f.marloweShowRights
+    ? 'Marlowe still has the matches. What gets passed around is a fan’s phone clip after the bell: the main event helping with boards, and a rookie stopping to count his envelope.'
+    : 'It isn’t the finish going around the group chats. It’s the main event helping with boards and a rookie getting his envelope before the trailer leaves. People start asking why that felt like news.';
+  return [
+    ...coast,
+    L('narr',whatTheySaw,null,{ctx:ripple}),
+    L('narr','At another show, a veteran tells a trainee to put the boards away alone or lose their next booking. The trainee sets their end down. “I’ll do my share. I’m not doing yours.”',null,{ctx:room}),
+    L('narr','Someone who usually looks at their boots takes the other end. At the next booking they ask for the pay and the finish in the group chat, where the whole card can see the answer. The booker leaves it on read. Nobody takes the question down.',null,{ctx:room}),
+    L('narr','Offers start coming in by Friday. A local business asks what it would cost to sponsor a night, no say over the card. Another backer wants the main event for his own bloke. A third asks to see the numbers before talking terms.',null,{ctx:offer}),
+    L('you','Send it in writing. No buying a finish. And the wrestlers get paid first.','d',{ctx:offer}),
+    L('wife',warDoorBalance(state)!=null && warDoorBalance(state)<0
+      ? 'The loss still goes in the book. But look at who’s ringing you now.'
+      : 'Put the offers beside the ledger. We can read them without saying yes.', 'h',{ctx:offer})
+  ];
 }
 function warPayCardText(state) {
   const repayment=warFamilyPayment(state);
@@ -5788,22 +5806,19 @@ function endingFor(state){
   const ranShow = state.f.showPath && !state.f.cancelledShow;
   if (ranShow) return epilogue('Your Own Show','Ending · W.A.R.','ending-own-show',
     'Bushido hands a sealed envelope to a member of the crew while the ring comes down behind them.',
+    'The last envelope goes out before the trailer leaves. The main event carries a board. That’s the part people keep bringing up. Not who went over. Who got looked after.' +
     (state.f.marloweShowRights
-      ? 'At Wrestling Amongst Revolution, the main event helps pack the ring and everyone gets paid. But the charity host and the wrestlers who walked aren’t there to see it. When a rookie asks for their match, you have to give them Marlowe’s number. Marlowe offers the trailer for next month if you give him the files again. You don’t answer. You ask the independent crew chief when his ring is free.'
-      : 'At Wrestling Amongst Revolution, the main event takes one end of a board at pack-down. You hand the last wrestler their envelope before the trailer leaves. A rookie and a veteran film a promo on somebody’s phone while they wait. Both get a copy. A kid from the front row quotes the rookie’s line when the clip goes up.') +
-    (state.f.marloweShowRights
-      ? '\n\nTwo familiar faces offer to bring their boys if they can write the next card. “Nah, we’re good.” You know what the first favour cost you.'
-      : '\n\nTwo familiar faces offer to bring their boys if they can write the card. “Nah, we’re good. Nobody brings their own card here.”') +
-    (state.f.warRookieResult==='breakout' ? (doorBalance!=null && doorBalance<0
-      ? '\n\nA kid from the front row sends in a photo of a Nate sign. You forward it to him. Your name isn’t on it. It doesn’t need to be.'
-      : '\n\nThe kid who started the Nate chant brings a sign to the next show. You didn’t ask for your name on it. It doesn’t need it.')
-      : state.f.warRookieResult==='clean' ? '\n\nAt pack-down, Nate asks whether he did enough. You point him toward the kids still waiting by the rail. They’re holding out the new flyer for him to sign.'
-      : state.f.warRookieResult==='corner' ? '\n\nNate saves a seat by his corner for next time. You put it on the running order. It’s a job, not a consolation prize.'
-      : state.f.warRookieResult==='stopped' ? '\n\nNate still got his envelope after the ref stopped the opener. You ring him before the next card. He has a match whether you’re cleared or not.' : '') +
-    (state.f.warRingOwned ? '\n\nAt the lockup you put your own padlock on the door. The next promoter who asks for a ring gets a hire price in writing. Their camera stays theirs.' : '') +
+      ? '\n\nA rookie still has to ask Marlowe for their own match. That goes on the list of things you won’t sign away next time.'
+      : '') +
+    (state.f.warRookieResult==='stopped' ? '\n\nThe ref stopped Nate’s match. Nate still got paid. That night you tell him the next match is his whether you’re cleared or not.'
+      : state.f.warRookieResult==='corner' ? '\n\nNate texts a photo of the chair he pulled up for you by the apron. “Still part of the card, mate.”'
+      : '') +
+    (state.f.warRingOwned ? '\n\nThe ring goes into lockup. What you started isn’t in there with it.' : '') +
+    '\n\nWord gets around. A trainee says no to a veteran, and this time the rest of the room stands with them. A promoter who wasn’t even at WAR starts putting pay in writing. It isn’t fixed. It’s harder to pretend there’s no other way.' +
     (doorBalance!=null && doorBalance<0
-      ? '\n\nThe hall offers another Saturday. You don’t confirm it. Until you can cover wages on a quiet night, there’s no second flyer. Nate still got paid. You’re not changing that part.'
-      : '\n\nA booker up the road borrows the idea. In his next clip, a trainee gets an entrance of her own. She’s got no mates on the committee. She’s just good. You watch her whole match.'));
+      ? '\n\nThe first show lost money. Until you can pay everyone on a quiet night, there’s no second flyer.'
+      : '\n\nOne night doesn’t tell you what the next one will cost. The next date stays blank for now.') +
+    '\n\nThe investor offers sit beside the ledger. One wants a say. Another just wants to talk. You haven’t agreed to anything. Your wife taps the envelope column. Every name has a tick. You smile.');
   if (state.f.cancelledShow) return epilogue('The Room Stays Dark','Ending · Called off the show','ending-room-dark',
     'Bushido takes down the flyer at the locked hall on a rainy evening.',
     'You ring the crew before they leave home. ' +
