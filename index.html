@@ -4459,32 +4459,32 @@ const story = [
       ? "When you’re ready for the long drive again, Shane asks for a lift and wants you to cover his twenty. Says he’ll send it later. Do you front their shares?"
       : "Shane says, “Can you cover my twenty? I’ll send it when I get paid.” The other bloke nods along. Do you front their shares?", options:[
       { t:"Ask for their share before you leave.", f:'fuelUpFront', e:{mon:-60, ow:-1},
-        preview:'One of them pays up front. Shane takes it personally.',
+        preview:(state,effects)=>'One passenger pays $20 before you go. Shane finds another lift. $'+(state.mon+effects.mon)+' left after fuel.',
         lines:[
           { who:'you', mood:'n', txt:"Twenty each before we go. If we’re all right with that I’ll be outside at noon." },
           { who:'opp', nm:'Shane Danger', mood:'a', txt:"Didn’t realise this was a taxi. I’ll get there another way." }
         ],
         res:"The other bloke transfers his twenty. Shane finds a different lift. Sixty of the eighty still comes out of your wages." },
       { t:"Take them and settle up on the way home.",
-        preview:"Front the full tank. The passengers remember the lift, but you may have to chase their shares.", f:'fuelPromised', e:{mon:-80,bod:-2,ow:1},
+        preview:(state,effects)=>'Put in all $80 yourself. $'+(state.mon+effects.mon)+' left before anyone pays you back.', f:'fuelPromised', e:{mon:-80,bod:-2,ow:1},
         lines:[
           { who:'narr', ctx:{loc:'The servo',place:'Late · On the way home from Ternhaven',bg:'unpaidPetrol'},
             txt:"You put the whole tank on your card. Eight hours and one match later, Shane gets out at the servo and says he’ll send his twenty tomorrow. Your phone lights up. It’s a photo from his match. The other bloke’s still in the back seat, suddenly very busy on his phone." }
         ],
         res:"The full $80 comes out of your pay. Neither of them has chipped in." },
       { t:"Drive yourself and leave when you’re ready.", e:{mon:-80,bod:-1},
-        preview:'Leave on your own schedule. No reimbursement, but fewer stops and less fatigue.',
+        preview:(state,effects)=>'No passengers and no reimbursement. $'+(state.mon+effects.mon)+' left after fuel.',
         lines:[{ who:'narr', txt:"Nobody makes you wait in a car park while they look for a gear bag. You leave the moment you’re ready." }],
         res:"You pay the whole tank and do all eight hours behind the wheel yourself." },
-      { t:"Tell the booker you can’t front the petrol. Miss this card.", f:'fuelSatOut', e:{rp:-2},
-        preview:'No petrol bill. Give up one Ternhaven date.',
+      { t:"Pass on this card and keep the petrol money.", f:'fuelSatOut', e:{rp:-2},
+        preview:'Keep your cash. Miss this Ternhaven date, not future bookings.',
         res:"The booker fills your place. Shane finds a lift with someone else and never mentions the money again. You’re back on the next card you can afford, but the booker kept the new bloke’s number." }
     ]},
     { if:s=>s.f.fuelPromised, who:'you', choice:true, label:"The missing share", prompt:s=>s.f.backedShane
       ? "You stood beside Shane while he chased twenty-five dollars. He’s just got out owing you twenty. The other passenger is still in the car."
       : "One of them is still in the car. You can ask again before he gets out.", options:[
       { t:"Ask him to transfer his share now.",
-        preview:"Press him for his share now. He’ll tell the others you made him pay. Shane still owes you.", f:'fuelConfronted', e:{mon:20,ow:-1},
+        preview:"Get $20 back from this passenger now. Shane’s share is still unpaid.", f:'fuelConfronted', e:{mon:20,ow:-1},
         lines:[
           { who:'you', mood:'d', txt:"It’s twenty. You can do it while the car’s stopped." },
           { who:'opp', nm:'One of the passengers', mood:'a', txt:"Fine. But I’ll find another lift next weekend." }
@@ -4547,7 +4547,7 @@ const story = [
         fuelUpFront:"You and Robby are the regulars here. At the car park someone asks about a lift next month and offers to pay before you even mention petrol. The other team is only in for tonight.",
         fuelConfronted:"You and Robby are the regulars here. One of the boys tells you he heard you’re ‘strict about the fuel’. You look at the four hours on your trip meter. The visiting team goes past with their bags.",
         fuelDropped:"You and Robby are the regulars here. The two who didn’t pay are still asking around for lifts. Neither has asked what they owe. The visiting team goes past with their bags.",
-        fuelSatOut:"You missed one card when you couldn’t front the fuel. Tonight you and Robby are back together. The bloke who filled in is on next month’s poster. Behind him, tonight’s visitors come in carrying their bags."
+        fuelSatOut:"You sat out one card rather than spending more on fuel. Tonight you and Robby are back together. The bloke who filled in is on next month’s poster. Behind him, tonight’s visitors come in carrying their bags."
       } },
     { who:'opp', nm:'Visiting Tag Team', role:'In for one night', mood:'a', txt:"We’re the locals. We don’t lose here." },
     { who:'johnny', mood:'a', txt:"You’re from Ironbark Gap." },
@@ -7905,7 +7905,7 @@ function renderChoice(st){
         });
       }
     }
-    if ((!short || st.label==='Footage and photos') && authored) appendChoicePreview(option, typeof authored === 'function' ? authored(s) : authored);
+    if ((!short || st.label==='Footage and photos') && authored) appendChoicePreview(option, typeof authored === 'function' ? authored(s,effects) : authored);
     option.disabled = short;
     option.onclick = ev => {
       if (short || busy || !option.isConnected || ev.detail > 1) return;
