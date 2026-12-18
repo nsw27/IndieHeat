@@ -3329,6 +3329,7 @@ function expoOvertime(state) {
 }
 function attendedExpo(state) { return !!(state.f.supa || state.f.expoOvertime); }
 const WAR_HALL_DEPOSIT=80, WAR_RING_HIRE=75, WAR_RING_BUY=1200;
+const LATE_LOCAL_RETURN_FUEL=24;
 const LATE_STORY_PLATES = Object.freeze({
   footage:{loc:'The Line',place:'Daybreak · Putting a match on tape',bg:'daybreakCameraTerms'},
   loadin:{loc:'The Line',place:'Charity card · Four hours to doors',bg:'daybreakMissingLights'},
@@ -4806,10 +4807,13 @@ const story = [
         res:s=>{ const deposit=warDepositCopy(s); s.f.showRebooks = (s.f.showRebooks || 0) + 1; s.f.showRebooked = true;
           return "You ring everyone on the card yourself. "+deposit+" A couple of the wrestlers say ‘next time, then’ like they’re waiting to see if you mean it. People who saw the poster hear it’s off. You stick the hire quote back on the fridge."; } },
       { t:"Cancel before doors and tell the card yourself.",
-        preview:s=>warDepositCopy(s)+" No show-night spend. You call the card yourself.", e:{ow:-6, rp:-2}, f:'cancelledShow',
-        res:s=>ownCardPlan(s).crew
-          ? ownCardPlan(s).crew.name + " offers to tell the others. You say you’ll do it. The venue keeps the deposit. Everybody who said yes hears from you before they find out online."
-          : "You cancel. The venue keeps the deposit. You ring everyone on the card, then put up a notice for the people who were coming. The rivals post the old flyer anyway." }
+        preview:s=>warDepositCopy(s)+(s.mon>=ownCardPlan(s).smallCost?" There’s enough for a smaller paid card, but you can call the night off.":" You can’t cover the smallest paid card. Cancel without spending any more."), e:{ow:-6, rp:-2}, f:'cancelledShow',
+        res:s=>{
+          s.f.warCancelledForBudget=s.mon<ownCardPlan(s).smallCost;
+          const crew=ownCardPlan(s).crew;
+          return (crew ? crew.name+" offers to tell the others. You say you’ll do it. " : "You ring everyone on the card and put up a notice for the people who were coming. ")+
+            warDepositCopy(s)+" Everybody hears before they head to the hall.";
+        } }
     ]},
     { if:s=>s.f.rebookPending, who:'narr', txt:"For the next few weeks it’s the day job and every extra shift going. Each payday a little goes in the envelope marked ‘hall’. You stop answering the group chat about Saturdays." },
     { if:s=>s.f.rebookPending, who:'you', choice:true, label:"Saving for the hall", rewind:'Show night', prompt:s=>{
@@ -4882,10 +4886,10 @@ const story = [
     { if:s=>s.f.steppedAway, who:'narr', txt:walkAwayMemory },
     { if:s=>s.f.limitedDates || s.f.forcedRetirement, who:'you', choice:true, label:"What you can still give", prompt:localDatePrompt, options:[
       { t:"Work the short match, close to home.",
-        preview:s=>"Booked loss to "+careerPartner(s)+". $12 up front, no purse. "+warCashAfter(s,12), if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=22, f:'lastLocalMatch', e:{mon:-12},
+        preview:s=>"Booked loss to "+careerPartner(s)+". $"+LATE_LOCAL_RETURN_FUEL+" return fuel, no purse. "+warCashAfter(s,LATE_LOCAL_RETURN_FUEL), if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=22, f:'lastLocalMatch', e:{mon:-LATE_LOCAL_RETURN_FUEL},
         res:s=>careerPartner(s) + " meets you at the curtain and goes through the finish. You show where you need the space to plant your feet. There’ll be enough time for that." },
       { t:"Postpone the date. Pick up shifts and ask for the next one.",
-        preview:"Give up this date. Earn the fare for the next one.", if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=22 && s.mon<12 && (s.f.dateRebooks || 0) < 2,
+        preview:"Give up this date. Earn the fare for the next one.", if:s=>s.f.limitedDates && !injuryRestrictions(s).forced && s.bod>=22 && s.mon<LATE_LOCAL_RETURN_FUEL && (s.f.dateRebooks || 0) < 2,
         e:{rp:-3}, f:'rebookPending',
         res:s=>{ s.f.dateRebooks = (s.f.dateRebooks || 0) + 1; s.f.dateRebooked = true;
           return careerPartner(s) + " says it’s fine, but the promoter gives your spot to a kid who’ll drive out for nothing. You tell them you’ll have the petrol money next time. You mean it."; } },
@@ -4895,9 +4899,9 @@ const story = [
         preview:"You leave Saturday free.", res:"You let them know before they print the card. You take the boots out of the car while there’s still enough light to see into the boot." }
     ]},
     { if:s=>s.f.rebookPending, who:'narr', txt:"You take every extra shift the roster has for a couple of weeks. The petrol money goes in the glovebox where you can’t spend it on lunch." },
-    { if:s=>s.f.rebookPending, who:'you', choice:true, label:"Saving for the date", rewind:'What you can still give', prompt:s=>'The short slot comes up again in a fortnight. It costs $12 to get there, and you have $' + s.mon + '. The extra shifts will cover it by then.', options:[
+    { if:s=>s.f.rebookPending, who:'you', choice:true, label:"Saving for the date", rewind:'What you can still give', prompt:s=>'The short slot comes up again in a fortnight. Return fuel is $' + LATE_LOCAL_RETURN_FUEL + ', and you have $' + s.mon + '. The extra shifts will cover it by then.', options:[
       { t:"Ring back and take the next date.",
-        preview:s=>"The shifts leave $"+(s.mon+localDatePay(s)-12)+" after the $12 fare. "+(s.bod<24?"The later slot gives you time to rest before taking it.":""), f:'dateSaved',
+        preview:s=>"The shifts leave $"+(s.mon+localDatePay(s)-LATE_LOCAL_RETURN_FUEL)+" after $"+LATE_LOCAL_RETURN_FUEL+" in return fuel. "+(s.bod<24?"The later slot gives you time to rest before taking it.":""), f:'dateSaved',
         e:s=>({ mon:localDatePay(s), bod:s.bod<24?0:-2 }),
         res:"The promoter puts you back on the next card. This time the petrol money is already in the glovebox." }
     ]},
@@ -5601,7 +5605,7 @@ function mentorContact(state) {
 function careerPartner(state) {
   return careerPartners(state)[0] || 'Tex Wilde';
 }
-function localDatePay(state) { return Math.max(20,22-state.mon); }
+function localDatePay(state) { return Math.max(20,LATE_LOCAL_RETURN_FUEL+10-state.mon); }
 function localDatePrompt(state) {
   const body = injuryRestrictions(state);
   const mentor = mentorContact(state);
@@ -5610,8 +5614,8 @@ function localDatePrompt(state) {
     : 'There’s still a booking message on your phone. They haven’t heard you’re finished in the ring.';
   const limit = body.localOnly ? 'The long drive is out. You can still do a short match down the road.'
     : body.shortMatch ? 'They can keep the match short and leave the lifts out.' : 'It’s a short slot at the hall down the road.';
-  return careerPartner(state) + ' has a date close to home. ' + limit + ' You have $' + state.mon + '. The trip costs $12 and there’s no purse.' +
-    (state.mon<12 ? ' You’re $'+(12-state.mon)+' short.' : '');
+  return careerPartner(state) + ' has a date close to home. ' + limit + ' You have $' + state.mon + '. Return fuel is $'+LATE_LOCAL_RETURN_FUEL+' and there’s no purse.' +
+    (state.mon<LATE_LOCAL_RETURN_FUEL ? ' You’re $'+(LATE_LOCAL_RETURN_FUEL-state.mon)+' short.' : '');
 }
 function walkAwayMemory(state) {
   if (state.f.plannedAtHome) return 'You find the notes from that first talk at the kitchen table, where you wrote down what a block would actually cost. This Saturday you both decide where the money goes.';
@@ -5647,8 +5651,10 @@ function endingFor(state){
   if (state.f.showPath && !state.f.cancelledShow) {
     if (state.f.showRebooked) costs.push('The first date fell through. Extra shifts paid for the booking you actually ran.');
     if (state.f.smallOwnCard) costs.push('A shorter first card kept the envelopes covered.');
-    if (state.f.forcedRetirement) costs.push('You ran the card from the floor, without putting your boots back on.');
-    if (state.f.marloweShowRights) costs.push('Marlowe covered the deposit and supplied the ring. He kept the footage.');
+    if (state.f.warRookieResult==='corner' || state.f.forcedRetirement) costs.push('You ran the card from the floor, without putting your boots back on.');
+    if (state.f.marloweShowRights) costs.push(state.f.showRebooked
+      ? 'Marlowe paid the first deposit. You paid the new one. He supplied the ring and kept the footage.'
+      : 'Marlowe covered the deposit and supplied the ring. He kept the footage.');
     else if (state.f.keptShowCopies) costs.push('Marlowe helped with the hall; the wrestlers still got copies of their matches.');
     else if (state.f.clean) costs.push('You paid for the room yourself and kept the footage with the wrestlers.');
   }
@@ -5675,7 +5681,10 @@ function endingFor(state){
     '\n\nA booker up the road borrows the idea. In his next clip, a trainee gets an entrance of her own. She’s got no mates on the committee. She’s just good. You watch her whole match.');
   if (state.f.cancelledShow) return epilogue('The Room Stays Dark','Ending · Called off the show','ending-room-dark',
     'Bushido takes down the flyer at the locked hall on a rainy evening.',
-    'You ring the crew before they leave home. The money won’t cover the show and what you promised them, so there’s no show. You’ve heard too many blokes say they’ll make it up to you next time. You don’t say it.' +
+    'You ring the crew before they leave home. ' +
+    ((state.f.warCancelledForBudget ?? (state.mon<ownCardPlan(state).smallCost))
+      ? 'You can’t cover a paid card, and you won’t ask anyone to work on a promise.'
+      : 'You could pay for a smaller show. You’ve decided not to open the doors anyway. You tell them before they set out, so they can make other plans.') +
     '\n\n' + warDepositCopy(state) + ' One of the names you rang replies, “Thanks for letting me know before I left.” Another asks you to keep their number.' +
     '\n\nAt the hall the lights are off. The flyer comes away wet at one corner. You fold it up instead of putting it in the bin. It wasn’t a show, but it was your call.');
   if (state.f.injuryExit) return epilogue('Boots by the Door','Early ending · Stepped away injured','ending-boots-door',
@@ -5690,9 +5699,9 @@ function endingFor(state){
       ? 'You go in through the front door with your coat on. ' + (mentorContact(state) || 'The person you spoke to backstage') +
         ' looks over after the finish. The pair you helped didn’t rush the moment that mattered. You give them a nod.'
       : 'Somebody asks what your last match was. You can tell them the finish, but not why you assumed there’d be another one. The last time you packed the gear, it felt like any other Saturday.') +
-    '\n\nWhen the room empties, you stand by the apron and put a hand on the canvas. You can still feel the boards underneath, just like the first night you paid to get in. The ring’s the same. Your body isn’t.' +
-    (state.f.cornerOnly ? ' A trainee calls from the far side, “What did it look like from there?” You turn back and tell them.'
-      : ' You let the door close without promising anyone you’ll be back in it.'));
+    (state.f.cornerOnly
+      ? '\n\nWhen the room empties, you stand by the apron and put a hand on the canvas. A trainee calls from the far side, “What did it look like from there?” You turn back and tell them.'
+      : '\n\nSaturday comes and you stay home. You leave the boots in the garage. A trainee sends you a clip and asks if you’ll watch the finish. You watch the whole match before you answer.'));
   if (state.f.steppedAway) return epilogue('Saturday Is Yours','Ending · Walked away','saturday-family-sunset',
     'Andrew carries his younger daughter on his shoulders as his wife and older daughter walk beside them into the sunset.',
     'You keep the tapes. You still remember the first time you heard a whole room call your name. You don’t need anybody to book you again to make that night count.\n\n' +
