@@ -339,11 +339,10 @@ const ComicHud = (() => {
     const info=matchConditionReadout(it,state,pendingCount);
     const injuryRead=renderBodyMapMini(damage,info.injuries,info.latest,damage.querySelector(':scope > span:not(.stat-blocks)'));
     damage.querySelector('[data-body]').textContent=info.body+'/100';
-    for(const [i,pip] of [...damage.querySelector('.match-body-blocks').children].entries()){
-      const fraction=Math.max(0,Math.min(10,info.body-i*10))*10;
-      pip.style.setProperty('--pip-portion',fraction+'%');
-      pip.classList.toggle('filled',fraction>0);
-    }
+    const bodyRail=damage.querySelector('.match-body-blocks');
+    const priorBody=bodyTotals.get(it);
+    paintMeterPips(bodyRail,10,info.body/10,animate && priorBody!=null ? priorBody/10 : info.body/10);
+    bodyTotals.set(it,info.body);
     damage.querySelector('[data-condition]').textContent=info.ready!=null && info.ready!==info.body ? 'Match-ready '+info.ready+'/100' : '';
     damage.querySelector('[data-wear]').textContent=info.wear?'At bell: −'+info.wear+' Body':'No Body wear yet';
     const regions=Object.entries(info.injuries).sort((a,z)=>z[1]-a[1]);
@@ -376,6 +375,35 @@ const ComicHud = (() => {
       badge.classList.remove('comic-vs-pop');void badge.offsetWidth;badge.classList.add('comic-vs-pop');vsShown=it;
     }
   }
+  // All ringside meters share the same ink. Only the changed segments
+  // react, and the displayed total always represents the resolved state.
+  const meterPulses=new WeakMap();
+  const bodyTotals=new WeakMap();
+  function paintMeterPips(rail,count,value,before=value) {
+    const portion=n=>Math.max(0,Math.min(1,n));
+    const previous=meterPulses.get(rail);
+    if(previous && previous.count===count && previous.value===value && previous.before===before)return;
+    meterPulses.set(rail,{count,value,before});
+    if(rail.children.length!==count)
+      rail.replaceChildren(...Array.from({length:count},()=>document.createElement('i')));
+    rail.dataset.inkPips='';
+    const pulse=before!==value && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const nodes=[...rail.children];
+    for(const pip of nodes)delete pip.dataset.pipShift;
+    if(pulse && previous)void rail.offsetWidth;
+    for(const [i,pip] of nodes.entries()){
+      const old=portion(before-i),next=portion(value-i);
+      pip.style.setProperty('--pip-portion',(next*100)+'%');
+      pip.classList.toggle('filled',next>0);
+      if(pulse && next!==old){
+        pip.dataset.pipShift=next>old?'gain':'spent';
+        pip.style.setProperty('--pip-from',(Math.min(old,next)*100)+'%');
+        pip.style.setProperty('--pip-to',(Math.max(old,next)*100)+'%');
+        const origin=next>old?Math.floor(before):Math.ceil(before)-1;
+        pip.style.setProperty('--pip-wait',Math.min(6,Math.abs(i-origin))*24+'ms');
+      }
+    }
+  }
   // One bounded burst, no random game state, no input interception and no
   // frozen particles when reduced motion is active.
   function celebrate(target, kind) {
@@ -401,6 +429,6 @@ const ComicHud = (() => {
     }
     target.append(layer);
   }
-  return {celebrate,sceneMotion,screenMotion,storyMotion,moveArt,moveInk,movePicture,careerArt,crowdArt,aimCrowdAtRing,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue};
+  return {celebrate,sceneMotion,screenMotion,storyMotion,moveArt,moveInk,movePicture,careerArt,crowdArt,aimCrowdAtRing,crowdMood,matchCrowd,crowdRead,render,badge,mountStatusArt,screenIssue,paintMeterPips};
 })();
 

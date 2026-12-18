@@ -1150,12 +1150,12 @@
   }
   .practice-beat { display: block; color: #f0c78f; font-size: 12px; font-weight: 700; margin-bottom: 2px; }
   .bout-meters[data-guide] { grid-template-columns: repeat(var(--meter-count), minmax(0,1fr)); }
-  #vn.in-bout .bout-meters[data-guide] .bout-meter { grid-template-rows: auto 9px; gap: 3px; align-content: start; }
+  #vn.in-bout .bout-meters[data-guide] .bout-meter { grid-template-rows: auto var(--ringside-pip-height,9px); gap: 3px; align-content: start; }
   #vn.in-bout .bout-meters[data-guide] .bout-meter > span:not(.stat-blocks) { display: block; font-size: clamp(11px, 1.8vw, 15px); white-space: normal; line-height: 1.08; }
   #vn.in-bout .bout-meters[data-guide] .bout-meter > span > span { display: inline; }
   #vn.in-bout .bout-meters[data-guide] .bout-meter > span > b { display: block; font-size: clamp(11px, 1.7vw, 15px); margin-top: 2px; }
   #vn.in-bout .bout-meters[data-guide] .bout-meter meter { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-  #vn.in-bout .bout-meters[data-guide] .bout-meter > .stat-blocks { display: flex; align-items: stretch; flex-wrap: nowrap; min-width: 0; height: 9px; gap: 2px; }
+  #vn.in-bout .bout-meters[data-guide] .bout-meter > .stat-blocks { display: flex; align-items: stretch; flex-wrap: nowrap; min-width: 0; height: var(--ringside-pip-height,9px); gap: 2px; }
   .bout-meter > .stat-blocks[hidden], .bout-meter[hidden] { display: none; }
   .stat-blocks i { flex: 1; border: 1px solid #816666; border-radius: 1px; background: #38262c; }
   .stat-blocks i.filled { border-color: var(--meter-ink); background: var(--meter-ink); }
@@ -18445,11 +18445,10 @@ function drawMatchMeter(id, value, max, label, guide, change = 0) {
     blocks = document.createElement('span');
     blocks.className = 'stat-blocks';
     blocks.setAttribute('aria-hidden','true');
-    for (let i=0; i<max; i++) blocks.append(document.createElement('i'));
     row.append(blocks);
   }
   blocks.hidden = !guide;
-  for (const [i, segment] of [...blocks.children].entries()) segment.classList.toggle('filled',i<value);
+  ComicHud.paintMeterPips(blocks,max,value,value-change);
   const text = $(id === 'boutHeat' ? 'boutCrowdLabel' : id+'Label');
   row.dataset.meterTone=({boutHeat:'crowd',boutWind:'stamina',boutTrust:'trust',boutSupport:'support'})[id]||'neutral';
   if(guide || id==='boutTrust'){
@@ -25942,7 +25941,7 @@ function kayfabeExchangeBeat(run,key,wasCover) {
     side:run.lastVisual==='rival'?'blue':'red',ms:470,hit:.14,sounds:['strike']};
   return null;
 }
-function renderKayfabe(beat=null){
+function renderKayfabe(beat=null,meterBefore=null){
   kayfabeRingObserver?.disconnect();
   const panel=$('ktvContent'), run=kayfabeRun;
   const finish=run && kayfabeSignOff(run);
@@ -25957,7 +25956,7 @@ function renderKayfabe(beat=null){
   panel.toggleAttribute('data-sacrifice',!!finish?.sacrifice);
   const el=(tag,klass,copy)=>{const node=document.createElement(tag);if(klass)node.className=klass;if(copy)node.textContent=copy;return node;};
   const pick=(caption,click)=>{const b=el('button','ktv-call',caption);b.type='button';b.onclick=click;return b;};
-  const step=(sound=[],nextBeat=null)=>{if(sound.length)playCues(sound);kayfabeSave(run);renderKayfabe(nextBeat);};
+  const step=(sound=[],nextBeat=null,before=null)=>{if(sound.length)playCues(sound);kayfabeSave(run);renderKayfabe(nextBeat,before);};
   const star=(key,side,pose='ready')=>{const a=KAYFABE_CAST[key],v=el('figure','ktv-star');v.dataset.corner=side;v.dataset.pose=pose;v.dataset.fighter=key;
     // These wide follow-throughs finish on the blue-side mat lane so
     // their planted boots never share space with the rival's downed cel.
@@ -26273,9 +26272,16 @@ function renderKayfabe(beat=null){
       stats.setAttribute('role','status');
       for(const [label,value,max,key] of kayfabeMeters(run)) {
         const meter=el('div','ktv-meter');meter.dataset.meter=key;
-        const line=el('span','ktv-meter-label',label+' '+value+'/'+max), rail=el('span','ktv-meter-rail'), ink=el('i');
-        ink.style.width=(100*Math.max(0,Math.min(1,value/max)))+'%';
-        rail.setAttribute('aria-hidden','true');rail.append(ink);meter.append(line,rail);
+        const line=el('span','ktv-meter-label'), rail=el('span','ktv-meter-rail');
+        line.append(el('span','ktv-meter-name',label),el('strong','ktv-meter-value',value+'/'+max));
+        const before=meterBefore?.[key]??value;
+        if(before!==value){
+          const delta=value-before,tag=el('b','ktv-meter-receipt',(delta>0?'+':'−')+Math.abs(delta));
+          tag.dataset.shift=delta>0?'gain':'spent';tag.setAttribute('aria-hidden','true');line.append(tag);
+        }
+        rail.setAttribute('aria-hidden','true');
+        ComicHud.paintMeterPips(rail,max,value,before);
+        meter.append(line,rail);
         if(key==='body'||key==='rival'){
           const side=key==='body'?'you':'rival', damage=key==='body'?run.damage:run.theirDamage;
           const fresh=tvBodyIncident?.run===run && tvBodyIncident.turn===run.turn ? tvBodyIncident[side] : [];
@@ -26315,6 +26321,7 @@ function renderKayfabe(beat=null){
           strike:read==='rush'?'Stand and trade':'Hit the opening',recover:'Catch your breath'})[key]||label,
           ()=>{
             const own={...run.damage}, rival={...run.theirDamage}, wasCover=run.cover;
+            const before=Object.fromEntries(kayfabeMeters(run).map(([,value,,key])=>[key,value]));
             const from=Object.create(null);
             for(const side of ['blue','red']){
               const outgoing=panel.querySelector('.ktv-board[data-ring] > .ktv-star[data-corner='+side+'] > img');
@@ -26328,7 +26335,7 @@ function renderKayfabe(beat=null){
             tvBodyIncident={run,turn:run.turn,you:tvBodyDelta(own,run.damage),rival:tvBodyDelta(rival,run.theirDamage)};
             const nextBeat=kayfabeExchangeBeat(run,key,wasCover);
             if(nextBeat){
-              nextBeat.from=from;step([],nextBeat);
+              nextBeat.from=from;step([],nextBeat,before);
               const quiet=FAST || matchMedia('(prefers-reduced-motion: reduce)').matches;
               // Leave the next call responsive. Any unplayed accent belongs to
               // this frame only and disappears with it on a fast next input.
@@ -26347,7 +26354,7 @@ function renderKayfabe(beat=null){
                 if(run.lastVisual==='signature'&&run.other<=2&&!['merc','robby'].includes(run.player)&&!nextBeat.rosterThrow)
                   cue(['mat'],quiet ? .10 : nextBeat.rosterStrike ? .32 : .35);
               }
-            } else step(run.phase==='finale'&&run.player==='leroy'?['sacrificeCut']:run.phase!=='match'?['bell']:[]);
+            } else step(run.phase==='finale'&&run.player==='leroy'?['sacrificeCut']:run.phase!=='match'?['bell']:[],null,before);
           });
         call.dataset.move=key;
         const preview=kayfabeMovePreview(run,key);
