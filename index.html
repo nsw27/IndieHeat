@@ -16512,7 +16512,7 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['scramble-crowd','payoff-push','payoff-ropes','declan-give','rocco-stand','rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
+  push:['scramble-crowd','payoff-push','payoff-ropes','declan-give','rocco-stand','rebound-clothesline','rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
   team:['lawn-hope-clap','lawn-cut-sell','pair-hope-signal','pair-cutoff-sell','payoff-wrist','rocco-talk','shane-feed-focus','rebound-send','war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle','party-test-strength'],
   safe:['scramble-call','cut-stick','lawn-hope-reach','lawn-cut-breathe','pair-hope-reach','pair-cutoff-ground','payoff-ground','declan-break','two-rope','rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
@@ -16753,7 +16753,7 @@ function ringPersonaMoment(it) {
     if(!last && gabeComeback(b)) return {key:'gabe',tell:true};
     if(last?.motion==='bump' && ['sell','turn-sell'].includes(last.move)) return {key:'gabe',delay:680,hold:620};
   }
-  if(opp==='Shane Danger') {
+  if(opp==='Shane Danger' && b.reboundRun!=='incoming') {
     if(!last && shaneLiveRead(b)) return {key:'shane',tell:true};
     if(last?.move==='shane-feed-focus' && b.shaneCue==='offered') return {key:'shane',delay:240,hold:950};
   }
@@ -17330,6 +17330,7 @@ function matchMoveBeat(last, b) {
   if(move==='rebound-send')return 'rebound-run';
   if(['rocco-switch','declan-reverse','shane-steal-focus'].includes(move) && motion==='strike')return 'live-counter';
   if(move==='rebound-catch')return 'rebound-brake';
+  if(move==='rebound-clothesline')return 'clothesline';
   if(move==='rebound-dropkick')return 'dropkick';
   if (move==='merc-chokeslam' && last.result?.won) return 'chokeslam';
   if (resultIsHeelKick(last)) return 'heel360';
@@ -17371,6 +17372,8 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
 }
 function resultIsHeelKick(last) { return ['bushido-360','kick-booked-pin'].includes(last?.move) && last?.result?.heelKick===true; }
 function ringMoveBeat(impact,b) {
+  if(impact==='clothesline' && b?.last?.move==='rebound-clothesline')
+    return {...MOVE_BEATS.clothesline,delay:.31,duration:.94,line:'Clothesline on the rebound'};
   const base=MOVE_BEATS[impact];
   if(impact==='chop' && b.last?.chopOnBeat)
     return {...base,jolt:[7,2],scale:1.07,line:'The chop lands on the cue'};
@@ -19051,7 +19054,8 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   const breathing=homeGear && !useOpponent && !ref && !comeback &&
     (last.move==='breath' || last.move==='wait-crowd' || b.wind<=1);
   const refArt=$('boutArt').dataset.refArt==='hall'?'hall':'club';
-  const path=cleanGrapple ? pinnedOpponentStance(it) : ref ? 'assets/referee/'+refArt+(onlyTwo?'-two-close.webp':'-break-close.webp')
+  const focusedWhip=homeGear && last.move==='rebound-send';
+  const path=focusedWhip ? 'assets/wrestlers/bushido-hot-tag-close.webp' : cleanGrapple ? pinnedOpponentStance(it) : ref ? 'assets/referee/'+refArt+(onlyTwo?'-two-close.webp':'-break-close.webp')
     : named ? named.path
     : useOpponent ? closeTaunt ? 'assets/wrestlers/shane-ring-taunt-close.webp' : shane ? NAMED_WRESTLER_REACTIONS.shaneCamera : opponentArtwork(opponent,who,'a')
     : mercHeat ? 'assets/merc/'+(mercHandshake?'heel-handshake-close.webp':'heel-heat-close.webp')
@@ -19059,7 +19063,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
     : comeback ? (circuitRingRoster()?.style==='original'?'assets/circuit-original/strike.webp':'assets/wrestlers/bushido-comeback-close.webp')
     : breathing ? (circuitRingRoster()?.style==='original'?'assets/circuit-original/sell.webp':'assets/action-poses/bushido-seated.webp')
     : portraitPath('you',landed?'a':b.wind<=1?'hurt':'d',b.mask?'mask':'wrestler',false,player);
-  const words=cleanGrapple ? (b.trust>last.trustBefore ? 'I’ll follow your lead.' : 'Keep it moving.') : ref ? (onlyTwo ? 'Only two!' : last.move==='booked' ? 'Foot on the rope!' : 'Rope! Break it up!') : named ? named.words : useOpponent
+  const words=focusedWhip ? 'Stay with it.' : cleanGrapple ? (b.trust>last.trustBefore ? 'I’ll follow your lead.' : 'Keep it moving.') : ref ? (onlyTwo ? 'Only two!' : last.move==='booked' ? 'Foot on the rope!' : 'Rope! Break it up!') : named ? named.words : useOpponent
     ? shane ? last.move==='reel-let-go' ? 'Keep that camera on me.' : 'Can’t hear ya!'
       : b.opponentStyle==='bull' ? 'You’re not going anywhere.' : 'Up you get.'
     : mercHeat ? (mercHandshake ? 'Too slow.' : 'Boo louder!')
@@ -19075,11 +19079,11 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
   picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
   if(picture.getAttribute('src')!==src)picture.src=src;
   panel.querySelector('blockquote').textContent=words;
-  panel.querySelector('figcaption').textContent=named?.speaker || (ref ? 'Referee' : useOpponent ? opponent : player);
-  panel.dataset.speaker=ref?'ref':partyTurn?'crowd':useOpponent?'other':'you';
+  panel.querySelector('figcaption').textContent=focusedWhip ? player : named?.speaker || (ref ? 'Referee' : useOpponent ? opponent : player);
+  panel.dataset.speaker=focusedWhip?'you':ref?'ref':partyTurn?'crowd':useOpponent?'other':'you';
   panel.dataset.beat=motion || 'exchange';
-  panel.toggleAttribute('data-closeup',partyTurn || closeTaunt || comeback || mercHeat || named?.kind==='named-reel' || named?.kind?.startsWith('declan'));
-  panel.dataset.reaction=cleanGrapple?'clean-grapple':onlyTwo?'two':ref?'ref':mercHeat?(mercHandshake?'merc-handshake':'merc-heat'):named?named.kind:closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
+  panel.toggleAttribute('data-closeup',focusedWhip || partyTurn || closeTaunt || comeback || mercHeat || named?.kind==='named-reel' || named?.kind?.startsWith('declan'));
+  panel.dataset.reaction=focusedWhip?'rebound-focus':cleanGrapple?'clean-grapple':onlyTwo?'two':ref?'ref':mercHeat?(mercHandshake?'merc-handshake':'merc-heat'):named?named.kind:closeTaunt?'taunt':crowdRally?'rally':comeback?'fightback':breathing?'breath':'exchange';
   panel.style.setProperty('--reaction-delay',animate?(moveBeat?.delay ?? (tookHit ? .26 : 0))+'s':'0s');
   panel.classList.remove('exchange-reveal');
   panel.hidden=false;
@@ -19355,7 +19359,7 @@ const EXCHANGE_RECAP_LABEL = {
   'squeeze-slow':'Slowed the pace','turn-centre':'Back in centre ring',
   'steady-comeback':'Turned it around','payoff-ground':'Caught your breath',
   'payoff-wrist':'Slipped the hold','go-home':'Ready for the finish',
-  'rebound-send':'Sent him to the ropes','rebound-catch':'Caught the rebound','rebound-dropkick':'Landed the dropkick',
+  'rebound-send':'Sent him to the ropes','rebound-catch':'Caught the rebound','rebound-clothesline':'Clothesline on the rebound','rebound-dropkick':'Landed the dropkick',
   'pair-hot':'Tagged in the fresh wrestler','pair-near-save':'Partner broke up the count'
 };
 function completedExchangeReceipt(last, changes) {
@@ -19435,6 +19439,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const leroy=daybreakShowdown(b) && !turn;
   const baseOpponentStance = b.drill ? pinnedOpponentStance(it) : team ? team.oppLegal :
     leroy ? LEROY_RING.ready : isRobby ? ROBBY_RING.ready : opponentArtwork(opponent,who,'n');
+  const rebound=b.reboundRun==='incoming'||['rebound-catch','rebound-clothesline','rebound-dropkick'].includes(last?.move);
+  const runningShane=rebound && opponent==='Shane Danger' ? OPPONENT_SELL_ART.shane : '';
+  art.toggleAttribute('data-rebound-clothesline',last?.move==='rebound-clothesline');
   if (leroy) {
     const pose=leroyRingPose(b);
     art.dataset.leroyRingPose=pose;
@@ -19443,7 +19450,7 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     setRingOpponent(LEROY_RING[pose]);
   } else {
     delete art.dataset.leroyRingPose;
-    setRingOpponent(b.drill ? null : team ? team.oppLegal : reactionArt ||
+    setRingOpponent(b.drill ? null : team ? team.oppLegal : runningShane || reactionArt ||
       (isRobby ? robbyArenaArt(mood) : opponentArtwork(opponent, who, mood)));
   }
   const opponentSellPath=opponentSellingArt(baseOpponentStance,opponentSellBilling(it));

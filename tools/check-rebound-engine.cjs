@@ -15,23 +15,24 @@ const preview=(b,key)=>E.matchChoiceReadout(b,key);
 const change=(readout,name)=>readout.impacts.find(i=>i.name===name)?.value??0;
 const advance=b=>{b.phase=b.last.holdPhase?b.phase:E.nextBoutPhase(b);b.last=null;};
 const go=(b,key)=>{assert.ok(E.wrestleBeat(b,key,{random:()=>.99}));advance(b);};
-for(const key of ['rebound-catch','rebound-dropkick']){
+for(const key of ['rebound-catch','rebound-clothesline','rebound-dropkick']){
   const b=make();
   const before=JSON.stringify(b);
   assert.equal(preview(b,'rebound-send').next,'rebound');
   assert.equal(JSON.stringify(b),before);
   go(b,'rebound-send');assert.equal(b.phase,2);assert.equal(b.reboundRun,'incoming');
   const read=preview(b,key);
-  const catchHold=key==='rebound-catch';
-  assert.equal(read.next,catchHold?'near-fall':'skip-near-fall');
-  assert.equal(change(read,'Crowd'),catchHold?1:3);
-  assert.equal(change(read,'Stamina'),catchHold?1:-2);
+  const catchHold=key==='rebound-catch',line=key==='rebound-clothesline', grounded=catchHold||line;
+  assert.equal(read.next,grounded?'near-fall':'skip-near-fall');
+  assert.equal(change(read,'Crowd'),catchHold?1:line?2:3);
+  assert.equal(change(read,'Stamina'),catchHold?1:line?-1:-2);
   assert.equal(change(read,'Trust'),catchHold?1:0);
-  assert.equal(read.body.max,catchHold?0:1);
-  go(b,key);assert.equal(b.wear,read.body.max);assert.equal(b.phase,catchHold?4:3);
-  assert.equal(E.boutPhaseOrder(b).includes(4),catchHold);
+  assert.equal(read.body.max,grounded?0:1);
+  go(b,key);assert.equal(b.wear,read.body.max);assert.equal(b.phase,grounded?4:3);
+  assert.equal(E.boutPhaseOrder(b).includes(4),grounded);
   assert.equal(b.finish,'win');
-  if(!catchHold) {
+  if(line)assert.equal(b.position,'centre');
+  if(!grounded) {
     assert.equal(change(preview(b,'safe-singles'),'Base Rep'),1);
     assert.deepEqual(Array.from(E.boutOptions(b),([key])=>key),['centre-cover','safe-singles']);
     const full=JSON.parse(JSON.stringify(b));
@@ -42,8 +43,9 @@ for(const key of ['rebound-catch','rebound-dropkick']){
   }
 }
 const locked=make({trust:2,reboundRun:'incoming'});
-assert.deepEqual(Array.from(E.boutOptions(locked),([key])=>key),['rebound-catch']);
-assert.match(E.boutOptions(locked,{includeLocked:true})[1][2].join(' '),/Trust 2\/3/);
+assert.deepEqual(Array.from(E.boutOptions(locked),([key])=>key),['rebound-catch','rebound-clothesline']);
+assert.match(E.boutOptions(locked,{includeLocked:true}).find(([key])=>key==='rebound-dropkick')[2].join(' '),/Trust 2\/3/);
+assert.deepEqual(Array.from(E.boutOptions(make({restricted:true,reboundRun:'incoming'})),([key])=>key),['rebound-catch']);
 const capped=make({heat:6,trust:4,wind:6,reboundRun:'incoming'});
 assert.equal(change(preview(capped,'rebound-catch'),'Crowd'),-1);
 assert.equal(change(preview(capped,'rebound-catch'),'Trust'),0);

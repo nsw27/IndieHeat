@@ -19,7 +19,7 @@ const {chromium}=require('playwright');
    },mode);
    const skip=page.getByRole('button',{name:'Skip entrance',exact:true});
    if(await skip.count())await skip.click();
-   await page.waitForFunction(()=>['wrist-setup','rebound-brake'].every(k=>matchPoseReady['bushido-'+k]?.aspect),{},{timeout:8000});
+   await page.waitForFunction(()=>['wrist-setup','rebound-brake','clothesline'].every(k=>matchPoseReady['bushido-'+k]?.aspect),{},{timeout:8000});
    const snap=ms=>page.evaluate(ms=>{
     const art=$('boutArt'), far=$('tagRearRope'), opponent=$('paintedOpponent');
     const stamp=art.closest('.bout-stage').querySelector('.ring-sfx[data-impact=rebound-run]');
@@ -39,6 +39,7 @@ const {chromium}=require('playwright');
    },key);
    await choose('rebound-send');
    assert.equal(await page.evaluate(()=>s.q[0].b.last.move),'rebound-send');
+   await page.waitForFunction(()=>$('oppGlow').getAttribute('href')?.includes('shane-sell.webp'));
    const ready=await snap(0),hold=await snap(210),release=await snap(340),pre=await snap(479),peak=await snap(545),back=await snap(640),rest=await snap(1025);
    if(reduced){
     assert.equal(peak.anim,false);
@@ -68,6 +69,7 @@ const {chromium}=require('playwright');
      assert.equal(f.deck,ready.deck,'Rebound does not shake the canvas');
     }
     if(process.env.SHOT_DIR){
+     if(mode==='story')assert.match(await page.evaluate(()=>document.querySelector('#exchangePanel[data-reaction=rebound-focus] img')?.src||''),/bushido-hot-tag-close/);
      await snap(210);
      await page.screenshot({path:process.env.SHOT_DIR+'/'+mode+'-grip-'+w+'x'+h+'.png'});
      await snap(545);
@@ -75,9 +77,21 @@ const {chromium}=require('playwright');
     }
    }
    await page.getByRole('button',{name:/choose the follow-through/i}).click();
-   await choose('rebound-catch');
-   assert.equal(await page.evaluate(()=>s.q[0].b.last.move),'rebound-catch');
-   assert.equal((await snap(345)).anim,false,'The catch does not replay the rope contact');
+   const options=await page.evaluate(()=>s.q[0].b&&boutOptions(s.q[0].b).map(e=>e[0]));
+   assert.deepEqual(options,['rebound-catch','rebound-clothesline','rebound-dropkick']);
+   const before=await page.evaluate(()=>{const b=s.q[0].b;return [b.wind,b.heat,b.wear,b.finish];});
+   const move=mode==='story'&&!reduced?'rebound-clothesline':'rebound-catch';
+   await choose(move);
+   assert.equal(await page.evaluate(()=>s.q[0].b.last.move),move);
+   assert.equal((await snap(345)).anim,false,'The follow-up does not replay the rope contact');
+   if(move==='rebound-clothesline'){
+    assert.deepEqual(await page.evaluate(()=>{const b=s.q[0].b;return [b.wind,b.heat,b.wear,b.finish,b.position,b.reboundRun,b.last.motion];}),
+      [before[0]-1,before[1]+2,before[2],before[3],'centre','spent','strike']);
+    await page.waitForFunction(()=>$('boutArt').dataset.opponentDown==='impact');
+    const down=await page.evaluate(()=>({visible:getComputedStyle($('opponentDownPose')).display!=='none',src:$('opponentDownArt').getAttribute('href')}));
+    assert.ok(down.visible && /shane/.test(down.src),JSON.stringify(down));
+    if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/clothesline-result.png'});
+   }
    assert.deepEqual(errors,[]);
    console.log(mode+' '+w+'x'+h+(reduced?' reduced motion':'')+': live rebound passed');
    await page.close();

@@ -25,7 +25,7 @@ const ComicHud = (() => {
     'camera-call':'frame frame-open framehouse-slip reel-let-go',
     'time-bell':'bell bell-hold',
     'side-kick':'body-rebound',
-    strike:'pair-hot-kick rush rebound-dropkick payoff-ropes shine heel-cutoff heel-heat-shortcut',
+    strike:'pair-hot-kick rush rebound-clothesline rebound-dropkick payoff-ropes shine heel-cutoff heel-heat-shortcut',
     guard:'cover-up',
     suplex:'suplex',
     powerbomb:'merc-powerbomb',

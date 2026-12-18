@@ -959,7 +959,7 @@ function hasRopeRun(b) {
     !['sprint','rumble','timed'].includes(b.format) && b.production!=='curfew';
 }
 function ropeRunReplyOptions(b,{includeLocked=false}={}) {
-  const opts=[['rebound-catch','Brake and catch him in a hold'],['rebound-dropkick','Meet him with a dropkick']];
+  const opts=[['rebound-catch','Catch him in a hold'],['rebound-clothesline','Meet him with a clothesline'],['rebound-dropkick','Meet him with a dropkick']];
   const entries=opts.map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
   return includeLocked?entries:entries.filter(row=>row[2].length===0).map(([key,label])=>[key,label]);
 }
@@ -1207,6 +1207,10 @@ function matchMoveRequirements(b, key) {
   if (key==='rebound-send') {
     wind(1);trust(1);
     if (nearRopes(b)) missing.push('start from centre ring');
+  }
+  if (key==='rebound-clothesline') {
+    wind(1);trust(2);
+    if (a?.restricted || b.restricted) missing.push('injury: take the standing hold');
   }
   if (key==='rebound-dropkick') {
     wind(2);trust(3);
@@ -1527,8 +1531,9 @@ function matchChoiceHint(b, key) {
     case 'ground-elbow-drop': return 'Quick follow-up while he’s down';
     case 'ground-leg-drop': return 'Bigger reaction while he’s down';
     case 'ground-back-off': return 'Save your legs and let him stand';
-    case 'rebound-send': return 'One extra exchange · Choose a catch or a dropkick on the way back';
+    case 'rebound-send': return 'One extra exchange · Choose a hold, clothesline or dropkick on the way back';
     case 'rebound-catch': return 'Recover breath and move to centre · No fall';
+    case 'rebound-clothesline': return 'Grounded strike · Stay in centre for the next call';
     case 'rebound-dropkick': return 'Bigger reaction, but you land hard and need to clear the ropes for the finish';
     case 'kick-settle': return 'Build Trust without spending breath';
     case 'kick-play-rail': return 'A bigger opening reaction · Costs 1 Stamina';
@@ -1925,7 +1930,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text=leg ? 'The leg drop lands and the front row jumps. He stays down for a beat, then rolls out of reach.' :
         'You drop the elbow and the front row claps. He rolls onto his side before getting up.';
     }
-  } else if (move==='rebound-send' || move==='rebound-catch' || move==='rebound-dropkick') {
+  } else if (move==='rebound-send' || move==='rebound-catch' || move==='rebound-clothesline' || move==='rebound-dropkick') {
     if (move==='rebound-send') {
       b.wind--; b.reboundRun='incoming'; holdPhase=true;
       motion='lock';
@@ -1934,6 +1939,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.reboundRun='spent';b.wind++;b.trust++;b.position='centre';motion='lock';
       if(b.heat<4)b.heat++;
       text='You hold your ground and let him come to you. He turns into the hold and you bring it back to centre. You’ve both got time to hear the next call.';
+    } else if (move==='rebound-clothesline') {
+      b.reboundRun='spent';b.wind--;b.heat+=2;b.position='centre';motion='strike';
+      text='He comes off the ropes and runs straight into your clothesline. He hits the canvas while you stay on your feet in the middle.';
     } else {
       b.reboundRun='spent';b.wind-=2;b.heat+=3;b.wear++;b.position='ropes';motion='strike';
       if(b.format==='feature') b.skippedNearFall=true;
@@ -2919,7 +2927,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     const next = result ? '' : move==='rebound-send' ? 'rebound'
       : move==='shane-feed-focus' && b.shaneCue==='offered' ? 'shane-cue'
       : b.format==='feature' && b.phase===2 && nextPhase===3 ? 'skip-near-fall'
-      : ['rebound-catch','rebound-dropkick'].includes(move) && nextPhase===4 ? 'near-fall' : '';
+      : ['rebound-catch','rebound-clothesline','rebound-dropkick'].includes(move) && nextPhase===4 ? 'near-fall' : '';
     return {risk, regional, next, finish:!!result, madeCurfew:!!b.delivered && !!result && !result.changedFinish && !result.fumbled && !result.method, delta:{
       Stamina:boutLimit(b.wind,6)-windBefore, Crowd:boutLimit(b.heat,6)-heatBefore, Trust:boutLimit(b.trust,4)-trustBefore,
       'Robby Stamina':b.tag ? boutLimit(b.tag.wind,6)-tagBefore.partnerWindBefore : 0,
