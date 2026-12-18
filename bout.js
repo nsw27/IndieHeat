@@ -1479,7 +1479,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
   }
   if (mercChokeslamCall(b) && !options.some(([key])=>key==='safe-singles'))
     options.splice(1,0,['safe-singles','Use a simple cover']);
-  if (b.phase===2 && !b.reboundRun && hasRopeRun(b)) options.splice(Math.min(1,options.length),0,['rebound-send','Send him to the ropes and follow the rebound']);
+  if (b.phase===2 && !b.reboundRun && hasRopeRun(b)) options.splice(Math.min(1,options.length),0,['rebound-send','Whip him to the ropes']);
   options.push(...matchStatOptions(b),...skillMoves(b));
   const signature = bushidoHeelKickCall(b);
   if (signature) {
@@ -1929,11 +1929,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     if (move==='rebound-send') {
       b.wind--; b.reboundRun='incoming'; holdPhase=true;
       motion='lock';
-      text='You send him to the far ropes and follow for two steps. The ring rattles and the front row turns to see what he does on the way back.';
+      text='You take his wrist and send him into the far ropes. You plant your feet at centre ring and wait for him to come back.';
     } else if (move==='rebound-catch') {
       b.reboundRun='spent';b.wind++;b.trust++;b.position='centre';motion='lock';
       if(b.heat<4)b.heat++;
-      text='You check your run and let him come to you. He turns into the hold and you bring it back to centre. You’ve both got time to hear the next call.';
+      text='You hold your ground and let him come to you. He turns into the hold and you bring it back to centre. You’ve both got time to hear the next call.';
     } else {
       b.reboundRun='spent';b.wind-=2;b.heat+=3;b.wear++;b.position='ropes';motion='strike';
       if(b.format==='feature') b.skippedNearFall=true;

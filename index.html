@@ -2462,6 +2462,7 @@
                   </g>
                   <ellipse id="boutKickShadow" cy="129" rx="24" ry="4" fill="#1a101f" opacity=".43" aria-hidden="true"/>
                   <g id="boutActionFigure" aria-hidden="true">
+                    <ellipse id="whipGripShadow" rx="23" ry="3.5" fill="#1a101f" fill-opacity=".46"/>
                     <image id="boutSetupArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="heel360LaunchArt" preserveAspectRatio="xMidYMax meet"/>
                     <image id="heel360SpinArt" preserveAspectRatio="xMidYMax meet"/>
@@ -17297,7 +17298,7 @@ const MOVE_BEATS = {
   'elbow-drop':{delay:.44,duration:1.10,x:-12,y:120,jolt:[3,5],scale:.84,sound:'mat',words:['ELBOW DROP!'],line:'The elbow drop lands'},
   'arm-drag':{delay:.44,x:-23,y:119,jolt:[2,4],scale:.80,sound:'mat',line:'Arm drag sends him to the mat'},
   'live-counter':{delay:.18,x:-20,y:72,jolt:[5,3],scale:1,sound:'clothesline',words:['GOT HIM!'],line:'You take the opening'},
-  'rebound-run':{delay:.28,duration:.72,x:-18,y:56,jolt:[2,0],scale:.83,sound:"ropes",words:['TWANG!'],line:'He hits the far ropes'},
+  'rebound-run':{delay:.48,duration:1.03,x:-18,y:56,jolt:[2,0],scale:.83,sound:"ropes",words:['TWANG!'],line:'He hits the far ropes'},
   'rebound-brake':{delay:.26,duration:.65,x:-44,y:92,jolt:[0,0],scale:.75,line:'Catch and turn'},
   dropkick:{delay:.20,x:-17,y:67,jolt:[9,2],scale:1.02,sound:'dropkick',words:['DROP KICK!'],line:'Dropkick lands'},
   sidekick:{delay:.27,x:-14,y:67,jolt:[10,4],scale:1.09,sound:'dropkick',words:['SIDE KICK!'],line:'Jumping side kick lands'},
@@ -17905,6 +17906,23 @@ function layoutMoveAccent(art) {
   for(const id of ['paintedOpponent','paintedContact','boutBushido'])$(id).style.setProperty('--move-opp-x',center+'px');
   const pose=art.dataset.actionPose;
   if(pose==='chop'){layoutChestChop(art,center);return;}
+  if(pose==='rebound-run' && art.dataset.moveSetup==='whip'){
+    // Hands meet on the rival's near side. The braced cel goes back to
+    // centre after release and holds the same mark for the return.
+    const grip=matchPoseReady['bushido-wrist-setup'];
+    const brace=matchPoseReady['bushido-rebound-brake'];
+    const gripH=91, gripW=gripH*grip.aspect, braceH=100, braceW=braceH*brace.aspect;
+    const nearHand=center-16, gripFloor=132, gripX=nearHand-gripW*.955;
+    const braceX=center-91-braceW*.76;
+    setSvgArt($('boutSetupArt'),'assets/action-poses/bushido-wrist-setup.webp',{x:gripX,y:gripFloor-gripH,width:gripW,height:gripH});
+    for(const [attr,value] of Object.entries({cx:gripX+gripW*.49,cy:gripFloor-1,rx:gripW*.30}))
+      $('whipGripShadow').setAttribute(attr,value);
+    setSvgArt($('boutActionArt'),'assets/action-poses/bushido-rebound-brake.webp',{x:braceX,y:137-braceH,width:braceW,height:braceH});
+    const planted=$('boutKickShadow');
+    for(const [attr,value] of Object.entries({cx:braceX+braceW*.50,cy:136,rx:braceW*.29}))
+      planted.setAttribute(attr,value);
+    return;
+  }
   const sprite=matchPoseReady[combatPoseKey(art.dataset.actionGear,pose)];
   if(!pose || !sprite?.aspect)return;
   const image=$('boutActionArt'), shadow=$('boutKickShadow');
@@ -19761,15 +19779,18 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
     art.dataset.actionFx=impact;
     const merc = !!b.mask;
     const key = combatPoseKey(merc?'merc':'bushido',impact);
+    const whip=impact==='rebound-run' && !merc &&
+      matchPoseReady['bushido-wrist-setup']?.aspect && matchPoseReady['bushido-rebound-brake']?.aspect;
     // The forearm cel belongs to Robby only while he's the legal wrestler.
     if (impact==='robby-forearm' && b.tag?.legal==='johnny' && matchPoseReady['robby-forearm']?.aspect) {
       art.dataset.actionGear='robby';
       art.dataset.actionPose='forearm';
     }
     // Other action cels belong to the billed player, never their tag partner.
-    if (!roster && !b.drill && b.tag?.legal !== 'johnny' && (merc || b.bushidoGear !== false) && matchPoseReady[key]?.aspect) {
+    if (!roster && !b.drill && b.tag?.legal !== 'johnny' && (merc || b.bushidoGear !== false) && (impact==='rebound-run'?whip:matchPoseReady[key]?.aspect)) {
       art.dataset.actionGear = merc ? 'merc' : 'bushido';
       art.dataset.actionPose = impact;
+      if(whip)art.dataset.moveSetup='whip';
       if(!merc && impact==='chop' && matchPoseReady['bushido-chop-windup']?.aspect)art.dataset.moveSetup='chop';
       if(!merc && impact==='arm-drag' && matchPoseReady['bushido-rebound-brake']?.aspect)art.dataset.moveSetup='arm-drag';
       if(!merc && impact==='clothesline' && last.move==='flash' && matchPoseReady['bushido-wrist-setup']?.aspect)art.dataset.moveSetup='wrist';

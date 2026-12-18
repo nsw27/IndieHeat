@@ -19,12 +19,16 @@ const {chromium}=require('playwright');
    },mode);
    const skip=page.getByRole('button',{name:'Skip entrance',exact:true});
    if(await skip.count())await skip.click();
-   await page.waitForFunction(()=>['rebound-run','rebound-brake'].every(k=>matchPoseReady['bushido-'+k]?.aspect),{},{timeout:8000});
+   await page.waitForFunction(()=>['wrist-setup','rebound-brake'].every(k=>matchPoseReady['bushido-'+k]?.aspect),{},{timeout:8000});
    const snap=ms=>page.evaluate(ms=>{
     const art=$('boutArt'), far=$('tagRearRope'), opponent=$('paintedOpponent');
-    for(const a of art.getAnimations({subtree:true})){a.pause();a.currentTime=ms;}
+    const stamp=art.closest('.bout-stage').querySelector('.ring-sfx[data-impact=rebound-run]');
+    for(const a of [...art.getAnimations({subtree:true}),...(stamp?.getAnimations()||[])]){a.pause();a.currentTime=ms;}
     const start=far.getPointAtLength(0),end=far.getPointAtLength(far.getTotalLength());
-    const rep={far:getComputedStyle(far).d,front:getComputedStyle($('arenaDepthFrontRopes')).d,deck:getComputedStyle(art.querySelector('.arena-ring')).translate,start:[start.x,start.y],end:[end.x,end.y],
+    const opacity=id=>+getComputedStyle($(id)).opacity;
+    const rep={word:stamp?+getComputedStyle(stamp).opacity:0,setup:art.dataset.moveSetup||'',grip:opacity('boutSetupArt'),brace:opacity('boutActionArt'),
+      gripArt:$('boutSetupArt').getAttribute('href'),braceArt:$('boutActionArt').getAttribute('href'),
+      playerX:$('boutActionArt').getBoundingClientRect().x,far:getComputedStyle(far).d,front:getComputedStyle($('arenaDepthFrontRopes')).d,deck:getComputedStyle(art.querySelector('.arena-ring')).translate,start:[start.x,start.y],end:[end.x,end.y],
       near:getComputedStyle(art.querySelector('.depth-front-ropes')).translate,runner:getComputedStyle(opponent).translate,depth:Number(getComputedStyle(opponent).scale),anim:far.getAnimations().some(a=>a.animationName==='rebound-far-strands')};
     return rep;
    },ms);
@@ -35,13 +39,23 @@ const {chromium}=require('playwright');
    },key);
    await choose('rebound-send');
    assert.equal(await page.evaluate(()=>s.q[0].b.last.move),'rebound-send');
-   const ready=await snap(0),pre=await snap(279),peak=await snap(345),back=await snap(440),rest=await snap(725);
+   const ready=await snap(0),hold=await snap(210),release=await snap(340),pre=await snap(479),peak=await snap(545),back=await snap(640),rest=await snap(1025);
    if(reduced){
     assert.equal(peak.anim,false);
     assert.equal(peak.far,ready.far);
    }else{
     assert.equal(peak.anim,true);
+    if(hold.setup==='whip'){
+     assert.deepEqual([hold.grip,hold.brace],[1,0]);
+     assert.match(hold.gripArt,/bushido-wrist-setup/);
+     assert.equal(parseFloat(hold.runner),0,'The wrestler does not leave before release');
+     assert.deepEqual([release.grip,release.brace],[0,1]);
+     assert.match(release.braceArt,/bushido-rebound-brake/);
+     assert.ok(release.playerX>peak.playerX+4&&Math.abs(peak.playerX-rest.playerX)<.1,'Bushido waits on the same floor mark');
+    }else assert.equal(mode,'month','Story must stage the setup cel');
     assert.equal(pre.far,ready.far,'No rope movement before contact');
+    assert.equal(pre.word,0,'The TWANG waits for rope contact');
+    assert.ok(peak.word>.3,'The TWANG is visible as the ropes flex');
     const coords=frame=>frame.far.match(/-?\d+(?:\.\d+)?/g).map(Number);
     assert.ok(coords(peak)[3]<coords(ready)[3]-12,'Rear strands bow away from the mat');
     assert.ok(coords(back)[3]>coords(ready)[3]+4,'Ropes return past neutral once');
@@ -54,7 +68,9 @@ const {chromium}=require('playwright');
      assert.equal(f.deck,ready.deck,'Rebound does not shake the canvas');
     }
     if(process.env.SHOT_DIR){
-     await snap(345);
+     await snap(210);
+     await page.screenshot({path:process.env.SHOT_DIR+'/'+mode+'-grip-'+w+'x'+h+'.png'});
+     await snap(545);
      await page.screenshot({path:process.env.SHOT_DIR+'/'+mode+'-rebound-'+w+'x'+h+'.png'});
     }
    }
