@@ -81,7 +81,7 @@ const {chromium}=require('playwright');
      return new Promise(resolve=>setTimeout(()=>{
        playCues=oldPlay;resolve({disconnected:!hero.isConnected,newBeat:next.dataset.hitBeat||null,
          cues:seen,cels:next.querySelectorAll('[data-beat-cel]').length});
-     },950));
+     },1280));
    });
    assert.ok(fast.disconnected);
    assert.ok(fast.cels<=3);

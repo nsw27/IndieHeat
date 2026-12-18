@@ -25363,6 +25363,7 @@ function prewarmKayfabeBeat(run,rival) {
   tvPrewarmKey=key;
   const paths=[...new Set([run.player,rival].flatMap(wrestler=>
     ['signature','sell','cover','down'].map(pose=>kayfabePose(wrestler,pose))))];
+  if(run.player==='robby')paths.push('assets/action-poses/robby-forearm.webp');
   tvPrewarmCels=paths.map(path=>{const img=new Image();img.src=artworkURL(path);return img;});
 }
 function kayfabeExchangeBeat(run,key,wasCover) {
@@ -25372,7 +25373,7 @@ function kayfabeExchangeBeat(run,key,wasCover) {
   if(run.cover && !wasCover)return {kind:'pin',side:'red',ms:620,hit:.15,sounds:['pinSlap','pinSlap']};
   if(run.lastVisual==='kickout')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:420,hit:.12,sounds:['pinSlap']};
   if(run.lastVisual==='ropes')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:365,hit:0,sounds:['ropes']};
-  if(run.lastVisual==='signature' && run.player==='robby')return {kind:'splash',side:'blue',ms:1450,hit:.783,sounds:['slam']};
+  if(run.lastVisual==='signature' && run.player==='robby')return {kind:'splash',side:'blue',ms:1800,hit:1.133,sounds:['slam']};
   if(run.lastVisual==='signature')return {kind:'signature',side:'blue',ms:610,hit:.19,
     ground:run.player==='lucky',sounds:run.player==='merc'||run.player==='robby'?['slam']:['strike']};
   if(run.lastVisual==='hold')return {kind:'hold',side:'blue',ms:520,hit:.16,sounds:['lock']};
@@ -25396,7 +25397,7 @@ function renderKayfabe(beat=null){
   const el=(tag,klass,copy)=>{const node=document.createElement(tag);if(klass)node.className=klass;if(copy)node.textContent=copy;return node;};
   const pick=(caption,click)=>{const b=el('button','ktv-call',caption);b.type='button';b.onclick=click;return b;};
   const step=(sound=[],nextBeat=null)=>{if(sound.length)playCues(sound);kayfabeSave(run);renderKayfabe(nextBeat);};
-  const star=(key,side,pose='ready')=>{const a=KAYFABE_CAST[key],v=el('figure','ktv-star');v.dataset.corner=side;v.dataset.pose=pose;
+  const star=(key,side,pose='ready')=>{const a=KAYFABE_CAST[key],v=el('figure','ktv-star');v.dataset.corner=side;v.dataset.pose=pose;v.dataset.fighter=key;
     // These wide follow-throughs finish on the blue-side mat lane so
     // their planted boots never share space with the rival's downed cel.
     if(side==='blue'&&pose==='signature'&&['nate','cleric','shane','rocco','cal'].includes(key))v.style.left='30%';
@@ -25428,12 +25429,18 @@ function renderKayfabe(beat=null){
       };
       if(beat.kind==='splash'){
         if(side==='blue'){
+          const shown=beat.from?.[side];
+          cel(shown?.pose||'ready','knock-load',shown);
+          if(beat.from?.red?.pose!=='down')cel('ready','knock-forearm',{path:artworkURL('assets/action-poses/robby-forearm.webp'),mirror:false});
           cel('ready','splash-launch');
           cel('cover','splash-brace');
           cel('ready','splash-stand');
         } else {
           const shown=beat.from?.[side];
-          if(shown)cel(shown.pose||'ready','splash-drop',shown);
+          if(shown?.pose!=='down'){
+            cel(shown?.pose||'ready','knock-standing',shown);
+            cel('sell','knock-reel');
+          }
         }
       } else if(beat.kind==='pin'){
         cel(side===beat.side?'cover':'down','pin');
@@ -25541,6 +25548,9 @@ function renderKayfabe(beat=null){
         const {width,height}=entry.contentRect;
         if(!width||!height)return;
         const span=400*width/height;
+        // Match Rocco's prone head and ribcage to his standing artwork;
+        // width is authored from ring height rather than the generic roster lane.
+        table.style.setProperty('--ktv-rocco-ground-width',Math.min(width*.46,height*.865)+'px');
         const view=[480-span/2,0,span,400].join(' ');
         for(const svg of [ring.querySelector('svg'),nearRopes.firstElementChild])svg.setAttribute('viewBox',view);
       });
@@ -25660,6 +25670,7 @@ function renderKayfabe(beat=null){
                 nextBeat.sounds.forEach((sound,i)=>cue([sound],quiet?i*.13:nextBeat.hit+i*.16));
                 if(run.phase==='recap')cue(['bell'],quiet?.4:.65);
               } else {
+                if(nextBeat.kind==='splash'&&!quiet&&nextBeat.from?.red?.pose!=='down')cue(['strike'],.18);
                 cue(nextBeat.sounds,quiet?0:nextBeat.hit);
                 if(run.lastVisual==='signature'&&run.other<=2&&!['merc','robby'].includes(run.player))
                   cue(['mat'],quiet?.10:.35);
@@ -25699,6 +25710,10 @@ function renderKayfabe(beat=null){
         };
         if(beat.kind==='splash'){
           draw('ktv-splash-shadow','');
+          if(beat.from?.red?.pose!=='down'){
+            draw('ktv-knock-ink','<svg viewBox="0 0 120 80"><path d="M19 28L55 37 36 8 66 24 79 1 80 27 113 15 91 41 119 43 94 53 105 75 82 59 63 78 63 57 28 67 45 49 3 46Z" fill="#fff1b7" stroke="#33203c" stroke-width="5" stroke-linejoin="round"/><path d="M42 40l25 4-7-19 17 11 11-12-2 14 16 4-17 10-14-3-13 7 5-9Z" fill="#ffad55"/></svg>');
+            const crack=el('b','ktv-comic-sound ktv-knock-word','CRACK!');crack.setAttribute('aria-hidden','true');table.append(crack);
+          }
           draw('ktv-splash-streaks','<svg viewBox="0 0 300 180"><path d="M18 161L220 14 193 35 41 168ZM0 126L172 25 157 42 23 141ZM54 171L258 55 233 83 69 175ZM112 170L291 85 273 105 130 176Z" fill="#fff0be" stroke="#392044" stroke-width="3"/><path d="M28 154L147 67 132 89 41 162ZM77 152L258 55 232 75 92 158Z" fill="#ffad45"/></svg>');
           draw('ktv-splash-wave','<svg viewBox="0 0 300 86"><ellipse cx="150" cy="43" rx="140" ry="32" fill="none" stroke="#3a2144" stroke-width="8"/><ellipse cx="150" cy="43" rx="140" ry="32" fill="none" stroke="#ffce62" stroke-width="3.5" stroke-dasharray="137 12 42 31 66 22"/><ellipse cx="150" cy="43" rx="84" ry="19" fill="none" stroke="#fff4ba" stroke-width="2.3" opacity=".78"/></svg>');
         }
