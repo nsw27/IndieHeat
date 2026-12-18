@@ -44,6 +44,15 @@ if(process.env.GAME_URL)(async()=>{
    const pages=box.querySelector('.match-call-pages');pages.reveal(button);box.querySelector('.move-slide-confirm').click();
   },key);
   await choose('suplex');
+  await page.locator('#boutArt[data-snap-rig]').waitFor({state:'attached'});
+  const poses=await page.evaluate(()=>{
+   const painted=id=>$(id).getAttribute('href').split('/').at(-1);
+   const p=$('snapPlayerMotion'),o=$('snapRivalMotion');
+   return [painted('snapPlayerGrip'),painted('snapRivalGrip'),painted('snapPlayerDrive'),
+     getComputedStyle(p).animationName,getComputedStyle(o).animationName,p.style.transformOrigin,o.style.transformOrigin];
+  });
+  assert.deepEqual(poses.slice(0,5),['bushido-grip.webp','rocco-caught-wrist.webp','bushido-slam.webp','ih-snap-player-motion','ih-snap-rival-motion']);
+  assert.notEqual(poses[5],poses[6],'each pivot belongs to its own wrestler');
   await page.locator('#boutArt[data-opponent-down=ground]').waitFor({state:'attached'});
   const follow=page.getByRole('button',{name:'Choose a follow-up'});
   await follow.click();
@@ -70,7 +79,21 @@ if(process.env.GAME_URL)(async()=>{
   await call.click();
   const beat=page.locator('.ktv-board[data-tv-snap-suplex][data-mat-impact=solid]');
   await beat.waitFor({state:'visible'});
-  assert.equal(await beat.locator('[data-beat-cel=throw-flight]').evaluate(el=>getComputedStyle(el).animationName),'ktv-throw-flight, ktv-snap-suplex-flight');
+  const picture=await beat.evaluate(board=>{
+   const blue=board.querySelector('[data-corner=blue]'), red=board.querySelector('[data-corner=red]');
+   const actors=[blue,red];
+   const get=(el,cel)=>getComputedStyle(el.querySelector('[data-beat-cel='+cel+']')).backgroundImage;
+   const stars=actors.map(el=>el.getAnimations().find(a=>a.animationName.startsWith('ktv-snap-suplex-')));
+   const old=stars.map(a=>a?.currentTime);
+   stars.forEach(a=>{if(a)a.currentTime=415;});
+   const span=Math.abs(parseFloat(getComputedStyle(blue).left)-parseFloat(getComputedStyle(red).left))/board.clientWidth;
+   stars.forEach((a,i)=>{if(a)a.currentTime=old[i];});
+   return {motions:stars.map(a=>a?.animationName),span,blue:get(blue,'suplex-grip'),red:get(red,'suplex-grip')};
+  });
+  assert.deepEqual(picture.motions,['ktv-snap-suplex-thrower','ktv-snap-suplex-rival'],'Mat spring must not replace the throw');
+  assert.ok(picture.span<.17,JSON.stringify(picture));
+  assert.match(picture.blue,/cal-grip.webp/);assert.match(picture.red,/rocco-caught-wrist.webp/);
+  assert.equal(await beat.locator('[data-beat-cel=throw-flight]').evaluate(el=>getComputedStyle(el).animationName),'ktv-snap-tv-flight-cut, ktv-snap-suplex-flight');
   assert.match(await beat.locator('.ktv-comic-sound').textContent(),/SUPLEX/);
   await page.waitForFunction(()=>!$('ktvControls').hasAttribute('data-settling'));
   assert.deepEqual(await page.evaluate(()=>[kayfabeRun.wind,kayfabeRun.other,kayfabeRun.body,kayfabeRun.momentum,kayfabeRun.position,kayfabeRun.signature]),[2,0,9,1,'centre',false]);

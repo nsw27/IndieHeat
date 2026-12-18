@@ -2512,6 +2512,13 @@
                   <g id="paintedOpponent">
                     <g transform="translate(656 0) scale(-1 1)"><image id="oppGlow" x="275" y="12" width="140" height="180" preserveAspectRatio="xMidYMin meet"/></g>
                   </g>
+                  <g id="snapSuplexRig" aria-hidden="true">
+                    <g id="snapRivalMotion"><image id="snapRivalGrip" preserveAspectRatio="xMidYMax meet"/></g>
+                    <g id="snapPlayerMotion">
+                      <image id="snapPlayerGrip" preserveAspectRatio="xMidYMax meet"/>
+                      <image id="snapPlayerDrive" preserveAspectRatio="xMidYMax meet"/>
+                    </g>
+                  </g>
                   <g id="birthdaySpot" aria-hidden="true">
                     <ellipse cx="327" cy="133" rx="25" ry="2.7" fill="#382a26" opacity=".43"/>
                     <image id="birthdayRivalKnee" preserveAspectRatio="xMidYMax meet"/>
@@ -17277,6 +17284,7 @@ function updateBoutCamera() {
   layoutNpcMove(art);
   layoutContactInk(art);
   layoutSharedRingHold(art);
+  layoutSnapSuplex(art);
   layoutRingCover();
   $('boutCamera').setAttribute('aria-pressed', String(keepWideView || openingWide));
   $('ringFrame').toggleAttribute('data-wide-picked',keepWideView);
@@ -17767,6 +17775,45 @@ function layoutSharedRingHold(art) {
     shadow.setAttribute('cx',cx);shadow.setAttribute('cy',y-1);shadow.setAttribute('rx',w*.38);
   }
   art.dataset.sharedHold='';
+}
+let snapSuplexRig=null;
+function prepareSnapSuplex(it,stance,show) {
+  const art=$('boutArt'), player=sharedRingPlayerKey(it), rival=sharedRingOpponentKey(it,stance);
+  const left=KAYFABE_GRIPS[player], right=KAYFABE_GRIPS[rival] && kayfabePose(rival,'caught');
+  snapSuplexRig=null;
+  delete art.dataset.snapRig;
+  if(!left||!right)return;
+  const paths=[left,right,kayfabePose(player,'suplex-drive')];
+  const cels=paths.map(path=>[path,warmRingPersona(path)]);
+  if(!show || it.b.last?.move!=='suplex' || it.b.last.motion!=='slam' || FAST ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const rig=snapSuplexRig={it,last:it.b.last,player,rival,cels};
+  for(const [,img] of cels)if(!img.complete)img.addEventListener('load',()=>{
+    if(snapSuplexRig===rig && s.q?.[s.qi]===it && rig.last===it.b.last)updateBoutCamera();
+  },{once:true});
+}
+function layoutSnapSuplex(art) {
+  const rig=snapSuplexRig;
+  if(!rig || s.q?.[s.qi]!==rig.it || rig.last!==rig.it.b.last ||
+      !art.hasAttribute('data-snap-suplex') || !rig.cels.every(([,im])=>im.naturalWidth))return;
+  const view=art.viewBox.baseVal,mark=Math.max(view.x+108,Math.min(283,view.x+view.width-106));
+  const actor=kayfabeGripPoint(rig.player,'blue'), caught=kayfabeGripPoint(rig.rival,'red');
+  const h=Math.min(91,view.height*.70),rh=h*.96,floor=137;
+  const px=mark-actor[0]*h,rx=mark-caught[0]*rh;
+  const rfloor=floor-actor[1]*h+caught[1]*rh;
+  for(const [index,id,x,y,height,mirror] of [
+    [0,'snapPlayerGrip',px,floor,h,false],
+    [1,'snapRivalGrip',rx,rfloor,rh,rig.rival!=='rocco'],
+    [2,'snapPlayerDrive',px,floor,h*.91,!!KAYFABE_NPC_CELS[rig.player]]
+  ]){
+    const [path,im]=rig.cels[index],node=$(id),width=height*im.naturalWidth/im.naturalHeight;
+    setSvgArt(node,path,{x:x-width/2,y:y-height,width,height});
+    if(mirror)node.setAttribute('transform','translate('+(2*x)+' 0) scale(-1 1)');
+    else node.removeAttribute('transform');
+  }
+  $('snapPlayerMotion').style.transformOrigin=px+'px '+(floor-h*.52)+'px';
+  $('snapRivalMotion').style.transformOrigin=mark+'px '+(floor-actor[1]*h)+'px';
+  art.dataset.snapRig='';
 }
 function opponentSellKind(last,impact) {
   if(!last || last.result || last.injuryAlert || last.injuryPressure)return '';
@@ -19875,6 +19922,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   const opponentSellPath=opponentSellingArt(baseOpponentStance,opponentSellBilling(it));
   if(opponentSellPath)warmRingPersona(opponentSellPath);
   prepareSharedRingHold(it,baseOpponentStance,animate&&!turn&&!result);
+  prepareSnapSuplex(it,baseOpponentStance,animate&&!turn&&!result);
   const ownRise=KAYFABE_RISE[sharedRingPlayerKey(it)], rivalRise=KAYFABE_RISE[sharedRingOpponentKey(it,baseOpponentStance)]||liveRingRiseForSell(opponentSellPath);
   if(ownRise)warmRingPersona(ownRise);
   if(rivalRise)warmRingPersona(rivalRise);
@@ -26420,7 +26468,7 @@ function prewarmKayfabeBeat(run,rival) {
   if(key===tvPrewarmKey)return;
   tvPrewarmKey=key;
   const paths=[...new Set([run.player,rival].flatMap(wrestler=>
-    ['ready','signature','suplex-drive','sell','call-attack','charge','cover','rise','down',...(wrestler==='duke'?['duke-guard']:[])].map(pose=>kayfabePose(wrestler,pose))))];
+    ['ready','signature','suplex-drive','grip','caught','sell','call-attack','charge','cover','rise','down',...(wrestler==='duke'?['duke-guard']:[])].map(pose=>kayfabePose(wrestler,pose))))];
   if(run.player==='robby')paths.push('assets/action-poses/robby-forearm.webp');
   if(KAYFABE_GRIPS[run.player]){
     paths.push(kayfabePose(run.player,'grip'));
@@ -26586,6 +26634,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       const looksLeft=path===a.art?WALKOUT_IDLE_LEFT.has(key)&&key!=='rocco':
         (state==='cover' && /-cover\.webp$/.test(path)) ? key!=='robby' && !Object.hasOwn(KAYFABE_OWN_COVERS,key) :
         (state==='signature' && Object.hasOwn(KAYFABE_THROW_LABELS,key)) ||
+        (state==='suplex-drive' && Object.hasOwn(KAYFABE_NPC_CELS,key)) ||
         ((state==='call-attack'||state==='charge') && path.startsWith('assets/wrestlers/action/')) ||
         (state==='rise' && (key==='cal'||key==='lucky')) ||
         (state==='caught' && key==='rocco') ||
@@ -26636,10 +26685,15 @@ function renderKayfabe(beat=null,meterBefore=null){
         if(Number.isFinite(shown?.mark))v.style.setProperty('--ktv-throw-start',shown.mark+'%');
         if(side==='blue'){
           cel(shown?.pose||'ready','throw-load',shown);
+          if(beat.suplex)cel('grip','suplex-grip');
           cel(beat.suplex?'suplex-drive':'signature','throw-drive');
         }else{
           const down=shown?.pose==='down';
-          cel(down?'sell':shown?.pose||'ready','throw-flight',down?null:shown);
+          if(beat.suplex){
+            cel(shown?.pose||'ready','throw-load',shown);
+            cel('caught','suplex-grip');
+            cel('caught','throw-flight');
+          }else cel(down?'sell':shown?.pose||'ready','throw-flight',down?null:shown);
           cel('down','throw-down');
           if(pose!=='down')cel('rise','throw-rise');
         }
@@ -26857,7 +26911,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       table.append(nearRopes);
       // Both rope layers share one aspect-correct projection. A wider
       // viewport exposes more canvas, not a flattened version of the ring.
-      if(joinedGrip)placeHold=(height=ring.getBoundingClientRect().height)=>{
+      if(joinedGrip||beat?.suplex)placeHold=(height=ring.getBoundingClientRect().height)=>{
           if(!height)return;
           // The ring can become wider without stretching the cel or
           // opening up a gap between the two hands on short displays.
