@@ -7,23 +7,23 @@ const ComicHud = (() => {
   const moveFamilies={
     'lock-up':'pair-hot-drag lock heel-lock heel-heat-hold cut-quiet back-to-hold call-receipt framehouse-short slow-ash mentor-short-call mentor-recover mentor-full-call war-let-lead daybreak-pace kick-settle turn-centre payoff-ground',
     reset:'rehearsed-comeback flash steady-comeback trained skill-chain skill-redirect squeeze-slow squeeze-ok rocco-switch payoff-wrist torch-reversal clean-johnny heel-shine-arm',
-    regroup:'go-home wrap audible return-stall ask-opening rep-opening quiet-call keep-sequence retry-spot shorten-spot take-spot mentor-follow war-find-the-cue daybreak-reset kick-keep-cue call-owner work-dog check-watcher keep-watcher hold-steward pair-recall-finish rocco-talk',
+    regroup:'go-home wrap lawn-cut-cake nearfall-show audible return-stall ask-opening rep-opening quiet-call keep-sequence retry-spot shorten-spot take-spot mentor-follow war-find-the-cue daybreak-reset kick-keep-cue call-owner work-dog check-watcher keep-watcher hold-steward pair-recall-finish rocco-talk',
     'ref-reset':'ask-ref tell-ref let-ref-see return-ref signal-steward swerve-witness pair-ref injury-adjust heel-go-home',
     forearm:'cutoff turn-counter catch-showboat fire-stiff stiff-out quick-counter shane-steal-focus hope-flurry call-comeback give-hope face-aisle trade-his-reel reel-take-back mentor-comeback mentor-rehearsed daybreak-stiff framehouse-return',
     'sell-bump':'sell turn-sell cut-sell rep-cue cut-stick vet-extend eat-stiff feed-spot feed-his-reel rocco-stand mentor-feed-cut hope-feed heel-feed heel-take-come-back heel-call-big heel-call-steady party-big-bump sell-chop kick-sell-turn pair-cutoff-sell',
     lift:'slam extra-finish cover-it declan-give give-ash-finisher declan-yield-finish daybreak-bait heel-heat-slam npc-receive-slam',
-    rope:'ropes hope-reach hope-tease mentor-hope declan-break skin-the-rope two-rope return-rope return-leverage ride-boos heel-crawl-rope heel-take-powder heel-fake-break copy-johnny dump-out daybreak-rope',
-    breath:'breath wait-crowd cut-breathe cut-rest crowd-breathe shane-feed-focus gabe-wait gabe-reset concede-cut heel-listen sell-through pair-stay pair-cutoff-ground',
+    rope:'ropes lawn-cut-rope hope-reach hope-tease mentor-hope declan-break skin-the-rope two-rope return-rope return-leverage ride-boos heel-crawl-rope heel-take-powder heel-fake-break copy-johnny dump-out daybreak-rope',
+    breath:'breath wait-crowd cut-breathe cut-rest crowd-breathe shane-feed-focus gabe-wait gabe-reset concede-cut heel-listen sell-through pair-stay pair-cutoff-ground lawn-hope-ground',
     crowd:'play heel known-chant crowd-ride payoff-crowd show-ash-boos war-show-the-room party-high-five party-chant hold-front-row play-intrusion rally-shirts stay-in kick-play-rail torch-let-it-breathe daybreak-listen pair-encore pair-rush pair-wait',
-    tag:'pair-start pair-johnny pair-reach pair-hot pair-fresh-finish pair-hope-reach pair-hope-signal pair-stop-shortcut pair-use-shortcut pair-blind reset-dog',
+    tag:'pair-start pair-johnny pair-reach pair-hot pair-fresh-finish pair-hope-reach pair-hope-signal pair-hope-bait pair-cutoff-mark pair-stop-shortcut pair-use-shortcut pair-blind reset-dog',
     'double-team':'pair-double pair-screen-save',
     nearfall:'take-two give-two give-cradle heel-close-two war-give-the-nearfall daybreak-kickout',
     pin:'booked pair-finish heel-finish-booked steal last-pin',
-    cover:'safe-singles pair-simple heel-finish-simple centre-cover technical-cover swerve-counter swerve-give pair-near-save pair-bait-save war-cradle war-payoff return-cover daybreak-outwork',
+    cover:'safe-singles crowd-cover pair-simple heel-finish-simple centre-cover technical-cover swerve-counter swerve-give pair-near-save pair-bait-save war-cradle war-payoff return-cover daybreak-outwork',
     'party-kid':'party-chop party-kid-help',
     'party-hat':'party-hat',
     'camera-call':'frame frame-open framehouse-slip reel-let-go',
-    'time-bell':'bell bell-hold',
+    'time-bell':'bell bell-hold bell-countdown',
     'side-kick':'body-rebound',
     strike:'pair-hot-kick rush rebound-clothesline rebound-dropkick payoff-ropes shine heel-cutoff heel-heat-shortcut',
     guard:'cover-up',
@@ -185,6 +185,8 @@ const ComicHud = (() => {
   // These authored calls show their exact beat rather than using Regroup.
   const storyCallArt=Object.freeze({
     'lawn-comeback':'break-hold','lawn-cut-breathe':'rest-in-hold',
+    'lawn-hope-ground':'sell-on-knee','lawn-cut-rope':'clean-break','lawn-comeback-turn':'break-hold',
+    'lawn-cut-cake':'simple-exchange','nearfall-show':'simple-exchange',
     'lawn-cut-sell':'sell-on-knee','lawn-hope-clap':'rally-on-knee',
     'lawn-hope-reach':'almost-rope','lucky-cut-in':'interrupt-argument',
     'lucky-join-in':'join-the-bit','lucky-reset':'rest-while-he-argues',
@@ -218,6 +220,7 @@ const ComicHud = (() => {
     if(art.src===panelArt+'bushido-heel-kick.webp') tile.dataset.heelFinisher='';
     if(key==='party-high-five')tile.dataset.focal='high-five';
     tile.dataset.callArt=art.illustrated?'inked':art.scene?'scene':'plate';
+    tile.dataset.movePreview='';
     tile.style.setProperty('--call-plate','url("'+artworkURL(art.src)+'")');
     return tile;
   }
@@ -229,12 +232,13 @@ const ComicHud = (() => {
     'shoulder-rush','cleric-lariat','no-dq','pressured-rest']);
   function choiceSilhouette(pose){
     const art=document.createElement('span');
-    art.className='choice-silhouette';art.dataset.pose=pose;
+    art.className='choice-silhouette';art.dataset.pose=pose;art.dataset.movePreview='';
     art.setAttribute('aria-hidden','true');
     const img=document.createElement('img');
     img.alt='';img.draggable=false;
     const src=artworkURL('assets/comic-choices/'+(choicePoses.has(pose)?pose:'rally')+'.webp');
     img.src=src;
+    art.style.setProperty('--call-plate','url("'+src+'")');
     art.append(img);
     return art;
   }

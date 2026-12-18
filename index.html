@@ -10658,7 +10658,7 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
   if (k === 'rest') {
     const [min,max] = STORY_REST_GAIN.map(n => capped(n,'bod'));
     return {d,recovery,fitness:recoveryForecast(s,k,STORY_REST_GAIN),hits:[...(max ? [min === max ? body(min) : '+'+min+'–'+max+' Body'] : []),
-      ...(next >= 0 && !carried.rested ? ['+1 Starting Stamina'] : []), ...(!max && (next < 0 || carried.rested) ? ['Recovery week'] : []), ...(weekBumpRead(s,k)?[weekBumpRead(s,k)]:[])]};
+      ...(next >= 0 && !carried.rested ? ['Up to +1 Starting Stamina'] : []), ...(!max && (next < 0 || carried.rested) ? ['Recovery week'] : []), ...(weekBumpRead(s,k)?[weekBumpRead(s,k)]:[])]};
   }
   if (k === 'gym') {
     const styles=trainingPlans(), skill=style=>Math.min(style[4].sk,30-s.sk);
@@ -10804,7 +10804,9 @@ function storyWeekBrief(offer, week, prep, currentWeek = s.mo?.wk ?? 0) {
       prep.promo&&'+1 opening Crowd',prep.scout&&'Tape scouting'].filter(Boolean);
     field('banked','Match prep',banked.join(' · ') || 'None yet');
   }
-  const condition=field('body','Ring condition','Body '+s.bod+'/100 · '+storyBaseStamina(s.bod)+'/6 base Stamina');
+  const condition=field('body','Ring condition','Body '+s.bod+'/100');
+  condition.querySelector('strong').append(' · ',matchStaminaReadout('Base Stamina',storyBaseStamina(s.bod),
+    'Before week prep and show-day costs. Stamina refreshes for each match.'));
   const routine=weekRoutine(s.recentWeeks,s.mo?.cal || [],Math.max(0,currentWeek));
   const conditioning=document.createElement('span');
   conditioning.className='week-cost-split';
@@ -11119,6 +11121,12 @@ function renderGap(it){
     jump.prepend(ComicHud.badge('goal'));
     jump.onclick=()=>openNotebook('goals');
     lab.classList.add('week-goal-label'); lab.append(jump);
+  }
+  if (s.circuit) {
+    lab.classList.add('week-stamina-heading');
+    const baseWind=circuitYear(s) ? storyBaseStamina(s.bod) : startBout({body:s.bod}).wind;
+    lab.append(matchStaminaReadout('Base Stamina',baseWind,
+      'Before week prep and show-day costs. Stamina refreshes for each match.'));
   }
   box.append(lab);
   if (!s.circuit) {
@@ -15170,11 +15178,20 @@ function applyShowCallPrep(b, approach) {
   if (approach === 'fire' && b.carny === 'party') text = 'You get the birthday kid to start the chant. The rest join in before the ref calls you over. You’re already breathing hard when the bell goes.';
   return text;
 }
+function matchStaminaReadout(label, wind, hint) {
+  const readout=document.createElement('span'), name=document.createElement('strong'), bar=document.createElement('meter');
+  readout.className='match-stamina-readout';
+  if(hint)readout.title=hint;
+  name.textContent=label+' '+wind+'/6';
+  bar.min=0;bar.max=6;bar.value=wind;bar.setAttribute('aria-label',label);
+  readout.append(name,bar);
+  return readout;
+}
 function showCallPrepRead(b, approach) {
   const next = {...b, tag:b.tag ? {...b.tag} : b.tag};
   applyShowCallPrep(next, approach);
   const wind = next.wind - b.wind, heat = next.heat - b.heat;
-  const windText = wind > 0 ? '+'+wind+' Starting Stamina' : wind < 0 ? 'Costs '+(-wind)+' Stamina' : 'Stamina already '+(b.wind ? 'full' : 'empty');
+  const windText = wind > 0 ? '+'+wind+' Starting Stamina' : wind < 0 ? 'Costs '+(-wind)+' Stamina' : 'No Stamina change';
   if (approach === 'talk') return ['Rehearse the finish',
     next.trust>b.trust ? '+1 Starting Trust' : 'Trust already full',
     next.tag && next.tag.sync>b.tag.sync ? '+1 Teamwork' : '',
@@ -15205,6 +15222,9 @@ function recordCircuitApproach(state,b,opponent,approach) {
   b.circuitPersona=plan.persona;
   return plan;
 }
+function showCallArrivalStamina(it) {
+  return Math.max(0,it.bout.b.wind-(it.bout.venue==='country' ? countryArrivalCosts(it).wind : 0));
+}
 function showCallChoiceRead(it, approach) {
   const b = it.bout.b, canCall = hasPull();
   const angle=CIRCUIT_APPROACHES[approach];
@@ -15214,7 +15234,7 @@ function showCallChoiceRead(it, approach) {
       ...(angle.appeal?choiceStatLabels({ca:angle.appeal,rp:angle.rep}).concat('Opponent remembers next time'):[])].join(' · ');
   }
   if (['talk','check','fire','lift'].includes(approach))
-    return showCallPrepRead(b, approach)+(b.circuitHeadline && angle?' · '+CIRCUIT_PERSONAS[angle.persona].name:'');
+    return showCallPrepRead({...b, wind:showCallArrivalStamina(it)}, approach)+(b.circuitHeadline && angle?' · '+CIRCUIT_PERSONAS[angle.persona].name:'');
   return ({
     photo: 'Give up the warm-up chat. Keep the finish and '+(b.production==='camera'?'hit the camera corner for a usable clip.':'get the crowd up for a usable photo.'),
     pull: 'No travel cost · Miss the booking and lose 2 Rep',
@@ -15497,15 +15517,9 @@ function renderShowCall(it){
     badge.className = 'starting-trust';
     badge.textContent = 'Current Trust ' + b.trust + '/4';
     badge.title = 'How willing the wrestler you’re working with is to follow your calls in this match. Your prep can change this before the bell.';
-    const pace = document.createElement('span');
-    pace.className = 'starting-pace';
-    const wind=Math.max(0,b.wind-(country ? countryArrivalCosts(it).wind : 0));
-    const windLabel=document.createElement('strong');
-    windLabel.textContent='Starting Stamina '+wind+'/6';
-    const meter=document.createElement('meter');
-    meter.setAttribute('aria-label','Starting Stamina');
-    meter.min=0;meter.max=6;meter.value=wind;
-    pace.append(windLabel,meter);
+    const pace=matchStaminaReadout('Starting Stamina',showCallArrivalStamina(it),
+      'At the bell before this choice. Show-day costs are already subtracted.');
+    pace.classList.add('starting-pace');
     const crowd=document.createElement('strong');
     crowd.className='starting-crowd';
     crowd.textContent='Opening Crowd '+b.heat+'/6';
@@ -15513,6 +15527,11 @@ function renderShowCall(it){
     rows.append(stats);
     note.append(image,rows);
     details.append(note);
+  } else if (options.some(([approach])=>approach==='lift')) {
+    const pace=matchStaminaReadout('Starting Stamina',showCallArrivalStamina(it),
+      'Your baseline before helping the crew unload.');
+    pace.classList.add('starting-pace');
+    card.querySelector('.match-card-line').append(' · ',pace);
   }
   box.append(card);
   for (const [approach, label] of options) {
@@ -16594,9 +16613,9 @@ const MATCH_REACTIONS = {
   'pin-win':'You get three', 'pin-loss':'He gets three'
 };
 const MATCH_MOVE_TONES = {
-  push:['scramble-crowd','payoff-push','payoff-ropes','declan-give','rocco-stand','rebound-clothesline','rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
-  team:['lawn-hope-clap','lawn-cut-sell','pair-hope-signal','pair-cutoff-sell','payoff-wrist','rocco-talk','shane-feed-focus','rebound-send','war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle','party-test-strength'],
-  safe:['scramble-call','cut-stick','lawn-hope-reach','lawn-cut-breathe','pair-hope-reach','pair-cutoff-ground','payoff-ground','declan-break','two-rope','rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
+  push:['lawn-comeback-turn','pair-hope-bait','nearfall-show','scramble-crowd','payoff-push','payoff-ropes','declan-give','rocco-stand','rebound-clothesline','rebound-dropkick','war-give-the-nearfall','bushido-360','daybreak-kickout','daybreak-stiff','party-big-bump','party-hat','skill-chain','turn-counter','rush','cutoff','slam','npc-receive-slam','steal','extra-finish','refuse-finish','take-two','call-comeback','play-intrusion','pair-blind','pair-double','cover-it','pair-use-shortcut','copy-johnny','give-ash-finisher','framehouse-return'],
+  team:['lawn-hope-ground','pair-cutoff-mark','lawn-hope-clap','lawn-cut-sell','pair-hope-signal','pair-cutoff-sell','payoff-wrist','rocco-talk','shane-feed-focus','rebound-send','war-let-lead','war-show-the-room','war-payoff','daybreak-outwork','daybreak-bait','technical-cover','turn-sell','trained','sell','lock','booked','bell','face-aisle','give-two','back-to-hold','quiet-call','give-hope','pair-encore','pair-fresh-finish','pair-recall-finish','pair-simple','pair-start','pair-johnny','pair-reach','pair-hot','pair-wait','pair-finish','vet-extend','party-kid-help','party-gentle','party-test-strength'],
+  safe:['lawn-cut-rope','lawn-cut-cake','scramble-call','cut-stick','lawn-hope-reach','lawn-cut-breathe','pair-hope-reach','pair-cutoff-ground','payoff-ground','declan-break','two-rope','rebound-catch','war-cradle','war-find-the-cue','daybreak-pace','daybreak-rope','daybreak-reset','bell-hold','safe-singles','party-high-five','skill-redirect','squeeze-slow','squeeze-ok','cut-rest','audible','turn-centre','centre-cover','ropes','breath','wrap','go-home','hold-steward','signal-steward','check-watcher','ask-ref','call-owner','reset-dog','pair-stop-shortcut','let-ref-see','slow-ash','framehouse-short']
 };
 
 function matchEnding(b, result) {
@@ -16635,7 +16654,7 @@ function ringsideReaction(b) {
   if (last.move === 'lawn-comeback') return 'Bushido breaks free';
   if (last.move === 'body-rebound') return 'The jumping side kick lands';
   if (/^(?:hope-|lawn-hope-|pair-hope-)/.test(last.move || '')) return 'The crowd sees a way back';
-  if (['cut-sell','cut-breathe','cut-visible','cut-quiet','lawn-cut-sell','lawn-cut-breathe','pair-cutoff-sell','pair-cutoff-ground'].includes(last.move)) return 'The heel cuts off the first fightback';
+  if (['cut-sell','cut-breathe','cut-visible','cut-quiet','lawn-cut-sell','lawn-cut-breathe','lawn-cut-rope','lawn-cut-cake','pair-cutoff-mark','pair-cutoff-sell','pair-cutoff-ground'].includes(last.move)) return 'The heel cuts off the first fightback';
   if (last.tagCount===5) return 'Five · The ref breaks it up';
   if (last.tagCount===4) return 'Double-team lands · Out at four';
   if (last.tagCount) return 'Quick double-team · Clear of the count';
@@ -17020,7 +17039,7 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
   const recoil=reason==='bump' && playerSellPlan(b,b.last)==='recoil';
   const recoilReady=recoil && ownerArt && gear!=='robby' && !!matchPoseReady[gear+'-sell-recoil']?.aspect;
   if(recoil && !recoilReady)return false;
-  if(reason==='kickout' && !kneeReady)return false;
+  if(['kickout','knee-spot'].includes(reason) && !kneeReady)return false;
   clearRingRecovery();
   const seatedReady=kneeReady && !!matchPoseReady[gear+'-seated']?.aspect;
   if(reason==='rope' && !seatedReady)return false;
@@ -17043,7 +17062,7 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
     clearRingRecovery();
     renderResultPose('');
     updateBoutCamera();
-  },reason==='bump'?(recoilReady?contact+800:Math.max(1510,contact+965)):reason==='rope'?1250:430));
+  },reason==='bump'?(recoilReady?contact+800:Math.max(1510,contact+965)):reason==='rope'?1250:reason==='knee-spot'?850:430));
   return true;
 }
 function renderRingReferee(b, venue) {
@@ -17474,7 +17493,9 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
   if (last.motion==='lock' && last.move==='pair-hot-drag') return 'arm-drag';
   if (last.motion==='lock' && !b.tag) {
     if (last.move==='payoff-wrist' || last.move==='wrap' && shortMatchPsychology(b) && b.carny==='party') return 'wrist-escape';
-    if (last.move==='lawn-cut-breathe') return 'wrist-slow';
+    if (['lawn-cut-breathe','lawn-hope-ground'].includes(last.move)) return 'wrist-slow';
+    if (last.move==='lawn-comeback-turn') return 'wrist-escape';
+    if (['lawn-cut-cake','nearfall-show'].includes(last.move)) return 'wrist-ready';
     if (last.move==='lawn-hope-reach') return 'walk-to-rope';
     if (last.move==='squeeze-slow') return 'wrist-slow';
     if (last.move==='squeeze-ok')
@@ -17710,7 +17731,7 @@ function sharedRingPlayerKey(it) {
   if(s.circuit)return circuitAvatar(s);
   return hasBushidoMatchArt(b,s,activeRingBilling(it))?'bushido':'';
 }
-const SHARED_HOLD_CALLS=new Set(['lock','heel-lock','kick-settle','party-gentle','back-to-hold','lawn-cut-breathe','squeeze-ok','squeeze-slow']);
+const SHARED_HOLD_CALLS=new Set(['lawn-hope-ground','lawn-cut-cake','lock','heel-lock','kick-settle','party-gentle','back-to-hold','lawn-cut-breathe','squeeze-ok','squeeze-slow']);
 let sharedRingHold=null;
 function prepareSharedRingHold(it,stance,show) {
   const b=it.b, player=sharedRingPlayerKey(it), rival=sharedRingOpponentKey(it,stance);
@@ -19266,7 +19287,7 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
     const corner=b.saltlineOvertime==='corner', loud=b.heat>=3;
     const picture=panel.querySelector('img');
     picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
-    setRingsideImage(picture,corner?'assets/comic-moves/lock-up.webp':loud?'assets/story-moments/saltline-front-row.webp':ComicHud.matchCrowd(b).art);
+    setRingsideImage(picture,corner?'assets/robby/neutral.webp':loud?'assets/story-moments/saltline-front-row.webp':ComicHud.matchCrowd(b).art);
     panel.querySelector('blockquote').textContent=corner?'I’VE GOT YOU.':loud?'ONE MORE!':'THEY’RE WATCHING…';
     panel.querySelector('figcaption').textContent=corner?'Robby · Back in step':loud?'The front row joins in':'Still a quiet room';
     panel.dataset.speaker=corner?'you':'crowd';
@@ -19755,6 +19776,7 @@ function boutExchangeHoldMs(b,last,impact,beat,{animate,turn,kickout,ropeSave,co
      FAST||matchMedia('(prefers-reduced-motion: reduce)').matches||
      last.injuryAlert||last.result?.method==='medical')return 0;
   if(last.move==='party-chop'||last.move==='party-kid-help'&&b.partyKid==='hero')return 2220;
+  if(['lawn-hope-clap','lawn-cut-sell'].includes(last.move))return 920;
   if(impact==='chop')return last.chopOnBeat?1400:1030;
   if(['leg-drop','elbow-drop'].includes(impact))
     return Math.round(((beat?.duration ?? 1.10)+.63)*1000);
@@ -20245,6 +20267,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       else if(playerSellPlan(b,last))art.dataset.playerSell='stance-reel';
     }
   }
+  if(!held && animate && !result && playerCanBeDown && ['lawn-hope-clap','lawn-cut-sell'].includes(last?.move))
+    startRingRecovery(it,{reason:'knee-spot'});
   if(!held && animate && !result && playerCanBeDown && last?.motion==='rope-break' &&
      ['ropes','heel-crawl-rope'].includes(last.move))startRingRecovery(it,{reason:'rope'});
   if(!held && animate && incoming && playerCanBeDown && !roster && (b.mask || b.bushidoGear!==false) &&
@@ -20571,7 +20595,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       appendMedicalAccountChoices(it,choices);
     } else if(autoRebound && last.move==='rebound-send') {
       const cue=document.createElement('strong');cue.className='whip-plan-running';cue.textContent='OFF THE ROPES…';choices.append(cue);
-    } else choices.append(contButton(last.result ? next : groundDropWindow(b) ? 'Choose a follow-up' : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='shane-feed-focus' && shaneCueReady(b) ? 'Take Shane’s cue' : last.move==='rebound-send' ? 'Choose the follow-through' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.move==='declan-yield-finish' && b.declanRepeat==='pending' ? 'He goes again' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    } else choices.append(contButton(last.result ? next : groundDropWindow(b) ? 'Choose a follow-up' : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='shane-feed-focus' && shaneCueReady(b) ? 'Take Shane’s cue' : last.move==='rebound-send' ? 'Choose the follow-through' : last.move==='lawn-cut-cake' ? 'Go to the booked finish' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.move==='declan-yield-finish' && b.declanRepeat==='pending' ? 'He goes again' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
     // Only the player advances a resolved exchange. Keep the result readable
     // even when they immediately want to go back to the next move.
@@ -20602,7 +20626,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       const option=document.createElement('button');
       option.type='button';option.className='choice-btn';option.dataset.move='saltline-'+key;
       option.setAttribute('aria-label',label);
-      const ink=document.createElement('span');ink.className='comic-move-art';ink.setAttribute('aria-hidden','true');
+      const ink=document.createElement('span');ink.className='comic-move-art';ink.dataset.movePreview='';ink.setAttribute('aria-hidden','true');
       const img=document.createElement('img');img.alt='';const plate=artworkURL(asset==='lock-up'?'assets/comic-moves/lock-up.webp':'assets/story-moments/'+asset+'.webp');
       img.src=plate;ink.dataset.callArt='scene';
       ink.style.setProperty('--call-plate','url("'+plate+'")');ink.append(img);
@@ -20643,7 +20667,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       option.setAttribute('aria-label',label);
       const unavailable=key==='extra' && b.wind<2;
       if(unavailable){option.disabled=true;option.dataset.locked='true';}
-      const ink=document.createElement('span');ink.className='comic-move-art';ink.setAttribute('aria-hidden','true');
+      const ink=document.createElement('span');ink.className='comic-move-art';ink.dataset.movePreview='';ink.setAttribute('aria-hidden','true');
       const img=document.createElement('img');img.alt='';
       const plate=artworkURL(key==='extra'?'assets/story-moments/saltline-front-row.webp':'assets/comic-buttons/ref-reset.webp');
       img.src=plate;ink.dataset.callArt=key==='extra'?'scene':'plate';ink.style.setProperty('--call-plate','url("'+plate+'")');ink.append(img);
@@ -20895,7 +20919,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       if(nextBeat){
         const route=document.createElement('span');route.className='move-next-beat';
         route.textContent={rebound:'Choose the follow-through before the whip','shane-cue':'Next: Shane gives you an opening','near-fall':'Next: near fall',
-          'skip-near-fall':'Next: finish · Skip the near fall'}[nextBeat];
+          'short-finish':'Next: booked finish · Skip the comeback','skip-near-fall':'Next: finish · Skip the near fall'}[nextBeat];
         note.append(route);
       }
       if(carry) {
@@ -21094,6 +21118,9 @@ const COMPACT_MATCH_CALLS={
   'rep-opening':'Ask for your comeback','rep-cue':'Ask for a clear cue',
   'turn-centre':'Bring him to centre','quick-counter':'Counter now',
   'technical-cover':'Grounded pin','safe-singles':'Simple cover','bell-hold':'Hold until the bell',
+  'lawn-cut-breathe':'Breathe in the hold','lawn-cut-rope':'Take the rope break','lawn-cut-cake':'Call the finish now',
+  'lawn-comeback-turn':'Turn the hold','lawn-hope-ground':'Sell from one knee','crowd-cover':'Crowd count cover',
+  'nearfall-show':'Tease a cover','bell-countdown':'Count down to the bell',
   'slow-ash':'Work the hold','give-ash-finisher':'Feed his finisher','show-ash-boos':'Let them boo'
 };
 function renderFinishBudget(it) {

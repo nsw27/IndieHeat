@@ -19,6 +19,8 @@ const {chromium}=require('playwright');
      renderKayfabe();
     },{kit,patch});
     await page.locator("#ktvControls .choice-silhouette img").evaluateAll(images=>Promise.all(images.map(async img=>{await img.decode();if(img.naturalWidth!==img.naturalHeight || img.naturalWidth===0)throw Error("Missing or non-square comic art "+img.src);})));
+    // The match shell expands after the first paint; measure the settled layout.
+    await page.waitForFunction(()=>Math.round(document.querySelector('.ktv-shell').getBoundingClientRect().height)===innerHeight);
     const fits=await page.evaluate(()=>{
      const arena=document.querySelector('.ktv-board[data-ring]').getBoundingClientRect();
      const calls=[...document.querySelectorAll('#ktvControls button[data-move]')];
