@@ -5819,13 +5819,13 @@ const CIRCUIT_PATHS=Object.freeze({
     pass:b=>b.circuitPersona==='heel' && b.heat>=3}
 });
 const CIRCUIT_TRIALS=Object.freeze({
-  bushido:{name:'Bushido',caller:'veteran',finish:'loss',target:'Trust 3+',art:'assets/action-poses/bushido-ready.webp',
+  bushido:{name:'Bushido',caller:'veteran',finish:'loss',target:'Trust 3+',stat:'trust',minimum:3,max:4,art:'assets/action-poses/bushido-ready.webp',
     pitch:'Bushido’s pin is booked. Keep your timing and make both of you look good.',pass:b=>b.trust>=3},
-  merc:{name:'Merc',caller:'bully',finish:'win',target:'Crowd 4+',art:'assets/action-poses/merc-ready.webp',
+  merc:{name:'Merc',caller:'bully',finish:'win',target:'Crowd 4+',stat:'heat',minimum:4,max:6,art:'assets/action-poses/merc-ready.webp',
     pitch:'Your pin is booked. Merc will make you fight for the room. Keep the crowd and stick to the finish.',pass:b=>b.heat>=4},
-  tex:{name:'Tex Wilde',caller:'veteran',finish:'loss',target:'Trust 3+',art:'assets/wrestlers/tex-ready.png',
+  tex:{name:'Tex Wilde',caller:'veteran',finish:'loss',target:'Trust 3+',stat:'trust',minimum:3,max:4,art:'assets/wrestlers/tex-ready.png',
     pitch:'Tex’s pin is booked. Work his pace and hit the cues he gives you.',pass:b=>b.trust>=3},
-  rocco:{name:'Rocco Steel',caller:'bully',finish:'win',target:'Crowd 4+',art:'assets/wrestlers/bcw-brace.png',
+  rocco:{name:'Rocco Steel',caller:'bully',finish:'win',target:'Crowd 4+',stat:'heat',minimum:4,max:6,art:'assets/wrestlers/bcw-brace.png',
     pitch:'Your pin is booked. Rocco has friends in the front row. Win them over without giving away the finish.',pass:b=>b.heat>=4}
 });
 function circuitAvatar(state) { return state?.circuit?.wrestler || 'original'; }
@@ -8286,15 +8286,24 @@ function renderCircuitWar(it) {
   pass.type='button';pass.className='choice-btn';pass.textContent='Pass on WAR and stay on the locals';
   pass.onclick=()=>select('');choices.append(pass);
 }
+function circuitTrialMeter(trial,value) {
+  return (trial.stat==='trust'?'Trust':'Crowd')+' '+value+'/'+trial.max+' · Need '+trial.minimum;
+}
+function circuitTrialReportLine(trial,report) {
+  if(report.stopped)return 'Tryout stopped for safety.';
+  return (report.kept?'Booked finish kept.':'Booked finish not kept.')+' '+circuitTrialMeter(trial,report.value)+'.';
+}
 function circuitTrialRecap(state,it,result,wear) {
   const trial=CIRCUIT_TRIALS[it.b.warTrial];
-  const signed=circuitKeptFinish(it.b,result) && trial.pass(it.b);
+  const report={value:it.b[trial.stat],kept:circuitKeptFinish(it.b,result),stopped:result.method==='medical'};
+  const signed=report.kept && trial.pass(it.b);
   state.circuit.war=signed?'signed':'passed-over';
-  const call=result.method==='medical'?'The referee stops it. The booker tells you to get seen to before talking about another date.'
+  state.circuit.trialReport=report;
+  const call=report.stopped?'The referee stops it. The booker tells you to get seen to before talking about another date.'
     :signed?'The booker writes your ring name on the next running order. Not in pencil this time.'
     :'The booker thanks you for making the date, but doesn’t offer a return slot. One card, one chance.';
   return R({ctx:it.ctx,speaker:'The WAR booker',head:signed?'Your name on the WAR card':'After the WAR tryout',
-    txt:call,e:{bod:-wear,rp:signed?3:0},bumps:it.b.takenBumps||0});
+    txt:circuitTrialReportLine(trial,report)+' '+call,e:{bod:-wear,rp:signed?3:0},bumps:it.b.takenBumps||0});
 }
 const CIRCUIT_MIC_CHOICES=Object.freeze({
   respect:{label:'Give them their due',heat:0,trust:1,appeal:0,rep:0},
@@ -8380,6 +8389,11 @@ function validCircuitRoad(run,state) {
   if(run.personas!=null && (!circuitYear(state) || typeof run.personas!=='object' || Array.isArray(run.personas) ||
       Object.entries(run.personas).some(([month,key])=>!/^(?:[1-9]|1[0-2])$/.test(month) || Number(month)>state.monthN ||
         !['face','heel','selfish','pro'].includes(key))))return false;
+  const report=run.trialReport, trial=CIRCUIT_TRIALS[run.trial];
+  if(report!=null && (!trial || !['signed','passed-over'].includes(run.war) || typeof report!=='object' ||
+    !Number.isInteger(report.value) || report.value<0 || report.value>trial.max ||
+    typeof report.kept!=='boolean' || typeof report.stopped!=='boolean' || report.stopped && report.kept ||
+    (run.war==='signed')!==(report.kept && report.value>=trial.minimum)))return false;
   if(run.war==null)return run.trial==null;
   if(state.monthN!==circuitMonths(state) || state.mode || !['invited','wrestling','signed','passed-over','declined'].includes(run.war))return false;
   if(['invited','declined'].includes(run.war))return run.trial==null;
@@ -8438,19 +8452,22 @@ function circuitEndingBase(){
     const signed=s.circuit.war==='signed', trial=CIRCUIT_TRIALS[s.circuit.trial];
     return {kick:'The road to WAR',title:signed?'Booked at WAR':'The locals aren’t done with you',
       art:'assets/story-moments/ending-circuit-booked.webp',artAlt:'A new date beside a gear bag at a local venue.',
-      notes:'WAR tryout against '+trial.name+' · '+trial.target+' and keep the finish.',
+      notes:'WAR tryout against '+trial.name+' · '+(s.circuit.trialReport
+        ? circuitTrialReportLine(trial,s.circuit.trialReport) : trial.target+' and keep the finish.'),
       text:signed?'The next date comes with a fee and a spot on the card. You write it down under the name you chose. Your time on the locals got you through the door. What you do there is yours.':
         'The WAR date didn’t come through. Back home, a booker asks about next month. You can answer as someone who’s worked those rooms, not someone asking for a first shot.'};
   }
   const numbers=shows+' '+(shows===1?'show':'shows')+' across '+venues.length+' '+(venues.length===1?'venue':'venues')+'.';
   const [showNeed,venueNeed]=circuitQuota(s);
+  const missing=(have,need,one,many)=>have<need
+    ? (need-have)+' more '+(need-have===1?one:many)+' needed ('+have+'/'+need+')' : '';
   const short=[
-    shows<showNeed ? showNeed+' shows needed' : '',
-    venues.length<venueNeed ? venueNeed+' venues needed' : '',
+    missing(shows,showNeed,'show','shows'),
+    missing(venues.length,venueNeed,'venue','venues'),
     s.circuit.arrears ? '$'+s.circuit.arrears+' household bills still due' : '',
     s.mon<0 ? 'You finished $'+(-s.mon)+' in the red' : '',
-    s.bod<35 ? 'Body below 35' : '',
-    s.circuit.path && s.circuit.marks.length<2 ? 'Two style proofs needed' : ''
+    s.bod<35 ? 'Body '+s.bod+'; need 35' : '',
+    s.circuit.path ? missing(s.circuit.marks.length,2,'style proof','style proofs') : ''
   ].filter(Boolean);
   return {
     kick:circuitYear(s)?'A year on the road':'Three months on the road',title:goals?'Still getting booked':'End of the run',
@@ -9199,11 +9216,26 @@ function bookerHold(v) {
   return redgumRetaliationActive(v) || !s.circuit && !!until && until >= s.monthN;
 }
 function injuryHold(w) { return !s.circuit && s.monthN*4+w < (s.f.injuryHoldUntil || 0); }
+function bookingHoldCopy(v,onBoard=false,state=s) {
+  const politics=redgumRetaliationActive(v,state);
+  const until=politics ? Math.max(state.f.redgumRetaliationMonth,state.f['holdAfterFinish_'+v]||0) : state.f['holdAfterFinish_'+v];
+  const cause=politics ? 'Redgum leaves you off after you challenged their bookings.' : 'This booker takes you off after you tried to change another finish.';
+  return cause+(until?' You’re off their cards through Month '+until+'.':'')+
+    ' Other promotions can still book you.'+(onBoard?'':' No travel charge for this date.');
+}
+function finishDisciplineKey(it,move,state=s) {
+  if(state.circuit || !state.mo || it.w==null || it.b.tag || it.b.mask || it.b.format==='rumble' ||
+    !Object.hasOwn(SHOW_CARDS,it.venue) || !['steal','last-pin'].includes(move))return '';
+  return 'finishWarning_'+it.venue;
+}
+function finishDisciplineRead(it,move,state=s) {
+  const key=finishDisciplineKey(it,move,state);
+  return key ? (state.f[key] ? 'Warned here: off this promotion’s cards through Month '+(state.monthN+1)
+    : 'Formal warning from this booker') : '';
+}
 function finishWarning(it, result) {
-  if (s.circuit || !s.mo || it.w == null || it.b.tag || it.b.mask ||
-    it.b.format === 'rumble' || !result.changedFinish || result.method ||
-    !['steal','last-pin'].includes(it.b.last?.move)) return '';
-  const key = 'finishWarning_'+it.venue;
+  const key=finishDisciplineKey(it,it.b.last?.move);
+  if(!key || !result.changedFinish || result.method)return '';
   if (!s.f[key]) {
     s.f[key] = true;
     return '\n\nThe booker meets you at the curtain. “You agreed to a finish and tried to take it yourself. Do that on my card again and I’m not booking you next month.”';
@@ -9651,7 +9683,7 @@ function renderBoard(){
     for (const note of mo.notices) {
       const item = document.createElement('li'), venue = document.createElement('strong');
       venue.textContent = note.name + '. ';
-      const text = note.redgumRetaliation ? 'The Redgum owners left you off this board after you challenged their bookings. Other dates are still open.' : note.finishHold ? 'This promotion is sitting you out after another broken finish. You can take other dates. They’ll consider you again after this month.' :
+      const text = note.finishHold ? bookingHoldCopy(note.v,true) :
         note.returned === false
         ? (BOOKING_REPLIES[note.reply]?.notice || 'The date they were holding for you fell through.') + ' They’ve released you from it.'
         : note.closed ? 'That return date fell through when the show came off the calendar.' : BOOKING_REPLIES[note.reply].notice;
@@ -14804,6 +14836,17 @@ function renderRecoveryStory(it) {
     : s.f.recoveryContact === 'push' ? 'The standing take set you back. The match isn’t on the table for this date, but the mic is. You can also wait.'
     : 'You’re still too banged up for a match. They can use a talking slot if you want one; they don’t need your answer today.');
 }
+const INJURY_REVIEW_BODY=14, INJURY_REVIEW_WEEKS=2;
+function injuryReviewPlan(state,w) {
+  const end=state.monthN*4+w+INJURY_REVIEW_WEEKS, sites=lingeringInjuries(state);
+  const medical=(state.injuries.head||0)>=INJURY_THRESHOLD || sites.includes(state.f.ringMedicalSite);
+  const recovery=Object.fromEntries(sites.map(site=>[site,4]));
+  const after={...state,bod:Math.min(100,state.bod+INJURY_REVIEW_BODY),injuries:{...state.injuries}};
+  for(const site of sites)after.injuries[site]=Math.max(0,after.injuries[site]-recovery[site]);
+  const moves=sites.map(site=>injuryChangeLabel(site,state.injuries[site],after.injuries[site]));
+  return {end,dates:recoveryDatesInWindow(state,w,end),medical,recovery,moves,body:after.bod-state.bod,
+    crossesMonth:w+INJURY_REVIEW_WEEKS>4,stillOff:injuryRestrictions(after).forced};
+}
 function renderInjuryReview(it) {
   hideRight(); setLeft('hurt');
   $('speaker').textContent = 'Off the card';
@@ -14811,15 +14854,15 @@ function renderInjuryReview(it) {
   const dl = $('dialogue'), box = $('choices');
   dl.className = 'dialogue';
   box.replaceChildren();
-  const end=s.monthN*4+it.w+2;
-  const dates=recoveryDatesInWindow(s,it.w,end);
+  const plan=injuryReviewPlan(s,it.w),{end,dates,medical:medicalHold}=plan;
   if (!it.confirm && dates.length) box.append(recoveryDatesReceipt(dates));
   const body = lingeringInjuries(s).map(site=>INJURIES[site].name.toLowerCase()).join(', ');
-  const medicalHold=(s.injuries.head||0)>=INJURY_THRESHOLD || lingeringInjuries(s).includes(s.f.ringMedicalSite);
+  const windowText=plan.crossesMonth?'This weekend and the first weekend of next month are off.':'This weekend and the next are off.';
   const text = it.confirm
     ? 'This ends the career here. You can still change your mind and take time out instead.'
-    : medicalHold ? 'The injury stoppage is on your record. You’re off the card until you’ve been assessed and cleared.'
-    : 'You can’t take falls tonight. The injuries ('+body+') haven’t settled. The booker will replace you. You can sit out this weekend and the next to recover, or decide that this is your last card.';
+    : (medicalHold ? 'The injury stoppage keeps you out of contact. '
+    : 'You can’t take falls tonight. The injuries ('+body+') haven’t settled. ')+windowText+
+    (plan.stillOff?' You’ll still need clearance before taking another match.':' Taking time out keeps this career going.');
   for (const [key,label] of it.confirm ? [['leave','Finish this career'],['back','Go back']] :
     [['recover',medicalHold?'Get checked and sit out the next dates':'Take two weekends out and stay in the game'],['review','Consider stepping away for good'],...(it.fromPlanner?[['planner','Back to the week planner']]:[])]) {
     const row = contButton(label,()=>{
@@ -14836,15 +14879,22 @@ function renderInjuryReview(it) {
         s.mo.cal[i].recoveryWithdrawn=true;
       }
       s.f.recoveryWorkSite = s.f.ringMedicalSite || lingeringInjuries(s)[0] || 'back';
-      const injuryRecovery=Object.fromEntries(lingeringInjuries(s).map(site=>[site,4]));
       s.q[s.qi] = R({kind:'recovery-hold',speaker:'Recovery',head:'Two weekends off',
-        txt:medicalHold?'You go for a medical review. Any bookings in the next two weekends come off your calendar. If you aren’t cleared, you stay out of contact.':'You give the booker time to revise the card. You leave your gear at home. This weekend and the next are off, not your entire career. Your planner shows what duties you can still do at work. You can rest or keep in touch with the fans while you’re off the card.',
-        e:{bod:14},injuryRecovery,w:it.w,ctx:it.ctx,mood:'hurt'});
+        txt:(medicalHold?'You go for a medical review. ':'You tell the booker to revise the card. ')+windowText+
+          ' The removed dates cost no travel and pay no purse.'+(plan.stillOff?' You still aren’t cleared for contact. Check the injury map and book another review before you wrestle.':' Your week planner shows what you can do safely while you’re off the card.'),
+        e:{bod:INJURY_REVIEW_BODY},injuryRecovery:plan.recovery,w:it.w,ctx:it.ctx,mood:'hurt'});
       return renderQ();
     });
-    row.firstChild.classList.add('choice-btn');
-    delete row.firstChild.dataset.primary;
-    box.append(row.firstChild);
+    const button=row.firstChild;
+    button.classList.add('choice-btn');
+    delete button.dataset.primary;
+    if(key==='recover'){
+      button.setAttribute('aria-label',label);
+      button.setAttribute('aria-description',[plan.stillOff?'Not cleared after this review.':'Two weekends off.',...plan.moves].join(' '));
+      appendChoicePreview(button,plan.stillOff?'Two weekends off, then reassess. This does not clear you to wrestle.':'Two weekends off. Keep this career and return when the hold ends.');
+      appendChoiceImpacts(button,[...(plan.body?['+'+plan.body+' Body']:[]),...plan.moves]);
+    }
+    box.append(button);
   }
   typeText(dl,text);
 }
@@ -14925,7 +14975,7 @@ function genShow(w){
     if (mo.cal[w].recoveryWithdrawn) return [L('narr','The updated card is already out without your name. You’re not charged fare for tonight.',null,{w,ctx:injuryCtx})];
     if (bookerHold(o.v)) {
       s.mo.cal[w].missed = true;
-      return [L('narr','The booker takes you off the card after the finish you changed. You haven’t paid for the trip. Other promotions are still open.',null,{w,ctx:injuryCtx})];
+      return [L('narr',bookingHoldCopy(o.v),null,{w,ctx:injuryCtx})];
     }
     if (injuryHold(w)) {
       s.mo.cal[w].missed = true;
@@ -16578,6 +16628,10 @@ function matchJobHeadline(b,opp,turn) {
   if(b.drill)return 'Practise the call, not the win.';
   if(b.hallAudition)return 'Get them cheering for you, then let Gabe win.';
   if(warRookieMatch(b))return 'Make Nate look ready. Nate gets the pin.';
+  if(b.warTrial && CIRCUIT_TRIALS[b.warTrial]){
+    const trial=CIRCUIT_TRIALS[b.warTrial];
+    return circuitTrialMeter(trial,b[trial.stat])+' at the finish. '+(trial.finish==='win'?'Your pin is booked.':opp+' gets the pin.');
+  }
   if(b.carny==='party')return 'Keep it gentle. Finish before cake.';
   if(b.format==='rumble')return 'Stay in long enough to get noticed.';
   if(b.finish==='draw')return 'Keep the match going until the bell.';
@@ -20660,7 +20714,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   job.replaceChildren();
   job.hidden=!!last;
   if(!job.hidden){
-    const label=document.createElement('b');label.textContent=b.carny==='party'?'Booker’s call':'Your job';
+    const label=document.createElement('b');label.textContent=b.warTrial?'WAR tryout':b.carny==='party'?'Booker’s call':'Your job';
     const jobLine=document.createElement('strong');jobLine.textContent=matchJobHeadline(b,opponent,turn);
     job.append(label,jobLine);
     if(spotRead || nearRopes(b) && b.phase===3 || b.wind<=1 || b.careerAccess?.restricted){
@@ -21021,12 +21075,13 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       (b.phase === 3 || key === 'refuse-finish' ? finishChoiceNote(it, key) : '')) || matchChoiceHint(b, key);
     const timing = matchTimingKind(b,key);
     const carry=careerTradeNote(s,it,key);
+    const discipline=finishDisciplineRead(it,key);
     const readout=matchChoiceReadout(b,key,matchWearScenarios(b,timing));
     const {risk,impacts,regional,body,next:nextBeat}=['hot-tag','five-count'].includes(timing)
       ? {...readout,risk:null,impacts:[],regional:null} : timing==='shane-tell'
       ? {...readout,impacts:readout.impacts.filter(impact=>impact.name!=='Crowd')} : readout;
     const curfew = brief.hidden || !readout.curfew ? '' : readout.curfew;
-    if (cost || risk || impacts.length || timing || regional || body || carry || nextBeat || curfew) {
+    if (cost || risk || impacts.length || timing || regional || body || carry || nextBeat || curfew || discipline) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
@@ -21034,6 +21089,10 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         const deadline=document.createElement('strong');deadline.className='match-curfew-stake';deadline.dataset.stake=curfew;
         deadline.textContent=curfew==='met'?'Meets curfew':curfew==='missed'?'Misses curfew':'Curfew at risk';
         title.append(deadline);
+      }
+      if(discipline){
+        const warning=document.createElement('strong');warning.className='match-booking-stake';warning.id='matchDiscipline'+index;
+        warning.textContent=discipline;title.append(warning);
       }
       const description=matchNarrativeWithoutRepeatedCosts(cost,impacts);
       if (b.phase===0 && canSetMatchThread(b) && OPENING_THREAD[key]) {
@@ -21157,7 +21216,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         note.append(alert);
       }
       button.setAttribute('aria-label', label);
-      button.setAttribute('aria-describedby', note.id);
+      button.setAttribute('aria-describedby', note.id+(discipline?' matchDiscipline'+index:''));
       title.append(note);
     }
     button.append(hint, title);
@@ -26374,7 +26433,7 @@ function kayfabeSignOff(run) {
     outro:(last?.method==='sacrifice'?(run.log||'The referee never gets to make the call.')+
       (last.belt?' No contest. The champion keeps the belt. ':' No contest. '):
       'The bell sounds, but before Leroy can leave the ring, the lights go out. ')+
-      'When the picture comes back, Leroy is gone. Cleric stands beside a coffin in the middle of the ring. “I took him before the bell. He’s the offering.” He sets the coffin alight. The hard camera holds on the flames. There’s no closing music.'
+      'When the picture comes back, Leroy is gone. Cleric stands beside a coffin in the middle of the ring. “There wasn’t another bell for him. He’s the offering.” He sets the coffin alight. The hard camera holds on the flames. There’s no closing music.'
   };
   if(run.player==='cleric' && run.saga && run.champion===run.player)return {
     heading:'The congregation has its champion',outro:run.angles[9]==='hoard'
@@ -26707,7 +26766,12 @@ const KAYFABE_COUNT_HITS=Object.freeze([.40,1.10,1.99]);
 const kayfabeCountAt=(beat,i)=>beat.hits[i];
 
 function kayfabeExchangeBeat(run,key,wasCover) {
-  if(run.phase==='finale' && run.results.at(-1)?.method==='sacrifice')return null;
+  if(run.phase==='finale' && run.results.at(-1)?.method==='sacrifice'){
+    // A pin should show the referee getting as far as two. The third count
+    // and victory bell never happen; the sign-off stays the saved result.
+    return key==='pin'?{kind:'pin',side:'blue',ms:1670,hits:KAYFABE_COUNT_HITS,cutoff:true,
+      sounds:['pinSlap','pinSlap']}:null;
+  }
   const decided=run.phase==='recap'||run.phase==='finale';
   if(wasCover && key==='stay' && decided)return {kind:'pin',side:'red',ms:1040,hits:[.53],fromCount:3,sounds:['pinSlap']};
   if(key==='pin' && run.lastVisual!=='ropes')return {kind:'pin',side:'blue',ms:decided?2600:2700,hits:KAYFABE_COUNT_HITS,
@@ -26963,7 +27027,7 @@ function renderKayfabe(beat=null,meterBefore=null){
     v.append(img,el('figcaption','',a.name));return v;};
   const table=el('div','ktv-board');
   let placeHold=null;
-  const feed=kayfabePackage(run,kayfabeIntro), packageArt=KAYFABE_PACKAGES[feed];
+  const feed=kayfabePackage(awaitingFinalCount?{...run,phase:'recap'}:run,kayfabeIntro), packageArt=KAYFABE_PACKAGES[feed];
   const cuts=run?.phase==='card'?KAYFABE_CUTS[feed]:null;
   if(packageArt) {
     table.dataset.feed=feed;
@@ -27221,7 +27285,7 @@ function renderKayfabe(beat=null,meterBefore=null){
     } else if(displayPhase==='recap'){
       const last=run.results.at(-1);
       const animatedPin=beat?.kind==='pin' && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const mood=last.method==='void'?null:ComicHud.finishCrowd(kayfabeCrowdRating(run),{
+      const mood=['void','sacrifice'].includes(last.method)?null:ComicHud.finishCrowd(kayfabeCrowdRating(run),{
         heel:last.won?kayfabeHeel(run):!!card.thrall || KAYFABE_HEELS.has(last.opponent)});
       const celebrate=({play=false}={})=>{
         if(!table.isConnected || !mood)return;
@@ -27257,11 +27321,12 @@ function renderKayfabe(beat=null,meterBefore=null){
       if(!reckoning)controls.append(next);
       if(animatedPin){
         next.disabled=true;if(fallout)fallout.disabled=true;
-        if(beat.sounds.length===3)setTimeout(()=>{
+        if(beat.sounds.length===3 || beat.cutoff)setTimeout(()=>{
           if(table.isConnected)decision.lastElementChild.textContent='Two. The room holds its breath.';
         },Math.round(kayfabeCountAt(beat,1)*1000));
         setTimeout(()=>{
           if(!table.isConnected)return;
+          if(beat.cutoff){renderKayfabe();return;}
           decision.querySelector('.ktv-tag').textContent=card.name+' · AFTER THE BELL';
           decision.querySelector('h2').textContent=verdict;
           decision.lastElementChild.textContent=copy;
@@ -27416,7 +27481,8 @@ function renderKayfabe(beat=null,meterBefore=null){
               if(nextBeat.kind==='pin'){
                 nextBeat.sounds.forEach((sound,i)=>cue([sound],quiet?i*.13:kayfabeCountAt(nextBeat,i)));
                 if(nextBeat.shoulderAt)cue(['shoulderEscape'],quiet?.27:nextBeat.shoulderAt);
-                if(run.phase==='recap'||run.phase==='finale')cue(['bell'],quiet?.4:kayfabeCountAt(nextBeat,nextBeat.sounds.length-1)+.24);
+                if(nextBeat.cutoff)cue(['sacrificeCut'],quiet?.28:nextBeat.ms/1000-.04);
+                else if(run.phase==='recap'||run.phase==='finale')cue(['bell'],quiet?.4:kayfabeCountAt(nextBeat,nextBeat.sounds.length-1)+.24);
               } else {
                 if(nextBeat.kind==='splash'&&!quiet&&nextBeat.from?.red?.pose!=='down')cue(['strike'],.18);
                 if(nextBeat.kind==='trade'&&!quiet)nextBeat.sounds.forEach((sound,i)=>cue([sound],i?nextBeat.reply:nextBeat.hit));
