@@ -229,14 +229,14 @@ const ComicHud = (() => {
     'rope','down','drag','lift','kick','dive','release','rally','chokeslam','elbow','submit','rope-break',
     'side-kick','shoulder-block','cheap-forearm','blind-spot','running-forearm','rising-forearm','sweep',
     'power-slam','ring-slam','power-toss','heavy-throw','closing-slam','leaping-knee',
-    'shoulder-rush','cleric-lariat','no-dq','pressured-rest']);
+    'shoulder-rush','cleric-lariat','no-dq','pressured-rest','suplex']);
   function choiceSilhouette(pose){
     const art=document.createElement('span');
     art.className='choice-silhouette';art.dataset.pose=pose;art.dataset.movePreview='';
     art.setAttribute('aria-hidden','true');
     const img=document.createElement('img');
     img.alt='';img.draggable=false;
-    const src=artworkURL('assets/comic-choices/'+(choicePoses.has(pose)?pose:'rally')+'.webp');
+    const src=artworkURL(pose==='suplex'?'assets/comic-buttons/suplex.webp':'assets/comic-choices/'+(choicePoses.has(pose)?pose:'rally')+'.webp');
     img.src=src;
     art.style.setProperty('--call-plate','url("'+src+'")');
     art.append(img);

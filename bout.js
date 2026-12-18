@@ -839,7 +839,7 @@ function canOpenGroundDrop(b,move,motion) {
   return b.groundDropEnabled && !b.groundDrop && !b.drill && !b.tag && !b.mask && !b.heelLed &&
     !b.storySpot && !b.carny && !b.interruptions && !b.reelPlan && !b.liberty && !b.inRingInjury &&
     b.bushidoGear!==false && !b.restricted && !b.careerAccess?.restricted && !['timed','rumble'].includes(b.format) &&
-    (b.phase===0 && move==='rush' && motion==='strike' || b.phase===2 && move==='slam' && motion==='slam');
+    (b.phase===0 && move==='rush' && motion==='strike' || b.phase===2 && (move==='slam' || move==='suplex' && b.wind>=1) && motion==='slam');
 }
 function boutCue(b) {
   if(groundDropWindow(b)) return 'He’s down. Follow up now, or let him get back to his feet.';
@@ -3015,7 +3015,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   } : null;
   if (preview === 'choice') {
     const nextPhase=holdPhase ? b.phase : nextBoutPhase({...b,last:{move}});
-    const next = result ? '' : move==='rebound-send' ? 'rebound'
+    const next = result ? '' : move==='suplex' && canOpenGroundDrop(b,move,motion) ? 'ground-follow-up'
+      : move==='rebound-send' ? 'rebound'
       : move==='shane-feed-focus' && b.shaneCue==='offered' ? 'shane-cue'
       : move==='lawn-cut-cake' ? 'short-finish'
       : b.format==='feature' && b.phase===2 && nextPhase===3 ? 'skip-near-fall'
