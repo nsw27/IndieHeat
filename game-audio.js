@@ -9,6 +9,10 @@ const GameAudio = (() => {
     openingBell: ['ring-opening', .72, .23],
     bell:        ['ring-finish', .73, .26],
     pinSlap:     ['pin-slap', .68, .18],
+    signatureCanvas:['signature-canvas', .82, .33],
+    shoulderEscape:['shoulder-escape', .60, .20],
+    ropeSnap:    ['rope-snap', .56, .26],
+    comicChop:   ['comic-chop', .62, .13],
     strike:     ['ring-punch', .72, .16],
     dropkick:   ['ring-punch', .69, .18, .86],
     clothesline:['ring-punch', .62, .15, 1.12],
@@ -21,7 +25,8 @@ const GameAudio = (() => {
   };
   const tracks = {
     title: ['menu-rock', .19],
-    drive: ['menu-rock', .13],
+    drive: ['road-night-run', .13],
+    showCard: ['showdown-broadcast', .14],
     planner: ['week-planner', .14],
   };
   const source = file => {
