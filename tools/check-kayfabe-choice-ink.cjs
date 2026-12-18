@@ -55,13 +55,15 @@ const {chromium}=require('playwright');
     await page.screenshot({path:process.env.SHOT_DIR+'/kayfabe-inked-six-cards.png'});
    }
    await seed('robby',{other:2,wind:4,momentum:2,position:'ropes'});
-   assert.deepEqual(await cards(),{pin:'rope-break',centre:'drag',signature:'dive',recover:'pressured-rest'});
+   assert.deepEqual(await cards(),{pin:'rope-break',centre:'drag',suplex:'suplex',signature:'dive',recover:'pressured-rest'});
    await seed('robby',{other:2,wind:4,momentum:2,position:'centre',holds:2});
    assert.deepEqual(await cards(),{pin:'pin',submit:'submit',signature:'dive',recover:'pressured-rest'});
    if(process.env.SHOT_DIR && width===1366){
     await page.evaluate(()=>Promise.all([...document.querySelectorAll('.ktv-board img,.ktv-rail img')].map(i=>i.decode().catch(()=>{}))));
     await page.screenshot({path:process.env.SHOT_DIR+'/kayfabe-inked-finish-cards.png'});
    }
+   await seed('robby',{other:2,wind:2,momentum:1,position:'centre',holds:1,lastVisual:'suplex'});
+   assert.equal((await cards()).matHold,'submit');
    await seed('robby',{cover:true,position:'ropes',wind:4});
    assert.deepEqual(await cards(),{kickout:'kickout',rope:'rope',stay:'down'});
    await seed('bushido',{other:2,wind:5,momentum:2,thrall:true});
