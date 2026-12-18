@@ -2532,6 +2532,10 @@
                     </g>
                     <g id="npcLiftPlayer"><image id="npcLiftPlayerArt" preserveAspectRatio="xMidYMax meet"/></g>
                   </g>
+                  <g id="sharedWristHold" aria-hidden="true">
+                    <g id="holdRival"><ellipse id="holdRivalShadow" ry="2.7"/><image id="holdRivalArt" preserveAspectRatio="xMidYMax meet"/></g>
+                    <g id="holdPlayer"><ellipse id="holdPlayerShadow" ry="3.2"/><image id="holdPlayerArt" preserveAspectRatio="xMidYMax meet"/></g>
+                  </g>
                   <g id="ringCoverTableau" aria-hidden="true">
                     <g id="coverMatSlap" aria-hidden="true">
                       <g class="cover-slap-ripple">
@@ -16769,7 +16773,7 @@ function setRingOpponent(path, decoded=null) {
     glow.setAttribute('href', href);
     // The roster cut-outs have boots. Story portraits may end at the thigh;
     // keep those in a near-camera crop, not hovering above a false shadow.
-    glow.dataset.fullFigure = String(path.startsWith('assets/wrestlers/') || Object.values(CIRCUIT_TRIALS).some(trial=>trial.art===path) || Object.values(ROBBY_RING).includes(path) || !!leroyPicture(path));
+    glow.dataset.fullFigure = String(isLiveRingRise(path) || path.startsWith('assets/wrestlers/') || Object.values(CIRCUIT_TRIALS).some(trial=>trial.art===path) || Object.values(ROBBY_RING).includes(path) || !!leroyPicture(path));
     glow.dataset.naturalAspect = String(image.naturalWidth / image.naturalHeight);
     glow.dataset.ready = 'true';
     updateBoutCamera();
@@ -16873,6 +16877,7 @@ function setSvgArt(image,path,{x,y,width,height}) {
 }
 function renderResultPose(key) {
   const art=$('boutArt');
+  $('boutResultArt').removeAttribute('transform');
   if (!key) { delete art.dataset.resultPose; $('boutResultArt').removeAttribute('href'); return; }
   let [x,y0,width,height]=RING_RESULT_BOXES[key];
   if(circuitRingRoster()?.style==='original' && ['result-loss','result-hurt'].includes(key)){
@@ -16927,6 +16932,17 @@ function showRingRecovery(state) {
   if(!['knee','seated','recoil'].includes(state.stage))return;
   delete art.dataset.bumpDown;
   delete art.dataset.npcLanding;
+  if(state.stage==='knee' && state.riseArt?.naturalWidth){
+    const floor=142,centre=169,h=76,w=h*state.riseArt.naturalWidth/state.riseArt.naturalHeight;
+    const image=$('boutResultArt');
+    setSvgArt(image,state.risePath,{x:centre-w*.5,y:floor-h,width:w,height:h});
+    if(liveRiseFacesLeft(state.risePath))image.setAttribute('transform','translate('+(centre*2)+' 0) scale(-1 1)');
+    art.style.setProperty('--recovery-anchor',centre+'px '+floor+'px');
+    for(const [k,v] of Object.entries({cx:centre,cy:floor-1,rx:w*.35,ry:3.2,opacity:.50}))$('boutResultShadow').setAttribute(k,v);
+    $('boutGroundContact').setAttribute('visibility','hidden');
+    art.dataset.resultPose='shared-knee';art.dataset.getUp=state.reason;
+    return;
+  }
   const seated=state.stage==='seated';
   const recoil=state.stage==='recoil';
   const alternate=state.gear+'-sell-rise';
@@ -16970,16 +16986,19 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
   const gear=reason==='bump'?ringMatSell(b,b.last):b.tag?.legal==='johnny'?'':mercRingLook(b)?'merc':'bushido';
   if(!gear)return false;
   const ownerArt=!circuitRingRoster() && (mercRingLook(b) || b.bushidoGear!==false);
-  if(gear!=='robby' && !ownerArt)return false; // Don't swap another billed wrestler into Bushido or Merc art.
-  const kneeReady=gear!=='robby' && (matchPoseReady[gear+'-sell-rise']?.aspect || matchPoseReady[gear+'-kneel']?.aspect);
+  const kit=sharedRingPlayerKey(it);
+  const risePath=kit!=='bushido'&&kit!=='merc'&&reason!=='rope'?KAYFABE_RISE[kit]:'';
+  const riseArt=risePath&&warmRingPersona(risePath),namedKnee=!!riseArt?.naturalWidth;
+  if(gear!=='robby' && !ownerArt && !namedKnee)return false; // Never borrow the wrong gear.
+  const kneeReady=namedKnee || gear!=='robby' && (matchPoseReady[gear+'-sell-rise']?.aspect || matchPoseReady[gear+'-kneel']?.aspect);
   const recoil=reason==='bump' && playerSellPlan(b,b.last)==='recoil';
-  const recoilReady=recoil && gear!=='robby' && !!matchPoseReady[gear+'-sell-recoil']?.aspect;
+  const recoilReady=recoil && ownerArt && gear!=='robby' && !!matchPoseReady[gear+'-sell-recoil']?.aspect;
   if(recoil && !recoilReady)return false;
   if(reason==='kickout' && !kneeReady)return false;
   clearRingRecovery();
   const seatedReady=kneeReady && !!matchPoseReady[gear+'-seated']?.aspect;
   if(reason==='rope' && !seatedReady)return false;
-  const state=ringRecovery={item:it,last:b.last,gear,incoming,reason,stage:'pending',jobs:[]};
+  const state=ringRecovery={item:it,last:b.last,gear,incoming,reason,stage:'pending',jobs:[],risePath,riseArt};
   const move=stage=>{
     if(!ringRecoveryActive(state))return;
     state.stage=stage;
@@ -16989,7 +17008,7 @@ function startRingRecovery(it, {contact=0,incoming='',reason='bump'}={}) {
   const delay=(stage,ms)=>state.jobs.push(delayChallenge(art,()=>move(stage),ms));
   if(reason==='bump') {
     delay(recoilReady?'recoil':'mat',contact);
-    if(gear==='robby')delay('robby-rise',Math.max(1140,contact+625));
+    if(gear==='robby'&&!namedKnee)delay('robby-rise',Math.max(1140,contact+625));
     else if(!recoilReady && kneeReady)delay(b.position==='corner' && seatedReady?'seated':'knee',Math.max(965,contact+580));
   } else if(reason==='rope')move('seated');
   else if(kneeReady)move('knee');
@@ -17028,7 +17047,7 @@ function paintBirthdaySpot(it,stance,animate,turn) {
   if(b.carny!=='party')return;
   // Set the local art URLs before the choice is played so the first frame is ready.
   const sell=opponentSellingArt(stance,it.opp);
-  const custom=it.opp==='Damian' ? 'assets/party-ring/damian-knee.webp' : OPPONENT_RISE_ART[sell] || '';
+  const custom=it.opp==='Damian' ? 'assets/party-ring/damian-knee.webp' : liveRingRiseForSell(sell);
   art.toggleAttribute('data-birthday-rival-cel',!!custom);
   const image=$('birthdayRivalKnee');
   if(custom)setSvgArt(image,custom,{x:307,y:62,width:70,height:71});
@@ -17139,7 +17158,7 @@ function updateBoutCamera() {
       const full = glow.dataset.fullFigure === 'true';
       const frame = wide ? 125 : 123;
       const sellHeight=ringOpponentPath===OPPONENT_SELL_ART.gabe?82:ringOpponentPath===OPPONENT_SELL_ART.leroy?88:
-        Object.values(OPPONENT_RISE_ART).includes(ringOpponentPath)?68:0;
+        isLiveRingRise(ringOpponentPath)?68:0;
       const height = full ? (sellHeight || LEROY_FIGURE_HEIGHT[ringOpponentPath===RING_PERSONA_POSES.leroy?'ready':leroyPicture(ringOpponentPath)] || 100) : 123;
       const center = art.dataset.legal ? 340 : art.dataset.position === 'corner' ? 293 : art.dataset.position === 'ropes' ? 304 : 323;
       const aspect = Number(glow.dataset.naturalAspect) || .67;
@@ -17156,6 +17175,10 @@ function updateBoutCamera() {
         fit.y = bottom - fit.height * (top + tall);
       }
       for (const [key,value] of Object.entries(fit)) glow.setAttribute(key, value.toFixed(2));
+      // The outer SVG group mirrors right-facing art. The original Cal,
+      // Lucky and Gabe recovery drawings already face left.
+      if(liveRiseFacesLeft(ringOpponentPath))glow.setAttribute('transform','translate('+(fit.x*2+fit.width)+' 0) scale(-1 1)');
+      else glow.removeAttribute('transform');
       if (full) {
         art.dataset.paintedFeet = 'planted';
         $('paintedContact').setAttribute('cx',center);
@@ -17207,6 +17230,7 @@ function updateBoutCamera() {
   syncOpponentDown();
   layoutNpcMove(art);
   layoutContactInk(art);
+  layoutSharedRingHold(art);
   layoutRingCover();
   $('boutCamera').setAttribute('aria-pressed', String(keepWideView || openingWide));
   $('ringFrame').toggleAttribute('data-wide-picked',keepWideView);
@@ -17593,6 +17617,7 @@ function layoutOpponentDown(art, entry, mode) {
   const image = $('opponentDownArt');
   if (image.getAttribute('href') !== entry.url) image.setAttribute('href',entry.url);
   for (const [attr,value] of Object.entries({x:center-width/2,y:mat+3-height,width,height})) image.setAttribute(attr,value);
+  image.removeAttribute('transform');
   image.style.transformOrigin = center+'px '+mat+'px';
   const shadow = $('opponentDownShadow');
   shadow.style.transformOrigin = center+'px '+mat+'px';
@@ -17631,13 +17656,67 @@ const OPPONENT_SELL_ART=Object.freeze({
   clean:'assets/wrestlers/mister-clean-sell.webp',
   mick:'assets/wrestlers/mick-sell.webp'
 });
-const OPPONENT_RISE_ART=Object.freeze({
-  [OPPONENT_SELL_ART.rocco]:'assets/wrestlers/rocco-rise.webp',
-  [OPPONENT_SELL_ART.shane]:'assets/wrestlers/shane-rise.webp',
-  [OPPONENT_SELL_ART.cal]:'assets/wrestlers/cal-rise.webp',
-  [OPPONENT_SELL_ART.gabe]:'assets/wrestlers/gabe-rise.webp',
-  [OPPONENT_SELL_ART.lucky]:'assets/wrestlers/lucky-rise.webp'
-});
+const GABE_GETUP='assets/wrestlers/gabe-rise.webp';
+function liveRingRiseForSell(path) {
+  if(!path)return '';
+  if(path===OPPONENT_SELL_ART.gabe)return GABE_GETUP;
+  const key=Object.keys(OPPONENT_SELL_ART).find(k=>OPPONENT_SELL_ART[k]===path);
+  return KAYFABE_RISE[key==='declan'?'cleric':key]||'';
+}
+function isLiveRingRise(path) {return path===GABE_GETUP || Object.values(KAYFABE_RISE).includes(path);}
+function liveRiseFacesLeft(path) {return path===GABE_GETUP || path===KAYFABE_RISE.cal || path===KAYFABE_RISE.lucky;}
+function sharedRingOpponentKey(it,stance) {
+  // Reused roster base cutouts are not enough to identify a wrestler.
+  // Keep the same identity check as the live sell art.
+  if(it.opp==='Bushido'&&stance===CIRCUIT_TRIALS.bushido.art)return 'bushido';
+  if(it.opp==='Merc'&&stance===CIRCUIT_TRIALS.merc.art)return 'merc';
+  const tell=opponentSellingArt(stance,opponentSellBilling(it));
+  const key=tell && Object.keys(OPPONENT_SELL_ART).find(k=>OPPONENT_SELL_ART[k]===tell);
+  return key==='declan'?'cleric':key||'';
+}
+function sharedRingPlayerKey(it) {
+  const b=it.b;
+  if(b.drill)return '';
+  if(b.tag?.legal==='johnny')return 'robby';
+  if(mercRingLook(b))return 'merc';
+  if(s.circuit)return circuitAvatar(s);
+  return hasBushidoMatchArt(b,s,activeRingBilling(it))?'bushido':'';
+}
+const SHARED_HOLD_CALLS=new Set(['lock','heel-lock','kick-settle','party-gentle','back-to-hold','lawn-cut-breathe','squeeze-ok','squeeze-slow']);
+let sharedRingHold=null;
+function prepareSharedRingHold(it,stance,show) {
+  const b=it.b, player=sharedRingPlayerKey(it), rival=sharedRingOpponentKey(it,stance);
+  const left=KAYFABE_GRIPS[player],right=rival && KAYFABE_GRIPS[rival] && kayfabePose(rival,'caught');
+  sharedRingHold=null;
+  delete $('boutArt').dataset.sharedHold;
+  if(!left||!right||b.drill)return;
+  const cels=[[left,warmRingPersona(left)],[right,warmRingPersona(right)]];
+  const last=b.last;
+  if(!show || last?.motion!=='lock' || last.result || b.inRingInjury || last.injuryAlert ||
+     last.injuryPressure || !SHARED_HOLD_CALLS.has(last.move))return;
+  const frame=sharedRingHold={it,last,player,rival,cels};
+  for(const [,img] of cels)if(!img.complete)img.addEventListener('load',()=>{
+    if(sharedRingHold===frame && s.q?.[s.qi]===it && b.last===last)updateBoutCamera();
+  },{once:true});
+}
+function layoutSharedRingHold(art) {
+  const beat=sharedRingHold;
+  if(!beat || s.q?.[s.qi]!==beat.it || beat.it.b.last!==beat.last || activeRingCover(ringCoverScene) ||
+      !beat.cels.every(([,image])=>image.naturalWidth))return;
+  const view=art.viewBox.baseVal,mark=Math.max(view.x+120,Math.min(242,view.x+view.width-120));
+  const floor=140;
+  for(const [i,side] of ['Player','Rival'].entries()){
+    const [path,img]=beat.cels[i], key=i?beat.rival:beat.player;
+    const [xPoint,yPoint]=kayfabeGripPoint(key,i?'red':'blue'),h=i?97:104,w=h*img.naturalWidth/img.naturalHeight;
+    const cx=mark-xPoint*h,x=cx-w*.5,y=floor-104*kayfabeGripPoint(beat.player,'blue')[1]+yPoint*h;
+    const node=$('hold'+side+'Art'),shadow=$('hold'+side+'Shadow');
+    setSvgArt(node,path,{x,y:y-h,width:w,height:h});
+    if(i&&key!=='rocco')node.setAttribute('transform','translate('+(cx*2)+' 0) scale(-1 1)');
+    else node.removeAttribute('transform');
+    shadow.setAttribute('cx',cx);shadow.setAttribute('cy',y-1);shadow.setAttribute('rx',w*.38);
+  }
+  art.dataset.sharedHold='';
+}
 function opponentSellKind(last,impact) {
   if(!last || last.result || last.injuryAlert || last.injuryPressure)return '';
   if(last.motion==='slam' || ['dropkick','sidekick','bigboot','arm-drag','crossbody','powerbomb','clothesline'].includes(impact))return 'heavy';
@@ -17694,7 +17773,7 @@ function playOpponentSelling(it,stance,idle,impact,animate,turn) {
   const state=s, down=liveOpponentDown?.last===last && liveOpponentDown?.item===it && liveOpponentDown.mode==='impact' ? liveOpponentDown : null;
   const current=()=>s===state && s.q?.[s.qi]===it && it.b.last===last && $('vn').classList.contains('in-bout');
   const inRing=!!idle && !b.drill, ready=inRing && warmRingPersona(idle);
-  const risePath=OPPONENT_RISE_ART[path], riseArt=risePath && warmRingPersona(risePath);
+  const risePath=liveRingRiseForSell(path), riseArt=risePath && warmRingPersona(risePath);
   let shownPath='';
   const swap=(rising=false)=>{
     if(inRing && still?.naturalWidth && ready?.naturalWidth && (kind==='heavy' || path!==OPPONENT_SELL_ART.gabe)) {
@@ -17744,7 +17823,16 @@ function syncOpponentDown() {
   if(state.mode==='rise' && state.rise?.naturalWidth){
     const h=70,w=h*state.rise.naturalWidth/state.rise.naturalHeight;
     const mark=opponentMatMark(art,w,'ground');
-    setSvgArt($('opponentDownArt'),state.risePath,{x:mark.x-w/2,y:mark.y-h,width:w,height:h});
+    const image=$('opponentDownArt');
+    setSvgArt(image,state.risePath,{x:mark.x-w/2,y:mark.y-h,width:w,height:h});
+    if(liveRiseFacesLeft(state.risePath))image.removeAttribute('transform');
+    else image.setAttribute('transform','translate('+(mark.x*2)+' 0) scale(-1 1)');
+    [...$('opponentDownShadow').children].forEach((shadow,i)=>{
+      shadow.setAttribute('cx',mark.x+(i%2?1:-1)*w*.24);
+      shadow.setAttribute('cy',mark.y);
+      shadow.setAttribute('rx',i>1?1:w*.20);
+      shadow.setAttribute('ry',i>1?0:2);
+    });
   } else layoutOpponentDown(art,state.entry,state.mode);
   art.dataset.opponentDown = state.mode;
   art.dataset.opponentDownKey = state.entry.key;
@@ -17762,7 +17850,7 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
   $('boutArt').toggleAttribute('data-mat-cel-ready',warmLanding);
   if(warmLanding && liveOpponentDown?.item!==it)layoutOpponentDown($('boutArt'),entry,'impact');
   const followsGround=last && ['ground-leg-drop','ground-elbow-drop','ground-back-off'].includes(last.move);
-  const risePath=entry && OPPONENT_RISE_ART[opponentSellingArt(stance,opponentSellBilling(it))];
+  const risePath=entry && (KAYFABE_RISE[sharedRingOpponentKey(it,stance)]||liveRingRiseForSell(opponentSellingArt(stance,opponentSellBilling(it))));
   const rise=risePath && warmRingPersona(risePath);
   if(entry && (groundDropWindow(it.b) || followsGround && (last.move!=='ground-back-off' || live && rise))) {
     if (liveOpponentDown?.item!==it || liveOpponentDown.last!==last || !['ground','rise'].includes(liveOpponentDown.mode)) {
@@ -18483,7 +18571,7 @@ function activeRingCover(state) {
   return !!state && s.q?.[s.qi]===state.it && $('vn').classList.contains('in-bout') && $('play').classList.contains('active');
 }
 function clearRingCover() {
-  if (ringCoverScene) cancelChallengeJob(ringCoverScene.refJob);
+  if (ringCoverScene) {cancelChallengeJob(ringCoverScene.refJob);cancelChallengeJob(ringCoverScene.recoveryJob);}
   hidePinCrowd();
   ringCoverScene=null;
   const art=$('boutArt');
@@ -18522,8 +18610,12 @@ function layoutRingCover() {
   const edge=art.viewBox.baseVal.x;
   const opponentCut=under?Math.max(143,edge+15):236;
   const vw=121, vh=vw/victim.aspect;
-  const coverRight=under?282:291;
-  const cw=Math.min(111,72*press.aspect), ch=cw/press.aspect;
+  const resetPress=phase==='recover' && state.pressRiseArt?.naturalWidth;
+  const pressAspect=resetPress?state.pressRiseArt.naturalWidth/state.pressRiseArt.naturalHeight:press.aspect;
+  const cw=Math.min(111,(resetPress?63:72)*pressAspect), ch=cw/pressAspect;
+  const coverRight=phase==='recover'
+    ? (under ? Math.min(332,edge+art.viewBox.baseVal.width-15) : Math.max(249,edge+cw+15))
+    : under?282:291;
   const rw=Math.min(79,(under?50:54)*ref.aspect), rh=rw/ref.aspect;
   function setImage(id,src,map){
     const node=$(id);
@@ -18533,18 +18625,35 @@ function layoutRingCover() {
   function shade(id,cx,cy,rx,ry){
     for(const [k,v] of Object.entries({cx,cy,rx,ry})) $(id).setAttribute(k,v);
   }
-  setImage('coverVictimArt',victim,{x:opponentCut,y:mat+1-vh,width:vw,height:vh});
+  if(phase==='recover' && state.riseArt?.naturalWidth){
+    const h=69,w=h*state.riseArt.naturalWidth/state.riseArt.naturalHeight;
+    const centre=under?173:302;
+    const knee=$('coverVictimArt'), x=Math.max(edge+16,Math.min(centre-w*.5,edge+art.viewBox.baseVal.width-w-15));
+    setSvgArt(knee,state.risePath,{x,y:mat-h,width:w,height:h});
+    if(liveRiseFacesLeft(state.risePath)===under)knee.setAttribute('transform','translate('+(x*2+w)+' 0) scale(-1 1)');
+    else knee.removeAttribute('transform');
+    shade('coverVictimShadow',x+w*.47,mat-1,w*.38,2.8);
+    shade('coverBackContact',x+w*.67,mat-1,w*.15,1.8);
+  }else{
+    $('coverVictimArt').removeAttribute('transform');
+    setImage('coverVictimArt',victim,{x:opponentCut,y:mat+1-vh,width:vw,height:vh});
+  }
   // Concentrate the darkest contact below the shoulder blades. The
   // existing flat cel's foreground glove is lower than the back.
   const backY=under && player==='bushido' && !escaped ? mat+1-vh*.27 : mat-4;
-  shade('coverVictimShadow',opponentCut+vw*.50,backY-1,vw*.44,3);
-  shade('coverBackContact',opponentCut+vw*.29,backY,vw*.22,2.4);
-  setImage('coverPressArt',press,{x:coverRight-cw,y:mat-ch,width:cw,height:ch});
-  const presser=$('coverPressArt');
-  const faceLeft=!!NPC_RING_STYLES[winner]; // NPC cels are authored for the right-hand lane.
-  if(under ? ['robby','crimson'].includes(winner) : faceLeft) presser.setAttribute('transform','translate('+(coverRight*2-cw)+' 0) scale(-1 1)');
+  if(phase!=='recover'){
+    shade('coverVictimShadow',opponentCut+vw*.50,backY-1,vw*.44,3);
+    shade('coverBackContact',opponentCut+vw*.29,backY,vw*.22,2.4);
+  }
+  const presser=$('coverPressArt'),presserBox={x:coverRight-cw,y:mat-ch-(resetPress?5:0),width:cw,height:ch};
+  if(resetPress)setSvgArt(presser,state.pressRisePath,presserBox);
+  else setImage('coverPressArt',press,presserBox);
+  const faceLeft=!!NPC_RING_STYLES[winner]; // NPC covers are authored for the right-hand lane.
+  const mirror=resetPress ? liveRiseFacesLeft(state.pressRisePath)!==under :
+    under ? ['robby','crimson'].includes(winner) : faceLeft;
+  if(mirror)presser.setAttribute('transform','translate('+(coverRight*2-cw)+' 0) scale(-1 1)');
   else presser.removeAttribute('transform');
-  shade('coverPressShadow',coverRight-cw*.57,mat-2,cw*.32,3.4);
+  shade('coverPressShadow',coverRight-cw*.57,mat-(resetPress?6:2),cw*.32,3.4);
   if(style==='lateral'){
     const width=Math.min(148,pair.aspect*72),height=width/pair.aspect;
     setImage('coverPairArt',pair,{x:opponentCut+2,y:mat+1-height,width,height});
@@ -18645,6 +18754,24 @@ function releaseRingCover() {
   note.textContent='NO FALL';
   stamp.replaceChildren(note,call);
   stamp.hidden=false;
+  const b=state.it.b;
+  if(stamp.dataset.release==='shoulder' && !b.drill && b.storySpot!=='torch' && !b.inRingInjury){
+    const stance=pinnedOpponentStance(state.it);
+    const own=KAYFABE_RISE[sharedRingPlayerKey(state.it)];
+    const rival=KAYFABE_RISE[sharedRingOpponentKey(state.it,stance)]||liveRingRiseForSell(opponentSellingArt(stance,opponentSellBilling(state.it)));
+    const under=state.side==='under',path=under?own:rival;
+    if(path){
+      state.risePath=path;state.riseArt=warmRingPersona(path);
+      state.pressRisePath=under?rival:own;
+      if(state.pressRisePath)state.pressRiseArt=warmRingPersona(state.pressRisePath);
+      const stand=()=>{
+        if(ringCoverScene!==state||!activeRingCover(state)||!state.riseArt.naturalWidth)return;
+        state.phase='recover';layoutRingCover();
+      };
+      if(FAST||matchMedia('(prefers-reduced-motion: reduce)').matches)stand();
+      else state.recoveryJob=delayChallenge(stamp,stand,195);
+    }
+  }
   layoutRingCover();
   playCues(state.tagAction==='break'?['mat','ringRise']:state.rope?['ropes',...(state.it.b.heat>=4?['ringRise']:[])]:[ComicHud.matchCrowd(state.it.b).cue].filter(Boolean));
 }
@@ -18739,13 +18866,14 @@ function runNearFallReplay(it, under, rope=false) {
       releaseRingCover();
       delete $('ringFrame').dataset.nearPending;
       pinVictoryTimer=delayChallenge(count,()=>{
+        const gotUp=ringCoverScene?.phase==='recover';
         stopPinVictory();
         count.hidden=true;
         delete count.dataset.beat;
         if(next) next.disabled=false;
         if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
           $('boutArt').dataset.ringLife='separate';
-          if(under)startRingRecovery(it,{reason:rope?'rope':'kickout'});
+          if(under && !gotUp)startRingRecovery(it,{reason:rope?'rope':'kickout'});
         }
         // The wide count tableau ends first. Only then can the official's
         // close-up cut in; the input unlock and the booked outcome are unchanged.
@@ -19615,6 +19743,10 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   }
   const opponentSellPath=opponentSellingArt(baseOpponentStance,opponentSellBilling(it));
   if(opponentSellPath)warmRingPersona(opponentSellPath);
+  prepareSharedRingHold(it,baseOpponentStance,animate&&!turn&&!result);
+  const ownRise=KAYFABE_RISE[sharedRingPlayerKey(it)], rivalRise=KAYFABE_RISE[sharedRingOpponentKey(it,baseOpponentStance)]||liveRingRiseForSell(opponentSellPath);
+  if(ownRise)warmRingPersona(ownRise);
+  if(rivalRise)warmRingPersona(rivalRise);
   ringDownEntry=preloadOpponentDown(baseOpponentStance);
   b.opponentStyle = turn ? '' : npcStyleForStance(baseOpponentStance);
   const npcPoses=preloadNpcPoses(b.opponentStyle);
@@ -20581,7 +20713,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
           timing === 'five-count' ? 'Leave early, or hit the bigger move on four' :
           timing === 'lift' ? 'Tap to lift · Clean: +1 Stamina back · Too slow: no slam, −1 Stamina' + (controlCutoffEnabled(b) ? ', −1 Crowd' : '') :
           timing === 'chain' ? 'Watch, then copy · Clean: +1 Stamina back' + (controlCutoffEnabled(b) ? ' · Miss: −1 Stamina, −1 Crowd' : '') :
-          timing === 'nearfall' ? (key === 'take-two' ? 'Optional mat-level count · Clean timing saves 1 Stamina' : 'Optional mat-level count · Up to +1 Crowd') :
+          timing === 'nearfall' ? (key === 'take-two' ? 'Time the mat count · Clean timing saves 1 Stamina' : 'Time the mat count · Up to +1 Crowd') :
           timing === 'chop' ? 'Hit gold for a bigger sell. It still lands if you miss.' :
           timing === 'crossbody' ? 'Leap on GO for the pop. Miss: knee strain.' :
           timing === 'heel360' ? 'On beat: +2 Crowd, +4 base Rep · Miss: simple cover, same winner, −1 Crowd, +1 base Rep' :
@@ -21121,7 +21253,8 @@ const COMIC_PANEL_TITLE = Object.freeze({
   suplex:'Snap suplex', dropkick:'Dropkick', sidekick:'Jumping side kick', heel360:'360° flying heel kick', chokeslam:'Chokeslam', bigboot:'Big boot',
   slam:'Slam hits the canvas', chop:'Chest chop', clothesline:'Clothesline', 'npc-strike':'The cutoff',
   'npc-slam':'The counter slam', rope:'Rope break', kickout:'Shoulder up!',
-  tag:'Fresh wrestler in', pin:'Three count', bell:'After the bell'
+  tag:'Fresh wrestler in', pin:'Three count', bell:'After the bell',
+  hold:'In the hold', recovery:'Up to one knee'
 });
 function comicFrameKind(last,b) {
   if (resultIsHeelKick(last)) return 'heel360';
@@ -21137,6 +21270,8 @@ function comicFrameKind(last,b) {
   const action=matchMoveBeat(last,b);
   if (Object.hasOwn(COMIC_PANEL_TITLE,action)) return action;
   if (last.move==='pair-near-save') return '';
+  if (last.motion==='lock' && SHARED_HOLD_CALLS.has(last.move)) return 'hold';
+  if (last.motion==='reset' && last.move==='ground-back-off') return 'recovery';
   return ({'rope-break':'rope','near-you':'kickout','near-opp':'kickout',tag:'tag'})[last.motion] || '';
 }
 function recordComicPanel(it) {
@@ -21149,10 +21284,12 @@ function recordComicPanel(it) {
   const partner=coverPlayer(it), opponent=pinnedOpponentStance(it);
   if (!validComicArt(opponent)) return;
   const style=kind==='pin' || kind==='kickout' ? npcStyleForStance(opponent) : b.opponentStyle;
+  const rival=comicRivalKey(opponent,opponentSellBilling(it));
   const add=(beat,under)=>{
     const actorStyle=beat==='pin' || beat==='kickout' ? npcStyleForStance(opponent) : style;
     const panel={kind:beat,arena,partner,opponent,
       ...(NPC_RING_STYLES[actorStyle] ? {style:actorStyle} : {}),
+      ...(['hold','recovery','kickout'].includes(beat) && rival ? {rival} : {}),
       ...(beat==='tag' ? {namedTag:hasBushidoMatchArt(b,s,activeRingBilling(it))} : {}),
       ...(under==null ? {} : {under})};
     if(panels.length>=6)panels.shift();
@@ -21175,15 +21312,28 @@ function circuitReplayPartner(state) {
 function circuitReplayEntry(style) {
   return Object.entries(CIRCUIT_ROSTER).find(([key,entry])=>(entry.style||key)===style)?.[1];
 }
+function comicRivalArt(key) {
+  return key==='gabe' ? 'assets/wrestlers/gabe-ready.webp' : KAYFABE_CAST[key]?.art;
+}
+function comicRivalKey(stance,billing) {
+  if(!billing)return '';
+  const mark=value=>String(value||'').replace(/[“”]/g,'"').trim().toLowerCase();
+  const match=Object.keys(KAYFABE_CAST).find(key=>comicRivalArt(key)===stance &&
+    (mark(KAYFABE_CAST[key].name)===mark(billing) || key==='leroy' && mark(billing)==='leroy'));
+  return match || (comicRivalArt('gabe')===stance && mark(billing)==='gabe ward' ? 'gabe' : '');
+}
 function validComicPanels(list, state=s) {
   return list==null || Array.isArray(list) && list.length<=6 && list.every(p=>p
     && Object.hasOwn(COMIC_PANEL_TITLE,p.kind) && Object.hasOwn(ARENA_ART,p.arena)
     && (['bushido','merc','robby'].includes(p.partner) || typeof p.partner==='string' && p.partner===circuitReplayPartner(state)) && validComicArt(p.opponent)
     && (p.style==null || Object.hasOwn(NPC_RING_STYLES,p.style)) && (p.under==null || typeof p.under==='boolean')
-    && (p.namedTag==null || p.kind==='tag' && typeof p.namedTag==='boolean'));
+    && (p.namedTag==null || p.kind==='tag' && typeof p.namedTag==='boolean')
+    && (p.rival==null || ['hold','recovery','kickout'].includes(p.kind) &&
+      typeof p.rival==='string' && comicRivalArt(p.rival)===p.opponent));
 }
 function comicActors(frame) {
-  const {kind,partner,opponent,under,style}=frame;
+  const {kind,partner,opponent,under,style,rival}=frame;
+  const playerKey=partner==='venom'?'damian':partner;
   const down=OPPONENT_DOWN_BY_STANCE[opponent.slice(7)];
   const fallen=down ? 'assets/wrestlers/downed/'+down+'.webp' : opponent;
   const avatar=circuitReplayEntry(partner);
@@ -21193,6 +21343,16 @@ function comicActors(frame) {
   const playerDown=PIN_POSES[partner+'-down'] || (avatar ? circuitWrestlerDown(avatar) : '') || ready;
   const playerCover=PIN_POSES[partner+'-cover'] ||
     (NPC_RING_STYLES[partner] ? 'assets/wrestlers/action/'+partner+'-cover.webp' : PIN_POSES['visitor-cover']);
+  if(kind==='hold'){
+    const left=KAYFABE_GRIPS[playerKey], right=rival && KAYFABE_GRIPS[rival];
+    if(left && right)return [['grip-left',left,KAYFABE_GRIP_POINTS[playerKey][0]],['grip-right',right,KAYFABE_GRIP_POINTS[rival][0]]];
+    // A solo reaching arm or somebody else's grip is not a paired hold.
+    return [['left',ready],['right',opponent]];
+  }
+  if(kind==='recovery'){
+    const rise=rival==='gabe'?'assets/wrestlers/gabe-rise.webp':rival && KAYFABE_RISE[rival];
+    return [['left',ready],[rise ? 'rise-right'+(liveRiseFacesLeft(rise)?'':' mirror') : 'right',rise || opponent]];
+  }
   if (kind==='pin' || kind==='kickout') {
     const pair=PIN_POSES['nate-'+partner+'-lateral'];
     if (under && style==='nate' && kind==='pin' && pair)
@@ -21200,8 +21360,17 @@ function comicActors(frame) {
     const own=PIN_POSES[OWN_RING_KIT_BY_STANCE[opponent]+'-cover'];
     const cover=under ? (own || (style ? 'assets/wrestlers/action/'+style+'-cover.webp' : opponent)) : playerCover;
     const faceLeft=under ? /\/(robby|crimson)-cover\.webp$/.test(cover) : !!NPC_RING_STYLES[partner];
-    if (under) return [['left-low',(kind==='kickout' && PIN_POSES[partner+'-escape']) || playerDown],['cover-right'+(faceLeft?' mirror':''),cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
-    return [['right-low',fallen],['cover-left'+(faceLeft?' mirror':''),cover],['ref',PIN_POSES[kind==='pin'?'ref-slap':'ref-ready']]];
+    const escape=kind==='kickout';
+    const playerEscape=escape && PIN_POSES[partner+'-escape'];
+    // Old panels retain their saved striker, stance and count. They predate
+    // verified rival IDs so don't substitute a named opponent's escape cel.
+    const rivalEscape=escape && rival && PIN_POSES[rival+'-escape'];
+    const knee=escape && (under ? KAYFABE_RISE[playerKey] : KAYFABE_RISE[rival] || (rival==='gabe'?GABE_GETUP:''));
+    const fade=knee?' before-replay-rise':'';
+    const recovery=knee?[[(under?'rise-left':'rise-right')+' replay-kickout-rise'+
+      (liveRiseFacesLeft(knee)===!!under?' mirror':''),knee]]:[];
+    if (under) return [['left-low'+(playerEscape?' escape-left':'')+fade,playerEscape || playerDown],['cover-right'+(faceLeft?' mirror':''),cover],...recovery,['ref',PIN_POSES[escape?'ref-ready':'ref-slap']]];
+    return [['right-low'+(rivalEscape?' escape-right mirror':'')+fade,rivalEscape || fallen],['cover-left'+(faceLeft?' mirror':''),cover],...recovery,['ref',PIN_POSES[escape?'ref-ready':'ref-slap']]];
   }
   if (kind==='npc-strike' || kind==='npc-slam') {
     const src=style ? 'assets/wrestlers/action/'+style+(kind==='npc-slam'?'-slam':'-strike')+'.webp' : opponent;
@@ -21256,7 +21425,11 @@ function openComicReplay(it,trigger) {
     } else {
       stage.append(img('comic-replay-room',arenaRoomImage(frame.arena)));
       const ring=document.createElement('i');ring.className='comic-replay-canvas';stage.append(ring);
-      for(const [slot,path] of comicActors(frame)) if(path)stage.append(img('comic-replay-actor '+slot,path));
+      for(const [slot,path,wrist] of comicActors(frame)) if(path){
+        const actor=img('comic-replay-actor '+slot,path);
+        if(wrist!=null)actor.style.setProperty('--grip-offset',(wrist*69)+'cqh');
+        stage.append(actor);
+      }
     }
     const copy=document.createElement('figcaption');
     copy.textContent=frame.kind==='bell' ? it.head : COMIC_PANEL_TITLE[frame.kind];
