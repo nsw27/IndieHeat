@@ -190,7 +190,7 @@ const ComicHud = (() => {
     'lawn-cut-sell':'sell-on-knee','lawn-hope-clap':'rally-on-knee',
     'lawn-hope-reach':'almost-rope','lucky-cut-in':'interrupt-argument',
     'lucky-join-in':'join-the-bit','lucky-reset':'rest-while-he-argues',
-    'pair-hot-screen':'apron-screen','party-rope-break':'clean-break',
+    'pair-hot-screen':'apron-screen','pair-corner-slip':'break-hold','party-rope-break':'clean-break',
     'scramble-call':'simple-exchange','scramble-crowd':'front-row-comeback',
     'shane-take-cue':'clothesline-cue','shane-bank-cue':'bank-the-hold',
     'ground-back-off':'back-off','party-test-strength':'test-strength'

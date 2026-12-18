@@ -1778,6 +1778,21 @@
     64% {transform:translate(-3px,1px) rotate(-8deg) scaleY(.90)}
     to {transform:none}
   }
+  #game #boutArt[data-sprite-beat="tag-corner-slip"] #tagApronHomeArt {
+    transform-box:fill-box;transform-origin:center bottom;
+    animation:ih-corner-warn 1.08s ease-in-out both;
+  }
+  #game #boutArt[data-sprite-beat="tag-corner-slip"][data-legal="you"] :is(#boutBushido,#paintedPlayerShadow),
+  #game #boutArt[data-sprite-beat="tag-corner-slip"][data-legal="johnny"] #boutJohnny {
+    animation:ih-corner-escape 1.08s ease-in-out both;
+  }
+  #game #boutArt[data-sprite-beat="tag-corner-slip"] :is(#paintedOpponent,#paintedContact,.arena-visitor .bout-opp) {
+    animation:ih-corner-miss 1.08s ease-in-out both;
+  }
+  #game #boutArt[data-sprite-beat="tag-corner-slip"] .arena-ref-illustration {animation:ih-ref-follow .70s .33s ease-out both}
+  @keyframes ih-corner-warn {0%,100%{transform:none}15%,32%{transform:translate(2px,-2px) rotate(6deg)}}
+  @keyframes ih-corner-escape {0%,22%{transform:none}40%{transform:translate(6px,4px) rotate(5deg)}65%{transform:translate(-19px,0) rotate(-5deg)}100%{transform:none}}
+  @keyframes ih-corner-miss {0%,24%{transform:none}49%{transform:translate(-12px,1px) rotate(-5deg)}73%{transform:translate(7px,2px) rotate(4deg)}100%{transform:none}}
   #game #boutArt[data-sprite-beat="arm-drag"] :is(#paintedOpponent,#paintedContact,.arena-visitor .bout-opp,#trainTrainee) {
     transform-origin:var(--move-opp-x,323px) 122px;
     animation:ih-arm-drag-sell .72s ease-out both
@@ -17839,6 +17854,7 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
   if (last.move==='rebound-catch') return 'rebound-catch';
   if (last.move==='gabe-wait' || last.move==='shane-steal-focus' && last.motion==='lock') return 'walk-to-rope';
   if (last.move==='pair-hot-screen') return 'apron-screen';
+  if (last.move==='pair-corner-slip') return 'tag-corner-slip';
   if (['gabe-reset','daybreak-reset','shane-bank-cue','lucky-reset'].includes(last.move)) return 'measured-reset';
   if (matchMoveBeat(last,b)==='arm-drag') return 'arm-drag';
   if (last.motion==='lock' && !b.tag) {
@@ -20219,6 +20235,7 @@ function boutExchangeHoldMs(b,last,impact,beat,{animate,turn,kickout,ropeSave,co
      FAST||matchMedia('(prefers-reduced-motion: reduce)').matches||
      last.injuryAlert||last.result?.method==='medical')return 0;
   if(last.move==='party-chop'||last.move==='party-kid-help'&&b.partyKid==='hero')return 2220;
+  if(last.move==='pair-corner-slip')return 1240;
   if(['lawn-hope-clap','lawn-cut-sell'].includes(last.move))return 920;
   if(impact==='chop')return last.chopOnBeat?1400:1030;
   if(['leg-drop','elbow-drop'].includes(impact))
@@ -20972,6 +20989,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     (b.opponentStyle==='bull' ? moveBeat.line : 'His '+NPC_RING_STYLES[b.opponentStyle].strike+' lands') : ringMoveBeat(matchMoveBeat(last,b),b)?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
   const liveCue=!last && !turn ? gabeComeback(b) ? 'GABE: NOW!' : (b.tag?.hotRun==='ready'?'HOT TAG · YOU’RE LEGAL':({declan:'HE WANTS ANOTHER LIFT',rocco:'HE’S CUT OFF THE ROPES',lucky:'LUCKY’S ARGUING WITH THE REF'})[pressureReply(b)]) : '';
   if(liveCue) ringCue.textContent=liveCue;
+  if (last?.move==='pair-corner-slip' && !result)ringCue.textContent='HOLD SLIPPED · REF SEES THE TAG LANE';
   if (last?.move==='pair-hot-screen' && !result) ringCue.textContent='ROBBY SCREENS THE APRON · YOU STAY LEGAL';
   if(last?.kickoutStyle && !result)ringCue.textContent=({ropes:'SHOULDER UP · THEY ROLL TO THE ROPES',power:'SHOULDER UP · THEY POWER BACK',
     technical:'SHOULDER UP · CLEAN RESET',show:'SHOULDER UP · THEY PLAY TO THE RAIL',neutral:'SHOULDER UP'})[last.kickoutStyle];
@@ -21397,6 +21415,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       if(nextBeat){
         const route=document.createElement('span');route.className='move-next-beat';
         route.textContent={rebound:'Choose the follow-through before the whip','shane-cue':'Next: Shane gives you an opening','near-fall':'Next: near fall',
+          'tag-corner-slip':'Next: opens a way to slip the cutoff','tag-lane-open':'Next: clean hot tag available',
           'ground-follow-up':'Next: choose a move while they’re down','rival-ropes':'After two: they move to the ropes','quick-two':'After two: they power out in centre',
           'reply-power':'After two: counter their charge or tie them up','reply-technical':'After two: follow their roll or cut them off',
           'reply-show':'After two: catch their pose or take a breath','reply-ropes':'After two: they roll to the ropes; choose how to clear them',
@@ -24000,6 +24019,7 @@ function validTag(tag) {
     && Number.isInteger(tag.wind) && tag.wind >= 0 && tag.wind <= 6
     && Number.isInteger(tag.sync) && tag.sync >= 0 && tag.sync <= 4 && typeof tag.lane === 'boolean'
     && (tag.save==null || tag.save==='broken')
+    && (tag.cornerCue==null || tag.cornerCue===true)
     && (tag.hotRun==null || tag.hotRun==='ready' && tag.legal==='you');
 }
 function validBout(it,state) {

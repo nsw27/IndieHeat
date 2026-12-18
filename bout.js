@@ -1338,6 +1338,12 @@ function matchMoveRequirements(b, key) {
   if (key==='play' && usesRingTrades(b) && b.phase===0 && b.wind>=6 && !openingCrowdGain(b))
     missing.push('Stamina full and the front row isn’t picking up a chant');
   if (key==='pair-rush' && b.heat>=5) missing.push('The simple tag opener gets the same Crowd without a fall');
+  if (key==='pair-corner-slip' && b.tag) {
+    if(!b.tag.cornerCue)missing.push('Agree on the corner signal in Hope');
+    if(b.tag.sync<2)missing.push('Teamwork '+b.tag.sync+'/2');
+    if((b.tag.legal==='you'?b.tag.wind:b.wind)<1)
+      missing.push((b.tag.legal==='you'?'Robby’s Stamina ':'Stamina ')+'0/1');
+  }
   const replyMove=activeKickoutReply(b)?.moves[key];
   if(replyMove?.wind<0)wind(-replyMove.wind);
   if (key==='opening-arm-drag') {
@@ -3287,6 +3293,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     const next = result ? '' : canOpenGroundDrop(b,move,motion) ? 'ground-follow-up'
       : move==='rebound-send' ? 'rebound'
       : move==='shane-feed-focus' && b.shaneCue==='offered' ? 'shane-cue'
+      : move==='pair-hope-signal' && b.tag.cornerCue ? 'tag-corner-slip'
+      : move==='pair-corner-slip' ? 'tag-lane-open'
       : b.kickoutReply ? 'reply-'+b.kickoutReply
       : kickoutStyle ? (b.position==='ropes'?'rival-ropes':kickoutStyle==='power'?'quick-two':kickoutStyle==='technical'?'technical-two':kickoutStyle==='show'?'show-two':'centre-two')
       : move==='lawn-cut-cake' ? 'short-finish'
@@ -3437,9 +3445,12 @@ function tagCue(b) {
   if (b.phase === 1) return (you ? 'They’ve cut you off.' : 'They’ve cut Robby off.') +
     (t.lane ? ' The ref is facing your corner. A tag now would count.' : ' Their spare man has the ref arguing on the far side. A hand slap won’t count if the ref can’t see it.');
   if ((hasTagPsychology(b) || b.tagFullArc) && b.phase===5) return you
-    ? 'Robby reaches. You’ve got a gap, not a tag yet.'
-    : 'Robby reaches across the ring. He’s close enough to give them hope, not close enough to tag you.';
-  if ((hasTagPsychology(b) || b.tagFullArc) && b.phase===6) return 'Their fresh wrestler steps between you and your corner. Show them what that costs, then get your chance to come back.';
+    ? 'Robby reaches. You can tease the tag, or show him the signal to warn you when their spare comes in.'
+    : 'Robby reaches across the ring. Signal him if you want to warn him when their spare comes in.';
+  if ((hasTagPsychology(b) || b.tagFullArc) && b.phase===6)
+    return 'Their fresh wrestler cuts off your corner. '+(t.cornerCue && t.sync>=2 && (you?t.wind:b.wind)>0 ?
+      (you?'Robby':'Your corner')+' sees it coming. Use the warning to slip the hold and give the ref a clear view.' :
+      'Sell the cutoff, protect your breath, or move the hold into the ref’s view.');
   if (b.phase===2 && t.hotRun==='ready') return 'You’re legal and your clothesline put him down. Their spare has one boot on the apron. Keep the crowd with you or get Robby to watch that corner while you get a breath.';
   if (b.phase === 2) return (t.lane ? 'The ref is watching your corner. '
     : 'The ref is looking across the ring. ') + (you ? 'Robby motions to come in without waiting for the tag.'
@@ -3475,10 +3486,11 @@ function tagOptions(b) {
   ];
   if ((hasTagPsychology(b) || b.tagFullArc) && b.phase===5) return [
     ['pair-hope-reach','Make them believe you can reach the corner'],
-    ['pair-hope-signal','Show Robby where you need him'],
+    ['pair-hope-signal',you?'Signal Robby to watch their corner':'Signal Robby that you’ll warn him'],
     ['pair-hope-bait','Feint towards the tag and make them bite']
   ];
   if ((hasTagPsychology(b) || b.tagFullArc) && b.phase===6) return [
+    ...(b.tag.cornerCue?[['pair-corner-slip',you?'Slip the hold on Robby’s cue':'Cue Robby to slip the hold']]:[]),
     ['pair-cutoff-sell','Let the cutoff land and sell it'],
     ['pair-cutoff-ground','Keep it grounded and get your breath'],
     ['pair-cutoff-mark','Get the ref looking at your corner']
@@ -3524,7 +3536,8 @@ function tagChoiceRead(b, move) {
     case 'pair-hope-reach': return 'The gap opens just long enough for the front row to think you’ll make it. No tag yet.';
     case 'pair-hope-bait': return 'Build Crowd · Costs Teamwork · No tag or bump';
     case 'pair-cutoff-mark': return 'Keep the Crowd · Costs Teamwork · Open the lane for the hot tag';
-    case 'pair-hope-signal': return 'Call the corner quietly. Build Teamwork without asking for another bump.';
+    case 'pair-hope-signal': return 'Set a warning for the cutoff. Crowd cools; nobody takes a bump.';
+    case 'pair-corner-slip': return 'The wrestler on the apron spends 1 Stamina. The ref sees the next tag. Same wrestler stays legal.';
     case 'pair-cutoff-sell': return 'The other team takes it back. Give the crowd a reason to want your comeback.';
     case 'pair-cutoff-ground': return 'Keep it close to the mat and save your breath. The room cools a little.';
     case 'pair-encore': return 'Robby starts · +1 Crowd and Teamwork · Ref watches your corner';
@@ -3595,6 +3608,8 @@ function workTag(b, move, delivery = null) {
   };
   const tag = () => { t.legal = you ? 'johnny' : 'you'; t.lane = false; };
   let text, motion = 'lock', result = null;
+  // The signal is only for this cutoff, even when you choose another reply.
+  if(b.phase===6)delete t.cornerCue;
   switch (move) {
     case 'pair-hope-reach':
       spend(1); b.heat+=2; t.lane=false;
@@ -3608,8 +3623,16 @@ function workTag(b, move, delivery = null) {
       text='The legal wrestler reaches for a tag that was never on. The room leans in, but your corner had to guess whether to reach back.';
       break;
     case 'pair-hope-signal':
-      t.sync++; b.heat--;
-      text='The legal wrestler looks up and shows an open palm. Your corner knows where the next tag will be. Nobody has switched yet.';
+      t.sync++; b.heat--;t.cornerCue=true;
+      text=you?'You tell Robby to watch their spare instead of reaching for your hand. He nods and stays on the apron.':
+        'You tap the pad twice to tell Robby you’re watching their spare. He catches the signal. No tag yet.';
+      break;
+    case 'pair-corner-slip':
+      if(you)t.wind--;else b.wind--;
+      t.lane=true;b.heat++;b.position='centre';
+      motion='lock';
+      text=you?'Robby calls “Behind you!” from the apron. You slip the wrist hold and circle into the ref’s view. Robby stays outside the ropes.':
+        'You call “Behind you!” from the apron. Robby slips the wrist hold and circles into the ref’s view. He’s still legal.';
       break;
     case 'pair-cutoff-sell':
       spend(1); b.heat++; b.trust++; t.lane=true;
