@@ -2087,7 +2087,7 @@
     <section class="ktv-shell" aria-labelledby="ktvShow">
       <header class="ktv-mast"><span><b id="ktvLive">● LIVE</b> HEAT SPORTS</span><strong id="ktvShow"><span>Saturday Night</span> <em>Showdown</em></strong><span id="ktvClock">SPECIAL BROADCAST</span></header>
       <div id="ktvContent" class="ktv-content"></div>
-      <footer class="ktv-footer"><nav class="ktv-exits" aria-label="Leave Kayfabe"><button id="kayfabeMainMenu" type="button" class="ghostbtn" data-nav-action="menu" title="Return to main menu" onclick="leaveKayfabe()">Main menu</button><button id="kayfabePauseBtn" class="ghostbtn" data-nav-action="menu" type="button" aria-haspopup="dialog" aria-keyshortcuts="Escape" title="Pause / Save (Esc)" hidden>Pause / Save</button><button id="quitFromKayfabe" data-nav-action="quit" type="button" title="Quit game">Quit game</button></nav><div id="kayfabeCredits" class="game-credits-host" hidden></div><div id="ktvControls" class="ktv-controls"></div></footer>
+      <footer class="ktv-footer"><nav class="ktv-exits" aria-label="Leave Kayfabe"><button id="kayfabeMainMenu" type="button" class="ghostbtn" data-nav-action="menu" title="Return to main menu" onclick="leaveKayfabe()">Main menu</button><button id="kayfabePauseBtn" class="ghostbtn" data-nav-action="menu" type="button" aria-haspopup="dialog" aria-keyshortcuts="Escape" title="Pause / Save (Esc)" hidden>Pause / Save</button><button id="quitFromKayfabe" data-nav-action="quit" type="button" title="Quit game">Quit game</button></nav><div id="kayfabeCredits" class="game-credits-host" hidden></div><div class="ktv-call-dock"><div id="ktvPadGuide" hidden aria-hidden="true"></div><p id="ktvLiveExchange" class="live-exchange-strip" role="status" hidden></p><div id="ktvControls" class="ktv-controls"></div></div></footer>
     </section>
   </div>
   <div id="circuitMenu" class="screen title">
@@ -20317,7 +20317,7 @@ function holdBoutExchange(it,button,ms) {
   button.disabled=true;
   button.setAttribute('data-exchange-playing','');
   const advanceLabel=button.textContent;
-  button.textContent='Watch the exchange…';
+  button.textContent='In the ring · Watch the exchange';
   const finish=()=>{
     if(boutExchangeInFlight!==exchange || it.b.last!==exchange.last)return;
     const down=liveOpponentDown;
@@ -21830,13 +21830,18 @@ function mountCallCarousel(box,heading,count,open,locked) {
   const nav=document.createElement('div');nav.className='match-call-pages';
   count.setAttribute('aria-live','polite');count.setAttribute('aria-atomic','true');
   const position=document.createElement('span');position.className='match-call-position';position.setAttribute('aria-hidden','true');
-  count.after(position);
+  const padGuide=document.createElement('span');
+  padGuide.className='match-pad-guide';padGuide.setAttribute('aria-hidden','true');
+  count.after(position,padGuide);
   const arrow=(step,label)=>{
     const el=document.createElement('button');
     el.type='button';el.className='move-slide-arrow move-slide-'+(step<0?'prev':'next');
     el.setAttribute('aria-label',label);
     const mark=document.createElement('span');mark.textContent=step<0?'‹':'›';
-    mark.setAttribute('aria-hidden','true');el.append(mark);
+    mark.setAttribute('aria-hidden','true');
+    const bumper=document.createElement('kbd');bumper.className='match-pad-bumper';
+    bumper.setAttribute('aria-hidden','true');bumper.textContent=step<0?'LB':'RB';
+    el.append(mark,bumper);
     el.onclick=()=>nav.shift(step);
     box.append(el);return el;
   };
@@ -21886,7 +21891,17 @@ function mountCallCarousel(box,heading,count,open,locked) {
       $('vn').hasAttribute('data-print-sheet');
     box.toggleAttribute('data-move-spread',print);
     box.toggleAttribute('data-browse-moves',!print && list.length>1);
-    if(list.length>1) count.textContent+=print?' · ← → to browse':' · More moves ‹ ›';
+    if(list.length>1){
+      const browse=document.createElement('span');browse.className='match-key-browse';
+      browse.textContent=print?' · ← → to browse':' · More moves ‹ ›';count.append(browse);
+    }
+    padGuide.replaceChildren();
+    if(list.length>1)padGuide.append('Browse ');
+    if(!showingLocks && active){
+      const a=document.createElement('kbd');a.textContent='A';
+      padGuide.append(a,agreed?' Work the finish':' Choose');
+    }
+    padGuide.hidden=!padGuide.childElementCount&&!padGuide.textContent;
     for(const [card,view] of previews){
       const slot=list.indexOf(card);
       view.hidden=card!==active && (!print || slot<0);
@@ -21898,7 +21913,7 @@ function mountCallCarousel(box,heading,count,open,locked) {
       }else view.onpointerenter=view.onclick=null;
     }
     confirm.style.setProperty('--call-number',String(index+2));
-    prev.hidden=next.hidden=single;
+    prev.hidden=next.hidden=list.length<2;
     prev.disabled=next.disabled=list.length<2;
     confirm.disabled=showingLocks || !active;
     confirm.textContent=showingLocks?'Move locked':agreed?'Work the finish':'Choose Move';
@@ -25764,8 +25779,9 @@ function openNotebook(initialView, focus) {
   addList('Recent decisions', s.log.slice(-10).reverse().map(entry => [entry.loc || STAGES[entry.stage].name, entry.t]));
   dialog.showModal();
   dialog.scrollTop = 0;
+  // Each new pause starts on the safe action, even after closing a result.
+  $('notebookClose').focus({preventScroll:true});
   if (initialView==='injuries' || focus?.returnFocus) {
-    $('notebookClose').focus({preventScroll:true});
     dialog.addEventListener('close',()=>{
       if (!document.querySelector('dialog[open]') && focus?.returnFocus?.isConnected)
         focus.returnFocus.focus({preventScroll:true});
@@ -27282,6 +27298,8 @@ function renderKayfabe(beat=null,meterBefore=null){
     !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const controls=$('ktvControls');
   panel.replaceChildren();controls.replaceChildren();delete controls.dataset.settling;panel.scrollTop=0;
+  $('ktvPadGuide').hidden=true;
+  $('ktvLiveExchange').hidden=true;
   panel.dataset.episode=scene?'backstage':displayPhase || (kayfabeIntro==='select'?'select':'intro');
   ComicHud.sceneMotion(panel,[panel.dataset.episode,run?.round,run?.angles?.[run?.round]||''].join(':'),
     [['.ktv-tag','ink'],['.ktv-copy h2',run?.phase==='match'?'beat':'stamp',50]]);
@@ -27818,8 +27836,17 @@ function renderKayfabe(beat=null,meterBefore=null){
       const available=kayfabeChoices(run);
       const signatureLocked=!run.cover?kayfabeSignatureLock(run):'';
       const displayed=signatureLocked?[...available,'signature']:available;
+      const padGuide=$('ktvPadGuide'), liveStrip=$('ktvLiveExchange');
+      padGuide.replaceChildren();
+      const hint=key=>{const glyph=el('kbd','',key);padGuide.append(glyph);};
+      padGuide.append(el('b','',available.length+(available.length===1?' move':' moves')));
+      if(available.length>1){hint('LB');hint('RB');padGuide.append('Browse');}
+      hint('A');padGuide.append('Choose');
+      padGuide.hidden=settling;
       if(settling){
         controls.dataset.settling='';
+        liveStrip.textContent=counting?'Referee counting':'In the ring · Watch the exchange';
+        liveStrip.hidden=false;
         if(counting && beat.shoulderAt){
           const cueAt=(seconds,action)=>setTimeout(()=>{if(table.isConnected)action();},Math.round(seconds*1000));
           cueAt(kayfabeCountAt(beat,1),()=>{
@@ -27840,6 +27867,8 @@ function renderKayfabe(beat=null,meterBefore=null){
         setTimeout(()=>{
           if(!table.isConnected)return;
           delete controls.dataset.settling;
+          liveStrip.hidden=true;
+          padGuide.hidden=false;
           for(const move of controls.querySelectorAll('[data-waiting]')){
             move.removeAttribute('data-waiting');move.disabled=move.hasAttribute('data-locked');
           }

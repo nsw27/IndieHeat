@@ -169,6 +169,12 @@ const IndieController=(()=>{
   }
   function act(action){
     const root=scope();
+    // When a replay removes the focused move, a repeated A must not
+    // fall through to Pause. Menu and B still pause on demand.
+    const watching=root.id==='kayfabe'?root.querySelector('#ktvControls[data-settling]'):
+      root.id==='play'&&root.querySelector('#vn.in-bout #choices button[data-primary=cont]:disabled');
+    if(watching&&(action==='previous'||action==='next'||action==='accept'&&
+      !document.activeElement?.matches('#kayfabePauseBtn,#notebookBtn')))return;
     const active=prime(root);
     if(action==='erase'){
       if(textEntry?.panel===root)textEntry.erase();
@@ -207,12 +213,25 @@ const IndieController=(()=>{
       if(active?.tagName==='SELECT'){changeSelect(active,1);return;}
       active?.click();return;
     }
+    if(horizontal&&root.id==='careerNotebook'&&active?.closest('.notebook-exits')){
+      const commands=[...root.querySelectorAll('.notebook-exits button')].filter(available);
+      selectFocus(commands[commands.indexOf(active)+(direction==='left'?-1:1)]);
+      return;
+    }
     if(horizontal&&root.id==='title'&&active?.matches('.mode-panel')){
       const cards=[...root.querySelectorAll('.mode-panel')].filter(available);
       selectFocus(cards[cards.indexOf(active)+(direction==='left'?-1:1)]);
       return;
     }
     if(horizontal&&active?.tagName==='SELECT'){changeSelect(active,direction==='left'?-1:1);return;}
+    if(root.id==='kayfabe'&&(action==='previous'||action==='next')){
+      const calls=[...root.querySelectorAll('#ktvControls button[data-move]')].filter(available);
+      if(calls.length){
+        const i=calls.indexOf(active), step=action==='previous'?-1:1;
+        selectFocus(calls[i<0?(step<0?calls.length-1:0):(i+step+calls.length)%calls.length]);
+        return;
+      }
+    }
     if(horizontal&&root.id==='play'){
       const left=direction==='left';
       const drive=root.querySelector('.drive-arcade[data-live=true]');
@@ -264,7 +283,7 @@ const IndieController=(()=>{
       // A held direction cannot spill into the next screen or dialog.
       if(same && (last.root!==root || now<last.at))continue;
       const arcade=root.id==='play'&&root.querySelector('.drive-arcade[data-live=true]');
-      if(same&&arcade)continue;
+      if(same&&(arcade||root===document.getElementById('careerNotebook') && document.activeElement?.closest('.notebook-exits')))continue;
       repeat.set(id,{dir,root,at:now+(same?125:315)});
       padMode(true);act(dir);return;
     }
