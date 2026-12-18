@@ -1077,7 +1077,7 @@ const PROTECT_ON_MOVE = Object.freeze({
   rush:['knee'], 'turn-counter':['knee'], 'body-rebound':['knee','hamstring','groin'],
   'bushido-360':['knee','hamstring','groin'], 'rebound-dropkick':['knee','hamstring'],
   'rehearsed-comeback':['hamstring'], slam:['neck','shoulder','groin'],
-  'extra-finish':['neck','shoulder','groin']
+  suplex:['neck','shoulder','back'], 'extra-finish':['neck','shoulder','groin']
 });
 const REGION_LABEL = {head:'Head',nose:'Nose',neck:'Neck',shoulder:'Shoulder',elbow:'Elbow',back:'Back',
   tailbone:'Tailbone',knee:'Knee',hamstring:'Hamstring',groin:'Groin'};
@@ -1172,6 +1172,13 @@ function matchMoveRequirements(b, key) {
   }
   if (b.conditioningSlip && ['rush','body-rebound','heel-call-big'].includes(key))
     missing.push('Conditioning slipped · do mobility, footwork or an active gym session');
+  if (key==='suplex') {
+    wind(2);trust(3);
+    if (ready!=null && ready<35) missing.push('Body '+ready+'/35');
+    if (b.restricted || a?.restricted) missing.push('recover from injury');
+    if (b.position!=='centre') missing.push('start from centre ring');
+    if (b.ring==='soft' && !b.checked) missing.push('check the soft mat');
+  }
   if (key==='pair-hot-kick') {
     wind(2);
     if (b.careerAccess?.restricted || (b.regional?.knee||0)+(b.strain?.knee||0)>=5)
@@ -1341,6 +1348,7 @@ const LOCKED_MOVE_PREVIEWS = Object.freeze({
   'party-big-bump':'Costs Stamina, Trust and Body · Clean finish: +1 Crowd Appeal',
   rush:'A bigger opening reaction · Costs 2 Stamina',
   slam:'Big Crowd reaction if it lands · Costs 3 Stamina and adds wear',
+  suplex:'A quicker throw than the big slam · Needs your opponent’s cooperation',
   'npc-receive-slam':'A bigger reaction, but you take the full bump',
   'extra-finish':'A bigger reaction if it lands · Risks the agreed ending',
   'turn-counter':'Build Crowd without taking the fall · Costs 2 Stamina',
@@ -1505,6 +1513,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
   }
   if (canCallMercPowerbomb(b)) options.unshift(['merc-powerbomb','Plant Rocco with the sit-out powerbomb']);
   if (canCallExpoCrossbody(b)) options.unshift(['expo-crossbody','Go up for the top-rope crossbody']);
+  if (canCallSnapSuplex(b)) options.push(['suplex','Hit a snap suplex']);
   if (b.phase===2 && b.reelPlan==='all') options.push(['feed-his-reel','Give him the run of moves he asked for']);
   if (reelRead==='open') options.unshift(['trade-his-reel','Take the comeback you agreed on']);
   if (b.comebackRehearsed && canReadComeback(b) && b.wind>0 && comebackCrowd(b)==='building') options.push(['rehearsed-comeback','Use the cue you rehearsed']);
@@ -1627,6 +1636,7 @@ function matchChoiceHint(b, key) {
     case 'ropes': return b.ring === 'tight' && !b.checked ?
       'Try to catch a breath · The ref may miss the break' : 'Recover more Stamina without taking a fall · Crowd can cool';
     case 'cutoff': return ringTradeResponse(b,key) ? 'Take the reaction, but take his spot with it' : 'Fight for a quick reaction · Risk taking the bump instead';
+    case 'suplex': return 'Quick throw with a cooperative opponent · Less Stamina and Crowd than the big slam';
     case 'slam': {
       if (b.ring === 'soft' && !b.checked) return 'Unsafe on this mat · Costs 2 Stamina and 3 Body';
       if (b.wind < 3 || !b.trust) return 'You need 3 Stamina and some Trust · A failed lift hurts';
@@ -1882,12 +1892,28 @@ function staminaOverreach(b, move) {
   return wrestleBeat(scratch, move, {preview:true}) || null;
 }
 
+function isGassed(stamina) { return stamina <= 1; }
+const UNGUARDED_BREATHERS=new Set(['wait-crowd','crowd-breathe','breath','cut-rest','cut-breathe','squeeze-slow']);
+function breatherRisk(b,move) {
+  if (!UNGUARDED_BREATHERS.has(move) || b.tag || b.drill || b.carny==='party' || b.inRingInjury
+      || b.storySpot==='recoveryHeel' || b.wind>=6) return 0;
+  const base=b.caller==='bully'?35:b.caller==='showboat' && b.trust<=2?20:0;
+  return base ? base+(isGassed(b.wind)?15:0) : 0;
+}
+function canCallSnapSuplex(b) {
+  return b.phase===2 && b.sixBeat && !b.tag && !b.drill && !b.carny && !b.mask &&
+    !b.storySpot && !b.liberty && !b.reelPlan && !b.interruptions && !b.rookie &&
+    !['rumble','timed'].includes(b.format) && !isDamianSuplex(b);
+}
+
 function matchChoiceReadout(b,move,deliveries=[]) {
   // A selected timing challenge can land or miss. Show only effects that
   // survive every available response; never substitute the default miss for
   // a timed choice or look at the concealed roll on the live bout.
-  const preview = (pinRoll,delivery) => wrestleBeat({...JSON.parse(JSON.stringify(b)),pinRoll},move,{preview:'choice',delivery});
-  const choices=(deliveries.length?deliveries:[null]).flatMap(d=>[preview(0,d),preview(99,d)]).filter(Boolean);
+  const chance=breatherRisk(b,move);
+  const preview = (pinRoll,delivery,roll) => wrestleBeat({...JSON.parse(JSON.stringify(b)),pinRoll},move,{preview:'choice',delivery,random:()=>roll});
+  const choices=(deliveries.length?deliveries:[null]).flatMap(d=>[0,99].flatMap(pin=>
+    (chance?[0,.999]:[.999]).map(roll=>preview(pin,d,roll)))).filter(Boolean);
   if (!choices.length) return {risk:null,impacts:[],regional:null,body:null,next:'',crowdRange:null};
   const first=choices[0];
   const impacts=Object.entries(first.delta).filter(([key,value])=>value && choices.every(c=>c.delta[key]===value))
@@ -1902,7 +1928,10 @@ function matchChoiceReadout(b,move,deliveries=[]) {
   const curfew=b.production==='curfew' && choices.some(choice=>choice.finish)
     ? choices.every(choice=>choice.madeCurfew) ? 'met' : choices.some(choice=>choice.madeCurfew) ? 'risk' : 'missed'
     : '';
-  return {impacts,risk,regional,body:{min:Math.min(...wear),max:Math.max(...wear)},next,curfew,
+  const stamina=choices.map(choice=>choice.delta.Stamina);
+  return {impacts,risk,regional,breatherChance:chance,
+    staminaRange:Math.min(...stamina)!==Math.max(...stamina)?[Math.min(...stamina),Math.max(...stamina)]:null,body:{min:Math.min(...wear),max:Math.max(...wear)},next,curfew,
+    fatigue:choices.every(choice=>choice.fatigue) ? 'guaranteed' : choices.some(choice=>choice.fatigue) ? 'possible' : '',
     crowdRange:Math.min(...crowd)!==Math.max(...crowd)?[Math.min(...crowd),Math.max(...crowd)]:null};
 }
 
@@ -1920,6 +1949,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   if(earlyYardDrill(b))return resolveYardDrill(b,move,delivery,preview);
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   const tagRepBefore=b.tagCraftRep||0;
+  const breatherChance=breatherRisk(b,move);
   const tradeResponse=ringTradeResponse(b,move);
   const playerLegal = !b.tag || b.tag.legal === 'you';
   const tagBefore = b.tag ? {partnerWindBefore:b.tag.wind, syncBefore:b.tag.sync} : {};
@@ -2702,7 +2732,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
         : 'He sees you coming and takes you straight back down. On the way past he says, “Listen.”';
     }
   } else if (b.phase === 2) {
-    if (move === 'steady-comeback') {
+    if (move === 'suplex') {
+      b.wind-=2;b.heat+=2;b.wear++;b.position='centre';motion='slam';
+      text='You take the grip. He gives you the lift, hangs for a beat, then you both snap down to the canvas. The front row jumps at the landing.';
+    } else if (move === 'steady-comeback') {
       b.heat++;
       b.trust++;
       motion = 'strike';
@@ -2923,6 +2956,13 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     if (motion!=='bump') motion='reset';
     text+=' You’re out of breath. He takes over, walks you to centre and calls the short finish. The rest of your sequence is gone.';
   }
+  const jumpedForBreath=breatherChance>0 && !result && random()*100<breatherChance;
+  if (jumpedForBreath) {
+    b.wind=windBefore; b.heat=heatBefore; b.trust=trustBefore;
+    b.wear=Math.max(b.wear,wearBefore+2); b.position='centre';motion='bump';npcAction='slam';holdPhase=false;
+    const slam=NPC_RING_STYLES[b.opponentStyle]?.slam || 'body slam';
+    text='You call for a breath. He hears you, then takes his highlight anyway. The '+slam+' puts you flat. You don’t get the breather.';
+  }
   const cleanBreak = delivery?.kind === 'rope' && delivery.quality === 'hit' && motion !== 'bump';
   if (frameCutoffCrowd(b,holdPhase,result,move)) {
     text += move==='cut-rest'
@@ -2947,13 +2987,24 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     b.wear--;
     text += ' The rest paid off. You shake it off without carrying the whole knock into tomorrow.';
   }
+  // Low Stamina before an exchange makes incoming contact harder to absorb.
+  // Safe breaks, clean offence and a bump taken by the legal partner don't count.
+  const fatigue=playerLegal && isGassed(windBefore) && b.wear<12
+    && !b.drill && b.storySpot!=='recoveryHeel' && result?.method!=='medical'
+    && (motion==='bump' || motion==='near-you');
+  if (fatigue) {
+    b.wear++;
+    text += ' You were out of breath when it landed. The knock takes more out of you.';
+  }
+  b.wear=Math.min(12,b.wear);
   // Check the raw balance before clamping. A no-cost cover, a safe reset and
   // spending exactly what you have are not overreach, even at zero afterwards.
   const yours = Math.max(0, -b.wind);
   const partners = b.tag ? Math.max(0, -b.tag.wind) : 0;
   const short = Math.max(yours, partners);
   const spent = yours || !partners ? windBefore - b.wind : tagBefore.partnerWindBefore - b.tag.wind;
-  const regional=regionalMoveLoad(b,move,{windBefore,wearBefore,motion,delivery});
+  const regional=jumpedForBreath && canAssessRingInjury(b) && (b.strain?.back||0)<8 ? {site:'back',load:Math.min(2,8-(b.strain?.back||0))} :
+    regionalMoveLoad(b,move,{windBefore,wearBefore,motion,delivery});
   const riskSpot=(!b.tag && !b.drill && b.sixBeat && REGIONAL_MOVES[move])
     || (move==='slam'||motion==='slam'?'shoulder':'back');
   const risk = short ? {
@@ -2969,7 +3020,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       : move==='lawn-cut-cake' ? 'short-finish'
       : b.format==='feature' && b.phase===2 && nextPhase===3 ? 'skip-near-fall'
       : ['rebound-catch','rebound-clothesline','rebound-dropkick'].includes(move) && nextPhase===4 ? 'near-fall' : '';
-    return {risk, regional, next, finish:!!result, madeCurfew:!!b.delivered && !!result && !result.changedFinish && !result.fumbled && !result.method, delta:{
+    return {risk, regional, fatigue, next, finish:!!result, madeCurfew:!!b.delivered && !!result && !result.changedFinish && !result.fumbled && !result.method, delta:{
       Stamina:boutLimit(b.wind,6)-windBefore, Crowd:boutLimit(b.heat,6)-heatBefore, Trust:boutLimit(b.trust,4)-trustBefore,
       'Robby Stamina':b.tag ? boutLimit(b.tag.wind,6)-tagBefore.partnerWindBefore : 0,
       Teamwork:b.tag && !risk?.partner ? boutLimit(b.tag.sync,4)-tagBefore.syncBefore : 0,
@@ -3032,7 +3083,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
           ? ' “I think I’m concussed.” He hears you. “We’ve still got my spot.” He takes your arm and tries to haul you up anyway.'
           : ' You tell him you can’t go on. “We’ve still got my spot.” He tries to pull you up anyway.';
         if (forcedSpot) {
-          b.wear+=forcedSpot.wear;b.wind-=forcedSpot.wind;b.trust--;b.heat--;
+          b.wear=Math.min(12,b.wear+forcedSpot.wear);b.wind-=forcedSpot.wind;b.trust--;b.heat--;
           b.takenBumps=(b.takenBumps||0)+1;
           b.strain ||= {};
           for(const [site,load] of Object.entries(forcedSpot.strain)) {

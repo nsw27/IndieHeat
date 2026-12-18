@@ -17465,7 +17465,7 @@ function matchMoveBeat(last, b) {
   if(move==='rebound-dropkick')return 'dropkick';
   if (move==='merc-chokeslam' && last.result?.won) return 'chokeslam';
   if (resultIsHeelKick(last)) return 'heel360';
-  if (motion==='bump' && NPC_RING_STYLES[b?.opponentStyle] && ['strike','slam'].includes(last.npcAction))
+  if (motion==='bump' && ['strike','slam'].includes(last.npcAction))
     return 'npc-'+last.npcAction;
   if (motion==='strike') {
     if (move==='expo-crossbody') return 'crossbody';
@@ -17508,6 +17508,8 @@ function ringMoveBeat(impact,b) {
   if(impact==='clothesline' && b?.last?.move==='rebound-clothesline')
     return {...MOVE_BEATS.clothesline,delay:.27,duration:.90,line:'Clothesline on the rebound'};
   const base=MOVE_BEATS[impact];
+  if(impact==='slam' && b.last?.move==='suplex')
+    return {...base,delay:.76,duration:1.36,jolt:[7,15],scale:1.15,words:['SUPLEX!'],line:'The snap suplex shakes the canvas'};
   if(impact==='chop' && b.last?.chopOnBeat)
     return {...base,jolt:[7,2],scale:1.07,line:'The chop lands on the cue'};
   if(impact==='clothesline' && b.last?.move==='flash' && !b.mask && !b.drill && !circuitRingRoster() && b.bushidoGear!==false && matchPoseReady['bushido-wrist-setup']?.aspect)
@@ -18369,7 +18371,8 @@ function ringSfx(frame, impact, playerHit, opponentHit) {
   const stage = frame.querySelector('.bout-stage') || frame;
   stage.querySelectorAll('.ring-sfx').forEach(el => el.remove());
   const style=$('boutArt').dataset.npcKit;
-  const words = impact==='npc-strike' && NPC_RING_STYLES[style] ? [NPC_RING_STYLES[style].word] :
+  const words = impact==='slam' && $('boutArt').hasAttribute('data-snap-suplex') ? ['SUPLEX!'] :
+    impact==='npc-strike' && NPC_RING_STYLES[style] ? [NPC_RING_STYLES[style].word] :
     MOVE_BEATS[impact]?.words || RING_SFX[impact];
   if (!words || FAST || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const el = document.createElement('div'), word = document.createElement('b');
@@ -20168,6 +20171,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   delete art.dataset.traineeCounted;
   delete art.dataset.cheer;
   delete art.dataset.actionFx;
+  art.toggleAttribute('data-snap-suplex',!!animate && last?.move==='suplex' && last.motion==='slam');
   delete art.dataset.groundPrep;
   delete art.dataset.groundRecover;
   delete art.dataset.actionPose;
@@ -20897,6 +20901,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
           chip.className='bout-body-cost';
           chip.textContent=body.min===body.max ? (body.max ? '−'+body.max+' Body' : '0 extra Body lost') :
             body.min===0 ? 'Up to −'+body.max+' Body' : '−'+body.min+' to −'+body.max+' Body';
+          if(readout.fatigue)chip.textContent+=readout.fatigue==='possible'?' · Gassed if hit':' · Gassed';
           strip.append(chip);
         }
         if(injury){
@@ -20907,6 +20912,12 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         note.append(strip);
       };
       if(immediate.length) effects('Now',immediate);
+      if(readout.breatherChance){
+        const warning=document.createElement('span');warning.className='move-next-beat';
+        const gain=readout.staminaRange?.[1];
+        warning.textContent=(gain>0?'Up to +'+gain+' Stamina · ':'')+readout.breatherChance+'%: they slam you instead';
+        note.append(warning);
+      }
       if(readout.crowdRange && timing && !['hot-tag','five-count','shane-tell','party-clap','heel360','timing'].includes(timing)){
         const [low,high]=readout.crowdRange;
         const signed=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
@@ -25830,7 +25841,8 @@ function kayfabeMovePreview(run,key) {
   // This is a prediction from the same exchange rules, not a second
   // balance table and not a reveal of the eventual story outcome.
   const next=JSON.parse(JSON.stringify(run));
-  if(!kayfabeCall(next,key))return {reason:'Not available',effects:[]};
+  const readout={};
+  if(!kayfabeCall(next,key,readout))return {reason:'Not available',effects:[]};
   const effects=[], record=(label,delta,good=delta>0)=>{
     if(delta)effects.push({text:(delta>0?'+':'−')+Math.abs(delta)+' '+label,tone:good?'gain':'cost'});
   };
@@ -25879,6 +25891,7 @@ function kayfabeMovePreview(run,key) {
   if(result && !result.won && result.method!=='sacrifice')
     effects.push({text:'You lose this match',tone:'cost'});
   if(key==='recover' && next.body<run.body)reason+=' · Rival closes in';
+  if(readout.fatigue)effects.push({text:'Gassed: hit hurts more',tone:'cost'});
   if(key==='strike' && exchange?.foe>run.other && kayfabeTell(run)==='rush')reason='Build extra Momentum and work the ribs, but take a hit';
   if(key==='rope'||key==='kickout')if(!effects.some(e=>e.text.includes('Stamina')))effects.push({text:'No Stamina cost',tone:'neutral'});
   if(!effects.length && key==='recover')effects.push({text:'No Stamina gained',tone:'neutral'});
@@ -25933,9 +25946,17 @@ function kayfabeFinish(run,won,method='pin'){
  if(run.saga && won && [10,11].includes(run.round) && run.player!=='cleric')run.saga.returnedBelt=true;
  run.phase=run.round===11?'finale':'recap';
 }
-function kayfabeCall(run,key) {
+function kayfabeCall(run,key,readout=null) {
   if(!kayfabeLegalOpponent(run.player,run.active?.opponent) || !kayfabeChoices(run).includes(key))return false;
   const name=KAYFABE_CAST[run.active.opponent].name;
+  const gassed=isGassed(run.wind);
+  let fatigue=false;
+  function takeRivalHit(damage) {
+    if(!damage)return;
+    const extra=gassed && !fatigue && run.body>damage;
+    run.body=Math.max(0,run.body-damage-Number(extra));
+    fatigue ||= extra;
+  }
   run.lastVisual='';run.escapeSide=null;run.attackRead=false;
   if(key!=='recover')run.retreat=0;
   if(run.cover) {
@@ -25997,7 +26018,7 @@ function kayfabeCall(run,key) {
     if(tell==='rush' || run.retreat>=2){
       const press=run.retreat>=3 || run.body<=3;
       const part=run.retreat%2===0?'legs':'ribs';
-      run.body=Math.max(0,run.body-(press?3:run.retreat>=2?2:1));
+      takeRivalHit(press?3:run.retreat>=2?2:1);
       kayfabeMark(run,'damage',part);
       run.lastVisual='rival-charge';
       run.log=press?name+' cuts off your retreat and takes you down.':name+' follows you to the ropes and catches you while you breathe.';
@@ -26020,7 +26041,7 @@ function kayfabeCall(run,key) {
       if(exchange.foe>0)run.lastAttack=key;
       const cost=(exchange.own||0)+(exchange.own && run.active.rule==='cage'?1:0);
       const heavyFinish=key==='strike' && kayfabeTell(run)==='rush' && run.other<=3;
-      run.body=Math.max(0,run.body-cost);
+      takeRivalHit(cost);
       run.other=Math.max(0,run.other-exchange.foe);
       if(exchange.hold)run.holds=(run.holds||0)+1;
       if(exchange.target)kayfabeMark(run,'theirDamage',exchange.target);
@@ -26037,11 +26058,13 @@ function kayfabeCall(run,key) {
   const unsound=run.other>2 && run.body>0 && run.wind<=1 && run.turn%3===0 &&
     (key==='strike' && run.lastVisual==='trade' || key==='counter' && run.lastVisual==='rival');
   if(unsound){
-    run.body=Math.max(0,run.body-1);
+    takeRivalHit(1);
     kayfabeMark(run,'damage','shoulder');
     run.lastVisual='rival-charge';
     run.log+=' '+name+' surges back while you’re out of breath.';
   }
+  if(fatigue)run.log+=' Being out of breath makes the hit hurt more.';
+  if(readout)readout.fatigue=fatigue;
   const rivalCover=run.lastVisual==='rival-charge' && (unsound || run.retreat>=2) && run.body<=3;
   if(run.body<=0 || rivalCover){
     if(rivalCover || run.wind>=kayfabeKickCost(run) || kayfabeRopeAvailable(run)){
