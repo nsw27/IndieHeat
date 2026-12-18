@@ -1,0 +1,24 @@
+const A=require('node:assert/strict'),{chromium}=require('playwright');
+(async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});try{
+for(const reducedMotion of ['no-preference','reduce']){
+ const p=await browser.newPage({viewport:{width:1366,height:768},reducedMotion});
+ await p.goto(process.env.GAME_URL,{waitUntil:'domcontentloaded'});
+ await p.evaluate(()=>{openKayfabe();kayfabeRun=newKayfabe('bushido',1);kayfabeAngle(kayfabeRun,'focus');kayfabeBell(kayfabeRun);kayfabeRun.active.opponent='rocco';renderKayfabe();});
+ await p.locator('#ktvControls [data-move=strike]').click();
+ const node=p.locator('.ktv-board[data-ring]'), stamps=node.locator('[data-trade-stamp]');
+ if(reducedMotion==='reduce'){A.equal(await stamps.count(),0);await p.close();continue;}
+ A.equal(await stamps.count(),2);
+ const sampled=await node.evaluate(e=>{
+ const stamps=[...e.querySelectorAll('[data-trade-stamp]')];
+ const anims=stamps.map(s=>s.getAnimations()[0]);anims.forEach(a=>a.pause());
+ const opacity=ms=>{anims.forEach(a=>a.currentTime=ms);return stamps.map(s=>+getComputedStyle(s).opacity>.4)};
+ return {texts:stamps.map(s=>s.textContent),delay:anims.map(a=>a.effect.getTiming().delay),
+ frames:[0,390,650,675,930].map(opacity)};
+ });
+ A.deepEqual(sampled.texts,['CRACK!','WHAM!']);
+ A.deepEqual(sampled.delay,[381.44,668.16]);
+ A.deepEqual(sampled.frames,[[false,false],[true,false],[false,false],[false,true],[false,false]]);
+ await p.close();
+}
+console.log('PASS actual Kayfabe trade: two impacts at shared audio timings, no duplicate/overlap, reduced motion omits both');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

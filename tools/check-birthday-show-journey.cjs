@@ -73,7 +73,7 @@ for(let i=0;i<70&&await p.locator('#vn.in-bout').count();i++){
    moves.push(action);
  } else {
    const k=p.locator('#choices [data-primary=cont]:visible,#choices .cont:visible').first();
-   if(await k.count()){await fit('#choices [data-primary=cont]:visible,#choices .cont:visible','next match beat');await k.evaluate(el=>el.click());await p.evaluate(()=>finishTyping());}
+   if(await k.count()){await p.waitForFunction(()=>!document.querySelector('#choices button[data-primary=cont],#choices button.cont')?.disabled);await fit('#choices [data-primary=cont]:visible,#choices .cont:visible','next match beat');await k.evaluate(el=>el.click());await p.evaluate(()=>finishTyping());}
    else await p.waitForTimeout(300);
  }
 }

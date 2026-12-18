@@ -17386,6 +17386,7 @@ function showMatchPayoff(it) {
 /* Comic sound words over the ring. They only decorate the exchange that just
    happened; they change nothing and skip themselves when motion is reduced. */
 const MOVE_BEATS = {
+  strike:{delay:.42,duration:1.20,x:-18,y:71,jolt:[5,2],scale:1.02,sound:'strike',words:['WHAP!','CRACK!'],line:'The strike lands'},
   chop:{delay:.27,duration:.96,x:-10,y:65,jolt:[3,1],scale:.86,sound:'strike',words:['CHOP!'],line:'Chest chop lands'},
   'leg-drop':{delay:.52,duration:1.30,x:-12,y:118,jolt:[4,7],scale:1,sound:'mat',words:['LEG DROP!'],line:'The leg drop lands'},
   'elbow-drop':{delay:.44,duration:1.10,x:-12,y:120,jolt:[3,5],scale:.84,sound:'mat',words:['ELBOW DROP!'],line:'The elbow drop lands'},
@@ -17438,7 +17439,7 @@ function matchMoveBeat(last, b) {
   }
   if (motion==='slam') return move==='merc-powerbomb'?'powerbomb':'slam';
   if (motion==='bump' && ['slam','extra-finish'].includes(move)) return 'blocked-lift';
-  return '';
+  return motion==='strike'?'strike':'';
 }
 // Only layer these beats onto resolved, non-finish exchanges. Counts and
 // special finishes keep their dedicated sprites and timing.
@@ -18272,6 +18273,14 @@ function layoutContactInk(art) {
     x=drill?281:272;
     y=drill?111:70;
   }
+  if(art.dataset.pacedExchange==='strike'){
+    const standing=$('bushidoStance');
+    const poseX=+standing.getAttribute('x'), poseW=+standing.getAttribute('width');
+    const hand=art.dataset.drill==='true'?185:art.dataset.legal?214:
+      (poseW>0?poseX+.76*poseW:209);
+    const range=Math.max(32,Math.min(86,x-hand-10));
+    art.style.setProperty('--exchange-lunge',range+'px');
+  }
   // Keep the marks in the same ring projection as the actor sprites.
   // The art still owns the silhouettes and the front ropes still paint above them.
   const view=art.viewBox.baseVal;
@@ -18861,7 +18870,7 @@ function ropeFalseFinish(last) { return last?.motion==='rope-break' && ['two-rop
 function runNearFallReplay(it, under, rope=false) {
   if (FAST) return;
   const count=$('pinCount'), next=$('choices').querySelector('button');
-  const ms=matchMedia('(prefers-reduced-motion: reduce)').matches?260:385;
+  const ms=matchMedia('(prefers-reduced-motion: reduce)').matches?260:570;
   pinVictoryPending=it;
   if(next)next.disabled=true;
   $('ringFrame').dataset.nearPending='true';
@@ -18902,7 +18911,7 @@ function runPinFinish(it,pose,impact,won) {
   const button = $('choices').querySelector('button');
   const dialogue = $('dialogue'), exchange = $('boutExchange');
   const winText = dialogue.textContent, winExchange = exchange.textContent;
-  const beatMs = reduced ? 340 : 510;
+  const beatMs = reduced ? 340 : 690;
   const active = () => s.q?.[s.qi] === it && $('vn').classList.contains('in-bout') && $('play').classList.contains('active');
   const hold = () => { if(won) art.dataset.pinVictory='held'; };
   const present = replay => {
@@ -18960,7 +18969,7 @@ function runPinFinish(it,pose,impact,won) {
       if (pinVictoryPending !== it) return;
       if (number < 3) tick(number+1);
       else present(active());
-    },beatMs);
+    },number===2&&!reduced?beatMs+155:beatMs);
   };
   const setCover=()=>{
     if(pinVictoryPending!==it || !active())return;
@@ -19670,7 +19679,38 @@ function chooseWhipFollowThrough(it,root,onChoose,onBack){
   tray.append(heading,cards,back);root.append(tray);
   (cards.querySelector('button:not(:disabled)')||back).focus({preventScroll:true});
 }
+// A short, pause-aware hold keeps keyboard and controller repeats from
+// cutting past contact. The player still decides when to leave the receipt.
+let boutExchangeInFlight=null;
+function holdBoutExchange(it,button,ms) {
+  if(!button || !ms)return;
+  const exchange={item:it,last:it.b.last,button};
+  boutExchangeInFlight=exchange;
+  button.disabled=true;
+  button.setAttribute('data-exchange-playing','');
+  delayChallenge(button,()=>{
+    if(boutExchangeInFlight!==exchange || it.b.last!==exchange.last)return;
+    boutExchangeInFlight=null;
+    button.disabled=false;button.removeAttribute('data-exchange-playing');
+    if(document.activeElement===document.body)button.focus({preventScroll:true});
+  },ms);
+}
+function boutExchangeHoldMs(b,last,impact,beat,{animate,turn,kickout,ropeSave,countedFinish,autoRebound}) {
+  if(!animate||!last||turn||countedFinish||kickout||ropeSave||autoRebound||
+     FAST||matchMedia('(prefers-reduced-motion: reduce)').matches||
+     last.injuryAlert||last.result?.method==='medical')return 0;
+  if(last.move==='party-chop'||last.move==='party-kid-help'&&b.partyKid==='hero')return 2220;
+  if(['slam','powerbomb','crossbody','npc-slam','leg-drop','elbow-drop','arm-drag'].includes(impact))
+    return Math.round(Math.max(1.55,(beat?.duration||1.12)+.20)*1000);
+  if(impact==='blocked-lift'||last.motion==='strike'||last.motion==='bump')
+    return Math.round(Math.max(1.20,(beat?.duration||.85)+.15)*1000);
+  if(last.motion==='rope-break')return 840;
+  if(last.motion==='tag')return 1050;
+  if(last.motion==='lock')return 880;
+  return 0;
+}
 function renderBout(it, animate = false, {countShown = false, autoRebound = false} = {}) {
+  boutExchangeInFlight=null;
   clearRingPersona();
   clearOpponentSelling();
   document.querySelectorAll('.in-ring-targets,.match-thread-read').forEach(node=>node.remove());
@@ -20069,6 +20109,11 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   const impact=animate && last ? ringImpact(b,last,turn) : '';
   const moveBeat=ringMoveBeat(impact,b);
   const ink=animate && !FAST && ringContactFamily(last,impact,spriteBeat,turn);
+  const pace=boutExchangeHoldMs(b,last,impact,moveBeat,{animate,turn,kickout,ropeSave,countedFinish,autoRebound});
+  const genericStrike=pace && impact==='strike' && !turn;
+  const genericSell=pace && impact==='bump' && !turn && !b.tag;
+  if(genericStrike||genericSell)art.dataset.pacedExchange=genericStrike?'strike':'sell';
+  else delete art.dataset.pacedExchange;
   if(ink){
     art.dataset.contactInk=ringFrame.dataset.contactInk=ink;
     if(['heel360','chokeslam','powerbomb'].includes(impact))ringFrame.dataset.contactSignature=ink;
@@ -20477,6 +20522,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         if(nextCall.isConnected && ev.detail<=1)advanceBout(it,{receipt});
       };
     }
+    if(pace)holdBoutExchange(it,choices.querySelector('button[data-primary=cont]'),pace);
     if (countedFinish && animate) runPinFinish(it,pose,impact,pinVictory);
     else if(countedFinish && pose!=='original-win' && !daybreakShowdown(b)) beginRingCover(it,pinVictory?'over':'under','finish');
     else if ((kickout || ropeSave) && !turn && animate && !countShown) runNearFallReplay(it,last.motion!=='near-opp',ropeSave);
@@ -21465,7 +21511,8 @@ function openComicReplay(it,trigger) {
 
 function advanceBout(it, {receipt} = {}) {
   if (typing) { finishTyping(); return; }
-  if (s.q?.[s.qi] !== it || !it.b.last || pinVictoryPending === it) return;
+  if (s.q?.[s.qi] !== it || !it.b.last || pinVictoryPending === it ||
+      boutExchangeInFlight?.item===it && boutExchangeInFlight.last===it.b.last && boutExchangeInFlight.button.isConnected) return;
   const b = it.b, { result, holdPhase } = b.last;
   if (result && b.johnnyAngle && !b.turnDisplayed) {
     b.turnDisplayed = true;
@@ -26594,9 +26641,19 @@ function renderKayfabe(beat=null,meterBefore=null){
               ? '<svg viewBox="0 0 96 64"><path d="M24 8q-17 22 0 43M39 13q-12 17 0 35M71 8q17 22 0 43M56 13q12 17 0 35" fill="none" stroke="#231932" stroke-width="6" stroke-linecap="round"/><path d="M24 8q-17 22 0 43M39 13q-12 17 0 35M71 8q17 22 0 43M56 13q12 17 0 35" fill="none" stroke="#dfe9ff" stroke-width="2.4" stroke-linecap="round"/></svg>'
               : '<svg viewBox="0 0 110 76"><path d="M5 59l42-13L30 67Zm35-37L58 0l-3 29ZM72 34l32-15-20 26Zm-8 15 43 17-49-1Z" fill="#ffcb65" stroke="#291829" stroke-width="3" stroke-linejoin="round"/></svg>';
           draw('ktv-hit-ink',accent);
-          const words={splash:'THOOM!',signature:beat.chokeslam?'THOOM!':'BOOM!',strike:beat.dirtyFinish?'LOW BLOW!':beat.rosterStrike?'WHAM!':'CRACK!',counter:'WHAM!',trade:'BAM! BAM!',hold:'LOCKED!',escape:run.lastVisual==='ropes'?'BREAK!':'UP!'};
-          const stamp=el('b','ktv-comic-sound',words[beat.kind]);stamp.setAttribute('aria-hidden','true');
-          table.append(stamp);
+          const words={splash:'THOOM!',signature:beat.chokeslam?'THOOM!':'BOOM!',strike:beat.dirtyFinish?'LOW BLOW!':beat.rosterStrike?'WHAM!':'CRACK!',counter:'WHAM!',hold:'LOCKED!',escape:run.lastVisual==='ropes'?'BREAK!':'UP!'};
+          if(beat.kind==='trade'){
+            [['first','CRACK!',beat.hit],['reply','WHAM!',beat.reply]].forEach(([side,word,at])=>{
+              const stamp=el('b','ktv-comic-sound',word);
+              stamp.dataset.tradeStamp=side;
+              stamp.style.setProperty('--ktv-trade-at',at+'s');
+              stamp.setAttribute('aria-hidden','true');
+              table.append(stamp);
+            });
+          }else{
+            const stamp=el('b','ktv-comic-sound',words[beat.kind]);stamp.setAttribute('aria-hidden','true');
+            table.append(stamp);
+          }
         }
         if(beat.kind==='pin'){
           const count=el('span','ktv-comic-count');count.setAttribute('aria-hidden','true');
