@@ -841,7 +841,7 @@ function boutCue(b) {
   if(groundDropWindow(b)) return 'He’s down. Follow up now, or let him get back to his feet.';
   if(earlyYardDrill(b))return yardDrillTip(b);
   if (b.reboundRun==='incoming' && !b.last) return b.trust>=3
-    ? 'He turns off the far ropes and comes straight back. Catch him in the middle, or spend the breath on a dropkick.'
+    ? 'He pushes off the far ropes. Catch him in a hold, meet him with a clothesline, or spend more breath on a dropkick.'
     : 'He comes back at a different pace than you called. Keep your feet and bring the run under control.';
   if (kickIncidentMatch(b)) return ({
     0:'He’s a lot bigger up close. Keep the opening clear for the audience and for each other.',

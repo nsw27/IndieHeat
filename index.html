@@ -17373,7 +17373,7 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
 function resultIsHeelKick(last) { return ['bushido-360','kick-booked-pin'].includes(last?.move) && last?.result?.heelKick===true; }
 function ringMoveBeat(impact,b) {
   if(impact==='clothesline' && b?.last?.move==='rebound-clothesline')
-    return {...MOVE_BEATS.clothesline,delay:.31,duration:.94,line:'Clothesline on the rebound'};
+    return {...MOVE_BEATS.clothesline,delay:.19,duration:.76,line:'Clothesline on the rebound'};
   const base=MOVE_BEATS[impact];
   if(impact==='chop' && b.last?.chopOnBeat)
     return {...base,jolt:[7,2],scale:1.07,line:'The chop lands on the cue'};
@@ -17880,7 +17880,17 @@ function stageChestChop(){
   const art=$('boutArt');
   art.toggleAttribute('data-chop-aim',true);updateBoutCamera();
 }
+function layoutWhipBrace(center,brace) {
+  const h=100,w=h*brace.aspect,x=center-91-w*.76;
+  setSvgArt($('boutActionArt'),'assets/action-poses/bushido-rebound-brake.webp',{x,y:137-h,width:w,height:h});
+  const planted=$('boutKickShadow');
+  for(const [attr,value] of Object.entries({cx:x+w*.50,cy:136,rx:w*.29}))planted.setAttribute(attr,value);
+}
 function layoutMoveAccent(art) {
+  if(art.hasAttribute('data-rebound-wait-brace')){
+    const brace=matchPoseReady['bushido-rebound-brake'];
+    if(brace?.aspect)layoutWhipBrace(art.dataset.oppArt==='true'?323:326,brace);
+  }
   if(art.hasAttribute('data-chop-aim')) {
     layoutChestChop(art,art.dataset.oppArt==='true'?323:326,true);
     return;
@@ -17914,16 +17924,12 @@ function layoutMoveAccent(art) {
     // centre after release and holds the same mark for the return.
     const grip=matchPoseReady['bushido-wrist-setup'];
     const brace=matchPoseReady['bushido-rebound-brake'];
-    const gripH=91, gripW=gripH*grip.aspect, braceH=100, braceW=braceH*brace.aspect;
+    const gripH=91, gripW=gripH*grip.aspect;
     const nearHand=center-16, gripFloor=132, gripX=nearHand-gripW*.955;
-    const braceX=center-91-braceW*.76;
     setSvgArt($('boutSetupArt'),'assets/action-poses/bushido-wrist-setup.webp',{x:gripX,y:gripFloor-gripH,width:gripW,height:gripH});
     for(const [attr,value] of Object.entries({cx:gripX+gripW*.49,cy:gripFloor-1,rx:gripW*.30}))
       $('whipGripShadow').setAttribute(attr,value);
-    setSvgArt($('boutActionArt'),'assets/action-poses/bushido-rebound-brake.webp',{x:braceX,y:137-braceH,width:braceW,height:braceH});
-    const planted=$('boutKickShadow');
-    for(const [attr,value] of Object.entries({cx:braceX+braceW*.50,cy:136,rx:braceW*.29}))
-      planted.setAttribute(attr,value);
+    layoutWhipBrace(center,brace);
     return;
   }
   const sprite=matchPoseReady[combatPoseKey(art.dataset.actionGear,pose)];
@@ -19442,6 +19448,9 @@ function renderBout(it, animate = false, {countShown = false} = {}) {
   const rebound=b.reboundRun==='incoming'||['rebound-catch','rebound-clothesline','rebound-dropkick'].includes(last?.move);
   const runningShane=rebound && opponent==='Shane Danger' ? OPPONENT_SELL_ART.shane : '';
   art.toggleAttribute('data-rebound-clothesline',last?.move==='rebound-clothesline');
+  art.toggleAttribute('data-rebound-ready',b.reboundRun==='incoming' && !(animate && last?.move==='rebound-send'));
+  art.toggleAttribute('data-rebound-wait-brace',art.hasAttribute('data-rebound-ready') && !circuitRingRoster() &&
+    b.bushidoGear!==false && !!matchPoseReady['bushido-rebound-brake']?.aspect);
   if (leroy) {
     const pose=leroyRingPose(b);
     art.dataset.leroyRingPose=pose;

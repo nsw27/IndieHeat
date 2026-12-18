@@ -77,14 +77,21 @@ const {chromium}=require('playwright');
     }
    }
    await page.getByRole('button',{name:/choose the follow-through/i}).click();
+   const readyToReturn=await snap(0);
+   if(!reduced)assert.deepEqual([readyToReturn.runner,readyToReturn.depth],[rest.runner,rest.depth],'No snap to idle while choosing the follow-through');
    const options=await page.evaluate(()=>s.q[0].b&&boutOptions(s.q[0].b).map(e=>e[0]));
    assert.deepEqual(options,['rebound-catch','rebound-clothesline','rebound-dropkick']);
    const before=await page.evaluate(()=>{const b=s.q[0].b;return [b.wind,b.heat,b.wear,b.finish];});
-   const move=mode==='story'&&!reduced?'rebound-clothesline':'rebound-catch';
+   const move=!reduced?'rebound-clothesline':'rebound-catch';
    await choose(move);
    assert.equal(await page.evaluate(()=>s.q[0].b.last.move),move);
    assert.equal((await snap(345)).anim,false,'The follow-up does not replay the rope contact');
    if(move==='rebound-clothesline'){
+    const returning=await snap(0),contact=await snap(190);
+    assert.deepEqual([returning.runner,returning.depth],[readyToReturn.runner,readyToReturn.depth],'He starts the return from the choice pose');
+    assert.deepEqual([contact.runner,contact.depth],['-3px',1],'Clothesline reaches full size at the return mark');
+    const burstDelay=await page.evaluate(()=>Math.round($('boutContactInk').querySelector('.contact-strike-snap').getAnimations()[0].effect.getTiming().delay));
+    assert.equal(burstDelay,190,'Impact ink and contact share the same cue');
     assert.deepEqual(await page.evaluate(()=>{const b=s.q[0].b;return [b.wind,b.heat,b.wear,b.finish,b.position,b.reboundRun,b.last.motion];}),
       [before[0]-1,before[1]+2,before[2],before[3],'centre','spent','strike']);
     await page.waitForFunction(()=>$('boutArt').dataset.opponentDown==='impact');
