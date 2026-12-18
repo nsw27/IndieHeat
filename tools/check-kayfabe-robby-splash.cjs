@@ -31,7 +31,8 @@ const {chromium}=require('playwright');
     const refRect=rect(ref), fitted=Math.min(refRect.w,refRect.h*ref.naturalWidth/ref.naturalHeight);
     const refFeet={l:(refRect.l+refRect.r-fitted)/2,r:(refRect.l+refRect.r+fitted)/2,t:refRect.b-refRect.h*.12,b:refRect.b};
     const activeActors=[...el.querySelectorAll('.ktv-star img')].filter(img=>opacity(img)>.8).map(rect);
-    return {refFeet,activeActors,knockLoad:opacity(cel('knock-load')),forearm:opacity(cel('knock-forearm')),
+    const y=n=>parseFloat(getComputedStyle(n).translate.split(' ')[1])||0;
+    return {deck:y(el.querySelector('.ktv-ring svg')),strand:y(el.querySelector('.ktv-front-strands')),blueBounce:y(blue),refFeet,activeActors,knockLoad:opacity(cel('knock-load')),forearm:opacity(cel('knock-forearm')),
      knockStands:opacity(redcel('knock-standing')),knockReel:opacity(redcel('knock-reel')),crack:opacity(el.querySelector('.ktv-knock-word')),
      uprightBox:rect(redcel('knock-standing')),reelBox:rect(redcel('knock-reel')),reelAngle:parseFloat(getComputedStyle(redcel('knock-reel')).rotate),air:opacity(blue.querySelector('img')),launch:opacity(cel('splash-launch')),
      brace:opacity(cel('splash-brace')),stand:opacity(cel('splash-stand')),
@@ -81,10 +82,15 @@ const {chromium}=require('playwright');
     const {refFeet,ring,activeActors}=frame;
     assert.ok(refFeet.l>=ring.l&&refFeet.r<=ring.r&&refFeet.b>=ring.t+ring.h*.5125,'Referee must stand on the mat');
     assert.ok(activeActors.every(actor=>refFeet.r<=actor.l||refFeet.l>=actor.r||refFeet.b<=actor.t||refFeet.t>=actor.b),JSON.stringify({name,refFeet,activeActors}));
-    assert.deepEqual(refFeet,apex.refFeet,'Referee changed lanes during the move');
+    assert.ok(Math.abs(refFeet.l-apex.refFeet.l)<.1,'Referee changed lanes during the move');
+    assert.ok(Math.abs(refFeet.b-apex.refFeet.b-frame.deck)<.1,'Referee stays planted as the deck springs');
    }
+   for(const frame of [forearm,launch,apex,stand])assert.deepEqual([frame.deck,frame.strand],[0,0]);
+   const rebound=await progress(1179),reverse=await progress(1252),ropeReverse=await progress(1310);
+   assert.ok(rebound.deck>=7&&rebound.strand>0&&rebound.blueBounce===rebound.deck,'Ropes and actors ride the landing');
+   assert.ok(reverse.deck<0&&ropeReverse.strand<0,'Both settle back after the sharp impact');
    for(const frame of [launch,apex,contact,brace,stand]){
-    assert.deepEqual(frame.rope,apex.rope);
+    assert.ok(Math.abs(frame.rope.t-apex.rope.t-frame.deck)<.1,'Front ropes preserve projection and keep pace with the deck');
     assert.ok(frame.fixedRopes&&frame.sameRing);
    }
    for(const ms of [130,136,176,182,390,397,429,433,545,695,700,1320,1323,1523,1526]){
@@ -104,10 +110,11 @@ const {chromium}=require('playwright');
    await page.emulateMedia({reducedMotion:'reduce'});
    await setup();await call('signature');
    assert.equal(await board.getAttribute('data-hit-beat'),null);
+   assert.equal(await board.getAttribute('data-mat-impact'),null);
    assert.equal(await board.locator('.ktv-beat-cel,.ktv-hit-ink,.ktv-comic-sound,.ktv-splash-wave,.ktv-splash-streaks').count(),0);
    assert.equal(await board.locator('.ktv-star[data-corner=blue]').getAttribute('data-pose'),'signature');
    assert.deepEqual(errors,[]);await page.close();
   }
-  console.log('Robby lands a forearm before the opponent drops at proportional scale, jumps 43%+ of ring above touchdown, lands once, braces, and stands with unmoving ropes at both dimensions; match rules and reduced motion unchanged.');
+  console.log('Robby lands a forearm before the opponent drops at proportional scale, jumps 43%+ of ring above touchdown, lands once, braces, and stands after damped rope recoil at both dimensions; match rules and reduced motion unchanged.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

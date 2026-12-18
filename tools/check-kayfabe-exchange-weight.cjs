@@ -30,8 +30,9 @@ const {chromium}=require('playwright');
       const fit=Math.min(r.width,r.height*ref.naturalWidth/ref.naturalHeight);
       return {visible:getComputedStyle(ref).visibility==='visible',x:(r.left+r.right)/2,bottom:r.bottom,fit};
     };
+    const deck=parseFloat(getComputedStyle(el.querySelector('.ktv-ring svg')).translate.split(' ')[1])||0;
     const nums=[...el.querySelectorAll('.ktv-comic-count b')];
-    const data={refStand:refInfo('stand'),refCount:refInfo('count'),word:word?.textContent||null,wordOpacity:word?+getComputedStyle(word).opacity:0,
+    const data={deck,refStand:refInfo('stand'),refCount:refInfo('count'),word:word?.textContent||null,wordOpacity:word?+getComputedStyle(word).opacity:0,
      counts:nums.filter(n=>+getComputedStyle(n).opacity>.55).map(n=>n.textContent),finalBlue:opacity('blue','img'),finalRed:opacity('red','img'),anims:anims.length,
      soleRing:el.querySelectorAll('.ktv-ring svg,.ktv-near-ropes svg').length===2,
      ink:el.querySelector('.ktv-hit-ink')?getComputedStyle(el.querySelector('.ktv-hit-ink')).opacity:null};
@@ -53,7 +54,15 @@ const {chromium}=require('playwright');
    assert.deepEqual([f.blueready,f.redready,f.finalBlue,f.finalRed,f.redrecoil],[0,0,1,0,1]);
    assert.ok(Number(f.ink)>.5);assert.equal(f.word,'BOOM!');assert.ok(f.wordOpacity>.75);await shot('signature-impact');
    f=await progress(640);
-   assert.deepEqual([f.finalBlue,f.finalRed,f.redrecoil],[1,1,0]);assert.equal(f.ink,'0');await shot('signature-fall');
+   assert.deepEqual([f.finalBlue,f.finalRed,f.redrecoil],[1,1,0]);assert.equal(f.ink,'0');assert.equal(f.deck,0);await shot('signature-fall');
+   assert.equal(await board.getAttribute('data-mat-impact'),null,'A kick finisher does not shake the ring on contact');
+
+   await setup('merc',{other:6,wind:5,momentum:2,position:'centre'});
+   await call('signature');
+   assert.equal(await board.getAttribute('data-mat-impact'),'solid');
+   assert.equal((await progress(189)).deck,0);
+   assert.ok((await progress(237)).deck>=4,'The chokeslam moves the mat on contact');
+   assert.equal((await progress(580)).deck,0);
 
    await setup('bushido',{wind:5,momentum:1});
    await call('counter');assert.equal(await board.getAttribute('data-hit-beat'),'counter');

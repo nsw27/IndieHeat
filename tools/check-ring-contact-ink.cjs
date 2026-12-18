@@ -92,11 +92,15 @@ const tests=[
     }
     const e=n.querySelector({mat:'.contact-mat-ring',hold:'.contact-hold-grip',strike:'.contact-strike-snap'}[family]);
     const accent=n.querySelector('.contact-ink-signature');
+    const translateY=e=>parseFloat(getComputedStyle(e).translate.split(' ')[1])||0;
+    const ring=art.querySelector('.arena-ring'),rope=art.querySelector('.depth-front-ropes');
     return {alpha:+getComputedStyle(e).opacity,hidden:getComputedStyle(n).display==='none',y:n.transform.baseVal.getItem(0).matrix.f,
      core:n.getBoundingClientRect().toJSON(),accentAlpha:getComputedStyle(accent).display==='none'?0:+getComputedStyle(accent).opacity,
-     result:art.dataset.opponentSell||null};
+     result:art.dataset.opponentSell||null,deck:translateY(ring),rope:translateY(rope)};
    },{ms,family:t.family});
    const before=await evalInk(t.cue-1);
+   assert.equal(before.deck,0,'Ring is still before contact');
+   assert.equal(before.rope,0,'Ropes are still before contact');
    if(t.reduced) {
     assert.ok(before.hidden,'No new decoration with reduced motion');
    }else{
@@ -152,7 +156,17 @@ const tests=[
     const during=await evalInk(t.cue+65);
     assert.ok(during.alpha>.4 && !during.hidden && during.core.width>0,`${t.move}: ${JSON.stringify(during)}`);
     if(t.signature)assert.ok(during.accentAlpha>.45,'The signature accent reaches peak only after the hit');
-    if(t.family==='mat')assert.ok(during.y>=141,'Mat ink uses the real canvas, not the upper-body hit mark');
+    if(t.family==='mat'){
+     assert.ok(during.y>=141,'Mat ink uses the real canvas, not the upper-body hit mark');
+     assert.ok(during.deck>1 && during.rope>0,'The deck drops at contact and the ropes follow');
+     const settling=await evalInk(t.cue+118),ropeReturn=await evalInk(t.cue+177);
+     assert.ok(settling.deck<0 && ropeReturn.rope<0,'The deck and ropes recoil in the other direction');
+     const still=await evalInk(t.cue+460);
+     assert.equal(still.deck,0);assert.equal(still.rope,0);
+    }else{
+     assert.equal(during.deck,0,'Only landings flex the deck');
+     assert.equal(during.rope,0,'Only landings rattle the ropes');
+    }
     if(t.grounded)assert.equal(await page.locator('#boutArt').getAttribute('data-opponent-down'),'ground');
     assert.equal(await page.locator('#boutArt').evaluate(n=>getComputedStyle(n).overflow),'hidden','FX clip to the ring SVG');
     if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/'+t.move+'-'+t.w+'x'+t.h+'.png',animations:'allow'});
