@@ -26049,15 +26049,16 @@ const KAYFABE_BACKSTAGE_PLATES=Object.freeze({
 function kayfabeBackstageScenes(run,after=false) {
   const cast=key=>KAYFABE_CAST[key].name, card=run.active||kayfabeCard(run), foe=card.opponent;
   const player=run.player, last=run.results.at(-1), round=run.round;
-  const shot=(channel,headline,actors,lines)=>({channel,headline,actors,lines});
+  const shot=(channel,headline,actors,lines,prop)=>({channel,headline,actors,lines,prop});
   const gm='marlowe', open=run.initialChampion;
   if(after){
     if(!last)return [];
     if(round===0)return [shot('locker','Right after the bell',[player,gm],[
-      [gm,last.won?'You wanted a place on this show. You just took one. Next month someone’s coming to take it off you.':
-        'One bad count isn’t the end of your season. You’re on next month’s card. Make the next count yours.'],
-      [player,last.won?'Then don’t cut away when they come looking for me.':'Leave the replay in. I know what I have to change.']
-    ])];
+      [gm,last.won?'You wanted a place on this show. You just took one. The chair wants a rematch.':
+        'One bad count isn’t the end of your season. You’re back next month. The chair offered to corner you.'],
+      [player,last.won?'It wasn’t in the first match.':'Has it been in a corner before?'],
+      [gm,last.won?'That’s the basis of its appeal.':'It’s a folding chair. It’s been in every corner.']
+    ],'chair')];
     if(round===5 && run.saga && player!=='cleric')return [shot('curtain','The camera stays on the curtain',[player],[
       [player,run.saga.freed?'I heard them answer to their own name. If the mask comes back, I’m not letting this room forget that.':
         'I saw them under that mask. Don’t put “missing” on the screen again. They’re still here.']
@@ -26070,9 +26071,10 @@ function kayfabeBackstageScenes(run,after=false) {
   }
   if(round===0)return [
     shot('open','One belt. Twelve broadcasts.',[gm,open],[
-      [gm,'Welcome to Saturday Night Showdown. '+cast(open)+' holds the gold. Everyone else starts at the same curtain.'],
-      [open,'They can call it an open challenge. I call it a long way to my belt.']
-    ]),
+      [gm,'Welcome to Saturday Night Showdown. '+cast(open)+' holds the gold. An open challenge means anyone can sign up.'],
+      [open,'Who put a folding chair on the sign-up sheet?'],
+      [gm,'It got here before you.']
+    ],'chair'),
     shot('locker','The first interview',[player],[[player,KAYFABE_COLD_LINES[player]]]),
     shot('curtain','The curtain is open',[player,foe],[
       [foe,KAYFABE_COLD_LINES[foe]],
@@ -26088,22 +26090,38 @@ function kayfabeBackstageScenes(run,after=false) {
     [foe,'You can have the last word out here. I’m taking the last count.'],
     [player,'Walk to the ring, then.']
   ])];
+  if(round===3)return [shot('tunnel','An independent witness',[player,gm],[
+    [gm,'We need a witness with no ties to either corner. The chair has agreed.'],
+    [player,'How do you know it agreed?'],
+    [gm,'It didn’t fold under questioning.']
+  ],'chair')];
+  if(round===6 && run.saga){
+    const judge=player==='lucky'?player:'lucky';
+    return [shot('locker','The witness refuses to stand',[player,player===judge?gm:judge],[
+      [judge,'Your Honour, the chair was at ringside. I’d like it sworn in.'],
+      [gm,'This is the locker room and I’m the general manager.'],
+      [judge,'Then who’s wearing my other wig?']
+    ],'chair')];
+  }
   if(round===7)return [shot('curtain',card.belt?'The last minutes before the title match':'Outside the title picture',[player,gm],[
     [gm,card.belt?'The title is on the line tonight. If you leave with it, everyone on that wall comes for you next.':
       'You’re in the showcase, not the title match. Make it hard for me to leave your name off the finale.']
   ])];
   if(round===8)return [shot('locker','The case is still closed',[player,gm],[
     [gm,card.belt?'The rematch is official. The belt case stays shut until the cameras are live.':
-      'Your match is official. The belt hasn’t been promised to anyone on this card.']
-  ])];
+      'Your match is official. The belt hasn’t been promised to anyone on this card.'],
+    [player,'Why does the case have more security than the ring?'],
+    [gm,'It demanded a separate entrance and a private lock. The belt’s getting ideas.']
+  ],'case')];
   if(round===10)return [shot('tunnel','The last call sheet',[player,foe],[
     [gm,'One match left before the finale. Don’t look past the name across from you.'],
     [foe,foe==='cleric'?'I’ll be waiting where the light ends.':'You can worry about the finale after you get out of this one.']
   ])];
   if(round===11)return [shot('curtain','The walk to the last bell',[player,foe],[
     [gm,card.belt?'The title match is next. No second bell and no second take.':
-      'This is the final match on your card. No title on the line. Make them remember the finish.']
-  ])];
+      'This is the final match on your card. No title on the line. Make them remember the finish.'],
+    ...(player==='leroy'?[]:[[player,'Did the chair ever get its match?'],[gm,'No. It’s on commentary. It’s the only one that lets me finish.']])
+  ],player==='leroy'?null:'chair')];
   return [];
 }
 
@@ -26415,6 +26433,16 @@ function renderKayfabe(beat=null,meterBefore=null){
       const plate=el('figcaption','',actorName(key));actor.append(img,plate);cast.append(actor);
     }
     picture.append(cast);
+    if(scene.prop){
+      const prop=el('figure','ktv-backstage-prop');prop.dataset.prop=scene.prop;
+      const ink=el('div','ktv-prop-ink');
+      ink.setAttribute('aria-hidden','true');
+      ink.innerHTML=scene.prop==='chair'
+        ? '<svg viewBox="0 0 120 128"><defs><linearGradient id="ktvChairSteel"><stop stop-color="#ffe5a6"/><stop offset=".48" stop-color="#b58a5e"/><stop offset="1" stop-color="#4f3034"/></linearGradient></defs><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M35 23L30 71 17 119M80 26L82 66 103 110M31 70l58 1M68 76l7 46M62 74l-18 39M20 106l53 4" stroke="#211521" stroke-width="9"/><path d="M35 23L30 71 17 119M80 26L82 66 103 110M31 70l58 1M68 76l7 46M62 74l-18 39M20 106l53 4" stroke="url(#ktvChairSteel)" stroke-width="4"/></g><path d="M35 12l43 3 6 13-4 21-48-2-5-18Z" fill="#9a3548" stroke="#211521" stroke-width="5"/><path d="M35 17l42 3 3 8-44 1Z" fill="#df845e"/><path d="M29 61l49-3 20 9-11 14-55 3-11-10Z" fill="#a74d4e" stroke="#211521" stroke-width="5"/><path d="M28 66l48-2 12 4-8 5-46 4Z" fill="#e89462"/></svg>'
+        : '<svg viewBox="0 0 120 112"><path d="M42 36V22q0-7 8-7h21q8 0 8 7v14" fill="none" stroke="#291a31" stroke-width="12"/><path d="M42 36V22q0-7 8-7h21q8 0 8 7v14" fill="none" stroke="#d0a66f" stroke-width="4"/><rect x="8" y="32" width="104" height="64" rx="8" fill="#23405d" stroke="#201626" stroke-width="6"/><path d="M8 53l104 0M12 89h95" stroke="#d2a66e" stroke-width="4"/><path d="M15 39h90" stroke="#bbe1eb" stroke-width="3"/><path d="M35 49v15m50-15v15" stroke="#fff0b4" stroke-width="9"/><path d="M53 70l13-2 7 9-12 6-10-4Z" fill="#a54d47" stroke="#281b2d" stroke-width="3"/></svg>';
+      const caption=el('figcaption','',scene.prop==='chair'?'THE FOLDING CHAIR':'BELT CASE · VIP');
+      prop.append(ink,caption);picture.append(prop);
+    }
     const script=el('div','ktv-backstage-script');
     const headline=header((after?'AFTER THE BELL':run.round===0?'SEASON PREMIERE':'BEFORE THE BELL')+' · '+(staged.shot+1)+' / '+scenes.length,scene.headline,'');
     script.append(headline);
