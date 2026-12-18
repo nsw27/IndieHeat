@@ -5024,16 +5024,16 @@ function johnnyLaunchAftermath(state) {
     L('narr','Your name comes off the running sheet when you tell the ref you’re not cleared. You don’t have to take a bump to prove you kept your word.', 'n',{ctx:DAYBREAK_BACKSTAGE}),
     ...daybreakFallout('walk',null,null,state)
   ];
-  const match=makeBout({opp:'Leroy',caller:'bully',finish:'win',venue:'johnny',
+  const match=makeBout({opp:'Lucky Lachlan',caller:'showboat',finish:'win',venue:'johnny',
     ctx:{loc:'Daybreak Pro Wrestling',place:'Debut card · Non-title singles',bg:'ownHall'}});
-  Object.assign(match.b,{storySpot:'daybreakLeroy',format:'sprint',ring:'standard',trust:2});
+  Object.assign(match.b,{storySpot:'daybreakDebut',format:'sprint',ring:'standard',trust:2});
   return [
     L('narr','Your opponent’s name is crossed out. One of the visitors has gone home without telling the ref. Robby’s trying to move a tag match to plug the hole. Nobody wants to swap.', 'n',{ctx:DAYBREAK_BACKSTAGE}),
     L('you','Tex, can you talk to the ref for me? I’ll take a replacement if we can agree on the finish before we go out. I’m not doing it on another promise from Robby.', 'd',{ctx:DAYBREAK_BACKSTAGE}),
-    L('vet','I got you four minutes. Ref knows the finish. There’s only one bloke dressed who’ll put you over. You’re not going to like who it is. Leroy.', 'n',{ctx:{...DAYBREAK_BACKSTAGE,bg:'daybreakReplacement'},nm:'Tex Wilde'}),
-    L('johnny','Please. I’ve already had people at the door ask what happened to the singles. Take the match. And go easy on him, all right? I can’t afford one more bloke walking out.', 's',{ctx:DAYBREAK_BACKSTAGE}),
+    L('vet','I got you four minutes with Lucky. Ref knows the finish. There’s something else: Robby handed the running sheet to Leroy. He’s been taking names off it all afternoon.', 'n',{ctx:DAYBREAK_BACKSTAGE,nm:'Tex Wilde'}),
+    L('johnny','Leroy said his crew would walk if he didn’t get to call the card. Please. People are already asking what happened to the singles.', 's',{ctx:DAYBREAK_BACKSTAGE}),
     L('you','I’ll give the people who paid a match. But you told me he wouldn’t be here, Robby. I believed you. After tonight, don’t put my name on anything.', 'd',{ctx:DAYBREAK_BACKSTAGE}),
-    L('leroy','He put my name on the poster, didn’t he? Go on, then. Let’s see what you can do without him.', 'h',{ctx:DAYBREAK_BACKSTAGE}),
+    L('opp','Four minutes, booked finish. If he tries to change it while we’re out there, look at me, not at him.', 'n',{ctx:DAYBREAK_BACKSTAGE,nm:'Lucky Lachlan'}),
     ...entranceMicQueue(match),match
   ];
 }
@@ -5053,8 +5053,8 @@ function daybreakFallout(route,result=null,move=null,state=s) {
     L('narr', walked ? 'The first photo from Daybreak comes through in the old tag chat. Robby’s in the ring under the lights. The flyer you helped make is taped to the guardrail. Somebody’s folded your name out of sight.'
       : route==='medical' ? 'You’re still with the ref when they call everyone in for the Daybreak photo. Robby goes out to stand in the middle of it.'
       : 'You head towards the curtain on his side out of habit. Robby’s already in the middle of the ring getting the Daybreak photo taken.', 'n',{ctx}),
-    L('opp','I’d already taken the night off. They didn’t need Leroy to fill the card. They needed Robby to pick a side.', 'n',{ctx,nm:'Lucky Lachlan'}),
-    L('narr','By the second card, the boys who insisted on Leroy are together on another poster. Not one offers to help with Daybreak. Robby’s already paid for the hall. His name’s still on the hire sheet.', 'n',{ctx}),
+    L('opp',walked?'They didn’t need Leroy to fill the card. They needed Robby to pick a side.':'Tex could’ve called me himself. Giving Leroy the card had nothing to do with filling that spot.', 'n',{ctx,nm:'Lucky Lachlan'}),
+    L('narr','By the second card, the crew who wanted Leroy in charge are together on another poster. Not one offers to help with Daybreak. Robby’s already paid for the hall. His name’s still on the hire sheet.', 'n',{ctx}),
     L('narr', walked ? 'You’d have liked to find out what you could do with a run at that belt. You still would. That doesn’t mean you should’ve stayed.'
       : result?.won ? 'They raised your hand that night. You got to hear the room behind you. You won’t hear it again at Daybreak, and the title shot Robby promised isn’t coming.'
       : 'You still think about the run at the belt Robby talked about. There’s no second date. You wouldn’t take it from him now, even if he rang to offer it.', 'n',{ctx}),
@@ -23968,6 +23968,25 @@ function repairSavedMatchPresentation(state) {
     if (item?.t==='res' && item.kind==='match') restore(item.comicPanels);
   }
 }
+function migrateDaybreakBooking(state) {
+  if(state?.circuit || !Array.isArray(state?.q))return;
+  const q=state.q;
+  for(let i=Math.max(0,state.qi||0);i<q.length;i++){
+    const it=q[i];
+    if(it?.t!=='bout'||it.opp!=='Leroy'||!daybreakShowdown(it.b))continue;
+    const b=it.b, fresh=startBout({body:state.bod,finish:'win',caller:'showboat',agreed:true});
+    const keep={sixBeat:b.sixBeat,skill:b.skill,careerAccess:b.careerAccess,regional:b.regional};
+    Object.assign(it,{opp:'Lucky Lachlan',entranced:false,b:{...fresh,...keep,storySpot:'daybreakDebut',format:'sprint',ring:'standard',trust:2}});
+    if(q[i-1]?.t==='entrance-mic' && q[i-1].key==='leroy')
+      q[i-1]=L('opp','Lucky replaces Leroy on the running sheet. Four minutes, same agreed finish.', 'n',{ctx:q[i-1].ctx,nm:'Tex Wilde'});
+    for(let j=i-2;j>=Math.max(0,state.qi||0,i-7);j--){
+      const line=q[j];
+      if(line?.who==='leroy')q[j]=L('opp','Four minutes, booked finish. Look at me, not the running sheet.', 'n',{ctx:DAYBREAK_BACKSTAGE,nm:'Lucky Lachlan'});
+      else if(line?.txt?.includes('You’re not going to like who it is. Leroy.'))
+        q[j]=L('vet','I got you four minutes with Lucky. Ref knows the finish. Robby handed the running sheet to Leroy.', 'n',{ctx:DAYBREAK_BACKSTAGE,nm:'Tex Wilde'});
+    }
+  }
+}
 function parseSave(raw) {
   const data = JSON.parse(raw);
   if (!data || data.v !== SAVE_V) throw new Error('bad save');
@@ -23977,6 +23996,7 @@ function parseSave(raw) {
     if (item?.t==='call' && item.bout?.venue==='country' && [35,55].includes(item.fare)) item.fare+=COUNTRY_PURSE.fuel-35;
   }
   removeSavedTrialMirror(data.s);
+  migrateDaybreakBooking(data.s);
   repairSavedMatchPresentation(data.s);
   if (!validState(data.s)) throw new Error('bad save');
   const state = data.s;
@@ -25492,10 +25512,15 @@ function newKayfabe(player,seed=0) {
   const rotation=seed%group.length;
   const field=group.slice(rotation).concat(group.slice(0,rotation));
   const champion=player==='merc'?'bushido':'merc';
-  const rival=field.find(key=>key!=='cleric' && key!==champion);
-  return {player,field,rival,ally:field.find(key=>key!==champion && key!==rival && key!=='cleric'),champion,initialChampion:champion,
+  const rival=field.find(key=>key!=='cleric' && key!==champion && kayfabeLegalOpponent(player,key));
+  return {player,field,rival,ally:field.find(key=>key!==champion && key!==rival && key!=='cleric' && kayfabeLegalOpponent(player,key)),champion,initialChampion:champion,
     round:0,results:[],phase:'card',active:null,angles:{},wonQualifier:false,rivalRuined:false,
     saga:{freed:false,returnedBelt:false}};
+}
+function kayfabeLegalOpponent(player,key){
+  if(!key || key===player)return false;
+  return !(player==='leroy' && ['bushido','merc'].includes(key) ||
+    key==='leroy' && ['bushido','merc'].includes(player));
 }
 function kayfabePossessed(run) {
   // Keep the face already established in older saves; new decisions store their target.
@@ -25508,13 +25533,24 @@ function kayfabeFollowers(run) {
   return [...first,...(run.angles[5]==='grow' && second?[second]:[])];
 }
 function kayfabeCard(run) {
-  const card=kayfabeAuthoredCard(run), previous=run.results.at(-1)?.opponent;
+  let card=kayfabeAuthoredCard(run);
+  const previous=run.results.at(-1)?.opponent;
+  if(!kayfabeLegalOpponent(run.player,card.opponent)){
+    const sacrifice=run.player==='leroy' && run.round===11 && run.saga;
+    const eligible=key=>kayfabeLegalOpponent(run.player,key) && key!==run.champion &&
+      key!==kayfabePossessed(run) && key!=='cleric';
+    const alternate=sacrifice?'cleric':run.field.find(key=>eligible(key)&&key!==previous)||run.field.find(eligible);
+    const bill=KAYFABE_CAST[alternate].name;
+    card={...card,opponent:alternate,belt:false,rule:card.belt?'standard':card.rule,
+      story:sacrifice?'The champion is on a different card. Marlowe gives you a non-title match with Cleric. You open the envelope and find one line: no rematch.':
+        'Marlowe announces '+bill+' for tonight. '+(card.belt?'The championship is not on the line.':'The match rules stay the same.')};
+  }
   if(!previous || card.opponent!==previous)return card;
   // Keep an advertised title defence and the two-part antagonist finale.
   // The saved result is the source of truth, not the proposed prior card.
   if(card.belt || run.saga && run.round===11 && card.opponent==='cleric')
     return {...card,story:(/rematch/i.test(card.story)?'':'A rematch from the last broadcast. ')+card.story};
-  const alternate=run.field.find(key=>key!==previous && key!==run.player &&
+  const alternate=run.field.find(key=>key!==previous && kayfabeLegalOpponent(run.player,key) &&
     key!==run.champion && key!=='cleric' && key!==kayfabePossessed(run) &&
     (run.round!==9 || key!==run.rival && key!==run.ally));
   // These specialty episodes explicitly introduce the opponent. Usually the
@@ -25606,7 +25642,7 @@ function kayfabeAngle(run,key) {
   if(run.phase!=='card'||run.angles[run.round]||!allowed.includes(key))return false;
   run.angles[run.round]=key;
   if(run.saga && run.player!=='leroy' && run.player!=='cleric' && run.round===3){
-    run.saga.possessed=key==='solo' ? run.field.find(name=>![run.rival,run.ally,run.initialChampion,'cleric'].includes(name))||run.ally : run.ally;
+    run.saga.possessed=key==='solo' ? run.field.find(name=>kayfabeLegalOpponent(run.player,name)&&![run.rival,run.ally,run.initialChampion,'cleric'].includes(name))||run.ally : run.ally;
   }
   return true;
 }
@@ -25804,6 +25840,7 @@ function kayfabeChoices(run) {
 }
 function kayfabeFinish(run,won,method='pin'){
  const {opponent,belt}=run.active;
+ if(!kayfabeLegalOpponent(run.player,opponent))return false;
  if(run.player==='leroy' && run.round===11){
    if(won){
      run.log=method==='submit'?'The referee reaches to call it. The lights cut before he can.':
@@ -25824,7 +25861,7 @@ function kayfabeFinish(run,won,method='pin'){
  run.phase=run.round===11?'finale':'recap';
 }
 function kayfabeCall(run,key) {
-  if(!kayfabeChoices(run).includes(key))return false;
+  if(!kayfabeLegalOpponent(run.player,run.active?.opponent) || !kayfabeChoices(run).includes(key))return false;
   const name=KAYFABE_CAST[run.active.opponent].name;
   run.lastVisual='';run.escapeSide=null;run.attackRead=false;
   if(key!=='recover')run.retreat=0;
@@ -26006,6 +26043,22 @@ function kayfabeRead(){
     if(x.saga?.possessed!=null && !x.field.includes(x.saga.possessed))return null;
     if(x.phase!=='card' && (!x.active || !has(x.active.opponent) || x.active.opponent===x.player))return null;
     if(x.phase==='match' && [x.body,x.maxBody,x.other,x.maxOther,x.wind,x.momentum,x.turn].some(n=>!Number.isInteger(n)||n<0))return null;
+    // A previously saved prohibited booking is cancelled rather than
+    // played or credited under a fictional replacement opponent.
+    if(x.active && !kayfabeLegalOpponent(x.player,x.active.opponent) && x.phase==='match'){
+      x.phase='card';x.active=null;
+      if(x.backstage)x.backstage={shot:3,after:false};
+    }
+    for(const row of x.results)if(!kayfabeLegalOpponent(x.player,row.opponent)){
+      row.won=false;row.belt=false;row.method='void';
+    }
+    if(x.active && !kayfabeLegalOpponent(x.player,x.active.opponent) && ['recap','finale'].includes(x.phase)){
+      const replacement=kayfabeCard(x).opponent;
+      x.active={...x.active,opponent:replacement,belt:false,rule:'standard'};
+      x.log='Marlowe voided the old booking. No result or title change is credited.';
+    }
+    if(x.champion==='leroy' && (x.player==='leroy'||!kayfabeLegalOpponent(x.player,x.champion)))
+      x.champion=has(x.lastChampion)&&x.lastChampion!=='leroy'?x.lastChampion:x.initialChampion;
     if(x.player==='leroy'){
       if(x.champion==='leroy')x.champion=has(x.lastChampion)&&x.lastChampion!=='leroy'?x.lastChampion:x.initialChampion;
       if(x.active?.belt && x.round<11){x.active.belt=false;x.active.rule='standard';}
@@ -26591,7 +26644,7 @@ function renderKayfabe(beat=null,meterBefore=null){
   } else if(finish){
     panel.append(header(finish.ticker,finish.heading,finish.outro));
     const results=el('ol','ktv-results');
-    run.results.forEach((row,i)=>results.append(el('li','',(i+1)+'. '+(row.method==='sacrifice'?'No contest · ':row.won?'Won · ':'Lost · ')+KAYFABE_CAST[row.opponent].name+
+    run.results.forEach((row,i)=>results.append(el('li','',(i+1)+'. '+(row.method==='void'?'Booking voided':(row.method==='sacrifice'?'No contest · ':row.won?'Won · ':'Lost · ')+KAYFABE_CAST[row.opponent].name)+
       (row.method==='submit'?' · Submission':'')+(row.belt?' · Title match':''))));
     table.append(star(finish.hero,!finish.sacrifice && run.champion===run.player?'gold':'red',finish.sacrifice?'spotlight':'ready'));
     if(finish.sacrifice){
@@ -26724,7 +26777,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       const titleResult=last.belt
         ? (run.champion===run.player?' You hold the Showdown title.':' '+KAYFABE_CAST[run.champion].name+' holds the Showdown title.')
         : '';
-      const verdict=last.won?'Decision: victory':'Decision: defeat', copy=run.log+titleResult+' The season continues.';
+      const verdict=last.method==='void'?'Booking voided':last.won?'Decision: victory':'Decision: defeat', copy=run.log+titleResult+' The season continues.';
       const decision=header(card.name+' · '+(animatedPin?'THE COUNT':'AFTER THE BELL'),
         animatedPin?'The cover':verdict,animatedPin?'The referee checks the shoulders.':copy);
       panel.append(decision);

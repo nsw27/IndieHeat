@@ -64,7 +64,7 @@ for(const player of Object.keys(A.KAYFABE_CAST)){
   if(month===5&&player!=='cleric'){assert.equal(card.thrall,true);assert.equal(card.opponent,r.ally);}
   if(month===6){assert.match(card.name,/Exhibit A/);assert.equal(card.opponent,player==='lucky'?r.rival:'lucky');}
   if(month===10){if(player==='leroy')assert.notEqual(card.opponent,'cleric');else assert.equal(card.opponent,player==='cleric'?r.ally:'cleric');}
-  if(month===7||month===8||month===11)assert.equal(card.belt,player!=='leroy'||month===11);
+  if(month===7||month===8||month===11)assert.equal(card.belt,player!=='leroy');
   const angles=A.kayfabeAngleKeys(r);
   if(angles.length){
    assert.equal(A.kayfabeBell(r),false);
@@ -87,7 +87,7 @@ for(const player of Object.keys(A.KAYFABE_CAST)){
    assert.equal(r.results.at(-1).method,'sacrifice');
    const end=A.kayfabeSignOff(r);
    assert.ok(end.sacrifice);assert.equal(end.hero,'cleric');
-   assert.match(end.outro,/ONE! TWO!/);assert.match(end.outro,/champion keeps the belt/);
+   assert.match(end.outro,/ONE! TWO!/);assert.match(end.outro,/No contest/);assert.doesNotMatch(end.outro,/champion keeps the belt/);
    assert.match(end.outro,/coffin alight/);
    assert.equal(A.kayfabePackage(r),'sacrifice');
    A.kayfabeSave(r);assert.ok(A.kayfabeSignOff(A.kayfabeRead()).sacrifice);
@@ -158,13 +158,13 @@ Object.assign(priorLeroy,{champion:'leroy',lastChampion:'merc',round:8,
  results:Array.from({length:8},()=>({opponent:'merc',won:true,belt:true,method:'pin'}))});
 A.kayfabeSave(priorLeroy);
 assert.equal(A.kayfabeRead().champion,'merc');
-assert.ok(A.kayfabeRead().results.every(x=>x.won&&!x.belt));
-const finalHold=A.newKayfabe('leroy');finalHold.round=11;finalHold.wonQualifier=true;
+assert.ok(A.kayfabeRead().results.every(x=>!x.won&&!x.belt&&x.method==='void'));
+const finalHold=A.newKayfabe('leroy');finalHold.round=11;finalHold.wonQualifier=true;finalHold.champion='cal';
 assert.ok(A.kayfabeAngle(finalHold,'focus'));assert.ok(A.kayfabeBell(finalHold));assert.equal(finalHold.active.belt,true);
 Object.assign(finalHold,{other:1,momentum:3,holds:2});
 assert.ok(A.kayfabeCall(finalHold,'submit'));
 assert.equal(finalHold.results.at(-1).method,'sacrifice');
-assert.equal(finalHold.champion,'merc');assert.match(A.kayfabeSignOff(finalHold).outro,/reaches to call it/);
+assert.equal(finalHold.champion,'cal');assert.match(A.kayfabeSignOff(finalHold).outro,/reaches to call it/);
 const beforeLeroy=A.newKayfabe('cal');
 beforeLeroy.field=beforeLeroy.field.filter(k=>k!=='leroy');
 A.kayfabeSave(beforeLeroy);assert.deepEqual(Array.from(A.kayfabeRead().field),Array.from(beforeLeroy.field));

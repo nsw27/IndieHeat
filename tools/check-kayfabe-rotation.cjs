@@ -11,6 +11,8 @@ for(const seed of [...Array(18).keys()])for(const player of names)for(const rout
  for(r.round=0;r.round<12;r.round++){
    const card=ctx.kayfabeCard(r), old=r.results.at(-1)?.opponent;checks++;
    assert.notEqual(card.opponent,player);
+   if(player==='leroy')assert.ok(!['bushido','merc'].includes(card.opponent));
+   if(['bushido','merc'].includes(player))assert.notEqual(card.opponent,'leroy');
    if(card.opponent===old){
     repeats[r.round]=(repeats[r.round]||0)+1;
     assert.match(card.story,/rematch/i);
