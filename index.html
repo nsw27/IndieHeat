@@ -4562,15 +4562,19 @@ const story = [
     { who:'narr', post:{ venue:'widebay', win:'heldline', tag:true, johnnyAngle:true, entranceRib:true } },
     { who:'narr', selfPromoPayoff:true, month:true },
     { if:s=>s.f.johnnyTurn, who:'you', choice:true, label:"One step from the belt", prompt:s=>"The booker’s put you and Robby in a singles match. A win puts you in the conversation for the Ternhaven belt; it doesn’t put it in your bag. Robby wants to grab the ropes on a cover while the ref looks away. He asks you to pass the plan on. How much of it will you go along with?" + contenderTravelRead(s.mon), options:[
-      { t:"Tell the ref to watch Robby’s side of the ring.", f:'readJohnny', preview:'In the match you’ll know which rope the ref can see.', res:"You tell the ref to watch for Robby’s hand on the ropes. Robby sets the spare tape between you on the bench and shuts his bag." },
-      { t:"Give Robby the opening. Call for a clean finish when it matters.", f:'gaveJohnnyRoom', preview:'+1 Trust with Robby in the match.', res:"You agree to give him room to tease the rope grab. You ask him to keep his hands off them for the finish." },
-      { t:"Keep the whole match clean on your side.", f:'cleanAgainstJohnny', preview:'Unlocks a rehearsed comeback in the match.', res:"You tell him you won’t set up a rope-assisted pin. You’ll work the match straight. He says the crowd paid to see the belt change hands." }
+      { t:"Tell the ref to watch Robby’s side of the ring.", f:'readJohnny', reserve:()=>TERNHAVEN_CONTENDER_FUEL, preview:'In the match you’ll know which rope the ref can see.', res:"You tell the ref to watch for Robby’s hand on the ropes. Robby sets the spare tape between you on the bench and shuts his bag." },
+      { t:"Give Robby the opening. Call for a clean finish when it matters.", f:'gaveJohnnyRoom', reserve:()=>TERNHAVEN_CONTENDER_FUEL, preview:'+1 Trust with Robby in the match.', res:"You agree to give him room to tease the rope grab. You ask him to keep his hands off them for the finish." },
+      { t:"Keep the whole match clean on your side.", f:'cleanAgainstJohnny', reserve:()=>TERNHAVEN_CONTENDER_FUEL, preview:'Unlocks a rehearsed comeback in the match.', res:"You tell him you won’t set up a rope-assisted pin. You’ll work the match straight. He says the crowd paid to see the belt change hands." },
+      { t:"Pass on this date and keep the petrol money.", f:'robbyContenderPassed',
+        preview:'No fare and no match for you. The belt stays where it is.',
+        res:"You tell the booker before the card goes up. He finds somebody else for Robby. You keep enough in the account to take another date later." }
     ]},
-    { if:s=>s.f.johnnyTurn, who:'narr', bout:'johnnyTitle' }
+    { if:s=>s.f.johnnyTurn && !s.f.robbyContenderPassed, who:'narr', bout:'johnnyTitle' }
   ]},
   { stage:6, loc:'The Champion', place:'Ternhaven · Title night', bg:'bay', steps:[
     { who:'narr', txt:s=>{
-      const jump = s.f.johnnyTurn ? "Months after the singles match with Robby, neither of you has had the promised shot. " : "";
+      const jump = s.f.robbyContenderPassed ? "Months after you passed on the singles date, the title still hasn’t moved. " :
+        s.f.johnnyTurn ? "Months after the singles match with Robby, neither of you has had the promised shot. " : "";
       return jump + "You, Robby and Connor drive up together. Connor’s from Redgum. He’s the mate who showed up, did the job, and didn’t need a speech about it.";
     } },
     { who:'promo', nm:'Ternhaven Promoter', role:'Has a champion problem', mood:'d', txt:"I still want a run with my own belt. But I can’t even get the bloke holding it to drop it to Connor. Says he doesn’t lose to someone from a shed. I’ve asked twice." },
@@ -5047,7 +5051,7 @@ const TERNHAVEN_CONTENDER_FUEL=80;
 function contenderTravelRead(cash) {
   const left=cash-TERNHAVEN_CONTENDER_FUEL;
   return ' This date costs $'+TERNHAVEN_CONTENDER_FUEL+' in return fuel. '+(left<0
-    ? 'After fuel you’ll be $'+(-left)+' short.'
+    ? 'You need $'+(-left)+' more to book the trip.'
     : 'After fuel you’ll have $'+left+' left.');
 }
 function daybreakMayWrestle(state) {
@@ -7469,6 +7473,13 @@ function show(){
     }
     if (st.bout === 'johnnyTitle' || st.bout === 'ash') {
       const title = st.bout === 'johnnyTitle', venue = title ? 'widebay' : 'interstate';
+      // A save made on the previous version may already have chosen an angle without the fare.
+      if (title && s.mon < TERNHAVEN_CONTENDER_FUEL) {
+        s.f.robbyContenderPassed=true;
+        s.q=[L('narr','You’re short of the return fuel. You tell the booker you can’t do this date. He finds somebody else for Robby.',null,
+          {ctx:{loc:'One Step from the Belt',place:'Before the trip',bg:'home'}})];
+        s.qi=0;return renderQ();
+      }
       const ctx = {loc:title ? 'One Step from the Belt' : 'Twelve Minutes', place:title ? 'Ternhaven · Singles contender match' : interstateHost(s)+' · After the entrance', bg:'show'};
       const match = makeBout({opp:title ? 'Robby' : 'Cleric Declan', caller:title ? 'bully' : 'showboat',
         finish:title && s.rp >= 40 ? 'win' : 'loss', venue, ctx});
@@ -7882,7 +7893,7 @@ function renderChoice(st){
   visibleOptions.forEach(({option:o,index}) => {
     // Authored dynamic costs are pure quotes: use the same one the choice applies.
     const effects = typeof o.e === 'function' ? o.e(s) : o.e;
-    const cost = effects?.mon < 0 ? -effects.mon : 0;
+    const cost = Math.max(effects?.mon < 0 ? -effects.mon : 0, o.reserve?.(s) || 0);
     const short = cost > 0 && cost > s.mon;
     const option = document.createElement('button');
     option.className = 'choice-btn';
@@ -8000,7 +8011,7 @@ function choose(st, o){
   const resultCtx=o.resultCtx || (decisionRoom ? {...ctx,bg:decisionRoom} : undefined);
   if (st.label === 'After Robby' && careerOptions(s).forced) s.f.forcedRetirement = true;
   const effects = typeof o.e === 'function' ? o.e(s) : o.e;
-  if (effects?.mon < 0 && -effects.mon > s.mon) { busy=false; return; }
+  if ((effects?.mon < 0 && -effects.mon > s.mon) || (o.reserve?.(s) || 0)>s.mon) { busy=false; return; }
   if (o.f) s.f[o.f] = true;
   if (o.goodwill) {
     const [v,delta]=o.goodwill;
