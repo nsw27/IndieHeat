@@ -79,9 +79,9 @@ const {chromium}=require('playwright');
      if(process.env.SHOT_DIR && month===0)await page.screenshot({path:process.env.SHOT_DIR+'/kayfabe-journey-'+width+'.png'});
      if(month===0){
        await button('Backstage fallout').click();await fitScene();
-       assert.match(await cut.textContent(),/You just took one/);
-       assert.equal(await cut.locator('[data-prop=chair]').count(),1);
-       assert.match(await cut.textContent(),/basis of its appeal/);
+       assert.match(await cut.textContent(),/You took your spot tonight/);
+       assert.equal(await cut.locator('[data-prop=invisible]').count(),1);
+       assert.match(await cut.textContent(),/They cut to replay/);
        await sceneNext.click();
      }else await button('Next month on Heat Sports').click();
    }

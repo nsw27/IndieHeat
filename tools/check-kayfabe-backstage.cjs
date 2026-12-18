@@ -29,15 +29,20 @@ const {chromium}=require('playwright');
       }).filter(x=>!x[2]);
     });
     assert.deepEqual(safe,[]);
+    if(await cut.locator('[data-prop=invisible]').count()){
+     const picture=await cut.locator('.ktv-backstage-picture').boundingBox();
+     const gear=await cut.locator('[data-prop=invisible] svg').boundingBox();
+     assert.ok(gear.y>=picture.y && gear.y+gear.height<=picture.y+picture.height,JSON.stringify({picture,gear}));
+    }
     assert.ok(await cut.locator('img').evaluateAll(async nodes=>{await Promise.all(nodes.map(img=>img.decode()));return nodes.every(img=>img.naturalWidth);}));
    };
    for(const [round,shot,headline] of [[0,0,'One belt'],[0,1,'The first interview'],[0,2,'The curtain is open'],
-      [1,0,'The replay'],[2,0,'No comment'],[3,0,'An independent witness'],[6,0,'The witness refuses'],[7,0,'Outside the title picture'],[8,0,'The case'],[10,0,'The last call sheet'],[11,0,'The walk']]){
+      [1,0,'The replay'],[2,0,'No comment'],[3,0,'An independent witness'],[6,0,'The witness takes'],[7,0,'Outside the title picture'],[8,0,'The case'],[10,0,'The last call sheet'],[11,0,'The walk']]){
     await seed(round,shot);await verify();
     assert.match(await cut.locator('h2').textContent(),new RegExp(headline));
     if((round===0&&shot===0)||[3,6,11].includes(round)){
-     assert.equal(await cut.locator('[data-prop=chair] svg').count(),1);
-     assert.equal(await cut.locator('[data-prop=chair] figcaption').textContent(),'THE FOLDING CHAIR');
+     assert.equal(await cut.locator('[data-prop=invisible] svg').count(),1);
+     assert.equal(await cut.locator('[data-prop=invisible] figcaption').textContent(),'THE INVISIBLE MAN');
     }else if(round===8)assert.equal(await cut.locator('[data-prop=case]').count(),1);
     if(width===1366 && round===0 && process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+'/showdown-opening-'+shot+'.png'});
    }
