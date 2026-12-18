@@ -59,10 +59,10 @@ const {chromium}=require('playwright');
 
    await setup('merc',{other:6,wind:5,momentum:2,position:'centre'});
    await call('signature');
-   assert.equal(await board.getAttribute('data-mat-impact'),'solid');
-   assert.equal((await progress(189)).deck,0);
-   assert.ok((await progress(237)).deck>=4,'The chokeslam moves the mat on contact');
-   assert.equal((await progress(580)).deck,0);
+   assert.equal(await board.getAttribute('data-mat-impact'),'heavy');
+   assert.equal((await progress(909)).deck,0);
+   assert.ok((await progress(957)).deck>=4,'The chokeslam moves the mat on contact');
+   assert.equal((await progress(1310)).deck,0);
 
    await setup('bushido',{wind:5,momentum:1});
    await call('counter');assert.equal(await board.getAttribute('data-hit-beat'),'counter');

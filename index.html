@@ -160,6 +160,13 @@
   .namecard label small { color: var(--dim); }
   #circuitPath { width:100%; padding:.65rem; background:#261826; color:#fff5df; border:1px solid #dcb773; border-radius:4px; font:inherit; }
   #circuitPathHelp { margin:.55rem 0 0; color:#f2cc9c; font-size:.9rem; }
+  @media (max-height: 540px) and (min-width: 760px) {
+    #game #name #nameForm:has(#circuitRingName:not([hidden])) { width:min(620px,100%); padding:12px 16px; }
+    #game #name #nameForm:has(#circuitRingName:not([hidden])) #nameIntro { margin:4px 0 8px; }
+    #nameForm #circuitRingName:not([hidden]) label { margin-block:5px 3px; }
+    #game #name #nameForm:has(#circuitRingName:not([hidden])) :is(input,select) { min-height:36px; padding-block:5px; }
+    #game #name #nameForm:has(#circuitRingName:not([hidden])) .titlebtns { margin-top:8px; }
+  }
   .namecard .name-error { color: #ffa9a0; margin-bottom: 0; }
   .namecard .titlebtns { justify-content: flex-start; gap: 10px; margin-top: 18px; }
   input[type=text] { background: #120f11; border: 1px solid #8c6b65; color: #fff; padding: 12px; font-size: 19px; width: 100%; border-radius: 5px; font-family: inherit; outline: none; box-shadow: inset 0 2px 8px #0009; }
@@ -2135,6 +2142,9 @@
           <option value="craft">Technician · Trust</option>
           <option value="heat">Showstopper · Crowd</option>
           <option value="grit">Workhorse · Body</option>
+          <option value="pace">Ring General · Stamina</option>
+          <option value="brief">Booker’s Pick · Show brief</option>
+          <option value="heatheel">Heat Magnet · Heel work</option>
         </select>
         <p id="circuitPathHelp" role="status"></p>
       </div>
@@ -5766,7 +5776,11 @@ function circuitHeadlineEnvelope(it,stopped=false,state=s) {
 const CIRCUIT_PATHS=Object.freeze({
   craft:{name:'Technician',target:'Finish with Trust 3+',pass:b=>b.trust>=3},
   heat:{name:'Showstopper',target:'Finish with Crowd 4+',pass:b=>b.heat>=4},
-  grit:{name:'Workhorse',target:'Finish with no more than 4 Body wear',pass:(_b,wear)=>wear<=4}
+  grit:{name:'Workhorse',target:'Finish with no more than 4 Body wear',pass:(_b,wear)=>wear<=4},
+  pace:{name:'Ring General',target:'Finish with Stamina 3+',pass:b=>b.wind>=3},
+  brief:{name:'Booker’s Pick',target:'Deliver the booker’s show brief',pass:b=>!!b.production && briefSatisfied(b)},
+  heatheel:{name:'Heat Magnet',target:'Choose “Wind up the home crowd” before the bell and finish with Crowd 3+',
+    pass:b=>b.circuitPersona==='heel' && b.heat>=3}
 });
 const CIRCUIT_TRIALS=Object.freeze({
   bushido:{name:'Bushido',caller:'veteran',finish:'loss',target:'Trust 3+',art:'assets/action-poses/bushido-ready.webp',
@@ -6124,10 +6138,10 @@ function logoFor(name, place){
   return null;
 }
 function showMark(src, alt){
-  const logo = $('locLogo'), loc = $('loc'), link=$('locMarkLink');
+  const logo = $('locLogo'), link=$('locMarkLink');
   const v=Object.keys(VENUE_ART).find(v=>VENUE_ART[v].scene===curBg && PAINTED[curBg]?.logo===src) ||
     ({'assets/promos/wal.jpg':'awf','assets/promos/redgum.jpg':'bcw','assets/promos/framehouse.jpg':'av','assets/promos/clw.jpg':'widebay','assets/promos/kestrel.jpg':'pcyc'})[src];
-  loc.hidden = true;
+  // The mark is an optional link, not a replacement for the location name.
   logo.hidden = false;link.hidden=false;
   link.disabled=!v||!!s?.circuit;
   link.onclick=link.disabled?null:()=>openNotebook('promotions',{venue:v,presented:true});
@@ -6189,15 +6203,11 @@ function setLoc(name, place){
   $('vn').dataset.activity = activity ? (curBg === 'dayJob' ? 'job' : activity === 'Weights Gym' ? 'gym' : 'ring') : '';
   if (place !== undefined) $('place').textContent = activity && name !== activity
     ? activity + (place ? ' · ' + place : '') : place || '';
+  $('loc').textContent = name || '';
+  $('loc').hidden = !name;
   const hit = logoFor(name, place);
   if (hit) showMark(hit[0], hit[1]);
   else if (PAINTED[curBg]?.logo) showMark(PAINTED[curBg].logo,PAINTED[curBg].mark);
-  else {
-    $('locLogo').hidden = true;
-    $('locMarkLink').hidden = true;
-    $('loc').hidden = false;
-    $('loc').textContent = name || '';
-  }
   showPromotionIntro(name);
   if (name && name !== setLoc.shown && $('play').classList.contains('active') && !$('vn').classList.contains('in-bout')) {
     setLoc.shown = name;
@@ -6345,6 +6355,7 @@ const MOMENTS = {
   mow: { src:'assets/moments/mow-wide.png', portrait:'assets/moments/mow-tall.png', panel:'#243018', edge:'#d7e06a', ink:'#f7f3c8', pos:'center 62%' },
   gymHurt: { src:'assets/moments/gym-worried.png', panel:'#1c140f', edge:'#e08050', ink:'#ffe0c4', pos:'center 42%' },
   gymStrong: { src:'assets/moments/gym-mirror.png', panel:'#141820', edge:'#8eb4d4', ink:'#e4f0ff', pos:'center 28%' },
+  circuitTraining: { src:'assets/locations/off-ring/local-training.webp', room:'trainingHall', alt:'An empty training ring with mats stacked at the side.', panel:'#141e2d', edge:'#f2be60', ink:'#fff2df', pos:'center 53%' },
   lunchPoster: { src:'assets/moments/lunch-poster.png', panel:'#1a2834', edge:'#8eb4c8', ink:'#e4f2f8', pos:'center 42%' },
   flyerStudy: { src:'assets/moments/flyer-study.png', panel:'#1c2430', edge:'#9aa8c0', ink:'#e6eef8', pos:'center 40%' },
   mallFlyers: { src:'assets/moments/mall-flyers.png', panel:'#2a1c18', edge:'#e09060', ink:'#ffe4d0', pos:'center 46%' },
@@ -10072,7 +10083,12 @@ function renderQRes(it){
     it.done = true; fresh = true;
     updateBars(old); save();
   }
-  if (it.plate) setBg(it.plate);
+  if(s.circuit && it.kind==='gym'){
+    // Older saves can still contain a Story-only gym plate and the old
+    // mirror prose. Route the displayed receipt to neutral Circuit art.
+    setBg('circuitTraining');
+    setLoc('Ring training',Number.isInteger(it.w)?WEEKW[it.w]+' week':'Circuit practice');
+  }else if (it.plate) setBg(it.plate);
   if (it.kind==='party-crew-result') setBg('partyCrewDone');
   if (it.plate === 'firstPay') setLoc('The back door', 'After the show · First pay envelope');
   if (it.plate === 'firstShirtTable') setLoc('Redgum', 'Merch table · First sales');
@@ -10118,7 +10134,11 @@ function renderQRes(it){
     const {opp, tone, line, tag, masked, stars, best, streak, behind, job} = it.matchCard;
     extra = matchCard(opp, 'Match recap', line, tone, tag, 'opp', masked ? maskLabel() : billedName(), {masked, title:it.head, win:/^win by|^won the/i.test(it.head), stars, best, streak, behind, job});
   }
-  showResultView({ issue:it.kind, speaker:it.speaker, head:it.head, txt:it.txt, real:it.real || {}, injuryChanges:it.injuryChanges, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, matchPay:!!it.paySlip, accent:it.accent, onCont:nextQ });
+  const circuitGym=s.circuit && it.kind==='gym';
+  const cleanGymCopy=circuitGym ? it.txt.replace(/ At home she lifts the little one[\s\S]*?arm again\./,'').replace(/ You get home after dinner\.[\s\S]*?missed\./,'') : it.txt;
+  showResultView({ issue:it.kind, speaker:circuitGym?'Ring training':it.speaker,
+    head:circuitGym && it.head==='The mirror'?'A full ring session':it.head,
+    txt:cleanGymCopy, real:it.real || {}, injuryChanges:it.injuryChanges, chips:it.chips, mood:it.mood || moodFor(it.real || {}), fresh, slow:it.slow, extra, payday, matchPay:!!it.paySlip, accent:it.accent, onCont:nextQ });
   if (fresh && it.kind==='match' && it.faceVictory && extra) ComicHud.celebrate(extra,'victory');
   if (it.kind==='outreach-messages') $('choices').prepend(messagesButton(inboxItems().find(m=>m.id==='outreach:full')));
   if (it.comicPanels?.length) {
@@ -10242,6 +10262,15 @@ function rollWage(el, amt, animate){
 }
 
 function errandPool(w) {
+  if(s.circuit){
+    const requests=[
+      ['The hall needs another pair of hands to load the ring truck. It’s an unpaid evening.','You load the deck and tie down the last of the boards. The crew puts your name on the load-in list for next time.'],
+      ['The crew booked a work night to sort the gear and stock the van. They could use a hand.','You sort the gear and make sure everything has a place in the van. The crew thanks you before locking up.'],
+      ['The promotion needs help setting up chairs and barriers before the weekend show. It doesn’t pay.','You finish the rows and help clear the aisles. The booker sees your name on the crew sheet.']
+    ];
+    const [ask,done]=requests[(s.monthN+w)%requests.length];
+    return [{who:'circuit-crew',name:'Crew call',ask,done,kind:'circuit-crew'}];
+  }
   const n = s.monthN, sharp = who => (s.f['errandNo_' + who] || 0) >= 2, used = who => (s.f['errandYes_' + who] || 0) > 0;
   const list = [];
   const put = (who, name, ask, done, snub, kind) => list.push({ who, name, ask, done, snub, kind });
@@ -10424,7 +10453,7 @@ function openCareerInbox(selected,onClose) {
   draw(true);dialog.showModal();
 }
 function snubAsk(ask, beats) {
-  if (!ask) return beats;
+  if (!ask || ask.kind==='circuit-crew') return beats;
   const line = beats && beats[0];
   if (ask.kind === 'home') {
     if (line && typeof line.txt === 'string') line.txt += ' ' + ask.snub;
@@ -10439,6 +10468,7 @@ function snubAsk(ask, beats) {
   return beats;
 }
 function familyJab(w) {
+  if(s.circuit)return '';
   const lines = [
     'He sees the drawing in your bag. “Cute. I had a boy that age. He doesn’t use my name now. You’ll work twice as hard and still go home to them. That’s the weakness.”',
     '“My wife left during a title run. Best six months of my career.” He says it like advice. “Don’t let them make you soft.”',
@@ -10930,7 +10960,9 @@ function renderGap(it){
   const sp = $('speaker'); sp.textContent = 'Your Week'; sp.className = 'speaker narr'; setAccent(CAST.you.rim);
   const dl = $('dialogue'); dl.className = 'dialogue';
   const box = $('choices'); box.innerHTML = '';
-  const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = 'Choose a weeknight';
+  box.toggleAttribute('data-circuit-week',!!s.circuit);
+  $('dbox').toggleAttribute('data-circuit-week',!!s.circuit);
+  const lab = document.createElement('div'); lab.className = 'prompt-label'; lab.textContent = s.circuit?'Make a call for the week':'Choose a weeknight';
   const grid = document.createElement('div'); grid.className = 'acts'; grid.id = 'acts';
   grid.setAttribute('aria-label','Weekly activities');
   const next = s.mo.cal.findIndex((week, w) => w >= it.w && week.show && !week.missed && !week.crewOnly);
@@ -10997,7 +11029,8 @@ function renderGap(it){
   const home = ask && ask.kind === 'home';
   if (ask && !fundsFirst) acts.unshift(home
     ? { k:'errand', t:'Go with them', d:'The card can wait. This is the part of the week you want.', hits:['+Body'] }
-    : { k:'errand', t:'Help '+ask.name, d:'Unpaid. Takes the evening.', hits:['+1 Rep','−1 Body'] });
+    : { k:'errand', t:ask.kind==='circuit-crew'?'Help the ring crew':'Help '+ask.name,
+      d:ask.kind==='circuit-crew'?'Build a reputation with the crew. No pay or training falls.':'Unpaid. Takes the evening.', hits:['+1 Rep','−1 Body'] });
   acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (a.k === 'errand' ? (home ? ' home' : ' guilt') : ''); b.dataset.k = a.k;
     const fee = a.k === 'gym' ? (s.circuit ? CIRCUIT_RING_FEE : RING_SESSION_FEE) :
       a.k === 'weights' ? (gymDues()||s.f.gymSettledMonth===s.monthN?0:WEIGHTS_DUES) : a.k === 'comeback' ? COMEBACK_CLINIC_FEE : a.k === 'physio' ? PHYSIO_FEE : 0;
@@ -11073,10 +11106,13 @@ function renderGap(it){
     $('dbox').setAttribute('data-week-note','');
   } else {
     if(ask && !fundsFirst) {
-      setRight(ask.who,home?'h':'d',ask.name,home?'Wants you there':'Wants it for nothing');
-      sp.textContent=ask.name;sp.className='speaker';setAccent(CAST[ask.who].rim);
+      if(ask.kind!=='circuit-crew') {
+        setRight(ask.who,home?'h':'d',ask.name,home?'Wants you there':'Wants it for nothing');
+        sp.className='speaker';setAccent(CAST[ask.who].rim);
+      }
+      sp.textContent=ask.name;
     }
-    typeText(dl,ask ? ask.ask : fundsFirst
+    typeText(dl,ask && !fundsFirst ? ask.ask : fundsFirst
       ? 'Bills come first. Clock in to cover them.'
       : !s.circuit ? weekBookingPrompt(nextOffer,next,it.w,carried)
       : next === it.w ? 'You’re booked this Saturday. Fuel first.'
@@ -11111,9 +11147,10 @@ function doGap(it, k, creditor){
     s.mo.cal[it.w].gap = homeNight ? 'home' : 'errand';
     if (homeNight) s.mo.cal[it.w].home = true;
     s.f['errandYes_' + ask.who] = (s.f['errandYes_' + ask.who] || 0) + 1;
-    s.q.splice(s.qi, 1, R({ speaker:ask.name, who:ask.who, head:homeNight ? 'You were there' : 'No pay', txt:ask.done,
+    const crew=ask.kind==='circuit-crew';
+    s.q.splice(s.qi, 1, R({ speaker:ask.name, ...(crew?{}:{who:ask.who}), head:crew ? 'On the crew sheet' : homeNight ? 'You were there' : 'No pay', txt:ask.done,
       e:homeNight ? { bod:2 } : { bod:-1, rp:1 }, mood:homeNight ? 'h' : 'tired', w:it.w,
-      ctx:weekCtx(it.w, ask.name, homeNight ? 'home' : 'street') }));
+      ctx:weekCtx(it.w, ask.name, homeNight ? 'home' : crew?'hall':'street') }));
     busy = false;
     return renderQ();
   }
@@ -11224,7 +11261,8 @@ function recordImpact(impact) {
   return notes.length ? ' ' + notes.join(' ') : '';
 }
 function familyNight(k){
-  if (!s.circuit && ['gym','promo','rest','work','light'].includes(k)) {
+  if(s.circuit)return '';
+  if (['gym','promo','rest','work','light'].includes(k)) {
     const key='familyNight_'+k;
     if (s.f[key] || k==='rest' && s.f.bedtimeArtSeen) return '';
     s.f[key]=true;
@@ -11337,14 +11375,14 @@ function genGap(k, w){
         e:session.e,bumps:session.bumps,w,ctx,mood:'hurt'})];
       return [{t:'gym-call', w, ctx, site}];
     }
-    const place = hurt ? 'gymHurt' : 'gymStrong';
-    return [R({kind:'gym', speaker:'The Gym', head:hurt ? 'It won’t settle' : 'The mirror',
+    const place = 'circuitTraining';
+    return [R({kind:'gym', speaker:'Ring training', head:hurt ? 'Call it early' : 'A full ring session',
       txt:hurt
-        ? 'You sit on the bench and keep looking at the ' + INJURIES[site].name.toLowerCase() + '. The set can wait. This can’t. You wrap it, and you still feel it when you stand up. At home she lifts the little one and tells you to sit. She isn’t angry. She wants the arm to be an arm again.'
-        : 'Between sets you catch yourself in the mirror. The work is still there. You finish the round before you can talk yourself out of it.' + familyNight('gym'),
+        ? 'Your ' + INJURIES[site].name.toLowerCase() + ' still feels tight in the warm-up. You call it before the first round of falls. The session fee is already paid.'
+        : 'You work the full session: lock-ups, feeds and falls. The regulars see you stay through the last round. You leave sore, with another session on the books.',
       e:hurt ? {bod:-1, mon:-CIRCUIT_RING_FEE} : {bod:-2, mon:-CIRCUIT_RING_FEE, rp:2,...(circuitYear(s)?{sk:1}:{})},
       impact:hurt ? null : {[site]:2},
-      plate:place, w, ctx:weekCtx(w,'The Gym', place), mood:hurt ? 'hurt' : 'd'})];
+      plate:place, w, ctx:weekCtx(w,'Ring training', place), mood:hurt ? 'hurt' : 'd'})];
   }
   if (k === 'media') {
     const clip = s.f.matchHighlights === 'clip';
@@ -17697,10 +17735,10 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
   const live=animate && !FAST && !reduced;
   // Warm the actual SVG image, not just an offscreen Image decoder. Keep
   // the mat cel in the paint tree before the falling cel hands over.
-  const warmRebound=!!entry?.aspect && !reduced &&
-    (it.b.reboundRun==='incoming' || last?.move==='rebound-clothesline');
-  $('boutArt').toggleAttribute('data-rebound-mat-ready',warmRebound);
-  if(warmRebound)layoutOpponentDown($('boutArt'),entry,'impact');
+  const warmLanding=!!entry?.aspect && !reduced && !pin &&
+    (it.b.reboundRun==='incoming' || !last || ['slam','npc-slam','clothesline','dropkick','sidekick','bigboot','arm-drag'].includes(impact));
+  $('boutArt').toggleAttribute('data-mat-cel-ready',warmLanding);
+  if(warmLanding && liveOpponentDown?.item!==it)layoutOpponentDown($('boutArt'),entry,'impact');
   const followsGround=last && ['ground-leg-drop','ground-elbow-drop','ground-back-off'].includes(last.move);
   const risePath=entry && OPPONENT_RISE_ART[opponentSellingArt(stance,opponentSellBilling(it))];
   const rise=risePath && warmRingPersona(risePath);
@@ -17942,9 +17980,24 @@ function layoutMoveAccent(art) {
     layoutWhipBrace(center,brace);
     return;
   }
-  const sprite=matchPoseReady[combatPoseKey(art.dataset.actionGear,pose)];
+  const circuitSlam=pose==='slam' && art.dataset.circuitActionKit &&
+    NPC_POSE_CACHE[art.dataset.circuitActionKit]?.slam;
+  const sprite=circuitSlam || matchPoseReady[combatPoseKey(art.dataset.actionGear,pose)];
   if(!pose || !sprite?.aspect)return;
   const image=$('boutActionArt'), shadow=$('boutKickShadow');
+  if(circuitSlam){
+    // The same full-length cel is authored for an opponent on the right.
+    // Mirror the entire silhouette onto the player's side and keep the
+    // release on the rival's canvas mark, without borrowing Bushido's kit.
+    const height=96,width=height*circuitSlam.aspect,left=center-24-width*.86;
+    if(image.getAttribute('href')!==circuitSlam.url)image.setAttribute('href',circuitSlam.url);
+    for(const [attr,val] of Object.entries({x:left,y:140-height,width,height}))
+      image.setAttribute(attr,val);
+    image.setAttribute('transform','translate('+(2*left+width)+' 0) scale(-1 1)');
+    for(const [attr,val] of Object.entries({cx:left+width*.54,cy:139,rx:width*.30}))
+      shadow.setAttribute(attr,val);
+    return;
+  }
   if(pose==='forearm'){
     // Trimmed cel: the near boot is planted independently of the opponent's
     // farther mat plane. Key the forearm, not the whole body, to the contact.
@@ -19832,6 +19885,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   delete art.dataset.moveSetup;
   art.removeAttribute('data-chop-aim');
   delete art.dataset.actionGear;
+  delete art.dataset.circuitActionKit;
+  $('boutActionArt').removeAttribute('transform');
   delete art.dataset.slamInsert;
   delete art.dataset.slamTrail;
   delete art.dataset.npcPose;
@@ -19862,8 +19917,13 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   }
   if(moveBeat) {
     art.dataset.actionFx=impact;
-    const merc = !!b.mask;
+    const merc = mercRingLook(b);
     const key = combatPoseKey(merc?'merc':'bushido',impact);
+    if(impact==='slam' && roster?.style && !b.tag && !b.drill && !turn &&
+       NPC_POSE_CACHE[roster.style]?.slam?.aspect){
+      art.dataset.circuitActionKit=roster.style;
+      art.dataset.actionPose='slam';
+    }
     const whip=impact==='rebound-run' && !merc &&
       matchPoseReady['bushido-wrist-setup']?.aspect && matchPoseReady['bushido-rebound-brake']?.aspect;
     // The forearm cel belongs to Robby only while he's the legal wrestler.
@@ -20959,6 +21019,22 @@ function mountCallCarousel(box,heading,count,open,locked) {
   document.fonts.ready.then(()=>{if(nav.isConnected)draw();});
 }
 let resizeCallDeck=0;
+// Make a genuinely overflowing story reading well keyboard-scrollable
+// without adding a tab stop to each short caption or changing match input.
+const storyReadingWell = $('dbox');
+const syncStoryReadingWell = () => {
+  const playable = $('play').classList.contains('active') && !$('vn').classList.contains('in-bout');
+  const overflow = playable && storyReadingWell.clientHeight > 0 &&
+    storyReadingWell.scrollHeight > storyReadingWell.clientHeight + 2 &&
+    /^(auto|scroll)$/.test(getComputedStyle(storyReadingWell).overflowY);
+  if (overflow) storyReadingWell.tabIndex = 0;
+  else storyReadingWell.removeAttribute('tabindex');
+};
+if (typeof ResizeObserver !== 'undefined') {
+  const storyReadingWatch = new ResizeObserver(syncStoryReadingWell);
+  storyReadingWatch.observe(storyReadingWell);
+  storyReadingWatch.observe($('dialogue'));
+}
 window.addEventListener('resize',()=>{
   cancelAnimationFrame(resizeCallDeck);
   resizeCallDeck=requestAnimationFrame(()=>document.querySelector('.match-call-pages')?.refreshPrint?.());
@@ -22753,8 +22829,9 @@ function renderCourse(it){
   lab.textContent = it.block === 2 ? 'The second block' : 'Paying for training';
   box.append(lab);
   dl.parentNode.querySelector('.course-board')?.remove();
-  // Tall screens show the board under his line; short ones put it above the options.
-  if (innerHeight < 700) box.append(coursePriceBoard(it)); else dl.after(coursePriceBoard(it));
+  // Costs stay with the decisions, outside the independently scrolling copy.
+  // CSS reflows the same board when the window is resized mid-scene.
+  box.append(coursePriceBoard(it));
   for (const option of courseButtons(it)) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -24855,6 +24932,7 @@ document.addEventListener('keydown', ev => {
     return;
   }
   if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  if (a === storyReadingWell && storyReadingWell.tabIndex === 0 && ev.key === ' ') return; // Let a focused reading well scroll.
   // Held keys otherwise repeat into the new screen, skipping the result.
   if (ev.repeat && !['INPUT','TEXTAREA','SELECT'].includes(tag) && !a?.isContentEditable) { ev.preventDefault(); return; }
   if (tag === 'SELECT' || tag === 'BUTTON' || tag === 'TEXTAREA' || tag === 'SUMMARY') return;
@@ -24966,8 +25044,17 @@ const KAYFABE_DOWN_KEYS=Object.freeze({
   duke:'bcw-scarred',bull:'arrogant-red-white',accountant:'royal-purple',clean:'k-crouch',leroy:'leroy'
 });
 const KAYFABE_NPC_CELS=Object.freeze({rocco:'rocco',shane:'shane',tex:'tex',cal:'cal',nate:'nate',lucky:'lucky',connor:'connor',duke:'duke',bull:'bull',accountant:'accountant',clean:'clean',cleric:'declan',damian:'venom'});
+const KAYFABE_CALL_ATTACKS=Object.freeze({
+  bushido:'assets/action-poses/bushido-chop.webp',merc:'assets/action-poses/merc-clothesline.webp',
+  robby:'assets/action-poses/robby-forearm.webp',cal:'assets/wrestlers/action/cal-strike-contact-drive.webp',
+  clean:'assets/wrestlers/action/clean-strike-contact-sweep.webp',tex:'assets/wrestlers/action/tex-strike-contact-forearm.webp',
+  shane:'assets/wrestlers/action/shane-strike-contact-pivot.webp'
+});
 function kayfabePose(key,pose='ready') {
   let art;
+  if(pose==='call-attack')art=KAYFABE_CALL_ATTACKS[key]||
+    (KAYFABE_NPC_CELS[key]?'assets/wrestlers/action/'+KAYFABE_NPC_CELS[key]+'-strike.webp':KAYFABE_SPOTLIGHT[key]);
+  if(pose==='choke-lift'&&key==='merc')art='assets/action-poses/merc-chokeslam-lift.webp';
   if(pose==='grip')art=key==='bushido'?'assets/action-poses/bushido-wrist-setup.webp':KAYFABE_SPOTLIGHT[key];
   if(pose==='cover')art=KAYFABE_NPC_CELS[key]?'assets/wrestlers/action/'+KAYFABE_NPC_CELS[key]+'-cover.webp':
     ['bushido','merc','robby'].includes(key)?'assets/action-poses/pin/'+key+'-cover.webp':KAYFABE_SELLS[key];
@@ -24991,17 +25078,18 @@ function kayfabeRingPoses(run) {
   if(run.phase!=='match')return ['ready','ready'];
   if(run.cover)return ['down','cover'];
   if(run.lastVisual==='signature'&&run.player==='robby')return ['signature','down'];
+  if(run.lastVisual==='signature'&&run.player==='merc')return ['ready',run.other<=2?'down':'sell'];
   if(run.lastVisual==='hold')return ['grip','sell'];
   if(run.lastVisual==='rival-charge')return ['sell','charge'];
-  if(run.lastVisual==='counter')return ['spotlight',run.other<=0?'down':'sell'];
+  if(run.lastVisual==='counter')return ['ready',run.other<=0?'down':'sell'];
   if(['kickout','ropes'].includes(run.lastVisual)){
     if(run.escapeSide==='player')return ['rise','ready'];
     return run.escapeSide==='rival'?['ready','rise']:['ready','ready'];
   }
-  if(run.other<=2 && run.momentum>=2)return [run.lastVisual==='signature'?'signature':run.lastVisual==='rival'?'spotlight':'ready','down'];
+  if(run.other<=2 && run.momentum>=2)return [run.lastVisual==='signature'?'signature':'ready','down'];
   if(run.lastVisual==='signature')return ['signature','sell'];
-  if(run.lastVisual==='rival')return ['spotlight','sell'];
-  if(run.lastVisual==='player')return ['sell','spotlight'];
+  if(run.lastVisual==='rival')return ['ready','sell'];
+  if(run.lastVisual==='player')return ['sell','ready'];
   if(run.lastVisual==='trade')return ['sell','sell'];
   if(run.lastVisual==='recover')return ['rise',kayfabeTell(run)==='brace'?'ready':'spotlight'];
   return ['ready',kayfabeTell(run)==='brace'?'ready':'spotlight'];
@@ -25453,6 +25541,7 @@ function kayfabeRead(){
   }catch{return null;}
 }
 const KAYFABE_PACKAGES=Object.freeze({
+  empty:{art:'assets/kayfabe/empty-entrance.webp',bug:'ENTRANCE CAM · NO FOLLOWER'},
   blackout:{art:'assets/kayfabe/empty-entrance.webp',bug:'LIVE · NO SIGN OF THE WRESTLER'},
   mask:{art:'assets/kayfabe/hollow-mask.webp',bug:'ENTRANCE CAM · THE HOLLOW ENFORCER'},
   court:{art:'assets/kayfabe/lucky-court.webp',bug:'REPLAY · EXHIBIT A'},
@@ -25461,15 +25550,25 @@ const KAYFABE_PACKAGES=Object.freeze({
   cage:{art:'assets/kayfabe/steel-cage.webp',bug:'CAM 02 · INSIDE THE CAGE'},
   replay:{art:'assets/kayfabe/blackout-replay.webp',bug:'REPLAY · BACKSTAGE FEED'},
   title:{art:'assets/entrances/venue-tv.webp',bug:'MAIN EVENT · TITLE ON THE LINE'},
-  finale:{art:'assets/entrances/venue-tv.webp',bug:'SEASON FINALE · SIGN-OFF'},
+  finale:{art:'assets/kayfabe/title-night.webp',bug:'SEASON FINALE · SIGN-OFF'},
   sacrifice:{art:'assets/kayfabe/leroy-coffin.webp',bug:'LIVE · THE SACRIFICE'},
   intro:{art:'assets/entrances/venue-tv.webp',bug:'HEAT SPORTS · LIVE FROM THE ARENA'}
+});
+const KAYFABE_CUTS=Object.freeze({
+  signing:[['signing','The contract desk']],
+  blackout:[['blackout','Missing from the entrance'],['replay','A figure on the backstage feed']],
+  mask:[['mask','The Hollow Enforcer']],
+  empty:[['empty','The entrance stays empty']],
+  replay:[['replay','The backstage replay']],
+  court:[['court','Lucky submits the tape']],
+  altar:[['altar','The original Showdown belt']]
 });
 function kayfabePackage(run,attract) {
   if(!run)return attract==='opening'?'intro':'';
   if(run.phase==='finale')return run.player==='leroy'?'sacrifice':'finale';
   if(run.saga){
     if(run.round===4 && run.phase==='card')return 'blackout';
+    if(run.round===5 && run.player==='cleric' && run.angles[3]==='alone' && run.phase==='card')return 'empty';
     if(run.round===5 && (run.phase==='card' || run.phase==='match' && run.active?.thrall))return 'mask';
     if(run.round===6 && run.phase==='card')return 'court';
     if([9,10].includes(run.round) && run.phase==='card')return 'altar';
@@ -25511,6 +25610,26 @@ function leaveKayfabe() {
   kayfabeRun=null;showScreen('title');$('kayfabeBtn').focus();
 }
 let kayfabeRingObserver;
+function animateKayfabeFootwork(table,run,beat) {
+  if(run.phase!=='match'||run.cover||FAST||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  // Additive movement: keep the strike and sell transforms untouched.
+  // A separate pace for each side makes the idle feel like two people.
+  for(const star of table.querySelectorAll('.ktv-star:is([data-pose=ready],[data-pose=sell],[data-pose=spotlight],[data-pose=rise])')){
+    const blue=star.dataset.corner==='blue',gassed=blue&&run.wind<=2;
+    const image=star.querySelector(':scope > img');
+    const delay=beat?(beat.ms+45):0,side=blue?1:-1;
+    const breathe=gassed?'1.023 1.045':'1.016 1.030';
+    image.animate([
+      {scale:'1 1',transformOrigin:'50% 99%'},
+      {scale:breathe,transformOrigin:'50% 99%'},
+      {scale:'1 1',transformOrigin:'50% 99%'}
+    ],{duration:blue?(gassed?1360:2150):2430,delay,iterations:Infinity,easing:'ease-in-out',id:'ktv-breathe'});
+    if(star.dataset.pose==='ready'||star.dataset.pose==='spotlight'){
+      star.animate([{translate:'0 0'},{translate:(side*8)+'px 0'},{translate:(side*-3)+'px 0'},{translate:'0 0'}],
+        {duration:blue?3450:3970,delay,iterations:Infinity,easing:'ease-in-out',id:'ktv-footwork'});
+    }
+  }
+}
 // Presentation follows the resolved call; a remount or loaded save never
 // replays a hit. Ready/recoil cels are decorative, and controls stay live.
 let tvPrewarmKey='',tvPrewarmCels=[];
@@ -25520,8 +25639,9 @@ function prewarmKayfabeBeat(run,rival) {
   if(key===tvPrewarmKey)return;
   tvPrewarmKey=key;
   const paths=[...new Set([run.player,rival].flatMap(wrestler=>
-    ['signature','sell','cover','down'].map(pose=>kayfabePose(wrestler,pose))))];
+    ['ready','signature','sell','call-attack','cover','down'].map(pose=>kayfabePose(wrestler,pose))))];
   if(run.player==='robby')paths.push('assets/action-poses/robby-forearm.webp');
+  if(run.player==='merc')paths.push(kayfabePose('merc','choke-lift'));
   tvPrewarmCels=paths.map(path=>{const img=new Image();img.src=artworkURL(path);return img;});
 }
 function kayfabeExchangeBeat(run,key,wasCover) {
@@ -25532,6 +25652,7 @@ function kayfabeExchangeBeat(run,key,wasCover) {
   if(run.lastVisual==='kickout')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:420,hit:.12,sounds:['pinSlap']};
   if(run.lastVisual==='ropes')return {kind:'escape',side:run.escapeSide==='rival'?'red':'blue',ms:365,hit:0,sounds:['ropes']};
   if(run.lastVisual==='signature' && run.player==='robby')return {kind:'splash',side:'blue',ms:1800,hit:1.133,sounds:['slam']};
+  if(run.lastVisual==='signature'&&run.player==='merc')return {kind:'signature',side:'blue',ms:1430,hit:.91,chokeslam:true,sounds:['slam']};
   if(run.lastVisual==='signature')return {kind:'signature',side:'blue',ms:610,hit:.19,
     ground:run.player==='lucky',sounds:run.player==='merc'||run.player==='robby'?['slam']:['strike']};
   if(run.lastVisual==='hold')return {kind:'hold',side:'blue',ms:520,hit:.16,sounds:['lock']};
@@ -25581,6 +25702,7 @@ function renderKayfabe(beat=null){
         span.style.setProperty('--ktv-cel','url("'+artworkURL(path)+'")');
         const looksLeft=path===a.art?WALKOUT_IDLE_LEFT.has(key)&&key!=='rocco':
           state==='cover' && /-cover\.webp$/.test(path) ? key!=='robby' :
+          state==='call-attack' && path.startsWith('assets/wrestlers/action/') ? true :
           key==='shane'&&path===KAYFABE_SPOTLIGHT.shane;
         span.classList.toggle('ktv-face-inward',shown ? shown.mirror : state!=='down'&&looksLeft!==(side==='red'));
         v.append(span);
@@ -25600,8 +25722,31 @@ function renderKayfabe(beat=null){
             cel('sell','knock-reel');
           }
         }
+      } else if(beat.chokeslam){
+        const shown=beat.from?.[side];
+        if(Number.isFinite(shown?.mark))v.style.setProperty('--ktv-choke-start',shown.mark+'%');
+        if(side==='blue'){
+          cel(shown?.pose||'ready','choke-load',shown);
+          cel('choke-lift','choke-lift');
+          cel('signature','choke-drive');
+        }else{
+          cel(shown?.pose==='down'?'sell':shown?.pose||'ready','choke-air',shown?.pose==='down'?null:shown);
+          cel('down','choke-mat');
+          if(pose!=='down')cel('rise','choke-rise');
+        }
       } else if(beat.kind==='pin'){
         cel(side===beat.side?'cover':'down','pin');
+      } else if(['strike','counter','trade'].includes(beat.kind)){
+        // Keep the actual run's result. The exchange shows who throws
+        // the blow before handing back to the normal ring poses.
+        const trading=beat.kind==='trade', first=side===(trading?'blue':beat.side);
+        const shown=beat.from?.[side];
+        v.dataset.callRole=trading?(first?'trade-lead':'trade-reply'):(first?'strike-lead':'strike-receive');
+        if(Number.isFinite(shown?.mark))v.style.setProperty('--ktv-call-start',shown.mark+'%');
+        cel(shown?.pose||'ready','call-load',shown);
+        if(first||trading)cel('call-attack',first?'call-first':'call-reply');
+        if(trading&&!first)cel('sell','call-sell-early');
+        if(!trading&&!first&&pose==='down')cel('sell','call-fall');
       } else if(beat.kind!=='escape'){
         // Reuse the already decoded outgoing image for the load. If an
         // input arrives before it decoded, do not hide the resolved fighter.
@@ -25616,6 +25761,7 @@ function renderKayfabe(beat=null){
     v.append(img,el('figcaption','',a.name));return v;};
   const table=el('div','ktv-board');
   const feed=kayfabePackage(run,kayfabeIntro), packageArt=KAYFABE_PACKAGES[feed];
+  const cuts=run?.phase==='card'?KAYFABE_CUTS[feed]:null;
   if(packageArt) {
     table.dataset.feed=feed;
     table.style.setProperty('--ktv-feed','url("'+artworkURL(packageArt.art)+'")');
@@ -25706,6 +25852,7 @@ function renderKayfabe(beat=null){
         const {width,height}=entry.contentRect;
         if(!width||!height)return;
         const span=400*width/height;
+        table.style.setProperty('--ktv-choke-h',height+'px');
         // Match Rocco's prone head and ribcage to his standing artwork;
         // width is authored from ring height rather than the generic roster lane.
         table.style.setProperty('--ktv-rocco-ground-width',Math.min(width*.46,height*.865)+'px');
@@ -25812,9 +25959,11 @@ function renderKayfabe(beat=null){
             const from=Object.create(null);
             for(const side of ['blue','red']){
               const outgoing=panel.querySelector('.ktv-board[data-ring] > .ktv-star[data-corner='+side+'] > img');
-              if(outgoing?.complete && outgoing.naturalWidth)from[side]={
-                path:outgoing.currentSrc||outgoing.src,mirror:outgoing.classList.contains('ktv-face-inward'),pose:outgoing.parentElement.dataset.pose
-              };
+              if(outgoing?.complete && outgoing.naturalWidth){
+                const fighter=outgoing.parentElement, board=fighter.parentElement.getBoundingClientRect(), rect=fighter.getBoundingClientRect();
+                from[side]={path:outgoing.currentSrc||outgoing.src,mirror:outgoing.classList.contains('ktv-face-inward'),
+                  pose:fighter.dataset.pose,mark:board.width?100*(rect.left+rect.width/2-board.left)/board.width:null};
+              }
             }
             if(!kayfabeCall(run,key))return;
             tvBodyIncident={run,turn:run.turn,you:tvBodyDelta(own,run.damage),rival:tvBodyDelta(rival,run.theirDamage)};
@@ -25834,7 +25983,8 @@ function renderKayfabe(beat=null){
                 if(run.phase==='recap')cue(['bell'],quiet?.4:.65);
               } else {
                 if(nextBeat.kind==='splash'&&!quiet&&nextBeat.from?.red?.pose!=='down')cue(['strike'],.18);
-                cue(nextBeat.sounds,quiet?0:nextBeat.hit);
+                if(nextBeat.kind==='trade'&&!quiet)nextBeat.sounds.forEach((sound,i)=>cue([sound],nextBeat.hit+i*.105));
+                else cue(nextBeat.sounds,quiet?0:nextBeat.hit);
                 if(run.lastVisual==='signature'&&run.other<=2&&!['merc','robby'].includes(run.player))
                   cue(['mat'],quiet?.10:.35);
               }
@@ -25857,7 +26007,16 @@ function renderKayfabe(beat=null){
     if(feed==='altar')table.dataset.occult='true';
     const signing=feed==='signing';
     const poses=kayfabeRingPoses(run);
-    table.append(star(run.player,'blue',poses[0]),
+    if(cuts){
+      table.dataset.cutscene=feed;
+      if(cuts.length>1)table.dataset.cutPair='';
+      for(const [channel,caption] of cuts){
+        const frame=el('figure','ktv-cut-frame');
+        frame.dataset.channel=channel;
+        const shot=el('img');shot.alt='';shot.src=artworkURL(KAYFABE_PACKAGES[channel].art);
+        frame.append(shot,el('figcaption','ktv-cut-label',caption));table.append(frame);
+      }
+    }else table.append(star(run.player,'blue',poses[0]),
       el('b','ktv-vs',signing?'SIGN':'VS'),
       star(signing?run.ally:rival,signing?'gold':'red',poses[1]));
     if(table.hasAttribute('data-ring')){
@@ -25866,10 +26025,11 @@ function renderKayfabe(beat=null){
         table.dataset.hitBeat=beat.kind;table.dataset.hitSide=beat.side;
         if(beat.kind==='pin')table.dataset.hitCount=String(beat.sounds.length);
         table.style.setProperty('--ktv-beat-ms',beat.ms+'ms');
+        if(beat.chokeslam)table.dataset.chokeslam='';
         // Drive the ring from the same instant as the landing sound, not
         // from the wind-up or a strike that leaves both wrestlers standing.
         if(beat.kind==='splash'||beat.kind==='signature'&&(beat.ground||beat.sounds[0]==='slam')){
-          table.dataset.matImpact=beat.kind==='splash'?'heavy':'solid';
+          table.dataset.matImpact=beat.kind==='splash'||beat.chokeslam?'heavy':'solid';
           table.style.setProperty('--ktv-mat-at',beat.hit+'s');
         }
         const firstStar=table.querySelector('.ktv-star');
@@ -25894,7 +26054,7 @@ function renderKayfabe(beat=null){
               ? '<svg viewBox="0 0 96 64"><path d="M24 8q-17 22 0 43M39 13q-12 17 0 35M71 8q17 22 0 43M56 13q12 17 0 35" fill="none" stroke="#231932" stroke-width="6" stroke-linecap="round"/><path d="M24 8q-17 22 0 43M39 13q-12 17 0 35M71 8q17 22 0 43M56 13q12 17 0 35" fill="none" stroke="#dfe9ff" stroke-width="2.4" stroke-linecap="round"/></svg>'
               : '<svg viewBox="0 0 110 76"><path d="M5 59l42-13L30 67Zm35-37L58 0l-3 29ZM72 34l32-15-20 26Zm-8 15 43 17-49-1Z" fill="#ffcb65" stroke="#291829" stroke-width="3" stroke-linejoin="round"/></svg>';
           draw('ktv-hit-ink',accent);
-          const words={splash:'THOOM!',signature:'BOOM!',strike:'CRACK!',counter:'WHAM!',trade:'BAM! BAM!',hold:'LOCKED!',escape:run.lastVisual==='ropes'?'BREAK!':'UP!'};
+          const words={splash:'THOOM!',signature:beat.chokeslam?'THOOM!':'BOOM!',strike:'CRACK!',counter:'WHAM!',trade:'BAM! BAM!',hold:'LOCKED!',escape:run.lastVisual==='ropes'?'BREAK!':'UP!'};
           const stamp=el('b','ktv-comic-sound',words[beat.kind]);stamp.setAttribute('aria-hidden','true');
           table.append(stamp);
         }
@@ -25916,6 +26076,7 @@ function renderKayfabe(beat=null){
       table.append(bill);
     }
     panel.append(table);
+    if(table.hasAttribute('data-ring'))animateKayfabeFootwork(table,run,beat);
   }
   if(!run && kayfabeIntro==='select')panel.querySelector('[aria-pressed=true], [data-fighter]')?.focus({preventScroll:true});
   else controls.querySelector('button')?.focus({preventScroll:true});
