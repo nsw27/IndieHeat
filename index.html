@@ -2010,20 +2010,6 @@
   #game #vn.in-bout #choices[data-call-deck=carousel] > .move-slide-confirm:is(:hover,:focus-visible):not(:disabled) {
     background:#ffe19a;outline:2px solid #fff0c8;outline-offset:2px;
   }
-  #game #vn.in-bout #choices[data-call-deck=carousel] :is(.move-slide-confirm,.move-slide-arrow):not(:disabled) {
-    animation:move-choice-glow 1.8s ease-in-out infinite;
-  }
-  #game #vn.in-bout #choices[data-call-deck=carousel] > .move-slide-confirm:not(:disabled) {
-    animation-name:move-confirm-throb;
-  }
-  @keyframes move-choice-glow {
-    0%,100% { box-shadow:0 0 0 1px #ffdc7250;filter:brightness(1); }
-    50% { box-shadow:0 0 11px 1px #ffe19a9e;filter:brightness(1.15); }
-  }
-  @keyframes move-confirm-throb {
-    0%,100% {box-shadow:0 0 0 1px #ffdc7250;filter:brightness(1);}
-    50% {box-shadow:0 0 13px 2px #ffe19ac2;filter:brightness(1.13);}
-  }
   #game #vn.in-bout #choices[data-call-deck=carousel] .move-slide-stats {
     display:flex;flex-wrap:wrap;gap:4px;margin-block:3px;
   }
@@ -2037,9 +2023,6 @@
   }
   #game #vn.in-bout #choices[data-call-deck=carousel] .move-slide-stats > strong[data-impact=gain] {background:#153b2e;color:#c8fadd;border-color:#80dcb4;}
   #game #vn.in-bout #choices[data-call-deck=carousel] .move-slide-stats > strong[data-impact=cost] {background:#46232d;color:#ffd7cc;border-color:#ed998a;}
-  @media (prefers-reduced-motion:reduce) {
-    #game #vn.in-bout #choices[data-call-deck=carousel] :is(.move-slide-confirm,.move-slide-arrow):not(:disabled) {animation:none;}
-  }
   @media(max-width:600px) {
     #game #vn.in-bout .main > #choices[data-call-deck=carousel] {grid-template-columns:36px minmax(0,1fr) 36px;max-height:30dvh;}
     #game #vn.in-bout #choices[data-call-deck=carousel] > .move-slide-card {max-height:24dvh;}
@@ -13083,6 +13066,30 @@ function cancelChallengeJobs() {
   for (const job of challengeJobs) cancelChallengeJob(job);
 }
 
+// Physical inputs act on the down edge; the trailing click must not count
+// again. Keyboard shortcuts, gamepad A (rising edge) and assistive clicks
+// still use the same handler.
+function bindChallengePress(button, press, pointerSurface=button) {
+  const act=()=>{
+    if(button.disabled || !button.isConnected || document.hidden || $('careerNotebook').open)return;
+    press();
+  };
+  button.onclick=e=>{if(e.detail===0)act();};
+  const onDown=e=>{
+    if(e.button!==0 || !e.isPrimary || button.disabled)return;
+    e.preventDefault();
+    button.focus({preventScroll:true});
+    act();
+  };
+  button.addEventListener('pointerdown',onDown);
+  if(pointerSurface!==button)pointerSurface.addEventListener('pointerdown',onDown);
+  button.addEventListener('keydown',e=>{
+    if(e.key!=='Enter'&&e.key!==' ')return;
+    e.preventDefault();e.stopPropagation();
+    if(!e.repeat && !e.isComposing)act();
+  });
+}
+
 const TIMING_BURST = { perfect:['PERFECT!','DEAD ON!','YES!'], hit:['NICE!','ON THE BEAT!','CLEAN!'], early:['EARLY!','TOO SOON!','WAIT!'], late:['LATE!','A BEAT LATE!','GONE!'] };
 function runTimingBeat(box, prompt, onDone, opts = {}) {
   box.replaceChildren();
@@ -13099,15 +13106,21 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   const isPin=opts.tag==='pin', isHeel=opts.tag==='heel360', isChop=opts.tag==='chop', pressTimed=isPin||isHeel||isChop;
   const coverMatch=isPin ? opts.match : null;
   let origin=0, shown=0, frame;
-  const markerPosition=()=>{
-    const mr=marker.getBoundingClientRect(), tr=track.getBoundingClientRect();
-    return Math.min(1,Math.max(0,(mr.left+mr.width/2-tr.left-track.clientLeft)/Math.max(1,track.clientWidth)));
-  };
-  const sweepMs=(opts.speed||1.4)*1000*(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.25 : 1);
+  const sweepMs=(opts.speed||1.4)*1000*(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.55 : 1);
+  function needle(pct) {
+    marker.style.left=(pct*100)+'%';
+    marker.style.translate='-50% 0';
+  }
   const showNeedle=()=>{
     if (!beat.isConnected || beat.dataset.ready!=='true' || beat.dataset.quality) return;
-    shown=isPromo ? ((challengeNow()-origin)%sweepMs)/sweepMs : markerPosition();
-    if(isPromo)marker.style.left=(shown*100)+'%';
+    if(document.hidden || $('careerNotebook').open || challengePausedAt!==null) {
+      frame=requestAnimationFrame(showNeedle);return;
+    }
+    const cycle=((challengeNow()-origin)%sweepMs)/sweepMs;
+    // Read the same position as the last drawn frame, not a separately
+    // running CSS animation or a marker sampled at release.
+    shown=isPromo ? cycle : 1-Math.abs(1-cycle*2);
+    needle(shown);
     const ready=shown>=lo&&shown<=hi;
     beat.toggleAttribute('data-hit-window',ready);
     if(pressTimed) {
@@ -13118,7 +13131,8 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
   };
   zone.style.left = (lo * 100) + '%'; zone.style.width = ((hi - lo) * 100) + '%';
   beat.style.setProperty('--timing-centre', (mid * 100) + '%');
-  marker.style.animationDuration = (opts.speed || 1.4) + 's';
+  marker.style.animation = 'none';
+  needle(0);
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'choice-btn timing-hit';
@@ -13143,13 +13157,12 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
       origin=challengeNow();shown=0;frame=requestAnimationFrame(showNeedle);
       return;
     }
-    const pct = isPromo ? shown : markerPosition();
+    const pct = shown;
     const hit = pct >= lo && pct <= hi;
     const quality = !hit ? (pct < lo ? 'early' : 'late') : Math.abs(pct - mid) <= half / 3 ? 'perfect' : 'hit';
     beat.dataset.result = hit ? 'hit' : 'miss';
     beat.dataset.quality = quality;
-    marker.style.animation = 'none';
-    marker.style.left = isPromo ? (pct * 100)+'%' : 'calc(' + (pct * 100) + '% - 4px)';
+    needle(pct);
     const words = TIMING_BURST[quality], burst = beat.querySelector('.timing-burst');
     burst.textContent = words[Math.floor(Math.random() * words.length)];
     if (opts.bought) burst.textContent += ' · ' + (hit ? opts.bought.hit : opts.bought.miss);
@@ -13158,32 +13171,8 @@ function runTimingBeat(box, prompt, onDone, opts = {}) {
     playCues([hit ? (quality === 'perfect' ? 'perfect' : 'success') : 'blockedMove']);
     settle(hit,quality);
   };
-  btn.onclick=press;
-  if(isPromo){
-    track.setAttribute('aria-hidden','true');
-    track.addEventListener('pointerdown',e=>{if(e.button===0 && !btn.disabled){e.preventDefault();press();btn.focus({preventScroll:true});}});
-    btn.addEventListener('pointerdown',e=>{if(e.button===0 && beat.dataset.ready==='true'){e.preventDefault();press();}});
-    btn.addEventListener('keydown',e=>{
-      if(beat.dataset.ready==='true' && (e.key===' '||e.key==='Enter')){e.preventDefault();e.stopPropagation();if(!e.repeat)press();}
-    });
-  }
-  if (pressTimed) {
-    // Judge the visible needle at the instant of the press, not at release.
-    // Native clicks still cover assistive activation; a physical press must
-    // not also start/judge the count a second time on its trailing click.
-    btn.onclick=e=>{if(e.detail===0)press();};
-    btn.addEventListener('pointerdown',e=>{
-      if(e.button!==0 || !e.isPrimary)return;
-      e.preventDefault();
-      btn.focus({preventScroll:true});
-      press();
-    });
-    btn.addEventListener('keydown',e=>{
-      if(e.key!==' '&&e.key!=='Enter')return;
-      e.preventDefault();e.stopPropagation();
-      if(!e.repeat)press();
-    });
-  }
+  if(isPromo)track.setAttribute('aria-hidden','true');
+  bindChallengePress(btn,press,isPromo?track:btn);
   beat.append(btn);
   const secondary = addMatchBack(beat,opts.onBack ? () => {
     if (beat.dataset.ready==='true') return;
@@ -13274,10 +13263,7 @@ function runLiftChallenge(box, plan, onDone, onBack) {
     if(left===0)finish('late');
     else tickJob=delayChallenge(wrap,tick,42);
   }
-  tap.addEventListener('keydown',e=>{
-    if(e.repeat&&(e.key==='Enter'||e.key===' '))e.preventDefault();
-  });
-  tap.onclick=()=>{
+  bindChallengePress(tap,()=>{
     if(done||document.hidden||$('careerNotebook').open)return;
     if(started===null) { started=challengeNow(); if(back) back.hidden=true; }
     const left=Math.max(0,plan.ms-(challengeNow()-started));
@@ -13287,7 +13273,7 @@ function runLiftChallenge(box, plan, onDone, onBack) {
     if(taps===1 || taps===Math.ceil(plan.taps/2))playCues(['lock']);
     if(taps>=plan.taps)finish('hit');
     else if(taps===1)tick();
-  };
+  });
   const back=addMatchBack(controls,()=>{
     if(done||started!==null||!wrap.isConnected)return;
     done=true;
@@ -13411,7 +13397,6 @@ function runRopeBreak(box, onDone, opts = {}) {
   const lane = wrap.querySelector('.rope-lane'), hand = wrap.querySelector('.rope-hand');
   const clock = wrap.querySelector('.rope-clock b');
   hand.src = artworkURL('assets/minigames/rope-hand-'+gimmick+'.webp');
-  lane.addEventListener('click', () => btn.click());
   const readout=wrap.querySelector('.rope-clock span');
   readout.textContent='0 / '+need+' pulls · Clock starts on your first press';
   const stage = document.querySelector('#vn .bout-stage');
@@ -13458,7 +13443,7 @@ function runRopeBreak(box, onDone, opts = {}) {
     if (drawClock() <= 0) { finish(false); return; }
     tickJob = delayChallenge(wrap,tick,24);
   };
-  btn.onclick = () => {
+  bindChallengePress(btn,() => {
     if (done) return;
     if (t0 === null) { if(back) back.hidden=true; t0 = challengeNow(); tickJob = delayChallenge(wrap,tick,24); }
     if (challengeNow() - t0 >= time) { drawClock(); finish(false); return; }
@@ -13491,7 +13476,7 @@ function runRopeBreak(box, onDone, opts = {}) {
     lane.classList.toggle('reach-close', taps >= need - 2);
     if (taps % 2 === 1) playCues(['mat']);
     if (taps >= need) finish(true);
-  };
+  },lane);
   const back=addMatchBack(wrap,opts.onBack ? () => {
     if(done || t0!==null)return;
     done=true;stage?.classList.remove('rope-danger');opts.onBack();
@@ -13601,16 +13586,7 @@ function runNearFall(box, onDone, {underCover,it} = {}) {
     }
     status.textContent = quality === 'hit' ? 'You hook the leg!' : quality === 'early' ? 'Too soon' : 'A beat late';
   };
-  btn.onclick = e => { if (e.detail===0) press(); };
-  btn.addEventListener('pointerdown', e => {
-    if(e.button!==0 || !e.isPrimary)return;
-    e.preventDefault(); btn.focus({preventScroll:true}); press();
-  });
-  btn.addEventListener('keydown',e=>{
-    if(e.key!==' ' && e.key!=='Enter')return;
-    e.preventDefault();e.stopPropagation();
-    if(!e.repeat)press();
-  });
+  bindChallengePress(btn,press);
   box.replaceChildren(beat);
   beat.scrollIntoView({block:'nearest'});
   btn.focus({preventScroll:true});
@@ -13683,7 +13659,7 @@ function runTuckRead(box, it, onDone, onBack) {
       after(() => { if (!quality) settle(); }, windowMs);
     }, at);
   };
-  btn.onclick = () => {
+  bindChallengePress(btn,()=>{
     if (done || document.hidden || $('careerNotebook').open) return;
     if (!started) {
       started = true; if(back)back.hidden=true; btn.textContent = 'Slip the shot';
@@ -13701,7 +13677,7 @@ function runTuckRead(box, it, onDone, onBack) {
       return;
     }
     settle();
-  };
+  });
   const back=addMatchBack(beat,onBack ? () => {if(!started && !done){clear();onBack();}} : null);
   box.replaceChildren(beat);
   beat.scrollIntoView({block:'nearest'});
@@ -13747,7 +13723,7 @@ function runShaneTurn(box,onDone,onBack) {
     else playCues(['blockedMove']);
     after(()=>onDone(quality),FAST?50:440);
   };
-  btn.onclick=()=>{
+  bindChallengePress(btn,()=>{
     if(done || document.hidden || $('careerNotebook').open)return;
     if(started){
       finish(opened===null?'early':challengeNow()-opened<=(FAST?1250:780)?'hit':'late');return;
@@ -13760,7 +13736,7 @@ function runShaneTurn(box,onDone,onBack) {
       playCues(['clap']);
       after(()=>finish('late'),FAST?1250:780);
     },FAST?540:1200);
-  };
+  });
   box.replaceChildren(panel);btn.focus({preventScroll:true});panel.scrollIntoView({block:'nearest'});
 }
 
@@ -13809,19 +13785,15 @@ function runTagFiveCount(box,it,onDone,onBack) {
     // The ref's count isn't a metronome: 1 to 3 drift, and four is short.
     job=delayChallenge(panel,count,FAST?300:tick===4?470:480+Math.round(Math.random()*340));
   }
-  const main=button('Start the double-team',()=>{
+  const main=button('Start the double-team',null,'five-count-action');
+  bindChallengePress(main,()=>{
     if(!live()||done)return;
     if(started){finish(Math.max(1,tick));return;}
     started=true;back.hidden=true;
     main.textContent=exit+' out!';
     count();
-  },'five-count-action');
-  const back=button('Back to calls',()=>{if(live()&&!started&&!done)onBack();},'five-count-secondary');
-  main.addEventListener('keydown',e=>{
-    if(e.key!==' '&&e.key!=='Enter')return;
-    if(e.repeat){e.preventDefault();e.stopPropagation();return;}
-    if(started){e.preventDefault();e.stopPropagation();main.click();}
   });
+  const back=button('Back to calls',()=>{if(live()&&!started&&!done)onBack();},'five-count-secondary');
   box.replaceChildren(panel);main.focus({preventScroll:true});
 }
 
@@ -13860,7 +13832,7 @@ function runCrossbodyCue(box,it,onDone,onBack) {
     delayChallenge(panel,()=>onDone(quality),FAST?75:520);
   }
   back.onclick=()=>{if(!started && panel.isConnected)onBack();};
-  hit.onclick=()=>{
+  bindChallengePress(hit,()=>{
     if(done || !panel.isConnected || challengePausedAt!==null || document.hidden || $('careerNotebook').open)return;
     if(started) return settle(crossbodyJudgment(cueAt,windowMs,challengeNow()));
     started=true;
@@ -13874,7 +13846,7 @@ function runCrossbodyCue(box,it,onDone,onBack) {
       playCues(['lock']);
       closeJob=delayChallenge(panel,()=>settle('late'),windowMs);
     },FAST?460:670+Math.random()*510);
-  };
+  });
   box.replaceChildren(panel);
   panel.scrollIntoView({block:'nearest'});
   hit.focus({preventScroll:true});
@@ -13980,14 +13952,15 @@ function runHotTag(box, it, onDone, onBack) {
       cancelChallengeJob(close);
       commit(blocked,mistake);
     };
-    const tagButton=addButton('Tag (wait for palm up)',()=>{
+    const tagButton=addButton('Tag (wait for palm up)',null,'hot-tag-commit','1');
+    bindChallengePress(tagButton,()=>{
       if(!tagButton.isConnected || delivered ||
          challengePausedAt!==null || document.hidden || $('careerNotebook').open)return;
       if(until==null)return miss('early');
       if(challengeNow()>=until)return miss('late');
       cancelChallengeJob(close);
       commit(timed);
-    },'hot-tag-commit','1');
+    });
     const label=tagButton.querySelector('strong');
     const clock=document.createElement('progress');
     clock.className='hot-tag-window';clock.hidden=true;
@@ -14083,7 +14056,7 @@ function runComebackClap(box, onDone, opts = {}) {
   const calm = () => { stage?.classList.remove('clap-on', 'clap-pulse'); setTimeout(() => you?.classList.remove('clap-fired', 'clap-stomp'), 1050); };
   let goAt = null, done = false, timer = null;
   // A real rhythm: the fourth beat is predictable instead of a reaction-time surprise.
-  const openFor = 380;
+  const openFor = 500;
   const crowdClaps = ['clap','clapRow','clapRoom'];
   const finish = quality => {
     if (done) return; done = true;
@@ -14115,15 +14088,7 @@ function runComebackClap(box, onDone, opts = {}) {
     const dt = challengeNow() - goAt;
     finish(dt <= 130 ? 'perfect' : dt <= openFor ? 'hit' : 'late');
   };
-  btn.onclick=e=>{if(e.detail===0)press();};
-  btn.addEventListener('pointerdown',e=>{
-    if(e.button!==0||!e.isPrimary)return;
-    e.preventDefault();btn.focus({preventScroll:true});press();
-  });
-  btn.addEventListener('keydown',e=>{
-    if(e.key!==' '&&e.key!=='Enter')return;
-    e.preventDefault();e.stopPropagation();if(!e.repeat)press();
-  });
+  bindChallengePress(btn,press);
   const beat = i => {
     if (done || !box.contains(wrap)) return;
     const c = row.children[i];
@@ -20211,6 +20176,8 @@ function holdBoutExchange(it,button,ms) {
   boutExchangeInFlight=exchange;
   button.disabled=true;
   button.setAttribute('data-exchange-playing','');
+  const advanceLabel=button.textContent;
+  button.textContent='Watch the exchange…';
   const finish=()=>{
     if(boutExchangeInFlight!==exchange || it.b.last!==exchange.last)return;
     const down=liveOpponentDown;
@@ -20220,6 +20187,7 @@ function holdBoutExchange(it,button,ms) {
       delayChallenge(button,finish,45);return;
     }
     boutExchangeInFlight=null;
+    button.textContent=advanceLabel;
     button.disabled=false;button.removeAttribute('data-exchange-playing');
     if(document.activeElement===document.body)button.focus({preventScroll:true});
   };
@@ -21699,7 +21667,9 @@ function mountCallCarousel(box,heading,count,open,locked) {
   const arrow=(step,label)=>{
     const el=document.createElement('button');
     el.type='button';el.className='move-slide-arrow move-slide-'+(step<0?'prev':'next');
-    el.setAttribute('aria-label',label);el.textContent=step<0?'‹':'›';
+    el.setAttribute('aria-label',label);
+    const mark=document.createElement('span');mark.textContent=step<0?'‹':'›';
+    mark.setAttribute('aria-hidden','true');el.append(mark);
     el.onclick=()=>nav.shift(step);
     box.append(el);return el;
   };
@@ -21747,7 +21717,7 @@ function mountCallCarousel(box,heading,count,open,locked) {
       $('vn').hasAttribute('data-print-sheet');
     box.toggleAttribute('data-move-spread',print);
     box.toggleAttribute('data-browse-moves',!print && list.length>1);
-    if(!print && list.length>1) count.textContent+=' · Browse ‹ ›';
+    if(list.length>1) count.textContent+=print?' · ← → to browse':' · More moves ‹ ›';
     for(const [card,view] of previews){
       const slot=list.indexOf(card);
       view.hidden=card!==active && (!print || slot<0);
