@@ -37,6 +37,8 @@ const {chromium}=require('playwright');
        assert.ok(pick,JSON.stringify(x));
        await page.locator('#ktvControls [data-move='+pick+']').click();
      }
+     await page.getByRole('button',{name:'Next month on Heat Sports',exact:true}).waitFor({state:'visible'});
+     await page.waitForFunction(()=>!Array.from(document.querySelectorAll('#ktvControls button')).find(b=>b.textContent==='Next month on Heat Sports').disabled);
      await fit();
      const result=await state();
      assert.equal(result.phase,'recap');

@@ -24,7 +24,7 @@ for(const {art} of Object.values(A.KAYFABE_PACKAGES)){
 }
 
 // Every wrestler keeps his own playable art in both ring lanes.
-const sightlines=['spotlight','sell','down','rise','signature'];
+const sightlines=['spotlight','sell','down','rise','signature','cover'];
 for(const pose of sightlines){
  const arts=Object.keys(A.KAYFABE_CAST).map(k=>A.kayfabePose(k,pose));
  assert.equal(new Set(arts).size,18,pose+' uses only roster-specific art');
@@ -37,6 +37,7 @@ for(const wrestler of Object.keys(A.KAYFABE_CAST)){
  const impact=A.kayfabePose(wrestler,'signature');
  assert.notEqual(impact,A.kayfabePose(wrestler,'spotlight'),wrestler+' signature must not fall back to an idle cel');
  assert.notEqual(impact,A.kayfabePose(wrestler,'ready'),wrestler+' signature must not reuse the ready cel');
+ assert.notEqual(A.kayfabePose(wrestler,'cover'),A.kayfabePose(wrestler,'sell'),wrestler+' needs a real cover');
 }
 
 const seeing=A.newKayfabe('bushido',0);

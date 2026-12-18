@@ -10650,12 +10650,19 @@ function storyWeekPreview(k, w, next, carried, nextOffer) {
   if (k === 'media' && next >= 0 && !carried.promo) hits.push('+1 Opening Crowd');
   return {d,hits,recovery};
 }
+function circuitRingSessionPlan(state) {
+  const limiting=lingeringInjuries(state)[0];
+  const ready=circuitContactReady(state);
+  const site=limiting || ((state.injuries.elbow||0)<INJURY_THRESHOLD?'elbow':'back');
+  const reason=limiting ? 'Lingering '+INJURIES[limiting].name.toLowerCase()+' strain' : !ready ? 'Needs 48 Body · You have '+state.bod : '';
+  return {ready,site,reason,e:ready ? {bod:-2,mon:-CIRCUIT_RING_FEE,rp:2,...(circuitYear(state)?{sk:1}:{})} : {}};
+}
 function circuitWeekPreview(k,w,next,carried) {
   if (k==='gym') {
-    const site=s.injuries.elbow>=INJURY_THRESHOLD?'back':'elbow';
+    const plan=circuitRingSessionPlan(s);
+    if(!plan.ready)return {d:'Skip the falls until you recover. Rehearse timing for free.',hits:[plan.reason],unavailable:true};
     return {d:'Earn Rep in a full session. Timing practice is free and adds no wear.',
-      hits:choiceStatLabels({mon:-CIRCUIT_RING_FEE,bod:-2,rp:2,sk:circuitYear(s)?1:0})
-        .concat(INJURIES[site].name+' +2 strain')};
+      hits:choiceStatLabels(plan.e).filter(label=>!label.endsWith(' unchanged')).concat(INJURIES[plan.site].name+' +2 strain')};
   }
   if (k==='work') return {d:'Keep the next date affordable. A paid shift uses this weeknight.',hits:choiceStatLabels({mon:WEEKLY_WORK_CASH,bod:-1})};
   if (k==='physio') return storyWeekPreview('physio',w,next,carried);
@@ -10994,9 +11001,8 @@ function renderGap(it){
   }
   if (!fundsFirst && physioAvailable(s)) acts.splice(acts.findIndex(a=>a.k==='rest')+1,0,{k:'physio',t:'Book physio for a lingering injury'});
   if (s.circuit && !fundsFirst) {
-    // Paying for a full session you can't work is never better than free practice or rest.
-    const useful = a => a.k==='gym' ? circuitContactReady(s) :
-      a.k==='light' ? (circuitYear(s) && s.sk<30) || (next>=0 && !carried.timing) :
+    // Keep blocked training visible so the player knows why it is unavailable.
+    const useful = a => a.k==='light' ? (circuitYear(s) && s.sk<30) || (next>=0 && !carried.timing) :
       a.k==='promo' ? s.ca<100 || (next>=0 && !carried.promo) : true;
     for(let i=acts.length-1;i>=0;i--) if(!useful(acts[i]))acts.splice(i,1);
   }
@@ -11034,9 +11040,10 @@ function renderGap(it){
   acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (a.k === 'errand' ? (home ? ' home' : ' guilt') : ''); b.dataset.k = a.k;
     const fee = a.k === 'gym' ? (s.circuit ? CIRCUIT_RING_FEE : RING_SESSION_FEE) :
       a.k === 'weights' ? (gymDues()||s.f.gymSettledMonth===s.monthN?0:WEIGHTS_DUES) : a.k === 'comeback' ? COMEBACK_CLINIC_FEE : a.k === 'physio' ? PHYSIO_FEE : 0;
-    const gymShort = fee > 0 && s.mon < fee;
+    const gymShort = fee > 0 && s.mon < fee && !(s.circuit && a.k==='gym' && !circuitContactReady(s));
     const cashChange = a.k==='work' ? (duty==='leave'?0:WEEKLY_WORK_CASH) : -fee;
-    const trip = !gymShort && nextOffer && (s.circuit || !bookerHold(nextOffer.v) && !injuryHold(next)) ? weekTripImpact(nextOffer,a.k==='weights'?0:cashChange) : '';
+    const circuitGymBlocked=s.circuit && a.k==='gym' && !circuitContactReady(s);
+    const trip = !gymShort && !circuitGymBlocked && nextOffer && (s.circuit || !bookerHold(nextOffer.v) && !injuryHold(next)) ? weekTripImpact(nextOffer,a.k==='weights'?0:cashChange) : '';
     b.innerHTML = '<i class="ico" aria-hidden="true"></i><b></b><span></span>';
     b.querySelector('.ico').innerHTML = (['media','drought-clip'].includes(a.k) ? ACT_ICON.promo : ACT_ICON[a.k==='physio'?'rest':a.k]) || (a.k === 'weights' ? ACT_ICON.gym : a.k === 'mobility' ? ACT_ICON.light : ACT_ICON.work);
     const mark = document.createElement('i'); mark.className = 'act-mark'; mark.setAttribute('aria-hidden','true');
@@ -11061,9 +11068,9 @@ function renderGap(it){
       marker.className='week-fitness';marker.textContent=readiness;
       b.append(marker);
     }
-    if (gymShort || trip.includes('short')) b.querySelector('.choice-impacts strong:last-child').dataset.impact='cost';
-    b.disabled = gymShort;
-    b.onclick = () => { if (!gymShort) doGap(it, a.k, creditor); }; grid.appendChild(b); });
+    if (gymShort || preview?.unavailable || trip.includes('short')) b.querySelector('.choice-impacts strong:last-child').dataset.impact='cost';
+    b.disabled = gymShort || !!preview?.unavailable;
+    b.onclick = () => { if (!b.disabled) doGap(it, a.k, creditor); }; grid.appendChild(b); });
   if (!s.circuit && careerGoals(s).length) {
     const jump=document.createElement('button'); jump.type='button'; jump.className='week-goals-jump';
     const goal=weekCareerGoal(s);
@@ -11375,14 +11382,12 @@ function genGap(k, w){
         e:session.e,bumps:session.bumps,w,ctx,mood:'hurt'})];
       return [{t:'gym-call', w, ctx, site}];
     }
-    const place = 'circuitTraining';
-    return [R({kind:'gym', speaker:'Ring training', head:hurt ? 'Call it early' : 'A full ring session',
-      txt:hurt
-        ? 'Your ' + INJURIES[site].name.toLowerCase() + ' still feels tight in the warm-up. You call it before the first round of falls. The session fee is already paid.'
-        : 'You work the full session: lock-ups, feeds and falls. The regulars see you stay through the last round. You leave sore, with another session on the books.',
-      e:hurt ? {bod:-1, mon:-CIRCUIT_RING_FEE} : {bod:-2, mon:-CIRCUIT_RING_FEE, rp:2,...(circuitYear(s)?{sk:1}:{})},
-      impact:hurt ? null : {[site]:2},
-      plate:place, w, ctx:weekCtx(w,'Ring training', place), mood:hurt ? 'hurt' : 'd'})];
+    const place = 'circuitTraining', plan=circuitRingSessionPlan(s);
+    return [R({kind:'gym', speaker:'Ring training', head:plan.ready ? 'A full ring session' : 'Sit out the falls',
+      txt:plan.ready ? 'You work the full session: lock-ups, feeds and falls. The regulars see you stay through the last round. You leave sore, with another session on the books.'
+        : 'You sit out the contact session. No fee or falls tonight.',
+      e:plan.e,impact:plan.ready ? {[plan.site]:2} : undefined,
+      plate:place, w, ctx:weekCtx(w,'Ring training', place), mood:plan.ready ? 'd' : 'hurt'})];
   }
   if (k === 'media') {
     const clip = s.f.matchHighlights === 'clip';
@@ -25054,6 +25059,7 @@ const KAYFABE_DOWN_KEYS=Object.freeze({
   crimson:'crimson-star',nate:'nate-ready',rocco:'bcw-brace',lucky:'bcw-thumbs',connor:'connor-ring',
   duke:'bcw-scarred',bull:'arrogant-red-white',accountant:'royal-purple',clean:'k-crouch',leroy:'leroy'
 });
+const KAYFABE_OWN_COVERS=Object.freeze({crimson:'assets/kayfabe/poses/crimson-cover.webp',leroy:'assets/kayfabe/poses/leroy-cover.webp'});
 const KAYFABE_NPC_CELS=Object.freeze({rocco:'rocco',shane:'shane',tex:'tex',cal:'cal',nate:'nate',lucky:'lucky',connor:'connor',duke:'duke',bull:'bull',accountant:'accountant',clean:'clean',cleric:'declan',damian:'venom'});
 const KAYFABE_CALL_ATTACKS=Object.freeze({
   bushido:'assets/action-poses/bushido-chop.webp',merc:'assets/action-poses/merc-clothesline.webp',
@@ -25067,8 +25073,8 @@ function kayfabePose(key,pose='ready') {
     (KAYFABE_NPC_CELS[key]?'assets/wrestlers/action/'+KAYFABE_NPC_CELS[key]+'-strike.webp':KAYFABE_SPOTLIGHT[key]);
   if(pose==='choke-lift'&&key==='merc')art='assets/action-poses/merc-chokeslam-lift.webp';
   if(pose==='grip')art=key==='bushido'?'assets/action-poses/bushido-wrist-setup.webp':KAYFABE_SPOTLIGHT[key];
-  if(pose==='cover')art=KAYFABE_NPC_CELS[key]?'assets/wrestlers/action/'+KAYFABE_NPC_CELS[key]+'-cover.webp':
-    ['bushido','merc','robby'].includes(key)?'assets/action-poses/pin/'+key+'-cover.webp':KAYFABE_SELLS[key];
+  if(pose==='cover')art=KAYFABE_OWN_COVERS[key] || (KAYFABE_NPC_CELS[key]?'assets/wrestlers/action/'+KAYFABE_NPC_CELS[key]+'-cover.webp':
+    ['bushido','merc','robby'].includes(key)?'assets/action-poses/pin/'+key+'-cover.webp':KAYFABE_SELLS[key]);
   if(pose==='charge')art=KAYFABE_NPC_CELS[key]?'assets/wrestlers/action/'+KAYFABE_NPC_CELS[key]+'-strike.webp':KAYFABE_SPOTLIGHT[key];
   if(pose==='sell')art=KAYFABE_SELLS[key];
   if(pose==='duke-guard')art=KAYFABE_SPOTLIGHT.duke;
@@ -25659,7 +25665,7 @@ function animateKayfabeFootwork(table,run,beat) {
 // replays a hit. Ready/recoil cels are decorative, and controls stay live.
 let tvPrewarmKey='',tvPrewarmCels=[];
 function prewarmKayfabeBeat(run,rival) {
-  const refReady=new Image();refReady.src=artworkURL('assets/action-poses/pin/ref-ready.webp');
+  for(const pose of ['ready','slap']){const referee=new Image();referee.src=artworkURL('assets/action-poses/pin/ref-'+pose+'.webp');}
   const key=run.player+':'+rival;
   if(key===tvPrewarmKey)return;
   tvPrewarmKey=key;
@@ -25669,8 +25675,10 @@ function prewarmKayfabeBeat(run,rival) {
   if(run.player==='merc')paths.push(kayfabePose('merc','choke-lift'));
   tvPrewarmCels=paths.map(path=>{const img=new Image();img.src=artworkURL(path);return img;});
 }
+const KAYFABE_PIN_GAP=.16;
 function kayfabeExchangeBeat(run,key,wasCover) {
   if(run.phase==='finale')return null;
+  if(wasCover && key==='stay' && run.phase==='recap')return {kind:'pin',side:'red',ms:440,hit:.18,fromCount:3,sounds:['pinSlap']};
   if(key==='pin' && run.lastVisual!=='ropes')return {kind:'pin',side:'blue',ms:670,hit:.18,
     sounds:run.phase==='recap'?['pinSlap','pinSlap','pinSlap']:['pinSlap','pinSlap']};
   if(run.cover && !wasCover)return {kind:'pin',side:'red',ms:620,hit:.15,sounds:['pinSlap','pinSlap']};
@@ -25698,7 +25706,9 @@ function renderKayfabe(beat=null){
   panel.dataset.episode=run?.phase || (kayfabeIntro==='select'?'select':'intro');
   ComicHud.sceneMotion(panel,[panel.dataset.episode,run?.round,run?.angles?.[run?.round]||''].join(':'),
     [['.ktv-tag','ink'],['.ktv-copy h2',run?.phase==='match'?'beat':'stamp',50]]);
-  $('game').toggleAttribute('data-kayfabe-match',panel.dataset.episode==='match');
+  // The decision stays in the arena. Dropping this flag at the pin would
+  // restart the generic screen fade and show the hall through the count.
+  $('game').toggleAttribute('data-kayfabe-match',['match','recap'].includes(panel.dataset.episode));
   panel.toggleAttribute('data-sacrifice',!!finish?.sacrifice);
   const el=(tag,klass,copy)=>{const node=document.createElement(tag);if(klass)node.className=klass;if(copy)node.textContent=copy;return node;};
   const pick=(caption,click)=>{const b=el('button','ktv-call',caption);b.type='button';b.onclick=click;return b;};
@@ -25720,7 +25730,7 @@ function renderKayfabe(beat=null){
     const needsMirror=(path,state)=> {
       if(state==='down' || (dukeTaunt && path===a.art))return false;
       const looksLeft=path===a.art?WALKOUT_IDLE_LEFT.has(key)&&key!=='rocco':
-        (state==='cover' && /-cover\.webp$/.test(path)) ? key!=='robby' :
+        (state==='cover' && /-cover\.webp$/.test(path)) ? key!=='robby' && !Object.hasOwn(KAYFABE_OWN_COVERS,key) :
         (state==='signature' && Object.hasOwn(KAYFABE_THROW_LABELS,key)) ||
         (state==='call-attack' && path.startsWith('assets/wrestlers/action/')) ||
         (key==='duke' && path.endsWith('/duke-strike.webp')) ||
@@ -25905,14 +25915,29 @@ function renderKayfabe(beat=null){
       kayfabeRingObserver.observe(ring);
       if(card.rule==='cage')table.dataset.cage='';
       const ref=el('img','ktv-ref');
-      const refereeCel=(img,counting)=>{
-        img.alt='';img.dataset.refCel=counting?'count':'stand';
-        img.src=artworkURL(counting?'assets/action-poses/pin/ref-ready.webp':'assets/referee/club.webp');
+      const refereeCel=(img,pose)=>{
+        img.alt='';img.dataset.refCel=pose;
+        img.src=artworkURL(pose==='stand'?'assets/referee/club.webp':'assets/action-poses/pin/ref-'+(pose==='slap'?'slap':'ready')+'.webp');
         img.onerror=()=>img.remove();
-        table.append(img);
+        table.append(img);return img;
       };
-      refereeCel(ref,!!run.cover&&beat?.kind!=='pin');
-      if(beat?.kind==='pin')refereeCel(el('img','ktv-ref'),true);
+      const countBeat=beat?.kind==='pin' && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      refereeCel(ref,run.cover&&!countBeat?'count':'stand');
+      if(countBeat){
+        const raised=refereeCel(el('img','ktv-ref'),'count'), slap=refereeCel(el('img','ktv-ref'),'slap');
+        // Match the hand to the same impact times used for the count audio.
+        // No extra timers: old frames disappear with the board on fast input.
+        const frames=(up,down)=>{
+          const stamps=[{offset:0,opacity:up}];
+          beat.sounds.forEach((_,i)=>{
+            const at=((beat.hit+i*KAYFABE_PIN_GAP)*1000)/beat.ms;
+            stamps.push({offset:at,opacity:down},{offset:Math.min(1,at+70/beat.ms),opacity:up});
+          });
+          return stamps.concat({offset:1,opacity:up}).map(frame=>({...frame,easing:'steps(1,end)'}));
+        };
+        raised.animate(frames(1,0),{duration:beat.ms,fill:'both',id:'ktv-ref-raise'});
+        slap.animate(frames(0,1),{duration:beat.ms,fill:'both',id:'ktv-ref-slap'});
+      }
     }
     if(run.phase==='card'){
       const angle=run.angles[run.round];
@@ -25935,14 +25960,30 @@ function renderKayfabe(beat=null){
       }));
     } else if(run.phase==='recap'){
       const last=run.results.at(-1);
-      if(last.won && !kayfabeHeel(run) && !tvCelebrationsSeen.has(last)){
+      const animatedPin=beat?.kind==='pin' && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const celebrate=()=>{
+        if(!table.isConnected || !last.won || kayfabeHeel(run) || tvCelebrationsSeen.has(last))return;
         tvCelebrationsSeen.add(last);ComicHud.celebrate(table,'victory');
-      }
+      };
       const titleResult=last.belt
         ? (run.champion===run.player?' You hold the Showdown title.':' '+KAYFABE_CAST[run.champion].name+' holds the Showdown title.')
         : '';
-      panel.append(header(card.name+' · AFTER THE BELL',last.won?'Decision: victory':'Decision: defeat',run.log+titleResult+' The season continues.'));
-      controls.append(pick('Next month on Heat Sports',()=>{if(kayfabeNext(run))step();}));
+      const verdict=last.won?'Decision: victory':'Decision: defeat', copy=run.log+titleResult+' The season continues.';
+      const decision=header(card.name+' · '+(animatedPin?'THE COUNT':'AFTER THE BELL'),
+        animatedPin?'The cover':verdict,animatedPin?'The referee checks the shoulders.':copy);
+      panel.append(decision);
+      const next=pick('Next month on Heat Sports',()=>{if(kayfabeNext(run))step();});
+      controls.append(next);
+      if(animatedPin){
+        next.disabled=true;
+        setTimeout(()=>{
+          if(!table.isConnected)return;
+          decision.querySelector('.ktv-tag').textContent=card.name+' · AFTER THE BELL';
+          decision.querySelector('h2').textContent=verdict;
+          decision.lastElementChild.textContent=copy;
+          next.disabled=false;next.focus({preventScroll:true});celebrate();
+        },beat.ms);
+      } else requestAnimationFrame(celebrate);
     } else {
       const tell=kayfabePressure(run),ready=kayfabeChoices(run).includes('pin');
       const kickedOut=run.lastVisual==='kickout' && run.escapeSide==='rival';
@@ -26022,8 +26063,8 @@ function renderKayfabe(beat=null){
                 if(delay>0)setTimeout(play,Math.round(delay*1000));else play();
               };
               if(nextBeat.kind==='pin'){
-                nextBeat.sounds.forEach((sound,i)=>cue([sound],quiet?i*.13:nextBeat.hit+i*.16));
-                if(run.phase==='recap')cue(['bell'],quiet?.4:.65);
+                nextBeat.sounds.forEach((sound,i)=>cue([sound],quiet?i*.13:nextBeat.hit+i*KAYFABE_PIN_GAP));
+                if(run.phase==='recap')cue(['bell'],quiet?.4:nextBeat.fromCount===3?.40:.65);
               } else {
                 if(nextBeat.kind==='splash'&&!quiet&&nextBeat.from?.red?.pose!=='down')cue(['strike'],.18);
                 if(nextBeat.kind==='trade'&&!quiet)nextBeat.sounds.forEach((sound,i)=>cue([sound],nextBeat.hit+i*.105));
@@ -26066,7 +26107,7 @@ function renderKayfabe(beat=null){
       if(run.phase==='match')prewarmKayfabeBeat(run,rival);
       if(beat && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches){
         table.dataset.hitBeat=beat.kind;table.dataset.hitSide=beat.side;
-        if(beat.kind==='pin')table.dataset.hitCount=String(beat.sounds.length);
+        if(beat.kind==='pin')table.dataset.hitCount=String((beat.fromCount||1)+beat.sounds.length-1);
         table.style.setProperty('--ktv-beat-ms',beat.ms+'ms');
         if(beat.chokeslam)table.dataset.chokeslam='';
         if(beat.rosterThrow)table.dataset.rosterThrow='';
@@ -26105,8 +26146,11 @@ function renderKayfabe(beat=null){
         }
         if(beat.kind==='pin'){
           const count=el('span','ktv-comic-count');count.setAttribute('aria-hidden','true');
-          ['ONE!','TWO!','THREE!'].slice(0,beat.sounds.length).forEach((word,i)=>{
-            const number=el('b','',word);number.dataset.slap=String(i+1);count.append(number);
+          const first=(beat.fromCount||1)-1;
+          ['ONE!','TWO!','THREE!'].slice(first,first+beat.sounds.length).forEach((word,i)=>{
+            const number=el('b','',word);number.dataset.slap=String(first+i+1);
+            number.style.setProperty('--count-at',(beat.hit+i*KAYFABE_PIN_GAP)+'s');
+            count.append(number);
           });
           table.append(count);
         }
