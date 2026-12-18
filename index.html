@@ -9535,6 +9535,11 @@ function genOffers(stage, introductions = []){
       if (s.heldDate === v) s.heldDate = null;
       continue;
     }
+    if (!s.circuit && v==='bcw' && active && s.f.shedPilot==='return' && !reply && s.heldDate!==v) {
+      chosen.unshift({v,shedReturn:true});
+      s.f.shedPilot='offered';
+      continue;
+    }
     if (s.heldDate === v) {
       s.heldDate = null;
       if (active && (!reply || reply.offer)) {
@@ -9594,9 +9599,11 @@ function genOffers(stage, introductions = []){
     const j = ri(0, i);
     [weeks[i], weeks[j]] = [weeks[j], weeks[i]];
   }
-  const offers = chosen.map(({v, reply, held, circuitCard, clipCard, rematch, standby, traineeLead, outreach}, i) => ({
+  const offers = chosen.map(({v, reply, held, circuitCard, clipCard, rematch, standby, traineeLead, outreach, shedReturn}, i) => ({
     id:'o' + i, v, w:i < 4 ? weeks[i] : ri(0,3), ...offerLabel(v),
-    flav:outreach ? OUTREACH_LEADS[v].offer : standby ? CIRCUIT_STANDBY_TEXT :
+    ...(shedReturn ? {name:'Redgum · Paid return · $50',vague:false,shedReturn:true} : {}),
+    flav:shedReturn ? 'Tara saw your comeback and you kept the fall. A different opponent, $50 guaranteed after the match. Fuel is separate.' :
+      outreach ? OUTREACH_LEADS[v].offer : standby ? CIRCUIT_STANDBY_TEXT :
       traineeLead ? `${traineeLead} put your name in for a short opener after someone pulled out.` :
       rematch ? REMATCH_PLANS[rematch.plan].offer + ' ' + rematch.opp + ' is across from you again.' :
       clipCard ? 'Featured singles bout. The surprise pin clip sold the booker on giving you a longer slot.' :
@@ -9618,7 +9625,7 @@ function genOffers(stage, introductions = []){
     }
   }
   const openSpecial = o => !o.reply && !o.held && !o.clipCard && !o.standby && !o.outreach &&
-    !o.traineeLead && !o.circuitCard && !o.publicShow && !o.carny;
+    !o.traineeLead && !o.circuitCard && !o.publicShow && !o.carny && !o.shedReturn;
   // Late novelty calls are spaced out on the story calendar. The short
   // standalone Circuit mode keeps its own pacing.
   if (s.circuit || stage >= 5 && s.monthN - (s.f.lastNoveltyMonth || 0) >= 2) {
@@ -9656,7 +9663,7 @@ function genOffers(stage, introductions = []){
     if (novelty && !s.circuit) s.f.lastNoveltyMonth = s.monthN;
   }
   if ((s.f.political || s.f.wontDrop) && offers.length > 2) {
-    const cut = offers.findLastIndex(o => !o.reply && !o.held && !o.standby && !o.traineeLead && !o.circuitCard && !o.clipCard && !o.outreach && !o.carny);
+    const cut = offers.findLastIndex(o => !o.reply && !o.held && !o.standby && !o.traineeLead && !o.circuitCard && !o.clipCard && !o.outreach && !o.carny && !o.shedReturn);
     if (cut > 0) offers.splice(cut, 1);
   }
   // Upgrade one ordinary slot. Story events and earned return bookings stay intact.
@@ -9758,7 +9765,7 @@ function renderBoard(){
     const b = document.createElement('button'); b.className = 'offer'; b.dataset.id = o.id; b.type = 'button';
     b.innerHTML = '<span class="offer-meta"><span class="ow"></span><span class="fare"></span></span><span class="on"></span><span class="of"></span><span class="offer-deal" hidden></span><span class="st"></span><span class="offer-cta" aria-hidden="true"></span>';
     const reply = BOOKING_REPLIES[o.reply], fare = offerFare(o);
-    if (reply || o.held || o.clipCard || o.earnedFeature) b.classList.add('return-offer');
+    if (reply || o.held || o.clipCard || o.earnedFeature || o.shedReturn) b.classList.add('return-offer');
     b.querySelector('.ow').textContent = WEEKW[o.w] + ' weekend';
     b.querySelector('.fare').textContent = fare === 0 ? 'Free' : '$' + fare;
     b.querySelector('.on').textContent = o.name;
@@ -9970,6 +9977,7 @@ function bookingCashSchedule(offers,cash) {
   return {reserve,firstShort};
 }
 function bookingValue(o) {
+  if(o.shedReturn)return 'Paid return · New opponent';
   if (o.outreach) return o.v==='backyard'?'Your match footage got you in':'Your footage and promo got you in';
   if (o.standby) return 'Help the crew · No match promised';
   if (o.traineeLead) return 'Trainee referral · Late opening';
@@ -9991,10 +9999,10 @@ function drawBookingDeal(button,o) {
   if (row.hidden) return;
   const plan = bookingValue(o);
   const extra = bookingExtra(o);
-  const cash = o.standby || o.traineeLead ? 'No pay promised' : o.carny === 'party' ? '$20 from the party' : offerPayNote(o.v,o.held,o.reply);
+  const cash = o.shedReturn ? '$50 guaranteed after the match' : o.standby || o.traineeLead ? 'No pay promised' : o.carny === 'party' ? '$20 from the party' : offerPayNote(o.v,o.held,o.reply);
   const terms = BOOKING_REPLIES[o.reply];
   // Project the return on this one date; never treat a purse as upfront cash.
-  const agreedPay=o.carny==='party'?PARTY_PAY:terms?.purse;
+  const agreedPay=o.shedReturn?50:o.carny==='party'?PARTY_PAY:terms?.purse;
   const net = agreedPay ? agreedPay - offerFare(o) - extra : null;
   const netText=net===0?'Break even on the trip':net===null?'':(net<0?'−$':'+$')+Math.abs(net)+' after trip costs';
   const items = o.carny==='party' ? [['standby',partyQuote(o).drive],['cost',partyCostsText(o)],['pay',cash],['pay',netText]] : [['standby',terms?.purse && terms.arc==='raise' ? '+1 Skill for working the match' : plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' show-day costs']] : []),
@@ -10038,7 +10046,7 @@ function updateBoardUI(){
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
     const cta = b.querySelector('.offer-cta');
     if (cta) cta.textContent = o.passed || (!sel && injuryHold(o.w)) ? '' : sel ? '✓ Booked · click to drop' : broke ? 'See options' : clash ? 'Swap to this date' : 'Book this date';
-    const status = sel ? 'On your card' : clash ? 'Tap to swap this weekend' : o.held ? 'Held for you' : o.rematch ? REMATCH_PLANS[o.rematch.plan].title : o.clipCard ? 'Featured return' : o.reply ? 'Return offer' : SHOW_BRIEFS[SHOW_CARDS[o.v].production];
+    const status = o.shedReturn ? (sel?'On your card · ':'')+'$50 guaranteed after the match' : sel ? 'On your card' : clash ? 'Tap to swap this weekend' : o.held ? 'Held for you' : o.rematch ? REMATCH_PLANS[o.rematch.plan].title : o.clipCard ? 'Featured return' : o.reply ? 'Return offer' : SHOW_BRIEFS[SHOW_CARDS[o.v].production];
     const balance = payBalance(o.v);
     b.querySelector('.fare').dataset.impact = fare ? 'cost' : 'info';
     if (!s.circuit) {
@@ -11999,6 +12007,7 @@ function matchCard(opp, title, line, tone = '', tag = false, who = 'opp', billin
 }
 
 function chooseMatchFormat(house, offer){
+  if(offer.shedReturn)return 'sprint';
   if (offer.rumble) { s.last.boutFormat = 'rumble'; return 'rumble'; }
   if (offer.carny) { s.last.boutFormat = 'sprint'; return 'sprint'; }
   const agreed = offer.headline ? offer.format : offer.clipCard || offer.earnedFeature ? 'feature' : offer.traineeLead ? 'sprint' : BOOKING_REPLIES[offer.reply]?.format;
@@ -15259,6 +15268,9 @@ function genShow(w){
   }
   if (tag) startTag(bout.b, s.tagTeam.sync, s.tagTeam.plan, s.tagTeam.shortcut);
   bout.b.politics = !party && !cup && (s.circuit || o.v!=='widebay') ? lockerPolitics(o, w, format, bout.b.finish) : null;
+  if(o.shedReturn && !s.circuit) {
+    bout.b.redgumPaid=true;bout.b.politics=null;
+  }
   if (bout.b.politics) bout.b.finish = 'loss';
   if (booking.byDraw && (!bout.b.politics || bout.b.politics==='finish')) bout.b.drawBooking=true;
   if (!recall && !cup && !tag && !rookie && !o.rematch && format !== 'rumble' && o.carny !== 'party' && !bout.b.politics && s.monthN >= 2 && (s.monthN + w) % 2 === 1) bout.b.liberty = true;
@@ -15278,6 +15290,16 @@ function genShow(w){
     else if(history!=='burned')bout.b.trust=Math.max(3,bout.b.trust);
   }
   if (bookedWinCanBeStolen(s,bout.b,o,w)) bout.b.finishSwerve=true;
+  const pilot=!s.circuit && o.v==='bcw' && curStage()>=4 && curStage()<7 && !s.f.shedPilot &&
+    !o.reply && !o.held && !o.clipCard && !o.carny && !o.publicShow && !o.vague && !o.earnedFeature && !o.rumble &&
+    !tag && !rookie && !recall && !bout.b.politics && !bout.b.reelAgenda && !bout.b.finishSwerve &&
+    !bout.b.careerAccess?.restricted && s.mon>=dueFare(o);
+  if(pilot){
+    Object.assign(bout.b,{redgumPilot:true,format:'sprint',finish:bookedWin?'win':'loss',liberty:false,heelCut:false});
+    delete bout.b.ringPersona;delete bout.b.liveRingTactics;delete bout.b.ropeRunEnabled;
+    s.f.shedPilot='started';
+  }
+
   const prep = matchPrepFor(mo.cal, w);
   if(o.twist) {
     const terms=CIRCUIT_CARD_TWISTS[o.twist];
@@ -15706,9 +15728,64 @@ function renderCountryRide(it) {
   }
   box.querySelector('button')?.focus({preventScroll:true});
 }
+const SHED_PREP = Object.freeze({
+  wrist:{title:'Rehearse the wrist signal',art:'lock-up',copy:'Start with +1 Trust. Sell his cutoff and catch the second reach for an arm drag.'},
+  rail:{title:'Bring the front row in',art:'crowd',copy:'Start with +1 Crowd. Sell his cutoff, then rise with the claps into a clothesline.'}
+});
+function renderRedgumPilot(it){
+  const {bout,ctx,w}=it,b=bout.b, box=$('choices'), dl=$('dialogue');
+  meetStoryPerson(null,bout.opp);setLeft('d');
+  setRight(opponentFace(b,bout.opp),'n',bout.opp,'Tonight’s opponent');
+  $('speaker').textContent='At the curtain';$('speaker').className='speaker';$('beat').textContent='Redgum · One short match';
+  dl.className='dialogue';dl.textContent='Tara: “Give them a comeback they can see and keep the fall. Do both and I’ll put you on the next paid card.” The regular has already asked for his own music to play longer.';
+  box.replaceChildren();
+  const panel=document.createElement('section');panel.className='shed-pilot-decision';
+  const banner=document.createElement('header');
+  banner.textContent='Booked: '+(b.finish==='win'?'Your pin':'Their pin')+' · Fuel $'+it.fare+' · Return offer: $50';
+  panel.append(banner);
+  const options=document.createElement('div');options.className='shed-pilot-options';panel.append(options);
+  for(const [key,row] of Object.entries(SHED_PREP)){
+    const choice=document.createElement('button');choice.className='choice-btn';choice.type='button';choice.dataset.shedPrep=key;
+    const art=document.createElement('img');art.alt='';art.src=artworkURL('assets/comic-buttons/'+row.art+'.webp');
+    const copy=document.createElement('span');const title=document.createElement('strong');title.textContent=row.title;
+    const next=document.createElement('small');next.textContent=row.copy;
+    copy.append(title,next);choice.append(art,copy);
+    choice.onclick=()=>{
+      if(s.q?.[s.qi]!==it||!choice.isConnected||b.redgumPrep||s.mon<it.fare)return;
+      b.redgumPrep=key;
+      if(key==='wrist')b.trust=boutLimit(b.trust+1,4);else b.heat=boutLimit(b.heat+1,6);
+      const promo='promoNext_'+bout.venue;
+      if(s.f[promo]){delete s.f[promo];b.heat=boutLimit(b.heat+1,6);(b.prep||={drilled:false,timing:false,rested:false,promo:false}).promo=true;}
+      s.mo.played++;
+      const paid=applyEffects({mon:-it.fare});
+      updateBars(paid.old);s.log.push({stage:curStage(),loc:ctx.loc,t:row.title+' · '+fmt('mon',paid.real.mon)+' fuel'});
+      s.q[s.qi]=bout;renderQ();
+    };
+    options.append(choice);
+  }
+  box.append(panel);
+}
+function redgumEnvelope(it){
+  return R({kind:'redgum-purse',speaker:'Tara',head:'The $50 envelope',w:it.w,
+    txt:'The envelope has the $50 she quoted. You don’t have to ask for it twice.',
+    e:{mon:50},ctx:afterMatchContext(it.ctx,false),mood:'n'});
+}
+function redgumPilotResult(it,result){
+  const b=it.b, kept=!result.method&&!result.fumbled&&!result.changedFinish&&!result.opponentChanged&&result.won===(b.finish==='win');
+  if(!b.redgumPilot)return '';
+  s.f.shedPilot=kept&&b.redgumSpot?'return':'done';
+  if(s.f.shedPilot==='return'){
+    addCareerMail('redgum-pilot-return',it.w,{channel:'dm',sender:'Tara',who:'pwife',subject:'A paid date back at Redgum',
+      badge:'Confirmed offer',context:'Next open Redgum board · $50 show pay',body:'You gave the room a comeback and kept the fall. I’ll put a paid return on the next board I can. Different opponent, fifty after the match.'});
+    return 'Tara puts you down for a $50 paid return on the next Redgum board. The crowd bought the comeback and you kept the finish.'+
+      (b.redgumPressure==='taken'?' The regular tells the others you stole his moment. If you face him again, he starts at 1 Trust.':'');
+  }
+  return kept?'Tara saw you keep the fall. You didn’t land the prepared comeback, so there’s no paid return attached to this one.':'Tara isn’t booking the paid return off that finish. Ordinary dates are still open to you.';
+}
 function renderShowCall(it){
   const { bout } = it, { opp, b } = bout;
   const canDrive = it.fare === 0 || s.mon >= it.fare;
+  if(b.redgumPilot&&canDrive)return renderRedgumPilot(it);
   const country=bout.venue==='country';
   if (country && canDrive && !s.circuit && !b.carny && !bout.vague && s.f.countryRideMonth!==s.monthN) {
     return renderCountryRide(it);
@@ -15907,10 +15984,10 @@ function renderShowCall(it){
     };
     box.append(btn);
   }
-  const promised = returnPurse(bout.venue);
+  const promised = b.redgumPaid?50:returnPurse(bout.venue);
   const prepRead=(!s.circuit || circuitYear(s)) && canDrive ? openingPrepNotes(b) : [];
   typeText(dl, (prepRead.length ? 'From your week: '+prepRead.join(' · ')+'. ' : '') +
-    message + (bout.held && promised ? ` The booker quoted $${promised} for the date.` : ''));
+    message + ((bout.held || b.redgumPaid) && promised ? ` The booker quoted $${promised} for the date.` : ''));
 }
 
 function takeShowCall(it, approach){
@@ -17855,7 +17932,8 @@ function matchMoveBeat(last, b) {
   const {move,motion}=last;
   if (move==='ground-leg-drop') return 'leg-drop';
   if (move==='ground-elbow-drop') return 'elbow-drop';
-  if (['reply-power-drag','reply-rope-drag','wrist-payoff-drag'].includes(move))return 'arm-drag';
+  if (['reply-power-drag','reply-rope-drag','wrist-payoff-drag','shed-arm-drag'].includes(move))return 'arm-drag';
+  if(['shed-rally','shed-steal-back'].includes(move))return 'clothesline';
   if (['reply-tech-line','reply-show-line'].includes(move))return 'clothesline';
   if (move==='chest-chop' && motion==='strike')return 'chop';
   if (move==='pair-hot' && b?.tag?.hotRun==='ready' && motion==='tag') return 'clothesline';
@@ -20818,7 +20896,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       if(whip)art.dataset.moveSetup='whip';
       if(!merc && impact==='chop' && matchPoseReady['bushido-chop-windup']?.aspect)art.dataset.moveSetup='chop';
       if(!merc && impact==='arm-drag' && matchPoseReady['bushido-rebound-brake']?.aspect)art.dataset.moveSetup=
-        last.move==='wrist-payoff-drag' && matchPoseReady['bushido-wrist-setup']?.aspect?'wrist-drag':'arm-drag';
+        ['wrist-payoff-drag','shed-arm-drag'].includes(last.move) && matchPoseReady['bushido-wrist-setup']?.aspect?'wrist-drag':'arm-drag';
       if(!merc && impact==='clothesline' && last.move==='flash' && matchPoseReady['bushido-wrist-setup']?.aspect)art.dataset.moveSetup='wrist';
     }
   }
@@ -21099,6 +21177,10 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     (b.opponentStyle==='bull' ? moveBeat.line : 'His '+NPC_RING_STYLES[b.opponentStyle].strike+' lands') : ringMoveBeat(matchMoveBeat(last,b),b)?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
   const liveCue=!last && !turn ? gabeComeback(b) ? 'GABE: NOW!' : (b.tag?.hotRun==='ready'?'HOT TAG · YOU’RE LEGAL':({declan:'HE WANTS ANOTHER LIFT',rocco:'HE’S CUT OFF THE ROPES',lucky:'LUCKY’S ARGUING WITH THE REF'})[pressureReply(b)]) : '';
   if(liveCue) ringCue.textContent=liveCue;
+  if(b.redgumPilot && !last && !turn && b.phase===1)ringCue.textContent='“ONE MORE FOR ME.”';
+  if(b.redgumPilot && !last && !turn && b.phase===2 && b.redgumPressure==='taken')
+    ringCue.textContent=b.heat>=4?'HE TURNS TO TAKE THE NOISE':'HE WON’T GIVE YOU THE CUE';
+
   if(storyRopePanel(b,last))ringCue.textContent='ROPE BREAK · NO FALL';
   if(last?.move==='cut-wrist-switch' && !result)ringCue.textContent='HAMMERLOCK REVERSAL';
   if(last?.move==='wrist-payoff-ride' && !result)ringCue.textContent='WRIST CONTROL';
@@ -21187,7 +21269,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       appendMedicalAccountChoices(it,choices);
     } else if(autoRebound && last.move==='rebound-send') {
       const cue=document.createElement('strong');cue.className='whip-plan-running';cue.textContent='OFF THE ROPES…';choices.append(cue);
-    } else choices.append(contButton(last.result ? next : groundDropWindow(b) ? 'Choose a follow-up' : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='shane-feed-focus' && shaneCueReady(b) ? 'Take Shane’s cue' : last.move==='rebound-send' ? 'Choose the follow-through' : last.move==='lawn-cut-cake' ? 'Go to the booked finish' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.move==='declan-yield-finish' && b.declanRepeat==='pending' ? 'He goes again' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
+    } else choices.append(contButton(last.result ? next : groundDropWindow(b) ? 'Choose a follow-up' : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='shane-feed-focus' && shaneCueReady(b) ? 'Take Shane’s cue' : last.move==='rebound-send' ? 'Choose the follow-through' : ['lawn-cut-cake','shed-go-home'].includes(last.move) ? 'Go to the booked finish' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.move==='declan-yield-finish' && b.declanRepeat==='pending' ? 'He goes again' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
     // Only the player advances a resolved exchange. Keep the result readable
     // even when they immediately want to go back to the next move.
@@ -21300,7 +21382,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     button.dataset.move = key;
     const visual=({ 'bushido-kick-two':'bushido-360','merc-slam-two':'merc-chokeslam','signature-cover-two':'take-two',
       'roster-signature':b.circuitSignature==='original'?'suplex':['crimson','robby'].includes(b.circuitSignature)?'technical-cover':'slam'})[key]||key;
-    const actionInk=ComicHud.moveArt(suplex?'suplex':visual,b,hasBushidoMatchArt(b,s,activeRingBilling(it)));
+    const shedArt={'shed-sell':'sell','shed-break':'ropes','shed-go-home':'technical-cover','shed-intercept':'chest-chop','shed-arm-drag':'opening-arm-drag','shed-rally':'rebound-clothesline','shed-steal-back':'rebound-clothesline','shed-counter':'chest-chop','shed-reset':'lock'};
+    const actionInk=ComicHud.moveArt(shedArt[key]||(suplex?'suplex':visual),b,hasBushidoMatchArt(b,s,activeRingBilling(it)));
     if ((partyOpen && opponent==='Mister Clean' && key==='lock' && !$('matchPlateArt').hidden) || key==='party-test-strength') {
       const art=actionInk.querySelector('img');
       const src=artworkURL(key==='party-test-strength'?'assets/moments/party-clean-strength.webp':'assets/moments/party-clean-lock.webp');
@@ -22274,10 +22357,12 @@ function advanceBout(it, {receipt} = {}) {
 function briefLabel(b) {
   if(b.storySpot==='expo')return 'Finish as booked with Crowd '+EXPO_CROWD_GOAL+'/6 or higher';
   if (b.carny === 'party') return 'Finish in time for cake';
+  if(b.redgumPilot)return 'Land a comeback and keep the fall';
   if (b.production === 'camera') return b.storySpot==='firstFramehouse' ? 'Get a clear exchange on camera' : b.format === 'sprint' ? 'Get the opening on camera' : 'Get the comeback on camera';
   return SHOW_BRIEFS[b.production];
 }
 function briefSatisfied(b) {
+  if(b.redgumPilot)return b.redgumSpot===true;
   if (b.production === 'walkup') return b.heat >= (b.storySpot==='expo' ? EXPO_CROWD_GOAL : 4);
   if (b.production === 'community') return b.wear < 3;
   return !!b.delivered;
@@ -22573,7 +22658,11 @@ function finishBout(it, result) {
       ctx,matchCard:{opp:it.opp,tone:'win',line:'Won as agreed · Referee counted three',job:'Job done · Kept the plan'},
       e:{bod:-wear},bumps:b.takenBumps||0,comicPanels:b.comicPanels?.slice()})];
   }
-  if (result.method==='medical') return finishMedicalBout(it,result);
+  if (result.method==='medical') {
+    if(it.b.redgumPilot)redgumPilotResult(it,result);
+    const medical=finishMedicalBout(it,result);
+    return it.b.redgumPaid?[medical[0],redgumEnvelope(it)]:medical;
+  }
   const { b, ctx, w } = it, { won, draw } = result;
   if (!b.drill && !b.tag && !b.mask) s.lastSinglesOpponent = it.opp;
   const firstPublicRecap=markFirstPublicRecap(s,b);
@@ -22827,6 +22916,8 @@ function finishBout(it, result) {
     e:b.mask ? { bod:-wear, ...(doubleCash?{mon:doubleCash}:{}), rp:bookedHoodWin ? 2 : jobbedHood ? (heelEarnedReturn(b,result) ? 2 : 1) : -1, ca:0, sk:skill } : { bod:-wear, rp:b.drill ? (b.trust >= 2 ? 1 : 0) : rushed ? rushedDebutRep(rep) : rep + (feedback?.rep || 0) + (behind === 'roar' ? 1 : 0), ca:appeal, sk:skill }, w, ctx:expo ? {...ctx,place:'Larkhaven · At the guardrail after the bell',bg:'expoCrowd'} : b.carny === 'party' ? {...ctx,place:'Front lawn · After the bell',bg:'partyLawn'} : afterMatchContext(ctx,b.drill),
     faceVictory:false, // The live winner beat owns applause and confetti; don’t replay it on the receipt.
     mood:wear >= 6 ? 'hurt' : rep < 0 ? 'a' : won ? 'h' : 'n', look:b.drill ? 'training' : 'wrestler' });
+  const shedResult=redgumPilotResult(it,result);
+  if(shedResult)recap.txt+='\n\n'+shedResult;
   const carry=finishRingTrade(s,it,result);
   if(carry) recap.txt+='\n\n'+carry;
   if (!s.circuit && !b.drill && !b.lastLocal && !b.mask && !result.method) {
@@ -22882,6 +22973,15 @@ function finishBout(it, result) {
   if (b.circuitHeadline) {
     const micFallout=circuitMicFallout(s,it,result);if(micFallout)recap.txt+='\n\n'+micFallout;
     return [recap,circuitHeadlineEnvelope(it)];
+  }
+  if(b.redgumPilot && b.redgumPressure==='taken' && !result.changedFinish && !result.method && s.peers[it.opp]!=='burned')
+    s.peers[it.opp]='overruled';
+  if(b.redgumPaid)return [recap,redgumEnvelope(it)];
+  if(b.redgumPilot){
+    // The receipt already showed the bell and next-date consequence.
+    // Keep the venue's pay conversation, but don't ask for two more
+    // clicks through generic reactions before the envelope.
+    return [recap,{t:'pay',v:it.venue,won,w,ctx:afterMatchContext(ctx,false)}];
   }
   if (b.carny === 'party') return [recap, {t:'pay', v:it.venue, won, carny:'party', partyId:b.partyId, w,
     travelAdvance:it.travelAdvance, ctx:{loc:CARNY.party.name,place:'By the driveway · Pack-down',bg:'partyLawn'}}];
@@ -24269,6 +24369,11 @@ function validBout(it,state) {
     && (b.careerAccess == null || b.sixBeat && !b.drill && typeof b.careerAccess === 'object'
       && ['crowd','rep','body'].every(stat => typeof b.careerAccess[stat] === 'boolean')
       && (b.careerAccess.condition == null || Number.isInteger(b.careerAccess.condition) && b.careerAccess.condition >= 0 && b.careerAccess.condition <= 100 && typeof b.careerAccess.restricted === 'boolean'))
+    && (b.redgumPilot==null || b.redgumPilot===true && !state.circuit && it.venue==='bcw' && !b.tag && !b.mask && b.sixBeat && b.format==='sprint')
+    && (b.redgumPrep==null || b.redgumPilot===true && Object.hasOwn(SHED_PREP,b.redgumPrep))
+    && (b.redgumPressure==null || b.redgumPilot===true && ['sold','changed','taken'].includes(b.redgumPressure))
+    && (b.redgumSpot==null || b.redgumPilot===true && ['sold','taken'].includes(b.redgumPressure) && b.redgumSpot===true)
+    && (b.redgumPaid==null || b.redgumPaid===true && !state.circuit && it.venue==='bcw' && !b.tag && !b.mask && b.format==='sprint')
     && (b.earnedFeature == null || b.earnedFeature === true && b.format === 'feature' && !b.tag && !b.drill)
     && (b.faceCoach == null || b.faceCoach === true && b.rookie === true && !b.mask && !b.tag && !b.drill)
     && (b.rookieReset == null || b.faceCoach === true && ['lost','recovered','improvised'].includes(b.rookieReset))
@@ -24451,6 +24556,7 @@ function validState(x){
       && (o.held == null || typeof o.held === 'boolean')
       && (o.clipCard == null || o.clipCard === true && !o.reply && !o.held && SHOW_CARDS[o.v].production !== 'curfew')
       && (o.rematch == null || o.clipCard === true && validRematch(o.rematch))
+      && (o.shedReturn==null || o.shedReturn===true && !x.circuit && o.v==='bcw' && !o.reply && !o.held && !o.earnedFeature && !o.vague)
       && (o.earnedFeature == null || o.earnedFeature === true && !x.circuit && featureEligible(o))
       && (o.publicShow == null || o.publicShow === true && o.v === 'av')
       && (o.reply == null || (validBookingReply(o.v, o.reply) && !!BOOKING_REPLIES[o.reply].offer)))) return false;
@@ -25273,7 +25379,7 @@ function renderCareerPromotions(state,focus) {
       line(WEEKW[o.w]+' weekend · '+status,'promotion-meta');
       const extra=bookingExtra(o);
       const costs=(dueFare(o) ? fmt('mon',dueFare(o))+' upfront' : 'No cash due upfront')+(extra?' · '+fmt('mon',extra)+' extra on the day':'');
-      line(costs+' · '+(o.standby||o.traineeLead?'No pay promised':o.carny==='party'?'$20 from the party':offerPayNote(v,o.held,o.reply)));
+      line(costs+' · '+(o.standby||o.traineeLead?'No pay promised':o.shedReturn?'$50 guaranteed after the match':o.carny==='party'?'$20 from the party':offerPayNote(v,o.held,o.reply)));
       if(o.publicShow) line('This date is outdoors between acts. Make the comeback clear before the cameras and foot traffic move on.');
     } else {
       const active=recapStage(state)>=VENUES[v].stages[0] && recapStage(state)<=VENUES[v].stages[1];
