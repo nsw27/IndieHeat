@@ -18,17 +18,20 @@ const {chromium}=require('playwright');
      if(patch.thrall)kayfabeRun.active.thrall=true;
      renderKayfabe();
     },{kit,patch});
+    await page.locator("#ktvControls .choice-silhouette img").evaluateAll(images=>Promise.all(images.map(async img=>{await img.decode();if(img.naturalWidth!==img.naturalHeight || img.naturalWidth===0)throw Error("Missing or non-square comic art "+img.src);})));
     const fits=await page.evaluate(()=>{
      const arena=document.querySelector('.ktv-board[data-ring]').getBoundingClientRect();
      const calls=[...document.querySelectorAll('#ktvControls button[data-move]')];
+     const artBox=calls[0]?.querySelector(".choice-silhouette")?.getBoundingClientRect();
      const fits=calls.length && arena.height>145 && calls.every(button=>{
-      const box=button.getBoundingClientRect();
-      return box.bottom<=innerHeight && box.right<=innerWidth && box.left>=0 && box.top>=arena.bottom &&
+      const box=button.getBoundingClientRect(), art=button.querySelector(".choice-silhouette").getBoundingClientRect();
+      return box.bottom<=innerHeight && box.right<=innerWidth && box.left>=0 && box.top>=arena.bottom && Math.abs(art.width-artBox.width)<1 &&
+       Math.abs(art.height-artBox.height)<1 && Math.abs(art.left-box.left)<=2 && Math.abs(art.height-box.height)<=4 &&
        [...button.querySelectorAll('.ktv-choice-title,.ktv-cost,.ktv-effects b')].every(node=>{
         const r=node.getBoundingClientRect();
         return r.bottom<=box.bottom+1 && r.right<=box.right+1 && r.left>=box.left && r.top>=box.top &&
          node.scrollWidth<=node.clientWidth+1;
-       }) && button.querySelector('[aria-hidden=true] > svg').getBoundingClientRect().width>=24;
+       }) && button.querySelector('[aria-hidden=true] > :is(svg,img)').getBoundingClientRect().width>=24;
      });
      return fits || {arena:arena.height,cards:calls.map(b=>[b.dataset.move,b.offsetWidth,b.offsetHeight,b.getBoundingClientRect().bottom,[...b.querySelectorAll("strong,b,small")].map(x=>[x.textContent,x.clientWidth,x.scrollWidth])])};
     });
@@ -40,20 +43,27 @@ const {chromium}=require('playwright');
    const card=page.locator('#ktvControls [data-move=hold]');
    await card.focus();
    await page.evaluate(()=>Promise.all([...document.querySelectorAll('.ktv-board img,.ktv-rail img')].map(i=>i.decode().catch(()=>{}))));
-   if(process.env.SHOT_DIR && width===1366)await page.screenshot({path:process.env.SHOT_DIR+'/kayfabe-silhouette-choices.png'});
+   if(process.env.SHOT_DIR && width===1366)await page.screenshot({path:process.env.SHOT_DIR+'/kayfabe-inked-move-cards.png'});
    await card.press('Enter');
    assert.match(await page.locator('.ktv-callout').innerText(),/hold|shoulder|arm/i);
    await seed('merc',{charge:true,wind:5,momentum:2,rule:'nodq'});
-   assert.deepEqual(await cards(),{counter:'counter',hold:'hold',strike:'trade',signature:'lift',shortcut:'strike',recover:'recover'});
-   if(process.env.SHOT_DIR && width===1280)await page.screenshot({path:process.env.SHOT_DIR+'/kayfabe-silhouette-short.png'});
+   assert.deepEqual(await cards(),{counter:'counter',hold:'hold',strike:'trade',signature:'chokeslam',shortcut:'strike',recover:'recover'});
+   if(process.env.SHOT_DIR && width===1280){
+    await page.evaluate(()=>Promise.all([...document.querySelectorAll('.ktv-board img,.ktv-rail img')].map(i=>i.decode().catch(()=>{}))));
+    await page.screenshot({path:process.env.SHOT_DIR+'/kayfabe-inked-six-cards.png'});
+   }
    await seed('robby',{other:2,wind:5,momentum:2,position:'ropes'});
-   assert.deepEqual(await cards(),{pin:'rope',centre:'drag',signature:'dive',recover:'recover'});
+   assert.deepEqual(await cards(),{pin:'rope-break',centre:'drag',signature:'dive',recover:'recover'});
    await seed('robby',{other:2,wind:5,momentum:2,position:'centre',holds:2});
-   assert.deepEqual(await cards(),{pin:'pin',submit:'hold',signature:'dive',recover:'recover'});
+   assert.deepEqual(await cards(),{pin:'pin',submit:'submit',signature:'dive',recover:'recover'});
+   if(process.env.SHOT_DIR && width===1366){
+    await page.evaluate(()=>Promise.all([...document.querySelectorAll('.ktv-board img,.ktv-rail img')].map(i=>i.decode().catch(()=>{}))));
+    await page.screenshot({path:process.env.SHOT_DIR+'/kayfabe-inked-finish-cards.png'});
+   }
    await seed('robby',{cover:true,position:'ropes',wind:4});
    assert.deepEqual(await cards(),{kickout:'kickout',rope:'rope',stay:'down'});
    await seed('bushido',{other:2,wind:5,momentum:2,thrall:true});
-   assert.equal((await cards()).release,'rally');
+   assert.equal((await cards()).release,'release');
    const roster=await page.evaluate(()=>Object.keys(KAYFABE_CAST));
    for(const kit of roster){
     await seed(kit,{wind:5,momentum:2,turn:1});

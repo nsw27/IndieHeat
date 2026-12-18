@@ -209,44 +209,18 @@ const ComicHud = (() => {
     tile.style.setProperty('--call-plate','url("'+artworkURL(art.src)+'")');
     return tile;
   }
-  // Character-neutral comic thumbnails. Each cel shows the action, not a
-  // roster member's face. The left/blue figure is the player throughout.
-  const choicePoses={
-    advance:[[[50,23],'M44 38 66 47 77 44 M39 43 36 55 52 55 M40 65 57 75 63 96 M40 65 30 80 19 94',[44,36,39,60]],[[97,25],'M94 41 81 50 74 47 M100 45 89 62 M100 65 86 77 84 95 M100 65 108 78 117 94',[99,39,100,63]],'M11 41h17M5 50h17M15 59h10'],
-    counter:[[[46,26],'M45 41 61 49 80 37 M42 47 58 60 81 53 M44 65 60 80 69 96 M44 65 25 77 17 95',[45,40,43,64]],[[92,28],'M97 43 86 48 78 62 M92 45 105 56 112 46 M101 65 98 77 91 94 M101 65 112 78 124 89',[96,42,101,65]],'M79 19l-1 11m-10-4 5 7m11-3 5-9'],
-    hold:[[[58,29],'M56 40 70 55 61 67 M51 43 41 57 69 60 M49 66 38 82 25 96 M49 66 65 80 67 95',[54,41,49,63]],[[94,37],'M87 48 75 56 53 56 M89 50 104 55 103 67 M96 65 105 80 121 92 M96 65 84 79 83 95',[89,51,96,64]],'M35 42q-8 9 0 18m-5-26q-14 13-6 27'],
-    strike:[[[47,28],'M48 42 65 49 89 38 M40 43 34 60 47 57 M42 66 57 78 68 94 M42 66 26 76 16 93',[44,42,41,65]],[[102,23],'M98 42 108 49 121 39 M95 45 83 53 76 51 M100 64 91 79 85 96 M100 64 109 75 116 95',[98,41,99,65]],'M87 23l3 7m-11 4 6 2m5 8-3 8'],
-    trade:[[[42,27],'M43 41 63 42 83 34 M37 45 33 57 48 55 M40 66 54 81 56 95 M40 66 25 82 18 95',[41,40,40,65]],[[101,33],'M97 45 73 54 60 51 M104 49 112 62 101 60 M101 67 86 81 84 95 M101 67 113 81 123 95',[100,48,101,66]],'M75 15q20 3 17 13M49 71q4-9 16-9m23-36 6 3 3-6m-45 43-4 6 8 1'],
-    recover:[[[57,31],'M54 44 64 50 66 37 M51 47 46 58 52 45 M53 65 69 76 65 96 M53 65 43 83 38 96',[54,45,52,66]],null,'M79 35h12m-8 8h15m-12 8h11'],
-    pin:[[[58,43],'M68 51 74 68 87 71 M63 48 59 65 49 68 M85 55 99 60 111 74 M85 55 81 73 67 83',[66,52,85,56]],[[26,78],'M42 80 54 86 67 83 M42 76 50 68 58 70 M72 76 94 72 109 80 M72 76 91 85 121 85',[42,79,70,77]],'M19 57l7 10m-16-4 9 10m101-4 8-5'],
-    kickout:[[[31,69],'M45 69 55 57 64 46 M47 74 59 84 70 83 M73 76 85 61 91 47 M73 76 92 75 110 85',[47,71,72,77]],[[95,35],'M99 45 87 54 68 50 M103 47 112 57 124 58 M104 63 95 75 89 83 M104 63 115 72 127 75',[101,47,104,63]],'M13 64 7 56m26-6 2-10m42-9 6-9m34 10 11-7'],
-    rope:[[[52,73],'M63 77 81 70 109 49 M60 82 84 87 94 83 M85 82 99 85 116 85 M85 82 92 72 102 70',[63,79,85,80]],null,'M106 26h23M106 49h23M106 61h23M128 19v48'],
-    down:[[[31,78],'M46 78 63 84 78 83 M45 76 53 70 63 72 M72 77 94 77 115 82 M72 77 95 86 124 85',[48,78,72,78]],null,'M56 54h23m-17-8h13'],
-    drag:[[[43,37],'M46 51 58 58 73 77 M45 52 48 65 71 77 M42 66 30 79 16 95 M42 66 47 85 64 96',[43,50,42,66]],[[119,78],'M107 79 94 87 80 83 M106 75 93 70 83 75 M82 78 73 74 65 74 M82 78 72 83 58 82',[107,78,84,78]],'M37 25H16l8-6m-8 6 8 6'],
-    lift:[[[64,37],'M64 51 75 31 82 29 M60 53 48 37 51 26 M62 70 48 84 38 98 M62 70 76 86 91 97',[63,52,62,70]],[[38,20],'M51 22 43 40 40 52 M52 21 49 11 34 14 M80 24 98 28 113 22 M80 24 97 37 113 39',[54,21,80,24]],'M17 41v31m6-21v32m97-35v27'],
-    kick:[[[40,31],'M43 44 33 38 24 44 M47 46 55 58 67 58 M58 63 78 46 92 38 M58 63 49 76 48 97',[44,43,57,63]],[[104,32],'M105 44 113 50 126 47 M100 46 92 55 81 54 M107 63 96 81 92 96 M107 63 117 78 124 96',[104,45,107,64]],'M54 31q19-12 35-7m1 4 2-9m1 20 5 5'],
-    dive:[[[49,29],'M60 37 76 46 89 47 M59 34 81 35 93 37 M41 36 29 39 18 32 M41 36 34 50 24 50',[59,36,43,37]],[[35,80],'M49 78 59 70 71 70 M49 81 61 88 77 86 M74 80 94 81 119 85 M74 80 94 73 112 79',[50,80,74,80]],'M6 19l18 9m-18 7 12 6m72 13 7 11m12-12-3 12'],
-    rally:[[[37,26],'M39 38 47 48 60 32 M34 40 28 50 24 43 M36 63 26 80 20 96 M36 63 53 79 58 96',[37,40,37,62]],[[96,28],'M98 41 109 52 116 48 M93 42 83 51 79 43 M98 64 89 80 85 95 M98 64 109 78 115 96',[96,43,98,64]],'M63 18l8-7 8 7-8 8zm-18 3 8 4m30-1 8-6']
-  };
+  // Matching portrait-scale art for each call, independent of the roster.
+  const choicePoses=new Set(['advance','counter','hold','strike','trade','recover','pin','kickout',
+    'rope','down','drag','lift','kick','dive','release','rally','chokeslam','elbow','submit','rope-break']);
   function choiceSilhouette(pose){
-    const [blue,red,lines]=choicePoses[pose] || choicePoses.rally;
-    const draw=(data,color)=>{
-      if(!data)return '';
-      const [[x,y],limbs,[x1,y1,x2,y2]]=data;
-      return '<g stroke="#191b2a" stroke-linecap="round" stroke-linejoin="round">'+
-        '<path d="'+limbs+'" fill="none" stroke-width="13"/>'+
-        '<path d="'+limbs+'" fill="none" stroke="'+color+'" stroke-width="8"/>'+
-        '<path d="M'+x1+' '+y1+' '+x2+' '+y2+'" stroke-width="25"/>'+
-        '<path d="M'+x1+' '+y1+' '+x2+' '+y2+'" stroke="'+color+'" stroke-width="20"/>'+
-        '<path d="M'+(x1-5)+' '+(y1+3)+' '+(x2-5)+' '+(y2-4)+'" stroke="#fff6d2" stroke-opacity=".65" stroke-width="2.5"/>'+
-        '<circle cx="'+x+'" cy="'+y+'" r="9.5" fill="'+color+'" stroke-width="3"/></g>';
-    };
     const art=document.createElement('span');
     art.className='choice-silhouette';art.dataset.pose=pose;
     art.setAttribute('aria-hidden','true');
-    art.innerHTML='<svg viewBox="0 0 136 110" focusable="false"><path d="M12 101H124" stroke="#788da3" stroke-width="2"/>'+
-      draw(red,'#ff9c80')+draw(blue,'#65d4f5')+
-      '<path d="'+lines+'" fill="none" stroke="#ffe87b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const img=document.createElement('img');
+    img.alt='';img.draggable=false;
+    const src=artworkURL('assets/comic-choices/'+(choicePoses.has(pose)?pose:'rally')+'.webp');
+    img.src=src;
+    art.append(img);
     return art;
   }
   function careerArt(button,key,issue=false){
