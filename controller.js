@@ -5,7 +5,34 @@ const IndieController=(()=>{
   const clickable='button,a[href],summary,select,input:not([type=hidden]):not([type=file]),textarea,[role=button][tabindex]';
   const editable='input[type=text],input[type=search],input:not([type]),textarea';
   const vectors={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
-  const buttons={0:'accept',1:'back',2:'erase',4:'previous',5:'next',9:'menu'};
+  const defaults=Object.freeze({accept:0,back:1,erase:2,previous:4,next:5,menu:9});
+  const actionNames={accept:'Select / timing input',back:'Back / cancel',erase:'Delete on keyboard',
+    previous:'Previous move',next:'Next move',menu:'Pause / keyboard done'};
+  const buttonNames=Object.freeze({0:'A',1:'B',2:'X',3:'Y',4:'LB',5:'RB',6:'LT',7:'RT',8:'View',9:'Menu',10:'L3',11:'R3'});
+  const bindingKey='indieheat.controller-bindings.v1';
+  const actions=Object.keys(defaults);
+  function loadBindings(){
+    try {
+      const saved=JSON.parse(localStorage.getItem(bindingKey));
+      if(saved&&actions.every(key=>Object.hasOwn(buttonNames,saved[key])&&Number.isInteger(saved[key])) &&
+         new Set(actions.map(key=>saved[key])).size===actions.length)
+        return Object.fromEntries(actions.map(key=>[key,saved[key]]));
+    }catch{}
+    return {...defaults};
+  }
+  let bindings=loadBindings(), mappingDialog=null, capture=null;
+  const padLabel=action=>buttonNames[bindings[action]]||'–';
+  function padHint(action){
+    const mark=document.createElement('kbd');mark.dataset.padBinding=action;mark.textContent=padLabel(action);return mark;
+  }
+  function refreshHints(){
+    for(const key of actions)document.body.style.setProperty('--pad-'+key,JSON.stringify(padLabel(key)));
+    for(const el of document.querySelectorAll('[data-pad-binding]'))el.textContent=padLabel(el.dataset.padBinding);
+  }
+  function saveBindings(){
+    refreshHints();
+    try{localStorage.setItem(bindingKey,JSON.stringify(bindings));return true;}catch{return false;}
+  }
   let mode=false, textEntry=null, recentField=null;
   const previous=new Map();
   const repeat=new Map();
@@ -98,7 +125,8 @@ const IndieController=(()=>{
     const grid=document.createElement('div');grid.className='controller-key-grid';
     const actions=document.createElement('div');actions.className='controller-key-actions';
     const tip=document.createElement('p');tip.className='controller-key-tip';
-    tip.textContent='D-pad or stick to move · A select · X delete · B cancel · Menu done';
+    tip.append('D-pad or stick to move · ',padHint('accept'),' select · ',padHint('erase'),' delete · ',
+      padHint('back'),' cancel · ',padHint('menu'),' done');
     let draft=field.value, upper=!draft.length;
     const limit=field.maxLength>=0?field.maxLength:120;
     const letters=[];
@@ -150,6 +178,62 @@ const IndieController=(()=>{
     });
     document.body.append(panel);textEntry={panel,erase,finish};
     refresh();panel.showModal();selectFocus(letters[0]?.[0],false);
+    return true;
+  }
+
+  function openMappings(){
+    if(mappingDialog?.open)return;
+    const panel=dialogShell('Gamepad controls','controller-mappings');
+    const intro=document.createElement('p');intro.className='pad-map-intro';
+    intro.textContent='Choose an action, then press the button you want. D-pad and left stick always navigate.';
+    const list=document.createElement('div');list.className='pad-map-grid';
+    const status=document.createElement('p');status.className='pad-map-status';status.setAttribute('role','status');
+    status.textContent='These bindings apply to all three modes on this device.';
+    const rows=new Map();
+    function ready(message){
+      capture=null;panel.removeAttribute('data-capturing');status.textContent=message;
+      for(const row of rows.values())row.removeAttribute('data-listening');
+    }
+    function start(action){
+      capture={panel,action,status,ready};
+      panel.dataset.capturing='';
+      for(const [key,row] of rows)row.toggleAttribute('data-listening',key===action);
+      status.textContent=(action==='test'?'Test mode: press any button.':'Press a button for '+actionNames[action]+'.')+
+        ' Press the D-pad or Esc to stop.';
+    }
+    for(const action of actions){
+      const row=button(actionNames[action],()=>{if(capture?.action===action)ready('Stopped listening.');else start(action);},'pad-map-row');
+      row.dataset.remap=action;row.append(padHint(action));rows.set(action,row);list.append(row);
+    }
+    const tools=document.createElement('div');tools.className='controller-key-actions';
+    const test=button('Test buttons',()=>{if(capture?.action==='test')ready('Test finished.');else start('test');});test.dataset.padTest='';
+    const reset=button('Reset defaults',()=>{
+      bindings={...defaults};const saved=saveBindings();ready(saved?'Default bindings restored.':'Defaults restored for this session only.');
+    });reset.dataset.padReset='';
+    const done=button('Done',()=>panel.close(),'controller-key-done');done.dataset.padDone='';
+    tools.append(test,reset,done);
+    panel.append(intro,list,status,tools);
+    panel.addEventListener('cancel',ev=>{if(capture?.panel===panel){ev.preventDefault();ready('Stopped listening.');}});
+    panel.addEventListener('close',()=>{if(capture?.panel===panel)capture=null;mappingDialog=null;panel.remove();},{once:true});
+    document.body.append(panel);mappingDialog=panel;panel.showModal();selectFocus(rows.get('accept'),false);
+  }
+  function mappedPress(raw){
+    if(!capture?.panel.open)return false;
+    const {action,status,ready}=capture;
+    if(raw>=12&&raw<=15){ready(action==='test'?'Test finished.':'Binding unchanged.');return true;}
+    if(!Object.hasOwn(buttonNames,raw)){status.textContent='Choose a face button, trigger, bumper, stick click, View or Menu.';return true;}
+    const prior=actions.find(key=>bindings[key]===raw);
+    if(action==='test'){
+      status.textContent=buttonNames[raw]+' · '+(prior?actionNames[prior]:'Not assigned')+'. Use the D-pad or Esc to stop.';
+      return true;
+    }
+    const old=bindings[action];
+    if(prior&&prior!==action)bindings[prior]=old;
+    bindings[action]=raw;
+    const saved=saveBindings();
+    ready(actionNames[action]+' is now '+padLabel(action)+
+      (prior&&prior!==action?'; '+actionNames[prior]+' moved to '+padLabel(prior):'')+
+      (saved?'.':'. Settings could not be saved; this applies for the session.'));
     return true;
   }
 
@@ -270,13 +354,24 @@ const IndieController=(()=>{
     for(const id of previous.keys())if(!ids.has(id)){previous.delete(id);repeat.delete(id);}
     const inputs=pads.map(pad=>{
       const {on,dir}=controlsFor(pad), was=previous.get(pad.index)||[];
-      const action=Object.keys(buttons).find(i=>on(Number(i))&&!was[i]);
+      const pressed=Array.from(pad.buttons,(_,i)=>i).filter(i=>on(i)&&!was[i]);
+      const raw=pressed.find(i=>i>=12&&i<=15)??pressed[0];
+      const action=actions.find(key=>pressed.includes(bindings[key]));
       previous.set(pad.index,Array.from(pad.buttons,b=>b.pressed));
       if(!dir)repeat.delete(pad.index);
-      return {id:pad.index,dir,action};
+      return {id:pad.index,dir,action,raw};
     });
+    if(capture?.panel.open){
+      const input=inputs.find(input=>input.raw!==undefined);
+      if(input){
+        padMode(true);mappedPress(input.raw);
+        if(input.dir)repeat.set(input.id,{dir:input.dir,root:null,at:Infinity});
+      }
+      // Never send the capture/test press into the game or the dialog.
+      return;
+    }
     const button=inputs.find(input=>input.action);
-    if(button){padMode(true);act(buttons[button.action]);return;}
+    if(button){padMode(true);act(button.action);return;}
     for(const {id,dir} of inputs){
       if(!dir)continue;
       const last=repeat.get(id), root=scope(), same=last?.dir===dir;
@@ -290,12 +385,14 @@ const IndieController=(()=>{
   }
 
   function boot(){
+    refreshHints();
     document.addEventListener('pointerdown',e=>{if(e.isTrusted)padMode(false);},true);
     document.addEventListener('keydown',e=>{if(e.isTrusted)padMode(false);},true);
     document.addEventListener('focusin',e=>{
       if(e.target.matches?.(editable))recentField=e.target;
     });
     document.addEventListener('click',e=>{
+      if(e.target.closest?.('[data-controller-settings]')){openMappings();return;}
       const trigger=e.target.closest?.('[data-controller-keyboard]');
       const field=trigger&&(recentField&&scope().contains(recentField)&&available(recentField)?recentField:document.getElementById(trigger.dataset.controllerKeyboard));
       if(field)openKeyboard(field);
@@ -303,5 +400,5 @@ const IndieController=(()=>{
     requestAnimationFrame(poll);
   }
   document.addEventListener('DOMContentLoaded',boot,{once:true});
-  return {confirmAction};
+  return {confirmAction,padLabel,padHint};
 })();
