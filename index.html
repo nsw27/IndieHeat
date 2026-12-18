@@ -18099,19 +18099,26 @@ function sharedRingPlayerKey(it) {
   if(s.circuit)return circuitAvatar(s);
   return hasBushidoMatchArt(b,s,activeRingBilling(it))?'bushido':'';
 }
+const STORY_WRIST_POSES=Object.freeze({'cut-wrist-switch':'hammerlock','wrist-payoff-ride':'wrist-ride'});
 const SHARED_HOLD_CALLS=new Set(['lawn-hope-ground','lawn-cut-cake','lock','heel-lock','kick-settle','party-gentle','back-to-hold','lawn-cut-breathe','squeeze-ok','squeeze-slow']);
+function preloadStoryWristCels(player){
+  if(player==='bushido')for(const pose of Object.values(STORY_WRIST_POSES))warmRingPersona('assets/action-poses/bushido-'+pose+'.webp');
+}
 let sharedRingHold=null;
 function prepareSharedRingHold(it,stance,show) {
   const b=it.b, player=sharedRingPlayerKey(it), rival=sharedRingOpponentKey(it,stance);
-  const left=KAYFABE_GRIPS[player],right=rival && KAYFABE_GRIPS[rival] && kayfabePose(rival,'caught');
+  const last=b.last, wrist=player==='bushido' && STORY_WRIST_POSES[last?.move];
+  const left=wrist?'assets/action-poses/bushido-'+wrist+'.webp':KAYFABE_GRIPS[player];
+  const right=wrist==='wrist-ride' && KAYFABE_RISE[rival] ? KAYFABE_RISE[rival] :
+    rival && KAYFABE_GRIPS[rival] ? kayfabePose(rival,'caught') : wrist ? stance : '';
   sharedRingHold=null;
   delete $('boutArt').dataset.sharedHold;
+  preloadStoryWristCels(player);
   if(!left||!right||b.drill)return;
   const cels=[[left,warmRingPersona(left)],[right,warmRingPersona(right)]];
-  const last=b.last;
   if(!show || last?.motion!=='lock' || last.result || b.inRingInjury || last.injuryAlert ||
-     last.injuryPressure || !SHARED_HOLD_CALLS.has(last.move))return;
-  const frame=sharedRingHold={it,last,player,rival,cels};
+     last.injuryPressure || !wrist && !SHARED_HOLD_CALLS.has(last.move))return;
+  const frame=sharedRingHold={it,last,player,rival,cels,wrist};
   for(const [,img] of cels)if(!img.complete)img.addEventListener('load',()=>{
     if(sharedRingHold===frame && s.q?.[s.qi]===it && b.last===last)updateBoutCamera();
   },{once:true});
@@ -18122,6 +18129,22 @@ function layoutSharedRingHold(art) {
       !beat.cels.every(([,image])=>image.naturalWidth))return;
   const view=art.viewBox.baseVal,mark=Math.max(view.x+120,Math.min(242,view.x+view.width-120));
   const floor=140;
+  if(beat.wrist) {
+    const low=beat.wrist==='wrist-ride', named=!!KAYFABE_GRIPS[beat.rival], knee=!!KAYFABE_RISE[beat.rival], joint=mark+11;
+    for(const [i,side] of ['Player','Rival'].entries()){
+      const [path,img]=beat.cels[i],h=i?(low&&knee?72:93):(low?68:104),w=h*img.naturalWidth/img.naturalHeight;
+      const x=i?joint-w*(named?.18:.19):joint-w*(low?.91:.86);
+      const y=floor-(i?3:0);
+      const node=$('hold'+side+'Art'),shadow=$('hold'+side+'Shadow');
+      setSvgArt(node,path,{x,y:y-h,width:w,height:h});
+      const facesRight=low?!knee || !liveRiseFacesLeft(path):beat.rival!=='rocco';
+      if(i&&facesRight)node.setAttribute('transform','translate('+(2*x+w)+' 0) scale(-1 1)');
+      else node.removeAttribute('transform');
+      shadow.setAttribute('cx',x+w*.5);shadow.setAttribute('cy',y+1);shadow.setAttribute('rx',w*.34);
+    }
+    art.dataset.sharedHold=beat.wrist;
+    return;
+  }
   for(const [i,side] of ['Player','Rival'].entries()){
     const [path,img]=beat.cels[i], key=i?beat.rival:beat.player;
     const [xPoint,yPoint]=kayfabeGripPoint(key,i?'red':'blue'),h=i?97:104,w=h*img.naturalWidth/img.naturalHeight;
@@ -18707,7 +18730,7 @@ function layoutMoveAccent(art) {
   const width=height*sprite.aspect;
   setSvgArt(image,'assets/action-poses/'+combatPoseKey(art.dataset.actionGear,pose)+'.webp',
     {x:reach-width,y:airborne?beat.y-height*(pose==='sidekick'?.34:.42):floor-height,width,height});
-  const setupKey=art.dataset.moveSetup==='arm-drag'?'bushido-rebound-brake':
+  const setupKey=art.dataset.moveSetup==='wrist-drag'?'bushido-wrist-setup':art.dataset.moveSetup==='arm-drag'?'bushido-rebound-brake':
     art.dataset.moveSetup==='wrist'?'bushido-wrist-setup':'';
   if(setupKey && matchPoseReady[setupKey]?.aspect){
     const h=109,w=h*matchPoseReady[setupKey].aspect;
@@ -20235,7 +20258,7 @@ function boutExchangeHoldMs(b,last,impact,beat,{animate,turn,kickout,ropeSave,co
      FAST||matchMedia('(prefers-reduced-motion: reduce)').matches||
      last.injuryAlert||last.result?.method==='medical')return 0;
   if(last.move==='party-chop'||last.move==='party-kid-help'&&b.partyKid==='hero')return 2220;
-  if(last.move==='pair-corner-slip')return 1240;
+  if(last.move==='pair-corner-slip' || STORY_WRIST_POSES[last.move])return 1240;
   if(['lawn-hope-clap','lawn-cut-sell'].includes(last.move))return 920;
   if(impact==='chop')return last.chopOnBeat?1400:1030;
   if(['leg-drop','elbow-drop'].includes(impact))
@@ -20709,7 +20732,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       art.dataset.actionPose = impact;
       if(whip)art.dataset.moveSetup='whip';
       if(!merc && impact==='chop' && matchPoseReady['bushido-chop-windup']?.aspect)art.dataset.moveSetup='chop';
-      if(!merc && impact==='arm-drag' && matchPoseReady['bushido-rebound-brake']?.aspect)art.dataset.moveSetup='arm-drag';
+      if(!merc && impact==='arm-drag' && matchPoseReady['bushido-rebound-brake']?.aspect)art.dataset.moveSetup=
+        last.move==='wrist-payoff-drag' && matchPoseReady['bushido-wrist-setup']?.aspect?'wrist-drag':'arm-drag';
       if(!merc && impact==='clothesline' && last.move==='flash' && matchPoseReady['bushido-wrist-setup']?.aspect)art.dataset.moveSetup='wrist';
     }
   }
@@ -20989,6 +21013,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     (b.opponentStyle==='bull' ? moveBeat.line : 'His '+NPC_RING_STYLES[b.opponentStyle].strike+' lands') : ringMoveBeat(matchMoveBeat(last,b),b)?.line || headline) : (spotCue==='open' ? 'YOUR CUE' : spotCue==='stolen' ? 'HE KEEPS THE CAMERA' : disruption) || (!last && b.storySpot === 'expo' && b.phase === 1 ? 'Crowd turning away' : '');
   const liveCue=!last && !turn ? gabeComeback(b) ? 'GABE: NOW!' : (b.tag?.hotRun==='ready'?'HOT TAG · YOU’RE LEGAL':({declan:'HE WANTS ANOTHER LIFT',rocco:'HE’S CUT OFF THE ROPES',lucky:'LUCKY’S ARGUING WITH THE REF'})[pressureReply(b)]) : '';
   if(liveCue) ringCue.textContent=liveCue;
+  if(last?.move==='cut-wrist-switch' && !result)ringCue.textContent='HAMMERLOCK REVERSAL';
+  if(last?.move==='wrist-payoff-ride' && !result)ringCue.textContent='WRIST CONTROL';
   if (last?.move==='pair-corner-slip' && !result)ringCue.textContent='HOLD SLIPPED · REF SEES THE TAG LANE';
   if (last?.move==='pair-hot-screen' && !result) ringCue.textContent='ROBBY SCREENS THE APRON · YOU STAY LEGAL';
   if(last?.kickoutStyle && !result)ringCue.textContent=({ropes:'SHOULDER UP · THEY ROLL TO THE ROPES',power:'SHOULDER UP · THEY POWER BACK',
