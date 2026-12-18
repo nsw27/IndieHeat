@@ -26302,7 +26302,7 @@ function kayfabeBell(run) {
   Object.assign(run,{active:card,phase:'match',body:['ally','recruit','grow'].includes(angle)?11:10,maxBody:['ally','recruit','grow'].includes(angle)?11:10,
     other:maxOther,maxOther,wind:angle==='heel'?3:['focus','ignore','alone','protect'].includes(angle)?5:4,
     momentum:['heel','enthrall','hoard'].includes(angle)?2:['crowd','solo','honour','appeal'].includes(angle)?1:0,
-    turn:0,signature:false,shortcut:false,lastVisual:'',escapeSide:null,log:'There’s the bell.',
+    turn:0,signature:false,shortcut:false,lastVisual:'',escapeSide:null,rivalAdjustment:undefined,log:'There’s the bell.',
     damage:{ribs:0,legs:0,shoulder:0},theirDamage:{ribs:0,legs:0,shoulder:0},position:'centre',
     nearFall:false,escaped:false,kickouts:0,cover:false,holds:0,retreat:0,lastAttack:null,attackRead:false,rivalResolve:card.belt?2:1});
   if(leroyAftermath(run,run.results.at(-1),run.round-1))run.body--;
@@ -26310,6 +26310,16 @@ function kayfabeBell(run) {
 }
 function kayfabeKickoutProfile(run) {
   return kickoutProfile(run.active.opponent,'neutral',kayfabeRivalRope({...run,position:'ropes'}));
+}
+const KAYFABE_ADAPTATIONS=Object.freeze({
+  power:{tell:'rush',label:'Charges back',copy:'He wants the next exchange fast. Catch the charge or trade with him.'},
+  technical:{tell:'brace',label:'Plants his feet',copy:'He’s set for the repeat. Circle to build Momentum or switch to a different attack.'},
+  show:{tell:'pose',label:'Turns to the crowd',copy:'He plays off the repeat for the crowd. There’s a clean opening if you change the attack.'},
+  ropes:{tell:'brace',label:'Baits you at the ropes',copy:'He backs to the ropes. Bring him back to centre before you try to pin him.'}
+});
+function kayfabeAdjustment(run) {
+  if(run.phase!=='match'||run.cover||kayfabeCanCover(run))return null;
+  return Object.hasOwn(KAYFABE_ADAPTATIONS,run.rivalAdjustment) ? KAYFABE_ADAPTATIONS[run.rivalAdjustment] : null;
 }
 function kayfabeTell(run) {
   const key=run.active?.opponent;
@@ -26319,6 +26329,8 @@ function kayfabeTell(run) {
     if(kind==='technical')return 'brace';
     if(kind==='show')return 'pose';
   }
+  const adjustment=kayfabeAdjustment(run);
+  if(adjustment)return adjustment.tell;
   const order=['shane','damian','lucky','robby','connor'].includes(key)?['pose','rush','brace']:
     ['merc','rocco','bull','duke','cal'].includes(key)?['rush','brace','rush','pose']:['brace','pose','rush','brace'];
   return order[run.turn%order.length];
@@ -26337,7 +26349,8 @@ const KAYFABE_GIMMICKS=Object.freeze({
   duke:{rush:'The Duke squares up to you and comes forward.',brace:'The Duke sets his feet and keeps his eyes on you.',pose:'The Duke turns toward the front row. There’s your opening.'}
 });
 function kayfabePressure(run) {
-  const tell=kayfabeTell(run);
+  const tell=kayfabeTell(run), adjustment=kayfabeAdjustment(run);
+  if(adjustment)return adjustment.copy;
   return run.active.thrall ? (tell==='rush'?'The enforcer rushes in without looking up.':tell==='pose'?'The mask turns towards Cleric. Your opening is right there.':'The enforcer braces as if waiting for another command.') :
     KAYFABE_GIMMICKS[run.active.opponent]?.[tell] || KAYFABE_TELLS[tell].line;
 }
@@ -26375,8 +26388,8 @@ const KAYFABE_EXCHANGES=Object.freeze({
     strike:{foe:3,heat:1,target:'ribs',place:'ropes',pose:'rival',reason:'Land a clean shot while he showboats',line:'He turns away. You make him pay and send him staggering to the ropes.'}
   }
 });
-function kayfabeAttack(run,key) {
-  const base=KAYFABE_EXCHANGES[kayfabeTell(run)]?.[key];
+function kayfabeAttack(run,key,tell=kayfabeTell(run)) {
+  const base=KAYFABE_EXCHANGES[tell]?.[key];
   if(!base)return null;
   // Neutral movement and a breather aren't attacks. They don't make the
   // rival forget the same grip or shot, but a different attack does.
@@ -26468,6 +26481,8 @@ function kayfabeMovePreview(run,key) {
     record('Crowd',kayfabeCrowdRating(next)-kayfabeCrowdRating(run));
   }
   if(exchange?.read)effects.push({text:'Rival reads the repeat',tone:'cost'});
+  const adjustment=kayfabeAdjustment(next);
+  if(readout.adjusted && adjustment)effects.push({text:'Next: '+adjustment.label,tone:'neutral'});
   if(key==='kickout' && kayfabeKickouts(run)>0)reason='Another kick-out takes more Stamina';
   if(key==='recover' && run.other===0){
     reason='Get more breath, but give them time to get up.';
@@ -26568,7 +26583,8 @@ function kayfabeCall(run,key,readout=null) {
     run.body=Math.max(0,run.body-damage-Number(extra));
     fatigue ||= extra;
   }
-  const cameOffSuplex=run.lastVisual==='suplex';
+  const cameOffSuplex=run.lastVisual==='suplex', tell=kayfabeTell(run);
+  delete run.rivalAdjustment;
   run.lastVisual='';run.escapeSide=null;run.attackRead=false;
   if(key!=='recover')run.retreat=0;
   if(run.cover) {
@@ -26648,7 +26664,6 @@ function kayfabeCall(run,key,readout=null) {
       'You give away the centre but catch your breath. '+name+' is still right there.';
     run.lastVisual='recover';
     run.retreat=(run.retreat||0)+1;
-    const tell=kayfabeTell(run);
     if(tell==='rush' || run.retreat>=2){
       const press=run.retreat>=3 || run.body<=3;
       const part=run.retreat%2===0?'legs':'ribs';
@@ -26659,7 +26674,7 @@ function kayfabeCall(run,key,readout=null) {
       if(press)run.position='centre';
     }
   } else {
-    const exchange=kayfabeAttack(run,key);
+    const exchange=kayfabeAttack(run,key,tell);
     run.wind-=exchange?.cost ?? KAYFABE_MOVES[key].cost;
     if(key==='signature'||key==='shortcut'){
       run.lastAttack=null;
@@ -26674,7 +26689,7 @@ function kayfabeCall(run,key,readout=null) {
     } else {
       if(exchange.foe>0)run.lastAttack=key;
       const cost=(exchange.own||0)+(exchange.own && run.active.rule==='cage'?1:0);
-      const heavyFinish=key==='strike' && kayfabeTell(run)==='rush' && run.other<=3;
+      const heavyFinish=key==='strike' && tell==='rush' && run.other<=3;
       takeRivalHit(cost);
       run.other=Math.max(0,run.other-exchange.foe);
       if(exchange.hold)run.holds=(run.holds||0)+1;
@@ -26685,6 +26700,14 @@ function kayfabeCall(run,key,readout=null) {
       run.lastVisual=exchange.pose;
       run.attackRead=exchange.read;
       run.log=exchange.line+(exchange.read?' He saw the repeat coming and took some of the sting out.':'');
+      if(exchange.read && run.other>2 && run.body>0 && !run.active.thrall){
+        const {kind}=kayfabeKickoutProfile(run);
+        if(Object.hasOwn(KAYFABE_ADAPTATIONS,kind)){
+          run.rivalAdjustment=kind;
+          if(kind==='ropes')run.position='ropes';
+          if(readout)readout.adjusted=true;
+        }
+      }
     }
   }
   run.turn++;
@@ -26774,7 +26797,8 @@ function kayfabeRead(){
       x.results.length!==x.round+Number(x.phase==='recap'||x.phase==='finale') ||
       !x.results.every(row=>row && has(row.opponent) && row.opponent!==x.player && typeof row.won==='boolean' && typeof row.belt==='boolean') ||
       !x.angles || Object.entries(x.angles).some(([month,key])=>!/^(?:[0-9]|1[01])$/.test(month) || !Object.hasOwn(KAYFABE_ANGLES,key)))return null;
-    if(!['wait','chase'].includes(x.invisibleExhibition))delete x.invisibleExhibition;
+    if(!Object.hasOwn(KAYFABE_ADAPTATIONS,x.rivalAdjustment))delete x.rivalAdjustment;
+  if(!['wait','chase'].includes(x.invisibleExhibition))delete x.invisibleExhibition;
     if(x.backstage && (!Number.isInteger(x.backstage.shot) || x.backstage.shot<0 || x.backstage.shot>3 ||
       typeof x.backstage.after!=='boolean'))delete x.backstage;
     if(x.saga?.possessed!=null && !x.field.includes(x.saga.possessed))return null;
@@ -27643,6 +27667,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       } else requestAnimationFrame(()=>celebrate({play:!!beat||tvLiveVerdict===last}));
     } else {
       const tell=kayfabePressure(run),ready=kayfabeCanCover(run);
+      const adjustment=kayfabeAdjustment(run);
       const rising=run.lastVisual==='rival-rise';
       const grounded=run.lastVisual==='suplex';
       const trapOpen=grounded&&kayfabeMatHoldAvailable(run);
@@ -27654,7 +27679,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       const coverRead=card.rule==='cage'?'No rope break inside the cage.':kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.';
       const ropeRead=run.wind>0?'They can grab the rope. Reset in the middle or pull them clear.':
         'No Stamina to pull them clear. Reset in the middle; they recover 1 Health.';
-      const reading=header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ropeBlocksPin?'Too close to the ropes':grounded?'Down in the middle':armTrap?'Arm trapped!':rising?'They’re getting up!':ready?'Pin opening!':'In the ring',
+      const reading=header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ropeBlocksPin?'Too close to the ropes':grounded?'Down in the middle':armTrap?'Arm trapped!':rising?'They’re getting up!':ready?'Pin opening!':adjustment?adjustment.label:'In the ring',
         run.cover?coverRead:ropeBlocksPin?ropeRead:
         kickedOut?({ropes:'Drag them to centre before you cover.',power:'They’re coming right back. Catch the charge or take a risk and trade.',technical:'Rebuild your opening. Take centre or work another hold.',show:'They’re playing to the front row. Cover again or take the opening for your finisher.'}[kayfabeKickoutProfile(run).kind]||'They broke the cover. Go back to the pin or use another opening.'):
         grounded?[ready?'The cover is on.':'They’re down, but not ready to pin.',
