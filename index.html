@@ -17929,15 +17929,19 @@ function ringMoveBeat(impact,b) {
   if(impact==='npc-strike' && b.opponentStyle==='bull')
     return {...base,delay:.14,duration:.50,jolt:[-8,2],line:'Brayden cuts you off'};
   if(impact==='npc-slam' && b.opponentStyle==='duke')
-    return {...base,delay:.48,duration:1.19,jolt:[-6,15],scale:1.15,line:'The Duke shakes the ring'};
+    return {...base,delay:.76,duration:1.54,jolt:[-6,15],scale:1.15,line:'The Duke lifts, holds, then shakes the ring'};
   if(impact==='npc-slam' && b.opponentStyle==='nate')
-    return {...base,delay:.32,duration:.79,jolt:[-3,5],scale:.84,line:'Nate brings it back to centre'};
+    return {...base,delay:.48,duration:1.04,jolt:[-3,5],scale:.84,line:'Nate turns through the hip toss'};
+  if(impact==='npc-slam')
+    return {...base,delay:.65,duration:1.31,line:b.opponentStyle==='cal'?'Cal scoops you up and hits the canvas':base.line};
   return base;
 }
+const BUSHIDO_AIRBORNE_BUMP='assets/action-poses/bushido-lifted-sell.webp';
 const matchPoseReady={};
 const COMBAT_POSE_GEARS={bushido:['ready','fightback','kneel','seated','slam','clothesline','dropkick','sidekick','heel360','heel360-launch','heel360-spin','rebound-run','rebound-brake','arm-drag','wrist-setup','chop','chop-windup','sell-recoil','sell-rise','leg-drop','elbow-drop','leg-drop-prep','elbow-drop-prep','leg-drop-recover','elbow-drop-recover'],merc:['ready','reach','guard','kneel','seated','sell-recoil','sell-rise','slam','clothesline','dropkick','bigboot','chokeslam','chokeslam-lift'],robby:['forearm']};
 function combatPoseKey(gear,move){ return gear+'-'+move; }
 function preloadMatchPoses() {
+  warmRingPersona(BUSHIDO_AIRBORNE_BUMP);
   for (const [gear,moves] of Object.entries(COMBAT_POSE_GEARS)) for(const move of moves) {
     const key=combatPoseKey(gear,move);
     if (key in matchPoseReady) continue;
@@ -18557,10 +18561,15 @@ function layoutNpcMove(art) {
   $('boutActionFX').setAttribute('transform','translate('+(slam?194:start-7)+' '+(slam?141:NPC_RING_STYLES[key].contactY??72)+')'+(slam?'':' scale(-1 1)'));
   if (slam) {
     const down=circuitWrestlerDown() || (art.dataset.mask==='true'?PIN_POSES['merc-down']:PIN_POSES['bushido-down']);
-    // The player's own cut-out becomes a brief blur during the lift, so
-    // nobody else's outfit or a featureless silhouette replaces them.
+    const it=s.q?.[s.qi], isBushido=it && sharedRingPlayerKey(it)==='bushido';
+    const air=isBushido && warmRingPersona(BUSHIDO_AIRBORNE_BUMP);
     const lift=$('npcLiftPlayerArt');
-    setSvgArt(lift,down,{x:132,y:105,width:133,height:36});
+    art.toggleAttribute('data-npc-airborne',!!air?.naturalWidth);
+    if(air?.naturalWidth){
+      const w=126,h=w*air.naturalHeight/air.naturalWidth;
+      art.style.setProperty('--npc-air-rise',Math.max(30,Math.min(57,139-h-view.y-18))+'px');
+      setSvgArt(lift,BUSHIDO_AIRBORNE_BUMP,{x:139,y:139-h,width:w,height:h});
+    }else setSvgArt(lift,down,{x:132,y:105,width:133,height:36});
   }
 }
 function layoutChestChop(art,center,aim=false) {
@@ -20321,7 +20330,7 @@ function holdBoutExchange(it,button,ms) {
 function boutExchangeHoldMs(b,last,impact,beat,{animate,turn,kickout,ropeSave,countedFinish,autoRebound}) {
   if(!animate||!last||turn||countedFinish||kickout||ropeSave||autoRebound||
      FAST||matchMedia('(prefers-reduced-motion: reduce)').matches||
-     last.injuryAlert||last.result?.method==='medical')return 0;
+     last.injuryAlert && !(last.injuryAlert.kind==='modify' && impact==='npc-slam') || last.result?.method==='medical')return 0;
   if(last.move==='party-chop'||last.move==='party-kid-help'&&b.partyKid==='hero')return 2220;
   if(last.move==='pair-corner-slip' || STORY_WRIST_POSES[last.move])return 1240;
   if(['lawn-hope-clap','lawn-cut-sell'].includes(last.move))return 920;
@@ -20745,6 +20754,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   delete art.dataset.slamInsert;
   delete art.dataset.slamTrail;
   delete art.dataset.npcPose;
+  delete art.dataset.npcAirborne;
   delete art.dataset.npcSetup;
   delete art.dataset.npcKit;
   delete art.dataset.spriteBeat;
@@ -20826,7 +20836,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   if(held)showRingRecovery(ringRecovery);
   else clearRingRecovery();
   if(!held && animate && !livePose && !pose && matSell) {
-    const contact=incoming ? Math.round(moveBeat.delay*1000)+(incoming==='slam'?5:55) : last.motion==='bump'?260:0;
+    const contact=incoming ? Math.round(moveBeat.delay*1000)+(incoming==='slam'?0:14) : last.motion==='bump'?260:0;
     if (!startRingRecovery(it,{contact,incoming})) {
       if(matSell==='robby' && matchMedia('(prefers-reduced-motion: reduce)').matches)renderResultPose('robby-loss');
       else if(playerSellPlan(b,last))art.dataset.playerSell='stance-reel';
