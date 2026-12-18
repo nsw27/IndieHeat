@@ -17340,6 +17340,8 @@ function ringMoveBeat(impact,b) {
     if(b.opponentStyle==='shane')return {...base,delay:.42,duration:1,jolt:[-6,2],line:'Shane turns into the spinning back elbow'};
     if(b.opponentStyle==='cal')return {...base,delay:.42,duration:1,jolt:[-11,6],scale:1.05,line:'Cal drives through with the shoulder block'};
     if(b.opponentStyle==='clean')return {...base,delay:.42,duration:1,jolt:[-5,2],scale:.86,line:'Mister Clean snaps in the low chop'};
+    if(b.opponentStyle==='tex')return {...base,delay:.378,duration:.9,jolt:[-6,2],scale:.87,line:'Tex slips in the quick forearm'};
+    if(b.opponentStyle==='gabe')return {...base,delay:.462,duration:1.1,jolt:[-7,3],scale:.91,line:'Gabe plants, then turns through the forearm'};
   }
   if(impact==='npc-strike' && b.opponentStyle==='bull')
     return {...base,delay:.14,duration:.50,jolt:[-8,2],line:'Brayden cuts you off'};
@@ -17735,7 +17737,11 @@ const NPC_STRIKE_FRAMES = Object.freeze({
   cal:{prep:'strike-prep',contact:'strike-contact-drive',matY:131,height:101,prepHeight:105,xShift:1,
     prepFeet:[[.09,.995,.079],[.79,.973,.091]],contactFeet:[[.68,.997,.078],[.86,.972,.063]]},
   clean:{prep:'strike-prep',contact:'strike-contact-sweep',matY:124,height:94,prepHeight:96,xShift:-5,
-    prepFeet:[[.26,.998,.088],[.84,.951,.091]],contactFeet:[[.58,.998,.088],[.92,.969,.040]]}
+    prepFeet:[[.26,.998,.088],[.84,.951,.091]],contactFeet:[[.58,.998,.088],[.92,.969,.040]]},
+  tex:{prep:'strike',contact:'strike-contact-forearm',matY:132,height:103,prepHeight:108,xShift:3,
+    prepFeet:[[.073,.986,.076],[.928,.998,.074]],contactFeet:[[.55,.998,.077],[.853,.918,.064]]},
+  gabe:{prep:'strike-prep',contact:'strike-contact-forearm',matY:130,height:103,prepHeight:106,xShift:1,
+    prepFeet:[[.153,.998,.075],[.800,.968,.082]],contactFeet:[[.72,.998,.108],[.40,.933,.074]]}
 });
 function preparedNpcStrike(key) {
   const frames=NPC_STRIKE_FRAMES[key], set=NPC_POSE_CACHE[key];
@@ -24673,7 +24679,16 @@ const KAYFABE_SPOTLIGHT=Object.freeze({
 const KAYFABE_SIGNATURES=Object.freeze({
   bushido:'assets/action-poses/bushido-heel360.webp',merc:'assets/action-poses/merc-chokeslam.webp',
   damian:'assets/kayfabe/signatures/damian.webp',nate:'assets/kayfabe/signatures/nate.webp',
-  cleric:'assets/kayfabe/signatures/cleric.webp'
+  cleric:'assets/kayfabe/signatures/cleric.webp',
+  shane:'assets/kayfabe/signatures/shane.webp',rocco:'assets/kayfabe/signatures/rocco.webp',
+  cal:'assets/kayfabe/signatures/cal.webp',
+  robby:'assets/kayfabe/signatures/robby.webp',lucky:'assets/kayfabe/signatures/lucky.webp',
+  clean:'assets/kayfabe/signatures/clean.webp'
+});
+const KAYFABE_SIGNATURE_LABELS=Object.freeze({
+  bushido:'360 heel kick',merc:'Chokeslam',shane:'High side kick',
+  rocco:'Running forearm smash',cal:'Rising forearm',robby:'Diving splash',
+  lucky:'Kneeling elbow drop',clean:'Sweeping lariat'
 });
 const KAYFABE_RISE=Object.freeze({
   bushido:'assets/action-poses/bushido-sell-rise.webp',merc:'assets/action-poses/merc-sell-rise.webp',leroy:'assets/leroy/ring-recover.webp',
@@ -25246,7 +25261,8 @@ function renderKayfabe(){
   const star=(key,side,pose='ready')=>{const a=KAYFABE_CAST[key],v=el('figure','ktv-star');v.dataset.corner=side;v.dataset.pose=pose;
     // These wide follow-throughs finish on the blue-side mat lane so
     // their planted boots never share space with the rival's downed cel.
-    if(side==='blue'&&pose==='signature'&&['nate','cleric'].includes(key))v.style.left='30%';
+    if(side==='blue'&&pose==='signature'&&['nate','cleric','shane','rocco','cal'].includes(key))v.style.left='30%';
+    if(side==='blue'&&pose==='signature'&&['robby','lucky','clean'].includes(key))v.dataset.extraSignature=key;
     if(pose==='sell')v.dataset.reel='';
     if(pose==='rise' && (key==='rocco'||key==='shane'))v.dataset.kneeling='';
     const img=el('img');img.alt='';
@@ -25443,7 +25459,7 @@ function renderKayfabe(){
       shot.src=artworkURL(ComicHud.crowdArt(tvMood,run.active,'tv'));
       rail.append(shot,el('figcaption','',tvMood.text));panel.append(rail);
       for(const key of kayfabeChoices(run)){
-        const label=key==='signature'?(run.player==='bushido'?'360 heel kick':run.player==='merc'?'Chokeslam':KAYFABE_MOVES[key].label):KAYFABE_MOVES[key].label;
+        const label=(key==='signature'&&KAYFABE_SIGNATURE_LABELS[run.player])||KAYFABE_MOVES[key].label;
         const read=kayfabeTell(run);
         const call=pick(({stay:kayfabeChoices(run).length>1?'Stay down · Take the three':label,counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
           strike:read==='rush'?'Stand and trade':'Hit the opening',recover:'Catch your breath'})[key]||label,

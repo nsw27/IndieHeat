@@ -8,6 +8,11 @@ const profiles=[
  {name:'Cal Mercer',key:'cal',venue:'av',prep:'strike-prep',impact:'strike-contact-drive',matY:131,width:1280,height:480,circuit:true},
  {name:'Mister Clean',key:'clean',venue:'widebay',prep:'strike-prep',impact:'strike-contact-sweep',matY:124,width:1366,height:768},
  {name:'Mister Clean',key:'clean',venue:'widebay',prep:'strike-prep',impact:'strike-contact-sweep',matY:124,width:1280,height:480,circuit:true},
+ {name:'Tex Wilde',key:'tex',venue:'widebay',prep:'strike',impact:'strike-contact-forearm',matY:132,timingMs:900,width:1366,height:768},
+ {name:'Tex Wilde',key:'tex',venue:'widebay',prep:'strike',impact:'strike-contact-forearm',matY:132,timingMs:900,width:1280,height:480,circuit:true},
+ {name:'Gabe Ward',key:'gabe',venue:'bcw',prep:'strike-prep',impact:'strike-contact-forearm',matY:130,timingMs:1100,width:1366,height:768},
+ {name:'Gabe Ward',key:'gabe',venue:'bcw',prep:'strike-prep',impact:'strike-contact-forearm',matY:130,timingMs:1100,width:1280,height:480,circuit:true},
+ {name:'Gabe Ward',key:'gabe',venue:'bcw',width:1366,height:768,fallback:true},
 ];
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
@@ -17,6 +22,7 @@ const profiles=[
    const page=await browser.newPage({viewport:{width:profile.width,height:profile.height},reducedMotion:'no-preference'});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.clock.install();
+   if(profile.fallback)await page.route('**/gabe-strike-contact-forearm.webp',route=>route.abort());
    await page.goto(process.env.GAME_URL||'http://127.0.0.1:8966/index.html',{waitUntil:'domcontentloaded'});
    const fixture=await page.evaluate(({name,venue,circuit})=>{
     if(circuit)startCircuitRun('Andrew','Bushido','bushido');
@@ -32,26 +38,38 @@ const profiles=[
    assert.equal(fixture.style,profile.key);
    assert.equal(fixture.circuit,!!profile.circuit);
    assert.ok(fixture.moves.includes('sell'),JSON.stringify(fixture));
-   await page.waitForFunction(k=>preparedNpcStrike(k),profile.key,{timeout:9000});
+   await page.waitForFunction(({key,fallback})=>fallback?!!NPC_POSE_CACHE[key]?.strike?.aspect:preparedNpcStrike(key),profile,{timeout:9000});
    await page.evaluate(()=>{const key=$('choices').querySelector('[data-move="sell"]');$('choices').querySelector('.match-call-pages').reveal(key);});
    await page.clock.pauseAt((await page.evaluate(()=>Date.now()))+75);
    await page.locator('.move-slide-confirm').evaluate(e=>e.click());
+   if(profile.fallback){
+    assert.equal(await page.locator('#boutArt').getAttribute('data-npc-setup'),null);
+    assert.match(await page.locator('#npcActionArt').getAttribute('href'),/gabe-strike\.webp$/);
+    assert.equal(await page.locator('#npcActionArt').evaluate(e=>getComputedStyle(e).scale),'-1 1');
+    assert.deepEqual(errors,[]);
+    await page.close();
+    console.log(profile.name+': missing staged asset uses correctly facing original fallback.');
+    continue;
+   }
    assert.equal(await page.locator('#boutArt').getAttribute('data-npc-setup'),'turn');
+   const total=profile.timingMs||1000;
+   const cue=Math.round(total*.42);
    const actual=await page.evaluate(()=>{
     const art=$('boutArt'),prep=$('npcStrikePrepArt'),hit=$('npcActionArt');
     const floor=n=>Number(n.getAttribute('y'))+Number(n.getAttribute('height'));
     const frame=art.closest('.ring-frame');
     return {pose:art.dataset.npcPose,kit:art.dataset.npcKit,prep:prep.getAttribute('href'),impact:hit.getAttribute('href'),
      floor:[floor(prep),floor(hit)],fore:!!($('npcActionLayer').compareDocumentPosition(art.querySelector('.depth-front-ropes'))&4),
-     move:s.q[0].b.last.move,finish:s.q[0].b.finish,delay:frame.style.getPropertyValue('--move-contact')};
+     move:s.q[0].b.last.move,finish:s.q[0].b.finish,delay:frame.style.getPropertyValue('--move-contact'), mirrored:getComputedStyle(hit).scale==='-1 1'};
    });
-   assert.deepEqual([actual.pose,actual.kit,actual.move,actual.finish,actual.delay],['strike',profile.key,'sell','loss','0.42s']);
+   assert.deepEqual([actual.pose,actual.kit,actual.move,actual.finish,actual.delay],['strike',profile.key,'sell','loss',`${cue/1000}s`]);
    assert.ok(actual.prep.endsWith(profile.key+'-'+profile.prep+'.webp'),actual.prep);
    assert.ok(actual.impact.endsWith(profile.key+'-'+profile.impact+'.webp'),actual.impact);
    assert.deepEqual(actual.floor,[profile.matY,profile.matY]);
    assert.ok(actual.fore,'Action cels must paint before the foreground rope layer');
+   assert.equal(actual.mirrored,false,'A prepared left-facing contact cel must not inherit the fallback flip');
    let elapsed=0;
-   for(const [time,expected,label] of [[150,[1,0,0],'windup'],[420,[0,1,0],'contact'],[490,[0,1,0],'sell'],[900,[0,0,1],'recovery']]){
+   for(const [time,expected,label] of [[Math.round(total*.15),[1,0,0],'windup'],[cue+1,[0,1,0],'contact'],[cue+70,[0,1,0],'sell'],[Math.round(total*.90),[0,0,1],'recovery']]){
     await page.clock.runFor(time-elapsed);
     elapsed=time;
     const opacity=await page.evaluate(ms=>{
@@ -63,7 +81,7 @@ const profiles=[
     },time);
     assert.deepEqual(opacity,[...expected,expected[0],expected[1]],`${profile.name}: at ${time}ms`);
     if(process.env.SHOT_DIR&&['windup','contact','sell'].includes(label))await page.screenshot({path:process.env.SHOT_DIR+'/'+profile.key+'-'+label+'-'+profile.width+'x'+profile.height+'.png',animations:'allow'});
-    if(['contact','sell'].includes(label) && ['shane','cal','clean'].includes(profile.key)){
+    if(['contact','sell'].includes(label) && ['shane','cal','clean','tex','gabe'].includes(profile.key)){
      const clearance=await page.evaluate(async()=>{
       // Compare the actual visible alpha silhouettes, not rectangles:
       // the shoulder/elbow should be able to overlap without the boots doing it.
