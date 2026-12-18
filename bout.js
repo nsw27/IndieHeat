@@ -25,7 +25,7 @@ const INTERRUPTION_CALLS = {
   'reset-dog': { trust:2, text:'You help your partner to the corner. One of the trainees holds the ropes while the owner calls the dog down. Your partner asks you where you want to start again.' },
   'work-dog': { trust:-1, wear:1, wind:-1, text:'You try to pick the match back up and have to pull out of the exchange when the dog comes back. Your partner tells you to wait for the owner. The owners are still laughing.' },
   'check-watcher': { trust:1, wind:1, heat:-1, text:'You stop and check that he’s all right. He gets back to his chair. The trainer still tells you to watch the ropes, even after the bloke says he moved while you were running.' },
-  'ask-ref': { trust:1, text:'You send the trainee counting the falls over to check on him. He waves that he’s fine. You and your partner agree to stay off the ropes. The trainer says you should’ve seen him.' },
+  'ask-ref': { trust:2, text:'You send the trainee counting the falls over to check on him. He waves that he’s fine. You and your partner agree to stay off the ropes. The trainer says you should’ve seen him.' },
   'keep-watcher': { trust:-1, wear:1, text:'You try to carry on while the trainer gets him a chair. Your partner misses your call because he’s still checking whether the bloke got up. The trainer blames you anyway.' },
   'hold-steward': { trust:2, wind:1, heat:-1, text:'You and your opponent back off together. The steward gets the visitor down and moves the barrier back into place. A few people drift away. Your opponent gives you a nod before the referee restarts.' },
   'signal-steward': { trust:1, text:'The ref gets between the ring and the apron while you both move away. The steward takes over. You’ve still got time to give Marlowe the shot he wanted.' },
@@ -307,8 +307,8 @@ const LAWN_MATCH_BEATS = {
     'lawn-cut-cake':{label:'Call the finish now',motion:'lock',position:'centre',text:'You see the cake coming out. You tell him to leave out the comeback and go straight to the agreed finish. The kids are still on their feet.'}
   }},
   2:{cue:'The kids want to see you get free. One clean comeback, then it’s cake time.',moves:{
-    'lawn-comeback':{label:'Break the hold and bring the lawn up',heat:2,wind:-1,motion:'strike',position:'centre',text:'You break the hold where everyone can see it. He backs off. The lawn comes up before either of you takes another fall.'},
-    'lawn-comeback-turn':{label:'Turn the hold towards the kids',heat:1,trust:-1,motion:'lock',position:'centre',text:'You turn his wrist hold so the front row sees you slip free without a lift. The kids get their comeback. Your partner has to follow an opening he didn’t call.'},
+    'lawn-comeback':{label:'Catch him with an arm drag',heat:2,wind:-1,motion:'strike',position:'centre',text:'You slip his grip and turn him over with an arm drag. He rolls up to his feet as the kids start shouting.'},
+    'lawn-comeback-turn':{label:'Reverse the wristlock in front of the kids',heat:1,trust:-1,motion:'lock',position:'centre',text:'You turn his wrist hold so the front row sees you slip free without a lift. The kids get their comeback. Your partner has to follow an opening he didn’t call.'},
     'wrap':{label:'Turn the wrist and signal the quick finish',heat:-1,wind:1,trust:1,motion:'lock',position:'centre',text:'You turn the same hold they saw at the bell. Your opponent nods to the ref. No extra bump, no running over cake time.'}
   }}
 };
@@ -381,7 +381,7 @@ function veteranAsks(b) {
 }
 // Leave room for a real comeback after the heel cuts off the first hope spot.
 function cutoffCrowdCeiling(b,move) {
-  if (b.phase!==6 || !hasPlannedCutoff(b) || b.drill || b.mask ||
+  if (['cut-wrist-switch','quick-cradle'].includes(move) || b.phase!==6 || !hasPlannedCutoff(b) || b.drill || b.mask ||
       b.rookie || b.faceCoach || b.heelLed || b.politics || b.liberty || b.reelAgenda ||
       ![undefined,null,'standard','feature'].includes(b.format) ||
       (b.storySpot && b.storySpot!=='torch')) return Infinity;
@@ -399,7 +399,7 @@ function frameCutoffCrowd(b, holdPhase, result, move) {
 function crowdDrifts(b, {heatBefore, holdPhase, result, move}) {
   return b.sixBeat === true && !b.tag && !b.drill && !b.mask && !b.heelLed && !b.faceCoach
     && b.format !== 'rumble' && !result && !holdPhase && ![0, 3].includes(b.phase)
-    && heatBefore >= 4 && b.heat === heatBefore && !['audible','crowd-ride','shane-steal-focus','declan-read-finish','lawn-cut-rope','lawn-cut-cake','lawn-comeback-turn','nearfall-show'].includes(move);
+    && heatBefore >= 4 && b.heat === heatBefore && !['audible','crowd-ride','shane-steal-focus','declan-read-finish','lawn-cut-rope','lawn-cut-cake','lawn-comeback-turn','nearfall-show','cut-wrist-switch'].includes(move);
 }
 /* Routine cooperation gets you to Trust 3. Full Trust is earned by giving
    something up: an honest wrist check, his extra minute, his near fall or
@@ -441,6 +441,15 @@ function usesRingTrades(b) {
   return !b.drill && !b.tag && !b.rookie && !b.faceCoach && !b.heelLed &&
     !b.storySpot && !b.carny && !b.interruptions && !b.liberty && !b.politics &&
     !b.botchedSpot && !b.reelAgenda && b.format!=='rumble';
+}
+function groundedWrestlingCalls(b) {
+  return b.sixBeat && !b.mask && b.bushidoGear!==false && !b.inRingInjury &&
+    (usesRingTrades(b) || b.carny==='party' && !b.tag && !b.drill) &&
+    !(b.restricted || b.careerAccess?.restricted) && !['timed','rumble'].includes(b.format);
+}
+function quickCradleAvailable(b) {
+  return groundedWrestlingCalls(b) && !nearRopes(b) && [2,5,6].includes(b.phase) &&
+    b.trust>=1 && b.heat<=4;
 }
 function ringTradeResponse(b,move) {
   if (!usesRingTrades(b) || b.phase!==1 || b.format==='sprint' || b.inRingInjury || isBraydenCutoff(b,move)) return '';
@@ -644,7 +653,7 @@ function boutExchange(b) {
   if (b.sixBeat && veteranAsks(b)) return VETERAN_ASK;
   if (hasPlannedCutoff(b) && (b.phase === 5 || b.phase === 6)) {
     const beat=(b.phase===5 ? PLANNED_HOPE : PLANNED_CUTOFF)[b.mask ? 'heel' : 'face'];
-    if (b.heat < cutoffCrowdCeiling(b,'cut-sell')) return beat;
+    if (!beat.moves['cut-sell'] || b.heat < cutoffCrowdCeiling(b,'cut-sell')) return beat;
     return {...beat,moves:{...beat.moves,
       'cut-sell':{...beat.moves['cut-sell'],label:'Take the agreed cutoff and let the room breathe'}}};
   }
@@ -894,7 +903,7 @@ function canOpenGroundDrop(b,move,motion) {
     b.bushidoGear!==false && !b.restricted && !b.careerAccess?.restricted && !['timed','rumble'].includes(b.format) &&
     (b.phase===0 && move==='rush' && motion==='strike' ||
       b.phase===2 && ((move==='slam'||move==='suplex'&&b.wind>=1)&&motion==='slam' ||
-        ['rebound-clothesline','rebound-dropkick','payoff-ropes','payoff-push'].includes(move)&&motion==='strike'));
+        ['body-rebound','rebound-clothesline','rebound-dropkick','payoff-ropes','payoff-push'].includes(move)&&motion==='strike'));
 }
 function boutCue(b) {
   if(groundDropWindow(b)) return 'He’s down. Follow up now, or let him get back to his feet.';
@@ -1060,16 +1069,38 @@ function canUseScoutedRead(b) {
 function scoutedReadLabel(b) {
   return {veteran:'Give him the '+(calledVeteranStrike(b)||'forearm')+' you spotted',bully:'Get a boot to the rope before he crowds you',showboat:'Catch him turning to the front row'}[b.caller];
 }
-// The signature is the normal booked win; authored finishes still take precedence.
-function bushidoHeelKickCall(b) {
-  return b.phase===3 && b.sixBeat && b.finish==='win' && !b.tag && !b.drill && !b.mask && !b.heelLed &&
-    !b.faceCoach && !b.storySpot && (!b.carny || b.carny==='party') && !b.politics && !b.awardCard && !b.lastLocal &&
-    !b.interruptions && b.bushidoGear!==false && b.agreed!==false && !boutExchange(b) &&
+// Keep the booked result separate from the wrestler's choice of finish.
+const CIRCUIT_CLOSERS = Object.freeze({
+  original:'Snap suplex',nate:'Hip toss',cal:'Scoop slam',venom:'Snap suplex',
+  shane:'Turning slam',tex:'Power slam',rocco:'Power slam',lucky:'Body slam',
+  connor:'Sidewalk slam',bull:'Snap suplex',duke:'Heavy body slam',
+  accountant:'Turning hip throw',clean:'Scoop slam',robby:'Signature cradle',crimson:'Signature cradle'
+});
+function ordinarySignatureFinish(b) {
+  return b.phase===3 && b.sixBeat && !b.tag && !b.drill && !b.storySpot && !b.politics && !b.awardCard &&
+    !b.lastLocal && !b.interruptions && !b.faceCoach && b.agreed!==false && ['win','loss'].includes(b.finish) &&
     !['timed','rumble'].includes(b.format);
 }
+function bushidoHeelKickCall(b) {
+  return ordinarySignatureFinish(b) && b.finish==='win' && !b.mask && !b.heelLed &&
+    (!b.carny || b.carny==='party') && b.bushidoGear!==false &&
+    (!b.circuitSignature || b.circuitSignature==='bushido') && !boutExchange(b);
+}
 function mercChokeslamCall(b) {
-  return b.phase===3 && b.mask && b.finish==='win' && !b.tag && !b.drill && !b.storySpot &&
-    !b.politics && !b.carny && b.agreed!==false && !['timed','rumble'].includes(b.format);
+  return b.finish==='win' && !b.carny && (b.circuitSignature==='merc' && ordinarySignatureFinish(b) ||
+    b.phase===3 && b.mask && !b.tag && !b.drill && !b.storySpot && !b.politics && b.agreed!==false &&
+      !['timed','rumble'].includes(b.format));
+}
+function careerSignatureRow(b) {
+  if(bushidoHeelKickCall(b))return ['bushido-360','Finisher: 360° flying heel kick into the pin'];
+  if(mercChokeslamCall(b))return ['merc-chokeslam','Finisher: Chokeslam into the pin'];
+  if(!ordinarySignatureFinish(b) || b.carny || b.heelLed || boutExchange(b))return null;
+  const gear=b.circuitSignature || (b.mask?'merc':b.bushidoGear===false?'':'bushido');
+  if(gear==='bushido'||gear==='merc')
+    return b.finish==='loss' && !b.signatureTwo ?
+      [gear==='merc'?'merc-slam-two':'bushido-kick-two', (gear==='merc'?'Finisher: Chokeslam':'Finisher: 360° flying heel kick')+' for two'] : null;
+  if(!Object.hasOwn(CIRCUIT_CLOSERS,gear) || b.signatureTwo)return null;
+  return ['roster-signature','Finisher: '+CIRCUIT_CLOSERS[gear]+(b.finish==='win'?' into the pin':' for two')];
 }
 function canSimplifySingles(b) {
   return b.phase===3 && !b.tag && !b.drill && !b.politics
@@ -1101,7 +1132,7 @@ function minimumContactWear(b,move,motion,result,playerLegal) {
   // Giving the near fall means taking the bump. Taking the ordinary
   // cover instead costs more breath, but not a fall of your own.
   if (motion==='near-you' || motion==='near-opp')
-    return ['pair-near-save','ground-press-cover'].includes(move) || move==='take-two' && motion==='near-opp' && !b.tag ? 0 : 1;
+    return ['pair-near-save','ground-press-cover','quick-cradle','signature-cover-two'].includes(move) || move==='take-two' && motion==='near-opp' && !b.tag ? 0 : 1;
   if (['turn-counter','cutoff','frame','heel-cutoff'].includes(move) && motion==='strike') return 1;
   return 0;
 }
@@ -1121,7 +1152,7 @@ function skillMoves(b) {
 }
 // Apply the same gate to the buttons, number shortcuts and move resolver.
 const REGIONAL_MOVES = Object.freeze({
-  'expo-crossbody':'knee','merc-powerbomb':'back','merc-chokeslam':'back','bushido-360':'hamstring',
+  'expo-crossbody':'knee','merc-powerbomb':'back','merc-chokeslam':'back','bushido-360':'hamstring','merc-slam-two':'back','bushido-kick-two':'hamstring','roster-signature':'back',
   'eat-stiff':'head', 'fire-stiff':'head', 'cover-up':'head',
   'give-ash-finisher':'neck', 'retry-spot':'neck',
   rush:'knee', 'turn-counter':'knee', 'payoff-ropes':'knee','payoff-push':'knee',
@@ -1143,8 +1174,8 @@ function regionalMoveLoad(b,move,{windBefore,wearBefore,motion,delivery}) {
   if (move==='eat-stiff' || move==='fire-stiff') return b.libertyDealt ? {site,load:3} : null;
   if (move==='cover-up' && b.format==='rumble') return {site,load:2};
   if (move==='give-ash-finisher' && (b.storySpot==='ash'||b.interruptions==='ash')) return {site,load:3};
-  if (move==='merc-chokeslam') return {site,load:1};
-  if (move==='bushido-360') return {site,load:delivery?.kind==='heel360' && ['early','late','miss'].includes(delivery.quality)?2:1};
+  if (move==='merc-chokeslam' || move==='merc-slam-two') return {site,load:1};
+  if (move==='bushido-360' || move==='bushido-kick-two') return {site,load:delivery?.kind==='heel360' && ['early','late','miss'].includes(delivery.quality)?2:1};
   if (move==='retry-spot') return motion==='bump' && !b.fullSpotSaved ? {site,load:2} : null;
   if (move==='party-big-bump') return b.partyRough ? {site,load:2} : null;
   if (move==='flash' && b.phase!==2) return null;
@@ -1236,11 +1267,34 @@ function matchMoveRequirements(b, key) {
   }
   if (key==='pair-hot-kick') {
     wind(2);
+    if (b.heat>=5) missing.push('The arm drag gets the same reaction and saves your breath');
     if (b.careerAccess?.restricted || (b.regional?.knee||0)+(b.strain?.knee||0)>=5)
       missing.push('Protect your knee · take the grounded follow-up');
   }
+  if (key==='rush' && usesRingTrades(b) && b.heat>=5 && !canOpenGroundDrop(b,'rush','strike'))
+    missing.push('A lock-up gets the same Crowd without the landing');
+  if (key==='play' && usesRingTrades(b) && b.phase===0 && b.wind>=6 && !openingCrowdGain(b))
+    missing.push('Stamina full and the front row isn’t picking up a chant');
+  if (key==='pair-rush' && b.heat>=5) missing.push('The simple tag opener gets the same Crowd without a fall');
+  if (key==='opening-arm-drag') {
+    wind(1);
+    if(b.heat>=5)missing.push('A lock-up gets the same Crowd without spending Stamina');
+  }
+  if (key==='pair-use-shortcut') {
+    if(b.tag?.lane)missing.push('The ref can see your corner; this would be caught');
+    else if(b.heat>=6)missing.push('Crowd already full; this would only cost Teamwork');
+  }
+  if (key==='pair-double' && b.tag) {
+    const own=b.tag.legal==='you', breath=own?b.wind:b.tag.wind;
+    if(b.tag.sync<3)missing.push('Teamwork '+b.tag.sync+'/3');
+    if(breath<2)missing.push((own?'Stamina ':'Robby’s Stamina ')+breath+'/2');
+    if(b.heat>=6)missing.push('Crowd already full; save your breath');
+  }
   if (key==='ground-elbow-drop') wind(1);
-  if (key==='ground-leg-drop') wind(2);
+  if (key==='ground-leg-drop') {
+    wind(2);
+    if (b.heat>=5 && b.comebackStandout) missing.push('An elbow drop gets the same reaction without more wear');
+  }
   if (key==='ground-press-cover') wind(1);
   if (key==='two-rope') { wind(1); trust(1); }
   if (key==='party-test-strength') wind(2);
@@ -1290,7 +1344,11 @@ function matchMoveRequirements(b, key) {
     if (b.conditioningSlip) missing.push('Conditioning slipped');
     if (b.ring==='soft' && !b.checked) missing.push('soft mat · use the grounded counter');
   }
-  if (key === 'known-chant' && !a?.crowd) missing.push(MATCH_STAT_THRESHOLDS.crowd+' Crowd Appeal');
+  if (key === 'known-chant') {
+    if (!a?.crowd) missing.push(MATCH_STAT_THRESHOLDS.crowd+' Crowd Appeal');
+    wind(1);
+    if (b.heat>=4 && openingCrowdGain(b)) missing.push('Playing to the front row gets the same reaction');
+  }
   if (key === 'rep-cue' || key === 'rep-opening') {
     if (!a?.rep) missing.push(MATCH_STAT_THRESHOLDS.rep+' Rep');
     trust(1); wind(1);
@@ -1301,7 +1359,7 @@ function matchMoveRequirements(b, key) {
     wind(3); trust(1);
     if (nearRopes(b)) missing.push('move away from ropes');
   }
-  if (key==='merc-chokeslam') {
+  if (key==='merc-chokeslam' || key==='merc-slam-two') {
     wind(2);
     if(a?.restricted || b.restricted) missing.push('recover from injury');
     else if(ready!=null && ready<35) missing.push('Body '+ready+'/35');
@@ -1313,13 +1371,26 @@ function matchMoveRequirements(b, key) {
     }
     if(b.ring==='soft' && !b.checked) missing.push('check the soft mat');
   }
-  if (key==='bushido-360') {
+  if (key==='bushido-360' || key==='bushido-kick-two') {
     wind(2);
     if(a?.restricted || b.restricted) missing.push('recover from injury');
     else if(ready!=null && ready<35) missing.push('Body '+ready+'/35');
     if(b.production==='curfew' && b.carny!=='party') missing.push('The ref is rushing the finish');
     if(nearRopes(b) || b.position==='floor') missing.push('move to centre ring');
     if(b.ring==='soft' && !b.checked) missing.push('check the soft mat');
+  }
+  if (['merc-slam-two','bushido-kick-two','roster-signature'].includes(key))trust(2);
+  if(key==='roster-signature') {
+    wind(2);
+    if(nearRopes(b) || b.position==='floor')missing.push('move to centre ring');
+    if(b.production==='curfew')missing.push('The ref is rushing the finish');
+    if(a?.restricted || b.restricted)missing.push('recover from injury');
+    else if(ready!=null && ready<35)missing.push('Body '+ready+'/35');
+    if(b.ring==='soft' && !b.checked)missing.push('check the soft mat');
+    for(const site of ['back','shoulder']){
+      const load=(b.regional?.[site]||0)+(b.strain?.[site]||0);
+      if(load>=5)missing.push(REGION_LABEL[site]+' strain · Keep it grounded');
+    }
   }
   if (key === 'skill-redirect') { skill(RING_SKILL.redirect); wind(1); trust(1); }
   if (key === 'skill-chain') {
@@ -1411,10 +1482,10 @@ const LOCKED_MOVE_PREVIEWS = Object.freeze({
   'turn-counter':'Build Crowd without taking the fall · Costs 2 Stamina',
   'give-two':'Build Trust with a kick-out · Costs 2 Stamina and a fall',
   'take-two':'Chase a close pin without taking a fall · Needs 3 Stamina',
-  'known-chant':'Get the regulars chanting · Costs 1 Stamina and 1 Trust',
+  'known-chant':'Biggest reaction without a fall · Costs 1 Stamina and 1 Trust',
   'rep-cue':'Build Trust and get a clear call for the next opening',
   'rep-opening':'Get your agreed comeback back · Costs 1 Stamina',
-  'body-rebound':'Big Crowd reaction without a lift · Costs 2 Stamina',
+  'body-rebound':'Biggest reaction without a lift · Costs 2 Stamina and Body',
   'merc-powerbomb':'−4 Stamina · −2 Body · +4 Crowd · Same booked finish',
   'expo-crossbody':'−3 Stamina · Time the leap for +3 Crowd · Same booked finish',
   'heel-heat-slam':'Trade 3 Stamina and 1 Body for a bigger crowd reaction',
@@ -1494,6 +1565,10 @@ function boutOptions(b, {includeLocked = false} = {}) {
       .filter(([key])=>b.phase!==3 && !matchMoveRequirements(b,key).length);
     return (b.controlLostAt==null ? [exit,...choices] : [exit]).map(row=>includeLocked?[...row,[]]:row);
   }
+  if (b.phase===3 && b.signatureTwo==='cover') {
+    const choices=[['signature-cover-two','Hook the leg for the close two'],['safe-singles','Give them the booked cover']];
+    return includeLocked?choices.map(row=>[...row,[]]):choices;
+  }
   if (groundDropWindow(b)) {
     const calls=Object.entries(GROUND_DROP_CALLS)
       .filter(([key])=>key!=='ground-press-cover'||b.phase===2&&!nearRopes(b))
@@ -1511,7 +1586,8 @@ function boutOptions(b, {includeLocked = false} = {}) {
   if (b.phase===3 && b.reboundRun==='spent' && nearRopes(b)) {
     const exits=[['centre-cover','Move to centre for the full finish'],
       ['safe-singles','Bring him off the ropes into a simple cover']];
-    return includeLocked ? exits.map(row=>[...row,[]]) : exits;
+    const signature=careerSignatureRow(b);
+    return includeLocked ? [...exits.map(row=>[...row,[]]),...(signature?[[...signature,matchMoveRequirements(b,signature[0])]]:[])] : exits;
   }
   if (kickIncidentMatch(b)) return kickIncidentCalls(b).map(row=>includeLocked?[...row,[]]:row);
   if (warRookieMatch(b)) return warRookieCalls(b).map(row=>includeLocked?[...row,[]]:row);
@@ -1539,7 +1615,9 @@ function boutOptions(b, {includeLocked = false} = {}) {
     return includeLocked ? rows : rows.filter(([, ,missing])=>!missing.length).map(row=>row.slice(0,2));
   }
   if(inRingPayoff(b)) {
-    const rows=payoffRingCalls(b).map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
+    const moves=payoffRingCalls(b);
+    if(quickCradleAvailable(b))moves.push(['quick-cradle','Catch them in an inside cradle']);
+    const rows=moves.map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
     return includeLocked ? rows : rows.filter((row)=>!row[2].length).map(row=>row.slice(0,2));
   }
   const reply=pressureCalls(b);
@@ -1549,27 +1627,21 @@ function boutOptions(b, {includeLocked = false} = {}) {
       : rows.filter(([, ,missing])=>!missing.length).map(row=>row.slice(0,2));
   }
   const options = baseBoutOptions(b);
+  if(quickCradleAvailable(b))options.unshift(['quick-cradle','Catch them in an inside cradle']);
+  if(b.phase===6 && groundedWrestlingCalls(b) && (b.wind<6 || b.trust<4 || nearRopes(b)))
+    options.unshift(['cut-wrist-switch','Reverse the hold into a hammerlock']);
   const tell=opponentTell(b);
   if (tell==='shane') options.unshift(['shane-steal-focus','Catch Shane while he’s posing'],['shane-feed-focus','Give Shane his pose, then take the cue']);
   if (tell==='declan') options.unshift(['declan-read-finish','Read the repeat and turn the hold'],
     ...(b.storySpot==='ash'?[]:[['declan-yield-finish','Give Declan the extra finisher']]));
   if (crowdRallyCue(b)) options.splice(tell==='shane'?2:0,0,
     ['crowd-ride','Get up on the chant'],['crowd-breathe','Catch your breath; let the chant go']);
-  if (mercChokeslamCall(b) && !options.some(([key])=>key==='merc-chokeslam')) {
-    const booked=options.findIndex(([key])=>key==='booked');
-    if(booked>=0 && !nearRopes(b)) options.splice(booked,1);
-    options.unshift(['merc-chokeslam','Chokeslam into the pin']);
-  }
+  const finishCard=careerSignatureRow(b);
+  if(finishCard && !options.some(([key])=>key===finishCard[0]))options.unshift(finishCard);
   if (mercChokeslamCall(b) && !options.some(([key])=>key==='safe-singles'))
     options.splice(1,0,['safe-singles','Use a simple cover']);
   if (b.phase===2 && !b.reboundRun && hasRopeRun(b)) options.splice(Math.min(1,options.length),0,['rebound-send','Whip him to the ropes']);
   options.push(...matchStatOptions(b),...skillMoves(b));
-  const signature = bushidoHeelKickCall(b);
-  if (signature) {
-    const booked=options.findIndex(([key])=>key==='booked');
-    if (booked>=0 && !nearRopes(b) && b.carny!=='party') options.splice(booked,1);
-    options.unshift(['bushido-360','360° flying heel kick into the pin']);
-  }
   if (canCallMercPowerbomb(b)) options.unshift(['merc-powerbomb','Plant Rocco with the sit-out powerbomb']);
   if (canCallExpoCrossbody(b)) options.unshift(['expo-crossbody','Go up for the top-rope crossbody']);
   if (canCallSnapSuplex(b)) options.push(['suplex','Hit a snap suplex']);
@@ -1581,7 +1653,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
     // On small screens the viable exit belongs alongside the planned finish,
     // not on the page after the walkout or a high-risk add-on.
     const booked = options.findIndex(([key]) => key==='booked');
-    const slot = signature ? (matchMoveRequirements(b,'bushido-360').length ? 0 : 1)
+    const slot = finishCard ? (matchMoveRequirements(b,finishCard[0]).length ? 0 : 1)
       : booked<0 ? 0 : booked + Number(bookedFinishReady(b));
     options.splice(slot,0,['safe-singles','Use a simple cover']);
     if (b.trust>=2 && b.wind>=1) options.splice(slot+1,0,['technical-cover','Counter into a grounded pin']);
@@ -1617,7 +1689,7 @@ function matchChoiceHint(b, key) {
   }
   switch (key) {
     case 'ground-elbow-drop': return 'Give him room to sell it · Get back to centre together';
-    case 'ground-leg-drop': return 'Bigger reaction while he’s down';
+    case 'ground-leg-drop': return 'Bigger reaction while he’s down'+(!b.comebackStandout?' · +1 Crowd Appeal after a clean finish':'');
     case 'ground-back-off': return 'Save your legs · Give him room to stand and take his cue';
     case 'ground-press-cover': {
       const reply=storyKickoutProfile(b);
@@ -1716,7 +1788,11 @@ function matchChoiceHint(b, key) {
     case 'frame': return 'Hit the camera mark · Needs 2 Stamina and Trust';
     case 'wrap': return 'Get a breath · Go straight to the finish';
     case 'breath': return 'Get your legs back while the room settles';
-    case 'steady-comeback': return 'Safe way back in. No lift, no breath spent';
+    case 'opening-arm-drag': return 'A quick throw for Crowd · Keep your feet and stay in centre';
+    case 'quick-cradle': return 'A quick two, not the finish · No Stamina spent · Surprise costs 1 Trust';
+    case 'cut-wrist-switch': return 'Work the counter in centre · Catch one breath without losing the crowd';
+    case 'steady-comeback': return groundedWrestlingCalls(b) ?
+      'A grounded throw · No Stamina spent · Builds Trust' : 'Safe way back in. No lift, no breath spent';
     case 'give-two': return 'Build Trust by taking the fall and kicking out for him';
     case 'take-two': return 'Make them think you’ve won without taking the fall yourself';
     case 'two-rope': return 'Make the room believe the pin, then force a break without another bump';
@@ -1873,13 +1949,11 @@ function baseBoutOptions(b) {
   if (exchange) return Object.entries(exchange.moves).map(([key, move]) => [key, move.label]);
   if (b.interruptions === 'shed' && b.phase === 1) return [
     ['call-owner', 'Ask the owners to call the dog out'],
-    ['reset-dog', 'Help your partner up and wait in the corner'],
-    ['work-dog', 'Keep going and hope it gets bored']
+    ['reset-dog', 'Help your partner up and wait in the corner']
   ];
   if (b.interruptions === 'shed' && b.phase === 2) return [
     ['check-watcher', 'Stop and check the person who fell'],
-    ['ask-ref', 'Have the ref check them and reset together'],
-    ['keep-watcher', 'Keep working while the trainer deals with it']
+    ['ask-ref', 'Have the ref check them and reset together']
   ];
   if (b.interruptions === 'public' && b.phase === 1) return [
     ['hold-steward', 'Hold the match until the steward clears the apron'],
@@ -1889,6 +1963,7 @@ function baseBoutOptions(b) {
   if (partyBooking(b)) return partyMoves(b);
   if (b.phase === 0) return [
     ['lock', 'Lock up and work the hold'],
+    ...(groundedWrestlingCalls(b) ? [['opening-arm-drag','Snap them over with an arm drag']] : []),
     ...(b.chopEnabled && !b.mask && !b.drill && !b.heelLed && !b.heelCut && b.bushidoGear!==false ? [['chest-chop','Call the chest chop']] : []),
     ...(b.lastLocal && b.restricted ? [] : [['rush', 'Go straight to the dropkick']]),
     b.production === 'local' ? (b.mask ? ['heel', 'Give his corner a reason to boo'] : ['play', (openingCrowdGain(b) ? 'Play to the front row' : 'Catch your breath')]) :
@@ -1913,12 +1988,13 @@ function baseBoutOptions(b) {
     ...(npcHeatSpot(b) ? [['npc-receive-slam',b.opponentStyle==='nate' ? 'Give him the hip toss back to centre' : 'Give him the '+NPC_RING_STYLES[b.opponentStyle].slam]] : [])
   ];
   if (canReadComeback(b)) return [
-    b.wind > 0 ? ['flash', 'Fight back with a quick escape'] : ['steady-comeback', 'Keep your feet and work a simple turnaround'],
+    b.wind > 0 ? ['flash', 'Slip the wristlock into a clothesline'] :
+      ['steady-comeback', groundedWrestlingCalls(b)?'Turn the wristlock into an arm drag':'Keep your feet and work a simple turnaround'],
     ['slam', 'Call the big slam'],
     ...(canCatchShowboat(b) ? [['catch-showboat','Cut in while he poses']] : []),
     ...(!b.comebackWaited ? [['wait-crowd', 'Stay down and catch your breath']] : []),
     ...(b.wind > 0 && (b.comebackWaited || hasPartnerRead(b) && (b.wind < 3 || b.trust <= 2))
-      ? [['steady-comeback', 'Keep your feet and work a simple turnaround']] : [])
+      ? [['steady-comeback', groundedWrestlingCalls(b)?'Turn the wristlock into an arm drag':'Keep your feet and work a simple turnaround']] : [])
   ];
   if (b.phase === 2) return [
     ['slam', 'Call the big slam'],
@@ -2032,6 +2108,18 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     motion=result.won?'pin-win':'pin-loss';
     text=result.won ? 'Your opponent takes a simple cover and gives you the booked win without another fall.'
       : 'You call off the big spots and give your partner the booked pin from a simple hold.';
+  } else if (move==='cut-wrist-switch') {
+    b.wind++; b.trust++; b.position='centre'; motion='lock';
+    text='You turn the wristlock into a hammerlock. They slip out of it, but you get a breath without stopping the wrestling. They turn in and give you the next call.';
+  } else if (move==='opening-arm-drag') {
+    b.wind--; b.heat+=2; b.position='centre'; motion='strike';
+    text='They reach for the lock-up. You turn it into a quick arm drag and let them roll through. They’re already back up when the front row claps.';
+  } else if (move==='quick-cradle') {
+    b.trust--; b.heat+=delivery?.kind==='nearfall' && delivery.quality==='hit'?2:1;
+    b.position='centre'; motion='near-opp';
+    text=b.phase===2 ?
+      'You turn the hold into an inside cradle. They kick out at two and you both reset in the middle. The booked finish is still on.' :
+      'You catch them in an inside cradle. Their shoulder comes up at two and they take the hold back before you can stand. Your comeback is still ahead of you.';
   } else if (groundDropWindow(b) && Object.hasOwn(GROUND_DROP_CALLS,move)) {
     b.groundDrop='spent';
     b.position='centre';
@@ -2047,8 +2135,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     } else {
       const leg=move==='ground-leg-drop';
       b.wind-=leg?2:1;
-      b.heat+=leg?2:1;
-      if(leg)b.wear++;else b.trust++;
+      b.heat+=leg?3:1;
+      if(leg){b.wear++;b.comebackStandout=true;}else b.trust++;
       motion='strike';
       text=leg ? 'The leg drop lands and the front row jumps. He stays down for a beat, then rolls out of reach.' :
         'You drop the elbow and the front row claps. He rolls onto his side before getting up.';
@@ -2220,7 +2308,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     b.wind -= 2; b.heat += 3; b.position = 'centre'; motion = 'strike';
     text = 'You catch the wrist, slip the hold and link the next two calls without a pause. He never has to leave his feet. The front row gets up anyway.';
   } else if (move === 'known-chant') {
-    b.heat += b.heat < 3 ? 2 : 1;
+    b.heat += 3;
     b.wind--;
     b.trust--;
     text = 'You give the regulars the cue from the clip they keep sharing. One calls your name; the rest of the row learns it before you even lock up. Your opponent asks whether you’re ready to start the match now.';
@@ -2240,7 +2328,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     text = 'You remind him quietly that you’ve still got his finish. He trusts you to get there. He gives you the opening, and the people who stood up for you finally get their comeback.';
   } else if (move === 'body-rebound') {
     b.wind -= 2;
-    b.heat += comebackCrowd(b) === 'quiet' ? 2 : 3;
+    b.heat += comebackCrowd(b) === 'quiet' ? 3 : 4;
+    b.comebackStandout = true;
     b.position = 'centre';
     motion = 'strike';
     text = 'You spring back up. The jumping side kick sends him to the mat, and you land on your feet. You get the crowd back without asking him to take a lift.';
@@ -2436,6 +2525,26 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.heat+=2; b.wind--; motion='strike';
       text='He turns to mug at the front row. You catch the opening just as you saw earlier. The crowd comes with you. It costs you a step to get there.';
     }
+  } else if (move==='signature-cover-two') {
+    b.signatureTwo='spent'; b.heat+=delivery?.quality==='hit'?1:0; b.position='centre';
+    holdPhase=true; motion='near-opp';
+    text='The referee counts two. Your opponent gets a shoulder up and points to the middle. You still owe them the booked fall.';
+  } else if (['bushido-kick-two','merc-slam-two','roster-signature'].includes(move)) {
+    const timed=move!=='merc-slam-two', hit=!timed || ['hit','perfect'].includes(delivery?.quality);
+    const name=move==='bushido-kick-two'?'360° flying heel kick':move==='merc-slam-two'?'Chokeslam':CIRCUIT_CLOSERS[b.circuitSignature];
+    b.wind-=2; b.wear+=hit?2:1; b.heat+=hit?2:-1; b.position='centre';
+    if(b.finish==='win') {
+      result={won:true,rep:hit?4:1}; motion='pin-win';
+      text=hit?name+'! You hook the leg. The referee counts the booked three.':
+        'You miss the opening for the '+name.toLowerCase()+'. You take the short cover and keep the booked win.';
+    } else {
+      holdPhase=true;
+      b.signatureTwo=hit?'cover':'spent';
+      motion=hit?(move==='bushido-kick-two'?'strike':'slam'):'lock';
+      if(hit)b.comebackStandout=true;
+      text=hit?name+'! They’re down, but the booked win is still theirs. You can take a close two before giving them the finish.':
+        'You miss the opening for the '+name.toLowerCase()+'. You won’t force another try. The booked finish is still on.';
+    }
   } else if (move==='merc-chokeslam') {
     b.wind-=2; b.wear+=2; b.heat+=2; b.position='centre';
     result={won:true,rep:4}; motion='pin-win';
@@ -2465,6 +2574,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     text=won ? 'He gives you the wrist. You roll through into the cover, and the crowd can follow the count. No lift, no big fall.'
       : 'He turns your wrist escape into a cradle. You keep your shoulders down for the agreed three without taking another fall.';
   } else if (move === 'safe-singles') {
+    if(b.signatureTwo==='cover')b.signatureTwo='spent';
     const won=b.finish==='win';
     const afterRebound=b.reboundRun==='spent' && nearRopes(b);
     if(afterRebound)b.position='centre';
@@ -2812,7 +2922,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.heat++;
       b.trust++;
       motion = 'strike';
-      text = 'You take the wrist and stay on your feet. He gives you a clean exchange. It’s enough for the crowd to see who’s back in it.';
+      if(groundedWrestlingCalls(b)) {
+        b.position='centre';
+        text='He leans into the wristlock. You turn it over into an arm drag without asking your legs for a lift. He rolls up and gives you the next call.';
+      } else text = 'You take the wrist and stay on your feet. He gives you a clean exchange. It’s enough for the crowd to see who’s back in it.';
     } else if (move === 'catch-showboat') {
       b.wind--; b.heat += 3; b.trust--; motion = 'strike';
       text = 'He turns to milk the applause. You step into the opening and take the room back without lifting him. When he turns back around, they’re cheering you. “That was my bit,” he says under his breath.';
@@ -3346,7 +3459,7 @@ function tagChoiceRead(b, move) {
     case 'pair-hot': return t.lane ? 'Visible tag · Bigger crowd reaction' : 'Draw the ref around first · Costs 1 stamina';
     case 'pair-double': return tagFiveCountReady(b) ? 'Clear the ring before five' : t.sync>=3&&stamina>=2 ? 'Ready · Costs the legal wrestler 2 stamina' : t.sync<3 ? 'Risky · Needs at least 3 Teamwork' : 'Risky · Legal wrestler needs 2 stamina';
     case 'pair-use-shortcut': return t.lane ? 'The ref is watching. The shortcut will fail' : 'Risk the shortcut for a cheer without tagging. Costs Teamwork';
-    case 'pair-stop-shortcut': return t.lane ? 'Clean tag · Builds Teamwork' : 'Clean tag once the ref turns · Costs 1 stamina';
+    case 'pair-stop-shortcut': return t.lane ? 'Clean tag · Build up to 2 Teamwork' : 'Clean tag once the ref turns · Build up to 2 Teamwork';
     case 'pair-stay': return 'Keep the same wrestler legal · No wear'+
       (stamina < 6 ? ' · Recover 1 Stamina' : ' · Stamina already full')+
       (t.sync < 4 ? ' · Build Teamwork' : '');
@@ -3546,7 +3659,7 @@ function workTag(b, move, delivery = null) {
       break;
     case 'pair-stop-shortcut':
       if (!t.lane) spend(1);
-      tag(); t.sync++; b.heat++; motion = 'tag'; t.shortcut = 'stopped';
+      tag(); t.sync+=2; b.heat++; motion = 'tag'; t.shortcut = 'stopped';
       text = 'You hold up an open hand so everybody sees Robby wait. You make the legal tag and the front row cheers it. He wipes his boots on the apron a little harder than he needs to.';
       break;
     case 'pair-use-shortcut':

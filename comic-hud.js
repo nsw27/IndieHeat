@@ -6,7 +6,7 @@ const ComicHud = (() => {
   // turn a kick-out into a flying strike, and unmatched cards came up blank.
   const moveFamilies={
     'lock-up':'pair-hot-drag lock heel-lock heel-heat-hold cut-quiet back-to-hold call-receipt framehouse-short slow-ash mentor-short-call mentor-recover mentor-full-call war-let-lead daybreak-pace kick-settle turn-centre payoff-ground',
-    reset:'rehearsed-comeback flash steady-comeback trained skill-chain skill-redirect squeeze-slow squeeze-ok rocco-switch payoff-wrist torch-reversal clean-johnny heel-shine-arm',
+    reset:'cut-wrist-switch opening-arm-drag lawn-comeback rehearsed-comeback flash steady-comeback trained skill-chain skill-redirect squeeze-slow squeeze-ok rocco-switch payoff-wrist torch-reversal clean-johnny heel-shine-arm',
     regroup:'go-home wrap lawn-cut-cake nearfall-show audible return-stall ask-opening rep-opening quiet-call keep-sequence retry-spot shorten-spot take-spot mentor-follow war-find-the-cue daybreak-reset kick-keep-cue call-owner work-dog check-watcher keep-watcher hold-steward pair-recall-finish rocco-talk',
     'ref-reset':'ask-ref tell-ref let-ref-see return-ref signal-steward swerve-witness pair-ref injury-adjust heel-go-home',
     forearm:'cutoff turn-counter catch-showboat fire-stiff stiff-out quick-counter shane-steal-focus hope-flurry call-comeback give-hope face-aisle trade-his-reel reel-take-back mentor-comeback mentor-rehearsed daybreak-stiff framehouse-return',
@@ -17,7 +17,7 @@ const ComicHud = (() => {
     crowd:'play heel known-chant crowd-ride payoff-crowd show-ash-boos war-show-the-room party-high-five party-chant hold-front-row play-intrusion rally-shirts stay-in kick-play-rail torch-let-it-breathe daybreak-listen pair-encore pair-rush pair-wait',
     tag:'pair-start pair-johnny pair-reach pair-hot pair-fresh-finish pair-hope-reach pair-hope-signal pair-hope-bait pair-cutoff-mark pair-stop-shortcut pair-use-shortcut pair-blind reset-dog',
     'double-team':'pair-double pair-screen-save',
-    nearfall:'take-two give-two give-cradle heel-close-two war-give-the-nearfall daybreak-kickout',
+    nearfall:'quick-cradle take-two give-two give-cradle heel-close-two war-give-the-nearfall daybreak-kickout',
     pin:'booked pair-finish heel-finish-booked steal last-pin',
     cover:'ground-press-cover safe-singles crowd-cover pair-simple heel-finish-simple centre-cover technical-cover swerve-counter swerve-give pair-near-save pair-bait-save war-cradle war-payoff return-cover daybreak-outwork',
     'party-kid':'party-chop party-kid-help',
