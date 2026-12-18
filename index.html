@@ -17804,7 +17804,7 @@ function playOpponentSelling(it,stance,idle,impact,animate,turn) {
   const contact=Math.round((ringMoveBeat(impact,b)?.delay ?? .18)*1000);
   if(impact==='chop'){
     delay(()=>{swapped=swap();put(last.chopOnBeat?'chop-stun':'chop-reel');},contact);
-    delay(restore,contact+(last.chopOnBeat?960:650));
+    delay(restore,contact+(last.chopOnBeat?1050:650));
   }else if(kind==='heavy' && down?.entry.aspect) {
     // Strong moves fall onto the matched mat figure first; let that beat
     // finish before using their own standing figure for the rise.
@@ -17891,7 +17891,7 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
             if(ev.target===figure && ['ground-drop-travel','ground-leg-drop-travel','ground-drop-land'].includes(ev.animationName))getUp();
           },{signal:riseListener.signal});
         }
-        jobs.push(delayChallenge($('boutArt'),getUp,backedOff?240:Math.round((beat?.duration ?? .96)*1000)+480));
+        jobs.push(delayChallenge($('boutArt'),getUp,backedOff?240:Math.round((beat?.duration ?? .96)*1000)+80));
       }
       state.cancelLanding=()=>{riseListener.abort();jobs.forEach(cancelChallengeJob);};
     }
@@ -18043,8 +18043,11 @@ function layoutChestChop(art,center,aim=false) {
   shadow.setAttribute('rx',width*.27);
 }
 function stageChestChop(){
-  if(!matchPoseReady['bushido-chop-windup']?.aspect)return;
-  const art=$('boutArt');
+  const b=s.q?.[s.qi]?.b, art=$('boutArt');
+  if(circuitRingRoster() || !b || b.bushidoGear===false || !matchPoseReady['bushido-chop-windup']?.aspect){
+    art.setAttribute('data-chop-loading','');
+    return;
+  }
   art.toggleAttribute('data-chop-aim',true);updateBoutCamera();
 }
 function layoutWhipBrace(center,brace,id='boutActionArt') {
@@ -18273,7 +18276,7 @@ function layoutContactInk(art) {
     x=drill?281:272;
     y=drill?111:70;
   }
-  if(art.dataset.pacedExchange==='strike'){
+  if(['strike','chop'].includes(art.dataset.pacedExchange)){
     const standing=$('bushidoStance');
     const poseX=+standing.getAttribute('x'), poseW=+standing.getAttribute('width');
     const hand=art.dataset.drill==='true'?185:art.dataset.legal?214:
@@ -18786,7 +18789,7 @@ function releaseRingCover() {
         state.phase='recover';layoutRingCover();
       };
       if(FAST||matchMedia('(prefers-reduced-motion: reduce)').matches)stand();
-      else state.recoveryJob=delayChallenge(stamp,stand,195);
+      else state.recoveryJob=delayChallenge(stamp,stand,310);
     }
   }
   layoutRingCover();
@@ -19700,7 +19703,10 @@ function boutExchangeHoldMs(b,last,impact,beat,{animate,turn,kickout,ropeSave,co
      FAST||matchMedia('(prefers-reduced-motion: reduce)').matches||
      last.injuryAlert||last.result?.method==='medical')return 0;
   if(last.move==='party-chop'||last.move==='party-kid-help'&&b.partyKid==='hero')return 2220;
-  if(['slam','powerbomb','crossbody','npc-slam','leg-drop','elbow-drop','arm-drag'].includes(impact))
+  if(impact==='chop')return last.chopOnBeat?1400:1030;
+  if(['leg-drop','elbow-drop'].includes(impact))
+    return Math.round(((beat?.duration ?? 1.10)+.63)*1000);
+  if(['slam','powerbomb','crossbody','npc-slam','arm-drag'].includes(impact))
     return Math.round(Math.max(1.55,(beat?.duration||1.12)+.20)*1000);
   if(impact==='blocked-lift'||last.motion==='strike'||last.motion==='bump')
     return Math.round(Math.max(1.20,(beat?.duration||.85)+.15)*1000);
@@ -20094,6 +20100,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   art.removeAttribute('data-heel-land');
   delete art.dataset.moveSetup;
   art.removeAttribute('data-chop-aim');
+  art.removeAttribute('data-chop-loading');
   delete art.dataset.actionGear;
   delete art.dataset.circuitActionKit;
   $('boutActionArt').removeAttribute('transform');
@@ -20156,6 +20163,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       if(!merc && impact==='clothesline' && last.move==='flash' && matchPoseReady['bushido-wrist-setup']?.aspect)art.dataset.moveSetup='wrist';
     }
   }
+  if(pace && impact==='chop' && !art.dataset.actionPose)art.dataset.pacedExchange='chop';
   void art.getBoundingClientRect();
   if (pinVictory) art.dataset.motion = 'pin-win';
   else if (!turn && last && (animate || result || last.holdPhase)) {

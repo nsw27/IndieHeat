@@ -18,6 +18,20 @@ for(const reducedMotion of ['no-preference','reduce']){
  A.deepEqual(sampled.texts,['CRACK!','WHAM!']);
  A.deepEqual(sampled.delay,[381.44,668.16]);
  A.deepEqual(sampled.frames,[[false,false],[true,false],[false,false],[false,true],[false,false]]);
+ const travel=await node.evaluate(e=>{
+  const actors=['blue','red'].map(k=>e.querySelector('.ktv-star[data-corner='+k+']'));
+  const anims=actors.map(el=>el.getAnimations().find(a=>a.animationName.endsWith('-sell')));
+  if(!anims.every(Boolean))return null;
+  anims.forEach(a=>a.pause());
+  return [381.44,493,668.16,850].map(ms=>{
+   anims.forEach(a=>a.currentTime=ms);
+   return actors.map(el=>parseFloat(getComputedStyle(el).left));
+  });
+ });
+ A.ok(travel,'Both billed wrestlers should have separate sells');
+ A.ok(travel[1][1]>travel[0][1]+12,'Rocco gives ground on the first hit');
+ A.ok(travel[2][1]<travel[1][1]-12,'Rocco closes before answering');
+ A.ok(travel[3][0]<travel[2][0]-12,'Bushido staggers back after the reply');
  await p.close();
 }
 console.log('PASS actual Kayfabe trade: two impacts at shared audio timings, no duplicate/overlap, reduced motion omits both');

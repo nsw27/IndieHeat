@@ -50,20 +50,24 @@ const {chromium}=require('playwright');
     const played=await page.evaluate(under=>new Promise((resolve,reject)=>{
      const beat=document.querySelector('.nearfall-beat'), button=beat.querySelector('button'), target=under?'2':'1',art=$('boutArt');
      let pressed=false;
-     const states=[];
+     const states=[];let sell=null;
      const watchdog=setTimeout(()=>{observer.disconnect();reject(Error('Near fall never got up: '+JSON.stringify({beat:{...beat.dataset},states,last:s.q[0].b.last})));},6500);
      const observer=new MutationObserver(()=>{
       if(art.dataset.coverState && states.at(-1)!==art.dataset.coverState)states.push(art.dataset.coverState);
       if(!pressed && beat.dataset.count===target && beat.dataset.live==='true'){pressed=true;button.click();}
+      if(art.dataset.coverState==='escape'){
+       sell={victim:getComputedStyle($('coverVictimArt')).animationName,press:getComputedStyle($('coverPress')).getPropertyValue('--ih-cover-peel').trim()};
+      }
       if(art.dataset.coverState!=='recover')return;
       observer.disconnect();clearTimeout(watchdog);
       const img=$('coverVictimArt');
-      resolve({states,path:img.getAttribute('href'),mirror:img.hasAttribute('transform')});
+      resolve({states,sell,path:img.getAttribute('href'),mirror:img.hasAttribute('transform')});
      });
      observer.observe(beat,{attributes:true});observer.observe(art,{attributes:true});
      button.click();
     }),under);
     assert.ok(played.states.includes('cover'),JSON.stringify(played));
+    assert.deepEqual(played.sell,{victim:'ih-shoulder-snap',press:under?'24px':'-24px'});
     const kit=under ? circuit?'damian-rise':'bushido-sell-rise' : circuit?'cal-rise':'rocco-rise';
     assert.ok(played.path.endsWith(kit+'.webp'),JSON.stringify(played));
     assert.equal(played.mirror,!under&&!circuit,'The knee must look towards the legal wrestler, not out of frame');
