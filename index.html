@@ -27285,6 +27285,15 @@ const KAYFABE_CALL_REASON=Object.freeze({
 function kayfabeSubmissionAllowed(run) {return run.active.rule!=='cage' && !run.active.thrall;}
 // The card describes the attempt and what the wrestler commits. It must
 // not run the opponent's response, count or storyline in advance.
+// A referee reset is the shorter pause. Taking a full breather while a
+// downed rival can reach the rope buys more wind but gives them longer to recover.
+function kayfabeRecoveryPlan(run, reset=false) {
+  const long= !reset && run.other===0 && kayfabeRivalRope(run);
+  const breath=reset ? 2 : Math.max(1,(run.active.rule==='cage'?1:long?3:2)-Number((run.damage?.ribs||0)>=2));
+  const wind=Math.min(breath,5-run.wind);
+  const other=Math.min(run.maxOther,run.other+(reset?1:long?2:run.other===0?1:0));
+  return {long,wind,other,closes:kayfabeCanCover(run) && !kayfabeCanCover({...run,other})};
+}
 function kayfabeMovePreview(run,key) {
   if(!kayfabeChoices(run).includes(key))return {reason:'Not available',effects:[]};
   const effects=[], add=(text,tone='neutral')=>effects.push({text,tone});
@@ -27306,7 +27315,8 @@ function kayfabeMovePreview(run,key) {
     submit:'Lock in the hold and try for a tap-out.',
     centre:'Pull them away from the bottom rope.',
     release:'Call to the wrestler under the mask.',
-    recover:run.other===0||run.lastVisual==='suplex'?'Take a breath while they’re down, but give them room to get up.':'Back off and catch your breath. You give up space.',
+    recover:kayfabeRecoveryPlan(run).long?'Take a longer breather, but give them room to get up and recover more than a reset.':
+      run.other===0||run.lastVisual==='suplex'?'Take a breath while they’re down, but give them room to get up.':'Back off and catch your breath. You give up space.',
     kickout:'Try to get a shoulder up before three.',
     rope:'Reach for the bottom rope.',
     stay:kayfabeChoices(run).length>1?'Don’t attempt an escape.':'No escape left.'
@@ -27315,15 +27325,16 @@ function kayfabeMovePreview(run,key) {
   if(key==='suplex')add('−1 Momentum','cost');
   if(key==='shortcut' && run.body>0)add('−1 Health','cost');
   if(key==='pin' && kayfabeRivalRope(run)){
-    if(run.wind<5)add('+1 Stamina','gain');
-    if(run.other===0 ? run.momentum<2 : run.other>=2)add('Lose the pin opening','cost');
+    const plan=kayfabeRecoveryPlan(run,true);
+    if(plan.wind)add('+'+plan.wind+' Stamina','gain');
+    if(plan.closes)add('Lose the pin opening','cost');
   }
   if(key==='rope')add('No Stamina cost');
   if(['rope','kickout','signature','shortcut','matHold'].includes(key) && run.momentum<3)add('+1 Momentum','gain');
   if(key==='recover'){
-    const recovery=Math.min(Math.max(0,5-run.wind),Math.max(1,(run.active.rule==='cage'?1:2)-Number((run.damage?.ribs||0)>=2)));
-    if(recovery)add('+'+recovery+' Stamina','gain');
-    if(run.other===0 && run.momentum<2)add('Lose the pin opening','cost');
+    const plan=kayfabeRecoveryPlan(run);
+    if(plan.wind)add('+'+plan.wind+' Stamina','gain');
+    if(plan.closes)add('Lose the pin opening','cost');
     if(run.lastVisual==='suplex' && run.other>0)add('Give up the arm-trap opening','cost');
   }
   if(['strike','hold','counter'].includes(key)&&run.lastAttack===key&&exchange?.foe>0)add('Repeating this move may be easier to read','cost');
@@ -27450,9 +27461,9 @@ function kayfabeCall(run,key,readout=null) {
   }
   if(key==='pin'||key==='submit'){
     if(kayfabeRivalRope(run)){
-      const breathingRoom=run.wind<5;
-      run.position='centre';run.other=Math.min(run.maxOther,run.other+1);run.wind=Math.min(5,run.wind+1);
-      run.log='The ref sees the hand on the rope. You reset in the middle'+(breathingRoom?' with a breath back.':'.')+(!kayfabeCanCover(run)?' They’ve recovered enough to close the pin opening.':'');
+      const plan=kayfabeRecoveryPlan(run,true);
+      run.position='centre';run.other=plan.other;run.wind+=plan.wind;
+      run.log='The ref sees the hand on the rope. You reset in the middle'+(plan.wind?' and get your breath back.':'.')+(plan.closes?' They’ve recovered enough to close the pin opening.':'');
       run.lastVisual='ropes';run.escapeSide='rival';return true;
     }
     const resolve=run.rivalResolve ?? (run.nearFall?0:run.active.belt?2:1);
@@ -27490,11 +27501,13 @@ function kayfabeCall(run,key,readout=null) {
     run.lastAttack='matHold';run.position='centre';run.lastVisual='mat-arm';
     run.log='You follow the landing down and trap '+name+'’s arm against the mat.';
   } else if(key==='recover'){
-    run.wind=Math.min(5,run.wind+Math.max(1,(run.active.rule==='cage'?1:2)-Number((run.damage?.ribs||0)>=2)));
+    const plan=kayfabeRecoveryPlan(run);
+    run.wind+=plan.wind;
     if(run.other===0 || cameOffSuplex){
-      if(run.other===0)run.other=1;
-      run.position='centre';run.lastVisual='rival-rise';run.retreat=0;run.turn++;
-      run.log='You take a breath instead of covering. '+name+' rolls onto one knee and starts getting up.'+(!kayfabeCanCover(run)?' You’ll need another opening for the pin.':'');
+      run.other=plan.other;run.position='centre';run.lastVisual='rival-rise';run.retreat=0;run.turn++;
+      run.log=(plan.long?'You take a longer breath and let '+name+' recover more. ': 'You take a breath instead of covering. '+name+' ')+
+        (plan.long?'They’re getting up.':'rolls onto one knee and starts getting up.')+
+        (plan.closes?' You’ll need another opening for the pin.':'');
       return true;
     }
     run.position='ropes';

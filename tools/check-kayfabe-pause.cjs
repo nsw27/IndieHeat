@@ -31,6 +31,25 @@ const {resolve}=require('node:path');
    assert.deepEqual([before.other,before.wind,before.position],[0,0,'ropes']);
    assert.match(await move('pin').innerText(),/Reset in the middle rather than cover within reach of the rope/i);
    assert.match(await move('recover').innerText(),/give them room to get up/);
+   assert.match(await move('pin').innerText(),/\+2 Stamina/);
+   assert.match(await move('recover').innerText(),/\+3 Stamina/);
+   const balance=await p.evaluate(()=>{
+    const actions=['pin','recover','centre'];
+    return [0,1,2,3,4,5].flatMap(wind=>[0,1,2].flatMap(other=>[0,1,2,3].flatMap(momentum=>actions.flatMap(key=>{
+     const run={...structuredClone(kayfabeRun),wind,other,momentum};
+     if(!kayfabeCanCover(run)||!kayfabeChoices(run).includes(key)||key==='recover'&&other>0)return [];
+     const forecast=kayfabeMovePreview(run,key);
+     const shown=+(forecast.effects.find(effect=>/^[+−]\d+ Stamina$/.test(effect.text))?.text.replace('−','-').split(' ')[0]||0);
+     const warns=forecast.effects.some(effect=>effect.text==='Lose the pin opening');
+     kayfabeCall(run,key);
+     const expected=key==='centre'?-1:Math.min(5-wind,key==='pin'?2:3);
+     const otherAfter=key==='centre'?other:other+(key==='pin'?1:2);
+     if(run.position!=='centre'||run.wind-wind!==expected||shown!==expected||run.other!==otherAfter||
+        warns===kayfabeCanCover(run))throw Error(JSON.stringify({key,wind,other,momentum,expected,shown,otherAfter,run}));
+     return 1;
+    }))));
+   });
+   assert.ok(balance.length>=60);
    const risk=await p.evaluate(()=>{
     const fresh=()=>({...structuredClone(kayfabeRun),momentum:1});
     return ['pin','recover'].map(key=>{
@@ -65,7 +84,7 @@ const {resolve}=require('node:path');
    await btn(/resume · Merc/i).click();
    assert.deepEqual(await read(),before);
    await move('pin').click();
-   assert.equal((await read()).position,'centre');
+   assert.deepEqual([(await read()).position,(await read()).wind,(await read()).other],['centre',2,1]);
    assert.equal(await p.locator('.ktv-board .ktv-star[data-corner=red]').getAttribute('data-pose'),'down');
    await move('pin').click();
    const after=await read();

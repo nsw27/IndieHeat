@@ -73,7 +73,7 @@ const {chromium}=require('playwright');
    await seed({other:2,momentum:2,holds:2,wind:2,position:'ropes',rivalResolve:1});
    const ropeReset=await label('pin');
    assert.match(ropeReset,/reset in the middle/i);
-   assert.match(ropeReset,/\+1 Stamina/);
+   assert.match(ropeReset,/\+2 Stamina/);
    assert.doesNotMatch(ropeReset,/Rival Health/);
    assert.equal(await page.locator('#ktvControls [data-move=submit]').count(),0);
    await click('centre');
@@ -83,7 +83,7 @@ const {chromium}=require('playwright');
 
    await seed({other:2,momentum:2,holds:2,wind:0,position:'ropes',rivalResolve:1});
    await click('pin');
-   assert.deepEqual(await page.evaluate(()=>[kayfabeRun.position,kayfabeRun.other,kayfabeRun.wind]),['centre',3,1]);
+   assert.deepEqual(await page.evaluate(()=>[kayfabeRun.position,kayfabeRun.other,kayfabeRun.wind]),['centre',3,2]);
    await seed({other:8,wind:5,holds:1});
    assert.match(await label('hold'),/build toward a submission/);
    assert.match(await page.locator('#ktvContent .ktv-copy').first().innerText(),/Submission 1\/2 holds/);
