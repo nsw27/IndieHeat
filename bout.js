@@ -278,6 +278,7 @@ function boutPhaseOrder(b) {
   if(b.walPractice==='opening')return [0,1,3];
   if(b.walPractice==='called')return [1,2,3];
   if(b.trainingDebut && b.format==='sprint')return [0,1,2,3];
+  if(b.expoCrowdPlan)return [0,1,2,3];
   if(b.bellPace==='power')return [0,1,4,3];
   if(['wrist','show'].includes(b.bellPace))return [0,1,3];
   if (b.redgumPilot || daybreakShowdown(b)) return [0,1,2,3];
@@ -745,11 +746,52 @@ function boutExchange(b) {
     return beat;
   }
   if(gabeComeback(b))return GABE_COMEBACK;
+  const audience=expoAudienceBeat(b);if(audience)return audience;
   const story = STORY_EXCHANGES[b.storySpot];
   if (b.storySpot === 'recoveryHeel') return story[b.phase] || null;
   return story?.phase === b.phase ? story : null;
 }
 
+const EXPO_AUDIENCE = {
+  1: {
+    cue:'The PA calls the costume contest. Shoppers turn away. Lucky motions to finish the sequence you practised. Do you turn the action towards the aisle or keep it where it is?',
+    moves:{
+      'face-aisle':{label:'Turn Lucky into a forearm facing the aisle',heat:2,wind:-1,trust:-1,position:'centre',motion:'strike',lane:'aisle',
+        text:'Lucky wants the next exchange by his corner. You turn him into the forearm facing the aisle instead. Two shoppers stop side by side. Lucky follows, late, and asks what you’re calling next.'},
+      'hold-front-row':{label:'Start a chant with the kids at the rail',heat:1,position:'centre',lane:'rail',
+        text:'You take one beat to get the kids pointing at Lucky. He accuses them of taking your side. The aisle keeps moving, but the kids are loud enough that somebody further back turns around.'},
+      'keep-sequence':{label:'Keep Lucky’s hold and catch your breath',heat:-2,wind:2,trust:1,position:'centre',lane:'hold',
+        text:'You give Lucky the hold in the corner he wanted. The ref can still see you both. A couple of shoppers walk on. Lucky gives you a breath and brings you back to centre.'}
+    }
+  },
+  2: {
+    cue:'The costume contest starts. You have one more exchange before the agreed pin.',
+    moves:{
+      'expo-aisle-dropkick':{label:'Hit a dropkick where the aisle can see it',heat:3,wind:-2,wear:2,motion:'strike',position:'centre',
+        text:'You make Lucky turn into the open side. Your dropkick takes him off his feet in full view of the aisle. A shopper puts their bag down and leaves it there for the count.'},
+      'expo-rail-clothesline':{label:'Hit the clothesline on the kids’ chant',heat:2,wind:-1,motion:'strike',position:'centre',
+        text:'The kids get your name out just as Lucky turns back. You hit the clothesline on their last syllable. Half the second row says it with them. Lucky takes a beat before he gets back up.'},
+      'expo-centre-drag':{label:'Pull Lucky into an arm drag in the middle',heat:1,wind:-1,trust:1,motion:'strike',position:'centre',
+        text:'You turn the wrist into a clean arm drag. Lucky rolls through and comes up facing the shoppers. A couple stop for the fall. He gives you the nod for the finish.'},
+      'expo-mat-reset':{label:'Work a short wrist escape and set up the pin',trust:1,wind:1,position:'centre',
+        text:'You slip the wrist and give Lucky the signal for the pin. The people still at the rail can see both faces. Neither of you needs another fall to get there.'}
+    }
+  }
+};
+function expoAudienceBeat(b){
+  const beat=b.expoCrowdPlan && EXPO_AUDIENCE[b.phase];
+  if (!beat || b.inRingInjury || b.controlLostAt!=null) return null;
+  if(b.phase!==2)return beat;
+  const special=b.expoLane==='aisle'?'expo-aisle-dropkick':b.expoLane==='rail'?'expo-rail-clothesline':'';
+  const moves={};
+  if(special && b.heat<6)moves[special]=beat.moves[special];
+  moves['expo-centre-drag']=beat.moves['expo-centre-drag'];
+  moves['expo-mat-reset']=beat.moves['expo-mat-reset'];
+  const lane=b.expoLane==='aisle'?'People in the aisle have stopped. Keep the next move where they can see it.':
+    b.expoLane==='rail'?'The kids are calling your name. Give them something to shout for.':
+    'Some shoppers left. Give the ones still here an exchange they can follow.';
+  return {cue:beat.cue+' '+lane,moves};
+}
 function controlCutoffEnabled(b) {
   return b.sixBeat===true && !b.tag && !b.drill && !b.mask && !b.rookie && !b.storySpot &&
     !b.interruptions && !b.liberty && !b.politics && !b.heelCut && !b.faceCoach && !b.heelLed &&
@@ -1622,6 +1664,12 @@ function matchMoveRequirements(b, key) {
     const back=Math.min(12,(b.regional?.back||0)+(b.strain?.back||0));
     if (back>=5) missing.push('Back strain '+back+'/12 · let it settle below 5');
   }
+  if (key==='face-aisle' && b.expoCrowdPlan || ['expo-rail-clothesline','expo-centre-drag'].includes(key))wind(1);
+  if (key==='expo-aisle-dropkick'){
+    wind(2);
+    if(a?.restricted || b.restricted)missing.push('Protect the injury · use a grounded call');
+    if((b.regional?.knee||0)+(b.strain?.knee||0)>=5)missing.push('Knee strain · use a grounded call');
+  }
   if (key==='expo-crossbody') {
     wind(3); trust(2); skill(10);
     if (b.heat<3) missing.push('Crowd '+b.heat+'/3');
@@ -1895,6 +1943,10 @@ function boutOptions(b, {includeLocked = false} = {}) {
     if (missing.length) return includeLocked ? [[...letGo,[]],[...reclaim,missing]] : [letGo];
     return includeLocked ? [[...reclaim,[]],[...letGo,[]]] : [reclaim,letGo];
   }
+  if(expoAudienceBeat(b)){
+    const rows=Object.entries(expoAudienceBeat(b).moves).map(([key,move])=>[key,move.label,matchMoveRequirements(b,key)]);
+    return includeLocked ? rows : rows.filter(row=>!row[2].length).map(row=>row.slice(0,2));
+  }
   if(gabeComeback(b)) {
     const rows=Object.entries(GABE_COMEBACK.moves).map(([key,move])=>[key,move.label,matchMoveRequirements(b,key)]);
     return includeLocked ? rows : rows.filter(([, ,missing])=>!missing.length).map(row=>row.slice(0,2));
@@ -2063,6 +2115,9 @@ function matchChoiceHint(b, key) {
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Hard on a sore knee';
     case 'merc-chokeslam': return 'Merc’s signature · Big boos and the booked pin';
     case 'merc-powerbomb': return '−4 Stamina · −2 Body · +4 Crowd · Give Rocco room for his comeback';
+    case 'face-aisle': if(b.expoCrowdPlan)return 'Sets up a dropkick facing the aisle';break;
+    case 'hold-front-row': if(b.expoCrowdPlan)return 'Sets up a clothesline on the chant';break;
+    case 'keep-sequence': if(b.expoCrowdPlan)return 'Keep your breath and Lucky’s trust; give up the big crowd opening';break;
     case 'expo-crossbody': return 'Wait for the turn. A clean leap draws a big cheer; a miss risks your knee.';
     case 'heel-heat-slam': return 'Big Crowd reaction · Costs 3 Stamina and 1 Body · Leaves room for their comeback';
     case 'play': return usesRingTrades(b) ? 'Save your breath · He has to wait for the call' : 'Save your breath for the next exchange';
@@ -3126,6 +3181,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     b.trust += exchange.trust || 0;
     b.wear += exchange.wear || 0;
     if (exchange.position) b.position = exchange.position;
+    if (exchange.lane && b.expoCrowdPlan) b.expoLane=exchange.lane;
     text = exchange.text;
     if (b.heelLed) b.heelSupport += exchange.support ??
       (['hope-feed','cut-visible'].includes(move) || move === 'hope-tease' && trustBefore >= 2 ? 1 : 0);

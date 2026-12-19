@@ -5,11 +5,11 @@ const ComicHud = (() => {
   // Named calls own their artwork. Matching words like “kick” used to
   // turn a kick-out into a flying strike, and unmatched cards came up blank.
   const moveFamilies={
-    'lock-up':'reply-rope-circle reply-power-headlock pair-hot-drag lock heel-lock heel-heat-hold cut-quiet back-to-hold call-receipt framehouse-short slow-ash mentor-short-call mentor-recover mentor-full-call war-let-lead daybreak-pace kick-settle turn-centre payoff-ground',
-    reset:'payoff-go-behind wrist-payoff-drag reply-power-drag reply-rope-drag reply-tech-hammer reply-show-wrist cut-wrist-switch opening-arm-drag lawn-comeback rehearsed-comeback flash steady-comeback trained skill-chain skill-redirect squeeze-slow squeeze-ok rocco-switch payoff-wrist torch-reversal clean-johnny heel-shine-arm',
+    'lock-up':'expo-mat-reset reply-rope-circle reply-power-headlock pair-hot-drag lock heel-lock heel-heat-hold cut-quiet back-to-hold call-receipt framehouse-short slow-ash mentor-short-call mentor-recover mentor-full-call war-let-lead daybreak-pace kick-settle turn-centre payoff-ground',
+    reset:'expo-centre-drag payoff-go-behind wrist-payoff-drag reply-power-drag reply-rope-drag reply-tech-hammer reply-show-wrist cut-wrist-switch opening-arm-drag lawn-comeback rehearsed-comeback flash steady-comeback trained skill-chain skill-redirect squeeze-slow squeeze-ok rocco-switch payoff-wrist torch-reversal clean-johnny heel-shine-arm',
     regroup:'payoff-plant-go-home go-home wrap lawn-cut-cake nearfall-show audible return-stall ask-opening rep-opening quiet-call keep-sequence retry-spot shorten-spot take-spot mentor-follow war-find-the-cue daybreak-reset kick-keep-cue call-owner work-dog check-watcher keep-watcher hold-steward pair-recall-finish rocco-talk',
     'ref-reset':'ask-ref tell-ref let-ref-see return-ref signal-steward swerve-witness pair-ref injury-adjust heel-go-home',
-    forearm:'reply-tech-line reply-show-line cutoff turn-counter catch-showboat fire-stiff stiff-out quick-counter shane-steal-focus hope-flurry call-comeback give-hope face-aisle trade-his-reel reel-take-back mentor-comeback mentor-rehearsed daybreak-stiff framehouse-return',
+    forearm:'expo-rail-clothesline reply-tech-line reply-show-line cutoff turn-counter catch-showboat fire-stiff stiff-out quick-counter shane-steal-focus hope-flurry call-comeback give-hope face-aisle trade-his-reel reel-take-back mentor-comeback mentor-rehearsed daybreak-stiff framehouse-return',
     'sell-bump':'sell turn-sell cut-sell rep-cue cut-stick vet-extend eat-stiff feed-spot feed-his-reel rocco-stand mentor-feed-cut hope-feed heel-feed heel-take-come-back heel-call-big heel-call-steady party-big-bump sell-chop kick-sell-turn pair-cutoff-sell',
     lift:'slam extra-finish cover-it declan-give give-ash-finisher declan-yield-finish daybreak-bait heel-heat-slam npc-receive-slam',
     rope:'ropes lawn-cut-rope hope-reach hope-tease mentor-hope declan-break skin-the-rope two-rope return-rope return-leverage ride-boos heel-crawl-rope heel-take-powder heel-fake-break copy-johnny dump-out daybreak-rope',
@@ -25,7 +25,7 @@ const ComicHud = (() => {
     'camera-call':'frame frame-open framehouse-slip reel-let-go',
     'time-bell':'bell bell-hold bell-countdown',
     'side-kick':'body-rebound',
-    strike:'payoff-cut-pose pair-hot-kick rush rebound-clothesline rebound-dropkick payoff-ropes shine heel-cutoff heel-heat-shortcut',
+    strike:'expo-aisle-dropkick payoff-cut-pose pair-hot-kick rush rebound-clothesline rebound-dropkick payoff-ropes shine heel-cutoff heel-heat-shortcut',
     guard:'cover-up',
     suplex:'suplex',
     powerbomb:'merc-powerbomb',
@@ -194,6 +194,7 @@ const ComicHud = (() => {
     'pair-hot-screen':'apron-screen','pair-corner-slip':'break-hold','party-rope-break':'clean-break',
     'scramble-call':'simple-exchange','scramble-crowd':'front-row-comeback',
     'shane-take-cue':'clothesline-cue','shane-bank-cue':'bank-the-hold',
+    'expo-rail-clothesline':'clothesline-cue','expo-mat-reset':'break-hold',
     'ground-back-off':'back-off','party-test-strength':'test-strength'
   });
   function movePicture(key,bout,storyBushido=false) {
@@ -210,7 +211,7 @@ const ComicHud = (() => {
     else if(key==='merc-chokeslam') panel='merc-chokeslam';
     else if(bushido && key==='rebound-catch') panel='bushido-rebound-catch';
     else if(bout?.mask && ['heel-heat-shortcut','heel-cutoff'].includes(key)) panel='merc-big-boot';
-    else if(bushido && (['rush','rebound-dropkick','payoff-ropes','pair-hot-kick'].includes(key) || key==='payoff-push' && bout?.matchThread!=='ropes')) panel='bushido-dropkick';
+    else if(bushido && (['rush','rebound-dropkick','payoff-ropes','pair-hot-kick','expo-aisle-dropkick'].includes(key) || key==='payoff-push' && bout?.matchThread!=='ropes')) panel='bushido-dropkick';
     else if(['lock-up','nearfall','cover'].includes(ink)) panel=ink;
     return panel ? {ink,src:panelArt+panel+'.webp',scene:true} :
       {ink:ink || 'regroup',src:base+(ink || 'regroup')+'.webp',standIn:!ink};

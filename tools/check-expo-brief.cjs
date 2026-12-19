@@ -45,6 +45,60 @@ const {pathToFileURL}=require('node:url');
     const card=await receipt.boundingBox();
     assert.ok(card&&card.y>=0&&card.y+card.height<=height+1);
    }
+   const setups=await p.evaluate(()=>{
+    const results={};
+    for(const [first,lane,payoff] of [['face-aisle','aisle','expo-aisle-dropkick'],['hold-front-row','rail','expo-rail-clothesline'],['keep-sequence','hold',null]]){
+      s=freshState();s.name='Sam';s.ringName='Bushido';s.f.supa=true;s.babyfaceNamed=true;s.bod=75;s.mon=20;
+      s.scene=story.findIndex(sc=>sc.loc==='Art & Comic Expo');
+      s.step=story[s.scene].steps.findIndex(st=>st.bout==='expo');
+      s.stageSeen=3;buildTimeline();showScreen('play');show();finishTyping();
+      const it=s.q.find(it=>it.t==='bout'),b=it.b;
+      s.qi=s.q.indexOf(it);it.entranced=true;
+      b.phase=1;b.wind=4;b.trust=3;b.heat=2;
+      const forecast=matchChoiceReadout(b,first);
+      const played=wrestleBeat(b,first,{random:()=>.99});
+      const saved=validBout(JSON.parse(JSON.stringify(it)),s);
+      const start=[b.heat,b.wind,b.trust];
+      const persisted=b.expoLane;
+      b.phase=nextBoutPhase(b);b.last=null;
+      renderQ();finishTyping();
+      const keys=boutOptions(b).map(row=>row[0]);
+      const otherAtZero=boutOptions({...b,wind:0}).map(row=>row[0]);
+      const brokenKnee=boutOptions({...b,regional:{knee:5}}).map(row=>row[0]);
+      const move=payoff||'expo-mat-reset';
+      const before=[b.heat,b.wind,b.wear], booked=b.finish;
+      const fore=matchChoiceReadout(b,move);
+      const art=ComicHud.movePicture(move,b,true);
+      const ok=wrestleBeat(b,move,{random:()=>.99});
+      results[lane]={played,saved,start,persisted,keys,otherAtZero,brokenKnee,ok,art:art.src,
+        finish:b.finish===booked,impact:matchMoveBeat(b.last,b),after:[b.heat,b.wind,b.wear],
+        next:nextBoutPhase(b),forecast,fore,
+        ante:before,valid:validBout(JSON.parse(JSON.stringify(it)),s),order:boutPhaseOrder(b)};
+    }
+    return results;
+   });
+   const {aisle,rail,hold}=setups;
+   for(const [lane,r] of Object.entries(setups)){
+     assert.equal(r.persisted,lane);
+     assert.ok(r.played&&r.ok&&r.saved&&r.valid&&r.finish);
+     assert.deepEqual(r.order,[0,1,2,3]);
+     assert.equal(r.next,3);
+     assert.deepEqual(r.otherAtZero,['expo-mat-reset']);
+     assert.ok(require('node:fs').existsSync(resolve(__dirname,'..',r.art)),r.art);
+   }
+   assert.deepEqual(aisle.start,[4,3,2]);
+   assert.deepEqual(rail.start,[3,4,3]);
+   assert.deepEqual(hold.start,[0,6,4]);
+   assert.ok(aisle.keys.includes('expo-aisle-dropkick')&&!aisle.keys.includes('expo-rail-clothesline'));
+   assert.ok(rail.keys.includes('expo-rail-clothesline')&&!rail.keys.includes('expo-aisle-dropkick'));
+   assert.ok(hold.keys.every(k=>!['expo-aisle-dropkick','expo-rail-clothesline'].includes(k)));
+   assert.ok(!aisle.brokenKnee.includes('expo-aisle-dropkick'));
+   assert.deepEqual(aisle.after,[6,1,2]);
+   assert.deepEqual(rail.after,[5,3,0]);
+   assert.equal(aisle.fore.body.max,2);
+   assert.equal(rail.fore.body.max,0);
+   assert.equal(aisle.impact,'dropkick');
+   assert.equal(rail.impact,'clothesline');
    assert.deepEqual(errors,[]);
    await ctx.close();
    console.log(width+'×'+height+': scripted Expo brief stays visible, and delivered/missed receipts and Robby agree with the finish.');

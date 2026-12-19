@@ -7709,6 +7709,7 @@ function show(){
       Object.assign(match.b, { production:expo ? 'walkup' : 'camera', ring:expo ? 'cold' : 'tight',
         storySpot:expo ? 'expo' : 'veteran', trust:expo || s.f.pushed ? 3 : 2, rehearsed:!expo && !!s.f.pushed,
         agreedAdjustment:!expo && !!s.f.veteranAdjust });
+      if(expo)Object.assign(match.b,{expoCrowdPlan:true,heat:1});
       if (expo && s.f.expoOvertime) {
         match.b.wind = Math.max(1,match.b.wind-1);
         match.b.weekFatigue = 'shifts';
@@ -17072,6 +17073,7 @@ function matchJobHeadline(b,opp,turn) {
   if(threatensBookedFinish(b)) return 'He’s trying to take your booked pin.';
   if(b.drill)return 'Practise the call, not the win.';
   if(b.hallAudition)return 'Earn another booking: 4 Crowd, 2 Trust, and Gabe gets the agreed pin.';
+  if(b.storySpot==='expo')return 'Get the shoppers to stop and watch, then keep the booked pin.';
   if(warRookieMatch(b))return 'Make Nate look ready. Nate gets the pin.';
   if(b.warTrial && CIRCUIT_TRIALS[b.warTrial]){
     const trial=CIRCUIT_TRIALS[b.warTrial];
@@ -17150,6 +17152,7 @@ function ringsideCall(b) {
     1:b.heat >= 3 ? 'The front row is clapping. Cut them off or call the comeback?' : 'The room’s quiet. Give them a reason to want a fightback.',
     2:b.heat >= 3 ? 'The clap is spreading. Call their comeback now?' : 'No chant yet. Give them a clear opening.'
   }[b.phase];
+  const expoRead=expoAudienceBeat(b);if(expoRead)return expoRead.cue;
   const incident = MATCH_CALLS[b.interruptions || b.storySpot]?.[b.phase];
   if (incident) return incident;
   if (b.tag) {
@@ -18196,8 +18199,8 @@ function matchMoveBeat(last, b) {
   const {move,motion}=last;
   if (move==='ground-leg-drop') return 'leg-drop';
   if (move==='ground-elbow-drop') return 'elbow-drop';
-  if (['reply-power-drag','reply-rope-drag','wrist-payoff-drag','shed-arm-drag','payoff-go-behind','earned-bait-drag'].includes(move))return 'arm-drag';
-  if(['shed-rally','shed-steal-back','payoff-cut-pose'].includes(move))return 'clothesline';
+  if (['reply-power-drag','reply-rope-drag','wrist-payoff-drag','shed-arm-drag','payoff-go-behind','earned-bait-drag','expo-centre-drag'].includes(move))return 'arm-drag';
+  if(['shed-rally','shed-steal-back','payoff-cut-pose','expo-rail-clothesline'].includes(move))return 'clothesline';
   if (['reply-tech-line','reply-show-line','bell-run-line','bell-show-line','earned-rail-clothesline'].includes(move) && motion==='strike')return 'clothesline';
   if (move==='chest-chop' && motion==='strike')return 'chop';
   if (move==='pair-hot' && b?.tag?.hotRun==='ready' && motion==='tag') return 'clothesline';
@@ -18222,7 +18225,7 @@ function matchMoveBeat(last, b) {
     return 'npc-'+last.npcAction;
   if (motion==='strike') {
     if (move==='expo-crossbody') return 'crossbody';
-    if (move==='rush') return 'dropkick';
+    if (move==='rush' || move==='expo-aisle-dropkick') return 'dropkick';
     if (move==='body-rebound' && !b?.mask) return 'sidekick';
     if (b?.mask && ['heel-cutoff','heel-heat-shortcut'].includes(move)) return 'bigboot';
     if (move==='flash' || b?.mask && move==='cut-visible') return 'clothesline';
@@ -18245,7 +18248,7 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
   if (last.move==='gabe-wait' || last.move==='shane-steal-focus' && last.motion==='lock') return 'walk-to-rope';
   if (last.move==='pair-hot-screen') return 'apron-screen';
   if (last.move==='pair-corner-slip') return 'tag-corner-slip';
-  if (['gabe-reset','daybreak-reset','shane-bank-cue','lucky-reset'].includes(last.move)) return 'measured-reset';
+  if (['gabe-reset','daybreak-reset','shane-bank-cue','lucky-reset','expo-mat-reset'].includes(last.move)) return 'measured-reset';
   if (matchMoveBeat(last,b)==='arm-drag') return 'arm-drag';
   if (last.motion==='lock' && !b.tag) {
     if (['scramble-wrist','ground-wrist-ride','payoff-wrist','cut-wrist-switch','wrist-payoff-ride','reply-power-headlock','reply-tech-hammer','reply-show-wrist'].includes(last.move) || last.move==='wrap' && shortMatchPsychology(b) && b.carny==='party') return 'wrist-escape';
@@ -21524,7 +21527,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   }
   const firstTagInset=firstTagComic(b);
   const repeatCue=!last && !turn && $('matchPrompt').textContent===boutCue(b);
-  const showCallInFull = !repeatCue && !inRingPayoff(b) && (!!last || !!b.firstTag || b.storySpot==='firstFramehouse' || (b.storySpot==='ash' && b.phase===1) || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6);
+  const showCallInFull = !repeatCue && !inRingPayoff(b) && (!!last || !!b.firstTag || !!expoAudienceBeat(b) || b.storySpot==='firstFramehouse' || (b.storySpot==='ash' && b.phase===1) || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6);
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
   $('boutDetails').hidden = showCallInFull || inRingPayoff(b) || repeatCue;
@@ -23222,7 +23225,14 @@ function finishBout(it, result) {
     if (s.f.paidBookingPhoto && !s.f.missedKestrelShift) text += ' The bloke who printed the flyer asks if you can send him the same shot for another card.';
     if (s.f.missedKestrelShift) text += ' You missed the first date, but you’ve got the footage now. The next booker can watch the match instead of asking why your name came off the flyer.';
   }
-  if (expo) s.f.expoHeldCrowd = expoWonOver;
+  if (expo) {
+    s.f.expoHeldCrowd=expoWonOver;
+    if(b.expoLane && expoWonOver)text+='\n\n'+({
+      aisle:'The shoppers who stopped in the aisle stay for the referee’s count.',
+      rail:'The kids at the rail count the fall out loud. People behind them join in.',
+      hold:'The front row stays without you having to throw in a bigger move.'
+    })[b.expoLane];
+  }
   if (b.storySpot === 'veteran') {
     s.f.veteranRoom = !!b.delivered && !result.changedFinish;
     text += b.delivered && !result.changedFinish ? '\n\nTex admits they wanted to see you get back up. He offers a hand before he leaves.' :
@@ -24779,6 +24789,8 @@ function validBout(it,state) {
     && (b.ring == null || Object.hasOwn(BOUT_RINGS, b.ring))
     && (b.position == null || Object.hasOwn(RING_POSITIONS, b.position))
     && (b.damianSuplex==null || b.damianSuplex===true && it.venue==='country' && it.opp==='Damian')
+    && (b.expoCrowdPlan==null || b.expoCrowdPlan===true && b.storySpot==='expo' && it.venue==='tntInter' && it.opp==='Lucky Lachlan' && [0,1,2,3].includes(b.phase))
+    && (b.expoLane==null || b.expoCrowdPlan===true && ['aisle','rail','hold'].includes(b.expoLane) && b.phase!==0)
     && (b.expoCrossbody==null || b.expoCrossbody===true && it.venue==='tntInter' && it.opp==='Damian')
     && (b.mercPowerbomb==null || b.mercPowerbomb===true && it.venue==='bcw' && it.opp==='Rocco Steel')
     && (b.storyWrist==null || !state?.circuit && !b.tag && !b.drill && b.storyWrist==='ready' && [6,2].includes(b.phase))
