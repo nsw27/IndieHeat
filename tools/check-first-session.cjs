@@ -48,7 +48,7 @@ const {resolve}=require('node:path');
    await walk(p,/Pay \$50 and take a seat/);
    await click(p,/Pay \$50 and take a seat/);
    await walk(p,/Take two private sessions/);
-   assert.match(await containing(p,/Take two private sessions/).innerText(),/return to this board.*first full practice match/s);
+   assert.match(await containing(p,/Take two private sessions/).innerText(),/return to this board.*opening practice round/s);
    await click(p,/Take two private sessions/);
    await walk(p,/Continue to open practice without a block/);
    assert.match(await p.locator('body').innerText(),/\$110/,'Trial fee is charged only once');
@@ -62,7 +62,7 @@ const {resolve}=require('node:path');
    await checkInView(start);
    // New in the opening drill: an actual input and immediate feedback, not a simulated win.
    const startText=await p.locator('body').innerText();
-   assert.match(startText,/press again when the marker hits gold/i);
+   assert.match(startText,/press again on gold/i);
    await p.keyboard.press('Space');
    await p.keyboard.press('Space');
    await containing(p,/^back to training$/i).waitFor();

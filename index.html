@@ -20582,8 +20582,24 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
       front.style?.setProperty('--walkout-foreground-plate','url("'+source+'")');
     };
     plate.onerror=()=>{plate.hidden=true;delete floor.dataset.painted;delete art.dataset.painted;};
-    plate.src=source;
-    floor.append(plate);
+    const partyWalkout=walkoutVenue==='yard';
+    if(partyWalkout){
+      // Paint the ring over the empty lawn. Never load the baked crowd:
+      // each spectator is its own cel and moves independently behind the ropes.
+      stage.style.setProperty('--walkout-venue','url("'+artworkURL(arenaRoomImage('party'))+'")');
+      const crowd=node('div','walkout-lawn-crowd');crowd.setAttribute('aria-hidden','true');
+      const react=fighter.heel || crowdRating<=1 ? 'party-gasp' : 'party-cheer';
+      [['party-parent',27,40,21],['party-clap',36,40,17],[react,44,40,17],
+        ['party-point',56,40,17],['party-clap',64,40,17],['party-parent',74,40,21]].forEach(([key,x,y,h],i)=>{
+        const fan=node('img','walkout-lawn-fan');fan.alt='';fan.src=artworkURL('assets/spectators/'+key+'.webp');
+        fan.style.cssText='--fan-x:'+x+'%;--fan-y:'+y+'%;--fan-height:'+h+'%;--fan-delay:'+(-i*.29)+'s;--fan-pace:'+(1.75+i*.17)+'s;--fan-facing:'+(i<3?1:-1);
+        crowd.append(fan);
+      });
+      floor.prepend(crowd);
+    } else {
+      plate.src=source;
+      floor.append(plate);
+    }
     art.append(floor);
     const idleCel=(entrant,cls)=>{
       const sprite=node('img',cls);
@@ -20639,14 +20655,23 @@ function playRingEntrance({left,right,mode,venue,walkoutVenue=mode==='tv'?'tv':'
     const reactions=node('aside','walkout-reactions');
     reactions.dataset.level=mood.level;reactions.dataset.pose=mood.pose;
     const close=node('figure','walkout-reaction-close'), cut=node('figure','walkout-reaction-hands');
-    const shot=node('img');shot.alt='';setRingsideImage(shot,ComicHud.crowdArt(mood,fighter,walkoutVenue));
+    const shot=node('img');shot.alt='';
     const hands=node('img');
-    hands.alt=mood.pose==='up'?'A front-row fan gives a thumbs-up.':'';
-    setRingsideImage(hands,mood.pose==='up'?'assets/crowd-inserts/fan-thumbs-up.webp':mood.detail);
     const cheer=!fighter.heel && Number(crowdRating)>=5 ? fighter.name.toUpperCase()+'!' : mood.text;
-    close.append(shot,node('figcaption','',cheer));
-    cut.append(hands);
-    if(mood.pose!=='up')cut.append(node('figcaption','',mood.pose==='down'?'THUMBS DOWN':mood.pose==='clap'?'A LITTLE APPLAUSE':'WAITING FOR THE BELL'));
+    if(partyWalkout){
+      reactions.dataset.lawn='';
+      // Single-character portraits are cropped from the same party cels as the wide shot.
+      shot.src=artworkURL('assets/spectators/'+(fighter.heel || mood.pose==='watch'?'party-gasp':'party-cheer')+'.webp');
+      hands.alt='';hands.src=artworkURL('assets/spectators/'+(mood.pose==='watch'?'party-parent':fighter.heel?'party-point':'party-clap')+'.webp');
+      close.append(shot,node('figcaption','',fighter.heel && mood.pose==='down'?'The kids spot the baddie!':cheer));
+      cut.append(hands,node('figcaption','',mood.pose==='watch'?'WATCHING THE RING':fighter.heel?'THAT’S THE BADDIE!':'THE LAWN JOINS IN'));
+    } else {
+      setRingsideImage(shot,ComicHud.crowdArt(mood,fighter,walkoutVenue));
+      hands.alt=mood.pose==='up'?'A front-row fan gives a thumbs-up.':'';
+      setRingsideImage(hands,mood.pose==='up'?'assets/crowd-inserts/fan-thumbs-up.webp':mood.detail);
+      close.append(shot,node('figcaption','',cheer));cut.append(hands);
+      if(mood.pose!=='up')cut.append(node('figcaption','',mood.pose==='down'?'THUMBS DOWN':mood.pose==='clap'?'A LITTLE APPLAUSE':'WAITING FOR THE BELL'));
+    }
     reactions.append(close,cut);
     stage.replaceChildren(lane,reactions);
     music.hidden=!run.sermon;if(run.sermon)labelMusic();
