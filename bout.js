@@ -1547,7 +1547,7 @@ function matchMoveRequirements(b, key) {
   if (key === 'body-rebound') {
     if (!a?.body || ready!=null && ready<MATCH_STAT_THRESHOLDS.body) missing.push(a?.restricted ? 'recover from injury' :
       ready!=null ? 'Body '+ready+'/'+MATCH_STAT_THRESHOLDS.body : MATCH_STAT_THRESHOLDS.body+' Body');
-    wind(3); trust(1);
+    wind(2); trust(1);
     if (nearRopes(b)) missing.push('move away from ropes');
   }
   if (key==='merc-chokeslam' || key==='merc-slam-two') {
@@ -1888,7 +1888,10 @@ function boutOptions(b, {includeLocked = false} = {}) {
   }
   if(inRingPayoff(b)) {
     const bonus=earnedComeback(b);
-    const moves=[...(bonus?[[bonus.key,bonus.label]]:[]),...storyWristCalls(b),...payoffRingCalls(b)];
+    // Setting up a comeback is not a replacement for a wrestler's skill
+    // or conditioning choices. Keep both paths accessible in the same deck.
+    const moves=[...(bonus?[[bonus.key,bonus.label]]:[]),...storyWristCalls(b),...payoffRingCalls(b),
+      ...matchStatOptions(b),...skillMoves(b)];
     if(quickCradleAvailable(b))moves.push(['quick-cradle','Catch them in an inside cradle']);
     const rows=moves.map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
     return includeLocked ? rows : rows.filter((row)=>!row[2].length).map(row=>row.slice(0,2));
@@ -2300,16 +2303,16 @@ function baseBoutOptions(b) {
       ['steady-comeback', groundedWrestlingCalls(b)?'Turn the wristlock into an arm drag':'Keep your feet and work a simple turnaround'],
     ['slam', 'Call the big slam'],
     ...(canCatchShowboat(b) ? [['catch-showboat','Cut in while he poses']] : []),
-    ...(!b.comebackWaited ? [['wait-crowd', 'Stay down and catch your breath']] : []),
+    ...(!b.comebackWaited && (b.wind<6 || comebackCrowd(b)==='building') ? [['wait-crowd', b.wind===6?'Let the clap build':'Stay down and catch your breath']] : []),
     ...(b.wind > 0 && (b.comebackWaited || hasPartnerRead(b) && (b.wind < 3 || b.trust <= 2))
       ? [['steady-comeback', groundedWrestlingCalls(b)?'Turn the wristlock into an arm drag':'Keep your feet and work a simple turnaround']] : [])
   ];
   if (b.phase === 2) return [
     ['slam', 'Call the big slam'],
     ['flash', 'Take the wrist and chain a quick comeback'],
-    b.production === 'curfew' ? ['wrap', 'Take a hold straight into the finish'] :
-      b.production === 'camera' ? ['frame', 'Take the comeback towards the camera'] :
-      ['breath', 'Take a knee and let the noise settle']
+    ...(b.production === 'curfew' ? [['wrap', 'Take a hold straight into the finish']] :
+      b.production === 'camera' ? [['frame', 'Take the comeback towards the camera']] :
+      b.wind<6 ? [['breath', 'Take a knee and let the noise settle']] : [])
   ];
   if (b.phase === 4) return [
     ['give-two', b.rookie ? 'Give Nate a close two count' : 'Let him get a close two count'],
@@ -2359,12 +2362,21 @@ function matchChoiceReadout(b,move,deliveries=[]) {
   // a timed choice or look at the concealed roll on the live bout.
   const chance=breatherRisk(b,move);
   const preview = (pinRoll,delivery,roll) => wrestleBeat({...JSON.parse(JSON.stringify(b)),pinRoll},move,{preview:'choice',delivery,random:()=>roll});
-  const choices=(deliveries.length?deliveries:[null]).flatMap(d=>[0,99].flatMap(pin=>
-    (chance?[0,.999]:[.999]).map(roll=>preview(pin,d,roll)))).filter(Boolean);
-  if (!choices.length) return {risk:null,impacts:[],regional:null,body:null,next:'',crowdRange:null};
+  const choices=(deliveries.length?deliveries:[null]).flatMap(d=>[0,99].flatMap(pin=>{
+    const steady=preview(pin,d,.999);
+    return chance || steady?.risk?.partner ? [steady,preview(pin,d,0)] : [steady];
+  })).filter(Boolean);
+  if (!choices.length) return {risk:null,impacts:[],varying:[],regional:null,body:null,next:'',crowdRange:null};
   const first=choices[0];
-  const impacts=Object.entries(first.delta).filter(([key,value])=>value && choices.every(c=>c.delta[key]===value))
-    .map(([name,value])=>({name,value}));
+  // Some outcomes omit Rep or a partner delta. Omission is zero, not
+  // permission to put a best-case number on the card as a guarantee.
+  const names=[...new Set(choices.flatMap(choice=>Object.keys(choice.delta)))];
+  const ranges=names.map(name=>{
+    const values=choices.map(choice=>choice.delta[name]||0);
+    return {name,min:Math.min(...values),max:Math.max(...values)};
+  });
+  const impacts=ranges.filter(r=>r.min===r.max && r.min!==0).map(r=>({name:r.name,value:r.min}));
+  const varying=ranges.filter(r=>r.min!==r.max && r.name!=='Body wear');
   const risk=choices.reduce((worst,c)=>!worst || c.risk && c.risk.chance>worst.chance?c.risk:worst,null);
   const regions=choices.map(c=>c.regional).filter(Boolean).sort((a,b)=>b.load-a.load);
   const top=regions[0];
@@ -2376,7 +2388,7 @@ function matchChoiceReadout(b,move,deliveries=[]) {
     ? choices.every(choice=>choice.madeCurfew) ? 'met' : choices.some(choice=>choice.madeCurfew) ? 'risk' : 'missed'
     : '';
   const stamina=choices.map(choice=>choice.delta.Stamina);
-  return {impacts,risk,regional,breatherChance:chance,
+  return {impacts,varying,risk,regional,breatherChance:chance,
     staminaRange:Math.min(...stamina)!==Math.max(...stamina)?[Math.min(...stamina),Math.max(...stamina)]:null,body:{min:Math.min(...wear),max:Math.max(...wear)},next,curfew,
     fatigue:choices.every(choice=>choice.fatigue) ? 'guaranteed' : choices.some(choice=>choice.fatigue) ? 'possible' : '',
     crowdRange:Math.min(...crowd)!==Math.max(...crowd)?[Math.min(...crowd),Math.max(...crowd)]:null};
@@ -2711,7 +2723,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     b.trust--;
     text = 'You give the regulars the cue from the clip they keep sharing. One calls your name; the rest of the row learns it before you even lock up. Your opponent asks whether you’re ready to start the match now.';
   } else if (move === 'rep-cue') {
-    b.trust += 2;
+    b.wind--; b.trust += 2;
     b.agreedAdjustment = true;
     motion = 'bump';
     text = 'You give him the cutoff, then ask him to call the next opening clearly. He knows you’ve kept finishes before. He gives you a quick nod without breaking the hold.';
@@ -3641,8 +3653,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     return {risk, regional, fatigue, next, finish:!!result, madeCurfew:!!b.delivered && !!result && !result.changedFinish && !result.fumbled && !result.method, delta:{
       Stamina:boutLimit(b.wind,6)-windBefore, Crowd:boutLimit(b.heat,6)-heatBefore, Trust:boutLimit(b.trust,4)-trustBefore,
       'Robby Stamina':b.tag ? boutLimit(b.tag.wind,6)-tagBefore.partnerWindBefore : 0,
-      Teamwork:b.tag && !risk?.partner ? boutLimit(b.tag.sync,4)-tagBefore.syncBefore : 0,
-      'Body wear':-(b.wear-wearBefore),
+      Teamwork:b.tag ? boutLimit(b.tag.sync-(risk?.partner ? (random()*100<risk.chance ? 2 : 1) : 0),4)-tagBefore.syncBefore : 0,
+      'Body wear':-(b.wear-wearBefore+(risk && !risk.partner ? risk.wear : 0)),
       ...(!b.drill && !b.mask && (hasTagPsychology(b) || b.tagFullArc || result)
         ? {'Base Rep':(b.tagCraftRep||0)-tagRepBefore+(result?.rep||0)} : {})
     }};
@@ -3842,7 +3854,7 @@ function tagOptions(b) {
   if ((hasTagPsychology(b) || b.tagFullArc) && b.phase===5) return [
     ['pair-hope-reach','Make them believe you can reach the corner'],
     ['pair-hope-signal',you?'Signal Robby to watch their corner':'Signal Robby that you’ll warn him'],
-    ['pair-hope-bait','Feint towards the tag and make them bite']
+    ...(b.heat<6 ? [['pair-hope-bait','Feint towards the tag and make them bite']] : [])
   ];
   if ((hasTagPsychology(b) || b.tagFullArc) && b.phase===6) return [
     ...(b.tag.cornerCue?[['pair-corner-slip',you?'Slip the hold on Robby’s cue':'Cue Robby to slip the hold']]:[]),
@@ -3860,7 +3872,9 @@ function tagOptions(b) {
     ...(!b.firstTag ? [['pair-double', 'Call the double-team before the ref counts']] : []),
     ['pair-stop-shortcut', 'Wave Robby off and show the ref a clean tag'],
     ['pair-use-shortcut', you ? 'Let Robby enter without a tag' : 'Step in without a tag'],
-    ['pair-stay', you ? 'Stay in and take a breather' : 'Let Robby stay in and breathe']
+    ...((you?b.wind:b.tag.wind)<6 || b.tag.sync<4
+      ? [['pair-stay', (you?b.wind:b.tag.wind)===6 ? 'Keep the legal wrestler in and settle the call'
+        : you?'Stay in and take a breather':'Let Robby stay in and breathe']] : [])
   ];
   const tagSave=t=>b.sixBeat && !b.firstTag && !b.johnnyAngle && !b.drill && !b.inRingInjury && !b.careerAccess?.restricted &&
     (you?b.wind:t.wind)>=1 && b.heat>=2;

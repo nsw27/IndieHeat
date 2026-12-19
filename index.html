@@ -21874,8 +21874,9 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     const {risk,impacts,regional,body,next:nextBeat}=['hot-tag','five-count'].includes(timing)
       ? {...readout,risk:null,impacts:[],regional:null} : timing==='shane-tell'
       ? {...readout,impacts:readout.impacts.filter(impact=>impact.name!=='Crowd')} : readout;
+    const varying=['hot-tag','five-count'].includes(timing)?[]:readout.varying||[];
     const curfew = brief.hidden || !readout.curfew ? '' : readout.curfew;
-    if (cost || risk || impacts.length || timing || regional || body || carry || nextBeat || curfew || discipline) {
+    if (cost || risk || varying.length || impacts.length || timing || regional || body || carry || nextBeat || curfew || discipline) {
       const note = document.createElement('small');
       note.className = 'bout-action-cost';
       note.id = 'boutCost' + index;
@@ -21904,8 +21905,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         const extra = document.createElement('span');
         extra.className = 'match-timing-hint';
         extra.textContent = timing === 'rope' ?
-          (key === 'heel-crawl-rope' ? 'Clean crawl: +1 extra Stamina · Risk a hit' : 'Optional rope challenge · Keep Crowd or risk a hit') :
-          timing === 'tuck' ? 'Optional: read his tell · Clean dodge: 2 less Body lost · Flinch at a fake: −1 Crowd' :
+          (key === 'heel-crawl-rope' ? 'Clean crawl: +1 extra Stamina · Risk a hit' : 'Reach the rope · Keep the crowd with you or risk a hit') :
+          timing === 'tuck' ? 'Read his tell · Slip the worst of the shot or flinch at the fake' :
           timing === 'hot-tag' ? (() => {
             const timed=hotTagApproaches(b).find(route=>route.key==='lunge');
             const miss=hotTagBlockedRoute(b);
@@ -21918,9 +21919,9 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
           timing === 'nearfall' ? (key==='give-two' && canEarnKickoutScramble(b) ? 'Kick out on TWO · Opens a counter' : key === 'take-two' ? 'Time the mat count · Clean timing saves 1 Stamina' : 'Time the mat count · Up to +1 Crowd') :
           timing === 'chop' ? 'Hit gold for a bigger sell. It still lands if you miss.' :
           timing === 'crossbody' ? 'Leap on GO for the pop. Miss: knee strain.' :
-          timing === 'heel360' ? (key==='bushido-kick-two'?'On beat: +2 Crowd, then cover for two · Miss: −1 Crowd, same booked finish':'On beat: +2 Crowd, +4 base Rep · Miss: simple cover, same winner, −1 Crowd, +1 base Rep') :
-          key==='roster-signature' ? (b.finish==='win'?'On beat: +2 Crowd, +4 base Rep · Miss: short cover, +1 base Rep':'On beat: +2 Crowd, then cover for two · Miss: −1 Crowd, same booked finish') :
-          timing === 'timing' && key==='booked' ? 'Time the pin · On beat: +1 Crowd · Miss: −1 Crowd' :
+          timing === 'heel360' ? (key==='bushido-kick-two'?'On beat: hit the kick and cover for two · Miss: keep the booked finish':'On beat: land the kick · Miss: simple cover, same winner') :
+          key==='roster-signature' ? (b.finish==='win'?'On beat: land your finisher · Miss: short cover, same winner':'On beat: hit the finish and cover for two · Miss: keep the booked finish') :
+          timing === 'timing' && key==='booked' ? 'Time the pin · They react to how clean it looks' :
           timing === 'shane-tell' ? shaneTurnStakes(b.heat) :
           timing === 'party-clap' ? 'Wait through three claps. Press on GO · Miss: lose Crowd' :
           timing === 'clap' && key==='earned-rail-clothesline' ? 'Press on GO · Hit: up to +3 Crowd · Miss: −1 Crowd and no clothesline' :
@@ -21942,13 +21943,19 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       const gain=immediate.find(i=>i.value>0);
       const costHit=immediate.find(i=>i.value<0);
       const signed=i=>(i.value>0?'+':'−')+Math.abs(i.value)+' '+i.name;
-      const wear=body?.max&&!b.drill ? '−'+body.max+' Body after bell' : '';
+      const withSign=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
+      const showRange=({name,min,max})=>withSign(min)+' to '+withSign(max)+' '+name;
+      const wear=body?.max&&!b.drill
+        ? (body.min===body.max?'−'+body.max:withSign(-body.max)+' to '+withSign(-body.min))+' Body after bell'
+        : '';
       const bits=[gain?signed(gain):'',wear || (costHit?signed(costHit):'')].filter(Boolean);
       if (!bits.length && timing) bits.push('Timing challenge');
       const liveBits=continuousMatch(it) ? [
-        ...immediate.map(signed),wear,
+        ...immediate.map(signed),
+        ...varying.filter(i=>i.name!=='Base Rep').map(showRange),wear,
+        ...careerImpacts.map(signed),...varying.filter(i=>i.name==='Base Rep').map(showRange),
         risk ? risk.chance+'% strain risk' : readout.breatherChance ? readout.breatherChance+'% slam risk' : '',
-        regional ? INJURIES[regional.site].name+' strain' : '',
+        regional ? (regional.conditional?'Possible ':'')+INJURIES[regional.site].name+' strain' : '',
         timing ? key==='give-two' && canEarnKickoutScramble(b) ? 'Clean TWO opens a counter' : 'Timed' : '',
         key==='bell-run-line'?'Straight to the near fall':['bell-show-line','bell-wrist-two'].includes(key)?'Straight to the booked finish':
           key==='bell-run-hold'?'Sets up a second-rush counter':key==='bell-wrist-trade'?'Sets up a snap suplex':
@@ -21987,13 +21994,14 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         warning.textContent=(gain>0?'Up to +'+gain+' Stamina · ':'')+readout.breatherChance+'%: they slam you instead';
         note.append(warning);
       }
-      if(readout.crowdRange && timing && !['hot-tag','five-count','shane-tell','party-clap','heel360','timing'].includes(timing)){
-        const [low,high]=readout.crowdRange;
-        const signed=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
+      if(varying.length){
         const strip=document.createElement('span');strip.className='bout-impact-readout';
-        const chip=document.createElement('strong');chip.dataset.impact='neutral';
-        chip.textContent=signed(low)+' to '+signed(high)+' Crowd';
-        strip.append(chip);note.append(strip);
+        const when=document.createElement('small');when.className='bout-impact-when';when.textContent='Can vary';strip.append(when);
+        for(const impact of varying){
+          const chip=document.createElement('strong');chip.dataset.impact='neutral';
+          chip.textContent=showRange(impact);strip.append(chip);
+        }
+        note.append(strip);
       }
       if(body&&!b.drill||regional||careerImpacts.length) effects('After bell',careerImpacts,regional);
       if(nextBeat){
@@ -22022,7 +22030,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         const alert = document.createElement('span');
         alert.className = 'stamina-risk';
         alert.textContent = risk.partner ? 'Robby ' + risk.short + ' short · ' + risk.chance + '% knock risk · Teamwork drops' :
-          risk.short + ' Stamina short · ' + (risk.wear ? '−' + risk.wear + ' Body extra · ' : '') + risk.chance + '% '+(INJURIES[risk.riskSpot]?.name.toLowerCase()||'injury')+' strain risk';
+          risk.short + ' Stamina short · ' + (risk.wear ? 'Overreach wear included · ' : '') + risk.chance + '% '+(INJURIES[risk.riskSpot]?.name.toLowerCase()||'injury')+' strain risk';
         note.append(alert);
       }
       button.setAttribute('aria-label', label);
@@ -22481,8 +22489,8 @@ function matchWearScenarios(b,timing) {
   if(timing==='five-count') return [3,4,5].map(count=>({kind:timing,count}));
   if(timing==='hot-tag') return [...hotTagApproaches(b).filter(r=>!r.locked).map(r=>r.key),
     ...(hotTagBlockedRoute(b)?['blocked']:[])].map(route=>({kind:timing,route}));
-  const outcomes={'shane-tell':['hit','late'],'party-clap':['hit','late'],rope:['hit','late'],lift:['hit','late'],chain:['hit','miss'],clap:['perfect','late'],
-    chop:['hit','miss'],nearfall:['hit','miss'],tuck:['hit','miss'],timing:['hit','miss'],heel360:['hit','miss'],crossbody:['hit','early','late']};
+  const outcomes={'shane-tell':['hit','steady','late'],'party-clap':['hit','late'],rope:['hit','late'],lift:['hit','late'],chain:['hit','miss'],clap:['perfect','late'],
+    chop:['hit','miss'],nearfall:['hit','miss'],tuck:['hit','flinch','miss'],timing:['hit','miss'],heel360:['hit','miss'],crossbody:['hit','early','late']};
   return (outcomes[timing]||[]).map(quality=>({kind:timing,quality}));
 }
 function matchTimingKind(b,key) {
@@ -27151,7 +27159,7 @@ function kayfabeMovePreview(run,key) {
     suplex:'Try a snap suplex to bring them back to centre.',
     signature:run.player==='leroy'?'Go for The Blind Spot. Risk a cheap shot while the ref is distracted.':'Commit to your finisher.',
     shortcut:'Risk a shortcut under No DQ rules.',
-    pin:kayfabeRivalRope(run)?'Reset in the middle rather than cover within reach of the rope.':'Hook the leg and let the referee count.',
+    pin:kayfabeRivalRope(run)?'Reset in the middle. You both get room to breathe.':'Hook the leg and let the referee count.',
     submit:'Lock in the hold and try for a tap-out.',
     centre:'Pull them away from the bottom rope.',
     release:'Call to the wrestler under the mask.',
@@ -27162,7 +27170,10 @@ function kayfabeMovePreview(run,key) {
   };
   if(key==='brace')add('−1 Momentum','cost');
   if(key==='suplex')add('−1 Momentum','cost');
+  if(key==='shortcut' && run.body>0)add('−1 Health','cost');
+  if(key==='pin' && kayfabeRivalRope(run) && run.wind<5)add('+1 Stamina','gain');
   if(key==='rope')add('No Stamina cost');
+  if(['rope','kickout','signature','shortcut','matHold'].includes(key) && run.momentum<3)add('+1 Momentum','gain');
   if(key==='recover'){
     const recovery=Math.min(Math.max(0,5-run.wind),Math.max(1,(run.active.rule==='cage'?1:2)-Number((run.damage?.ribs||0)>=2)));
     if(recovery)add('+'+recovery+' Stamina','gain');
