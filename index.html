@@ -8603,8 +8603,72 @@ function circuitMicFallout(state,it,result) {
     'You made them pick a side on the mic and still delivered the agreed finish. The booker saves the whole tape, not just the speech.'):
     'People will replay the argument. The booker is more interested in why the agreed finish didn’t happen.';
 }
+const CIRCUIT_PICK_RIVALS=Object.freeze({
+  'Rocco Steel':'Powerhouse · Can cut off the comeback',
+  'Tex Wilde':'Technician · Works the wrist',
+  'Shane Danger':'Showboat · Fights for the spotlight',
+  'The Accountant':'Technician · Keeps it on the mat',
+  'Lucky Lachlan':'Showboat · Plays the ref and the crowd',
+  'Brayden “The Bull” Hart':'Powerhouse · Makes you work for centre'
+});
+function canEarnCircuitPick(state,b) {
+  return circuitYear(state) && !state.circuit.nextOpponentPick &&
+    b.circuitHeadline===state.monthN && state.monthN>=1 && state.monthN<=8 &&
+    b.finish==='loss' && !b.storySpot && !b.tag && !b.warTrial && !b.politics && !b.carny;
+}
+function earnCircuitPick(state,it,result) {
+  const b=it.b;
+  if(!canEarnCircuitPick(state,b) || !circuitKeptFinish(b,result) || !b.delivered || b.heat<5 ||
+     result.opponentChanged || result.method || result.fumbled || result.changedFinish || result.won)return false;
+  const next=circuitHeadline(state.monthN+1,state);
+  const pool=bookingOpponentPool(state,next.v);
+  const options=[];
+  for(const name of Object.keys(CIRCUIT_PICK_RIVALS)){
+    if(name===it.opp || !pool.includes(name) || opponentArtwork(name)===opponentArtwork(it.opp) ||
+       options.some(other=>OPP_CALLERS[other]===OPP_CALLERS[name] || opponentArtwork(other)===opponentArtwork(name)))continue;
+    options.push(name);
+    if(options.length===2)break;
+  }
+  if(options.length!==2)return false;
+  state.circuit.nextOpponentPick={earned:state.monthN,options,pick:null};
+  return true;
+}
+function circuitPickedOpponent(state) {
+  const call=state.circuit?.nextOpponentPick;
+  return call && call.earned+1===state.monthN ? call.pick || '' : '';
+}
+function validCircuitPickedOpponent(call,state) {
+  return call==null || circuitYear(state) && Number.isInteger(call.earned) &&
+    call.earned>=1 && call.earned<=Math.min(state.monthN,8) &&
+    Array.isArray(call.options) && call.options.length===2 && new Set(call.options).size===2 &&
+    call.options.every(name=>Object.hasOwn(CIRCUIT_PICK_RIVALS,name) && !circuitMirror(name,state)) &&
+    (call.pick===null ? call.earned===state.monthN : call.pick==='' || call.options.includes(call.pick));
+}
+function renderCircuitOpponentPick(it) {
+  const pick=s.circuit?.nextOpponentPick;
+  if(!pick || pick.earned!==s.monthN || pick.pick!==null)return nextQ();
+  stopTyping();setDesk('card');hideRight();setLeft('d',false,'casual');
+  $('speaker').textContent='The booker';$('speaker').className='speaker';
+  $('beat').textContent='You earned the call';
+  const next=circuitHeadline(s.monthN+1,s);
+  $('dialogue').textContent='“They’re going home talking about you, and you still did the job. I’ve got two people for '+next.name+'. You pick.” Your choice changes who you face, not the fare or pay.';
+  const choices=$('choices');choices.replaceChildren();
+  for(const name of [...pick.options,'']){
+    const button=document.createElement('button');button.className='choice-btn';button.type='button';button.dataset.headlinePick=name;
+    button.textContent=name?'Call out '+name:'Let the booker choose';
+    appendChoicePreview(button,name?CIRCUIT_PICK_RIVALS[name]:'Keep the normal booking draw');
+    ComicHud.careerArt(button,'backstage');
+    button.onclick=()=>{
+      if(s.q?.[s.qi]!==it || pick.pick!==null || busy)return;
+      pick.pick=name;
+      s.log.push({stage:curStage(),loc:it.ctx.loc,t:name?'Chose '+name+' for '+next.name:'Left the next opponent to the booker'});
+      nextQ();
+    };
+    choices.append(button);
+  }
+}
 function validCircuitRoad(run,state) {
-  if(!validCircuitMicArc(run.micArc,state))return false;
+  if(!validCircuitMicArc(run.micArc,state) || !validCircuitPickedOpponent(run.nextOpponentPick,state))return false;
   const names=(list,limit)=>Array.isArray(list) && list.length<=limit && new Set(list).size===list.length &&
     list.every(name=>typeof name==='string' && name.length>0 && name.length<=80);
   if(run.path==null ? run.marks!=null || run.worked!=null :
@@ -8843,6 +8907,8 @@ const OPPS = Object.keys(OPP_CALLERS).filter(opp =>
 function circuitReturnOpponent(state,pool,previous) {
   const micOpponent=circuitPendingMicOpponent(state);
   if(micOpponent && pool.includes(micOpponent))return micOpponent;
+  const picked=circuitPickedOpponent(state);
+  if(picked && picked!==previous && pool.includes(picked))return picked;
   const roll=circuitDice(state,1471);
   if(!roll || state.monthN!==10+Math.floor(roll()*2))return '';
   // One late callback per run: someone with a reason to want to work you again.
@@ -9753,6 +9819,12 @@ function renderBoard(){
     }
     const read=circuitRunRead(s);
     if(read.styleLine){const style=document.createElement('p');style.className='booking-notices';style.textContent='Road to WAR · '+read.styleLine;messages.append(style);}
+    const picked=circuitPickedOpponent(s);
+    if(picked){
+      const notice=document.createElement('p');notice.className='booking-notices circuit-mic-notice';
+      notice.textContent='Your callout · '+picked+' is on your next headline if you take the date.';
+      messages.append(notice);
+    }
     if(read.micLine){const mic=document.createElement('p');mic.className='booking-notices circuit-mic-notice';mic.textContent=read.micLine;messages.append(mic);}
     for (const text of mo.circuitMail || []) {
       const message = document.createElement('p'); message.className = 'booking-notices'; message.textContent = text; messages.append(message);
@@ -10292,6 +10364,7 @@ function renderQ(){
   else if (it.t === 'party-crew') renderPartyCrew(it);
   else if (it.t === 'entrance-mic') renderEntranceMic(it);
   else if (it.t === 'circuit-mic') renderCircuitMic(it);
+  else if (it.t === 'circuit-pick') renderCircuitOpponentPick(it);
   else if (it.t === 'injury-review') renderInjuryReview(it);
   else if (it.t === 'recovery-story') renderRecoveryStory(it);
   else if (it.t === 'riley-thread') renderRileyThread(it);
@@ -15398,7 +15471,7 @@ function genShow(w){
       : 'Nice strap. I had one. I dropped it when I was told. You’re still carrying yours like it means something.',
       'a', { nm:opp, role:'Looking at the belt', ctx, w }));
   }
-  if(returnOpponent) {
+  if(returnOpponent && returnOpponent!==circuitPickedOpponent(s)) {
     const shared=history==='trusted';
     before.push(L(face,shared?'I asked for you again. The last one worked. Let’s get the finish down before doors.':
       'I was hoping they’d put us across from each other again. We’re not doing it like last time.',
@@ -15879,6 +15952,8 @@ function renderShowCall(it){
   }
   if (b.earLine) message += b.earLine;
   if (canDrive && b.heelCut) message += ' You agree on one comeback before the finish.';
+  if (canDrive && b.circuitHeadline && opp===circuitPickedOpponent(s)) message += ' The booker kept your callout: '+opp+' is on the card with you.';
+  if (canDrive && canEarnCircuitPick(s,b)) message += ' Run your comeback, finish with Crowd 5+ and keep the loss to earn first pick of your next opponent.';
   if (canDrive && b.reelAgenda) message += b.reelRecall==='threat'
     ? ' Shane remembers the front row chanting for you. “My mate’s filming again. I call the comeback this time.” If you trade for a spot, don’t expect him to give you the cue.'
     : b.reelRecall==='useful'
@@ -23131,6 +23206,10 @@ function finishBout(it, result) {
       recap.e.mon=paid.e.mon;
       recap.txt+='\n\nHeadline pay: '+fmt('mon',paid.e.mon)+' received, as agreed.';
     }
+    if(earnCircuitPick(s,it,result)){
+      recap.txt+='\n\nYou kept the booked loss and got the room behind you. The booker offers you first pick of your next opponent.';
+      return [recap,{t:'circuit-pick',w,ctx:afterMatchContext(ctx,false)}];
+    }
     return [recap];
   }
   if(b.redgumPilot && b.redgumPressure==='taken' && !result.changedFinish && !result.method && s.peers[it.opp]!=='burned')
@@ -24787,6 +24866,9 @@ function validState(x){
         && Number.isInteger(i.w) && i.w >= 0 && i.w < 4)
       || (i.t === 'entrance-mic' && validMicQueueItem(i,x))
       || (i.t === 'circuit-mic' && validCircuitMicQueueItem(i,x))
+      || (i.t === 'circuit-pick' && circuitYear(x) && x.circuit.nextOpponentPick?.earned===x.monthN && !!i.ctx &&
+        Number.isInteger(i.w) && i.w>=0 && i.w<4 &&
+        (x.circuit.nextOpponentPick.pick===null || x.q.indexOf(i)<x.qi))
       || (i.t === 'ringside-promo' && !!i.ctx && Object.hasOwn(VENUES, i.v) && typeof i.opp === 'string'
         && ['won','draw','changed','titlePromo'].every(key => typeof i[key] === 'boolean'))
       || (i.t === 'clip-rematch' && !!i.ctx && !!x.mo && Object.hasOwn(SHOW_CARDS, i.v)

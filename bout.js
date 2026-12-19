@@ -130,6 +130,7 @@ const STORY_EXCHANGES = {
     }}
 };
 const BOUT_FORMATS = {
+  standard: { label:'Singles match', call:'Work the exchanges and keep the agreed finish.' },
   sprint: { label:'Short slot', call:'Keep the exchanges tight. Give them a glimpse of a way out before the comeback. No extra near fall unless you’ve got room.' },
   feature: { label:'Featured bout', call:'The booker has left room for a near fall before the finish. You can use the time or bring it home if either of you is spent.' },
   timed: { label:'Time limit', call:'The booker has called for a draw at the time limit. The bell ends it wherever you are in the count.' },
