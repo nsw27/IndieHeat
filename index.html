@@ -15350,6 +15350,7 @@ function genShow(w){
   bout.b.rehearsed = !!reply?.coached;
   bout.b.trust = rookie ? (reply.coached ? 3 : 1)
     : startingPeerTrust(history);
+  if(o.reply==='cover-rematch' && s.f.luckyStandInWitness)bout.b.trust=Math.max(2,bout.b.trust);
   if (o.traineeLead && history !== 'burned') bout.b.trust = Math.max(3, bout.b.trust);
   if (o.rematch) {
     bout.rematchPlan = o.rematch.plan;
@@ -15952,6 +15953,7 @@ function renderShowCall(it){
   }
   if (b.earLine) message += b.earLine;
   if (canDrive && b.heelCut) message += ' You agree on one comeback before the finish.';
+  if (canDrive && bout.reply==='cover-rematch' && s.f.luckyStandInWitness) message += ' The booker shows Lucky the running order. He still wants his opener, but he knows you didn’t ask for it.';
   if (canDrive && b.circuitHeadline && opp===circuitPickedOpponent(s)) message += ' The booker kept your callout: '+opp+' is on the card with you.';
   if (canDrive && canEarnCircuitPick(s,b)) message += ' Run your comeback, finish with Crowd 5+ and keep the loss to earn first pick of your next opponent.';
   if (canDrive && b.reelAgenda) message += b.reelRecall==='threat'
@@ -17076,6 +17078,11 @@ function bodyRead(b) {
   return bits.join(' ');
 }
 function ringsideCall(b) {
+  if(b.coverOpener && !b.inRingInjury)return ({
+    0:'You’ve already wrestled once. Give the front row a reason to watch, or keep enough breath for the finish.',
+    1:'One exchange left before the finish. Build a reaction on the counter, or trade holds and get out clean.',
+    3:'The ref gives you the nod. The regular still gets the fall. Keep the call so the booker can back you up later.'
+  })[b.phase] || boutCue(b);
   if(activeKickoutReply(b) && kickoutReplyRows(b).length)return activeKickoutReply(b).cue;
   if(groundDropWindow(b) || storyWristCalls(b).length)return boutCue(b);
   if (gabeComeback(b) || shaneCueReady(b) || warRookieMatch(b) || kickIncidentMatch(b) || b.reboundRun==='incoming' || pressureReply(b) || opponentTell(b) || b.tag?.save==='broken' || threatensBookedFinish(b)) return boutCue(b);
@@ -22584,6 +22591,7 @@ function advanceBout(it, {receipt} = {}) {
 }
 
 function briefLabel(b) {
+  if(b.coverOpener)return 'Short opener · Give the regular the agreed fall';
   if(b.storySpot==='expo')return 'Finish as booked with Crowd '+EXPO_CROWD_GOAL+'/6 or higher';
   if (b.carny === 'party') return 'Finish in time for cake';
   if(b.redgumPilot)return 'Land a comeback and keep the fall';
@@ -22591,6 +22599,7 @@ function briefLabel(b) {
   return SHOW_BRIEFS[b.production];
 }
 function briefSatisfied(b) {
+  if(b.coverOpener)return !!b.last?.result && circuitKeptFinish(b,b.last.result);
   if(b.redgumPilot)return b.redgumSpot===true;
   if (b.production === 'walkup') return b.heat >= (b.storySpot==='expo' ? EXPO_CROWD_GOAL : 4);
   if (b.production === 'community') return b.wear < 3;
@@ -22870,6 +22879,32 @@ function markFirstPublicRecap(state,b) {
   state.f.publicMatchWorked=true;
   return first && !b.mask;
 }
+function makeCoverOpener(it) {
+  const opp=s.lastSinglesOpponent==='Damian'?'Mister Clean':'Damian';
+  const match=makeBout({opp,caller:OPP_CALLERS[opp],finish:'loss',venue:it.v,w:it.w,ctx:{...it.ctx,place:'Back through the curtain · Stand-in opener'}});
+  Object.assign(match.b,{format:'sprint',coverOpener:true,position:'centre',production:SHOW_CARDS[it.v].production,
+    wind:Math.max(1,match.b.wind-2),trust:2,heat:1});
+  // No second entrance, trip, envelope or booking counts for the same night.
+  match.entranced=true;
+  return match;
+}
+function finishCoverOpener(it,result) {
+  const {b,w,ctx,opp}=it;
+  const clean=circuitKeptFinish(b,result) && !result.opponentChanged && !b.inRingInjury;
+  s.f.luckyStandInWitness=clean;
+  s.lastSinglesOpponent=opp;
+  s.log.push({stage:curStage(),loc:ctx.loc,t:clean?'Kept the finish as Lucky’s stand-in':'The stand-in opener got away from you'});
+  const loud=clean && b.heat>=3;
+  if(loud)s.rel[it.venue]=(s.rel[it.venue]||0)+1;
+  return [R({kind:'match',head:clean?'You covered the opener':'The stand-in opener',speaker:'After the bell',ctx,w,look:'wrestler',
+    matchCard:{opp,tag:false,tone:result.changedFinish?'changed':'',line:clean?'Lost as agreed · No second fee':'The booked finish did not hold cleanly'},
+    txt:clean
+      ? (loud?'Someone in the back shouts “nice save” as the next music hits. ':'The next match is already walking out. ')+
+        'The booker writes “late replacement” beside your name. If Lucky asks who moved his slot, there’s a running order with the answer on it. No second envelope.'
+      : 'You get back through the curtain. The show is still going, but the booker had to deal with your match as well as Lucky’s late arrival. No second envelope.',
+    e:{bod:-matchBodyBill(b,{result}),rp:clean?(loud?2:1):-1,ca:loud?1:0},
+    bumps:b.takenBumps||0,impact:matchFinishInjuryImpact(b,result,matchBodyBill(b,{result})),comicPanels:b.comicPanels?.slice()})];
+}
 function finishBout(it, result) {
   if(it.b.warTrial)return [circuitTrialRecap(s,it,result,matchBodyBill(it.b,{result}))];
   if(earlyYardDrill(it.b))return [
@@ -22892,6 +22927,7 @@ function finishBout(it, result) {
     const medical=finishMedicalBout(it,result);
     return it.b.redgumPaid?[medical[0],redgumEnvelope(it)]:medical;
   }
+  if(it.b.coverOpener)return finishCoverOpener(it,result);
   const { b, ctx, w } = it, { won, draw } = result;
   if (!b.drill && !b.tag && !b.mask) s.lastSinglesOpponent = it.opp;
   const firstPublicRecap=markFirstPublicRecap(s,b);
@@ -23961,20 +23997,25 @@ function renderBackstage(it) {
   const dl = $('dialogue'), box = $('choices');
   dl.className = 'dialogue';
   box.replaceChildren();
+  const witnessed=it.arc==='cover' && it.callback && s.f.luckyStandInWitness===true;
   for (const option of incident.options) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'choice-btn';
     btn.textContent = option.label;
     const cashCost = Math.max(0, -(option.e?.mon || 0));
-    btn.disabled = cashCost > s.mon;
-    if (btn.disabled) appendChoicePreview(btn, 'Need $' + cashCost + ' · You have $' + s.mon);
+    const unsafe=option.playCover && (s.bod<28 || injuryRestrictions(s).forced || injuryRestrictions(s).restricted);
+    btn.disabled = cashCost > s.mon || !!unsafe;
+    if (unsafe) appendChoicePreview(btn,'Not fit for a second match tonight. You can still pass on the message.');
+    else if (btn.disabled) appendChoicePreview(btn, 'Need $' + cashCost + ' · You have $' + s.mon);
     else {
       appendChoiceImpacts(btn, choiceStatLabels(option.e));
-      appendChoicePreview(btn, option.preview || (option.follow ? 'Make a commitment · They’ll follow up' : ''));
+      appendChoicePreview(btn, witnessed && option.reply==='cover-rematch' ?
+        'Open against Lucky · The booker backs your story, so you start with at least 2 Trust' :
+        option.preview || (option.follow ? 'Make a commitment · They’ll follow up' : ''));
     }
     btn.onclick = () => {
-      if (cashCost > s.mon || !btn.isConnected || s.q?.[s.qi] !== it) return;
+      if (btn.disabled || cashCost > s.mon || !btn.isConnected || s.q?.[s.qi] !== it) return;
       stopTyping();
       if (it.callback) {
         s.backstage.pending = s.backstage.pending.filter(deal => deal.arc !== it.arc);
@@ -23987,14 +24028,16 @@ function renderBackstage(it) {
         if (option.follow) s.backstage.pending.push({ arc:it.arc, v:it.v, due:s.monthN * 4 + it.w + 1 });
       }
       s.log.push({ stage:curStage(), loc:it.ctx.loc, t:option.label });
-      s.q[s.qi] = R({ speaker:it.callback ? 'Your phone' : 'Backstage', head:option.label, txt:option.text,
+      if(option.playCover){
+        s.q.splice(s.qi,1,makeCoverOpener(it));
+      }else s.q[s.qi] = R({ speaker:it.callback ? 'Your phone' : 'Backstage', head:option.label, txt:option.text,
         e:option.e, w:it.w, ctx:it.ctx, look:it.look });
       renderQ();
       $('choices').querySelector('button')?.focus({ preventScroll:true });
     };
     box.append(btn);
   }
-  typeText(dl, incident.prompt);
+  typeText(dl,witnessed ? 'Lucky says you were angling for his spot. The booker has the running order with “late replacement” next to your name. She’ll put that in front of him before you work together.' : incident.prompt);
 }
 
 function courseLate(it){ return it.shifts >= 4 || !!it.didMonth; }
@@ -24608,6 +24651,8 @@ function validBout(it,state) {
       && ['crowd','rep','body'].every(stat => typeof b.careerAccess[stat] === 'boolean')
       && (b.careerAccess.condition == null || Number.isInteger(b.careerAccess.condition) && b.careerAccess.condition >= 0 && b.careerAccess.condition <= 100 && typeof b.careerAccess.restricted === 'boolean'))
     && (b.bellPrep==null || !b.drill && typeof b.bellPrep==='string' && b.bellPrep.length<=240)
+    && (b.coverOpener==null || b.coverOpener===true && !state?.circuit && it.w!=null &&
+      venueHasArc(it.venue,'cover') && !b.drill && !b.tag && !b.mask && b.format==='sprint' && b.finish==='loss')
     && (b.redgumPilot==null || b.redgumPilot===true && !state.circuit && it.venue==='bcw' && !b.tag && !b.mask && b.sixBeat && b.format==='sprint')
     && (b.redgumPrep==null || b.redgumPilot===true && Object.hasOwn(SHED_PREP,b.redgumPrep))
     && (b.redgumPressure==null || b.redgumPilot===true && ['sold','changed','taken'].includes(b.redgumPressure))
@@ -24742,6 +24787,7 @@ function validState(x){
     if (x.f.warDoorCost==null || x.f.warEnvelopesPaid!==true || !Number.isInteger(x.f.warDoorAttendance) ||
         x.f.warDoorAttendance<0 || x.f.warDoorAttendance>WAR_ROOM_CAP || x.f.warDoorReceipts!==x.f.warDoorAttendance*WAR_TICKET) return false;
   }
+  if(x.f.luckyStandInWitness!=null && (x.circuit || typeof x.f.luckyStandInWitness!=='boolean')) return false;
   if (x.f.warFamilyDraw!=null && (x.circuit || x.f.warRingOwned!==true || !Number.isInteger(x.f.warFamilyDraw) || x.f.warFamilyDraw<1 || x.f.warFamilyDraw>WAR_FAMILY_DRAW_CAP)) return false;
   if (x.f.warFamilyRepaid!=null && (!x.f.warFamilyDraw || x.f.warEnvelopesPaid!==true ||
       !Number.isInteger(x.f.warFamilyRepaid) || x.f.warFamilyRepaid<1 || x.f.warFamilyRepaid>Math.min(WAR_FAMILY_FIRST_PAYMENT,x.f.warFamilyDraw))) return false;

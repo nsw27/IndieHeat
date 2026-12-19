@@ -119,7 +119,7 @@ const BACKSTAGE_ARCS = {
       title:'Lachlan hasn’t made bell time',
       prompt:'Lucky Lachlan calls from the road. The opener is in ten minutes and he won’t make it. He asks you to tell the booker he’s running late and take the match if she needs someone. You’ve already worked once tonight.',
       options:[
-        { label:'Tell the booker and cover the opener', preview:'Keep the card moving · Take a second match on tired legs', text:'You pass on his message, then work the short opener the booker asks for. Lachlan walks in halfway through the next match.', e:{bod:-2,rp:1}, follow:true },
+        { label:'Tell the booker and cover the opener', preview:'Play the opener now. Three exchanges, tired legs and no second fee.', text:'The booker needs someone in the ring, not a story about traffic. You go back through the curtain.', e:{}, follow:true, playCover:true },
         { label:'Pass on the message but leave the match alone', preview:'Protect your body · The booker finds a different stand-in', text:'You tell the booker he’s late and that you’re done for the night. She swaps the first two matches and calls someone still in gear.', e:{} }
       ]
     },

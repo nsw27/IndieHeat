@@ -200,7 +200,7 @@ function surprisePinRep(won) {
 
 /* IDs 0–4 are persisted in older saves. Add new IDs without renumbering. */
 function shortMatchPsychology(b) {
-  return b.sixBeat === true && b.format==='sprint' && !b.drill && !b.tag && !b.mask
+  return b.sixBeat === true && b.format==='sprint' && !b.coverOpener && !b.drill && !b.tag && !b.mask
     && !b.storySpot && !b.lastLocal && !b.restricted && (b.carny==='party' || !b.careerAccess?.restricted)
     && !b.interruptions && !b.liberty && !b.politics;
 }
