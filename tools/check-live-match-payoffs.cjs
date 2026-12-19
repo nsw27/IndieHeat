@@ -27,10 +27,15 @@ const {pathToFileURL}=require('node:url');
     attack.last=null;
     const menu=boutOptions(attack).map(row=>row[0]);
     const elbow=advance({...attack},'ground-elbow-drop').actual;
-    const breath=advance({...attack},'ground-back-off').actual;
+    const backed={...attack,wind:0}, ridden={...attack,wind:0}, pulled={...attack,wind:3};
+    const low=boutOptions(ridden).map(row=>row[0]);
+    const breath=advance(backed,'ground-back-off').actual;
+    const wrist=advance(ridden,'ground-wrist-ride').actual;
+    const drag=advance(pulled,'ground-centre-cover');
+    const dragged=[pulled.position,drag.actual[0],drag.last.result,drag.last.motion,pulled.finish];
     const staged=base();staged.position='centre';staged.groundDrop='open';
     const cover=advance(staged,'ground-press-cover');
-    return {cooperation,reset,power,afterPower,menu,elbow,breath,coverResult:cover.last.result,booked:staged.finish};
+    return {cooperation,reset,power,afterPower,menu,elbow,breath,wrist,low,dragged,positions:[backed.position,ridden.position],coverResult:cover.last.result,booked:staged.finish};
    });
    assert.deepEqual(results.cooperation,[0,1,1]);
    assert.deepEqual(results.reset,[1,2,-1]);
@@ -39,6 +44,11 @@ const {pathToFileURL}=require('node:url');
    assert.ok(results.menu.includes('ground-elbow-drop')&&results.menu.includes('ground-back-off'));
    assert.ok(!results.menu.includes('ground-press-cover'),'Near the ropes, do not offer a pin they can immediately break');
    assert.ok(results.elbow[1]>0&&results.breath[0]>0);
+   assert.deepEqual(results.low,['ground-wrist-ride','ground-back-off'],'Out of breath still gives two different choices');
+   assert.deepEqual(results.positions,['ropes','centre']);
+   assert.equal(results.wrist[0],1);assert.equal(results.wrist[2],0);
+   assert.equal(results.breath[0],2);assert.equal(results.breath[2],-1);
+   assert.deepEqual(results.dragged,['centre',-2,null,'near-opp','loss']);
    assert.equal(results.coverResult,null,'A quick two does not change the booked winner');
    assert.equal(results.booked,'loss');
    const route=await p.evaluate(()=>{
@@ -72,6 +82,36 @@ const {pathToFileURL}=require('node:url');
    assert.deepEqual(follow,[2,'open','loss']);
    assert.ok(await p.locator('#choices button[data-move=ground-press-cover]').count());
    assert.ok(await p.locator('#choices button[data-move=ground-back-off]').count());
+   // Play both knockdowns in one match. The opening shouldn't consume the comeback.
+   await p.evaluate(()=>{
+    const b=s.q[s.qi].b;
+    Object.assign(b,{phase:0,groundDrop:'open',position:'ropes',wind:3,heat:4,trust:2});
+    renderQ();finishTyping();
+   });
+   async function pick(key){
+    const deck=p.locator('.match-call-pages');
+    if(await deck.count()){
+     await p.evaluate(key=>$('choices').querySelector('.match-call-pages').reveal($('choices').querySelector('button[data-move='+key+']')),key);
+     await p.locator('.move-slide-confirm').click();
+    }else await p.locator('#choices button[data-move='+key+']').click();
+   }
+   const next=()=>p.locator('#choices button[data-primary=cont]').click();
+   await pick('ground-wrist-ride');
+   assert.deepEqual(await p.evaluate(()=>{const b=s.q[s.qi].b;return [b.last.move,b.position,b.wind,validState(s)];}),['ground-wrist-ride','centre',4,true]);
+   await next();
+   assert.deepEqual(await p.evaluate(()=>[s.q[s.qi].b.phase,s.q[s.qi].b.groundDrop]),[1,undefined]);
+   await p.evaluate(()=>{
+    const b=s.q[s.qi].b;
+    Object.assign(b,{phase:2,position:'centre',wind:6,heat:2,trust:3,reboundRun:'incoming'});
+    renderQ();finishTyping();
+   });
+   await pick('rebound-dropkick');
+   await p.getByRole('button',{name:'Choose a follow-up'}).click();
+   await pick('ground-centre-cover');
+   assert.deepEqual(await p.evaluate(()=>{const b=s.q[s.qi].b;return [b.last.move,b.last.motion,b.last.result,b.finish,validState(s)];}),['ground-centre-cover','near-opp',null,'loss',true]);
+   await next();
+   await pick('safe-singles');
+   assert.equal(await p.evaluate(()=>s.q[s.qi].b.last.result.won),false);
    const tv=await p.evaluate(()=>{
     openKayfabe();const run=kayfabeRun=newKayfabe('merc',0);
     const choices=kayfabeAngleKeys(run);if(choices.length)kayfabeAngle(run,choices[0]);

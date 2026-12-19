@@ -399,7 +399,7 @@ function frameCutoffCrowd(b, holdPhase, result, move) {
 function crowdDrifts(b, {heatBefore, holdPhase, result, move}) {
   return b.sixBeat === true && !b.tag && !b.drill && !b.mask && !b.heelLed && !b.faceCoach
     && b.format !== 'rumble' && !result && !holdPhase && ![0, 3].includes(b.phase)
-    && heatBefore >= 4 && b.heat === heatBefore && !['audible','crowd-ride','shane-steal-focus','declan-read-finish','lawn-cut-rope','lawn-cut-cake','lawn-comeback-turn','nearfall-show','cut-wrist-switch'].includes(move);
+    && heatBefore >= 4 && b.heat === heatBefore && !['audible','crowd-ride','shane-steal-focus','declan-read-finish','lawn-cut-rope','lawn-cut-cake','lawn-comeback-turn','nearfall-show','cut-wrist-switch','ground-wrist-ride'].includes(move);
 }
 /* Routine cooperation gets you to Trust 3. Full Trust is earned by giving
    something up: an honest wrist check, his extra minute, his near fall or
@@ -1007,8 +1007,10 @@ function applyStoryKickout(b) {
 const GROUND_DROP_CALLS = {
   'ground-elbow-drop':'Elbow drop',
   'ground-leg-drop':'Leg drop',
+  'ground-wrist-ride':'Keep the wrist as he gets up',
   'ground-back-off':'Let him get up',
-  'ground-press-cover':'Float into a quick cover'
+  'ground-press-cover':'Float into a quick cover',
+  'ground-centre-cover':'Pull him off the ropes and cover'
 };
 function groundDropWindow(b) { return b.groundDrop==='open' && !b.inRingInjury; }
 function canOpenGroundDrop(b,move,motion) {
@@ -1020,7 +1022,9 @@ function canOpenGroundDrop(b,move,motion) {
         ['body-rebound','rebound-clothesline','rebound-dropkick','payoff-ropes','payoff-push','wrist-payoff-drag'].includes(move)&&motion==='strike'));
 }
 function boutCue(b) {
-  if(groundDropWindow(b)) return 'He’s down. Follow up now, or let him get back to his feet.';
+  if(groundDropWindow(b)) return nearRopes(b)
+    ? 'He’s down by the ropes. Pull him clear for a cover, stay on his wrist, or give him space and get your breath back.'
+    : 'He’s down in the middle. Press the opening, keep control of his wrist, or give him space and get your breath back.';
   const follow=activeKickoutReply(b);
   if(follow && kickoutReplyRows(b).length)return follow.cue;
   if(earlyYardDrill(b))return yardDrillTip(b);
@@ -1249,7 +1253,7 @@ function minimumContactWear(b,move,motion,result,playerLegal) {
   // Giving the near fall means taking the bump. Taking the ordinary
   // cover instead costs more breath, but not a fall of your own.
   if (motion==='near-you' || motion==='near-opp')
-    return ['pair-near-save','ground-press-cover','quick-cradle','signature-cover-two'].includes(move) || move==='take-two' && motion==='near-opp' && !b.tag ? 0 : 1;
+    return ['pair-near-save','ground-press-cover','ground-centre-cover','quick-cradle','signature-cover-two'].includes(move) || move==='take-two' && motion==='near-opp' && !b.tag ? 0 : 1;
   if (['turn-counter','cutoff','frame','heel-cutoff'].includes(move) && motion==='strike') return 1;
   return 0;
 }
@@ -1421,6 +1425,7 @@ function matchMoveRequirements(b, key) {
     if (b.heat>=5 && b.comebackStandout) missing.push('An elbow drop gets the same reaction without more wear');
   }
   if (key==='ground-press-cover') wind(1);
+  if (key==='ground-centre-cover') wind(2);
   if (key==='two-rope') { wind(1); trust(1); }
   if (key==='party-test-strength') wind(2);
   if (key==='chest-chop') wind(1);
@@ -1701,7 +1706,9 @@ function boutOptions(b, {includeLocked = false} = {}) {
   }
   if (groundDropWindow(b)) {
     const calls=Object.entries(GROUND_DROP_CALLS)
-      .filter(([key])=>key!=='ground-press-cover'||b.phase===2&&!nearRopes(b))
+      .filter(([key])=>key==='ground-press-cover' ? b.phase===2&&!nearRopes(b) :
+        key==='ground-centre-cover' ? b.phase===2&&nearRopes(b) :
+        key==='ground-wrist-ride' ? nearRopes(b)||b.trust<4||b.heat>0||b.wind<6 : true)
       .map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
     return includeLocked ? calls.sort((a,z)=>Number(!!a[2].length)-Number(!!z[2].length)) :
       calls.filter(([, ,missing])=>!missing.length).map(([key,label])=>[key,label]);
@@ -1829,10 +1836,11 @@ function matchChoiceHint(b, key) {
   switch (key) {
     case 'ground-elbow-drop': return 'Give him room to sell it · Get back to centre together';
     case 'ground-leg-drop': return 'Bigger reaction while he’s down'+(!b.comebackStandout?' · +1 Crowd Appeal after a clean finish':'');
-    case 'ground-back-off': return 'Save your legs · Give him room to stand and take his cue';
+    case 'ground-wrist-ride': return 'Keep the crowd with you while you recover · Bring the hold to centre';
+    case 'ground-back-off': return 'Get more breath back · Give him room to stand where he fell';
+    case 'ground-centre-cover':
     case 'ground-press-cover': {
-      const reply=storyKickoutProfile(b);
-      return reply.line+' The booked winner stays the same.';
+      return (key==='ground-centre-cover'?'Clear the ropes before the count. ':'')+'They kick out at two. The booked winner stays the same.';
     }
     case 'rebound-send': return 'One extra exchange · Choose a hold, clothesline or dropkick on the way back';
     case 'rebound-catch': return 'Recover breath and move to centre · No fall';
@@ -2280,12 +2288,16 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       'You catch them in an inside cradle. Their shoulder comes up at two and they take the hold back before you can stand. Your comeback is still ahead of you.';
   } else if (groundDropWindow(b) && Object.hasOwn(GROUND_DROP_CALLS,move)) {
     b.groundDrop='spent';
-    b.position='centre';
-    if (move==='ground-press-cover') {
-      b.wind--; b.heat+=2; b.trust--; motion='near-opp';
+    if (move!=='ground-back-off') b.position='centre';
+    if (move==='ground-press-cover' || move==='ground-centre-cover') {
+      const drag=move==='ground-centre-cover';
+      b.wind-=drag?2:1; b.heat+=2; b.trust--; motion='near-opp';
       b.skippedNearFall=b.format==='feature' || b.skippedNearFall;
       const reply=applyStoryKickout(b);kickoutStyle=reply.kind;
-      text='You get a quick two. '+reply.line;
+      text=(drag?'You pull him clear of the bottom rope and turn into the cover. ':'')+'You get a quick two. '+reply.line;
+    } else if (move==='ground-wrist-ride') {
+      b.wind++; b.trust++; motion='lock';
+      text='You stay on his wrist as he gets to his feet. You turn the hold back to the middle without giving up the exchange. He gives you a moment to breathe.';
     } else if (move==='ground-back-off') {
       b.wind+=2;b.heat--;
       motion='reset';
