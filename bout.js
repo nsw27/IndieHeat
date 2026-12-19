@@ -237,10 +237,10 @@ function yardDrillTip(b) {
   if(last?.move==='sell') return 'Giving your partner room to lead builds Trust. You don’t have to fight for every exchange.';
   if(b.phase===3) return b.yardLesson==='pressure'
     ? 'Your partner gets the pin. Try the gold timing window, or take the simple cover and move on.'
-    : 'Your partner gets the pin. Try the slow gold timing window, or use the simple cover.';
+    : 'You agreed before the bell that your partner gets the three. Hit gold for a crowd reaction, or choose a simple cover.';
   return b.yardLesson==='opening'
-    ? 'Read what each move does, then select it to make the call.'
-    : 'You’re near the ropes. Try reaching with quick taps, or let your partner lead and keep the finish simple.';
+    ? 'You call the action, not the winner. Crowd is their reaction; Trust is how closely your partner follows your calls.'
+    : 'Touch the bottom rope to make the ref break the hold. Tap quickly to reach it, or let your partner lead without the scramble.';
 }
 function resolveYardDrill(b,move,delivery,preview) {
   const heatBefore=b.heat, windBefore=b.wind, trustBefore=b.trust, wearBefore=b.wear;

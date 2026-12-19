@@ -10100,8 +10100,8 @@ function drawBookingDeal(button,o) {
   const terms = BOOKING_REPLIES[o.reply];
   // Project the return on this one date; never treat a purse as upfront cash.
   const agreedPay=starterStoryUnpaid()?0:o.shedReturn?50:o.carny==='party'?partyPurse():terms?.purse;
-  const net = agreedPay ? agreedPay - offerFare(o) - extra : null;
-  const netText=net===0?'Break even on the trip':net===null?'':(net<0?'−$':'+$')+Math.abs(net)+' after trip costs';
+  const net = starterStoryUnpaid() || agreedPay ? agreedPay - offerFare(o) - extra : null;
+  const netText=net===0?(starterStoryUnpaid()?'No trip cost':'Break even on the trip'):net===null?'':(net<0?'−$':'+$')+Math.abs(net)+' after trip costs';
   const items = o.carny==='party' ? [['standby',partyQuote(o).drive],['cost',partyCostsText(o)],['pay',cash],['pay',netText]] : [['standby',terms?.purse && terms.arc==='raise' ? '+1 Skill for working the match' : plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' show-day costs']] : []),
     ...(netText ? [['pay',netText]] : []),
     ...(terms?.setupBody ? [['cost','Setup: −'+terms.setupBody+' Body · −'+terms.setupStamina+' starting Stamina']] : [])];
@@ -13645,6 +13645,7 @@ function runRopeBreak(box, onDone, opts = {}) {
    kick-out or cover; the referee never counts three in this exchange. */
 function runNearFall(box, onDone, {underCover,it,cradle=false} = {}) {
   const target = underCover ? 2 : 1;
+  const lastingPop = !underCover && !cradle && it && balanceNearFall(it.b) && it.b.heat>=5 && !it.b.comebackStandout;
   const action = underCover ? 'Lift a shoulder' : 'Tighten the cover';
   const words = ['','ONE','TWO'];
   const beat = document.createElement('section');
@@ -13658,14 +13659,14 @@ function runNearFall(box, onDone, {underCover,it,cradle=false} = {}) {
     + '<img class="nearfall-hand" alt="" draggable="false"><b class="nearfall-word">THE COVER</b><strong class="nearfall-pop"></strong></div>'
     + '<div class="nearfall-status" role="status"></div>';
   beat.querySelector('p').textContent = underCover
-    ? 'Let the first slap land. Lift a shoulder on TWO.'
-    : 'Tighten the cover on ONE. He’ll kick out on TWO.';
+    ? 'Start the count. Wait through ONE, then press once on TWO to lift a shoulder.'
+    : 'Start the count. Press once on ONE to tighten the cover. They’ll still kick out on TWO.';
   const hand = beat.querySelector('img'), word = beat.querySelector('.nearfall-word'), status = beat.querySelector('.nearfall-status');
   const burst = beat.querySelector('.nearfall-pop');
   hand.src = artworkURL('assets/minigames/ref-count-hand.webp');
   status.textContent = underCover && it && canEarnKickoutScramble(it.b)
     ? 'Clean timing opens a counter after the kick-out.'
-    : underCover || cradle ? 'Clean timing can add +1 Crowd.' : 'Clean timing saves 1 Stamina.';
+    : underCover || cradle ? 'Clean timing can add +1 Crowd.' : lastingPop ? 'Save 1 Stamina on cue. Keep the booked finish to earn +1 Crowd Appeal.' : 'Clean timing saves 1 Stamina.';
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'choice-btn timing-hit nearfall-hit';
   btn.textContent = 'Start the count';
@@ -17092,6 +17093,50 @@ function matchJobHeadline(b,opp,turn) {
   if(b.mask && b.finish==='loss')return 'Give the crowd a reason to boo you. Take the pin.';
   return b.finish==='win' ? 'Get them behind you. You get the pin.' : 'Get them behind you, then give '+opp+' the pin.';
 }
+// The job line states the goal; this line explains the rule in play before the choice.
+function ringsideRuleNote(b) {
+  if (b.drill || b.format==='rumble') return '';
+  if (b.inRingInjury?.kind==='modify') return 'The ref cleared a short finish only. Big moves are off to protect the injury.';
+  if (b.phase===3 && nearRopes(b)) return 'A boot or hand on the rope stops the count. Move to centre to make the pin count.';
+  if (b.phase===3 && b.controlLostAt!=null) return 'You ran out of Stamina during a missed move. Your partner has called a short cover to keep the agreed result.';
+  if (b.phase===3 && b.signatureTwo==='cover') return 'Your finisher landed, but you agreed to lose. A close two gets a reaction without changing the winner.';
+  if (b.phase===3 && b.tag && !bookedFinishReady(b)) {
+    const legal=b.tag.legal==='johnny'?'Robby':'You';
+    return b.tag.sync===0 ? 'You’re out of sync. The full tag finish needs at least 1 Teamwork and 2 Stamina from the legal wrestler.' :
+      legal+' need'+(legal==='You'?'':'s')+' 2 Stamina for the full tag finish. Try a simpler cover or a reset if available.';
+  }
+  if (b.phase===3 && !b.tag && !bookedFinishReady(b) && b.finish!=='draw' &&
+      boutOptions(b).some(([key])=>key==='safe-singles')) return b.trust===0
+    ? 'At 0 Trust, your partner won’t follow the full sequence. A simple cover can still keep the result.'
+    : 'You’re out of Stamina. Unless you rehearsed the sequence, use a simpler cover to keep the result.';
+  if (b.phase===0 && b.tag) return 'Only the legal wrestler can make or take the pin. The ref has to see a tag for it to count.';
+  if (b.phase===0 && ['win','loss','draw'].includes(b.finish)) return (b.agreed===false ? 'The booker called the ending, but you didn’t agree a sequence.' : 'The ending was set before the bell.') + ' Crowd is tonight’s reaction; Crowd Appeal is what follows you to future shows.';
+  if (b.phase===4 && balanceNearFall(b)) return 'A near-fall stops at two. It can build Crowd or Trust, but a wrist hold saves your breath for the real finish.';
+  if (b.careerAccess?.restricted) return 'Your injury rules out big lifts. Look for a grounded move.';
+  if ((b.tag?.legal==='johnny'?b.tag.wind:b.wind)<=1) return 'Low Stamina locks harder moves. Taking a hit while out of breath can cost extra Body.';
+  if (b.phase===2 && b.ring==='soft' && !b.checked) return 'The soft mat makes footing unreliable. A grounded move avoids the lift risk.';
+  return '';
+}
+function ringsideResultNote(b) {
+  const last=b.last, result=last?.result;
+  if(!result || b.drill) return '';
+  if(result.method==='medical')return 'The referee stopped it for an injury. The booked result no longer applies.';
+  if(result.opponentChanged)return 'Your opponent changed the finish. That’s different from missing a timing cue.';
+  if(result.fumbled && last.move==='booked'){
+    if(b.tag)return last.syncBefore===0?'The team was out of sync, so the full finish broke down.':
+      'The legal wrestler was short on Stamina, so the full finish broke down.';
+    return last.trustBefore===0?'Your partner didn’t follow the full finish because Trust was at zero.':
+      'You tried the full sequence without enough Stamina or rehearsal. A simple cover would have protected the result.';
+  }
+  if(b.hallAudition && !result.method && !result.won && !result.changedFinish && !result.fumbled){
+    const grade=kestrelTrialGrade(b,result);
+    return grade.earned?'You reached 4 Crowd and 2 Trust and gave Gabe the agreed pin. That earned the return.':
+      'You gave Gabe the right finish. No return yet: '+[!grade.room?'Crowd '+b.heat+'/4':null,!grade.partner?'Trust '+b.trust+'/2':null].filter(Boolean).join(' and ')+'.';
+  }
+  if(result.changedFinish || result.fumbled || matchEnding(b,result)!=='pin' || b.finish!=='loss' || result.won)return '';
+  return 'They got the three as agreed. This was a booked loss, not a failed timing cue.';
+}
+
 function kestrelTrialGrade(b,result=null) {
   const room=b.heat>=4, partner=b.trust>=2;
   const finish=!result || (!result.won && !result.draw && !result.changedFinish &&
@@ -18165,11 +18210,14 @@ function matchPayoff(it) {
 function rushedDebutRep(base) { return Math.min(0,base-3); }
 function showMatchPayoff(it) {
   const box = $('boutPayoff');
-  const lines = matchPayoff(it);
-  box.replaceChildren(...lines.map(([label, line]) => {
+  const why=ringsideResultNote(it.b);
+  const lines = [...(why?[['Why it ended this way',why,true]]:[]),...matchPayoff(it)];
+  box.replaceChildren(...lines.map(([label, line, isRule]) => {
     const p = document.createElement('p'), name = document.createElement('b');
     name.textContent = label;
-    p.append(name, document.createTextNode(line));
+    const copy=document.createElement('span');copy.textContent=' '+line;
+    if(isRule)copy.style.textTransform='none';
+    p.append(name,copy);
     return p;
   }));
   box.hidden = !lines.length;
@@ -21517,9 +21565,10 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     const label=document.createElement('b');label.textContent=b.warTrial?'WAR tryout':b.carny==='party'?'Booker’s call':'Your job';
     const jobLine=document.createElement('strong');jobLine.textContent=matchJobHeadline(b,opponent,turn);
     job.append(label,jobLine);
-    if(spotRead || nearRopes(b) && b.phase===3 || b.wind<=1 || b.careerAccess?.restricted){
+    const explanation=spotRead || ringsideRuleNote(b);
+    if(explanation){
       const hint=document.createElement('small');
-      hint.textContent=spotRead || (nearRopes(b) && b.phase===3 ? 'Clear the ropes before the pin.' : b.careerAccess?.restricted ? 'No big lifts.' : 'Low stamina. Look for a short move.');
+      hint.textContent=explanation;
       job.append(hint);
     }
     $('dbox').insertBefore(job,$('prepStatus'));
@@ -27260,6 +27309,20 @@ function kayfabeSignatureLock(run) {
   return '';
 }
 function kayfabeCanCover(run) {return run.other===0 || run.other<=2 && run.momentum>=2;}
+function kayfabeCoverExplanation(run) {
+  const cost=kayfabeKickCost(run);
+  const reason=[(run.damage?.shoulder||0)>=2?'shoulder damage':null,kayfabeKickouts(run)>0?'earlier kick-outs':null].filter(Boolean).join(' and ');
+  const kick=run.wind>=cost ? 'Kick out for '+cost+' Stamina' : 'Kick-out needs '+cost+' Stamina; you have '+run.wind;
+  const rope=run.active.rule==='cage'?'The cage has no rope breaks.':
+    kayfabeRopeAvailable(run)?'Grab the bottom rope to break the count without spending Stamina.':
+    run.position==='ropes'?'Your leg damage stops you reaching the rope.':'You’re too far from the ropes.';
+  return kick+(reason?', including extra for '+reason:'')+'. '+rope;
+}
+function kayfabePinExplanation(run,tell) {
+  if(run.turn===0)return tell+' No one agreed the winner. Wear them down to 2 Health and build 2 Momentum, or take them to 0 Health, to get a pin opening.';
+  if(run.other<=2)return tell+' Pin opening: get Momentum to 2 ('+run.momentum+'/2 now), or take their Health to zero.';
+  return tell+' Pin opening: 2 Rival Health and 2 Momentum, or 0 Rival Health.';
+}
 // The landing is one decision window, not a second pin or an infinite
 // combo. Only the suplex opens it; any follow-up consumes it.
 function kayfabeMatHoldAvailable(run){
@@ -28436,7 +28499,7 @@ function renderKayfabe(beat=null,meterBefore=null){
       const kickedOut=run.lastVisual==='kickout' && run.escapeSide==='rival';
       const position=run.position==='ropes'?'At the ropes':'Centre ring';
       const rule=kayfabeRuleBill(card);
-      const coverRead=card.rule==='cage'?'No rope break inside the cage.':kayfabeRopeAvailable(run)?'The bottom rope is in reach.':'The rope won’t save you here.';
+      const coverRead=run.cover?kayfabeCoverExplanation(run):'';
       const ropeRead=run.wind>0?'They can grab the rope. Reset in the middle or pull them clear.':
         'No Stamina to pull them clear. Reset in the middle or take a breather.';
       const reading=header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ropeBlocksPin?'Too close to the ropes':grounded?'Down in the middle':armTrap?'Arm trapped!':rising?'They’re getting up!':ready?'Pin opening!':adjustment?adjustment.label:'In the ring',
@@ -28446,7 +28509,7 @@ function renderKayfabe(beat=null,meterBefore=null){
           trapOpen?'Trap the arm or let them rise.':'',
           !trapOpen&&run.wind<5?'Take a breath while they get up.':''].filter(Boolean).join(' '):
         armTrap?(ready?'You’ve weakened the shoulder. The cover is on.':'The shoulder took the strain. Keep the pressure on.') :ready?(rising?'They’re getting up, but you still have an opening to cover.':'Go for the pin now, or use the opening to set up your finish.'):
-          tell+(run.other<=2?' Build to 2 Momentum to open up a pin, or take their Health to zero.':' A pin opens at 2 Rival Health with 2 Momentum, or at 0 Rival Health with any Momentum.'));
+          kayfabePinExplanation(run,tell));
       const settling=!!beat && !FAST && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       const counting=settling && beat.kind==='pin', dirtySpot=settling && beat.dirtyFinish;
       const verb=reading.querySelector('h2'), detail=reading.lastElementChild;
