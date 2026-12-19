@@ -20473,6 +20473,76 @@ function boutExchangeHoldMs(b,last,impact,beat,{animate,turn,kickout,ropeSave,co
   if(last.motion==='lock')return 880;
   return 0;
 }
+// Routine bookings play as a continuous scene. Keep authored matches and
+// practice on their deliberate teaching/story pace.
+function continuousMatch(it) {
+  const b=it.b, flags=new URLSearchParams(location.search);
+  return !flags.has('classic-match') && (!FAST || flags.has('live-match')) &&
+    it.w!=null && !!b.sixBeat && !b.tag && !b.drill && !b.mask && !b.rookie &&
+    !b.storySpot && !b.carny && !b.redgumPilot && !b.interruptions && !b.awardCard &&
+    !b.warTrial && !b.inRingInjury && !b.politics && ['standard','feature',null,undefined].includes(b.format);
+}
+function queueContinuousCall(it,button,receipt) {
+  const last=it.b.last;
+  if(!button || !last)return;
+  button.hidden=true;
+  const cue=document.createElement('p');
+  cue.className='live-ring-status';cue.setAttribute('role','status');
+  cue.textContent='In the ring · Next call follows the exchange';
+  button.after(cue);
+  const next=()=>{
+    if(s.q?.[s.qi]!==it || it.b.last!==last)return;
+    if(button.disabled || pinVictoryPending===it ||
+       ringRecovery?.item===it && ringRecovery.last===last && ringRecoveryActive(ringRecovery)){
+      delayChallenge(button,next,50);return;
+    }
+    // The read stays in Last exchange while the next set of calls is live.
+    finishTyping();
+    advanceBout(it,{receipt});
+  };
+  delayChallenge(button,next,FAST?40:480);
+}
+function mountLiveMatchCalls(box,heading,count,open,locked) {
+  box.dataset.callDeck='live';
+  let page=0, inspect=false;
+  const pages=Math.ceil(open.length/3);
+  const more=document.createElement('button');more.type='button';more.className='live-calls-more';
+  const draw=()=>{
+    const list=inspect?locked:open;
+    const visible=list.slice(page*3,page*3+3);
+    for (const card of [...open,...locked]) {
+      const n=visible.indexOf(card);
+      card.hidden=n<0;
+      if(n>=0) {
+        card.setAttribute('aria-keyshortcuts',String(n+1));
+        card.querySelector('.bout-key').textContent=String(n+1);
+      } else card.removeAttribute('aria-keyshortcuts');
+    }
+    count.textContent=inspect?'Unavailable moves':page?('More calls · '+(page+1)+'/'+pages):'Pick a move as soon as you’re ready';
+    more.textContent=inspect?'Back to the ring':page<pages-1?'More moves ›':locked.length?'Locked moves ('+locked.length+')': 'First moves';
+    more.hidden=pages<=1&&!locked.length;
+  };
+  more.onclick=()=>{
+    if(inspect){page=0;inspect=false;}
+    else if(page<pages-1)page++;
+    else if(locked.length){page=0;inspect=true;}
+    else page=0;
+    draw();
+    if(!inspect)(open[page*3]||open[0])?.focus({preventScroll:true});
+  };
+  if(locked.length>3){
+    const detail=document.createElement('button');detail.type='button';detail.className='live-calls-more';
+    detail.textContent='More locks ›';detail.hidden=true;
+    const update=()=>{
+      detail.hidden=!inspect;
+      detail.disabled=page>=Math.ceil(locked.length/3)-1;
+    };
+    detail.onclick=()=>{page++;draw();update();};
+    more.addEventListener('click',update);
+    heading.append(detail);
+  }
+  heading.append(more);draw();
+}
 function renderBout(it, animate = false, {countShown = false, autoRebound = false} = {}) {
   if(s.circuit && !it.b.drill && !it.b.circuitSignature && !it.b.last)
     it.b.circuitSignature=circuitWrestler(s)?.style || 'crimson';
@@ -21311,14 +21381,16 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       const cue=document.createElement('strong');cue.className='whip-plan-running';cue.textContent='OFF THE ROPES…';choices.append(cue);
     } else choices.append(contButton(last.result ? next : groundDropWindow(b) ? 'Choose a follow-up' : b.controlLostAt===b.phase ? 'Go to the short finish' : ['wait-crowd','heel-listen'].includes(last.move) ? 'Make the comeback call' : last.move === 'audible' ? 'Back to the exchange' : last.move==='shane-feed-focus' && shaneCueReady(b) ? 'Take Shane’s cue' : last.move==='rebound-send' ? 'Choose the follow-through' : ['lawn-cut-cake','shed-go-home'].includes(last.move) ? 'Go to the booked finish' : last.move==='pair-near-save' ? 'Deal with their corner' : last.move==='crowd-breathe' ? 'Call the comeback' : last.move==='declan-yield-finish' && b.declanRepeat==='pending' ? 'He goes again' : last.holdPhase && b.rookieReset === 'lost' ? 'Get him back on track' : last.holdPhase && b.cutoffState === 'cut' ? 'Decide how to respond' : /^squeeze-/.test(last.move) ? 'Back to the hope spot' : last.holdPhase ? 'Back to the finish' : 'Next exchange', () => advanceBout(it)));
     if (payoff.childElementCount && result?.method==='medical') choices.append(payoff);
-    // Only the player advances a resolved exchange. Keep the result readable
-    // even when they immediately want to go back to the next move.
+    // The routine live format rolls into the next call after the actual animation.
+    // Authored stops, injury, falls and reloaded receipts remain deliberate.
     if (!last.result && !turn) {
       const nextCall=choices.querySelector('button[data-primary=cont]');
       const receipt=Array.from(payoff.children,node=>node.textContent);
       if(nextCall)nextCall.onclick=ev=>{
         if(nextCall.isConnected && ev.detail<=1)advanceBout(it,{receipt});
       };
+      if(animate && continuousMatch(it) && !last.injuryAlert)
+        queueContinuousCall(it,nextCall,receipt);
     }
     if(pace)holdBoutExchange(it,choices.querySelector('button[data-primary=cont]'),pace);
     if (countedFinish && animate) runPinFinish(it,pose,impact,pinVictory);
@@ -21607,7 +21679,13 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       const wear=body?.max&&!b.drill ? '−'+body.max+' Body after bell' : '';
       const bits=[gain?signed(gain):'',wear || (costHit?signed(costHit):'')].filter(Boolean);
       if (!bits.length && timing) bits.push('Timing challenge');
-      short.textContent=bits.join(' · ') || (b.phase===3 ? 'Match finish' : 'No extra cost');
+      const liveBits=continuousMatch(it) ? [
+        ...immediate.map(signed),wear,
+        risk ? risk.chance+'% strain risk' : readout.breatherChance ? readout.breatherChance+'% slam risk' : '',
+        regional ? INJURIES[regional.site].name+' strain' : '',
+        timing ? 'Timed' : '',curfew==='missed'?'Misses curfew':curfew==='risk'?'Curfew at risk':''
+      ].filter(Boolean) : bits;
+      short.textContent=liveBits.join(' · ') || (b.phase===3 ? 'Match finish' : 'No extra cost');
       title.append(short);
       if(body && !b.drill) button.dataset.wear=body.max===0?'none':body.max===1?'light':body.max===2?'medium':'heavy';
       const effects=(caption,list,injury=null)=>{
@@ -21686,7 +21764,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       if (!button.isConnected || s.q?.[s.qi] !== it) return;
       if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); return; }
       const timingKind = matchTimingKind(b,key);
-      if(timingKind && choices.dataset.callDeck==='carousel')choices.removeAttribute('data-call-deck');
+      if(timingKind && ['carousel','live'].includes(choices.dataset.callDeck))choices.removeAttribute('data-call-deck');
       const go = (delivery, countShown = false, moveKey = key, autoRebound = false) => {
       if (s.q?.[s.qi] !== it || !wrestleBeat(b,moveKey,{delivery})) return;
       delete b.previousExchange;
@@ -21836,8 +21914,9 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     choices.append(button);
   }
   if (moveCards.some(([, , missing]) => missing.length)) choices.append(rejection);
-  arrangeMatchCalls(choices);
-  if(inRingPayoff(b)) mountRingPayoff(it,choices);
+  const live=continuousMatch(it);
+  arrangeMatchCalls(choices,live);
+  if(!live && inRingPayoff(b)) mountRingPayoff(it,choices);
   syncExchangeScore();
   updateBoutCamera();
 }
@@ -22108,7 +22187,7 @@ window.addEventListener('resize',()=>{
   cancelAnimationFrame(resizeCallDeck);
   resizeCallDeck=requestAnimationFrame(()=>document.querySelector('.match-call-pages')?.refreshPrint?.());
 });
-function arrangeMatchCalls(box) {
+function arrangeMatchCalls(box,live=false) {
   const cards=[...box.querySelectorAll('button[data-move]')];
   const open=cards.filter(el=>!el.hasAttribute('data-locked'));
   const locked=cards.filter(el=>el.hasAttribute('data-locked'));
@@ -22119,7 +22198,8 @@ function arrangeMatchCalls(box) {
   const name=document.createElement('b');name.textContent='Your call';
   const count=document.createElement('span');heading.append(name,count);
   box.prepend(heading);
-  mountCallCarousel(box,heading,count,open,locked);
+  if(live && open.length)mountLiveMatchCalls(box,heading,count,open,locked);
+  else mountCallCarousel(box,heading,count,open,locked);
 }
 
 function matchWearScenarios(b,timing) {
@@ -26182,6 +26262,7 @@ document.addEventListener('keydown', ev => {
       $('choices').querySelector('[aria-keyshortcuts="' + ev.key + '"]');
     if (option) {
       ev.preventDefault();
+      if(!moveCarousel && (option.hidden || option.disabled))return;
       if (moveCarousel && !option.matches('.ring-target')) moveCarousel.reveal(option);
       else option.click();
     }
