@@ -13640,7 +13640,9 @@ function runNearFall(box, onDone, {underCover,it,cradle=false} = {}) {
   const hand = beat.querySelector('img'), word = beat.querySelector('.nearfall-word'), status = beat.querySelector('.nearfall-status');
   const burst = beat.querySelector('.nearfall-pop');
   hand.src = artworkURL('assets/minigames/ref-count-hand.webp');
-  status.textContent = underCover || cradle ? 'Clean timing can add +1 Crowd.' : 'Clean timing saves 1 Stamina.';
+  status.textContent = underCover && it && canEarnKickoutScramble(it.b)
+    ? 'Clean timing opens a counter after the kick-out.'
+    : underCover || cradle ? 'Clean timing can add +1 Crowd.' : 'Clean timing saves 1 Stamina.';
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'choice-btn timing-hit nearfall-hit';
   btn.textContent = 'Start the count';
@@ -16886,6 +16888,7 @@ function showBoutLayout(visible) {
     $('vn').removeAttribute('data-pin-comic');
     $('pinComicAside').hidden=true;
     $('vn').removeAttribute('data-payoff-strip');
+    $('vn').removeAttribute('data-kickout-scramble');
     $('exchangeCrowdPanel').hidden=true;
     $('matchCrowdPanel').hidden=true;
     $('matchPlateArt').hidden=true;
@@ -17168,6 +17171,7 @@ function ringsideCall(b) {
     }
     return b.wind < 3 ? 'You’re short of breath. He’s leaving you room to make a call.' : 'He’s left you room for the comeback.';
   }
+  if(kickoutScrambleCalls(b).length) return boutCue(b);
   if (b.phase === 4) return b.wind < 2 || !b.trust ? 'You’re out of step. There’s still time to take it home.' : 'He’s checking whether you want one more near fall.';
   if (b.format === 'timed') return 'The timekeeper is about to ring the bell.';
   if(b.signatureTwo==='cover')return 'The finisher landed. Hook the leg for two, or go straight to the booked cover.';
@@ -18120,7 +18124,7 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
   if (['gabe-reset','daybreak-reset','shane-bank-cue','lucky-reset'].includes(last.move)) return 'measured-reset';
   if (matchMoveBeat(last,b)==='arm-drag') return 'arm-drag';
   if (last.motion==='lock' && !b.tag) {
-    if (['ground-wrist-ride','payoff-wrist','cut-wrist-switch','wrist-payoff-ride','reply-power-headlock','reply-tech-hammer','reply-show-wrist'].includes(last.move) || last.move==='wrap' && shortMatchPsychology(b) && b.carny==='party') return 'wrist-escape';
+    if (['scramble-wrist','ground-wrist-ride','payoff-wrist','cut-wrist-switch','wrist-payoff-ride','reply-power-headlock','reply-tech-hammer','reply-show-wrist'].includes(last.move) || last.move==='wrap' && shortMatchPsychology(b) && b.carny==='party') return 'wrist-escape';
     if (['lawn-cut-breathe','lawn-hope-ground'].includes(last.move)) return 'wrist-slow';
     if (last.move==='lawn-comeback-turn') return 'wrist-escape';
     if (['lawn-cut-cake','nearfall-show'].includes(last.move)) return 'wrist-ready';
@@ -19756,6 +19760,7 @@ function runPinFinish(it,pose,impact,won) {
   const button = $('choices').querySelector('button');
   const dialogue = $('dialogue'), exchange = $('boutExchange');
   const winText = dialogue.textContent, winExchange = exchange.textContent;
+  const counterPin = it.b.last?.move==='scramble-cradle';
   const beatMs = reduced ? 340 : 690;
   const active = () => s.q?.[s.qi] === it && $('vn').classList.contains('in-bout') && $('play').classList.contains('active');
   const hold = () => { if(won) art.dataset.pinVictory='held'; };
@@ -19799,12 +19804,13 @@ function runPinFinish(it,pose,impact,won) {
   pinVictoryPending = it;
   outcome.hidden = true;
   const signature=['heel360','chokeslam'].includes(impact);
-  exchange.textContent = signature && !reduced ? (impact==='chokeslam' ? 'Merc has them up' : 'Bushido takes flight') : 'Referee counting';
+  exchange.textContent = signature && !reduced ? (impact==='chokeslam' ? 'Merc has them up' : 'Bushido takes flight') : counterPin ? 'Roll-through cradle' : 'Referee counting';
   const cover=won ? '' : NPC_RING_STYLES[coverOpponent(it)]?.cover;
   const lateral=cover==='lateral' && ringCoverCache['nate-'+coverPlayer(it)+'-lateral']?.aspect;
   dialogue.textContent = impact==='chokeslam' && !reduced ? 'Merc holds them up just long enough for the back row to see.' : impact==='heel360' && !reduced ? 'Bushido turns in the air. Watch for the heel kick, then the count.' : cover==='quick' ? 'He slides straight across for the cover. The ref drops to count.' :
     cover==='heavy' ? 'The Duke drops across your shoulders. The ref slides in low.' :
     lateral ? 'Nate covers chest to chest. The ref drops to count.' :
+    counterPin ? 'One roll and the shoulders swap. The ref dives across the mat to count.' :
     'The referee drops to the mat and counts.';
   $('boutPayoff').hidden = true;
   if (button) button.disabled = true;
@@ -20617,7 +20623,7 @@ function queueContinuousCall(it,button,receipt) {
     finishTyping();
     advanceBout(it,{receipt});
   };
-  const authored=it.b.storySpot || it.b.carny || it.b.redgumPilot || it.b.interruptions || it.b.warTrial ||
+  const authored=it.b.kickoutScramble || ['scramble-cradle','scramble-wrist'].includes(last.move) || it.b.storySpot || it.b.carny || it.b.redgumPilot || it.b.interruptions || it.b.warTrial ||
     $('exchangePanel').dataset.reaction==='saltline-recall' && !$('exchangePanel').hidden;
   delayChallenge(button,next,FAST?40:authored?1500:560);
 }
@@ -21283,6 +21289,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   const crowdBar = $('crowdBar');
   crowdBar.hidden = !chant && (!last || ComicHud.crowdRead(b)[0]==='watch');
   $('crowdChant').textContent = chant;
+  $('vn').toggleAttribute('data-kickout-scramble', !turn && (kickoutScrambleCalls(b).length>0 ||
+    ['scramble-cradle','scramble-wrist'].includes(last?.move)));
   $('vn').toggleAttribute('data-print-sheet', !b.drill && !b.tag && !turn && !last);
   $('vn').toggleAttribute('data-print-party',b.carny==='party');
   $('matchLeftBill').textContent=$('pname').textContent;
@@ -21426,7 +21434,9 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     const rivalRead=comebackScouting(b);
     if(rivalRead)ringCue.textContent={planted:'HE’S BRACED',wrist:'HE REACHES FOR THE WRIST',pose:'HE WANTS THE CHANT'}[rivalRead];
   }
-  if(last?.move==='wrist-payoff-ride' && !result)ringCue.textContent='WRIST CONTROL';
+  if(['wrist-payoff-ride','scramble-wrist'].includes(last?.move) && !result)ringCue.textContent='WRIST CONTROL';
+  if(last?.move==='scramble-cradle' && !result)ringCue.textContent='ROLL THROUGH · ONLY TWO!';
+  if(!last && kickoutScrambleCalls(b).length)ringCue.textContent='COUNTER OPEN';
   if (last?.move==='pair-corner-slip' && !result)ringCue.textContent='HOLD SLIPPED · REF SEES THE TAG LANE';
   if (last?.move==='pair-hot-screen' && !result) ringCue.textContent='ROBBY SCREENS THE APRON · YOU STAY LEGAL';
   if(last?.kickoutStyle && !result)ringCue.textContent=({ropes:'SHOULDER UP · THEY ROLL TO THE ROPES',power:'SHOULDER UP · THEY POWER BACK',
@@ -21471,7 +21481,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     if (!b.drill) {
       const wearAdded = b.wear - (last.wearBefore ?? b.wear);
       for (const [label,style] of [[wearAdded > 0 ? 'Body −'+wearAdded+' after match' : '', 'down'],
-        [b.comebackStandout && (last.move === 'slam' && last.motion === 'slam' || ['payoff-ropes','rebound-dropkick','body-rebound','ground-leg-drop','reply-power-drag','reply-tech-line','reply-show-line'].includes(last.move) || b.signatureTwo==='cover' && ['bushido-kick-two','merc-slam-two','roster-signature'].includes(last.move)) ? 'Crowd Appeal +1 after match if you keep the agreed result' : '', 'up']]) {
+        [b.comebackStandout && (last.move === 'slam' && last.motion === 'slam' || ['payoff-ropes','rebound-dropkick','body-rebound','ground-leg-drop','reply-power-drag','reply-tech-line','reply-show-line','scramble-cradle'].includes(last.move) || b.signatureTwo==='cover' && ['bushido-kick-two','merc-slam-two','roster-signature'].includes(last.move)) ? 'Crowd Appeal +1 after match if you keep the agreed result' : '', 'up']]) {
         if (!label) continue;
         const chip=document.createElement('span');
         chip.className='chip '+style; chip.textContent=label; payoff.append(chip);
@@ -21504,6 +21514,11 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     payoff.classList.add('exchange-deltas');
     payoff.toggleAttribute('data-exchange-reveal',!!animate && !showFinishCount);
     [...payoff.children].forEach((chip,i)=>chip.style.setProperty('--stat-delay',Math.min(i,5)*55+'ms'));
+    if(b.kickoutScramble && last.move==='give-two'){
+      const chip=document.createElement('strong');
+      chip.className='chip up';chip.textContent='COUNTER OPEN · Keep the arm';
+      payoff.append(chip);
+    }
     if (payoff.childElementCount && result?.method!=='medical') choices.append(payoff);
     if(printPayoff && animate && [...payoff.children].every(chip=>/^(Crowd|Stamina|Trust) [-+−]\d+$/.test(chip.textContent)))payoff.dataset.meterReceipt='';
 
@@ -21625,7 +21640,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     button.className = 'choice-btn';
     button.dataset.tactic = key==='play' && !earlyYardDrill(b) && !openingCrowdGain(b) ? 'safe' : key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    const visual=({ 'bushido-kick-two':'bushido-360','merc-slam-two':'merc-chokeslam','signature-cover-two':'take-two',
+    const visual=({ 'scramble-cradle':'quick-cradle','scramble-wrist':'wrist-payoff-ride',
+      'bushido-kick-two':'bushido-360','merc-slam-two':'merc-chokeslam','signature-cover-two':'take-two',
       'roster-signature':b.circuitSignature==='original'?'suplex':['crimson','robby'].includes(b.circuitSignature)?'technical-cover':'slam'})[key]||key;
     const shedArt={'shed-sell':'sell','shed-break':'ropes','shed-go-home':'technical-cover','shed-intercept':'chest-chop','shed-arm-drag':'opening-arm-drag','shed-rally':'rebound-clothesline','shed-steal-back':'rebound-clothesline','shed-counter':'chest-chop','shed-reset':'lock'};
     const actionInk=ComicHud.moveArt(shedArt[key]||(suplex?'suplex':visual),b,hasBushidoMatchArt(b,s,activeRingBilling(it)));
@@ -21783,7 +21799,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
           timing === 'five-count' ? 'Leave early, or hit the bigger move on four' :
           timing === 'lift' ? 'Tap to lift · Clean: +1 Stamina back · Too slow: no slam, −1 Stamina' + (controlCutoffEnabled(b) ? ', −1 Crowd' : '') :
           timing === 'chain' ? 'Watch, then copy · Clean: +1 Stamina back' + (controlCutoffEnabled(b) ? ' · Miss: −1 Stamina, −1 Crowd' : '') :
-          timing === 'nearfall' ? (key === 'take-two' ? 'Time the mat count · Clean timing saves 1 Stamina' : 'Time the mat count · Up to +1 Crowd') :
+          timing === 'nearfall' ? (key==='give-two' && canEarnKickoutScramble(b) ? 'Kick out on TWO · Opens a counter' : key === 'take-two' ? 'Time the mat count · Clean timing saves 1 Stamina' : 'Time the mat count · Up to +1 Crowd') :
           timing === 'chop' ? 'Hit gold for a bigger sell. It still lands if you miss.' :
           timing === 'crossbody' ? 'Leap on GO for the pop. Miss: knee strain.' :
           timing === 'heel360' ? (key==='bushido-kick-two'?'On beat: +2 Crowd, then cover for two · Miss: −1 Crowd, same booked finish':'On beat: +2 Crowd, +4 base Rep · Miss: simple cover, same winner, −1 Crowd, +1 base Rep') :
@@ -21816,7 +21832,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         ...immediate.map(signed),wear,
         risk ? risk.chance+'% strain risk' : readout.breatherChance ? readout.breatherChance+'% slam risk' : '',
         regional ? INJURIES[regional.site].name+' strain' : '',
-        timing ? 'Timed' : '',curfew==='missed'?'Misses curfew':curfew==='risk'?'Curfew at risk':''
+        timing ? key==='give-two' && canEarnKickoutScramble(b) ? 'Clean TWO opens a counter' : 'Timed' : '',curfew==='missed'?'Misses curfew':curfew==='risk'?'Curfew at risk':''
       ].filter(Boolean) : bits;
       short.textContent=liveBits.join(' · ') || (b.phase===3 ? 'Match finish' : 'No extra cost');
       title.append(short);
@@ -21864,6 +21880,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         const route=document.createElement('span');route.className='move-next-beat';
         route.textContent={rebound:'Choose the follow-through before the whip','shane-cue':'Next: Shane gives you an opening','near-fall':'Next: near fall',
           'story-wrist-comeback':'Comeback: use his next reach',
+          'kickout-scramble':'Clean kick-out: opens a roll-through counter',
           'tag-corner-slip':'Next: opens a way to slip the cutoff','tag-lane-open':'Next: clean hot tag available',
           'ground-follow-up':'Next: choose a move while they’re down','rival-ropes':'After two: they move to the ropes','quick-two':'After two: they power out in centre',
           'reply-power':'After two: counter their charge or tie them up','reply-technical':'After two: follow their roll or cut them off',
@@ -22076,6 +22093,7 @@ const COMPACT_MATCH_CALLS={
   'rehearsed-comeback':'Use the rehearsed cue','known-chant':'Start their chant',
   'rep-opening':'Ask for your comeback','rep-cue':'Ask for a clear cue',
   'turn-centre':'Bring him to centre','quick-counter':'Counter now',
+  'scramble-cradle':'Roll-through cradle','scramble-wrist':'Keep the wrist',
   'technical-cover':'Grounded pin','safe-singles':'Simple cover','bell-hold':'Hold until the bell',
   'lawn-cut-breathe':'Breathe in the hold','lawn-cut-rope':'Take the rope break','lawn-cut-cake':'Call the finish now',
   'lawn-hope-ground':'Sell from one knee','crowd-cover':'Crowd count cover',
@@ -24651,6 +24669,8 @@ function validBout(it,state) {
     && (b.circuitSignature==null || state?.circuit && !b.drill && ['bushido','merc',...Object.keys(CIRCUIT_CLOSERS)].includes(b.circuitSignature))
     && (b.kickoutReply==null || (b.phase===3 || [2,4].includes(b.phase) && b.last?.kickoutStyle===b.kickoutReply) &&
       Object.hasOwn(KICKOUT_REPLIES,b.kickoutReply) && usesRingTrades(b) && !b.inRingInjury)
+    && (b.kickoutScramble==null || b.kickoutScramble===true && b.gaveNearFall===true &&
+      kickoutScrambleMatch(b) && !nearRopes(b) && (b.phase===3 && !b.last || b.phase===4 && b.last?.move==='give-two'))
     && (b.signatureTwo==null || b.phase===3 && b.sixBeat && !b.tag && !b.drill && b.finish==='loss' && ['cover','spent'].includes(b.signatureTwo))
     && (b.last?.result?.heelKick == null || b.last.result.heelKick===true && b.last.result.won===true &&
       (b.last.move==='bushido-360' && bushidoHeelKickCall(b) || b.last.move==='kick-booked-pin' && kickIncidentMatch(b) && b.phase===3))

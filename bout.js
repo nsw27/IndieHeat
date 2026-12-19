@@ -1024,6 +1024,25 @@ function kickoutReplyRows(b) {
     return b.wind<6 || m.trust>0 && b.trust<4;
   }).map(([key,m])=>[key,m.label]);
 }
+// A good timed kick-out earns an opening, not a different booked winner.
+function kickoutScrambleMatch(b) {
+  return b.sixBeat && b.format==='feature' && usesRingTrades(b) && !b.mask &&
+    !b.inRingInjury && !b.careerAccess?.restricted && !b.restricted &&
+    !b.awardCard && !b.lastLocal && !b.finishSwerve && !b.reelPlan &&
+    !['curfew','camera'].includes(b.production) && ['win','loss'].includes(b.finish);
+}
+function canEarnKickoutScramble(b) {
+  return b.phase===4 && kickoutScrambleMatch(b) && b.wind>=2 && b.trust>0 &&
+    b.controlLostAt==null && !nearRopes(b);
+}
+function kickoutScrambleCalls(b) {
+  if(b.phase!==3 || !b.kickoutScramble || !kickoutScrambleMatch(b))return [];
+  return [
+    ...(b.wind>=1 && (b.finish==='win'||b.heat<6||!b.comebackStandout)
+      ? [['scramble-cradle',b.finish==='win'?'Roll through into the winning cradle':'Roll through for a surprise two-count']] : []),
+    ...(b.wind<6 || b.trust<4 ? [['scramble-wrist','Come up holding the wrist']] : [])
+  ];
+}
 function applyStoryKickout(b) {
   const {kind,line}=storyKickoutProfile(b);
   if(kind==='ropes')b.position='ropes';
@@ -1057,6 +1076,8 @@ function boutCue(b) {
   if(groundDropWindow(b)) return nearRopes(b)
     ? 'He’s down by the ropes. Pull him clear for a cover, stay on his wrist, or give him space and get your breath back.'
     : 'He’s down in the middle. Press the opening, keep control of his wrist, or give him space and get your breath back.';
+  if(kickoutScrambleCalls(b).length)
+    return 'You’re out before three and still have the arm. Roll straight through, take the wrist, or call your planned finish.';
   const follow=activeKickoutReply(b);
   if(follow && kickoutReplyRows(b).length)return follow.cue;
   if(earlyYardDrill(b))return yardDrillTip(b);
@@ -1285,7 +1306,7 @@ function minimumContactWear(b,move,motion,result,playerLegal) {
   // Giving the near fall means taking the bump. Taking the ordinary
   // cover instead costs more breath, but not a fall of your own.
   if (motion==='near-you' || motion==='near-opp')
-    return ['pair-near-save','ground-press-cover','ground-centre-cover','quick-cradle','signature-cover-two'].includes(move) || move==='take-two' && motion==='near-opp' && !b.tag ? 0 : 1;
+    return ['pair-near-save','ground-press-cover','ground-centre-cover','quick-cradle','signature-cover-two','scramble-cradle'].includes(move) || move==='take-two' && motion==='near-opp' && !b.tag ? 0 : 1;
   if (['turn-counter','cutoff','frame','heel-cutoff'].includes(move) && motion==='strike') return 1;
   return 0;
 }
@@ -1836,6 +1857,8 @@ function boutOptions(b, {includeLocked = false} = {}) {
       b.format === 'sprint' ? 'Open with the sequence you drilled' : 'Use the escape you practised']);
   }
   if (!b.heelLed && !b.faceCoach && canCallAudible(b)) options.push(['audible', 'Ask for a reset in centre ring']);
+  const scramble=kickoutScrambleCalls(b);
+  if(scramble.length)options.unshift(...scramble);
   const kickoutCalls=kickoutReplyRows(b);
   if(kickoutCalls.length)options.splice(finishCard && !matchMoveRequirements(b,finishCard[0]).length?1:0,0,...kickoutCalls);
   // A tired wrestler loses access to the lift, not all control of the finish.
@@ -1889,6 +1912,10 @@ function matchChoiceHint(b, key) {
     case 'war-give-the-nearfall': return 'Show the room Nate can pin you · Costs breath and Body';
     case 'war-cradle': return 'Nate wins by pinfall · No extra fall';
     case 'war-payoff': return 'Nate wins by pinfall · Pay off the opening · Costs one breath';
+    case 'scramble-cradle': return b.finish==='win'
+      ? 'Turn the kick-out into the booked three · No big fall'
+      : 'Earn a believable two · You still owe them the booked fall';
+    case 'scramble-wrist': return 'Stay in control while you get a breath · Keep the planned finish available';
     case 'technical-cover': return 'Counter from a hold · Keep the booked winner';
     case 'bell-hold': return 'Keep the draw without the final scramble';
     case 'bell-countdown': return 'Keep the agreed draw · No fall · Trade Base Rep for a crowd reaction';
@@ -2278,7 +2305,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const breatherChance=breatherRisk(b,move);
   const tradeResponse=ringTradeResponse(b,move);
   const replyMove=activeKickoutReply(b)?.moves[move];
+  const earnedScramble=move==='give-two' && delivery?.kind==='nearfall' &&
+    ['hit','perfect'].includes(delivery.quality) && canEarnKickoutScramble(b);
   if(b.phase===3 && b.kickoutReply)delete b.kickoutReply;
+  if(b.phase===3 && b.kickoutScramble)delete b.kickoutScramble;
   const playerLegal = !b.tag || b.tag.legal === 'you';
   const tagBefore = b.tag ? {partnerWindBefore:b.tag.wind, syncBefore:b.tag.sync} : {};
   const tagCount=move==='pair-double' && delivery?.kind==='five-count' && tagFiveCountReady(b) && Number.isInteger(delivery.count) && delivery.count>=1 && delivery.count<=5 ? delivery.count : null;
@@ -2297,6 +2327,20 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     motion=result.won?'pin-win':'pin-loss';
     text=result.won ? 'Your opponent takes a simple cover and gives you the booked win without another fall.'
       : 'You call off the big spots and give your partner the booked pin from a simple hold.';
+  } else if(move==='scramble-cradle') {
+    b.wind--;b.position='centre';
+    if(b.finish==='win') {
+      b.heat++;motion='pin-win';result={won:true,rep:3};
+      text='You roll their cover through without breaking contact. Their shoulders are down before they can plant a boot. The ref slides across for the booked three.';
+    } else {
+      b.heat+=2;b.comebackStandout=true;
+      holdPhase=true;motion='near-opp';
+      text='You roll their cover through. The ref has to turn around for the count. They kick out at the last inch, and both of you stay on the mat for a beat. You still owe them the fall.';
+    }
+  } else if(move==='scramble-wrist') {
+    b.wind++;b.trust++;b.position='centre';
+    holdPhase=true;
+    text='You keep the wrist on the way over. They come up with you instead of piling back in. You get a breath and keep your original finish in play.';
   } else if(replyMove) {
     b.wind+=replyMove.wind||0; b.heat+=replyMove.crowd||0; b.trust+=replyMove.trust||0; b.position='centre';
     if(replyMove.standout)b.comebackStandout=true;
@@ -3223,6 +3267,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
         b.gaveNearFall = true;
         motion = 'near-you';
         text = 'He hooks the leg. You wait until the second count has landed before you turn a shoulder. Someone at the front swears the ref was slow.';
+        if(earnedScramble){
+          b.kickoutScramble=true;
+          text+=' You turn with the shoulder and come out with the arm. There’s a counter if you want it.';
+        }
       } else {
         motion = 'near-opp';
         text = 'You fold him up. The third slap gets halfway down before his shoulder comes up. Two people have already started shouting that you won.';
@@ -3434,6 +3482,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   if (preview === 'choice') {
     const nextPhase=holdPhase ? b.phase : nextBoutPhase({...b,last:{move}});
     const next = result ? '' : canOpenGroundDrop(b,move,motion) ? 'ground-follow-up'
+      : earnedScramble && b.kickoutScramble ? 'kickout-scramble'
       : move==='cut-wrist-switch' && b.storyWrist ? 'story-wrist-comeback'
       : move==='rebound-send' ? 'rebound'
       : move==='shane-feed-focus' && b.shaneCue==='offered' ? 'shane-cue'
@@ -3577,6 +3626,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     holdPhase=true;
     text+=' He’s still on the mat. You have time for one follow-up.';
   }
+  if(b.inRingInjury && b.kickoutScramble)delete b.kickoutScramble;
   b.echoMove = move === 'slam' && motion !== 'slam' ? 'missed-slam' : move;
   // Crowd streak: back-to-back exchanges that raise the crowd. It never changes the result, only the match rating.
   const streakBefore = b.streak || 0;
