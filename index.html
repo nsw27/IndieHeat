@@ -27302,7 +27302,7 @@ function kayfabeMovePreview(run,key) {
     suplex:'Try a snap suplex to bring them back to centre.',
     signature:run.player==='leroy'?'Go for The Blind Spot. Risk a cheap shot while the ref is distracted.':'Commit to your finisher.',
     shortcut:'Risk a shortcut under No DQ rules.',
-    pin:kayfabeRivalRope(run)?'Reset in the middle. You both get room to breathe.':'Hook the leg and let the referee count.',
+    pin:kayfabeRivalRope(run)?'Reset in the middle rather than cover within reach of the rope. They get a moment to recover.':'Hook the leg and let the referee count.',
     submit:'Lock in the hold and try for a tap-out.',
     centre:'Pull them away from the bottom rope.',
     release:'Call to the wrestler under the mask.',
@@ -27314,12 +27314,16 @@ function kayfabeMovePreview(run,key) {
   if(key==='brace')add('−1 Momentum','cost');
   if(key==='suplex')add('−1 Momentum','cost');
   if(key==='shortcut' && run.body>0)add('−1 Health','cost');
-  if(key==='pin' && kayfabeRivalRope(run) && run.wind<5)add('+1 Stamina','gain');
+  if(key==='pin' && kayfabeRivalRope(run)){
+    if(run.wind<5)add('+1 Stamina','gain');
+    if(run.other===0 ? run.momentum<2 : run.other>=2)add('Lose the pin opening','cost');
+  }
   if(key==='rope')add('No Stamina cost');
   if(['rope','kickout','signature','shortcut','matHold'].includes(key) && run.momentum<3)add('+1 Momentum','gain');
   if(key==='recover'){
     const recovery=Math.min(Math.max(0,5-run.wind),Math.max(1,(run.active.rule==='cage'?1:2)-Number((run.damage?.ribs||0)>=2)));
     if(recovery)add('+'+recovery+' Stamina','gain');
+    if(run.other===0 && run.momentum<2)add('Lose the pin opening','cost');
     if(run.lastVisual==='suplex' && run.other>0)add('Give up the arm-trap opening','cost');
   }
   if(['strike','hold','counter'].includes(key)&&run.lastAttack===key&&exchange?.foe>0)add('Repeating this move may be easier to read','cost');
@@ -27448,7 +27452,7 @@ function kayfabeCall(run,key,readout=null) {
     if(kayfabeRivalRope(run)){
       const breathingRoom=run.wind<5;
       run.position='centre';run.other=Math.min(run.maxOther,run.other+1);run.wind=Math.min(5,run.wind+1);
-      run.log='The ref sees the hand on the rope. You reset in the middle'+(breathingRoom?' with a breath back.':'.');
+      run.log='The ref sees the hand on the rope. You reset in the middle'+(breathingRoom?' with a breath back.':'.')+(!kayfabeCanCover(run)?' They’ve recovered enough to close the pin opening.':'');
       run.lastVisual='ropes';run.escapeSide='rival';return true;
     }
     const resolve=run.rivalResolve ?? (run.nearFall?0:run.active.belt?2:1);
@@ -27490,7 +27494,7 @@ function kayfabeCall(run,key,readout=null) {
     if(run.other===0 || cameOffSuplex){
       if(run.other===0)run.other=1;
       run.position='centre';run.lastVisual='rival-rise';run.retreat=0;run.turn++;
-      run.log='You take a breath instead of covering. '+name+' rolls onto one knee and starts getting up.';
+      run.log='You take a breath instead of covering. '+name+' rolls onto one knee and starts getting up.'+(!kayfabeCanCover(run)?' You’ll need another opening for the pin.':'');
       return true;
     }
     run.position='ropes';

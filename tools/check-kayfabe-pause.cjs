@@ -31,6 +31,16 @@ const {resolve}=require('node:path');
    assert.deepEqual([before.other,before.wind,before.position],[0,0,'ropes']);
    assert.match(await move('pin').innerText(),/Reset in the middle rather than cover within reach of the rope/i);
    assert.match(await move('recover').innerText(),/give them room to get up/);
+   const risk=await p.evaluate(()=>{
+    const fresh=()=>({...structuredClone(kayfabeRun),momentum:1});
+    return ['pin','recover'].map(key=>{
+     const run=fresh(),shown=kayfabeMovePreview(run,key).effects.some(effect=>effect.text==='Lose the pin opening');
+     kayfabeCall(run,key);return [shown,kayfabeCanCover(run),run.log];
+    });
+   });
+   for(const [shown,open,log] of risk){
+    assert.equal(shown,true);assert.equal(open,false);assert.match(log,/pin opening|opening for the pin/i);
+   }
    for(const key of ['pin','recover']){
     const box=await move(key).boundingBox();
     assert.ok(box && box.y>=0 && box.y+box.height<=height+1);
