@@ -20852,7 +20852,13 @@ function mountLiveMatchCalls(box,heading,count,open,locked) {
       } else card.removeAttribute('aria-keyshortcuts');
     }
     count.textContent=inspect?'Unavailable moves':page?('More calls · '+(page+1)+'/'+pages):'Pick a move as soon as you’re ready';
-    more.textContent=inspect?'Back to the ring':page<pages-1?'More moves ›':locked.length?'Locked moves ('+locked.length+')': 'First moves';
+    const morePlayable=!inspect && page<pages-1;
+    more.textContent=inspect?'Back to the ring':morePlayable?'More moves':locked.length?'Locked moves ('+locked.length+')': 'First moves';
+    more.toggleAttribute('data-more-playable',morePlayable);
+    if(morePlayable){
+      const arrow=document.createElement('span');arrow.className='live-more-arrow';arrow.textContent='›';arrow.setAttribute('aria-hidden','true');
+      more.append(arrow);more.setAttribute('aria-label','More moves, '+(open.length-(page+1)*3)+' available');
+    }else more.removeAttribute('aria-label');
     more.hidden=pages<=1&&!locked.length;
   };
   more.onclick=()=>{
@@ -21856,6 +21862,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   rejection.setAttribute('role','status');
   rejection.setAttribute('aria-atomic','true');
   const moveCards = boutOptions(b,{includeLocked:true});
+  const signatureCall=careerSignatureRow(b)?.[0];
   for (const [index, [key, usualLabel, missing]] of moveCards.entries()) {
     const suplex=key==='slam' && isDamianSuplex(b);
     const label=suplex?'Call the snap suplex':usualLabel;
@@ -21865,6 +21872,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     button.className = 'choice-btn';
     button.dataset.tactic = key==='play' && !earlyYardDrill(b) && !openingCrowdGain(b) ? 'safe' : key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
+    if(!locked && key===signatureCall)button.dataset.finisherReady='';
     const visual=({ 'earned-bait-drag':'opening-arm-drag','earned-rail-clothesline':'rebound-clothesline','earned-wrist-suplex':'suplex',
       'bell-sidestep':'rebound-send','bell-run-line':'rebound-clothesline','bell-run-hold':'rebound-catch',
       'bell-bait-wrist':'lock','bell-wrist-two':'quick-cradle','bell-wrist-trade':'wrist-payoff-ride',
@@ -28655,6 +28663,10 @@ function renderKayfabe(beat=null,meterBefore=null){
           padGuide.hidden=false;
           for(const move of controls.querySelectorAll('[data-waiting]')){
             move.removeAttribute('data-waiting');move.disabled=move.hasAttribute('data-locked');
+            if(move.dataset.move==='signature' && !move.disabled){
+              move.dataset.finisherReady='';
+              move.querySelector('.ktv-choice-title')?.append(el('span','ktv-finisher-flag','Finisher ready'));
+            }
           }
           if(beforeBeat)[verb.textContent,detail.textContent]=beforeBeat;
           exchangeLine.textContent=run.log;
@@ -28721,6 +28733,10 @@ function renderKayfabe(beat=null,meterBefore=null){
         call.replaceChildren(ComicHud.choiceSilhouette(pose),copy);
         const locked=key==='signature' && !!signatureLocked;
         if(locked){call.dataset.locked='';call.disabled=true;}
+        if(key==='signature' && !locked && !settling){
+          call.dataset.finisherReady='';
+          const label=el('span','ktv-finisher-flag','Finisher ready');title.append(label);
+        }
         if(settling){call.dataset.waiting='';call.disabled=true;}
         const preview=locked?{reason:signatureLocked,effects:[]}:kayfabeMovePreview(run,key);
         const compareRopes=!run.cover && ropeBlocksPin && ['pin','centre','recover'].includes(key);
@@ -28792,6 +28808,13 @@ function renderKayfabe(beat=null,meterBefore=null){
           const ink=el('span',klass);ink.setAttribute('aria-hidden','true');ink.innerHTML=svg;
           table.insertBefore(ink,firstStar);return ink;
         };
+        if(table.hasAttribute('data-mat-impact') && beat.kind!=='splash'){
+          draw('ktv-canvas-echo','<svg viewBox="0 0 300 66" aria-hidden="true">'
+            +'<path class="ktv-echo-ridge" d="M22 30Q150 2 278 30Q228 58 150 60Q68 58 22 30Z"/>'
+            +'<path class="ktv-echo-glint" d="M22 30Q150 2 278 30Q228 58 150 60Q68 58 22 30Z"/>'
+            +'<path class="ktv-echo-ticks" d="M29 26 10 18 M52 21 32 6 M72 54 47 62 M270 24 291 17 M247 19 269 5 M228 54 252 63"/>'
+            +'</svg>');
+        }
         if(beat.kind==='splash'){
           draw('ktv-splash-shadow','');
           if(beat.from?.red?.pose!=='down'){
