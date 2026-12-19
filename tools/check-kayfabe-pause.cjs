@@ -33,6 +33,28 @@ const {resolve}=require('node:path');
    assert.match(await move('recover').innerText(),/give them room to get up/);
    assert.match(await move('pin').innerText(),/\+2 Stamina/);
    assert.match(await move('recover').innerText(),/\+3 Stamina/);
+   async function visibleStakes(key, expected, consequence){
+    const card=move(key);
+    assert.match(await card.locator('.ktv-rope-wind').innerText(),expected);
+    assert.match(await card.locator('.ktv-rope-pin').innerText(),consequence);
+    for(const marker of ['.ktv-rope-wind','.ktv-rope-pin']){
+     const proof=await card.locator(marker).evaluate(el=>{
+      const box=el.getBoundingClientRect(),parent=el.closest('button').getBoundingClientRect();
+      const mid=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
+      return {inCard:box.left>=parent.left && box.right<=parent.right && box.top>=parent.top && box.bottom<=parent.bottom,
+       inWindow:box.width>0 && box.top>=0 && box.bottom<=innerHeight,topmost:el.contains(mid),
+       safe:getComputedStyle(el).color!==getComputedStyle(el).backgroundColor};
+     });
+     assert.deepEqual(proof,{inCard:true,inWindow:true,topmost:true,safe:true});
+    }
+   }
+   await visibleStakes('pin',/\+2 Stamina.*0 → 2\/5/s,/Rival gets a breath/);
+   await visibleStakes('recover',/\+3 Stamina.*0 → 3\/5/s,/Rival recovers more/);
+   const actual=await p.evaluate(()=>{const run=structuredClone(kayfabeRun);kayfabeRun.wind=1;kayfabeRun.momentum=1;renderKayfabe();return run;});
+   await visibleStakes('centre',/−1 Stamina.*1 → 0\/5/s,/Keep the pin opening/);
+   await visibleStakes('pin',/\+2 Stamina.*1 → 3\/5/s,/Lose the pin opening/);
+   if(process.env.CAPTURE)await p.screenshot({path:process.env.CAPTURE+width+'x'+height+'.png',timeout:10000});
+   await p.evaluate(run=>{kayfabeRun=run;renderKayfabe();},actual);
    const balance=await p.evaluate(()=>{
     const actions=['pin','recover','centre'];
     return [0,1,2,3,4,5].flatMap(wind=>[0,1,2].flatMap(other=>[0,1,2,3].flatMap(momentum=>actions.flatMap(key=>{

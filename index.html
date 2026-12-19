@@ -28542,8 +28542,8 @@ function renderKayfabe(beat=null,meterBefore=null){
       const position=run.position==='ropes'?'At the ropes':'Centre ring';
       const rule=kayfabeRuleBill(card);
       const coverRead=run.cover?kayfabeCoverExplanation(run):'';
-      const ropeRead=run.wind>0?'They can grab the rope. Reset in the middle or pull them clear.':
-        'No Stamina to pull them clear. Reset in the middle or take a breather.';
+      const ropeRead=run.wind>0?'A rope grab stops the count. Pull them clear to keep the pin opening, or recover Stamina and let them recover too.':
+        'A rope grab stops the count. You’re out of Stamina: reset to recover, or take a longer breather if they’re down.';
       const reading=header((rule?rule+' · ':'')+card.name+' · '+position,run.cover?'Two count!':kickedOut?'Shoulder up!':ropeBlocksPin?'Too close to the ropes':grounded?'Down in the middle':armTrap?'Arm trapped!':rising?'They’re getting up!':ready?'Pin opening!':adjustment?adjustment.label:'In the ring',
         run.cover?coverRead:ropeBlocksPin?ropeRead:
         kickedOut?({ropes:'Drag them to centre before you cover.',power:'They’re back on their feet, leaning forward.',technical:'Rebuild your opening. Take centre or work another hold.',show:'They’re playing to the front row. Cover again or take the opening for your finisher.'}[kayfabeKickoutProfile(run).kind]||'They broke the cover. Go back to the pin or use another opening.'):
@@ -28667,7 +28667,7 @@ function renderKayfabe(beat=null,meterBefore=null){
         const label=(key==='signature'&&KAYFABE_SIGNATURE_LABELS[run.player])||KAYFABE_MOVES[key].label;
         const read=kayfabeTell(run);
         const call=pick(({pin:kayfabeRivalRope(run)?'Reset in the middle':label,stay:kayfabeChoices(run).length>1?'Stay down · Take the three':label,counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
-          strike:read==='rush'?'Stand and trade':'Hit the opening',recover:grounded?'Let them rise · Catch your breath':'Catch your breath'})[key]||label,
+          strike:read==='rush'?'Stand and trade':'Hit the opening',recover:ropeBlocksPin && kayfabeRecoveryPlan(run).long?'Take a longer breather':grounded?'Let them rise · Catch your breath':'Catch your breath'})[key]||label,
           ()=>{
             const own={...run.damage}, rival={...run.theirDamage}, wasCover=run.cover;
             const before=Object.fromEntries(kayfabeMeters(run).map(([,value,,key])=>[key,value]));
@@ -28723,10 +28723,26 @@ function renderKayfabe(beat=null,meterBefore=null){
         if(locked){call.dataset.locked='';call.disabled=true;}
         if(settling){call.dataset.waiting='';call.disabled=true;}
         const preview=locked?{reason:signatureLocked,effects:[]}:kayfabeMovePreview(run,key);
+        const compareRopes=!run.cover && ropeBlocksPin && ['pin','centre','recover'].includes(key);
+        if(compareRopes){
+          call.dataset.ropeDecision='';
+          const plan=key==='centre'?{wind:-1,closes:false}:kayfabeRecoveryPlan(run,key==='pin');
+          const stakes=el('span','ktv-rope-stakes');
+          const delta=plan.wind<0?'−'+(-plan.wind):'+'+plan.wind;
+          const meter=el('strong','ktv-rope-wind',delta+' Stamina');
+          const total=el('span','ktv-rope-total',run.wind+' → '+(run.wind+plan.wind)+'/5');
+          meter.dataset.tone=plan.wind<0?'cost':'gain';
+          meter.append(total);stakes.append(meter);
+          const pin=el('b','ktv-rope-pin',plan.closes?'Lose the pin opening':
+            key==='centre'?'Keep the pin opening':plan.long?'Rival recovers more':key==='recover'?'Give up space':'Rival gets a breath');
+          pin.dataset.tone=plan.closes?'cost':key==='centre'?'gain':'neutral';
+          stakes.append(pin);copy.append(stakes);
+        }
         copy.append(el('small','ktv-cost',preview.reason));
-        if(preview.effects.length){
+        const extra=compareRopes?preview.effects.filter(effect=>!(/^[+−]\d+ Stamina$/.test(effect.text)||effect.text==='Lose the pin opening')):preview.effects;
+        if(extra.length){
           const receipt=el('span','ktv-effects');
-          for(const effect of preview.effects){
+          for(const effect of extra){
             const chip=el('b','',effect.text);chip.dataset.tone=effect.tone;receipt.append(chip);
           }
           copy.append(receipt);
