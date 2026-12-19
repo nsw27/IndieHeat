@@ -15293,7 +15293,9 @@ function genShow(w){
     if(recall==='threat')bout.b.trust=Math.min(1,bout.b.trust);
     else if(history!=='burned')bout.b.trust=Math.max(3,bout.b.trust);
   }
-  if(history==='overruled' && circuitShortchangesComeback(bout.b))bout.b.heelCut=true;
+  const agenda=annualOpponentAgenda(s,bout.b,o,w,history);
+  if(agenda==='cutoff')bout.b.heelCut=true;
+  if(agenda==='reel')bout.b.reelAgenda=true;
   if (bookedWinCanBeStolen(s,bout.b,o,w)) bout.b.finishSwerve=true;
   const pilot=!s.circuit && o.v==='bcw' && curStage()>=4 && curStage()<7 && !s.f.shedPilot &&
     !o.reply && !o.held && !o.clipCard && !o.carny && !o.publicShow && !o.vague && !o.earnedFeature && !o.rumble &&
@@ -15589,15 +15591,23 @@ function showCallPrepRead(b, approach) {
 }
 const CIRCUIT_APPROACHES=Object.freeze({
   talk:{persona:'pro'},fire:{persona:'face'},
-  'circuit-heel':{persona:'heel',crowd:2,trust:-1,line:'You needle the home fans. They boo you all the way to the bell. Your opponent asks you not to make this about him.'},
-  'circuit-selfish':{persona:'selfish',crowd:1,trust:-1,appeal:2,rep:-1,line:'You get the crew to film your entrance instead of the other wrestler’s. That clip is yours. He notices what you took.'}
+  'circuit-heel':{persona:'heel',crowd:2,trust:-1,line:'You needle the home fans. They boo you all the way to the bell. Your opponent asks you not to make this about him.'}
 });
-function circuitShortchangesComeback(b){
-  return !!b.circuitHeadline && b.circuitHeadline>1 && (b.caller==='bully' || b.caller==='veteran') &&
-    (b.format==null || b.format==='feature') && !b.carny && !b.politics && !b.liberty && !b.tag && !b.interruptions &&
-    !['curfew','camera'].includes(b.production);
+function annualOpponentAgenda(state,b,offer,week,history){
+  // Set at booking, not when the player chooses a promo or a warm-up.
+  // A booked return, short slot, or special stipulation keeps its own story.
+  if(!circuitYear(state) || !b.circuitHeadline || b.circuitHeadline<=1 || b.circuitHeadline>=CIRCUIT_MONTHS ||
+    (b.format!=null && !['standard','feature'].includes(b.format)) || offer.rematch || offer.vague || b.rookie ||
+    b.carny || b.politics || b.liberty || b.tag || b.interruptions || b.storySpot ||
+    history==='trusted' || b.production==='curfew')return '';
+  if(b.caller==='showboat' && !state.f['reelTalk_'+offer.v] &&
+    (['camera','walkup'].includes(b.production) || (b.circuitHeadline+week)%3===0))return 'reel';
+  if(b.production==='camera')return '';
+  if(b.caller==='bully' || b.caller==='veteran' &&
+    (history==='overruled' || (b.production==='local' && (b.circuitHeadline+week)%2===0)))return 'cutoff';
+  return '';
 }
-function recordCircuitApproach(state,b,opponent,approach) {
+function recordCircuitApproach(state,b,approach) {
   const plan=CIRCUIT_APPROACHES[approach];
   if(!plan || !b.circuitHeadline || !circuitYear(state))return null;
   const roles=state.circuit.personas ||= {};
@@ -15607,8 +15617,6 @@ function recordCircuitApproach(state,b,opponent,approach) {
     b.heat=boutLimit(b.heat+plan.crowd,6);
     b.trust=boutLimit(b.trust+plan.trust,4);
   }
-  if(plan.persona==='selfish' && state.peers[opponent]!=='burned')state.peers[opponent]='overruled';
-  if(plan.persona==='selfish' && circuitShortchangesComeback(b))b.heelCut=true;
   b.circuitPersona=plan.persona;
   return plan;
 }
@@ -15620,9 +15628,7 @@ function showCallChoiceRead(it, approach) {
   const angle=CIRCUIT_APPROACHES[approach];
   if(b.circuitHeadline && angle?.line) {
     const heat=boutLimit(b.heat+angle.crowd,6)-b.heat,trust=boutLimit(b.trust+angle.trust,4)-b.trust;
-    return [CIRCUIT_PERSONAS[angle.persona].name,heat?'+'+heat+' Opening Crowd':'Crowd already full',trust?'−1 Starting Trust':'Trust already empty',
-      ...(angle.appeal?choiceStatLabels({ca:angle.appeal,rp:angle.rep}).concat('Opponent remembers next time'):[]),
-      ...(angle.persona==='selfish'&&circuitShortchangesComeback(b)?['Risk: he wants to cut your comeback short']:[])].join(' · ');
+    return [CIRCUIT_PERSONAS[angle.persona].name,heat?'+'+heat+' Opening Crowd':'Crowd already full',trust?'−1 Starting Trust':'Trust already empty'].join(' · ');
   }
   if (['talk','check','fire','lift'].includes(approach))
     return showCallPrepRead({...b, wind:showCallArrivalStamina(it)}, approach)+(b.circuitHeadline && angle?' · '+CIRCUIT_PERSONAS[angle.persona].name:'');
@@ -15856,6 +15862,7 @@ function renderShowCall(it){
     s.f.heard = false;
   }
   if (b.earLine) message += b.earLine;
+  if (canDrive && b.heelCut) message += ' You agree on one comeback before the finish.';
   if (canDrive && b.reelAgenda) message += b.reelRecall==='threat'
     ? ' Shane remembers the front row chanting for you. “My mate’s filming again. I call the comeback this time.” If you trade for a spot, don’t expect him to give you the cue.'
     : b.reelRecall==='useful'
@@ -15909,7 +15916,7 @@ function renderShowCall(it){
     ['talk', b.faceCoach ? 'Walk the rookie through the calls before doors' : 'Walk through the match together'],
     ['check', b.carny === 'party' ? 'Check the ropes with the ref' : 'Check the ring and watch the opener'],
     ['fire', b.carny === 'party' ? 'Get the kids chanting before the bell' : 'Work the aisle before the bell'],
-    ...(b.circuitHeadline ? [['circuit-heel','Wind up the home crowd'],['circuit-selfish','Keep the entrance camera for yourself']] : []),
+    ...(b.circuitHeadline ? [['circuit-heel','Wind up the home crowd']] : []),
     ...(b.carny !== 'party' && hasRingsideCamera(it) ? [['photo', b.production === 'camera' ? 'Talk to the ringside camera operator' : 'Talk to the ringside photographer']] : [])
     ])
   ];
@@ -16004,7 +16011,7 @@ function renderShowCall(it){
 
 const BELL_PREP_LABELS=Object.freeze({
   talk:'Walked through the match',check:'Checked the ring',fire:'Worked the front row',
-  'circuit-heel':'Wound up the home crowd','circuit-selfish':'Put your entrance on camera'
+  'circuit-heel':'Wound up the home crowd'
 });
 function quickBellPrep(bout,approach){
   const b=bout.b;
@@ -16043,7 +16050,7 @@ function takeShowCall(it, approach){
       const dealt = settlePolitics(bout, approach);
       s.q.splice(s.qi, 1, R({ ...payoff, speaker:'The Promoter', head:dealt.head, txt:dealt.txt+crewLine+passengerLine, e:{...trip,...dealt.e,...(arrival.body ? {bod:(dealt.e?.bod || 0)-arrival.body} : {})}, look:'wrestler', mood:'a' }), ...circuitMicQueue(bout), bout);
     } else {
-    const angle=recordCircuitApproach(s,bout.b,bout.opp,approach);
+    const angle=recordCircuitApproach(s,bout.b,approach);
     let setup;
     if(angle?.line)setup=angle.line;
     else if(bout.b.reelAgenda && ['reel-all','reel-trade','reel-no'].includes(approach)){
@@ -16090,7 +16097,7 @@ function takeShowCall(it, approach){
       : setup + (!s.circuit ? showTripPaidLine(it,lift) :
         bout.venue === 'av' ? ' Fuel, parking, food and gear for the show cost you fifty.' : '');
     const joined=[...entranceMicQueue(bout),...circuitMicQueue(bout),bout];
-    const effects=lift?{bod:-2}:{...trip,...(practiced?{sk:1}:{}),...(angle?.appeal?{ca:angle.appeal,rp:angle.rep}:{})};
+    const effects=lift?{bod:-2}:{...trip,...(practiced?{sk:1}:{})};
     if(quickBellPrep(bout,approach)){
       const {old,real}=applyEffects(effects);
       const heading=BELL_PREP_LABELS[approach];

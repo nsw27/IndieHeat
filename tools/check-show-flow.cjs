@@ -29,6 +29,27 @@ const {resolve}=require('node:path');
     s.q=[{t:'call',w,ctx,bout:it,history:null,fare}];s.qi=0;busy=false;showScreen('play');buildTimeline();show();finishTyping();
     return {fare,pay:date.pay,venue:date.v};
    };
+   window.agendaCall=(kind='cutoff',history=null)=>{
+    // Find a real generated headline and opponent without overriding either.
+    startCircuitRun('Sam','Test','original');
+    const opp=kind==='reel'?'Shane Danger':'Rocco Steel';
+    for(let seed=1;seed<=100;seed++)for(let month=2;month<12;month++){
+     s.circuit.seed=seed;
+     const date=circuitHeadline(month,s),w=date.w;
+     if((date.format!=null && !['standard','feature'].includes(date.format)) ||
+        !(kind==='reel'?['camera','walkup']:['local','community']).includes(SHOW_CARDS[date.v].production))continue;
+     const pool=bookingOpponentPool(s,date.v);
+     if(!pool.includes(opp))continue;
+     Object.assign(s,{mode:'month',monthN:month,mon:300,bod:80,sk:5,rp:18});
+     s.peers=history?{[opp]:history}:{};
+     s.mo={n:month,offers:[date],notices:[],cal:[{},{},{},{}],picked:[date.id],played:0};s.mo.cal[w].show=date.id;
+     const call=genShow(w).find(q=>q.t==='call');
+     if(call?.bout.opp!==opp || call.bout.b.politics || call.bout.b.liberty)continue;
+     s.q=[call];s.qi=0;busy=false;showScreen('play');buildTimeline();show();finishTyping();
+     return {opp,fare:dueFare(date),pay:date.pay,cut:!!call.bout.b.heelCut,reel:!!call.bout.b.reelAgenda};
+    }
+    throw Error('No actual headline booking for '+kind);
+   };
   });
   const call=k=>p.locator('[data-show-approach='+k+']');
   const opening=()=>p.evaluate(()=>({type:s.q[s.qi]?.t,mon:s.mon,skill:s.sk,played:s.mo.played,b:s.q[s.qi]?.b,valid:validState(s)}));
@@ -59,26 +80,43 @@ const {resolve}=require('node:path');
   await call('do-finish').click();
   assert.equal(await p.evaluate(()=>s.q[s.qi].t),'res','Disputed finish response should remain');
 
-  const circuit=await p.evaluate(()=>seedCall(true));
-  await call('circuit-selfish').click();
-  // A genuine mic segment remains a choice; skip its test fixture only
-  // after proving it is still present, rather than a generic prep receipt.
-  if(await p.evaluate(()=>s.q[s.qi].t)==='circuit-mic'){
-   await p.evaluate(()=>{s.q.splice(s.qi,1);renderQ();finishTyping();});
+  const friendly=await p.evaluate(()=>agendaCall('cutoff','trusted'));
+  assert.equal(friendly.cut,false,'Established trusted partner should not cut on this repeat');
+  const angles=['talk','check','fire','circuit-heel'];
+  for(const angle of angles){
+   const circuit=await p.evaluate(()=>agendaCall());
+   assert.equal(circuit.cut,true,'Opponent should have his agenda before player input');
+   assert.equal(await call('circuit-selfish').count(),0);
+   assert.match(await p.locator('#dialogue').textContent(),/agree on one comeback/);
+   await call(angle).click();
+   if((await opening()).type==='res')await next();
+   if(await p.evaluate(()=>s.q[s.qi].t)==='circuit-mic')
+    await p.evaluate(()=>{s.q.splice(s.qi,1);renderQ();finishTyping();save();});
+   const annual=await opening();
+   assert.deepEqual([annual.type,annual.mon,annual.played,annual.b.heelCut,annual.valid],['bout',300-circuit.fare,1,true,true]);
+   assert.equal(await p.evaluate(opp=>s.peers[opp],circuit.opp),undefined,'Preparation must not create the feud');
+   if(angle==='talk'){await p.reload();await p.locator('#circuitBtn').click();await p.locator('#resumeCircuit').click();assert.equal((await opening()).b.heelCut,true);await init();}
+   await p.evaluate(()=>{Object.assign(s.q[s.qi].b,{phase:2,wind:4,heat:4});renderQ();finishTyping();});
+   assert.match(await p.locator('#choices').textContent(),/Accept the short match/);
+   await move(angle==='talk'?'call-comeback':'concede-cut');await next();
+   const response=await opening();
+   assert.equal(response.b.cutoffState,angle==='talk'?'recovered':'conceded');
+   assert.equal(response.b.phase,angle==='talk'&&response.b.format==='feature'?4:3);
+   if(response.b.phase===4){await move('go-home');await next();}
+   await move('safe-singles');await next();
+   assert.deepEqual(await p.evaluate(()=>[s.q[s.qi].kind,s.q[s.qi].real.mon,s.q.slice(s.qi).filter(x=>x.kind==='env').length]),['match',circuit.pay,0]);
   }
-  const annual=await opening();
-  assert.deepEqual([annual.type,annual.mon,annual.played,annual.b.circuitPersona],['bout',300-circuit.fare,1,'selfish']);
-  assert.equal(await p.evaluate(()=>s.peers['Rocco Steel']),'overruled');
-  // Confirm that the shared pressure resolver can act on a normal Circuit
-  // card in a non-camera/curfew house, independent of the seed's venue.
-  assert.deepEqual(await p.evaluate(()=>{
-   const card={...s.q[s.qi].b,circuitHeadline:3,phase:2,production:'local',politics:null,liberty:false};
-   card.heelCut=circuitShortchangesComeback(card);
-   return [card.heelCut,boutOptions(card).some(([key])=>key==='call-comeback')];
-  }),[true,true]);
-  await p.evaluate(()=>{s.q[s.qi].b.phase=3;renderQ();finishTyping();});
-  await move('safe-singles');await next();
-  assert.deepEqual(await p.evaluate(()=>[s.q[s.qi].kind,s.q[s.qi].real.mon,s.q.slice(s.qi).filter(x=>x.kind==='env').length]),['match',circuit.pay,0]);
+  const reel=await p.evaluate(()=>agendaCall('reel'));
+  assert.deepEqual([reel.cut,reel.reel],[false,true]);
+  assert.match(await p.locator('#dialogue').textContent(),/runs through the moves he wants for his reel/);
+  await call('reel-trade').click();
+  await next();
+  if(await p.evaluate(()=>s.q[s.qi].t)==='circuit-mic')
+   await p.evaluate(()=>{s.q.splice(s.qi,1);renderQ();finishTyping();save();});
+  assert.equal((await opening()).valid,true);
+  await p.evaluate(()=>{Object.assign(s.q[s.qi].b,{phase:2,wind:4,heat:4,trust:3});renderQ();finishTyping();});
+  await move('trade-his-reel');
+  assert.equal((await opening()).b.reelDelivered,'trade');
 
   // Keep the opening as a distinct show and keep the Invisible Man
   // exhibition on the way into episode three.
@@ -95,7 +133,7 @@ const {resolve}=require('node:path');
   await p.locator('#ktvControls button').filter({hasText:/Dare them to boo/}).click();
   assert.ok(await p.getByRole('button',{name:'Start match',exact:true}).isVisible());
   assert.deepEqual(errors,[]);
-  console.log(width+'×'+height+': Story direct prep, retained pay and backstage choices; Circuit pays once on recap and keeps pressure; Kayfabe angle to bell, premiere intact.');
+  console.log(width+'×'+height+': Story direct prep, retained pay and backstage choices; Circuit pays once, opponents initiate cutoff and reel disputes; Kayfabe angle to bell, premiere intact.');
   await p.close();
  }
  }finally{await b.close();}

@@ -716,7 +716,7 @@ function boutExchange(b) {
     moves:{
       'ask-opening': {label:'Quietly ask him for one clean opening · He may give it'},
       'quick-counter': {label:'Take a quick counter while they’re still with you · Costs breath'},
-      'concede-cut': {label:'Let him take it · You keep the job · They’ll see who asked for the time'}
+      'concede-cut': {label:'Accept the short match and keep the agreed finish'}
     }
   };
   if (heelMayCut(b) && !b.storySpot) return {
@@ -724,7 +724,7 @@ function boutExchange(b) {
     moves:{
       'call-comeback': {label:'Call the comeback before he brings it home · He wanted the time'},
       'give-hope': {label:'Give the front row one glimpse · Then give it back'},
-      'concede-cut': {label:'Let him take it · You keep the job · They’ll see who asked for the time'}
+      'concede-cut': {label:'Accept the short match and keep the agreed finish'}
     }
   };
   if (b.mask && b.heelCharacter && HEEL_EXCHANGES[b.phase]) {
@@ -2765,7 +2765,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       b.position = 'centre';
       b.wind++;
       b.heat--;
-      text = 'You nod to bring it home. He wanted the time. You gave it to him. The ref moves in for the agreed finish. A few people sit back before the count. You kept the job. They saw who asked for it.';
+      text = 'You nod to bring it home. He wanted the time. You gave it to him. The ref moves in for the agreed finish. A few people sit back before the count. They saw who asked to end it early.';
     } else if (move === 'ask-opening' || move === 'quick-counter') {
       const counter = move === 'quick-counter';
       const works = counter ? b.wind >= 2 && b.heat >= 3 : b.wind >= 1 && (b.trust >= 2 || b.heat >= 3);
