@@ -6967,7 +6967,7 @@ function matchReactionArt(b,opponent) {
   // The betrayal is a separate story beat, never a preview on the tag apron.
   if (b.turnDisplayed) return b.johnnyAngle && opponent==='Robby' ? art.robbyTurn : '';
   if (b.tag || b.drill || b.last?.result) return '';
-  if (opponent==='Rocco Steel' && !b.last && (pressureReply(b)==='rocco' || b.phase===1 && b.caller==='bully')) return art.roccoPressure;
+  if (opponent==='Rocco Steel' && !b.last && (pressureReply(b)==='rocco' || comebackScouting(b)==='planted' || b.phase===1 && b.caller==='bully')) return art.roccoPressure;
   if (opponent==='Shane Danger' && !b.last && (shaneLiveRead(b) || reelComebackRead(b)==='stolen')) return art.shaneCamera;
   if (opponent==='Lucky Lachlan' && (!b.last && pressureReply(b)==='lucky' || b.last?.move==='lucky-join-in'))
     return 'assets/kayfabe/poses/lucky.webp';
@@ -17987,8 +17987,8 @@ function matchMoveBeat(last, b) {
   const {move,motion}=last;
   if (move==='ground-leg-drop') return 'leg-drop';
   if (move==='ground-elbow-drop') return 'elbow-drop';
-  if (['reply-power-drag','reply-rope-drag','wrist-payoff-drag','shed-arm-drag'].includes(move))return 'arm-drag';
-  if(['shed-rally','shed-steal-back'].includes(move))return 'clothesline';
+  if (['reply-power-drag','reply-rope-drag','wrist-payoff-drag','shed-arm-drag','payoff-go-behind'].includes(move))return 'arm-drag';
+  if(['shed-rally','shed-steal-back','payoff-cut-pose'].includes(move))return 'clothesline';
   if (['reply-tech-line','reply-show-line'].includes(move))return 'clothesline';
   if (move==='chest-chop' && motion==='strike')return 'chop';
   if (move==='pair-hot' && b?.tag?.hotRun==='ready' && motion==='tag') return 'clothesline';
@@ -21319,6 +21319,10 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
 
   if(storyRopePanel(b,last))ringCue.textContent='ROPE BREAK · NO FALL';
   if(last?.move==='cut-wrist-switch' && !result)ringCue.textContent='HAMMERLOCK REVERSAL';
+  if(!last && !turn) {
+    const rivalRead=comebackScouting(b);
+    if(rivalRead)ringCue.textContent={planted:'HE’S BRACED',wrist:'HE REACHES FOR THE WRIST',pose:'HE WANTS THE CHANT'}[rivalRead];
+  }
   if(last?.move==='wrist-payoff-ride' && !result)ringCue.textContent='WRIST CONTROL';
   if (last?.move==='pair-corner-slip' && !result)ringCue.textContent='HOLD SLIPPED · REF SEES THE TAG LANE';
   if (last?.move==='pair-hot-screen' && !result) ringCue.textContent='ROBBY SCREENS THE APRON · YOU STAY LEGAL';
@@ -21942,7 +21946,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   if (moveCards.some(([, , missing]) => missing.length)) choices.append(rejection);
   const live=continuousMatch(it);
   arrangeMatchCalls(choices,live);
-  if(!live && inRingPayoff(b)) mountRingPayoff(it,choices);
+  if(!live && inRingPayoff(b) && !comebackScouting(b)) mountRingPayoff(it,choices);
   syncExchangeScore();
   updateBoutCamera();
 }
@@ -21959,6 +21963,8 @@ const COMPACT_MATCH_CALLS={
   flash:'Quick escape',slam:'Big slam','catch-showboat':'Cut in on his pose',
   'wait-crowd':'Stay down and breathe',
   'wrist-payoff-drag':'Arm drag from the wrist','wrist-payoff-ride':'Ride the wrist',
+  'payoff-go-behind':'Feint and take him down','payoff-plant-go-home':'Go to the short finish',
+  'payoff-cut-pose':'Clothesline through the pose','payoff-share-rail':'Trade the chant',
   'opening-arm-drag':'Opening arm drag','quick-cradle':'Inside cradle','cut-wrist-switch':'Hammerlock reversal',
   'reply-power-drag':'Counter arm drag','reply-power-headlock':'Catch the wrist','reply-tech-hammer':'Follow into a hammerlock',
   'reply-tech-line':'Short clothesline','reply-show-line':'Clothesline the pose','reply-show-wrist':'Wait and take the wrist',

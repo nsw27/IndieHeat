@@ -20,7 +20,7 @@ const {pathToFileURL}=require('node:url');
      if(!wrestleBeat(b,key,{random:()=>.97}))throw Error('Cannot call '+key);
      return {quote,actual:[b.wind-before[0],b.trust-before[1],b.heat-before[2]],last:b.last};
     };
-    const shared={...base(),ringTrade:'shared'}, selfish={...base(),ringTrade:'took'};
+    const shared={...base(),ringTrade:'shared',production:'camera'}, selfish={...base(),ringTrade:'took',production:'camera'};
     const cooperation=advance(shared,'payoff-wrist').actual;
     const reset=advance(selfish,'payoff-ground').actual;
     const attack=base(), power=advance(attack,'payoff-push'), afterPower=attack.groundDrop;

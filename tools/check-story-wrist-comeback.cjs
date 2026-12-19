@@ -8,7 +8,7 @@ const {pathToFileURL}=require('node:url');
   for(const [width,height] of [[1366,768],[1280,480]]){
    const p=await browser.newPage({viewport:{width,height}}), errors=[];
    p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(10500);
-   await p.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href).replace(/\?.*$/,''));
+   await p.goto((process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')).href).replace(/\?.*$/,'')+'?classic-match');
    const proof=await p.evaluate(()=>{
     s=freshState();Object.assign(s,{name:'Sam',ringName:'Bushido',babyfaceNamed:true,stageSeen:4,scene:story.findIndex(sc=>sc.stage===4),step:0});
     const fixture=(patch={})=>{

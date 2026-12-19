@@ -289,7 +289,7 @@ function nextBoutPhase(b) {
   if (b.phase===2 && b.tag?.hotRun==='ready' && b.inRingInjury) return 3;
   if (b.controlLostAt != null && b.controlLostAt===b.phase) return 3;
   if (['lawn-cut-cake','shed-go-home'].includes(b.last?.move)) return 3;
-  if (b.phase === 2 && (['wrap','reel-let-go'].includes(b.last?.move) || b.cutoffState === 'conceded')) return 3;
+  if (b.phase === 2 && (['wrap','reel-let-go','payoff-plant-go-home'].includes(b.last?.move) || b.cutoffState === 'conceded')) return 3;
   const order = boutPhaseOrder(b);
   return order[order.indexOf(b.phase) + 1] ?? 3;
 }
@@ -838,7 +838,35 @@ function inRingPayoff(b) {
     !b.comebackWaited && !b.storySpot && !b.cutoffState && b.controlLostAt==null &&
     !pressureReply(b) && !opponentTell(b) && !crowdRallyCue(b);
 }
+// Read the actual first two exchanges, not a hidden counter roll. Specific
+// authored opponents, venue spots and injury choices still take precedence.
+function comebackScouting(b) {
+  if(!inRingPayoff(b) || !b.ringTrade || b.storyWrist || !groundedWrestlingCalls(b) ||
+     ['camera','curfew'].includes(b.production))return '';
+  if(b.caller==='bully' && (b.matchThread==='ropes' || b.ringTrade==='took'))return 'planted';
+  if(b.caller==='veteran' && b.matchThread==='wrist')return 'wrist';
+  if(b.caller==='showboat' && (b.matchThread==='crowd' || b.ringTrade==='took'))return 'pose';
+  return '';
+}
+const SCOUTED_COMEBACKS=Object.freeze({
+  planted:[
+    ['payoff-go-behind','Feint the dropkick, go behind and take him down'],
+    ['payoff-plant-go-home','Take the short match and keep the booked fall']
+  ],
+  wrist:[
+    ['wrist-payoff-drag','Turn their reach into an arm drag'],
+    ['wrist-payoff-ride','Ride the wrist and get a breath']
+  ],
+  pose:[
+    ['payoff-cut-pose','Cut the pose short with a clothesline'],
+    ['payoff-share-rail','Turn his pose into a call-and-response']
+  ]
+});
 function matchThreadCue(b) {
+  const read=comebackScouting(b);
+  if(read==='planted')return 'He plants both boots and waits for you to run at him. Sell the same start and change direction, or save your body and bring it home.';
+  if(read==='wrist')return 'He reaches for the wrist you started with. You can turn his reach into a takedown or stay with the hold and get some breath back.';
+  if(read==='pose')return 'He turns his back and tries to lead the chant himself. Cut the pose off, or make the two of you the reason the crowd answers.';
   const response=b.ringTrade==='shared' ? 'You gave him his shot. Now he feeds you the opening. ' :
     b.ringTrade==='took' ? 'You stole his spot earlier. He’s keeping the next call close. ' :
     b.ringTrade==='paced' ? 'The break gave you room. He’s waiting to see what you call next. ' : '';
@@ -849,6 +877,9 @@ function matchThreadCue(b) {
   })[b.matchThread] || '');
 }
 function payoffRingCalls(b) {
+  const read=comebackScouting(b);
+  if(read)return [...SCOUTED_COMEBACKS[read],
+    ['payoff-ground',read==='planted'?'Take the hold and keep the match going':'Keep it grounded and give the room a breath']];
   const headline={
     wrist:['payoff-wrist','Slip the wrist hold'],
     ropes:['payoff-ropes','Pay off the opening dropkick'],
@@ -1019,7 +1050,7 @@ function canOpenGroundDrop(b,move,motion) {
     b.bushidoGear!==false && !b.restricted && !b.careerAccess?.restricted && !['timed','rumble'].includes(b.format) &&
     (b.phase===0 && move==='rush' && motion==='strike' ||
       b.phase===2 && ((move==='slam'||move==='suplex'&&b.wind>=1)&&motion==='slam' ||
-        ['body-rebound','rebound-clothesline','rebound-dropkick','payoff-ropes','payoff-push','wrist-payoff-drag'].includes(move)&&motion==='strike'));
+        ['body-rebound','rebound-clothesline','rebound-dropkick','payoff-ropes','payoff-push','payoff-go-behind','payoff-cut-pose','wrist-payoff-drag'].includes(move)&&motion==='strike'));
 }
 function boutCue(b) {
   if(groundDropWindow(b)) return nearRopes(b)
@@ -1442,7 +1473,7 @@ function matchMoveRequirements(b, key) {
   if (key==='declan-give') wind(1);
   if (key==='rocco-switch') wind(1);
   if (key==='rocco-stand') wind(2);
-  if (key==='lucky-cut-in') wind(1);
+  if (['lucky-cut-in','payoff-go-behind','payoff-cut-pose'].includes(key)) wind(1);
   if (['payoff-wrist','payoff-crowd'].includes(key) && b.ringTrade!=='shared') wind(1);
   if (key==='payoff-wrist') trust(2);
   if (key==='payoff-ropes' && b.ringTrade==='took') trust(3);
@@ -1952,6 +1983,10 @@ function matchChoiceHint(b, key) {
     case 'declan-break': return 'Ref forces a break. No new fall · You stay by the ropes';
     case 'declan-reverse': return 'Take control without another fall · Make him follow your lead';
     case 'declan-give': return 'Fastest way to get him back on the plan · Another hard landing';
+    case 'payoff-go-behind': return 'Use his planted feet against him · Centre ring · Can open a mat follow-up';
+    case 'payoff-plant-go-home': return 'End the struggle now · Skip the extra near fall · Same booked finish';
+    case 'payoff-cut-pose': return 'Take the crowd back · He resents being cut off';
+    case 'payoff-share-rail': return 'Get a breath without taking another fall · Build Trust';
     case 'payoff-wrist': return b.ringTrade==='shared'?'He feeds the escape · No Stamina spent':'Escape on your feet · No extra Body wear';
     case 'payoff-ropes': return 'Make him brace too early for the repeat · Near the ropes · +1 Crowd Appeal if you keep the finish';
     case 'payoff-crowd': return b.ringTrade==='shared'?'He feeds the comeback · No Stamina spent':'Turn the early cheer into a chant · Come back on your feet';
@@ -2237,6 +2272,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   if(earlyYardDrill(b))return resolveYardDrill(b,move,delivery,preview);
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   const tagRepBefore=b.tagCraftRep||0;
+  const scouted=comebackScouting(b);
   if(b.phase===2 && b.storyWrist)delete b.storyWrist;
   const breatherChance=breatherRisk(b,move);
   const tradeResponse=ringTradeResponse(b,move);
@@ -2273,9 +2309,11 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     } else text+=' He turns in and gives you the next call.';
   } else if (move==='wrist-payoff-drag'){
     b.heat+=2;b.position='centre';motion='strike';
+    if(scouted==='wrist')b.delivered=true;
     text='He reaches for the same wrist. You slip outside and turn the reach into a clean arm drag. This time the front row sees it coming.';
   } else if (move==='wrist-payoff-ride'){
     b.wind++;b.heat++;b.position='centre';motion='lock';
+    if(scouted==='wrist')b.delivered=true;
     text='You catch the reach again and keep the wrist. The front row has seen who’s in control, and you get a breath without stepping away.';
   } else if (move==='opening-arm-drag') {
     b.wind--; b.heat+=2; b.position='centre'; motion='strike';
@@ -2607,7 +2645,22 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text='You let Lucky bring his case. He’s still pleading when the ref waves for you both to get back to work. You’ve caught your breath, but it takes a beat for the room to come back with you.';
     }
   } else if (move.startsWith('payoff-')) {
-    if(move==='payoff-wrist'){
+    if(move==='payoff-go-behind'){
+      b.wind--;b.heat+=2;b.trust--;b.position='centre';motion='strike';
+      b.delivered=true;
+      text='You sell the first step of the dropkick. He plants for it. You step the other way, catch his reach and take him over in the middle.';
+    } else if(move==='payoff-plant-go-home'){
+      b.wind+=2;b.heat-=2;b.trust++;b.position='centre';motion='lock';
+      text='You give him the hold he wants, and use it to call the short finish. You get a breath back. The room never gets the comeback it was waiting for.';
+    } else if(move==='payoff-cut-pose'){
+      b.wind--;b.trust--;b.heat+=3;b.position='centre';motion='strike';
+      b.delivered=true;
+      text='He turns to claim the chant and leaves his side open. Your clothesline brings him down where the whole room can see it. He knows you took his moment back.';
+    } else if(move==='payoff-share-rail'){
+      b.wind++;b.trust++;b.heat+=b.ringTrade==='shared'?2:1;b.position='centre';motion='lock';
+      b.delivered=true;
+      text='You wait for his chant, then answer it from the other side of the ring. The rows trade the noise between them. He turns back into the hold and gives you a breath.';
+    } else if(move==='payoff-wrist'){
       if(b.ringTrade!=='shared')b.wind--;
       b.trust++;b.heat++;b.position='centre';motion='lock';
       text=b.ringTrade==='shared'?'He loosens the grip on the cue you earned. You slip it without spending a breath.':'You slip his grip and take centre ring. He turns around a step too late.';
