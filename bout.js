@@ -664,10 +664,14 @@ function rookieMentorExchange(b) {
 function redgumExchange(b) {
   if(!b.redgumPilot || b.inRingInjury || (b.phase!==1 && b.phase!==2))return null;
   if(b.phase===1) return {
-    cue:'He ignores your signal and asks for another cutoff. Bargain for your comeback, take it yourself, or protect your body.',
+    cue:'He ignores your signal. “One more for me.” Give him the extra fall, bargain for a short exchange without it, or bring the match home.',
     moves:{
       'shed-sell':{label:'Give him the extra cutoff. Ask for your opening',heat:1,trust:1,wind:1,wear:1,motion:'bump',position:'centre',
         text:'He catches you with the forearm. You go to a knee. “You got another one. Now give me mine.” He didn’t have to ask you for that extra fall. He does have to answer you now.'},
+      'shed-cut-deal':{label:'Offer him the hold, not another fall',heat:-1,trust:1,position:'centre',motion:'lock',
+        text:b.redgumResetTraining
+          ? 'You use the reset you practised: offer him the wrist, not another fall. He gets a chance to slow you down without dropping you again. “Make your next one quick.” The front row goes quiet while you talk.'
+          : 'You offer him the wrist instead of another fall. He puts the hold on where his mates can see it. “Fine. One quick one, then we’re done.” The room waits while you get your arm free.'},
       'shed-go-home':{label:'Tell the ref to bring it home now',heat:-1,position:'centre',motion:'lock',
         text:'You tell the ref you’re going to the agreed fall now. He gets the word across. No more bumps to pad the regular’s time, but the comeback is gone.'},
       'shed-break':{label:'Take the rope break and get your breath',wind:2,position:'ropes',motion:'rope-break',
@@ -679,11 +683,12 @@ function redgumExchange(b) {
   const accounted=b.redgumPressure==='sold';
   return {
     cue:accounted?'He finally gives you the signal. Take the comeback you agreed on.':
+      b.redgumPressure==='deal'?'He’s keeping the hold on just long enough for his mates to see it. You have one quick counter before the finish.':
       b.redgumPressure==='taken' && b.heat>=4?'He turns away to soak up the noise. You can use the opening without his permission.':
       'Your planned opening is gone. You can still bring the match home safely.',
     moves:{
       ...(accounted && b.wind>0 && b.redgumPrep==='wrist'?{'shed-arm-drag':{
-        label:'Catch the wrist and snap him over',wind:-1,trust:1,heat:2,motion:'strike',position:'centre',
+        label:'Catch the wrist and snap him over',wind:-1,trust:1,heat:3,motion:'strike',position:'centre',
         text:'You catch the second reach and snap him over. He rolls through the arm drag and gets right back to you. The front row can see exactly when the match turned.'}}:{}),
       ...(accounted && b.wind>0 && b.redgumPrep==='rail'?{'shed-rally':{
         label:'Rise with the claps and hit the clothesline',wind:-1,heat:3,motion:'strike',position:'centre',
@@ -691,7 +696,10 @@ function redgumExchange(b) {
       ...(b.redgumPressure==='taken' && b.heat>=4 && b.wind>0?{'shed-steal-back':{
         label:'Use the roar to catch him with a clothesline',heat:2,trust:-1,wind:-1,motion:'strike',position:'centre',
         text:'He turns to take the noise for himself. You catch him with the clothesline before he turns back. The crowd buys it; back by the curtain he won’t call it a favour.'}}:{}),
-      ...(b.wind>0?{'shed-counter':{label:'Catch him with a short counter',heat:1,wind:-1,motion:'strike',position:'centre',
+      ...(b.redgumPressure==='deal' && b.wind>0 ? {'shed-deal-counter':{
+        label:'Slip his hold into a quick arm drag',wind:-1,heat:2,motion:'strike',position:'centre',
+        text:'You wait for the second turn and snap him over. He rolls through to his feet. No second fall for you, and the front row gets the one clean exchange he said you could have.'}} : {}),
+      ...(b.wind>0 && b.redgumPressure!=='deal'?{'shed-counter':{label:'Catch him with a short counter',heat:1,wind:-1,motion:'strike',position:'centre',
         text:'You turn his next reach into a short counter. It gets a reaction, but neither of you adds the rehearsed spot.'}}:{}),
       'shed-reset':{label:'Turn out of the hold and reset in centre',wind:1,trust:1,motion:'lock',position:'centre',
         text:'You turn out without taking a fall. He follows you into the middle. There’s enough left in both of you to give the room the agreed finish.'}
@@ -1664,6 +1672,8 @@ function matchMoveRequirements(b, key) {
     const back=Math.min(12,(b.regional?.back||0)+(b.strain?.back||0));
     if (back>=5) missing.push('Back strain '+back+'/12 · let it settle below 5');
   }
+  if(key==='shed-cut-deal' && !b.redgumResetTraining)trust(3);
+  if(key==='shed-deal-counter')wind(1);
   if (key==='face-aisle' && b.expoCrowdPlan || ['expo-rail-clothesline','expo-centre-drag'].includes(key))wind(1);
   if (key==='expo-aisle-dropkick'){
     wind(2);
@@ -1943,8 +1953,9 @@ function boutOptions(b, {includeLocked = false} = {}) {
     if (missing.length) return includeLocked ? [[...letGo,[]],[...reclaim,missing]] : [letGo];
     return includeLocked ? [[...reclaim,[]],[...letGo,[]]] : [reclaim,letGo];
   }
-  if(expoAudienceBeat(b)){
-    const rows=Object.entries(expoAudienceBeat(b).moves).map(([key,move])=>[key,move.label,matchMoveRequirements(b,key)]);
+  const scriptedCrowd=redgumExchange(b) || expoAudienceBeat(b);
+  if(scriptedCrowd){
+    const rows=Object.entries(scriptedCrowd.moves).map(([key,move])=>[key,move.label,matchMoveRequirements(b,key)]);
     return includeLocked ? rows : rows.filter(row=>!row[2].length).map(row=>row.slice(0,2));
   }
   if(gabeComeback(b)) {
@@ -2115,6 +2126,8 @@ function matchChoiceHint(b, key) {
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Hard on a sore knee';
     case 'merc-chokeslam': return 'Merc’s signature · Big boos and the booked pin';
     case 'merc-powerbomb': return '−4 Stamina · −2 Body · +4 Crowd · Give Rocco room for his comeback';
+    case 'shed-cut-deal': return 'No bump · Give him his hold to unlock one quick comeback';
+    case 'shed-deal-counter': return 'Counts as the comeback · Keep the agreed pin';
     case 'face-aisle': if(b.expoCrowdPlan)return 'Sets up a dropkick facing the aisle';break;
     case 'hold-front-row': if(b.expoCrowdPlan)return 'Sets up a clothesline on the chant';break;
     case 'keep-sequence': if(b.expoCrowdPlan)return 'Keep your breath and Lucky’s trust; give up the big crowd opening';break;
@@ -3190,8 +3203,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     if (move==='framehouse-slip') {b.delivered=true;b.reelTake='frame';}
     if(move==='shed-sell'){b.redgumPressure='sold';if(calledVeteranStrike(b))npcAction='strike';}
     if(move==='shed-intercept')b.redgumPressure='taken';
+    if(move==='shed-cut-deal')b.redgumPressure='deal';
     if(['shed-break','shed-go-home'].includes(move))b.redgumPressure='changed';
-    if(['shed-arm-drag','shed-rally','shed-steal-back'].includes(move))b.redgumSpot=true;
+    if(['shed-arm-drag','shed-rally','shed-steal-back','shed-deal-counter'].includes(move))b.redgumSpot=true;
   } else if (move === 'trained') {
     b.prep.drilled = false;
     if (b.tag) {

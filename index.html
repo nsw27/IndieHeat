@@ -15420,7 +15420,8 @@ function genShow(w){
     !bout.b.careerAccess?.restricted && s.mon>=dueFare(o);
   if(pilot){
     Object.assign(bout.b,{redgumPilot:true,format:'sprint',finish:bookedWin?'win':'loss',liberty:false,heelCut:false});
-    delete bout.b.ringPersona;delete bout.b.liveRingTactics;delete bout.b.ropeRunEnabled;
+    delete bout.b.ringPersona;delete bout.b.liveRingTactics;delete bout.b.ropeRunEnabled;delete bout.b.groundDropEnabled;
+    if(s.f.trainedWithCobra || s.f.shedAskedForCue)bout.b.redgumResetTraining=true;
     s.f.shedPilot='started';
   }
 
@@ -15871,7 +15872,8 @@ function renderRedgumPilot(it){
   meetStoryPerson(null,bout.opp);setLeft('d');
   setRight(opponentFace(b,bout.opp),'n',bout.opp,'Tonight’s opponent');
   $('speaker').textContent='At the curtain';$('speaker').className='speaker';$('beat').textContent='Redgum · One short match';
-  dl.className='dialogue';dl.textContent='Tara: “Give them a comeback they can see and keep the fall. Do both and I’ll put you on the next paid card.” The regular has already asked for his own music to play longer.';
+  dl.className='dialogue';dl.textContent='Tara: “Land a comeback, finish with at least 4 Crowd, and keep the agreed pin. Do that and I’ll put you on the next paid card.” The regular’s already asked for more time for his entrance.'+
+    (b.redgumResetTraining?' You know a wrist reset that can give him some time without taking another fall.':'');
   box.replaceChildren();
   const panel=document.createElement('section');panel.className='shed-pilot-decision';
   const banner=document.createElement('header');
@@ -15902,19 +15904,21 @@ function renderRedgumPilot(it){
 function redgumEnvelope(it){
   return R({kind:'redgum-purse',speaker:'Tara',head:'The $50 envelope',w:it.w,
     txt:'The envelope has the $50 she quoted. You don’t have to ask for it twice.',
-    e:{mon:50},ctx:afterMatchContext(it.ctx,false),mood:'n'});
+    e:{mon:50},paySlip:{v:it.venue,promised:50,gross:50,withheld:0},firstPayEligible:true,ctx:afterMatchContext(it.ctx,false),mood:'n'});
 }
 function redgumPilotResult(it,result){
   const b=it.b, kept=!result.method&&!result.fumbled&&!result.changedFinish&&!result.opponentChanged&&result.won===(b.finish==='win');
   if(!b.redgumPilot)return '';
-  s.f.shedPilot=kept&&b.redgumSpot?'return':'done';
+  s.f.shedPilot=kept && briefSatisfied(b) ? 'return' : 'done';
   if(s.f.shedPilot==='return'){
     addCareerMail('redgum-pilot-return',it.w,{channel:'dm',sender:'Tara',who:'pwife',subject:'A paid date back at Redgum',
       badge:'Confirmed offer',context:'Next open Redgum board · $50 show pay',body:'You gave the room a comeback and kept the fall. I’ll put a paid return on the next board I can. Different opponent, fifty after the match.'});
     return 'Tara puts you down for a $50 paid return on the next Redgum board. The crowd bought the comeback and you kept the finish.'+
       (b.redgumPressure==='taken'?' The regular tells the others you stole his moment. If you face him again, he starts at 1 Trust.':'');
   }
-  return kept?'Tara saw you keep the fall. You didn’t land the prepared comeback, so there’s no paid return attached to this one.':'Tara isn’t booking the paid return off that finish. Ordinary dates are still open to you.';
+  if(!kept)return 'Tara isn’t booking the paid return off that finish. Ordinary dates are still open to you.';
+  const missed=[!b.redgumSpot?'no comeback landed':null,b.heat<4?'Crowd '+b.heat+'/4':null].filter(Boolean).join(' · ');
+  return 'You kept the fall. No paid return from this match: '+missed+'. Ordinary dates are still open.';
 }
 function renderShowCall(it){
   const { bout } = it, { opp, b } = bout;
@@ -17152,7 +17156,7 @@ function ringsideCall(b) {
     1:b.heat >= 3 ? 'The front row is clapping. Cut them off or call the comeback?' : 'The room’s quiet. Give them a reason to want a fightback.',
     2:b.heat >= 3 ? 'The clap is spreading. Call their comeback now?' : 'No chant yet. Give them a clear opening.'
   }[b.phase];
-  const expoRead=expoAudienceBeat(b);if(expoRead)return expoRead.cue;
+  const venueRead=redgumExchange(b) || expoAudienceBeat(b);if(venueRead)return venueRead.cue;
   const incident = MATCH_CALLS[b.interruptions || b.storySpot]?.[b.phase];
   if (incident) return incident;
   if (b.tag) {
@@ -18199,7 +18203,7 @@ function matchMoveBeat(last, b) {
   const {move,motion}=last;
   if (move==='ground-leg-drop') return 'leg-drop';
   if (move==='ground-elbow-drop') return 'elbow-drop';
-  if (['reply-power-drag','reply-rope-drag','wrist-payoff-drag','shed-arm-drag','payoff-go-behind','earned-bait-drag','expo-centre-drag'].includes(move))return 'arm-drag';
+  if (['reply-power-drag','reply-rope-drag','wrist-payoff-drag','shed-arm-drag','shed-deal-counter','payoff-go-behind','earned-bait-drag','expo-centre-drag'].includes(move))return 'arm-drag';
   if(['shed-rally','shed-steal-back','payoff-cut-pose','expo-rail-clothesline'].includes(move))return 'clothesline';
   if (['reply-tech-line','reply-show-line','bell-run-line','bell-show-line','earned-rail-clothesline'].includes(move) && motion==='strike')return 'clothesline';
   if (move==='chest-chop' && motion==='strike')return 'chop';
@@ -21154,7 +21158,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     const met = trial ? trial.earned : briefSatisfied(b) && !result?.changedFinish && !result?.fumbled && !result?.method;
     $('briefRequest').textContent = briefLabel(b);
     progress.dataset.status = met ? 'ready' : result ? 'missed' : 'pending';
-    progress.textContent = trial ? trial.marks+(result ? (met?' · Earned':' · Missed') : '') : result ? (met ? 'Delivered' : 'Missed')
+    progress.textContent = b.redgumPilot && !result ? 'Crowd '+b.heat+'/4 · '+(b.redgumSpot?'Comeback landed':'Comeback still to do') :
+      trial ? trial.marks+(result ? (met?' · Earned':' · Missed') : '') : result ? (met ? 'Delivered' : 'Missed')
       : b.storySpot==='expo' ? 'Crowd '+b.heat+'/6' : b.production === 'walkup' ? 'Crowd heat ' + b.heat + ' / 4'
       : b.production === 'community' ? (met ? 'Within wear limit' : 'Too much wear')
       : met ? 'On track' : 'Still to do';
@@ -21272,7 +21277,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       if(whip)art.dataset.moveSetup='whip';
       if(!merc && impact==='chop' && matchPoseReady['bushido-chop-windup']?.aspect)art.dataset.moveSetup='chop';
       if(!merc && impact==='arm-drag' && matchPoseReady['bushido-rebound-brake']?.aspect)art.dataset.moveSetup=
-        ['wrist-payoff-drag','shed-arm-drag'].includes(last.move) && matchPoseReady['bushido-wrist-setup']?.aspect?'wrist-drag':'arm-drag';
+        ['wrist-payoff-drag','shed-arm-drag','shed-deal-counter'].includes(last.move) && matchPoseReady['bushido-wrist-setup']?.aspect?'wrist-drag':'arm-drag';
       if(!merc && impact==='clothesline' && last.move==='flash' && matchPoseReady['bushido-wrist-setup']?.aspect)art.dataset.moveSetup='wrist';
     }
   }
@@ -21527,7 +21532,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   }
   const firstTagInset=firstTagComic(b);
   const repeatCue=!last && !turn && $('matchPrompt').textContent===boutCue(b);
-  const showCallInFull = !repeatCue && !inRingPayoff(b) && (!!last || !!b.firstTag || !!expoAudienceBeat(b) || b.storySpot==='firstFramehouse' || (b.storySpot==='ash' && b.phase===1) || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6);
+  const showCallInFull = !repeatCue && !inRingPayoff(b) && (!!last || !!b.firstTag || !!(redgumExchange(b) || expoAudienceBeat(b)) || b.storySpot==='firstFramehouse' || (b.storySpot==='ash' && b.phase===1) || canSimplifySingles(b) || canUseScoutedRead(b) || canReadComeback(b) || b.phase === 5 || b.phase === 6);
   if (showCallInFull) $('dbox').insertBefore(dialogue, $('boutPayoff'));
   else $('boutDetails').append(dialogue);
   $('boutDetails').hidden = showCallInFull || inRingPayoff(b) || repeatCue;
@@ -21791,7 +21796,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       'scramble-cradle':'quick-cradle','scramble-wrist':'wrist-payoff-ride',
       'bushido-kick-two':'bushido-360','merc-slam-two':'merc-chokeslam','signature-cover-two':'take-two',
       'roster-signature':b.circuitSignature==='original'?'suplex':['crimson','robby'].includes(b.circuitSignature)?'technical-cover':'slam'})[key]||key;
-    const shedArt={'shed-sell':'sell','shed-break':'ropes','shed-go-home':'technical-cover','shed-intercept':'chest-chop','shed-arm-drag':'opening-arm-drag','shed-rally':'rebound-clothesline','shed-steal-back':'rebound-clothesline','shed-counter':'chest-chop','shed-reset':'lock'};
+    const shedArt={'shed-sell':'sell','shed-cut-deal':'lock','shed-deal-counter':'opening-arm-drag','shed-break':'ropes','shed-go-home':'technical-cover','shed-intercept':'chest-chop','shed-arm-drag':'opening-arm-drag','shed-rally':'rebound-clothesline','shed-steal-back':'rebound-clothesline','shed-counter':'chest-chop','shed-reset':'lock'};
     const actionInk=ComicHud.moveArt(shedArt[key]||(suplex?'suplex':visual),b,hasBushidoMatchArt(b,s,activeRingBilling(it)));
     if ((partyOpen && opponent==='Mister Clean' && key==='lock' && !$('matchPlateArt').hidden) || key==='party-test-strength') {
       const art=actionInk.querySelector('img');
@@ -22798,13 +22803,13 @@ function briefLabel(b) {
   if(b.hallAudition)return 'Return date · 4+ Crowd, 2+ Trust, keep Gabe’s pin';
   if(b.storySpot==='expo')return 'Finish as booked with Crowd '+EXPO_CROWD_GOAL+'/6 or higher';
   if (b.carny === 'party') return 'Finish in time for cake';
-  if(b.redgumPilot)return 'Land a comeback and keep the fall';
+  if(b.redgumPilot)return 'Land a comeback · 4+ Crowd · Keep the booked pin';
   if (b.production === 'camera') return b.storySpot==='firstFramehouse' ? 'Get a clear exchange on camera' : b.format === 'sprint' ? 'Get the opening on camera' : 'Get the comeback on camera';
   return SHOW_BRIEFS[b.production];
 }
 function briefSatisfied(b) {
   if(b.coverOpener)return !!b.last?.result && circuitKeptFinish(b,b.last.result);
-  if(b.redgumPilot)return b.redgumSpot===true;
+  if(b.redgumPilot)return b.redgumSpot===true && b.heat>=4;
   if (b.production === 'walkup') return b.heat >= (b.storySpot==='expo' ? EXPO_CROWD_GOAL : 4);
   if (b.production === 'community') return b.wear < 3;
   return !!b.delivered;
@@ -24902,8 +24907,9 @@ function validBout(it,state) {
       venueHasArc(it.venue,'cover') && !b.drill && !b.tag && !b.mask && b.format==='sprint' && b.finish==='loss')
     && (b.redgumPilot==null || b.redgumPilot===true && !state.circuit && it.venue==='bcw' && !b.tag && !b.mask && b.sixBeat && b.format==='sprint')
     && (b.redgumPrep==null || b.redgumPilot===true && Object.hasOwn(SHED_PREP,b.redgumPrep))
-    && (b.redgumPressure==null || b.redgumPilot===true && ['sold','changed','taken'].includes(b.redgumPressure))
-    && (b.redgumSpot==null || b.redgumPilot===true && ['sold','taken'].includes(b.redgumPressure) && b.redgumSpot===true)
+    && (b.redgumResetTraining==null || b.redgumPilot===true && b.redgumResetTraining===true)
+    && (b.redgumPressure==null || b.redgumPilot===true && ['sold','changed','taken','deal'].includes(b.redgumPressure))
+    && (b.redgumSpot==null || b.redgumPilot===true && ['sold','taken','deal'].includes(b.redgumPressure) && b.redgumSpot===true)
     && (b.redgumPaid==null || b.redgumPaid===true && !state.circuit && it.venue==='bcw' && !b.tag && !b.mask && b.format==='sprint')
     && (b.earnedFeature == null || b.earnedFeature === true && b.format === 'feature' && !b.tag && !b.drill)
     && (b.faceCoach == null || b.faceCoach === true && b.rookie === true && !b.mask && !b.tag && !b.drill)
