@@ -109,6 +109,34 @@ assert.deepEqual(hilo(a.matchChoiceReadout(tagHope,'pair-hope-bait'),'Teamwork')
 assert.ok(!contains({...tagHope,heat:6,tag:{...tagHope.tag,sync:4}},'pair-hope-reach'));
 assert.ok(!contains({...tagHope,phase:6,tag:{...tagHope.tag,lane:true}},'pair-cutoff-mark'));
 
+// One phase, distinct goals: your crowd moment, their kick-out, or legs for the finish.
+const cue={kind:'nearfall',quality:'hit'};
+const late={kind:'nearfall',quality:'late'};
+for(const finish of ['win','loss']) {
+ const ready=make({phase:4,wind:5,heat:2,trust:3,finish});
+ const yours=now(ready,'take-two',cue), theirs=now(ready,'give-two',cue), back=now(ready,'go-home');
+ assert.deepEqual([yours.wind,yours.heat,yours.wear,yours.comebackStandout],[3,5,0,undefined]);
+ assert.deepEqual([theirs.trust,theirs.wear,theirs.kickoutScramble],[4,1,true]);
+ assert.deepEqual([back.wind,back.heat,back.wear,back.finish],[6,1,0,finish]);
+ assert.equal(now({...ready,heat:6},'take-two',cue).comebackStandout,true);
+ assert.equal(now({...ready,heat:6},'take-two',late).comebackStandout,undefined);
+ const hot=make({phase:4,wind:0,heat:6,trust:0,finish,position:'ropes'});
+ const recover=now(hot,'go-home'), tease=now(hot,'nearfall-show');
+ assert.deepEqual([recover.wind,recover.heat,recover.position,recover.wear],[2,5,'centre',0]);
+ assert.deepEqual([tease.wind,tease.heat,tease.position,tease.wear],[0,6,'centre',0]);
+ const fullBreath=make({phase:4,wind:6,heat:5,trust:0,finish});
+ assert.deepEqual([now(fullBreath,'go-home').trust,now(fullBreath,'nearfall-show').wind],[1,5]);
+ const pin=make({phase:3,wind:5,heat:3,trust:2,finish});
+ const fullPin=now(pin,'booked',{kind:'timing',quality:'hit'});
+ const groundPin=now(pin,'technical-cover'), quickPin=now(pin,'safe-singles');
+ const added=now(pin,'extra-finish',null,.999,0), botch=now(pin,'extra-finish',null,.999,99);
+ assert.deepEqual([quickPin.wear,groundPin.wear,fullPin.wear,added.wear,botch.wear],[0,1,2,3,4]);
+ assert.deepEqual([quickPin.last.result.rep,groundPin.last.result.rep,fullPin.last.result.rep],[1,2,3]);
+ assert.equal(added.last.result.extraSpot,'landed');
+ assert.equal(botch.last.result.fumbled,true);
+ assert.ok([fullPin,groundPin,quickPin,added].every(v=>v.last.result.won===(finish==='win')));
+}
+
 const profiles=[
  {body:24,skill:0,crowd:0,rep:0,wind:1,heat:0,trust:1},
  {body:48,skill:7,crowd:14,rep:21,wind:2,heat:2,trust:2},

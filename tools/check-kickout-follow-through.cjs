@@ -60,12 +60,22 @@ const timed={kind:'nearfall',quality:'hit'};
     const byGround=f('power',{phase:2,groundDropEnabled:true,groundDrop:'open',finish:'loss'}).b;
     const groundForecast=matchChoiceReadout(byGround,'ground-press-cover').next;
     wrestleBeat(byGround,'ground-press-cover');goNext(byGround);
+    const cardFixture=f('ropes',{heat:5});
+    s.q=[cardFixture];s.qi=0;busy=false;renderQ();finishTyping();
+    function cardText(key){
+     const root=$('choices'),card=root.querySelector('[data-move="'+key+'"]'),deck=root.querySelector('.match-call-pages');
+     return (deck?.detailsFor(card)||card)?.textContent||'';
+    }
+    const crowdOffer=cardText('take-two');
+    const tiredFixture=f('ropes',{heat:6,trust:0,wind:0});
+    s.q=[tiredFixture];s.qi=0;busy=false;renderQ();finishTyping();
+    const tiredOffers=['go-home','nearfall-show'].map(cardText);
     // Match fixture is saved on the near-fall receipt itself, not just after advancing it.
     const it=f('ropes',{finish:'loss'});
     if(!wrestleBeat(it.b,'take-two',{random:()=>.99,delivery:timed}))throw Error('Cannot seed near fall');
     s.q=[it];s.qi=0;busy=false;if(!save())throw Error('Could not save');
     try{parseSave(readCareer(saveKey()));}catch(e){throw Error(mode+' could not parse test save: '+e.message);}renderQ();finishTyping();
-    return {rows,curfew:calls(curfew),empty:calls(empty),ground:[byGround.phase,byGround.kickoutReply,byGround.finish,groundForecast]};
+    return {rows,crowdOffer,tiredOffers,curfew:calls(curfew),empty:calls(empty),ground:[byGround.phase,byGround.kickoutReply,byGround.finish,groundForecast]};
    },{mode,timed});
    for(const [kind,row] of Object.entries(r.rows)){
     assert.deepEqual(row.after,[kind,kind==='ropes'?'ropes':'centre',true]);
@@ -77,6 +87,9 @@ const timed={kind:'nearfall',quality:'hit'};
      assert.ok(move.centre&&move.noRepeat&&move.booked==='win');
     }
    }
+   assert.match(r.crowdOffer,/On-beat count: \+1 Crowd Appeal/);
+   assert.match(r.tiredOffers[0],/Wrist hold|wrist hold/);
+   assert.match(r.tiredOffers[1],/Keep the crowd loud/);
    assert.ok(!r.curfew.some(k=>k.startsWith('reply-')));
    assert.ok(r.empty.includes('reply-rope-circle')&&!r.empty.includes('reply-rope-drag'));
    assert.deepEqual(r.ground,[3,'power','loss','reply-power']);

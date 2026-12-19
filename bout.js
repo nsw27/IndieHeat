@@ -1087,6 +1087,11 @@ function kickoutScrambleMatch(b) {
     !b.awardCard && !b.lastLocal && !b.finishSwerve && !b.reelPlan &&
     !['curfew','camera'].includes(b.production) && ['win','loss'].includes(b.finish);
 }
+function balanceNearFall(b) {
+  return b.sixBeat && b.phase===4 && b.format==='feature' && usesRingTrades(b) &&
+    !b.mask && !b.restricted && !b.careerAccess?.restricted && !b.inRingInjury &&
+    !b.redgumPilot && !b.trainingDebut && !b.awardCard && !b.lastLocal && !b.reelPlan;
+}
 function canEarnKickoutScramble(b) {
   return b.phase===4 && kickoutScrambleMatch(b) && b.wind>=2 && b.trust>0 &&
     b.controlLostAt==null && !nearRopes(b);
@@ -1724,7 +1729,7 @@ function matchMoveRequirements(b, key) {
   if (key === 'give-two') { wind(2); trust(1); }
   if (key === 'take-two') {
     wind(3);trust(3);
-    if (b.heat < 3) missing.push('Crowd '+b.heat+'/3');
+    if (!balanceNearFall(b) && b.heat < 3) missing.push('Crowd '+b.heat+'/3');
   }
   return missing;
 }
@@ -2099,7 +2104,10 @@ function matchChoiceHint(b, key) {
     case 'bell-hold': return 'Keep the draw without the final scramble';
     case 'bell-countdown': return 'Keep the agreed draw · No fall · Trade Base Rep for a crowd reaction';
     case 'crowd-cover': return 'Keep the booked winner · No extra bump · Trade Base Rep for a crowd reaction';
-    case 'nearfall-show': return 'Keep the crowd watching with no fall · Costs Trust · Straight to the finish';
+    case 'nearfall-show': return balanceNearFall(b) ?
+      (b.heat===6?'Keep the crowd loud':'Get the crowd watching') +
+        (b.trust>0?' · Costs Trust':b.wind>0?' · Costs a breath':' · Go in without a breather') +
+        ' · No extra fall' : 'Keep the crowd watching with no fall · Costs Trust · Straight to the finish';
     case 'lawn-cut-rope': return 'Get one breath without cooling the crowd · Costs Trust · Stay by the ropes';
     case 'lawn-cut-cake': return 'Skip the comeback and go straight to the booked finish · Keep the crowd with you';
     case 'injury-adjust': return 'No extra fall for you · Keep the booked winner · No big crowd spot';
@@ -2223,7 +2231,9 @@ function matchChoiceHint(b, key) {
     case 'swerve-counter': return 'Take the booked win without his help. Don’t expect another favour';
     case 'swerve-witness': return 'Take the loss with a witness. He’ll resent being called out';
     case 'swerve-give': return 'Take his cover, no extra bump. He gets away with changing the call';
-    case 'go-home': return 'Skip the near fall. Straight to the finish';
+    case 'go-home': return balanceNearFall(b) ?
+      (b.wind===6 ? 'Use the hold to call the finish together' : 'Save your legs for the finish') +
+        (b.heat>0 ? ' · The crowd cools' : '') : 'Skip the near fall. Straight to the finish';
     case 'shine': return 'Take a moment for yourself · Costs Stamina and adds wear';
     case 'feed-spot': return 'Set him up. He owes you the next one · They’ll see who didn’t give it back';
     case 'cover-up': return 'Save your breath · Give up the opening and lose Trust';
@@ -2407,7 +2417,7 @@ function baseBoutOptions(b) {
   if (b.phase === 4) return [
     ['give-two', b.rookie ? 'Give Nate a close two count' : 'Let him get a close two count'],
     ['take-two', 'Take the near fall for yourself'],
-    ['go-home', 'Trade a hold instead of a near fall'],
+    ['go-home', balanceNearFall(b) ? 'Switch to a wrist hold and call the finish' : 'Trade a hold instead of a near fall'],
     ...(hasRopeRun(b) && b.format==='feature' && !b.restricted && !b.careerAccess?.restricted && b.reboundRun!=='spent'
       ? [['two-rope','Let him cover, then reach the rope']] : [])
   ];
@@ -3190,7 +3200,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       challengeMiss=true;
     }
   } else if (move==='nearfall-show'){
-    b.heat++;b.trust--;b.position='centre';
+    b.heat++;
+    if(balanceNearFall(b) && b.trust===0 && b.wind>0)b.wind--;
+    else b.trust--;
+    b.position='centre';
     motion='lock';
     text=b.heelLed||b.mask?'You make them think the babyface could take the cover, then pull the wrist back. You skip the fall but the front row gets the idea.':
       'You get close enough to make them think a cover is coming, then he pulls the wrist away. No count and no fall. He tells you to go straight to the finish.';
@@ -3516,8 +3529,16 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       motion='rope-break';
       text='His cover looks good enough for three. At two your boot just catches the bottom rope. The referee sees it and waves the count off. He wanted the kick-out in the middle; you use the break to get there.';
     } else if (move === 'go-home') {
-      b.wind++; b.heat--;
-      text = 'You settle into a wrist hold and call the finish. You get a breath without taking another fall. A few people sit back down.';
+      const measured=balanceNearFall(b);
+      b.heat--;
+      if(measured)b.position='centre';
+      if(measured && windBefore===6)b.trust++;
+      else b.wind+=measured?2:1;
+      text = measured
+        ? 'You lead him into a wrist hold in the middle and call the finish. '+
+          (windBefore===6?'You agree who goes first without taking another fall.':'You get your legs back without taking another fall.')+
+          (heatBefore>0?' A few people sit back down.':'')
+        : 'You settle into a wrist hold and call the finish. You get a breath without taking another fall. A few people sit back down.';
     } else if (b.wind >= (move === 'give-two' ? 2 : 3) && b.trust > 0) {
       b.wind -= move === 'give-two' ? 2 : 3;
       b.heat += move === 'give-two' ? 2 : 3;
@@ -3649,6 +3670,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     if (clean && kind === 'nearfall' && move === 'take-two' && motion === 'near-opp') {
       b.wind++;
       text += ' You shift your weight instead of squeezing harder and save a little breath.';
+      if(balanceNearFall(b) && heatBefore>=5 && !b.comebackStandout){
+        b.comebackStandout=true;
+        text+=' The front row thought that was three. That close call is the bit they’ll remember.';
+      }
     }
     if (kind === 'tuck' && tuckShot) {
       if (clean) {
