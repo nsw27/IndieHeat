@@ -3531,7 +3531,7 @@ const story = [
         ],
         res:"You finish the client call and send the amended contract. There’s $50 extra after work costs, and your back is stiff from sitting. That’s money the yard doesn’t pay. Your usual partner gets another run with someone else. If Crimson picks you for a practice match, you’ll have to introduce yourself properly." },
       { t:"Go to Sunday open practice.",
-        preview:"Practise with whoever turns up. This isn’t a booking. You can still ask Crimson for a short debut later.", if:s=>!hasCoaching(s), f:'openPractice', e:{mon:-8, bod:-2, sk:1}, bumps:12,
+        preview:"Get some reps without paying for a coaching block. This is practice, not a booking.", if:s=>!hasCoaching(s), f:'openPractice', e:{mon:-8, bod:-2, sk:1}, bumps:12,
         lines:[
           { who:'tnt', mood:'n', txt:"Open practice is the ring and whoever turns up. I’m with the group that paid." },
           { who:'narr', txt:"You pay the bus fare and bump with whoever else didn’t buy a block. Nobody saves you a partner for next week." }
@@ -3617,14 +3617,14 @@ const story = [
         if (s.f.lateToBlock) return "You paid after the pairs were set. Crimson Star puts you with the other late starter. You use the first minute agreeing a word for when the sequence dies. Your partner still gets the pin at the end. The other trainees are watching from the apron.";
         if (s.f.trainingSix) return "Your partner from the sixth session is across from you. He mouths the word you agreed to use if either of you loses the sequence. Crimson Star booked your partner to pin you. The other trainees are watching from the apron.";
         if (s.f.trainingWork) return "The partner you usually train with is working somebody else. Crimson Star puts you with a bloke you’ve only drilled with once. You have just enough time to find out how he calls the pin.";
-        return "Near the end of the course, Crimson gives you a full practice match. You wrote it out the night before. Your partner is meant to pin you, and the other trainees are watching from the apron. Crimson Star’s beside them, ready to talk you through it.";
+        return "Near the end of the course, Crimson gives you a short run-through. You wrote it out the night before. Your partner is meant to pin you, and the other trainees are watching from the apron. Crimson Star’s beside them, ready to talk you through it.";
       }, lm:'n' },
     { who:'narr', bout:'tutorial' },
     { who:'narr', txt:s => {
-        if (s.f.lateSecondBlock || s.f.paidFullCourse && s.f.lateToBlock) return "For the second, Crimson Star gives you twenty minutes’ notice. You paid late, so the reset was taught while you were at work. You get one run-through. Then he stops calling it.";
-        if (hasSecondBlock(s) && s.f.paidFullCourse) return "For the second, Crimson Star gives you twenty minutes’ notice. Your partner’s the one you drilled resets with all week. You show him the same signal before you get in.";
-        if (s.f.paidSecondBlock) return "For the second, Crimson Star gives you twenty minutes’ notice. Your partner catches your eye and gives you the reset signal from the second block. At least you both know where to go if you get lost.";
-        return "For the second, Crimson Star gives you twenty minutes’ notice. He’s staying quiet this time. You’ll have to listen to what your partner calls.";
+        if (s.f.lateSecondBlock || s.f.paidFullCourse && s.f.lateToBlock) return "For the second round, Crimson starts you already caught in a hold. You paid late, so the reset was taught while you were at work. You get one run-through. Then he stops calling it.";
+        if (hasSecondBlock(s) && s.f.paidFullCourse) return "For the second round, Crimson starts you already caught in a hold. Your partner’s the one you drilled resets with all week. You show him the same signal before you get in.";
+        if (s.f.paidSecondBlock) return "For the second round, Crimson starts you already caught in a hold. Your partner catches your eye and gives you the reset signal from the second block. At least you both know where to go if you get lost.";
+        return "For the second round, Crimson starts you already caught in a hold. He’s staying quiet this time. You’ll have to listen to what your partner calls.";
       } },
     { who:'narr', bout:'drill' },
     { who:'tnt', mood:'n', txt:"You’re starting as the babyface, the one they want to win. I usually put a veteran in as the heel. He can keep you down, hear whether the room’s with you, and call the next move where only you can hear him. The finish is booked. When you get there is up to the two of you." },
@@ -3666,7 +3666,7 @@ const story = [
         ],
         res:"You’re still the babyface on the practice card. If you get the chance to play the heel later, you’ve got something better to try than just hitting harder." }
     ]},
-    { if:s=>s.f.askedForDebut && readyForShowcase(s), who:'tnt', mood:'h', txt:"You stayed with both practice matches when the timing shifted. I’ll put your name on the card and give you the middle slot with a regular. He’ll get a close two before the finish. Make them think you might win it." },
+    { if:s=>s.f.askedForDebut && readyForShowcase(s), who:'tnt', mood:'h', txt:"You kept your partner with you in both practice rounds. I’ll put your name on the card and give you the middle slot with a regular. He’ll get a close two before the finish. Make them think you might win it." },
     { if:s=>s.f.askedForDebut && !readyForShowcase(s), who:'tnt', mood:'n', txt:s => hasCoaching(s)
         ? "I can put you on first. Two minutes, a regular across from you, and nothing on the poster. Get to the finish he gives you. Let’s get you through one in front of a crowd."
         : "You weren’t in the coached group, so the middle’s gone. Two minutes, first match, nothing on the poster. Get to the finish he gives you." },
@@ -7367,7 +7367,7 @@ function readyForShowcase(state){
 function walDebutOffer(state){
   if(readyForShowcase(state))return 'Your coached place and both practice results qualify you for a named middle-card spot.';
   if(!hasCoaching(state))return 'The middle-card spots are for the coached group. The two-minute opener is still available.';
-  const missing=[!state.f.firstPracticeReady?'the first full practice':'',!state.f.calledPracticeReady?'the called-in-the-ring practice':''].filter(Boolean).join(' and ');
+  const missing=[!state.f.firstPracticeReady?'the opening practice round':'',!state.f.calledPracticeReady?'the called-in-the-ring round':''].filter(Boolean).join(' and ');
   return 'The two-minute opener is available. Crimson didn’t clear '+missing+' for a middle-card spot.';
 }
 function walPracticeReview(b) {
@@ -7732,6 +7732,8 @@ function show(){
       if (!hasCoaching(s) || s.f.lateToBlock) match.b.trust = Math.max(0, match.b.trust - 1);
       if (s.f.triedOneOnOne) match.b.wind = Math.min(6, match.b.wind + 1);
     }
+    if (tutorial) match.b.walPractice='opening';
+    if (st.bout==='drill') Object.assign(match.b,{walPractice:'called',phase:1});
     if (resetDrill) Object.assign(match.b, {storySpot:'reset', rehearsed:!!s.f.trainingSix});
     if (st.bout === 'debut') {
       match.b.hallAudition = true;
@@ -8109,7 +8111,7 @@ function renderChoice(st){
       if (authored && strip && impactLabels.length>2 && curStage()>0) {
         let retained=0;
         [...strip.children].forEach(chip=>{
-          const essential=/\b(?:Cash|Body|strain)\b/.test(chip.textContent);
+          const essential=/\b(?:Cash|Body|strain)\b/.test(chip.textContent) || st.controlLesson && /\bSkill\b/.test(chip.textContent);
           if (!essential && retained>=2) {
             extraStats.push(chip);chip.hidden=true;hasExtraStats=true;
           } else retained++;
@@ -12133,7 +12135,7 @@ function wayLine() {
 }
 function circleLine() {
   const lines = [
-    'The boys are still in the locker room when you get to the car. Someone says they’re getting food. You’ve got a drive, and two kids who asked you to read the dragon book before they go to sleep. By the time you’re on the highway, the group chat has already decided next month.',
+    'The boys are still in the locker room when you get to the car. Someone says they’re getting food. You’ve got a drive, and two kids who asked you to read the dragon book before they go to sleep. If you leave now, they’ll be talking about next month while you’re on the highway.',
     'One of the regulars asks what you’re having. ‘Water’s fine,’ you say. ‘I don’t drink.’ He hands you a bottle, cracks his beer and asks the bloke next to him if he wants to work the opener next week. You’re standing right there. He doesn’t ask you.',
     'A couple of the regulars step outside for a smoke. The booker follows with his clipboard. You don’t smoke, but you know why he’s brought the clipboard out. You can follow them into the cold or call it a night.'
   ];
@@ -14155,7 +14157,8 @@ function runComebackClap(box, onDone, opts = {}) {
   wrap.innerHTML='<figure class="clap-print" aria-hidden="true"></figure><header><b></b>'
     +'<p id="clap-how">Press Ready. Wait through three claps. Press the same button <strong>once</strong> when it says <strong>GO!</strong></p></header>'
     +'<div class="clap-row" aria-hidden="true"></div><div class="clap-status" role="status"></div><footer></footer>';
-  wrap.querySelector('header b').textContent=opts.party?'START THE CHANT':opts.payoff?'CLOTHESLINE ON THE CHANT':'FIRE UP THE CROWD';
+  wrap.querySelector('header b').textContent=opts.party?'START THE CHANT':'CLOTHESLINE ON THE CLAP';
+  if(!opts.party)wrap.querySelector('#clap-how').append(' GO is your cue to throw the clothesline.');
   const row = wrap.querySelector('.clap-row');
   const b=s.q?.[s.qi]?.b;
   const party=opts.party || b?.carny==='party';
@@ -20095,10 +20098,10 @@ new MutationObserver(()=>{
     aside.dataset.crowdLevel=mood.level;
     aside.dataset.crowdMood=under && mood.pose==='watch' && mood.level!=='quiet'?'worried':mood.pose;
     setRingsideImage(image,ComicHud.crowdArt(mood,near||pin,b?.carny==='party'?'yard':'hall'));
-    aside.querySelector('figcaption').textContent=mood.text;
+    aside.querySelector('figcaption').textContent=pin && under ? 'They watch the count.' : mood.text;
     aside.querySelector('.pin-comic-read strong').textContent=near?(under?'Kick out on two!':'Hook the leg!'):(under?'Sell the pin!':'Take the pin!');
     const prompt=(near||pin).querySelector('p');
-    if(prompt && pin)prompt.textContent='Start the count. Press again when the marker hits gold.';
+    if(prompt && pin)prompt.textContent='Start the count. Press again on gold. Timing changes the crowd, not who wins.';
     aside.querySelector('.pin-comic-read p').textContent=prompt?.textContent||'';
     $('matchLeftBill').textContent=$('pname').textContent;
     $('matchRightBill').textContent=$('rname').textContent;
@@ -21939,13 +21942,14 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       const immediate=impacts.filter(i=>i.name!=='Body wear' && i.name!=='Base Rep');
       const rushedFinish=b.trainingDebut && s.f.rushedDebut && b.phase===3 && impacts.some(i=>i.name==='Base Rep');
       const careerImpacts=impacts.filter(i=>i.name==='Base Rep').map(i=>rushedFinish?{name:'Rep',value:rushedDebutRep(i.value)}:i);
+      const showBodyCost=body && (!b.drill || body.max>0);
       const short=document.createElement('span');short.className='match-quick-stakes';short.id='matchQuick'+index;
       const gain=immediate.find(i=>i.value>0);
       const costHit=immediate.find(i=>i.value<0);
       const signed=i=>(i.value>0?'+':'−')+Math.abs(i.value)+' '+i.name;
       const withSign=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
       const showRange=({name,min,max})=>withSign(min)+' to '+withSign(max)+' '+name;
-      const wear=body?.max&&!b.drill
+      const wear=body?.max
         ? (body.min===body.max?'−'+body.max:withSign(-body.max)+' to '+withSign(-body.min))+' Body after bell'
         : '';
       const bits=[gain?signed(gain):'',wear || (costHit?signed(costHit):'')].filter(Boolean);
@@ -21953,7 +21957,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       const liveBits=continuousMatch(it) ? [
         ...immediate.map(signed),
         ...varying.filter(i=>i.name!=='Base Rep').map(showRange),wear,
-        ...careerImpacts.map(signed),...varying.filter(i=>i.name==='Base Rep').map(showRange),
+        ...careerImpacts.map(i=>i.value===0?'0 '+i.name:signed(i)),...varying.filter(i=>i.name==='Base Rep').map(showRange),
         risk ? risk.chance+'% strain risk' : readout.breatherChance ? readout.breatherChance+'% slam risk' : '',
         regional ? (regional.conditional?'Possible ':'')+INJURIES[regional.site].name+' strain' : '',
         timing ? key==='give-two' && canEarnKickoutScramble(b) ? 'Clean TWO opens a counter' : 'Timed' : '',
@@ -21963,7 +21967,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       ].filter(Boolean) : bits;
       short.textContent=liveBits.join(' · ') || (b.phase===3 ? 'Match finish' : 'No extra cost');
       title.append(short);
-      if(body && !b.drill) button.dataset.wear=body.max===0?'none':body.max===1?'light':body.max===2?'medium':'heavy';
+      if(showBodyCost) button.dataset.wear=body.max===0?'none':body.max===1?'light':body.max===2?'medium':'heavy';
       const effects=(caption,list,injury=null)=>{
         const strip=document.createElement('span');strip.className='bout-impact-readout';
         const title=document.createElement('small');title.className='bout-impact-when';title.textContent=caption;strip.append(title);
@@ -21972,7 +21976,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
           chip.textContent=(value>0?'+':value<0?'−':'')+Math.abs(value)+' '+(name==='Body wear'?'Body':name)+(rushedFinish && name==='Rep'?' · Rushed debut':'');
           strip.append(chip);
         }
-        if(caption==='After bell' && body && !b.drill){
+        if(caption==='After bell' && showBodyCost){
           const chip=document.createElement('strong');chip.dataset.impact=body.max>0?'cost':'neutral';
           chip.className='bout-body-cost';
           chip.textContent=body.min===body.max ? (body.max ? '−'+body.max+' Body' : '0 extra Body lost') :
@@ -22003,7 +22007,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         }
         note.append(strip);
       }
-      if(body&&!b.drill||regional||careerImpacts.length) effects('After bell',careerImpacts,regional);
+      if(showBodyCost||regional||careerImpacts.length) effects('After bell',careerImpacts,regional);
       if(nextBeat){
         const route=document.createElement('span');route.className='move-next-beat';
         route.textContent={rebound:'Choose the follow-through before the whip','shane-cue':'Next: Shane gives you an opening','near-fall':'Next: near fall',
@@ -22186,7 +22190,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         return;
       }
       if (timingKind === 'clap') {
-        runComebackClap(choices, quality => go({kind:'clap',quality}), {payoff:key==='earned-rail-clothesline',onBack:returnToCall});
+        runComebackClap(choices, quality => go({kind:'clap',quality}), {onBack:returnToCall});
         return;
       }
       go();
@@ -23698,7 +23702,7 @@ function renderDoor(it) {
 function homeAfterShow(state,it) {
   // Keep the first bedtime callback intact. Later trips home shouldn't replay
   // the same scene every time a player leaves before the booking chat.
-  const first='You go home. The little one has kept the bedroom light on for the dragon book. You read on the end of the bed. Your phone buzzes in the other room. By Sunday you’ll hear who got next month’s dates. They’ll already be on the card.';
+  const first='By the time you’re on the highway, the group chat has already decided next month. You go home. The little one has kept the bedroom light on for the dragon book. You read on the end of the bed. Your phone buzzes in the other room. By Sunday you’ll hear who got next month’s dates. They’ll already be on the card.';
   if(state.stageSeen<4 || state.circuit) return first;
   const moments=[
     'The kids are asleep. You set your gear down without putting the hallway light on. In the morning they ask how it went. The next card is already being discussed without you.',
@@ -24296,7 +24300,7 @@ function courseButtons(it){
   if (it.block === 1 && !s.f.triedOneOnOne && s.mon >= TRIAL_FEE) out.push({
     label:'Take two private sessions for $' + TRIAL_FEE + '.',
     effects:{mon:-TRIAL_FEE,rp:1,bod:2},
-    preview:'Then return to this board. +1 Starting Stamina in the first full practice match, after the two drills. No coached place.',
+    preview:'Then return to this board. +1 Starting Stamina in the opening practice round, after the two drills. No coached place.',
     run(){
       s.f.triedOneOnOne = true;
       s.log.push({ stage:curStage(), loc:it.ctx.loc, t:'Paid for the one-on-one trial.' });
@@ -24343,8 +24347,8 @@ function courseButtons(it){
   });
   out.push({
     label: 'Continue to open practice without a block',
-    preview: it.block === 2 ? 'No block fee. No Trust bonus in the second full practice match.'
-      : 'No block fee. Start the first full practice match at −1 Trust without a coached partner.',
+    preview: it.block === 2 ? 'No block fee. No Trust bonus in the called-in-the-ring round.'
+      : 'No block fee. Start the opening practice round at −1 Trust without a coached partner.',
     run(){
       if (it.block !== 2) s.f.delayedTraining = true;
       finishCourse(it, it.block === 2 ? 'Left the second block.' : 'Left the coached block.', {
@@ -24726,6 +24730,10 @@ function validBout(it,state) {
     && (b.tutorial == null || typeof b.tutorial === 'boolean' && (!b.tutorial || b.drill))
     && (b.yardLesson==null || earlyYardDrill(b) && !b.mask && b.finish==='loss' &&
       (it.opp==='Training Partner' || b.yardLesson==='pressure' && it.opp==='Ollie Pike') && [earlyYardDrill(b).phase,3].includes(b.phase))
+    && (b.walPractice==null || b.drill===true && b.sixBeat===true && !b.storySpot && !b.yardLesson &&
+      !b.mask && b.finish==='loss' && (
+        b.walPractice==='opening' && b.tutorial===true && it.opp==='Training Partner' && [0,1,3].includes(b.phase) ||
+        b.walPractice==='called' && b.tutorial===false && it.opp==='Ollie Pike' && [1,2,3].includes(b.phase)))
     && (b.interruptions == null || b.interruptions === 'shed' && b.drill
       || b.interruptions === 'public' && it.venue === 'av' && !b.drill && !b.tag)
     && (it.reply == null || (validBookingReply(it.venue, it.reply) && !!BOOKING_REPLIES[it.reply].offer))

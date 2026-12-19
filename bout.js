@@ -200,7 +200,7 @@ function surprisePinRep(won) {
 
 /* IDs 0–4 are persisted in older saves. Add new IDs without renumbering. */
 function shortMatchPsychology(b) {
-  return b.sixBeat === true && b.format==='sprint' && !b.coverOpener && !b.drill && !b.tag && !b.mask
+  return b.sixBeat === true && b.format==='sprint' && !b.trainingDebut && !b.coverOpener && !b.drill && !b.tag && !b.mask
     && !b.storySpot && !b.lastLocal && !b.restricted && (b.carny==='party' || !b.careerAccess?.restricted)
     && !b.interruptions && !b.liberty && !b.politics;
 }
@@ -274,6 +274,10 @@ function resolveYardDrill(b,move,delivery,preview) {
 function boutPhaseOrder(b) {
   const lesson=earlyYardDrill(b);
   if(lesson)return [lesson.phase,3];
+  // Rehearse different parts of a match, not two versions of the same bout.
+  if(b.walPractice==='opening')return [0,1,3];
+  if(b.walPractice==='called')return [1,2,3];
+  if(b.trainingDebut && b.format==='sprint')return [0,1,2,3];
   if(b.bellPace==='power')return [0,1,4,3];
   if(['wrist','show'].includes(b.bellPace))return [0,1,3];
   if (b.redgumPilot || daybreakShowdown(b)) return [0,1,2,3];
@@ -1143,6 +1147,9 @@ function boutCue(b) {
     if (b.phase === 3) return 'Your partner starts to set his feet for the pin you agreed to give him. Crimson Star watches to see whether you can get there together.';
   }
   if (b.phase === 0 && b.production === 'local') return 'The room knows him from his Saturday job. His corner is already heckling you. You can give them somebody to boo.';
+  if (b.phase === 0 && b.trainingDebut) return b.format==='sprint'
+    ? 'The regular’s mates are already calling his name. You’ve got two minutes to get the front row looking your way before you give him the pin.'
+    : 'Your name’s on the board. A few people look up when it’s called. Give them something to remember before the regular takes the booked pin.';
   if (b.phase === 0 && b.format === 'sprint' && b.production === 'camera') return shortMatchPsychology(b) ? 'The camera is on the lit corner. Keep the opening tight so the comeback has time to read.' : 'The camera is on the lit corner and the ref wants you home after the next two exchanges. The operator points at the mark he wants you to hit.';
   if (b.phase === 0 && b.format === 'sprint') return shortMatchPsychology(b) ? 'The ref taps his wrist. Establish the pace; you can’t afford a long opening.' : 'The ref taps his wrist before the bell. You have room to open and give them one turn before the finish.';
   if (b.phase === 0 && b.ring === 'cold') return 'People at the back are still walking past. The front row are waiting for someone to tell them who to get behind.';
@@ -1151,6 +1158,8 @@ function boutCue(b) {
   if (b.phase === 1 && b.ring === 'tight' && b.caller === 'bully') return b.checked
     ? 'He crowds you into the corner again. You know which rope the ref can see. Your hand is just in reach.'
     : 'He crowds you into the corner. The rope’s high and his body blocks the ref’s view. He points down at the mat for you to take the bump.';
+  if (b.phase === 1 && b.trainingDebut && b.format==='sprint')
+    return 'The regular catches your wrist and quietly says, “Give me one, then make them think you’ve got me.” You’ve got one short comeback before the pin.';
   if (b.phase === 1 && b.format === 'sprint' && !shortMatchPsychology(b)) return nearRopes(b)
     ? 'He’s still backed up against the ropes. You can use the rebound, walk the action back in, or let him take over for a beat.'
     : 'He gets close enough to whisper, “One more.” Then the ref wants you both ready for the pin.';
@@ -1817,7 +1826,7 @@ function earnedComebackReasons(b,key) {
 }
 // A full meter makes a rest call redundant. Work the room instead, at a cost.
 function fullStaminaCrowdCall(b, stamina=b.wind) {
-  return stamina===6 && b.heat<6 && !b.drill && !b.inRingInjury && !b.heelLed;
+  return stamina===6 && b.heat<6 && (!b.drill || !earlyYardDrill(b) && !b.interruptions) && !b.inRingInjury && !b.heelLed;
 }
 function openingCrowdGain(b) { return b.heat<6 && (b.caller==='showboat' || b.ring==='cold'); }
 
@@ -2285,7 +2294,7 @@ function baseBoutOptions(b) {
     ...(b.production==='local' && b.mask ? [['heel','Give his corner a reason to boo']] :
       b.production==='camera' && b.format==='sprint' ? [['frame-open','Work the opening into the lit corner']] :
       fullStaminaCrowdCall(b) ? [['fire-up-crowd','Fire up the crowd']] :
-      b.wind<6 || b.drill || b.inRingInjury ? [['play',openingCrowdGain(b)?'Play to the front row':'Catch your breath']] : [])
+      b.wind<6 || b.inRingInjury ? [['play',openingCrowdGain(b)?'Play to the front row':'Catch your breath']] : [])
   ];
   if (b.phase === 1 && b.botchedSpot) return [
     ['retry-spot', 'Give him one more try at his spot'],
@@ -3771,7 +3780,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   }
   if (npcOpening && !npcAction && ['sell','turn-sell'].includes(move) && motion==='bump') {
     npcAction='strike';
-    const tail=move==='turn-sell' ? 'He gives you a second to breathe before he calls the finish.' :
+    const tail=move==='turn-sell' ? 'He gives you a second to breathe before the next call.' :
       b.ring==='tight' && b.caller==='bully' && !b.checked ? 'The ref steps in before he can follow up.' :
       b.trust>trustBefore ? 'He gives you a moment on the mat and waits for your call.' :
       'He stays on top of you. You’ll have to find your own opening.';

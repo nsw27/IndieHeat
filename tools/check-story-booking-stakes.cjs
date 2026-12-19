@@ -11,16 +11,20 @@ const {pathToFileURL}=require('node:url');
    p.on('pageerror',e=>errors.push(e.message));
    await p.goto(process.env.GAME_URL || pathToFileURL(resolve(__dirname,'../index.html')).href+'?fast');
    const card=rx=>p.locator('#choices button').filter({hasText:rx}).first();
-   const fixture=({loc,label,flags={},cash=150,bout})=>p.evaluate(({loc,label,flags,cash,bout})=>{
-    s=freshState();s.name='Sam';s.ringName='Sam';s.babyfaceNamed=true;s.bod=60;s.mon=cash;
+   const fixture=({loc,label,flags={},cash=150,bout,body=60})=>p.evaluate(({loc,label,flags,cash,bout,body})=>{
+    s=freshState();s.name='Sam';s.ringName='Sam';s.babyfaceNamed=true;s.bod=body;s.mon=cash;
     Object.assign(s.f,flags);
     s.scene=story.findIndex(sc=>sc.loc===loc);
     s.step=story[s.scene].steps.findIndex(st=>label?st.label===label:st.bout===bout);
     if(s.step<0)throw Error('Missing Story fixture');
     s.stageSeen=story[s.scene].stage;buildTimeline();showScreen('play');show();finishTyping();
-    const b=s.q?.[s.qi]?.b;
-    return b?{heat:b.heat,wind:b.wind,trust:b.trust,finish:b.finish,prep:b.rehearsed===true}:null;
-   },{loc,label,flags,cash,bout});
+    if(bout==='drill' || bout==='trainingDebut'){
+      const i=s.q?.findIndex(it=>it.t==='bout');
+      if(i>=0){s.qi=i;s.q[i].entranced=true;renderQ();finishTyping();}
+    }
+    const b=s.q?.find(it=>it.t==='bout')?.b;
+    return b?{order:boutPhaseOrder(b),phase:b.phase,heat:b.heat,wind:b.wind,trust:b.trust,finish:b.finish,prep:b.rehearsed===true}:null;
+   },{loc,label,flags,cash,bout,body});
    await fixture({loc:'The Math',label:'Footage and photos',cash:99});
    assert.match(await card(/clean phone photo/i).innerText(),/same trial/);
    const paid=card(/pay \$100/i);
@@ -58,6 +62,50 @@ const {pathToFileURL}=require('node:url');
    const gate=await p.evaluate(()=>[walPracticeReview({trust:3,wear:1,heat:2,tutorial:true}),walPracticeReview({trust:3,wear:2,heat:2,tutorial:false})]);
    assert.equal(gate[0].ready,true);assert.match(gate[0].text,/Crowd 2\/6 \(2 needed\)/);
    assert.equal(gate[1].ready,false);assert.match(gate[1].text,/Extra Body wear 2 \(1 or less\)/);
+   await fixture({loc:'The Bumps',label:'A week in the yard',flags:{yardLesson_opening:true}});
+   assert.match(await card(/go to sunday open practice/i).innerText(),/−\$8 Cash.*−2 Body.*\+1 Skill/s);
+   const opening=await fixture({loc:'Practice Matches',bout:'tutorial',body:90});
+   assert.deepEqual(opening.order,[0,1,3]);assert.equal(opening.wind,6);
+   const details=key=>p.evaluate(key=>{
+     const box=$('choices'),move=box.querySelector('[data-move="'+key+'"]'),deck=box.querySelector('.match-call-pages');
+     if(!move)throw Error('Missing move '+key);
+     if(deck)deck.reveal(move);
+     return (deck?.detailsFor(move)||move).innerText;
+   },key);
+   const select=key=>p.evaluate(key=>{
+     const box=$('choices'),move=box.querySelector('[data-move="'+key+'"]'),deck=box.querySelector('.match-call-pages');
+     if(deck){deck.reveal(move);box.querySelector('.move-slide-confirm').click();}else move.click();
+   },key);
+   const hype=await details('fire-up-crowd');
+   assert.match(hype,/\+2 Crowd/);
+   assert.match(hype,/−1 Stamina/);
+   assert.equal(await p.locator('#choices [data-move=play]').count(),0);
+   await select('fire-up-crowd');
+   await p.waitForFunction(()=>s.q[s.qi].b.last?.move==='fire-up-crowd');
+   assert.deepEqual(await p.evaluate(()=>[s.q[s.qi].b.heat,s.q[s.qi].b.wind]),[opening.heat+2,5]);
+   assert.ok(await p.evaluate(()=>validBout(JSON.parse(JSON.stringify(s.q[s.qi])),s)));
+   const called=await fixture({loc:'Practice Matches',bout:'drill'});
+   assert.deepEqual(called.order,[1,2,3]);assert.equal(called.phase,1);
+   assert.match(await details('sell'),/−1 Body/);
+   const debut=await fixture({loc:'Practice Matches',bout:'trainingDebut',flags:{askedForDebut:true}});
+   assert.deepEqual(debut.order,[0,1,2,3]);assert.equal(debut.finish,'loss');
+   await p.evaluate(()=>{
+     const it=s.q[s.qi];it.b.phase=2;it.b.wind=5;it.b.heat=5;it.b.trust=3;it.entranced=true;
+     renderQ();finishTyping();
+   });
+   await select('flash');
+   await p.locator('.clap-beat').waitFor();
+   assert.match(await p.locator('.clap-beat header').innerText(),/CLOTHESLINE ON THE CLAP/);
+   assert.match(await p.locator('#clap-how').innerText(),/throw the clothesline/);
+   await p.evaluate(()=>{
+     const it=s.q[s.qi];it.b.phase=3;it.b.position='centre';it.b.heat=5;it.b.trust=4;
+     renderQ();finishTyping();
+   });
+   await select('booked');
+   const pin=p.locator('#choices .timing-beat[data-tag=pin]');
+   await pin.waitFor();
+   assert.match(await pin.locator('p').textContent(),/timing changes the crowd, not who wins/i);
+   assert.doesNotMatch(await p.locator('#pinComicAside figcaption').textContent(),/kick out/i);
    assert.deepEqual(errors,[]);
    await ctx.close();
    console.log(width+'×'+height+': debut standings, price locks, photo, standby and coached route match their visible stakes.');
