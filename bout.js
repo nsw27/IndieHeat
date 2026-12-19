@@ -3622,12 +3622,16 @@ function tagFinishRecovery(b) {
   if (legal>=2 && !t.sync) return 'pair-recall-finish';
   return '';
 }
+function robbyRailOpener(b) {
+  return b.tagRecall==='crowd' && b.tag.wind>=2 && b.heat<=3;
+}
 function tagOptions(b) {
   const you = b.tag.legal === 'you';
   if (b.phase === 0) return [
-    ...(b.entranceRibDance ? [['pair-encore','Clap Robby in to start']] : []),
-    ['pair-start', 'Start yourself and set up a quick tag'],
-    ['pair-johnny', 'Let Robby start while you watch their corner'],
+    ...(b.entranceRibDance || b.tagRecall==='corner' && b.tag.wind>0
+      ? [['pair-encore',b.tagRecall==='corner'?'Open on Robby’s hand signal':'Clap Robby in to start']] : []),
+    ['pair-start', b.tagRecall==='on-time' && b.trust<4 ? 'Open with the short call again' : 'Start yourself and set up a quick tag'],
+    ['pair-johnny', robbyRailOpener(b) ? 'Let Robby bring back the Saltline clap' : 'Let Robby start while you watch their corner'],
     ['pair-rush', 'Start fast and get the front row onside']
   ];
   if (b.phase === 1) return [
@@ -3691,9 +3695,14 @@ function tagChoiceRead(b, move) {
     case 'pair-corner-slip': return 'The wrestler on the apron spends 1 Stamina. The ref sees the next tag. Same wrestler stays legal.';
     case 'pair-cutoff-sell': return 'The other team takes it back. Give the crowd a reason to want your comeback.';
     case 'pair-cutoff-ground': return 'Keep it close to the mat and save your breath. The room cools a little.';
-    case 'pair-encore': return 'Robby starts · +1 Crowd and Teamwork · Ref watches your corner';
-    case 'pair-start': return 'You start · Builds Teamwork · Ref watches your corner';
-    case 'pair-johnny': return 'Robby starts · Spends 1 of his stamina'+(b.sixBeat&&!b.drill?' · Stay on the apron through the cutoff to take the hot tag':'');
+    case 'pair-encore': return b.tagRecall==='corner'
+      ? 'Robby starts · −1 Robby Stamina · Ref sees your corner'
+      : 'Robby starts · +1 Crowd and Teamwork · Ref watches your corner';
+    case 'pair-start': return b.tagRecall==='on-time' && b.trust<4
+      ? 'You start · +1 Trust instead of Crowd · Ref sees your corner'
+      : 'You start · Builds Teamwork · Ref watches your corner';
+    case 'pair-johnny': return robbyRailOpener(b) ? 'Robby starts · +3 Crowd · −2 Robby Stamina · Ref looking away'
+      : 'Robby starts · Spends 1 of his stamina'+(b.sixBeat&&!b.drill?' · Stay on the apron through the cutoff to take the hot tag':'');
     case 'pair-rush': return 'More Crowd · Costs your stamina and adds wear';
     case 'pair-reach': return t.lane ? 'Ref has a clear view · Tag will count' : 'Ref is looking away · This tag won’t count';
     case 'pair-ref': return t.lane ? 'Keep the ref with you · Catch your breath, but the crowd cools' : 'Put the ref on your corner · Builds Teamwork';
@@ -3823,15 +3832,29 @@ function workTag(b, move, delivery = null) {
     case 'pair-encore':
       t.legal = 'johnny'; t.lane = true; t.sync++;
       b.heat++;
-      text = 'You clap the beat from the apron. Robby gets the front row doing it again, then steers the lock-up towards you. The ref sees which corner to watch.';
+      if(b.tagRecall==='corner') {
+        t.wind--;
+        text='Robby flashes the same open palm he used at Saltline. You give him the bell and he walks the lock-up towards your corner. The ref follows. You’re fresh on the apron.';
+      } else text = 'You clap the beat from the apron. Robby gets the front row doing it again, then steers the lock-up towards you. The ref sees which corner to watch.';
       break;
     case 'pair-start':
-      b.heat++; t.sync++; t.lane = true;
-      text = 'You start with a short exchange and steer back to your corner. The ref knows which hand to look for.';
+      t.sync++; t.lane = true;
+      if(b.tagRecall==='on-time' && b.trust<4) {
+        b.trust++;
+        text='You tell Robby it’s the short call, same as Saltline. This time he’s already waiting in the right corner. The visitors have no chance to pull the ref away.';
+      } else {
+        b.heat++;
+        text = 'You start with a short exchange and steer back to your corner. The ref knows which hand to look for.';
+      }
       break;
     case 'pair-johnny':
-      t.legal = 'johnny'; t.wind--; b.heat += 2;
-      text = 'Robby gets the first cheer. From the apron you see their spare man checking where the ref is standing.';
+      if(robbyRailOpener(b)) {
+        t.legal='johnny';t.wind-=2;b.heat+=3;t.lane=false;
+        text='Robby takes the bell and sets the Saltline rhythm on the top pad. The front row picks it up. While he’s taking the noise in, their spare pulls the ref away from your corner.';
+      } else {
+        t.legal = 'johnny'; t.wind--; b.heat += 2;
+        text = 'Robby gets the first cheer. From the apron you see their spare man checking where the ref is standing.';
+      }
       break;
     case 'pair-rush':
       spend(2); b.heat += 3;

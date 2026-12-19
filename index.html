@@ -9168,6 +9168,7 @@ function genPost(cfg, scene){
     }
     if (cfg.foundingTagTitle) {
       it.b.awardCard='tag';
+      if(!s.circuit && ['on-time','crowd','corner'].includes(s.f.robbySaltlineCall))it.b.tagRecall=s.f.robbySaltlineCall;
       if(s.f.ternhavenStreamDecoy)it.b.trust=boutLimit(it.b.trust+1,4);
       else if(s.f.ternhavenStreamWorked)it.b.heat=boutLimit(it.b.heat+2,6);
     }
@@ -20061,17 +20062,36 @@ function drawExchangePanel(it, opponent, who, animate, moveBeat, nearResolved=fa
     ['you','johnny'].includes(b.tag.legal) && last?.move==='pair-hot' && last.motion==='tag' &&
     b.heat>=4 && b.heat-last.heatBefore>=2;
   const firstTagPanel=firstTagComic(b);
-  if (!last && ['crowd','corner'].includes(b.saltlineOvertime) && !b.inRingInjury) {
+  const recalled=b.tagRecall && b.phase===0 && !last?.injuryAlert &&
+    (!last ? (b.tagRecall==='on-time' ? b.trust<4 : b.tagRecall==='crowd' ? robbyRailOpener(b) : b.tag.wind>0) : !last.result && ((b.tagRecall==='on-time' && last.move==='pair-start' && b.trust>last.trustBefore) ||
+      (b.tagRecall==='crowd' && last.move==='pair-johnny' && last.partnerWindBefore-b.tag.wind===2) ||
+      (b.tagRecall==='corner' && last.move==='pair-encore')));
+  const clockCue=!s.circuit && saltlineClockPending(it);
+  if(recalled || clockCue || (!last && ['crowd','corner'].includes(b.saltlineOvertime) && !b.inRingInjury)) {
     const corner=b.saltlineOvertime==='corner', loud=b.heat>=3;
     const picture=panel.querySelector('img');
     picture.onerror=()=>{panel.hidden=true;syncExchangeScore();};
-    setRingsideImage(picture,corner?'assets/robby/neutral.webp':loud?'assets/story-moments/saltline-front-row.webp':ComicHud.matchCrowd(b).art);
-    panel.querySelector('blockquote').textContent=corner?'I’VE GOT YOU.':loud?'ONE MORE!':'THEY’RE WATCHING…';
-    panel.querySelector('figcaption').textContent=corner?'Robby · Back in step':loud?'The front row joins in':'Still a quiet room';
-    panel.dataset.speaker=corner?'you':'crowd';
-    panel.dataset.beat='exchange';panel.dataset.reaction='saltline-overtime';
-    panel.setAttribute('data-closeup','');panel.style.setProperty('--reaction-delay','0s');
+    const crowdRecall=recalled && last && b.tagRecall==='crowd';
+    const partner=clockCue || recalled && !crowdRecall || corner;
+    const words=clockCue?'We earned this time. Two more?':recalled ? (last
+      ? ({'on-time':'Right here, mate.',crowd:'One more time!',corner:'See my hand?'})[b.tagRecall]
+      : ({'on-time':'Short call, like Saltline?',crowd:'Let me try that clap again.',corner:'Open palm. I’ll start.'})[b.tagRecall])
+      : corner?'I’ve got you.':loud?'One more!':'They’re watching…';
+    const robbyClose=clockCue?'angry':recalled
+      ? ({'on-time':last?'neutral':'worried',crowd:'laughing',corner:last?'hot-tag-close':'ready'})[b.tagRecall]
+      : 'ready';
+    const art=crowdRecall?'assets/crowd-inserts/front-row.webp':partner?'assets/robby/'+robbyClose+'.webp'
+      : loud?'assets/story-moments/saltline-front-row.webp':ComicHud.matchCrowd(b).art;
+    setRingsideImage(picture,art);
+    panel.querySelector('blockquote').textContent=words;
+    panel.querySelector('figcaption').textContent=clockCue?'Robby · Ref calls time':recalled
+      ? (crowdRecall?'Ternhaven · Front row':'Robby · Ternhaven corner')
+      : corner?'Robby · Back in step':loud?'The front row joins in':'Still a quiet room';
+    panel.dataset.speaker=partner?'you':'crowd';
+    panel.dataset.beat='exchange';panel.dataset.reaction=recalled?'saltline-recall':clockCue?'saltline-clock':'saltline-overtime';
+    panel.setAttribute('data-closeup','');panel.style.setProperty('--reaction-delay',recalled && last && animate?'.24s':'0s');
     panel.classList.remove('exchange-reveal');panel.hidden=false;syncExchangeScore();
+    if(animate && !FAST){void panel.offsetWidth;panel.classList.add('exchange-reveal');}
     return;
   }
   if (!last || last.result || (b.tag && !hotTag && !firstTagPanel) || b.drill || b.format==='rumble' ||
@@ -20597,7 +20617,8 @@ function queueContinuousCall(it,button,receipt) {
     finishTyping();
     advanceBout(it,{receipt});
   };
-  const authored=it.b.storySpot || it.b.carny || it.b.redgumPilot || it.b.interruptions || it.b.warTrial;
+  const authored=it.b.storySpot || it.b.carny || it.b.redgumPilot || it.b.interruptions || it.b.warTrial ||
+    $('exchangePanel').dataset.reaction==='saltline-recall' && !$('exchangePanel').hidden;
   delayChallenge(button,next,FAST?40:authored?1500:560);
 }
 function mountLiveMatchCalls(box,heading,count,open,locked) {
@@ -23043,6 +23064,13 @@ function finishBout(it, result) {
   if (savedCalSpot) text += '\n\nCal thanks you for giving him another go instead of cutting his spot. You kept the finish too. The booker notices both: +1 Rep.';
   else if (b.spotResponse === 'retry-spot') text += '\n\nCal takes a while to get his breath. “Next time, give me two tries,” he says. “That was plenty.”';
   if (b.saltlineClock && !result.method) {
+    const recall=b.saltlineClock==='on-time'?'on-time':b.saltlineOvertime;
+    if(!s.circuit && !result.changedFinish && !result.fumbled && won===(b.finish==='win') && ['on-time','crowd','corner'].includes(recall)) {
+      s.f.robbySaltlineCall=recall;
+      text+='\n\n'+({ 'on-time':'Robby: “Next time you make that short call, I’ll know where you want me.”',
+        crowd:'Robby taps the pad twice. “Next time I start, I’m trying that clap again.”',
+        corner:'Robby shows you an open palm. “That’s the signal next time. I’ll start; you watch their corner.”' })[recall];
+    }
     text+='\n\n'+(b.saltlineClock==='extra'
       ? 'Two minutes over. Tess points at the running order as you come back. Robby taps her main event with one finger. “Ours was eight. How many’s that one?” Her match keeps every minute. You’re the one she marks down.'
       : 'You hit the agreed time. Robby points at the clock on the way back. “Eight hours up here and we get eight minutes. She’ll do half an hour and call it a tight show.”');
@@ -24632,6 +24660,8 @@ function validBout(it,state) {
     && (b.partyOpenedWithKid == null || b.partyOpenedWithKid===true && b.carny==='party' && !b.tag && !b.drill)
     && (b.tagFullArc==null || b.tagFullArc===true && it.venue==='interstate' && !!b.tag && b.sixBeat===true)
     && (b.tagCraftRep==null || (hasTagPsychology(b) || b.tagFullArc===true) && b.tagCraftRep===1)
+    && (b.tagRecall==null || !state?.circuit && it.venue==='widebay' && b.awardCard==='tag' && !!b.tag &&
+      b.tagRecall===state?.f?.robbySaltlineCall && ['on-time','crowd','corner'].includes(b.tagRecall))
     && (b.saltlineOvertime==null || b.saltlineClock==='extra' && ['pending','crowd','corner'].includes(b.saltlineOvertime))
     && (b.saltlineClock==null || it.venue==='interstate' && !!b.tag && b.phase===3 && ['on-time','extra'].includes(b.saltlineClock))
     && (b.tagFinishReset == null || b.tagFinishReset === true && !!b.tag && b.sixBeat === true && b.phase === 3)
@@ -24787,6 +24817,7 @@ function validState(x){
     if (x.f.warDoorCost==null || x.f.warEnvelopesPaid!==true || !Number.isInteger(x.f.warDoorAttendance) ||
         x.f.warDoorAttendance<0 || x.f.warDoorAttendance>WAR_ROOM_CAP || x.f.warDoorReceipts!==x.f.warDoorAttendance*WAR_TICKET) return false;
   }
+  if(x.f.robbySaltlineCall!=null && (x.circuit || !['on-time','crowd','corner'].includes(x.f.robbySaltlineCall))) return false;
   if(x.f.luckyStandInWitness!=null && (x.circuit || typeof x.f.luckyStandInWitness!=='boolean')) return false;
   if (x.f.warFamilyDraw!=null && (x.circuit || x.f.warRingOwned!==true || !Number.isInteger(x.f.warFamilyDraw) || x.f.warFamilyDraw<1 || x.f.warFamilyDraw>WAR_FAMILY_DRAW_CAP)) return false;
   if (x.f.warFamilyRepaid!=null && (!x.f.warFamilyDraw || x.f.warEnvelopesPaid!==true ||
