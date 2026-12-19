@@ -1815,6 +1815,10 @@ function earnedComebackReasons(b,key) {
   if(key==='earned-wrist-suplex')return matchMoveRequirements(b,'suplex');
   return b.wind<1?['Stamina '+b.wind+'/1']:[];
 }
+// A full meter makes a rest call redundant. Work the room instead, at a cost.
+function fullStaminaCrowdCall(b, stamina=b.wind) {
+  return stamina===6 && b.heat<6 && !b.drill && !b.inRingInjury && !b.heelLed;
+}
 function openingCrowdGain(b) { return b.heat<6 && (b.caller==='showboat' || b.ring==='cold'); }
 
 function boutOptions(b, {includeLocked = false} = {}) {
@@ -1916,7 +1920,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
   if (tell==='declan') options.unshift(['declan-read-finish','Read the repeat and turn the hold'],
     ...(b.storySpot==='ash'?[]:[['declan-yield-finish','Give Declan the extra finisher']]));
   if (crowdRallyCue(b)) options.splice(tell==='shane'?2:0,0,
-    ['crowd-ride','Get up on the chant'],['crowd-breathe','Catch your breath; let the chant go']);
+    ['crowd-ride','Get up on the chant'],...(b.wind<6?[['crowd-breathe','Catch your breath; let the chant go']]:[]));
   const finishCard=careerSignatureRow(b);
   if(finishCard && !options.some(([key])=>key===finishCard[0]))options.unshift(finishCard);
   if (mercChokeslamCall(b) && !options.some(([key])=>key==='safe-singles'))
@@ -2093,6 +2097,7 @@ function matchChoiceHint(b, key) {
     case 'frame': return 'Hit the camera mark · Needs 2 Stamina and Trust';
     case 'wrap': return 'Get a breath · Go straight to the finish';
     case 'breath': return 'Get your legs back while the room settles';
+    case 'fire-up-crowd': return 'Spend a breath to work the front row without taking a fall';
     case 'opening-arm-drag': return 'A quick throw for Crowd · Keep your feet and stay in centre';
     case 'quick-cradle': return 'A quick two, not the finish · No Stamina spent · Surprise costs 1 Trust';
     case 'cut-wrist-switch': return 'Work the counter in centre · Catch one breath without losing the crowd';
@@ -2277,9 +2282,10 @@ function baseBoutOptions(b) {
     ...(groundedWrestlingCalls(b) ? [['opening-arm-drag','Snap them over with an arm drag']] : []),
     ...(b.chopEnabled && !b.mask && !b.drill && !b.heelLed && !b.heelCut && b.bushidoGear!==false ? [['chest-chop','Call the chest chop']] : []),
     ...(b.lastLocal && b.restricted ? [] : [['rush', 'Go straight to the dropkick']]),
-    b.production === 'local' ? (b.mask ? ['heel', 'Give his corner a reason to boo'] : ['play', (openingCrowdGain(b) ? 'Play to the front row' : 'Catch your breath')]) :
-      b.production === 'camera' && b.format === 'sprint' ? ['frame-open', 'Work the opening into the lit corner'] :
-      ['play', (openingCrowdGain(b) ? 'Play to the front row' : 'Catch your breath')]
+    ...(b.production==='local' && b.mask ? [['heel','Give his corner a reason to boo']] :
+      b.production==='camera' && b.format==='sprint' ? [['frame-open','Work the opening into the lit corner']] :
+      fullStaminaCrowdCall(b) ? [['fire-up-crowd','Fire up the crowd']] :
+      b.wind<6 || b.drill || b.inRingInjury ? [['play',openingCrowdGain(b)?'Play to the front row':'Catch your breath']] : [])
   ];
   if (b.phase === 1 && b.botchedSpot) return [
     ['retry-spot', 'Give him one more try at his spot'],
@@ -2303,7 +2309,8 @@ function baseBoutOptions(b) {
       ['steady-comeback', groundedWrestlingCalls(b)?'Turn the wristlock into an arm drag':'Keep your feet and work a simple turnaround'],
     ['slam', 'Call the big slam'],
     ...(canCatchShowboat(b) ? [['catch-showboat','Cut in while he poses']] : []),
-    ...(!b.comebackWaited && (b.wind<6 || comebackCrowd(b)==='building') ? [['wait-crowd', b.wind===6?'Let the clap build':'Stay down and catch your breath']] : []),
+    ...(!b.comebackWaited && !crowdRallyCue(b) && fullStaminaCrowdCall(b) ? [['fire-up-crowd','Fire up the crowd']] :
+      !b.comebackWaited && b.wind<6 ? [['wait-crowd','Stay down and catch your breath']] : []),
     ...(b.wind > 0 && (b.comebackWaited || hasPartnerRead(b) && (b.wind < 3 || b.trust <= 2))
       ? [['steady-comeback', groundedWrestlingCalls(b)?'Turn the wristlock into an arm drag':'Keep your feet and work a simple turnaround']] : [])
   ];
@@ -2312,7 +2319,8 @@ function baseBoutOptions(b) {
     ['flash', 'Take the wrist and chain a quick comeback'],
     ...(b.production === 'curfew' ? [['wrap', 'Take a hold straight into the finish']] :
       b.production === 'camera' ? [['frame', 'Take the comeback towards the camera']] :
-      b.wind<6 ? [['breath', 'Take a knee and let the noise settle']] : [])
+      b.wind<6 ? [['breath', 'Take a knee and let the noise settle']] :
+      !crowdRallyCue(b) && fullStaminaCrowdCall(b) ? [['fire-up-crowd','Fire up the crowd']] : [])
   ];
   if (b.phase === 4) return [
     ['give-two', b.rookie ? 'Give Nate a close two count' : 'Let him get a close two count'],
@@ -2436,6 +2444,12 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     motion=result.won?'pin-win':'pin-loss';
     text=result.won ? 'Your opponent takes a simple cover and gives you the booked win without another fall.'
       : 'You call off the big spots and give your partner the booked pin from a simple hold.';
+  } else if (move==='fire-up-crowd') {
+    if (playerLegal) b.wind--; else b.tag.wind--;
+    b.heat+=2;
+    text=playerLegal
+      ? 'You clap overhead and point to the front row. The next clap comes back much louder. You’ve used a little breath, but now they’re watching every move.'
+      : 'Robby claps overhead until the front row joins in. He stays legal and takes the next call a breath down.';
   } else if(move==='bell-sidestep') {
     b.bellRoute='power';b.position='centre';b.heat++;
     text='They rush before the lock-up. You sidestep and let them take the far ropes. They’re already turning back.';
@@ -3872,6 +3886,7 @@ function tagOptions(b) {
     ...(!b.firstTag ? [['pair-double', 'Call the double-team before the ref counts']] : []),
     ['pair-stop-shortcut', 'Wave Robby off and show the ref a clean tag'],
     ['pair-use-shortcut', you ? 'Let Robby enter without a tag' : 'Step in without a tag'],
+    ...(fullStaminaCrowdCall(b,you?b.wind:b.tag.wind) ? [['fire-up-crowd',you?'Fire up the crowd':'Have Robby fire up the crowd']] : []),
     ...((you?b.wind:b.tag.wind)<6 || b.tag.sync<4
       ? [['pair-stay', (you?b.wind:b.tag.wind)===6 ? 'Keep the legal wrestler in and settle the call'
         : you?'Stay in and take a breather':'Let Robby stay in and breathe']] : [])
@@ -3928,6 +3943,7 @@ function tagChoiceRead(b, move) {
     case 'pair-double': return tagFiveCountReady(b) ? 'Clear the ring before five' : t.sync>=3&&stamina>=2 ? 'Ready · Costs the legal wrestler 2 stamina' : t.sync<3 ? 'Risky · Needs at least 3 Teamwork' : 'Risky · Legal wrestler needs 2 stamina';
     case 'pair-use-shortcut': return t.lane ? 'The ref is watching. The shortcut will fail' : 'Risk the shortcut for a cheer without tagging. Costs Teamwork';
     case 'pair-stop-shortcut': return t.lane ? 'Clean tag · Build up to 2 Teamwork' : 'Clean tag once the ref turns · Build up to 2 Teamwork';
+    case 'fire-up-crowd': return 'The legal wrestler spends a breath to get the front row clapping';
     case 'pair-stay': return 'Keep the same wrestler legal · No wear'+
       (stamina < 6 ? ' · Recover 1 Stamina' : ' · Stamina already full')+
       (t.sync < 4 ? ' · Build Teamwork' : '');
@@ -4184,12 +4200,15 @@ function workTag(b, move, delivery = null) {
         text = 'You both wait for the other to go first. The ref’s count eats the opening and sends the spare man back to the apron.';
       }
       break;
-    case 'pair-stay':
+    case 'pair-stay': {
+      const alreadyFresh=(you ? b.wind : t.wind)===6;
       if (you) b.wind++;
       else t.wind++;
       t.sync++;
-      text = 'You call off the change, get one clean break and use it to get your breath back. The ref knows exactly who’s legal.';
+      text = alreadyFresh ? 'You keep the same wrestler legal and take a moment to agree on the next call.'
+        : 'You call off the change and use the clean break to breathe. The ref knows exactly who’s legal.';
       break;
+    }
     default: {
       const bookedWin = b.finish === 'win', blind = move === 'pair-blind';
       let fumbled = false;

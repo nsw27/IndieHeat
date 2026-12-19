@@ -47,6 +47,23 @@ assert.ok(!contains(make({body:72,wind:2,regional:{hamstring:6}}),'body-rebound'
 assert.ok(!contains(make({phase:2,wind:6,heat:6,format:'standard'}),'wait-crowd'));
 const fullTag=make({phase:2,wind:6,trust:4,heat:6});a.startTag(fullTag,4,'steady');
 assert.ok(!contains(fullTag,'pair-stay'),'No gain at full Stamina and Teamwork');
+for(const phase of [0,2])for(const [heat,gain] of [[0,2],[3,2],[5,1]]){
+ const full=make({phase,wind:6,heat,format:'standard'});
+ const hype=a.matchChoiceReadout(full,'fire-up-crowd');
+ const played=now(full,'fire-up-crowd');
+ assert.deepEqual(hilo(hype,'Crowd'),[gain,gain]);
+ assert.deepEqual(hilo(hype,'Stamina'),[-1,-1]);
+ assert.deepEqual([played.heat,played.wind,played.trust,played.wear,played.finish],
+   [heat+gain,5,full.trust,full.wear,full.finish]);
+ assert.ok(!contains(full,phase===0?'play':'wait-crowd'));
+ assert.ok(!contains({...full,wind:5},'fire-up-crowd'));
+ assert.ok(!contains({...full,heat:6},'fire-up-crowd'));
+}
+const freshTag=make({phase:2,wind:6,heat:3});a.startTag(freshTag,4,'steady');freshTag.tag.legal='johnny';freshTag.tag.wind=6;
+assert.deepEqual(hilo(a.matchChoiceReadout(freshTag,'fire-up-crowd'),'Robby Stamina'),[-1,-1]);
+const robbyHype=now(freshTag,'fire-up-crowd');
+assert.deepEqual([robbyHype.wind,robbyHype.tag.wind,robbyHype.tag.legal,robbyHype.heat],[6,5,'johnny',5]);
+assert.ok(!contains({...freshTag,tag:{...freshTag.tag,wind:5}},'fire-up-crowd'));
 const exhaustedTag=make({phase:1,wind:4,heat:3});a.startTag(exhaustedTag,3,'open');exhaustedTag.tag.legal='johnny';exhaustedTag.tag.wind=0;
 assert.ok(contains(exhaustedTag,'pair-wait'));
 const partner=a.matchChoiceReadout(exhaustedTag,'pair-wait');
@@ -68,6 +85,7 @@ const profiles=[
  {body:70,skill:8,crowd:15,rep:22,wind:3,heat:3,trust:3},
  {body:82,skill:18,crowd:30,rep:40,wind:5,heat:4,trust:4},
  {body:92,skill:30,crowd:45,rep:55,wind:6,heat:6,trust:4},
+ {body:92,skill:30,crowd:45,rep:55,wind:6,heat:3,trust:4},
  {body:75,skill:18,crowd:30,rep:40,wind:4,heat:2,trust:3,regional:{back:6,shoulder:7,knee:5}},
  {body:40,skill:18,crowd:30,rep:40,wind:0,heat:1,trust:0,restricted:true},
  {body:68,skill:14,crowd:12,rep:20,wind:3,heat:1,trust:2,prep:{rested:true,staminaGain:1}}

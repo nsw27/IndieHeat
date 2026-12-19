@@ -14,7 +14,7 @@ const ComicHud = (() => {
     lift:'slam extra-finish cover-it declan-give give-ash-finisher declan-yield-finish daybreak-bait heel-heat-slam npc-receive-slam',
     rope:'ropes lawn-cut-rope hope-reach hope-tease mentor-hope declan-break skin-the-rope two-rope return-rope return-leverage ride-boos heel-crawl-rope heel-take-powder heel-fake-break copy-johnny dump-out daybreak-rope',
     breath:'breath wait-crowd cut-breathe cut-rest crowd-breathe shane-feed-focus gabe-wait gabe-reset concede-cut heel-listen sell-through pair-stay pair-cutoff-ground lawn-hope-ground',
-    crowd:'payoff-share-rail play heel known-chant crowd-ride payoff-crowd show-ash-boos war-show-the-room party-high-five party-chant hold-front-row play-intrusion rally-shirts stay-in kick-play-rail torch-let-it-breathe daybreak-listen pair-encore pair-rush pair-wait',
+    crowd:'fire-up-crowd payoff-share-rail play heel known-chant crowd-ride payoff-crowd show-ash-boos war-show-the-room party-high-five party-chant hold-front-row play-intrusion rally-shirts stay-in kick-play-rail torch-let-it-breathe daybreak-listen pair-encore pair-rush pair-wait',
     tag:'pair-start pair-johnny pair-reach pair-hot pair-fresh-finish pair-hope-reach pair-hope-signal pair-hope-bait pair-cutoff-mark pair-stop-shortcut pair-use-shortcut pair-blind reset-dog',
     'double-team':'pair-double pair-screen-save',
     nearfall:'quick-cradle take-two give-two give-cradle heel-close-two war-give-the-nearfall daybreak-kickout',

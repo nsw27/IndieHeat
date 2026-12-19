@@ -85,6 +85,24 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
    });
    await p.waitForFunction(()=>s.q[s.qi]?.b?.last?.move==='ground-leg-drop');
    assert.equal(await p.getByText('Crowd Appeal +1 after match if you keep the agreed result',{exact:true}).count(),1);
+   await p.evaluate(()=>{
+    const it=window.viabilityFixture({phase:2,heat:3,wind:6,format:'standard'});
+    s.q=[it];s.qi=0;busy=false;s.mode='month';renderQ();finishTyping();
+   });
+   const hypeCard=await p.evaluate(()=>{
+    const box=$('choices'),move=box.querySelector('[data-move=fire-up-crowd]'),deck=box.querySelector('.match-call-pages');
+    if(!move)throw Error('No full-Stamina crowd call on screen');
+    if(deck)deck.reveal(move);
+    const details=deck?.detailsFor(move)||move;
+    const projected=details.textContent;
+    if(deck)box.querySelector('.move-slide-confirm').click();else move.click();
+    return projected;
+   });
+   assert.match(hypeCard,/Fire up the crowd/i);
+   assert.match(hypeCard,/\+2 Crowd/);
+   assert.match(hypeCard,/−1 Stamina/);
+   await p.waitForFunction(()=>s.q[s.qi]?.b?.last?.move==='fire-up-crowd');
+   assert.deepEqual(await p.evaluate(()=>[s.q[s.qi].b.heat,s.q[s.qi].b.wind]),[5,5]);
    assert.deepEqual(errors,[]);
    console.log(mode+' '+width+'x'+height+': crowd cap, usable tag alternatives, lasting payoff, ground route, and Kayfabe pin setup');
    await p.close();
