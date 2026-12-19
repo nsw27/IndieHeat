@@ -2673,6 +2673,9 @@
                 <path d="M12 138Q250 152 488 138" stroke="#3c7ec8" stroke-width="5"/>
               </g>
               </svg>
+              <div id="ringsideMotionFrame" class="ringside-motion-frame" aria-hidden="true" hidden>
+                <i></i><i></i><i></i><i></i>
+              </div>
               <img class="match-plate-art" id="matchPlateArt" alt="" hidden>
               <div class="match-corner-bills" aria-hidden="true"><strong id="matchLeftBill"></strong><strong id="matchRightBill"></strong></div>
               <div class="pin-count" id="pinCount" aria-hidden="true" hidden><span>1</span><span>2</span><span>3</span></div>
@@ -16880,6 +16883,7 @@ function showBoutLayout(visible) {
   if (!visible) {
     stopPinVictory();
     clearRingRecovery();
+    clearRingsideMotionCut();
     clearCrowdInsert();
     delete $('ringFrame').dataset.partyComic;
     $('vn').removeAttribute('data-print-sheet');
@@ -17739,6 +17743,76 @@ function paintBirthdaySpot(it,stance,animate,turn) {
 
 }
 
+// Use the live ring and existing cels, not a freeze-frame of a different
+// wrestler. Use the contact clock, so Pause holds both the camera and the hit.
+let ringsideMotionCut=null;
+function clearRingsideMotionCut() {
+  const shot=ringsideMotionCut;
+  ringsideMotionCut=null;
+  if(shot)shot.jobs.forEach(cancelChallengeJob);
+  delete $('boutArt').dataset.motionCut;
+  delete $('ringFrame').dataset.motionCutFamily;
+  delete $('ringFrame').dataset.motionCutStage;
+  $('ringsideMotionFrame').hidden=true;
+}
+function activeRingsideMotionCut() {
+  const shot=ringsideMotionCut;
+  return shot && !keepWideView && !ringCoverScene && $('play').classList.contains('active') &&
+    s.q?.[s.qi]===shot.item && shot.item.b.last===shot.last &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches ? shot : null;
+}
+function startRingsideMotionCut(it,impact,beat,family,pace) {
+  const b=it.b,last=b.last;
+  if(!pace || !beat || FAST || keepWideView || b.drill || b.tag || b.carny==='party' ||
+     last.result || last.injuryAlert || last.injuryPressure || b.turnDisplayed ||
+     !['strike','mat'].includes(family) ||
+     ['chokeslam','heel360','powerbomb','crossbody'].includes(impact) ||
+     ['ropes','floor','corner'].includes(b.position) ||
+     matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  // The background may be huge at very wide aspect ratios. Fit the actual
+  // wrestlers, using the full image height until the impact is imminent.
+  const frame=$('ringFrame'), contact=Math.round(ringVisualContactDelay(impact,beat,family)*1000);
+  const shot=ringsideMotionCut={item:it,last,impact,family,stage:'setup',jobs:[]};
+  const stage=name=>{
+    if(ringsideMotionCut!==shot || s.q?.[s.qi]!==it || b.last!==last)return false;
+    shot.stage=name;updateBoutCamera();return true;
+  };
+  const at=(ms,fn)=>shot.jobs.push(delayChallenge(frame,fn,ms));
+  // Chain the holds after each real cut. A slow frame cannot use up the
+  // impact before it has been shown. Wide view can still opt out immediately.
+  stage('setup');
+  requestAnimationFrame(()=>{
+    if(ringsideMotionCut!==shot)return;
+    // Read the animated cel's real clock after layout. JS can finish well
+    // before Chromium paints that cel, especially on the short layout.
+    const actor=impact.startsWith('npc-')?'npcActionArt':
+      impact==='clothesline' && $('boutArt').hasAttribute('data-rebound-clothesline')?'boutActionArt':
+      $('boutArt').hasAttribute('data-action-pose')?'boutActionFigure':'boutBushido';
+    const running=$(actor)?.getAnimations().find(a=>a.playState==='running');
+    const played=Number(running?.currentTime)||0;
+    const waitForLanding=impact==='npc-slam' && $('boutArt').hasAttribute('data-npc-airborne') &&
+      ringRecovery?.item===it && ringRecovery.last===last;
+    const tighten=()=>{
+      if(ringsideMotionCut!==shot)return;
+      // An incoming slam cuts low only when the downed cel has replaced the
+      // lift. Otherwise the camera could crop the heads while they're airborne.
+      if(waitForLanding && $('boutArt').dataset.npcLanding!=='slam' && challengeNow()<landingLimit){
+        at(25,tighten);return;
+      }
+      if(!stage('contact'))return;
+      if(shot.audio?.length)playCues(shot.audio);
+      at(family==='mat'?475:395,()=>{
+        if(!stage('sell'))return;
+        at(345,()=>{
+          if(ringsideMotionCut!==shot)return;
+          clearRingsideMotionCut();updateBoutCamera();
+        });
+      });
+    };
+    const landingLimit=challengeNow()+Math.max(0,contact-played)+400;
+    at(Math.max(0,contact-played),tighten);
+  });
+}
 function updateBoutCamera() {
   const art = $('boutArt');
   const motion = art.dataset.motion || '';
@@ -17752,6 +17826,18 @@ function updateBoutCamera() {
   const wide = openingWide || keepWideView || !!ringCoverScene || art.dataset.resultPose && art.dataset.getUp!=='recoil' || art.dataset.legal || art.dataset.turn === 'true' || art.dataset.interruption
     || ['ropes', 'corner', 'floor'].includes(art.dataset.position) || /^(pin-|near-|rope-break|walkout)/.test(motion);
   const training = art.dataset.drill === 'true';
+  const shot=activeRingsideMotionCut();
+  const frame=$('ringFrame');
+  if(shot){
+    art.dataset.motionCut=shot.stage;
+    frame.dataset.motionCutFamily=shot.family;
+    frame.dataset.motionCutStage=shot.stage;
+  }else{
+    delete art.dataset.motionCut;
+    delete frame.dataset.motionCutFamily;
+    delete frame.dataset.motionCutStage;
+  }
+  $('ringsideMotionFrame').hidden=!shot || shot.stage!=='contact';
   const matClose=ringCoverScene?.mode==='near' &&
     ($('vn').hasAttribute('data-near-comic') || $('ringFrame').hasAttribute('data-near-replay')) &&
     matchMedia('(min-width:780px)').matches;
@@ -17773,7 +17859,9 @@ function updateBoutCamera() {
     delete art.dataset.plate;
     art.dataset.shot = wide && !tightTag && !tightBell ? 'wide' : 'depth';
     art.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    const base = matInsert ? 111 : pinSetup ? 98 : tightBell ? 106 : wide ? 142 : 139;
+    const close=shot?.stage==='contact', sell=shot?.stage==='sell';
+    const base = shot ? (close ? (shot.family==='mat'?129:102) : sell?(shot.family==='mat'?143:128):148)
+      : matInsert ? 111 : pinSetup ? 98 : tightBell ? 106 : wide ? 142 : 139;
     const pixelW = art.clientWidth, pixelH = art.clientHeight;
     const ratio = pixelW > 0 && pixelH > 0 ? pixelW / pixelH : 2.3;
     const comic = matchMedia('(min-width:980px)').matches &&
@@ -17781,16 +17869,18 @@ function updateBoutCamera() {
       $('choices').querySelector('.match-call-heading[data-count="3"]:not([data-locks-open])');
     if (!$('ringFrame').classList.contains('rope-wobble')) {
       const rope=$('arenaDepthFrontRopes');
-      if (rope) rope.setAttribute('d', comic || tightBell || tightTag || matInsert
+      if (rope) rope.setAttribute('d', comic || tightBell || tightTag || matInsert || !!shot
         ? 'M-150 62H650M-150 100H650M-150 139H650'
         : 'M26 62Q250 67 474 62M26 100Q250 105 474 100M26 139Q250 144 474 139');
     }
-    const width = matInsert ? Math.max(325,Math.min(450,ratio*base)) : tightTag ? Math.max(308,Math.min(352,ratio*base)) : tightBell ? Math.max(322,Math.min(365,ratio*base)) : pinSetup ? Math.max(190,Math.min(440,ratio*base)) :
+    const width = shot ? Math.max(close?235:285,Math.min(650,ratio*base)) : matInsert ? Math.max(325,Math.min(450,ratio*base)) : tightTag ? Math.max(308,Math.min(352,ratio*base)) : tightBell ? Math.max(322,Math.min(365,ratio*base)) : pinSetup ? Math.max(190,Math.min(440,ratio*base)) :
       Math.max(isTag ? 438 : wide ? 285 : 265, Math.min(comic ? (wide ? 405 : 355) : (wide ? 476 : 390), ratio * base));
     // A tall window shows the raked seats above the ring instead of empty dark.
     const height = Math.min(base + 100, Math.max(tightTag ? 181 : isTag ? 181 : base, width / ratio));
     art.toggleAttribute('data-tall', height > base + 6);
-    const x = (matInsert?263:pinSetup?(ringCoverScene.side==='over'?269:197):250) - width / 2, y = 155 - height;
+    const centre=shot ? (shot.impact.startsWith('npc-')?229:264) : matInsert?263:pinSetup?(ringCoverScene.side==='over'?269:197):250;
+    const x=centre-width/2;
+    const y=shot && close && shot.family==='strike' ? 9-Math.max(0,(height-base)*.42) : 155-height;
     art.setAttribute('viewBox', [x,y,width,height].join(' '));
     art.setAttribute('preserveAspectRatio', 'xMidYMax meet');
     // SVG "meet" alone still paints outside its viewBox. Give partial cut-outs a real camera edge.
@@ -18088,9 +18178,9 @@ function matchMoveBeat(last, b) {
   if (move==='gabe-catch' || move==='shane-take-cue' || move==='lucky-cut-in')return 'clothesline';
   if (move==='payoff-ropes'||move==='payoff-push' && b.matchThread!=='ropes')return 'dropkick';
   if (move==='payoff-crowd'||move==='payoff-push')return 'clothesline';
-  if(move==='rebound-send')return 'rebound-run';
+  if(['rebound-send','bell-sidestep'].includes(move))return 'rebound-run';
   if(['rocco-switch','declan-reverse','shane-steal-focus'].includes(move) && motion==='strike')return 'live-counter';
-  if(move==='rebound-catch')return 'rebound-brake';
+  if(['rebound-catch','bell-run-hold'].includes(move))return 'rebound-brake';
   if(move==='rebound-clothesline')return 'clothesline';
   if(move==='rebound-dropkick')return 'dropkick';
   if (move==='merc-chokeslam' && last.result?.won || move==='merc-slam-two' && motion==='slam') return 'chokeslam';
@@ -18141,7 +18231,7 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
 }
 function resultIsHeelKick(last) { return ['bushido-360','kick-booked-pin'].includes(last?.move) && last?.result?.heelKick===true; }
 function ringMoveBeat(impact,b) {
-  if(impact==='clothesline' && b?.last?.move==='rebound-clothesline')
+  if(impact==='clothesline' && ['rebound-clothesline','bell-run-line'].includes(b?.last?.move))
     return {...MOVE_BEATS.clothesline,delay:.27,duration:.90,line:'Clothesline on the rebound'};
   const base=MOVE_BEATS[impact];
   if(impact==='slam' && b.last?.move==='suplex')
@@ -18663,7 +18753,7 @@ function renderOpponentDown(it, stance, pin, impact, animate) {
   }
   const beat = ringMoveBeat(impact,it.b);
   const finishLanding = ['heel360','chokeslam'].includes(impact) && live;
-  const reboundLanding = live && last.move==='rebound-clothesline' && $('boutArt').dataset.oppArt==='true';
+  const reboundLanding = live && ['rebound-clothesline','bell-run-line'].includes(last.move) && $('boutArt').dataset.oppArt==='true';
   const renderedLanding = finishLanding || reboundLanding;
   const delay = reduced || FAST || !beat ? 0 : Math.round((beat.delay+(beat.recoil||0))*1000) + (['slam','heel360','chokeslam'].includes(impact) ? 0 : 105);
   const now = challengeNow();
@@ -20572,7 +20662,7 @@ function holdBoutExchange(it,button,ms) {
     const down=liveOpponentDown;
     const stillRising=ringRecovery?.reason==='bump' && ringRecovery.item===it &&
       ringRecovery.last===exchange.last && ringRecoveryActive(ringRecovery);
-    if(stillRising || down?.recovery && down.item===it && down.last===exchange.last){
+    if(stillRising || activeRingsideMotionCut()?.item===it || down?.recovery && down.item===it && down.last===exchange.last){
       delayChallenge(button,finish,45);return;
     }
     boutExchangeInFlight=null;
@@ -20619,7 +20709,7 @@ function queueContinuousCall(it,button,receipt) {
   button.after(cue);
   const next=()=>{
     if(s.q?.[s.qi]!==it || it.b.last!==last)return;
-    if(button.disabled || pinVictoryPending===it ||
+    if(button.disabled || pinVictoryPending===it || activeRingsideMotionCut()?.item===it ||
        ringRecovery?.item===it && ringRecovery.last===last && ringRecoveryActive(ringRecovery)){
       delayChallenge(button,next,50);return;
     }
@@ -20686,6 +20776,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   if(s.circuit && !it.b.drill && !it.b.circuitSignature && !it.b.last)
     it.b.circuitSignature=circuitWrestler(s)?.style || 'crimson';
   boutExchangeInFlight=null;
+  clearRingsideMotionCut();
   clearRingPersona();
   clearOpponentSelling();
   document.querySelectorAll('.in-ring-targets,.match-thread-read').forEach(node=>node.remove());
@@ -21559,6 +21650,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         queueContinuousCall(it,nextCall,receipt);
     }
     if(pace)holdBoutExchange(it,choices.querySelector('button[data-primary=cont]'),pace);
+    startRingsideMotionCut(it,impact,moveBeat,ink,pace);
     if (countedFinish && animate) runPinFinish(it,pose,impact,pinVictory);
     else if(countedFinish && pose!=='original-win' && !daybreakShowdown(b)) beginRingCover(it,pinVictory?'over':'under','finish');
     else if ((kickout || ropeSave) && !turn && animate && !countShown) runNearFallReplay(it,last.motion!=='near-opp',ropeSave);
@@ -21962,15 +22054,17 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         : result?.extraSpot ? [actionCue || 'mat', 'bell']
         : move === 'wait-crowd' ? [] : [result ? 'bell' : move === 'ropes' || motion === 'rope-break' ? 'ropes' : actionCue || 'mat'];
       const cameraCue = ['trade-his-reel','reel-take-back'].includes(move) ? ['cameraSnap'] : [];
+      renderBout(it, true, {countShown,autoRebound});
       if(!(b.carny==='party' && (move==='party-chop' || move==='party-kid-help' && b.partyKid==='hero'))){
         const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
         const audioImpact=calledImpact || (motion==='strike'?'strike':'');
         const family=ringContactFamily(b.last,audioImpact,ringSpriteBeat(b,b.last,{animate:true,quiet:FAST||reduced}),false);
         const cueDelay=reduced?0:ringVisualContactDelay(audioImpact,moveBeat,family);
         const stagedRope=storyRopePanel(b,b.last) && !FAST && !reduced;
-        playCues([...(stagedRope?cue.filter(x=>x!=='ropes'):cue), ...cameraCue, ...crowdCue],cueDelay);
+        const audio=[...(stagedRope?cue.filter(x=>x!=='ropes'):cue), ...cameraCue, ...crowdCue];
+        if(ringsideMotionCut?.item===it && ringsideMotionCut.last===b.last)ringsideMotionCut.audio=audio;
+        else playCues(audio,cueDelay);
       }
-      renderBout(it, true, {countShown,autoRebound});
       choices.querySelector('button')?.focus({ preventScroll:true });
       };
       if(key==='rebound-send'){
