@@ -3846,7 +3846,8 @@ const story = [
       ? "You sit with your wrists taped and go over the signal he gave you. You can hear chairs scrape as the next row fills. For once you know what to do when they call your name. Your hands still won’t settle."
       : "You sit with your wrists taped. Out front, someone drags another row of chairs across the court. You know how the match ends. It’s everything between your name and the finish that you’re trying not to think about." },
     { who:'narr', ctx:{loc:'Kestrel Youth Hall',place:'At the curtain · Your match is next',bg:'kestrelHall'}, txt:"Through the curtain you can see the first two rows. Gabe is already holding the ropes open." },
-    { who:'narr', ctx:{loc:'Kestrel Youth Hall',place:'In the ring · Before the bell',bg:'kestrelHall'}, txt:"Your boot brushes the bottom rope as you climb in. The ref checks his watch." },
+    { who:'promo', mood:'n', nm:'Pat · Kestrel booker', ctx:{loc:'Kestrel Youth Hall',place:'At the curtain · Before the bell',bg:'kestrelHall'},
+      txt:"I don’t need you to beat Gabe. I need people to want you to. Keep him with you and give him the agreed pin. If you can do that, I’ve got a paid spot with Damian next month." },
     { who:'narr', bout:'debut' }
   ]},
   { stage:3, loc:'After the Debut', place:'Home · Sunday', bg:'home', steps:[
@@ -9675,6 +9676,7 @@ function genOffers(stage, introductions = []){
   const offers = chosen.map(({v, reply, held, circuitCard, clipCard, rematch, standby, traineeLead, outreach, shedReturn}, i) => ({
     id:'o' + i, v, w:i < 4 ? weeks[i] : ri(0,3), ...offerLabel(v),
     ...(shedReturn ? {name:'Redgum · Paid return · $50',vague:false,shedReturn:true} : {}),
+    ...(reply==='kestrel-trial-return' ? {name:'Kestrel Youth Hall · Paid return',vague:false} : {}),
     flav:shedReturn ? 'Tara saw your comeback and you kept the fall. A different opponent, $50 guaranteed after the match. Fuel is separate.' :
       outreach ? OUTREACH_LEADS[v].offer : standby ? CIRCUIT_STANDBY_TEXT :
       traineeLead ? `${traineeLead} put your name in for a short opener after someone pulled out.` :
@@ -12142,7 +12144,7 @@ function circleLine() {
   return lines[(s.monthN + (s.mo?.wk || 0)) % lines.length];
 }
 function lockerPolitics(o, w, format, finish) {
-  if (o.carny || o.rumble || format === 'rumble' || format === 'tag' || format === 'timed' || o.rematch || o.traineeLead || o.standby || o.circuitCard) return null;
+  if (o.reply==='kestrel-trial-return' || o.carny || o.rumble || format === 'rumble' || format === 'tag' || format === 'timed' || o.rematch || o.traineeLead || o.standby || o.circuitCard) return null;
   if (s.monthN < 2 && !s.f.belt) return null;
   if (s.f.belt && (s.f.beltDue || (s.monthN + w) % 2 === 0)) return 'drop';
   const n = (s.monthN * 2 + w) % 5;
@@ -15376,7 +15378,7 @@ function genShow(w){
   }
   if (bout.b.politics) bout.b.finish = 'loss';
   if (booking.byDraw && (!bout.b.politics || bout.b.politics==='finish')) bout.b.drawBooking=true;
-  if (!recall && !cup && !tag && !rookie && !o.rematch && format !== 'rumble' && o.carny !== 'party' && !bout.b.politics && s.monthN >= 2 && (s.monthN + w) % 2 === 1) bout.b.liberty = true;
+  if (o.reply!=='kestrel-trial-return' && !recall && !cup && !tag && !rookie && !o.rematch && format !== 'rumble' && o.carny !== 'party' && !bout.b.politics && s.monthN >= 2 && (s.monthN + w) % 2 === 1) bout.b.liberty = true;
   // Most of them protect their own time. A trusted partner is the exception.
   if (!s.circuit && (bout.b.caller === 'bully' || bout.b.caller === 'veteran') &&
       !tag && !rookie && !o.rematch && !o.carny && !o.publicShow && !bout.b.liberty &&
@@ -17054,7 +17056,7 @@ function matchJobHeadline(b,opp,turn) {
   if(b.inRingInjury?.kind==='modify') return 'Protect the injury. Use a short finish.';
   if(threatensBookedFinish(b)) return 'He’s trying to take your booked pin.';
   if(b.drill)return 'Practise the call, not the win.';
-  if(b.hallAudition)return 'Get them cheering for you, then let Gabe win.';
+  if(b.hallAudition)return 'Earn a paid return: 4 Crowd, 2 Trust, and Gabe gets the agreed pin.';
   if(warRookieMatch(b))return 'Make Nate look ready. Nate gets the pin.';
   if(b.warTrial && CIRCUIT_TRIALS[b.warTrial]){
     const trial=CIRCUIT_TRIALS[b.warTrial];
@@ -17067,13 +17069,21 @@ function matchJobHeadline(b,opp,turn) {
   if(b.mask && b.finish==='loss')return 'Give the crowd a reason to boo you. Take the pin.';
   return b.finish==='win' ? 'Get them behind you. You get the pin.' : 'Get them behind you, then give '+opp+' the pin.';
 }
+function kestrelTrialGrade(b,result=null) {
+  const room=b.heat>=4, partner=b.trust>=2;
+  const finish=!result || (!result.won && !result.draw && !result.changedFinish &&
+    !result.opponentChanged && !result.fumbled && !result.method);
+  return {room,partner,finish,earned:room && partner && finish,
+    marks:'Crowd '+b.heat+'/4 · Trust '+b.trust+'/2'};
+}
 function jobVerdict(b,result) {
   if(result.method==='medical')return 'Stopped for safety';
   if(result.opponentChanged)return 'Opponent broke the agreement';
   if(result.fumbled)return 'The finish broke down';
   if(result.changedFinish || result.method || (b.finish==='win' && !result.won) || (b.finish==='loss' && result.won) || (b.finish==='draw' && !result.draw))return 'Booked finish not kept';
   if(b.production && !briefSatisfied(b))return 'Booked result kept · Booker’s request missed';
-  if(b.hallAudition && !result.won)return 'Job done · Gabe gets the pin';
+  if(b.hallAudition && !result.won)return kestrelTrialGrade(b,result).earned
+    ? 'Trial passed · Paid return offered' : 'Booked pin kept · No paid return yet';
   if(warRookieMatch(b) && !result.won)return 'Job done · Put Nate over';
   return 'Job done · Kept the plan';
 }
@@ -21119,13 +21129,14 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   if(b.bellPrep && b.phase===0 && !last)prepLabels.unshift(b.bellPrep);
   if (b.headbands) prepLabels.push('Your headbands in the front row');
   const brief = $('boutBrief'), progress = $('briefProgress');
-  // The scripted convention has no calendar week, but it still has a scored crowd brief.
-  brief.hidden = !b.production || (it.w == null && b.storySpot!=='expo') || turn || (!!last && !result);
+  // Both scripted auditions have a scored brief without a calendar week.
+  brief.hidden = (!b.hallAudition && (!b.production || it.w==null && b.storySpot!=='expo')) || turn || (!!last && !result);
   if (!brief.hidden) {
-    const met = briefSatisfied(b) && !result?.changedFinish && !result?.fumbled && !result?.method;
+    const trial=b.hallAudition ? kestrelTrialGrade(b,result) : null;
+    const met = trial ? trial.earned : briefSatisfied(b) && !result?.changedFinish && !result?.fumbled && !result?.method;
     $('briefRequest').textContent = briefLabel(b);
     progress.dataset.status = met ? 'ready' : result ? 'missed' : 'pending';
-    progress.textContent = result ? (met ? 'Delivered' : 'Missed')
+    progress.textContent = trial ? trial.marks+(result ? (met?' · Earned':' · Missed') : '') : result ? (met ? 'Delivered' : 'Missed')
       : b.storySpot==='expo' ? 'Crowd '+b.heat+'/6' : b.production === 'walkup' ? 'Crowd heat ' + b.heat + ' / 4'
       : b.production === 'community' ? (met ? 'Within wear limit' : 'Too much wear')
       : met ? 'On track' : 'Still to do';
@@ -22766,6 +22777,7 @@ function advanceBout(it, {receipt} = {}) {
 
 function briefLabel(b) {
   if(b.coverOpener)return 'Short opener · Give the regular the agreed fall';
+  if(b.hallAudition)return 'Paid return · 4+ Crowd, 2+ Trust, keep Gabe’s pin';
   if(b.storySpot==='expo')return 'Finish as booked with Crowd '+EXPO_CROWD_GOAL+'/6 or higher';
   if (b.carny === 'party') return 'Finish in time for cake';
   if(b.redgumPilot)return 'Land a comeback and keep the fall';
@@ -23126,9 +23138,9 @@ function finishBout(it, result) {
   const circuitRecap=!!s.circuit && !b.drill && !b.mask;
   const proofEarned=circuitRecap ? circuitRecordProof(s.circuit,it,result,wear) : '';
   const circuitProof=circuitRecap ? circuitProofChip(s.circuit,it,result,proofEarned) : null;
-  const careerReceipt=circuitRecap || expo ? {
+  const careerReceipt=circuitRecap || expo || b.hallAudition ? {
     kept:circuitKeptFinish(b,result),
-    ...(b.production ? {brief:{label:briefLabel(b)||'Booker’s brief',kept:expo ? expoWonOver : !result.changedFinish && !result.opponentChanged && !result.fumbled && !result.method && briefSatisfied(b)}} : {}),
+    ...(b.production || b.hallAudition ? {brief:{label:briefLabel(b)||'Booker’s brief',kept:b.hallAudition ? kestrelTrialGrade(b,result).earned : expo ? expoWonOver : !result.changedFinish && !result.opponentChanged && !result.fumbled && !result.method && briefSatisfied(b)}} : {}),
     ...(circuitProof ? {proof:circuitProof} : {})
   } : null;
   let text;
@@ -23180,8 +23192,18 @@ function finishBout(it, result) {
       : 'The trainer takes the running order out of his pocket. He shows you how little of it you actually needed to remember.';
   }
   if (b.hallAudition) {
+    const trial=kestrelTrialGrade(b,result), pay=BOOKING_REPLIES['kestrel-trial-return'].purse;
     s.f.hallMatchOnTape = true;
-    text += '\n\nThe camera caught the whole match. You now have a public bout to send with your gear photo. When Post your full match appears under Your Week → Requests & Prep, you can put it on your public wrestling page.';
+    if(trial.earned){
+      s.f.patSawTheWork=true;
+      s.rel.pcyc=(s.rel.pcyc||0)+1;
+      s.known.pcyc=true;
+      s.bookingReplies.pcyc='kestrel-trial-return';
+    }
+    const why=[!trial.room?'Crowd below 4':null,!trial.partner?'Trust below 2':null,!trial.finish?'booked finish not kept cleanly':null].filter(Boolean).join(' · ');
+    text+='\n\n'+(trial.earned ? 'Paid return earned · Pat puts a $'+pay+' match with Damian on your next booking board. Fuel is separate.' :
+      'No paid return from this trial: '+why+'. This does not close Kestrel to you.')+' ('+trial.marks+')';
+    text += '\n\nThe camera caught the whole match. You now have a public bout to send with your gear photo. Later, Post your full match under Your Week → Requests & Prep lets you share it from your wrestling page.';
     if (s.f.paidBookingPhoto && !s.f.missedKestrelShift) text += ' The bloke who printed the flyer asks if you can send him the same shot for another card.';
     if (s.f.missedKestrelShift) text += ' You missed the first date, but you’ve got the footage now. The next booker can watch the match instead of asking why your name came off the flyer.';
   }
@@ -23482,13 +23504,12 @@ function finishBout(it, result) {
       : 'There’s a shot I can use. A good angle doesn’t make the whole match, though. I need to see you keep the room and the finish together.',
       'n',{ctx:{loc:'Check the Tape',place:'Behind the curtain · After the trial',bg:'framehouseTapeReview'},nm:'Marlowe'}));
   }
-  if (b.hallAudition && !result.changedFinish && !result.fumbled && !result.method && b.heat>=4 && b.trust>=2) {
-    s.f.patSawTheWork=true;
-    s.rel.pcyc=(s.rel.pcyc||0)+1;
+  if (b.hallAudition && kestrelTrialGrade(b,result).earned) {
+    const pay=BOOKING_REPLIES['kestrel-trial-return'].purse;
     const rail={loc:'Kestrel Youth Hall',place:'Pat’s chair at the door · After the bell',bg:'kestrelHall'};
     beats.splice(0,Math.max(0,beats.findIndex(beat=>beat.t==='pay')),
       L('promo','The kid in the front row spent the first minute asking his mum when the next match was. Then he stood up to see whether you’d get back to your feet. You still gave Gabe his three. That’s the part I’ll remember.','n',{ctx:rail,nm:'Pat · Kestrel booker'}),
-      L('promo','I’ll look for another slot for you. And if somebody asks me who can work a room full of kids, I know what to tell them now.','n',{ctx:rail,nm:'Pat · Kestrel booker'}));
+      L('promo','I’ve got Damian on the next card. $'+pay+' for working the match, not a promise of a win. Check the next booking board when you know which Saturday you can make. And if somebody asks who can work a room full of kids, I’ll give them your name.','n',{ctx:rail,nm:'Pat · Kestrel booker'}));
   }
   if (expo && s.f.robbyExpoIntro) beats.unshift(L('johnny',expoWonOver
     ? 'I watched from the rail. They stayed for the three-count. Half of them didn’t even know what a three-count was when you went out.'
@@ -24703,7 +24724,7 @@ function venueHasArc(v, arc) {
   const house = SHOW_CARDS[v];
   // Keep review saves from before these incidents moved to open venues loadable.
   return !!house && (house.arc === arc || house.lateArc === arc || house.rivalryArc === arc
-    || (v === 'awf' && arc === 'cover') || (v === 'pcyc' && arc === 'raise'));
+    || (v === 'awf' && arc === 'cover') || (v === 'pcyc' && ['raise','kestrelTrial'].includes(arc)));
 }
 function validBookingReply(v, reply) {
   return Object.hasOwn(BOOKING_REPLIES, reply)
@@ -25463,6 +25484,8 @@ function recapGoal(state) {
     'recovery-story':q?.part==='return'?['A first offer back','Choose what you’re ready to do at the local show.']:['Time away from the ring','Decide how much of wrestling you want to stay involved with while you recover.']
   }[q?.t];
   if(live) return [...live,where];
+  if (state.mode==='board' && state.mo?.offers.some(o=>o.reply==='kestrel-trial-return'))
+    return ['Work Pat’s paid return','Look for Kestrel’s return against Damian on the booking board. The $30 is paid after the match; budget fuel first.',where];
   if (!f.hallMatchOnTape && f.missedKestrelShift && stage<=3) return ['Get another look at Kestrel','The original trial went to someone else. Work towards a later chance and a public match to show bookers.',where];
   if (step?.label==='Footage and photos') return ['Put together your first pitch','Send Kestrel a full practice match and a clear photo in your ring gear.',where];
   if (step?.label==='After Robby') return ['Decide what comes next','Choose what you want from wrestling now, and what you can still give it.',where];

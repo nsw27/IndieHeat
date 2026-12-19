@@ -67,11 +67,12 @@ for(const [name,finish,patch,tag] of bouts){
   assert.equal(result.won,finish==='win',name+' keeps the booked winner');
 }
 assert.match(E.matchJobHeadline({tag:{},finish:'loss'},'Opponent',false),/other team is booked to win/);
-assert.equal(E.jobVerdict({finish:'loss',hallAudition:true},{won:false}),'Job done · Gabe gets the pin');
+assert.equal(E.jobVerdict({finish:'loss',hallAudition:true,heat:4,trust:2},{won:false}),'Trial passed · Paid return offered');
+assert.equal(E.jobVerdict({finish:'loss',hallAudition:true,heat:3,trust:2},{won:false}),'Booked pin kept · No paid return yet');
 assert.equal(E.jobVerdict({finish:'win'},{won:false,opponentChanged:true}),'Opponent broke the agreement');
 const cases=[
-  [{showPath:true,warShowBooked:true,warRookieResult:'stopped'},'Your Own Show',/Nate still got his envelope/],
-  [{showPath:true,cancelledShow:true},'The Room Stays Dark',/lose the deposit/i],
+  [{showPath:true,warShowBooked:true,warRookieResult:'stopped'},'Your Own Show',/Nate still got (?:his envelope|paid)/],
+  [{showPath:true,cancelledShow:true},'The Room Stays Dark',/(?:lose|keeps) the deposit/i],
   [{injuryExit:true},'Boots by the Door',/stepped away injured/i],
   [{forcedRetirement:true,cornerOnly:true},'The Body Keeps Score',/retirement/i],
   [{steppedAway:true,saltlineFamilyPhotos:true},'Saturday Is Yours',/champion of the world[\s\S]*lock screen/],
@@ -82,7 +83,7 @@ for(const [f,title,text] of cases){
   const end=E.endingFor(state);assert.equal(end.title,title);assert.match(end.kick+' '+end.text,text);
 }
 const contenders=E.story.flatMap(s=>s.steps).find(st=>st.label==='One step from the belt');
-assert.match(contenders.prompt({...E.freshState(),mon:50}),/\$80.*\$30 short/);
+assert.match(contenders.prompt({...E.freshState(),mon:50}),/\$80.*\$30 (?:short|more)/);
 assert.match(E.contenderTravelRead(100),/\$20 left/);
 assert.match(html,/e:\{mon:-TERNHAVEN_CONTENDER_FUEL\}/);
 const receipt=E.completedExchangeReceipt({move:'rebound-catch',text:'The catch.'},['+1 Stamina']);

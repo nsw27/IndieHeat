@@ -59,6 +59,53 @@ const {pathToFileURL}=require('node:url');
    const coached=await trials({missedKestrelShift:true,paidBookingPhoto:true,kestrelMakeupPractice:true});
    assert.equal(coached.trust,base.trust+1);assert.equal(coached.prep,true);assert.equal(coached.heat,0);
    assert.equal(coached.finish,base.finish);
+   await trials({});
+   assert.match(await p.locator('#briefRequest').textContent(),/4\+ Crowd, 2\+ Trust, keep Gabe’s pin/);
+   const trialResult=await p.evaluate(()=>{
+     const make=()=>{
+       const ctx={loc:'Kestrel Youth Hall',place:'At the bell',bg:'kestrelHall'};
+       const it=makeBout({opp:'Gabe Ward',caller:'veteran',finish:'loss',venue:'pcyc',ctx});
+       Object.assign(it.b,{hallAudition:true,phase:3,position:'centre',heat:4,trust:2,wind:4});
+       return it;
+     };
+     const evaluate=(heat,trust,broken)=>{
+       s=freshState();s.name='Sam';s.ringName='Bushido';s.babyfaceNamed=true;s.bod=80;s.mon=100;
+       s.scene=story.findIndex(sc=>sc.loc==='The Plan');
+       const it=make();
+       Object.assign(it.b,{heat,trust});
+       const result={won:broken,rep:2,...(broken?{changedFinish:true}:{})};
+       it.b.last={move:'safe-singles',motion:'pin-loss',text:'The fall.',result};
+       const recap=finishBout(it,result)[0];
+       const pending=s.bookingReplies.pcyc||null;
+       const footage=s.f.hallMatchOnTape;
+       openMonth();
+       const offer=s.mo.offers.find(o=>o.reply==='kestrel-trial-return');
+       if(!offer)return {pending,footage,recap:recap.txt,brief:recap.matchCard.careerReceipt.brief.kept};
+       s.mo.picked=[offer.id];s.mo.cal[offer.w].show=offer.id;
+       const call=genShow(offer.w).find(i=>i.t==='call');
+       const board=JSON.parse(JSON.stringify(s));
+       return {pending,footage,recap:recap.txt,brief:recap.matchCard.careerReceipt.brief.kept,
+         offer:offer.name,opponent:call?.bout.opp,fare:call?.fare,
+         pay:showPay('pcyc',{approach:'quiet',reply:call?.bout.reply}),
+         persisted:validBookingReply('pcyc',board.mo.offers.find(o=>o.id===offer.id).reply)&&validBout(JSON.parse(JSON.stringify(call.bout)),s),
+         repeats:genOffers(3).offers.some(o=>o.reply==='kestrel-trial-return')};
+     };
+     return {earned:evaluate(4,2,false),quiet:evaluate(3,2,false),cold:evaluate(6,1,false),broken:evaluate(6,4,true)};
+   });
+   assert.equal(trialResult.earned.pending,'kestrel-trial-return');
+   assert.equal(trialResult.earned.opponent,'Damian');
+   assert.match(trialResult.earned.offer,/Paid return/);
+   assert.equal(trialResult.earned.brief,true);
+   assert.ok(trialResult.earned.fare>0);
+   assert.deepEqual(trialResult.earned.pay,{cash:30,promised:30});
+   assert.equal(trialResult.earned.persisted,true);
+   assert.equal(trialResult.earned.repeats,false);
+   for(const [key,note] of [['quiet','Crowd below 4'],['cold','Trust below 2'],['broken','booked finish not kept']]){
+     assert.equal(trialResult[key].pending,null);
+     assert.equal(trialResult[key].brief,false);
+     assert.equal(trialResult[key].footage,true);
+     assert.match(trialResult[key].recap,new RegExp(note,'i'));
+   }
    const gate=await p.evaluate(()=>[walPracticeReview({trust:3,wear:1,heat:2,tutorial:true}),walPracticeReview({trust:3,wear:2,heat:2,tutorial:false})]);
    assert.equal(gate[0].ready,true);assert.match(gate[0].text,/Crowd 2\/6 \(2 needed\)/);
    assert.equal(gate[1].ready,false);assert.match(gate[1].text,/Extra Body wear 2 \(1 or less\)/);

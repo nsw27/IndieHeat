@@ -175,6 +175,7 @@ const BACKSTAGE_ARCS = {
 
 /* The next booking board honours these deals before filling the rest of the card. */
 const BOOKING_REPLIES = {
+  'kestrel-trial-return': { arc:'kestrelTrial', offer:'Pat wants you back against Damian. $30 after the match; return fuel is separate.', purse:30, opponent:'Damian', format:'sprint' },
   'crew-return': { arc:'tow', offer:'The crew asked for you after you helped unload. Same start time as last week.' },
   'crew-hold': { arc:'tow', notice:'The crew gave this month’s spare slot away after you missed the trailer.' },
   'clip-hold': { arc:'clip', notice:'The booker has taken you off this month’s list after you posted the correction.' },
