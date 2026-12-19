@@ -1072,9 +1072,12 @@ function canOpenGroundDrop(b,move,motion) {
     b.bushidoGear!==false && !b.restricted && !b.careerAccess?.restricted && !['timed','rumble'].includes(b.format) &&
     (b.phase===0 && move==='rush' && motion==='strike' ||
       b.phase===2 && ((move==='slam'||move==='suplex'&&b.wind>=1)&&motion==='slam' ||
-        ['body-rebound','rebound-clothesline','rebound-dropkick','payoff-ropes','payoff-push','payoff-go-behind','payoff-cut-pose','wrist-payoff-drag'].includes(move)&&motion==='strike'));
+        ['body-rebound','rebound-clothesline','rebound-dropkick','payoff-ropes','payoff-push','payoff-go-behind','payoff-cut-pose','wrist-payoff-drag','earned-bait-drag','earned-rail-clothesline'].includes(move)&&motion==='strike' ||
+        move==='earned-wrist-suplex' && motion==='slam' && b.wind>=1));
 }
 function boutCue(b) {
+  const earned=earnedComeback(b);
+  if(earned && !earnedComebackReasons(b,earned.key).length)return earned.cue;
   const rhythm=bellRhythm(b);
   if(rhythm && !b.last)return b.phase===0?rhythm.cue:rhythm.response;
   if(groundDropWindow(b)) return nearRopes(b)
@@ -1414,6 +1417,7 @@ function currentRingBody(b) {
 }
 
 function matchMoveRequirements(b, key) {
+  if(earnedComeback(b)?.key===key)return earnedComebackReasons(b,key);
   const a = b.careerAccess, ready = currentRingBody(b);
   const missing = [];
   if (b.sixBeat && !b.tag && !b.drill && !b.mask && !b.storySpot) {
@@ -1784,6 +1788,33 @@ function bellResponseCalls(b) {
   if(!plan)return [];
   return b.bellRoute==='show' && b.heat<2 || !b.wind ? [plan.steady] : [plan.fast,plan.steady];
 }
+const EARNED_COMEBACKS=Object.freeze({
+  power:{
+    key:'earned-bait-drag',label:'Bait the second rush and take him down',
+    cue:'He comes at you the same way again. He’s expecting the standing hold. This time the arm drag can take him down.',
+    preview:'Spend 1 Stamina · Take the charge to the mat'
+  },
+  wrist:{
+    key:'earned-wrist-suplex',label:'Turn the wrist exchange into a snap suplex',
+    cue:'He turns into the same wrist grip. You’ve got the opening to take him over, if you still have the breath.',
+    preview:'Spend 2 Stamina · Make the hold pay off with a lift'
+  },
+  show:{
+    key:'earned-rail-clothesline',label:'Catch the chant and hit the clothesline',
+    cue:'The chant you shared comes back. He leaves you the opening while they clap. Take it right on their beat.',
+    preview:'Spend 1 Stamina · Timed crowd cue · Same booked finish'
+  }
+});
+function earnedComeback(b) {
+  if(b.phase!==2 || !bellRhythmMatch(b) || b.last || b.controlLostAt!=null ||
+    b.inRingInjury || b.reboundRun || pressureReply(b) || shaneCueReady(b))return null;
+  return Object.hasOwn(EARNED_COMEBACKS,b.bellPromise)?EARNED_COMEBACKS[b.bellPromise]:null;
+}
+function earnedComebackReasons(b,key) {
+  if(earnedComeback(b)?.key!==key)return [];
+  if(key==='earned-wrist-suplex')return matchMoveRequirements(b,'suplex');
+  return b.wind<1?['Stamina '+b.wind+'/1']:[];
+}
 function openingCrowdGain(b) { return b.heat<6 && (b.caller==='showboat' || b.ring==='cold'); }
 
 function boutOptions(b, {includeLocked = false} = {}) {
@@ -1856,7 +1887,8 @@ function boutOptions(b, {includeLocked = false} = {}) {
     return includeLocked ? rows : rows.filter(([, ,missing])=>!missing.length).map(row=>row.slice(0,2));
   }
   if(inRingPayoff(b)) {
-    const moves=[...storyWristCalls(b),...payoffRingCalls(b)];
+    const bonus=earnedComeback(b);
+    const moves=[...(bonus?[[bonus.key,bonus.label]]:[]),...storyWristCalls(b),...payoffRingCalls(b)];
     if(quickCradleAvailable(b))moves.push(['quick-cradle','Catch them in an inside cradle']);
     const rows=moves.map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
     return includeLocked ? rows : rows.filter((row)=>!row[2].length).map(row=>row.slice(0,2));
@@ -1870,6 +1902,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
       : rows.filter(([, ,missing])=>!missing.length).map(row=>row.slice(0,2));
   }
   const options = [...storyWristCalls(b),...baseBoutOptions(b)];
+  const bonus=earnedComeback(b);
   const rhythm=b.phase===0 && bellRhythm(b);
   if(rhythm) options.unshift(rhythm.open);
   if(quickCradleAvailable(b))options.unshift(['quick-cradle','Catch them in an inside cradle']);
@@ -1920,6 +1953,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
       options.push(['crowd-cover','Let the crowd count the short cover']);
     else if(b.phase===4)options.push(['nearfall-show','Tease a cover and back off']);
   }
+  if(bonus)options.unshift([bonus.key,bonus.label]);
   if (!includeLocked) return options.filter(([key]) => !matchMoveRequirements(b,key).length);
   const available = [], locked = [];
   for (const [key,label] of options) {
@@ -1969,8 +2003,11 @@ function matchChoiceHint(b, key) {
     case 'bell-run-line': return 'Costs Body and breath · Go straight to the near fall';
     case 'bell-show-line': return 'Take the crowd while it’s loud · Go straight to the booked finish';
     case 'bell-wrist-two': return 'Timely cover gets a bigger reaction · Then go to the booked finish';
-    case 'bell-run-hold': case 'bell-wrist-trade': case 'bell-show-share':
-      return 'Keep the longer match · Start the next stretch with more breath';
+    case 'bell-run-hold': return 'Keep the longer match · Bait a second rush later';
+    case 'bell-wrist-trade': return 'Keep the longer match · Set up a snap suplex later';
+    case 'bell-show-share': return 'Keep the longer match · Set up a crowd-timed clothesline later';
+    case 'earned-bait-drag': case 'earned-wrist-suplex': case 'earned-rail-clothesline':
+      return earnedComeback(b)?.preview || '';
     case 'scramble-cradle': return b.finish==='win'
       ? 'Turn the kick-out into the booked three · No big fall'
       : 'Earn a believable two · You still owe them the booked fall';
@@ -2360,6 +2397,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   const heatBefore = b.heat, windBefore = b.wind, wearBefore = b.wear, trustBefore = b.trust;
   const tagRepBefore=b.tagCraftRep||0;
   const scouted=comebackScouting(b);
+  const promised=earnedComeback(b);
   if(b.phase===2 && b.storyWrist)delete b.storyWrist;
   const breatherChance=breatherRisk(b,move);
   const tradeResponse=ringTradeResponse(b,move);
@@ -2411,11 +2449,29 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       text='You cut the pose short with a clothesline. The front row gets the payoff right away. They weren’t ready for the call; you point to the ref and bring it home before they can turn back to the crowd.';
     }
   } else if(['bell-run-hold','bell-wrist-trade','bell-show-share'].includes(move)) {
-    delete b.bellRoute;b.position='centre';b.wind++;b.trust++;
+    b.bellPromise=b.bellRoute;delete b.bellRoute;
+    b.position='centre';b.wind++;b.trust++;
     if(move==='bell-run-hold')b.heat--;
     text=move==='bell-run-hold'?'You catch them on the rebound without throwing them. They stop fighting the hold long enough for both of you to get a breath. There’s still time to build a comeback.'
       : move==='bell-wrist-trade'?'You show the reversal, then let them take the hold back. A few people lean forward to see whether you can do it again.'
       :'You clap them back in. They take the wrist instead of calling for another pose. You let the noise settle into the longer match.';
+  } else if(promised?.key===move) {
+    b.position='centre';b.wind-=move==='earned-wrist-suplex'?2:1;
+    const onBeat=move!=='earned-rail-clothesline' ||
+      delivery?.kind==='clap' && ['hit','perfect'].includes(delivery.quality);
+    if(onBeat){
+      b.heat+=move==='earned-bait-drag'?2:3;
+      b.delivered=true;b.comebackStandout=true;
+      motion=move==='earned-wrist-suplex'?'slam':'strike';
+      if(move==='earned-wrist-suplex')b.wear++;
+    }else b.heat--;
+    text=move==='earned-bait-drag'
+      ? 'He charges into the hold he thought was coming. You sidestep and take him down with the arm drag. The front row saw the same opening turn out differently.'
+      : move==='earned-wrist-suplex'
+      ? 'You move with the grip as he reaches, bring him to centre and hit the snap suplex. The front row recognises the setup from the bell.'
+      : onBeat?'The second row joins the chant. You hit the clothesline on their beat. He sells it big because he knew it was coming.'
+      :'You come in between claps. He gets his hands back up and you take the hold instead of forcing the clothesline. The finish is still on.';
+    delete b.bellPromise;
   } else if(move==='scramble-cradle') {
     b.wind--;b.position='centre';
     if(b.finish==='win') {
@@ -3715,6 +3771,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     holdPhase=true;
     text+=' He’s still on the mat. You have time for one follow-up.';
   }
+  if(b.inRingInjury || b.controlLostAt!=null)delete b.bellPromise;
+  if(b.phase===2 && !holdPhase || b.phase===3)delete b.bellPromise;
   if(b.inRingInjury){
     delete b.kickoutScramble;
     delete b.bellRoute;

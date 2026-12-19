@@ -14155,7 +14155,7 @@ function runComebackClap(box, onDone, opts = {}) {
   wrap.innerHTML='<figure class="clap-print" aria-hidden="true"></figure><header><b></b>'
     +'<p id="clap-how">Press Ready. Wait through three claps. Press the same button <strong>once</strong> when it says <strong>GO!</strong></p></header>'
     +'<div class="clap-row" aria-hidden="true"></div><div class="clap-status" role="status"></div><footer></footer>';
-  wrap.querySelector('header b').textContent=opts.party?'START THE CHANT':'FIRE UP THE CROWD';
+  wrap.querySelector('header b').textContent=opts.party?'START THE CHANT':opts.payoff?'CLOTHESLINE ON THE CHANT':'FIRE UP THE CROWD';
   const row = wrap.querySelector('.clap-row');
   const b=s.q?.[s.qi]?.b;
   const party=opts.party || b?.carny==='party';
@@ -17087,6 +17087,8 @@ function bodyRead(b) {
   return bits.join(' ');
 }
 function ringsideCall(b) {
+  const earned=earnedComeback(b);
+  if(earned && !earnedComebackReasons(b,earned.key).length)return earned.cue;
   if(bellRhythm(b))return boutCue(b);
   if(b.coverOpener && !b.inRingInjury)return ({
     0:'You’ve already wrestled once. Give the front row a reason to watch, or keep enough breath for the finish.',
@@ -18166,9 +18168,9 @@ function matchMoveBeat(last, b) {
   const {move,motion}=last;
   if (move==='ground-leg-drop') return 'leg-drop';
   if (move==='ground-elbow-drop') return 'elbow-drop';
-  if (['reply-power-drag','reply-rope-drag','wrist-payoff-drag','shed-arm-drag','payoff-go-behind'].includes(move))return 'arm-drag';
+  if (['reply-power-drag','reply-rope-drag','wrist-payoff-drag','shed-arm-drag','payoff-go-behind','earned-bait-drag'].includes(move))return 'arm-drag';
   if(['shed-rally','shed-steal-back','payoff-cut-pose'].includes(move))return 'clothesline';
-  if (['reply-tech-line','reply-show-line','bell-run-line','bell-show-line'].includes(move))return 'clothesline';
+  if (['reply-tech-line','reply-show-line','bell-run-line','bell-show-line','earned-rail-clothesline'].includes(move) && motion==='strike')return 'clothesline';
   if (move==='chest-chop' && motion==='strike')return 'chop';
   if (move==='pair-hot' && b?.tag?.hotRun==='ready' && motion==='tag') return 'clothesline';
   if (move==='pair-double' && motion==='strike' && b.tag?.legal==='johnny' && !b.drill) return 'robby-forearm';
@@ -18234,7 +18236,7 @@ function ringMoveBeat(impact,b) {
   if(impact==='clothesline' && ['rebound-clothesline','bell-run-line'].includes(b?.last?.move))
     return {...MOVE_BEATS.clothesline,delay:.27,duration:.90,line:'Clothesline on the rebound'};
   const base=MOVE_BEATS[impact];
-  if(impact==='slam' && b.last?.move==='suplex')
+  if(impact==='slam' && ['suplex','earned-wrist-suplex'].includes(b.last?.move))
     return {...base,delay:.76,duration:1.36,jolt:[7,15],scale:1.15,words:['SUPLEX!'],line:'The snap suplex shakes the canvas'};
   if(impact==='chop' && b.last?.chopOnBeat)
     return {...base,jolt:[7,2],scale:1.07,line:'The chop lands on the cue'};
@@ -18534,7 +18536,7 @@ function prepareSnapSuplex(it,stance,show) {
   if(!left||!right)return;
   const paths=[left,right,custom?customPath+'suplex-drive.webp':kayfabePose(player,'suplex-drive')];
   const cels=paths.map(path=>[path,warmRingPersona(path)]);
-  if(!show || !(it.b.last?.move==='suplex' && it.b.last.motion==='slam' ||
+  if(!show || !(['suplex','earned-wrist-suplex'].includes(it.b.last?.move) && it.b.last.motion==='slam' ||
         custom && it.b.last?.move==='roster-signature' && (it.b.last.motion==='slam' || it.b.last.result?.rep===4)) || FAST ||
       matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const rig=snapSuplexRig={it,last:it.b.last,player,rival,cels};
@@ -21170,7 +21172,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   delete art.dataset.traineeCounted;
   delete art.dataset.cheer;
   delete art.dataset.actionFx;
-  art.toggleAttribute('data-snap-suplex',!!animate && (last?.move==='suplex' && last.motion==='slam' || last?.move==='roster-signature' && b.circuitSignature==='original' && (last.motion==='slam' || last.result?.rep===4)));
+  art.toggleAttribute('data-snap-suplex',!!animate && (['suplex','earned-wrist-suplex'].includes(last?.move) && last.motion==='slam' || last?.move==='roster-signature' && b.circuitSignature==='original' && (last.motion==='slam' || last.result?.rep===4)));
   delete art.dataset.groundPrep;
   delete art.dataset.groundRecover;
   delete art.dataset.actionPose;
@@ -21590,7 +21592,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     if (!b.drill) {
       const wearAdded = b.wear - (last.wearBefore ?? b.wear);
       for (const [label,style] of [[wearAdded > 0 ? 'Body −'+wearAdded+' after match' : '', 'down'],
-        [b.comebackStandout && (last.move === 'slam' && last.motion === 'slam' || ['payoff-ropes','rebound-dropkick','body-rebound','ground-leg-drop','reply-power-drag','reply-tech-line','reply-show-line','scramble-cradle'].includes(last.move) || b.signatureTwo==='cover' && ['bushido-kick-two','merc-slam-two','roster-signature'].includes(last.move)) ? 'Crowd Appeal +1 after match if you keep the agreed result' : '', 'up']]) {
+        [b.comebackStandout && (last.move === 'slam' && last.motion === 'slam' || ['payoff-ropes','rebound-dropkick','body-rebound','ground-leg-drop','reply-power-drag','reply-tech-line','reply-show-line','scramble-cradle','earned-wrist-suplex','earned-bait-drag','earned-rail-clothesline'].includes(last.move) || b.signatureTwo==='cover' && ['bushido-kick-two','merc-slam-two','roster-signature'].includes(last.move)) ? 'Crowd Appeal +1 after match if you keep the agreed result' : '', 'up']]) {
         if (!label) continue;
         const chip=document.createElement('span');
         chip.className='chip '+style; chip.textContent=label; payoff.append(chip);
@@ -21750,7 +21752,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     button.className = 'choice-btn';
     button.dataset.tactic = key==='play' && !earlyYardDrill(b) && !openingCrowdGain(b) ? 'safe' : key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    const visual=({ 'bell-sidestep':'rebound-send','bell-run-line':'rebound-clothesline','bell-run-hold':'rebound-catch',
+    const visual=({ 'earned-bait-drag':'opening-arm-drag','earned-rail-clothesline':'rebound-clothesline','earned-wrist-suplex':'suplex',
+      'bell-sidestep':'rebound-send','bell-run-line':'rebound-clothesline','bell-run-hold':'rebound-catch',
       'bell-bait-wrist':'lock','bell-wrist-two':'quick-cradle','bell-wrist-trade':'wrist-payoff-ride',
       'bell-borrow-rail':'play','bell-show-line':'payoff-cut-pose','bell-show-share':'wrist-payoff-ride',
       'scramble-cradle':'quick-cradle','scramble-wrist':'wrist-payoff-ride',
@@ -21920,6 +21923,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
           timing === 'timing' && key==='booked' ? 'Time the pin · On beat: +1 Crowd · Miss: −1 Crowd' :
           timing === 'shane-tell' ? shaneTurnStakes(b.heat) :
           timing === 'party-clap' ? 'Wait through three claps. Press on GO · Miss: lose Crowd' :
+          timing === 'clap' && key==='earned-rail-clothesline' ? 'Press on GO · Hit: up to +3 Crowd · Miss: −1 Crowd and no clothesline' :
           timing === 'clap' && controlCutoffEnabled(b) ? 'Press on GO · Up to +1 Crowd · Off the beat: −1 Crowd' : 'Press on the cue · Up to +1 Crowd';
         const compactCue=document.createElement('span');compactCue.className='match-call-timing-tag';
         compactCue.textContent=({lift:'Lift challenge',chain:'Combo challenge',nearfall:'Time the count',tuck:'Read the tell','hot-tag':'Tag challenge',
@@ -21947,7 +21951,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         regional ? INJURIES[regional.site].name+' strain' : '',
         timing ? key==='give-two' && canEarnKickoutScramble(b) ? 'Clean TWO opens a counter' : 'Timed' : '',
         key==='bell-run-line'?'Straight to the near fall':['bell-show-line','bell-wrist-two'].includes(key)?'Straight to the booked finish':
-          ['bell-run-hold','bell-wrist-trade','bell-show-share'].includes(key)?'Keep the longer match':'',curfew==='missed'?'Misses curfew':curfew==='risk'?'Curfew at risk':''
+          key==='bell-run-hold'?'Sets up a second-rush counter':key==='bell-wrist-trade'?'Sets up a snap suplex':
+            key==='bell-show-share'?'Sets up a crowd-timed clothesline':key==='earned-rail-clothesline'?'Hit GO for the clothesline':'',curfew==='missed'?'Misses curfew':curfew==='risk'?'Curfew at risk':''
       ].filter(Boolean) : bits;
       short.textContent=liveBits.join(' · ') || (b.phase===3 ? 'Match finish' : 'No extra cost');
       title.append(short);
@@ -22173,7 +22178,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         return;
       }
       if (timingKind === 'clap') {
-        runComebackClap(choices, quality => go({kind:'clap',quality}), {onBack:returnToCall});
+        runComebackClap(choices, quality => go({kind:'clap',quality}), {payoff:key==='earned-rail-clothesline',onBack:returnToCall});
         return;
       }
       go();
@@ -22498,7 +22503,7 @@ function matchTimingKind(b,key) {
   if (key === 'booked' && (!bookedFinishReady(b) || nearRopes(b))) return '';
   if (['give-two','take-two','quick-cradle','signature-cover-two','bell-wrist-two'].includes(key)) return 'nearfall';
   if (['slam','booked'].includes(key)) return 'timing';
-  if (b.phase === 2 && key === 'flash') return 'clap';
+  if (b.phase === 2 && ['flash','earned-rail-clothesline'].includes(key)) return 'clap';
   return '';
 }
 
@@ -22526,7 +22531,7 @@ function comicFrameKind(last,b) {
     }
     return 'bell';
   }
-  if (last.motion==='slam' && last.move==='slam' && isDamianSuplex(b)) return 'suplex';
+  if (last.motion==='slam' && (last.move==='earned-wrist-suplex' || last.move==='slam' && isDamianSuplex(b))) return 'suplex';
   const action=matchMoveBeat(last,b);
   if (Object.hasOwn(COMIC_PANEL_TITLE,action)) return action;
   if (last.move==='pair-near-save') return '';
@@ -22738,6 +22743,7 @@ function advanceBout(it, {receipt} = {}) {
     // A follow-up in the opening shouldn't use up the comeback's knockdown.
     if (b.phase===0 && nextPhase!==0 && b.groundDrop==='spent') delete b.groundDrop;
     b.phase = nextPhase;
+    if([3,4].includes(nextPhase))delete b.bellPromise;
     b.last = null;
   }
   save();
@@ -24788,6 +24794,9 @@ function validBout(it,state) {
       Object.hasOwn(KICKOUT_REPLIES,b.kickoutReply) && usesRingTrades(b) && !b.inRingInjury)
     && (b.bellRoute==null || bellRhythmMatch(b) && Object.hasOwn(BELL_RHYTHMS,b.bellRoute) &&
       (b.phase===1 && !b.last || b.phase===0 && b.last?.move===BELL_RHYTHMS[b.bellRoute].open[0]))
+    && (b.bellPromise==null || !b.bellRoute && !b.bellPace && bellRhythmMatch(b) &&
+      Object.hasOwn(EARNED_COMEBACKS,b.bellPromise) && [1,2,5,6].includes(b.phase) &&
+      (b.phase!==1 || b.last?.move===BELL_RHYTHMS[b.bellPromise].steady[0]))
     && (b.bellPace==null || !b.bellRoute && Object.hasOwn(BELL_RHYTHMS,b.bellPace) && [1,3,4].includes(b.phase) &&
       (b.phase!==4 || b.bellPace==='power') && (b.phase!==1 || b.last?.move===BELL_RHYTHMS[b.bellPace].fast[0]))
     && (b.kickoutScramble==null || b.kickoutScramble===true && b.gaveNearFall===true &&
