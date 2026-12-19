@@ -342,7 +342,7 @@ const PLANNED_CUTOFF = {
     cue:'Here comes the cutoff you agreed on. Let the crowd feel the setback. The next opening is for your real comeback.',
     moves:{
       'cut-sell':{label:'Take the agreed cutoff and let the boos build', heat:1, trust:1, motion:'bump', text:'He takes you down before the third shot. You stay there just long enough for the boos to turn into people calling for you to get up.'},
-      'cut-breathe':{label:'Stay down for a breath and listen for the crowd', wind:1, motion:'bump', text:'He takes you back down. You buy one breath while he argues with the front row. Under the noise he calls the opening for your comeback.'}
+      'cut-breathe':{label:'Sell the cutoff and take two breaths', wind:2, motion:'bump', text:'He takes you back down. You buy two breaths while he argues with the front row. Under the noise he calls the opening for your comeback.'}
     }
   },
   heel: {
@@ -375,11 +375,11 @@ function needsWristCheck(b) {
 const VETERAN_ASK = {
   cue:'He gets his mouth near your ear. “Give me one more minute.” He wants another run of heat on you before your comeback. That’s his highlight, and you’ll pay for it in breath.',
   moves:{
-    'vet-extend':{label:'Give him the extra minute of heat', heat:1, trust:2, wind:-1, wear:1, motion:'bump',
+    'vet-extend':{label:'Give him the extra minute of heat', heat:1, trust:2, wind:-1, wear:2, motion:'bump',
       text:'You let him have it. He stomps, struts and talks to the front row while you sell on the mat. The boos are all his. When he finally pulls you up, he squeezes your wrist twice: “Your turn after this. I owe you.”'},
-    'cut-stick':{label:'Say no to the extra minute', heat:1, trust:-1, wear:1, motion:'bump',
+    'cut-stick':{label:'Say no to the extra minute', heat:1, trust:-1, motion:'bump',
       text:'You take the cutoff and give him a look that says that’s all. He grunts “short, then” and drops you where the front row can see. He’ll still give you the comeback, but he won’t forget it.'},
-    'cut-rest':{label:'Stay down and breathe while he plays to the crowd', wind:1, trust:1, motion:'bump',
+    'cut-rest':{label:'Stay down and breathe while he plays to the crowd', heat:-1, wind:2, trust:1, motion:'bump',
       text:'You let him work the room without you. He gets his minute; you get your breath back. Nobody in the front row is watching you while he does it.'}
   }
 };
@@ -474,7 +474,7 @@ function quickCradleAvailable(b) {
     b.trust>=1 && b.heat<=4;
 }
 function ringTradeResponse(b,move) {
-  if (!usesRingTrades(b) || b.phase!==1 || b.format==='sprint' || b.inRingInjury || isBraydenCutoff(b,move)) return '';
+  if (!usesRingTrades(b) || b.phase!==1 || b.format==='sprint' && !shortMatchPsychology(b) || b.inRingInjury || isBraydenCutoff(b,move)) return '';
   return {sell:'shared',cutoff:'took',ropes:'paced'}[move] || '';
 }
 function partyBooking(b) { return b.carny === 'party' && !b.tag && !b.drill && (b.phase === 0 || b.phase === 1); }
@@ -883,7 +883,7 @@ function pressureCalls(b) {
 }
 function shaneLiveRead(b) {return liveOpponentTactics(b) && opponentTell(b)==='shane';}
 function shaneCueReady(b) {return b.phase===2 && b.shaneCue==='offered' && liveOpponentTactics(b);}
-const OPENING_THREAD={lock:'wrist',rush:'ropes',play:'crowd',trained:'wrist'};
+const OPENING_THREAD={lock:'wrist',rush:'ropes',play:'crowd','fire-up-crowd':'crowd',trained:'wrist'};
 function canSetMatchThread(b) {
   return b.payoffLoop===true && usesRingTrades(b) && !b.heelCut &&
     !b.careerAccess?.restricted && !b.inRingInjury && !b.lastLocal &&
@@ -1501,6 +1501,8 @@ function matchMoveRequirements(b, key) {
     missing.push('Conditioning slipped · do mobility, footwork or an active gym session');
   if (key==='suplex') {
     wind(2);trust(3);
+    if(b.heat>=6 && b.comebackStandout && !canOpenGroundDrop({...b,wind:b.wind-2},'suplex','slam'))
+      missing.push('The crowd is full and you’ve already earned the comeback bonus');
     if (ready!=null && ready<35) missing.push('Body '+ready+'/35');
     if (b.restricted || a?.restricted) missing.push('recover from injury');
     if (b.position!=='centre') missing.push('start from centre ring');
@@ -1548,6 +1550,7 @@ function matchMoveRequirements(b, key) {
   if (key==='ground-centre-cover') wind(2);
   if (key==='two-rope') { wind(1); trust(1); }
   if (key==='party-test-strength') wind(2);
+  if(key==='cut-wrist-switch')trust(1);
   if (key==='chest-chop') wind(1);
   if (key==='swerve-counter') { wind(2);skill(8); }
   if (['shane-steal-focus','declan-read-finish','crowd-ride'].includes(key)) wind(1);
@@ -1597,7 +1600,7 @@ function matchMoveRequirements(b, key) {
   if (key === 'known-chant') {
     if (!a?.crowd) missing.push(MATCH_STAT_THRESHOLDS.crowd+' Crowd Appeal');
     wind(1);
-    if (b.heat>=4 && openingCrowdGain(b)) missing.push('Playing to the front row gets the same reaction');
+    if (b.heat>=5) missing.push('Only one Crowd segment left; don’t pay for the full chant');
   }
   if (key === 'rep-cue' || key === 'rep-opening') {
     if (!a?.rep) missing.push(MATCH_STAT_THRESHOLDS.rep+' Rep');
@@ -1886,6 +1889,7 @@ function earnedComebackReasons(b,key) {
 function fullStaminaCrowdCall(b, stamina=b.wind) {
   return stamina===6 && b.heat<6 && (!b.drill || !earlyYardDrill(b) && !b.interruptions) && !b.inRingInjury && !b.heelLed;
 }
+function useOpeningHoldBalance(b){return b.sixBeat && usesRingTrades(b) && !b.redgumPilot && !b.trainingDebut;}
 function openingCrowdGain(b) { return b.heat<6 && (b.caller==='showboat' || b.ring==='cold'); }
 
 function boutOptions(b, {includeLocked = false} = {}) {
@@ -1985,7 +1989,7 @@ function boutOptions(b, {includeLocked = false} = {}) {
   const rhythm=b.phase===0 && bellRhythm(b);
   if(rhythm) options.unshift(rhythm.open);
   if(quickCradleAvailable(b))options.unshift(['quick-cradle','Catch them in an inside cradle']);
-  if(b.phase===6 && groundedWrestlingCalls(b) && (b.wind<6 || b.trust<4 || nearRopes(b)))
+  if(b.phase===6 && groundedWrestlingCalls(b) && (b.wind<6 || nearRopes(b) || storyWristSetup(b)))
     options.unshift(['cut-wrist-switch','Reverse the hold into a hammerlock']);
   const tell=opponentTell(b);
   if (tell==='shane') options.unshift(['shane-steal-focus','Catch Shane while he’s posing'],['shane-feed-focus','Give Shane his pose, then take the cue']);
@@ -2121,7 +2125,8 @@ function matchChoiceHint(b, key) {
     case 'cut-rest': return 'Get your breath while he works · A hot crowd may cool';
     case 'skill-chain': return '18 Skill · −2 Stamina · +3 Crowd · No lift';
     case 'party-rope-break': return 'Get a breath without taking a bump';
-    case 'lock': return partyBooking(b) ? 'Set the pace together and build Trust' : 'Settle him into a hold so he follows your next call';
+    case 'lock': return partyBooking(b) ? 'Set the pace together and build Trust' :
+      useOpeningHoldBalance(b) ? 'Build Trust without spending Stamina · Smaller reaction than a throw' : 'Settle him into a hold so he follows your next call';
     case 'chest-chop': return 'Stay on your feet · Hit the cue for a bigger crowd reaction';
     case 'rush': return 'Bigger opening reaction · Costs 2 Stamina · Hard on a sore knee';
     case 'merc-chokeslam': return 'Merc’s signature · Big boos and the booked pin';
@@ -2169,7 +2174,7 @@ function matchChoiceHint(b, key) {
     case 'catch-showboat': return 'Use his pose to get the crowd behind you · He won’t like losing the spotlight';
     case 'flash': return '−1 Stamina · Builds Crowd and Trust · Keeps your breath for the finish' + (b.sixBeat && !b.tag && b.trust >= 4 && canReadComeback(b) ? ' · He feeds it: extra Crowd' : '');
     case 'wait-crowd': return (b.wind < 6 ? '+1 Stamina' : 'Stamina already full') + ({
-      ready:' · Crowd −2: they’re already up', building:' · Crowd +2: let the clap spread', quiet:' · Crowd can cool: they aren’t with you yet'
+      ready:' · Crowd −2: they’re already up', building:' · Crowd +2: let the clap spread'+(!b.drill?' · Costs Trust':''), quiet:' · Crowd can cool: they aren’t with you yet'
     })[comebackCrowd(b)] + ' · Same exchange';
     case 'frame': return 'Hit the camera mark · Needs 2 Stamina and Trust';
     case 'wrap': return 'Get a breath · Go straight to the finish';
@@ -2177,7 +2182,7 @@ function matchChoiceHint(b, key) {
     case 'fire-up-crowd': return 'Spend a breath to work the front row without taking a fall';
     case 'opening-arm-drag': return 'A quick throw for Crowd · Keep your feet and stay in centre';
     case 'quick-cradle': return 'A quick two, not the finish · No Stamina spent · Surprise costs 1 Trust';
-    case 'cut-wrist-switch': return 'Work the counter in centre · Catch one breath without losing the crowd';
+    case 'cut-wrist-switch': return 'Save Body and get a breath · He resents losing the cutoff';
     case 'wrist-payoff-drag': return 'Keep your feet and use their reach · No Stamina cost';
     case 'wrist-payoff-ride': return 'Keep the room with you while you recover · No extra wear';
     case 'steady-comeback': return groundedWrestlingCalls(b) ?
@@ -2594,12 +2599,12 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     if(replyMove.standout)b.comebackStandout=true;
     holdPhase=true; motion=replyMove.motion||'lock';text=replyMove.text;
   } else if (move==='cut-wrist-switch') {
-    b.wind++; b.trust++; b.position='centre'; motion='lock';
+    b.wind++; b.trust--; b.position='centre'; motion='lock';
     text='You turn the wristlock into a hammerlock. They slip out of it, but you get a breath without stopping the wrestling.';
     if(storyWristSetup(b)){
       b.storyWrist='ready';
       text+=' He reaches right back for the same wrist. You can make him follow that reach on your comeback.';
-    } else text+=' He turns in and gives you the next call.';
+    } else text+=' He gives you the next call, but he wanted his cutoff.';
   } else if (move==='wrist-payoff-drag'){
     b.heat+=2;b.position='centre';motion='strike';
     if(scouted==='wrist')b.delivered=true;
@@ -2989,11 +2994,12 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     holdPhase = true;
     const room = comebackCrowd(b);
     const delta = {quiet:-1,building:2,ready:-2}[room];
+    if(room==='building' && !b.drill)b.trust--;
     b.heat += delta;
     motion = 'lock';
     text = {
       quiet:'You get one useful breath, but the room doesn’t come with you. Give them an exchange they can follow before they go back to talking.',
-      building:'You hear the second row pick up the clap. The heel hears it too. He leaves you an opening. This is the beat you were waiting for.',
+      building:'You hear the second row pick up the clap. He leaves you the opening, but knows you stretched out his call for another beat.',
       ready:'You wait while they’re already up. The clapping loses its beat and a few people sit down. You get your breath, but the big moment’s gone.'
     }[room];
   } else if (move === 'audible') {
@@ -3300,7 +3306,9 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
   }
   else if (b.phase === 0) {
     if (move === 'lock') {
-      b.heat++; b.trust++; if (usesRingTrades(b)) b.wind--;
+      if(useOpeningHoldBalance(b) && b.heat===6 && b.trust>=3)b.wind++;
+      b.heat++; b.trust++;
+      if (usesRingTrades(b) && !useOpeningHoldBalance(b)) b.wind--;
       text = 'You trade holds until the front row starts following the hands. He relaxes his grip. You can work with that.';
     } else if (move === 'chest-chop') {
       b.wind--;b.heat+=chopOnBeat?2:1;b.position='centre';motion='strike';
@@ -3321,7 +3329,7 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
       motion = 'strike';
       text = 'You take the first exchange across the light. The operator stays with both of you, then the ref holds up one finger for the exchange you have left.';
     } else {
-      b.heat += b.caller === 'showboat' || b.ring === 'cold' ? 2 : 0;
+      b.heat += b.caller === 'showboat' || b.ring === 'cold' ? (useOpeningHoldBalance(b)?1:2) : 0;
       b.wind++;
       if (move==='play' && usesRingTrades(b)) b.trust--;
       text = b.caller === 'showboat'
@@ -3438,7 +3446,8 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     }
   } else if (b.phase === 2) {
     if (move === 'suplex') {
-      b.wind-=2;b.heat+=2;b.wear++;b.position='centre';motion='slam';
+      b.wind-=2;b.heat+=heatBefore<2?2:3;b.wear++;b.position='centre';motion='slam';
+      b.comebackStandout=true;
       text='You take the grip. He gives you the lift, hangs for a beat, then you both snap down to the canvas. The front row jumps at the landing.';
     } else if (move === 'steady-comeback') {
       b.heat++;
@@ -3945,7 +3954,7 @@ function tagOptions(b) {
     ['pair-wait', !you && b.sixBeat && !b.drill ? 'Let Robby sell and set up your hot tag' : b.firstTag ? 'Work the front row and let the tag build' : 'Let the legal wrestler sell a little longer']
   ];
   if ((hasTagPsychology(b) || b.tagFullArc) && b.phase===5) return [
-    ['pair-hope-reach','Make them believe you can reach the corner'],
+    ...(b.heat<6 || b.tag.sync<4 ? [['pair-hope-reach','Make them believe you can reach the corner']] : []),
     ['pair-hope-signal',you?'Signal Robby to watch their corner':'Signal Robby that you’ll warn him'],
     ...(b.heat<6 ? [['pair-hope-bait','Feint towards the tag and make them bite']] : [])
   ];
@@ -3953,7 +3962,7 @@ function tagOptions(b) {
     ...(b.tag.cornerCue?[['pair-corner-slip',you?'Slip the hold on Robby’s cue':'Cue Robby to slip the hold']]:[]),
     ['pair-cutoff-sell','Let the cutoff land and sell it'],
     ['pair-cutoff-ground','Keep it grounded and get your breath'],
-    ['pair-cutoff-mark','Get the ref looking at your corner']
+    ...(!b.tag.lane ? [['pair-cutoff-mark','Get the ref looking at your corner']] : [])
   ];
   if (b.phase===2 && b.tag.hotRun==='ready') return [
     ['pair-hot-kick','Follow with a dropkick'],
@@ -3996,7 +4005,7 @@ function tagFiveCountReady(b) {
 function tagChoiceRead(b, move) {
   const t=b.tag, own=t.legal==='you', stamina=own?b.wind:t.wind;
   switch(move) {
-    case 'pair-hope-reach': return 'The gap opens just long enough for the front row to think you’ll make it. No tag yet.';
+    case 'pair-hope-reach': return 'Reach on the cue to build Teamwork. No tag yet.';
     case 'pair-hope-bait': return 'Build Crowd · Costs Teamwork · No tag or bump';
     case 'pair-cutoff-mark': return 'Keep the Crowd · Costs Teamwork · Open the lane for the hot tag';
     case 'pair-hope-signal': return 'Set a warning for the cutoff. Crowd cools; nobody takes a bump.';
@@ -4081,7 +4090,7 @@ function workTag(b, move, delivery = null) {
   if(b.phase===6)delete t.cornerCue;
   switch (move) {
     case 'pair-hope-reach':
-      spend(1); b.heat+=2; t.lane=false;
+      spend(1); b.heat+=2; t.sync++; t.lane=false;
       if(you) b.wear++;
       motion='lock';
       text=you?'You get a palm’s width from Robby. Someone in the front row is already standing. Their spare calls the ref away before your hands meet.':

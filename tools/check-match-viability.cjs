@@ -43,7 +43,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
     const cage=tv(),forecast=kayfabeMovePreview(cage,'hold');
     if(!kayfabeCall(cage,'hold'))throw Error('Hold not available');
     const pin=kayfabeMovePreview(cage,'pin');
-    return {chant:state(open,'known-chant'),play:state(open,'play'),hotChant:available({...open,heat:4}),round:state(charged,'body-rebound'),
+    return {chant:state(open,'known-chant'),play:state(open,'play'),warmChant:available({...open,heat:4}),hotChant:available({...open,heat:5}),round:state(charged,'body-rebound'),
       leg:state(ground,'ground-leg-drop'),elbow:state(ground,'ground-elbow-drop'),covered:state(ground,'ground-press-cover'),alreadyBig:available(skip),
       caught:available(tag),reliable:state(tag,'pair-stop-shortcut'),clean:available({...tag,tag:{...tag.tag,sync:3,lane:false}}),
       loud:available({...tag,heat:6,tag:{...tag.tag,sync:3,lane:false}}),
@@ -53,7 +53,7 @@ const url=process.env.GAME_URL||pathToFileURL(resolve(__dirname,'../index.html')
        matchCrowdAppeal({...ground,comebackStandout:true},{won:false,method:'medical'}),matchCrowdAppeal(ground,{won:false,method:'medical'})]};
    },mode);
    assert.ok(proof.chant.heat>proof.play.heat && proof.chant.wind<proof.play.wind);
-   assert.ok(!proof.hotChant.includes('known-chant'));
+   assert.ok(proof.warmChant.includes('known-chant') && !proof.hotChant.includes('known-chant'));
    assert.equal(proof.round.follow,'open');assert.equal(proof.round.stood,true);
    assert.equal(proof.leg.stood,true);assert.equal(proof.elbow.stood,false);
    assert.ok(proof.leg.wear>proof.elbow.wear&&!proof.alreadyBig.includes('ground-leg-drop'));

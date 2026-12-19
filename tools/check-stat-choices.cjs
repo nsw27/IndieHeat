@@ -79,6 +79,36 @@ const finRead=a.matchChoiceReadout(fin,'bushido-360',[{kind:'heel360',quality:'h
 assert.deepEqual(hilo(finRead,'Base Rep'),[1,4]);
 assert.deepEqual(hilo(finRead,'Crowd'),[-1,2]);
 
+// These pairwise checks pin the reason to choose each action, not just its delta.
+const opener=make({phase:0,wind:2,heat:0,trust:2,caller:'showboat',production:'local'});
+const opening=['lock','opening-arm-drag','play'].map(key=>now(opener,key));
+assert.deepEqual(opening.map(v=>[v.heat,v.wind,v.trust]),[[1,2,3],[2,1,2],[1,3,1]]);
+const chantAtFour=make({...opener,crowd:30,heat:4,wind:4,careerAccess:a.matchStatAccess({body:80,crowd:30})});
+assert.ok(contains(chantAtFour,'known-chant')&&!contains({...chantAtFour,heat:5},'known-chant'));
+const cutoff=make({phase:6,wind:2,heat:2,trust:2,caller:'veteran'});
+const negotiation=['cut-wrist-switch','cut-stick','vet-extend','cut-rest'].map(key=>now(cutoff,key));
+assert.deepEqual(negotiation.map(v=>[v.heat,v.wind,v.trust,v.wear]),[[2,3,1,0],[3,2,1,1],[3,1,4,2],[1,4,3,1]]);
+assert.ok(!contains({...cutoff,trust:0},'cut-wrist-switch'));
+const building=make({phase:2,wind:4,heat:2,trust:2});
+const waitQuote=a.matchChoiceReadout(building,'wait-crowd');
+assert.deepEqual(['Crowd','Stamina','Trust'].map(x=>hilo(waitQuote,x)[0]),[2,1,-1]);
+const short=make({phase:1,wind:4,heat:2,trust:2,format:'sprint'});
+const exchanges=['sell','cutoff'].map(key=>now(short,key));
+assert.ok(exchanges[0].trust>exchanges[1].trust&&exchanges[1].heat>exchanges[0].heat);
+assert.deepEqual(exchanges.map(v=>v.ringTrade),['shared','took']);
+const quiet=make({phase:2,wind:5,heat:0,trust:3});
+assert.ok(now(quiet,'body-rebound').heat>now(quiet,'suplex').heat);
+const crowded=make({phase:2,wind:5,heat:6,trust:3,format:'feature'});
+const suplex=now(crowded,'suplex');
+assert.deepEqual([suplex.wind,suplex.heat,suplex.wear,suplex.comebackStandout],[3,6,1,true]);
+assert.ok(!contains({...crowded,comebackStandout:true},'suplex'));
+assert.ok(contains({...crowded,comebackStandout:true,groundDropEnabled:true},'suplex'));
+const tagHope=make({phase:5,wind:4,heat:4});a.startTag(tagHope,2,'signal');
+assert.deepEqual(hilo(a.matchChoiceReadout(tagHope,'pair-hope-reach'),'Teamwork'),[1,1]);
+assert.deepEqual(hilo(a.matchChoiceReadout(tagHope,'pair-hope-bait'),'Teamwork'),[-1,-1]);
+assert.ok(!contains({...tagHope,heat:6,tag:{...tagHope.tag,sync:4}},'pair-hope-reach'));
+assert.ok(!contains({...tagHope,phase:6,tag:{...tagHope.tag,lane:true}},'pair-cutoff-mark'));
+
 const profiles=[
  {body:24,skill:0,crowd:0,rep:0,wind:1,heat:0,trust:1},
  {body:48,skill:7,crowd:14,rep:21,wind:2,heat:2,trust:2},
