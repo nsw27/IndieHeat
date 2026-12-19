@@ -94,10 +94,10 @@ const {pathToFileURL}=require('node:url');
    });
    assert.equal(trialResult.earned.pending,'kestrel-trial-return');
    assert.equal(trialResult.earned.opponent,'Damian');
-   assert.match(trialResult.earned.offer,/Paid return/);
+   assert.match(trialResult.earned.offer,/Return date/);
    assert.equal(trialResult.earned.brief,true);
    assert.ok(trialResult.earned.fare>0);
-   assert.deepEqual(trialResult.earned.pay,{cash:30,promised:30});
+   assert.deepEqual(trialResult.earned.pay,{cash:0,promised:0});
    assert.equal(trialResult.earned.persisted,true);
    assert.equal(trialResult.earned.repeats,false);
    for(const [key,note] of [['quiet','Crowd below 4'],['cold','Trust below 2'],['broken','booked finish not kept']]){
@@ -105,6 +105,44 @@ const {pathToFileURL}=require('node:url');
      assert.equal(trialResult[key].brief,false);
      assert.equal(trialResult[key].footage,true);
      assert.match(trialResult[key].recap,new RegExp(note,'i'));
+   }
+   const noPurses=await p.evaluate(()=>{
+     s=freshState();s.name='Sam';s.ringName='Bushido';s.babyfaceNamed=true;s.bod=75;s.mon=100;
+     s.scene=story.findIndex(sc=>sc.loc==='Art & Comic Expo');
+     const early=Object.keys(SHOW_CARDS).map(v=>{
+       const reply=v==='pcyc'?'kestrel-trial-return':v==='widebay'?'raise-rematch':undefined;
+       const terms={held:true,early:true,approach:'public',reply};
+       const pay=showPay(v,terms);
+       const note=offerPayNote(v,true,reply);
+       const receipt=promoterPay(v,false,'quiet',terms).find(it=>it.paySlip);
+       return {pay,note,received:receipt.e?.mon||0,eligible:receipt.firstPayEligible,owed:receipt.debt||null};
+     });
+     const party={t:'pay',carny:'party',partyId:'balloons',v:'pcyc',
+       ctx:{loc:CARNY.party.name,place:'By the driveway · Pack-down',bg:'partyLawn'}};
+     s.q=[party];s.qi=0;
+     renderQ();finishTyping();
+     const scene=$('dialogue').textContent;
+     $('choices').querySelector('[data-party-choice=rest]').click();
+     const openingParty={scene,cash:s.mon,firstPay:!!s.f.paidInRing};
+     s.scene=story.findIndex(sc=>sc.stage===4);
+     const later={party:partyPurse(),return:showPay('widebay',{early:true,approach:'quiet'})};
+     s.circuit={};
+     const circuit={party:partyPurse(),return:showPay('widebay',{early:true,approach:'quiet'})};
+     return {early,openingParty,later,circuit};
+   });
+   for(const booking of noPurses.early){
+     assert.deepEqual(booking.pay,{cash:0,promised:0});
+     assert.equal(booking.note,'Unpaid booking');
+     assert.equal(booking.received,0);
+     assert.equal(booking.owed,null);
+     assert.equal(booking.eligible,false);
+   }
+   assert.match(noPurses.openingParty.scene,/unpaid booking/);
+   assert.equal(noPurses.openingParty.cash,100);
+   assert.equal(noPurses.openingParty.firstPay,false);
+   for(const modes of [noPurses.later,noPurses.circuit]){
+     assert.equal(modes.party,20);
+     assert.deepEqual(modes.return,{cash:50,promised:50});
    }
    const gate=await p.evaluate(()=>[walPracticeReview({trust:3,wear:1,heat:2,tutorial:true}),walPracticeReview({trust:3,wear:2,heat:2,tutorial:false})]);
    assert.equal(gate[0].ready,true);assert.match(gate[0].text,/Crowd 2\/6 \(2 needed\)/);

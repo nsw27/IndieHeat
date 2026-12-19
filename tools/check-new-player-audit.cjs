@@ -67,8 +67,8 @@ for(const [name,finish,patch,tag] of bouts){
   assert.equal(result.won,finish==='win',name+' keeps the booked winner');
 }
 assert.match(E.matchJobHeadline({tag:{},finish:'loss'},'Opponent',false),/other team is booked to win/);
-assert.equal(E.jobVerdict({finish:'loss',hallAudition:true,heat:4,trust:2},{won:false}),'Trial passed · Paid return offered');
-assert.equal(E.jobVerdict({finish:'loss',hallAudition:true,heat:3,trust:2},{won:false}),'Booked pin kept · No paid return yet');
+assert.equal(E.jobVerdict({finish:'loss',hallAudition:true,heat:4,trust:2},{won:false}),'Trial passed · Return offered');
+assert.equal(E.jobVerdict({finish:'loss',hallAudition:true,heat:3,trust:2},{won:false}),'Booked pin kept · No return yet');
 assert.equal(E.jobVerdict({finish:'win'},{won:false,opponentChanged:true}),'Opponent broke the agreement');
 const cases=[
   [{showPath:true,warShowBooked:true,warRookieResult:'stopped'},'Your Own Show',/Nate still got (?:his envelope|paid)/],

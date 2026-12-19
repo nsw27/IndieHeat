@@ -3847,7 +3847,7 @@ const story = [
       : "You sit with your wrists taped. Out front, someone drags another row of chairs across the court. You know how the match ends. It’s everything between your name and the finish that you’re trying not to think about." },
     { who:'narr', ctx:{loc:'Kestrel Youth Hall',place:'At the curtain · Your match is next',bg:'kestrelHall'}, txt:"Through the curtain you can see the first two rows. Gabe is already holding the ropes open." },
     { who:'promo', mood:'n', nm:'Pat · Kestrel booker', ctx:{loc:'Kestrel Youth Hall',place:'At the curtain · Before the bell',bg:'kestrelHall'},
-      txt:"I don’t need you to beat Gabe. I need people to want you to. Keep him with you and give him the agreed pin. If you can do that, I’ve got a paid spot with Damian next month." },
+      txt:"I don’t need you to beat Gabe. I need people to want you to. Keep him with you and give him the agreed pin. If you can do that, I’ve got another spot with Damian next month. Both dates are unpaid." },
     { who:'narr', bout:'debut' }
   ]},
   { stage:3, loc:'After the Debut', place:'Home · Sunday', bg:'home', steps:[
@@ -3862,20 +3862,20 @@ const story = [
   { stage:3, loc:'Art & Comic Expo', intro:['tntInter'], place:'Before the trip · At home', bg:'home', steps:[
     { who:'narr', txt:"Crimson Star rings from the convention centre in Larkhaven. He’s running the wrestling ring between the stalls. If you come, you’ll help get it up, then wrestle in front of people who didn’t buy a ticket for wrestling." },
     { who:'tnt', mood:'h', txt:"Some of them have never watched a match. You’ve got to make them put their shopping down and stay. That’s a different job from wrestling in front of regulars." },
-    { who:'tnt', mood:'n', txt:"Two hours each way. Parking’s $50 upfront. I might have $50 for you at the end, but don’t count on it to get here. Leave room in the boot for some of my equipment." },
+    { who:'tnt', mood:'n', txt:"Two hours each way. Parking’s $50 upfront and there’s no match fee. Leave room in the boot for some of my equipment." },
     { who:'you', choice:true, label:"Art & Comic Expo", prompt:s=>{
       const short=EXPO_PARKING-s.mon;
       return short>0
         ? 'You have $'+s.mon+'. You’re $'+short+' short for parking. There’s overtime available before the trip, on the nights you’d normally train or rest.'
-        : 'You can cover the $50 parking now. It’s four hours on the road and the pay isn’t guaranteed. Is the chance to work a new crowd worth it?';
+        : 'You can cover the $50 parking now. It’s four hours on the road and the match is unpaid. Is the chance to work a new crowd worth it?';
     }, options:[
       { t:"Pay for parking and work the convention.", e:{mon:-EXPO_PARKING, rp:7}, f:'supa',
-        preview:'No overtime fatigue. The chance of a $50 envelope comes after the match; it isn’t guaranteed.',
+        preview:'Unpaid match. Work a new crowd without starting tired from overtime.',
         lines:[{ who:'narr', ctx:{loc:'The drive to Larkhaven',place:'Convention morning · On the road',bg:'road'}, txt:"The rope bags are in the boot before sun-up. You put the parking money aside so you don’t have to touch the rest on the drive." }],
         resultCtx:{loc:'Art & Comic Expo',place:'Larkhaven · Before the doors open',bg:'convention'}, resultHead:'Your spot at the convention',
         res:"You pay for parking and help set the ring up between the stalls. By the time Crimson calls you over, people are already leaning over the rail to ask when it starts." },
       { t:"Take overtime to cover parking, then wrestle.", if:s=>s.mon<EXPO_PARKING, f:'expoOvertime',
-        preview:s=>{const a=expoOvertime(s);return (a.shifts===1?'One extra client session.':a.shifts+' extra client sessions.')+' Start the convention match with 1 less Stamina. The show may not pay.';},
+        preview:s=>{const a=expoOvertime(s);return (a.shifts===1?'One extra client session.':a.shifts+' extra client sessions.')+' Start the unpaid convention match with 1 less Stamina.';},
         impacts:s=>{const a=expoOvertime(s);return ['+$'+a.earned+' Cash','−$'+EXPO_PARKING+' Parking',...(a.body ? ['−'+a.body+' Body'] : ['Body unchanged']),'+7 Rep'];},
         e:s=>{const a=expoOvertime(s);return {mon:a.earned-EXPO_PARKING,bod:-a.body,rp:7};},
         lines:[
@@ -9066,11 +9066,16 @@ function payApproachRelation(v, approach) {
   if (approach === 'crew' || (approach === 'tonight' && v === 'av' && payBalance(v))) return 2;
   return 1;
 }
+// Story starts with ring time, not purses. Day-job income and later
+// career deals are separate, as are the standalone Circuit terms.
+function starterStoryUnpaid(state=s) {return !state.circuit && (story[state.scene]?.stage ?? 0)<=3;}
 function showPayChoiceRead(v, approach, terms) {
   const balance = payBalance(v), advance = terms.travelAdvance || 0;
   const parts = [];
   const purse = validBookingReply(v, terms.reply) ? BOOKING_REPLIES[terms.reply].purse : null;
-  if (purse) {
+  if (starterStoryUnpaid()) {
+    parts.push('Unpaid booking');
+  } else if (purse) {
     parts.push('$' + (purse - Math.min(purse, advance)) + ' agreed show pay' + (advance ? ' after travel advance' : ''));
   } else if (v === 'widebay') {
     const cash = widebayPay(terms.early, approach);
@@ -9091,12 +9096,13 @@ function showPayChoiceRead(v, approach, terms) {
     parts.push('No extra cash promised');
   }
   parts.push(goodwillChoiceLabel(v,payApproachRelation(v,approach)));
-  if (approach === 'public' && !purse && !(v === 'widebay' && terms.early)) parts.push('Rep at risk if underpaid');
+  if (!starterStoryUnpaid() && approach === 'public' && !purse && !(v === 'widebay' && terms.early)) parts.push('Rep at risk if underpaid');
   if (approach === 'crew') parts.push(v === 'widebay' ? 'Same pack-down wear · Clean lift can save 1 Body' : '−1 to −2 Body · Clean lift saves 1 Body');
   if (approach === 'quiet') parts.push('Keep it private · No extra work');
   return parts.join(' · ');
 }
 function showPay(v, { approach, held, early, unpaid, reply }) {
+  if (starterStoryUnpaid()) return {cash:0,promised:0};
   const purse = validBookingReply(v, reply) ? BOOKING_REPLIES[reply].purse : null;
   if (purse) return { cash:purse, promised:purse };
   if (v === 'widebay') {
@@ -9248,24 +9254,28 @@ function postBeats(v, won, opp, cfg, vague, ctx){
 
 function promoterPay(v, vague, approach, terms = {}) {
   const beats = [], promoter = promoterOf(v, vague);
+  const starting=starterStoryUnpaid();
+  const partyPay=terms.carny==='party' ? partyPurse() : 0;
   const { cash, promised } = showPay(v, { ...terms, approach });
   const short = Math.max(0, promised - cash);
   const foodChance = VENUES[v].foodChance || 0;
   const food = !cash && foodChance && Math.random() < foodChance;
-  const oldPay = v === 'av' ? backPayAtShow(v, cash, approach) : 0;
+  const oldPay = !starting && v === 'av' ? backPayAtShow(v, cash, approach) : 0;
   const body = v === 'widebay' ? -3 : approach === 'crew' ? -2 : 0;
   const penalty = approach === 'public' && !oldPay && (short || !cash) ? -2 : 0;
   const withheld = Math.min(cash, terms.travelAdvance || 0);
   const e = { mon:cash - withheld, bod:body, rp:penalty };
   const debt = short ? { v, change:short } : undefined;
-  const paySlip = {v, promised:terms.carny==='party' ? 20 : promised, gross:terms.carny==='party' ? cash+20 : cash, withheld};
+  const paySlip = {v, promised:partyPay || promised, gross:cash+partyPay, withheld};
   const line = text => L(promoter.who, text, 'n', { nm:promoter.nm, role:promoter.role });
   s.rel[v] = Math.max(-4, (s.rel[v] || 0) + payApproachRelation(v, approach));
 
-  if (v === 'widebay') {
+  if (starting && approach==='crew') {
+    beats.push(line('Cheers for staying back. I’ll remember who took the last boards.'));
+  } else if (!starting && v === 'widebay') {
     beats.push(line(terms.early ? 'Fifty like I said. Can you get the last of the boards in before you go?'
       : 'I’ve got blokes messaging me who’ll work this for nothing. That’s what I can give you tonight.'));
-  } else if (v === 'av') {
+  } else if (!starting && v === 'av') {
     beats.push(line(short ? (terms.held ? `I did say $${promised}. I’m short tonight. Ask me when I see you next.`
       : 'I said up to fifty. I’ve got cameras to pay for. Ask me when I see you next.')
       : 'That’s yours. Tell the event page what a good night it was when you share the clip.'));
@@ -9277,7 +9287,11 @@ function promoterPay(v, vague, approach, terms = {}) {
     beats.push(line('I’ve got three blokes who’ll take that spot for free. Ask them what they’re getting.'));
   }
   let text;
-  if (v === 'widebay') {
+  if(starting) {
+    text=food ? pick('foodT', T.foodTxt) : v==='tntInter'
+      ? 'The match was unpaid. Parking and the trip came out of your pocket. What you take home is experience in front of a crowd that wasn’t there for wrestling.'
+      : 'No fee was offered for the match. You worked it for the ring time.';
+  } else if (v === 'widebay') {
     text = 'You’ve unloaded, wrestled and packed the ring away. The full return trip still costs $80 in fuel alone.';
   } else if (v === 'tntInter' && !terms.unpaid) {
     text = cash ? 'The fifty covers the convention car park. The four hours in the car and all the work around the match come out of your day.'
@@ -9287,14 +9301,14 @@ function promoterPay(v, vague, approach, terms = {}) {
   } else if (terms.carny && CARNY[terms.carny]) {
     const partyV = terms.carny === 'party' ? (PARTY_VARIANTS.find(v => v.id === terms.partyId) || PARTY_VARIANTS[0]) : null;
     text = partyV ? partyV.after + (partyV.id === 'balloons' ? '' : ' The parent settles the $20 before you pack down.') : CARNY[terms.carny].after;
-    if (terms.carny === 'party') e.mon = (e.mon || 0) + 20;
+    if (partyPay) e.mon = (e.mon || 0) + partyPay;
   } else {
     text = food ? pick('foodT', T.foodTxt) : 'You worked the booking. There’s no money for you.';
   }
   if (withheld) text += ' The booker deducts the advance that covered part of the trip.';
   if (short) text += ' You write down what’s missing before you leave.';
-  beats.push(R({ kind:cash || terms.carny === 'party' ? 'env' : food ? 'food' : 'unpaid', speaker:'Pay', firstPayEligible:cash > withheld,
-    head:short ? 'Short of what was promised' : cash ? 'An envelope' : terms.carny === 'party' ? 'Twenty dollars and cake' : food ? 'Leftover food' : terms.carny ? 'Pack-down' : 'Unpaid booking',
+  beats.push(R({ kind:cash || partyPay ? 'env' : food ? 'food' : 'unpaid', speaker:'Pay', firstPayEligible:cash > withheld,
+    head:short ? 'Short of what was promised' : cash ? 'An envelope' : partyPay ? 'Twenty dollars and cake' : food ? 'Leftover food' : terms.carny ? 'Pack-down' : 'Unpaid booking',
     txt:text, e, debt, paySlip, chips:!e.mon && !penalty && !body ? `<span class="chip flat">${food ? 'No cash · a feed' : 'No cash'}</span>` : undefined,
     mood:short || (!cash && terms.carny !== 'party') ? 's' : 'n' }));
   if (oldPay) {
@@ -9493,20 +9507,21 @@ function partyInvite(o) {
     'I saw you at Kestrel.';
   return addCareerMail('party:'+s.monthN+':'+o.id,o.w,{
     channel:'dm',sender:q.sender,who:'promo',subject:'A match on the lawn',
-    badge:'Private booking',context:q.drive+' · '+partyCostsText(o)+' · $'+PARTY_PAY+' after the show',
+    badge:'Private booking',context:q.drive+' · '+partyCostsText(o)+' · '+(partyPurse()?'$'+partyPurse()+' after the show':'Unpaid booking'),
     body:(q.coast?'You’ve worked my Ternhaven card. A local family’s asked if I can put a match on their lawn.':
       intro+' A parent asked if I knew a wrestler who could get the kids cheering without scaring them off the lawn. I gave them your name.')+
       ' One gentle match. You’re the hero. We’ll need you for the ring both ways. Get the kids cheering and I might get you another match or two. No promises.'
   });
 }
 const CARNY_HOUSE = { sun:'fair', carnival:'fair', street:'nightfair', party:'party' };
-function returnPurse(v) { return v === 'widebay' ? 50 : v === 'av' ? 40 : 0; }
+function returnPurse(v) { return starterStoryUnpaid() ? 0 : v === 'widebay' ? 50 : v === 'av' ? 40 : 0; }
 function dueFare(o) { return offerFare(o); }
 function storyPast(loc) {
   const at = story.findIndex(sc => sc.loc === loc);
   return at >= 0 && s.scene > at;
 }
 function offerPayNote(v, held, reply) {
+  if (starterStoryUnpaid()) return 'Unpaid booking';
   const purse = validBookingReply(v, reply) && BOOKING_REPLIES[reply].purse;
   if (purse) return '$'+purse+' guaranteed after the bell';
   if (v === 'widebay') return '$50 quoted · worth it for the room';
@@ -9676,7 +9691,7 @@ function genOffers(stage, introductions = []){
   const offers = chosen.map(({v, reply, held, circuitCard, clipCard, rematch, standby, traineeLead, outreach, shedReturn}, i) => ({
     id:'o' + i, v, w:i < 4 ? weeks[i] : ri(0,3), ...offerLabel(v),
     ...(shedReturn ? {name:'Redgum · Paid return · $50',vague:false,shedReturn:true} : {}),
-    ...(reply==='kestrel-trial-return' ? {name:'Kestrel Youth Hall · Paid return',vague:false} : {}),
+    ...(reply==='kestrel-trial-return' ? {name:'Kestrel Youth Hall · Return date',vague:false} : {}),
     flav:shedReturn ? 'Tara saw your comeback and you kept the fall. A different opponent, $50 guaranteed after the match. Fuel is separate.' :
       outreach ? OUTREACH_LEADS[v].offer : standby ? CIRCUIT_STANDBY_TEXT :
       traineeLead ? `${traineeLead} put your name in for a short opener after someone pulled out.` :
@@ -10080,10 +10095,10 @@ function drawBookingDeal(button,o) {
   if (row.hidden) return;
   const plan = bookingValue(o);
   const extra = bookingExtra(o);
-  const cash = o.shedReturn ? '$50 guaranteed after the match' : o.standby || o.traineeLead ? 'No pay promised' : o.carny === 'party' ? '$20 from the party' : offerPayNote(o.v,o.held,o.reply);
+  const cash = starterStoryUnpaid() ? 'Unpaid booking' : o.shedReturn ? '$50 guaranteed after the match' : o.standby || o.traineeLead ? 'No pay promised' : o.carny === 'party' ? '$20 from the party' : offerPayNote(o.v,o.held,o.reply);
   const terms = BOOKING_REPLIES[o.reply];
   // Project the return on this one date; never treat a purse as upfront cash.
-  const agreedPay=o.shedReturn?50:o.carny==='party'?PARTY_PAY:terms?.purse;
+  const agreedPay=starterStoryUnpaid()?0:o.shedReturn?50:o.carny==='party'?partyPurse():terms?.purse;
   const net = agreedPay ? agreedPay - offerFare(o) - extra : null;
   const netText=net===0?'Break even on the trip':net===null?'':(net<0?'−$':'+$')+Math.abs(net)+' after trip costs';
   const items = o.carny==='party' ? [['standby',partyQuote(o).drive],['cost',partyCostsText(o)],['pay',cash],['pay',netText]] : [['standby',terms?.purse && terms.arc==='raise' ? '+1 Skill for working the match' : plan],['pay',cash], ...(extra ? [['cost','+$'+extra+' show-day costs']] : []),
@@ -17056,7 +17071,7 @@ function matchJobHeadline(b,opp,turn) {
   if(b.inRingInjury?.kind==='modify') return 'Protect the injury. Use a short finish.';
   if(threatensBookedFinish(b)) return 'He’s trying to take your booked pin.';
   if(b.drill)return 'Practise the call, not the win.';
-  if(b.hallAudition)return 'Earn a paid return: 4 Crowd, 2 Trust, and Gabe gets the agreed pin.';
+  if(b.hallAudition)return 'Earn another booking: 4 Crowd, 2 Trust, and Gabe gets the agreed pin.';
   if(warRookieMatch(b))return 'Make Nate look ready. Nate gets the pin.';
   if(b.warTrial && CIRCUIT_TRIALS[b.warTrial]){
     const trial=CIRCUIT_TRIALS[b.warTrial];
@@ -17083,7 +17098,7 @@ function jobVerdict(b,result) {
   if(result.changedFinish || result.method || (b.finish==='win' && !result.won) || (b.finish==='loss' && result.won) || (b.finish==='draw' && !result.draw))return 'Booked finish not kept';
   if(b.production && !briefSatisfied(b))return 'Booked result kept · Booker’s request missed';
   if(b.hallAudition && !result.won)return kestrelTrialGrade(b,result).earned
-    ? 'Trial passed · Paid return offered' : 'Booked pin kept · No paid return yet';
+    ? 'Trial passed · Return offered' : 'Booked pin kept · No return yet';
   if(warRookieMatch(b) && !result.won)return 'Job done · Put Nate over';
   return 'Job done · Kept the plan';
 }
@@ -22777,7 +22792,7 @@ function advanceBout(it, {receipt} = {}) {
 
 function briefLabel(b) {
   if(b.coverOpener)return 'Short opener · Give the regular the agreed fall';
-  if(b.hallAudition)return 'Paid return · 4+ Crowd, 2+ Trust, keep Gabe’s pin';
+  if(b.hallAudition)return 'Return date · 4+ Crowd, 2+ Trust, keep Gabe’s pin';
   if(b.storySpot==='expo')return 'Finish as booked with Crowd '+EXPO_CROWD_GOAL+'/6 or higher';
   if (b.carny === 'party') return 'Finish in time for cake';
   if(b.redgumPilot)return 'Land a comeback and keep the fall';
@@ -23192,7 +23207,7 @@ function finishBout(it, result) {
       : 'The trainer takes the running order out of his pocket. He shows you how little of it you actually needed to remember.';
   }
   if (b.hallAudition) {
-    const trial=kestrelTrialGrade(b,result), pay=BOOKING_REPLIES['kestrel-trial-return'].purse;
+    const trial=kestrelTrialGrade(b,result);
     s.f.hallMatchOnTape = true;
     if(trial.earned){
       s.f.patSawTheWork=true;
@@ -23201,8 +23216,8 @@ function finishBout(it, result) {
       s.bookingReplies.pcyc='kestrel-trial-return';
     }
     const why=[!trial.room?'Crowd below 4':null,!trial.partner?'Trust below 2':null,!trial.finish?'booked finish not kept cleanly':null].filter(Boolean).join(' · ');
-    text+='\n\n'+(trial.earned ? 'Paid return earned · Pat puts a $'+pay+' match with Damian on your next booking board. Fuel is separate.' :
-      'No paid return from this trial: '+why+'. This does not close Kestrel to you.')+' ('+trial.marks+')';
+    text+='\n\n'+(trial.earned ? 'Return earned · Pat puts an unpaid match with Damian on your next booking board. You cover fuel.' :
+      'No return date from this trial: '+why+'. This does not close Kestrel to you.')+' ('+trial.marks+')';
     text += '\n\nThe camera caught the whole match. You now have a public bout to send with your gear photo. Later, Post your full match under Your Week → Requests & Prep lets you share it from your wrestling page.';
     if (s.f.paidBookingPhoto && !s.f.missedKestrelShift) text += ' The bloke who printed the flyer asks if you can send him the same shot for another card.';
     if (s.f.missedKestrelShift) text += ' You missed the first date, but you’ve got the footage now. The next booker can watch the match instead of asking why your name came off the flyer.';
@@ -23505,11 +23520,10 @@ function finishBout(it, result) {
       'n',{ctx:{loc:'Check the Tape',place:'Behind the curtain · After the trial',bg:'framehouseTapeReview'},nm:'Marlowe'}));
   }
   if (b.hallAudition && kestrelTrialGrade(b,result).earned) {
-    const pay=BOOKING_REPLIES['kestrel-trial-return'].purse;
     const rail={loc:'Kestrel Youth Hall',place:'Pat’s chair at the door · After the bell',bg:'kestrelHall'};
     beats.splice(0,Math.max(0,beats.findIndex(beat=>beat.t==='pay')),
       L('promo','The kid in the front row spent the first minute asking his mum when the next match was. Then he stood up to see whether you’d get back to your feet. You still gave Gabe his three. That’s the part I’ll remember.','n',{ctx:rail,nm:'Pat · Kestrel booker'}),
-      L('promo','I’ve got Damian on the next card. $'+pay+' for working the match, not a promise of a win. Check the next booking board when you know which Saturday you can make. And if somebody asks who can work a room full of kids, I’ll give them your name.','n',{ctx:rail,nm:'Pat · Kestrel booker'}));
+      L('promo','I’ve got Damian on the next card. Still no purse, but I’ll give you a spot on the poster this time. Check the next booking board when you know which Saturday you can make. And if somebody asks who can work a room full of kids, I’ll give them your name.','n',{ctx:rail,nm:'Pat · Kestrel booker'}));
   }
   if (expo && s.f.robbyExpoIntro) beats.unshift(L('johnny',expoWonOver
     ? 'I watched from the rail. They stayed for the three-count. Half of them didn’t even know what a three-count was when you went out.'
@@ -23968,10 +23982,12 @@ function runPackDown(box, onDone, opts = {}) {
 }
 const PACK_LINE = { 0:' You know the order. Nobody has to tell you twice, and you lift less than you would have.', 1:' One wrong grab, then you find the order.', many:' You keep grabbing the wrong thing. Someone has to undo your stack, and you carry it twice.' };
 const PARTY_PAY = 20;
+function partyPurse() {return starterStoryUnpaid() ? 0 : PARTY_PAY;}
 function renderPartyAftershow(it) {
   const body = $('dialogue'), options = $('choices');
-  const withheld = Math.min(PARTY_PAY, it.travelAdvance || 0);
-  const cash = PARTY_PAY - withheld;
+  const purse=partyPurse();
+  const withheld = Math.min(purse, it.travelAdvance || 0);
+  const cash = purse - withheld;
   const ctx = partyScreenContext(it);
   $('speaker').textContent = 'After the show';
   $('speaker').className = 'speaker';
@@ -24002,8 +24018,8 @@ function renderPartyAftershow(it) {
       if (mistakes != null) { if (mistakes === 0 && e.bod < 0) e.bod += 1; line += PACK_LINE[mistakes > 1 ? 'many' : mistakes]; }
       if (rel) s.rel[it.v] = (s.rel[it.v] || 0) + rel;
       s.log.push({stage:curStage(),loc:ctx.loc,t:label});
-      s.q.splice(s.qi,1,R({kind:'env',speaker:'After the show',head,txt:line,
-        e,paySlip:{v:it.v,promised:PARTY_PAY,gross:PARTY_PAY,withheld},firstPayEligible:cash>0,mood:key==='photos'?'d':key==='crew'?'tired':'n',ctx:key==='photos'?{...ctx,place:'Front lawn · By the cake table',bg:'partySide'}:ctx,w:it.w,ringBilling:true}));
+      s.q.splice(s.qi,1,R({kind:purse?'env':'unpaid',speaker:'After the show',head,txt:line,
+        e,...(purse?{paySlip:{v:it.v,promised:purse,gross:purse,withheld}}:{}),firstPayEligible:cash>0,mood:key==='photos'?'d':key==='crew'?'tired':'n',ctx:key==='photos'?{...ctx,place:'Front lawn · By the cake table',bg:'partySide'}:ctx,w:it.w,ringBilling:true}));
       // Older queued party bookings ended in a generic locker-room fork.
       if (s.q[s.qi+1]?.t === 'door') s.q.splice(s.qi+1,1);
       renderQ();
@@ -24013,7 +24029,7 @@ function renderPartyAftershow(it) {
     options.append(button);
   }
   const party = PARTY_VARIANTS.find(v => v.id === it.partyId);
-  typeText(body, (party && party.id !== 'balloons' ? party.after + ' ' : '') + 'The parent settles the agreed $20.' +
+  typeText(body, (party && party.id !== 'balloons' ? party.after + ' ' : '') + (purse ? 'The parent settles the agreed $'+purse+'.' : 'The parent thanks you. It was an unpaid booking.') +
     (withheld ? ' $'+withheld+' goes back to the crew for the lift. ' : ' ') +
     'You’ve done your share of pack-down. The crew are still loading the trailer, and a few kids are hanging around hoping for a photo. How do you spend the last bit of the afternoon?');
 }
@@ -24070,23 +24086,25 @@ function renderPayChoice(it) {
   const balance = payBalance(it.v);
   const both = balance > 0 && it.v === 'av';
   const early = it.v === 'widebay' && it.w == null && it.ctx.loc === 'Ternhaven';
-  const promised = (validBookingReply(it.v,it.reply) ? BOOKING_REPLIES[it.reply].purse : 0)
+  const starting=starterStoryUnpaid();
+  const promised = starting ? 0 : (validBookingReply(it.v,it.reply) ? BOOKING_REPLIES[it.reply].purse : 0)
     || (it.held || it.v==='widebay' ? returnPurse(it.v) : 0);
   $('vn').dataset.matchPay='ask';
   const cue = it.carny && CARNY[it.carny] ? CARNY[it.carny].after : SHOW_CARDS[it.v]?.pay || 'The promoter is by the door while the crew stack chairs.';
   const agreed = validBookingReply(it.v,it.reply) && !!BOOKING_REPLIES[it.reply].purse;
-  const hasCaseForPublic = it.v==='av' ? (both || !agreed) : it.v==='widebay' && !early && !agreed;
-  typeText(dialogue, cue+(balance && !both ? ' Tonight’s envelope is separate. You can chase the old pay on a free weeknight.' : ''));
-  choices.append(showEnvelope('Before you ask','ask',[
+  const hasCaseForPublic = !starting && (it.v==='av' ? (both || !agreed) : it.v==='widebay' && !early && !agreed);
+  typeText(dialogue, starting ? 'No match fee was offered. The crew are stacking chairs. Do you stay to help or finish up and go?' :
+    cue+(balance && !both ? ' Tonight’s envelope is separate. You can chase the old pay on a free weeknight.' : ''));
+  if(!starting) choices.append(showEnvelope('Before you ask','ask',[
     ['quoted','Quoted for this show',promised?fmt('mon',promised):'No set amount'],
     ...(it.travelAdvance ? [['withheld','Travel advance already covered',fmt('mon',it.travelAdvance)]] : []),
     ...(balance ? [['balance','Already owed from earlier shows',fmt('mon',balance)]] : [])
   ]));
   for (const [approach, label] of [
-    ['quiet', both ? 'Ask about both envelopes in private' : 'Catch the promoter alone'],
-    ['crew', it.v === 'widebay' ? 'Help with the last gear and ask afterwards' : 'Stay for pack-down and ask afterwards'],
+    ['quiet', starting ? 'Thank the booker and finish up' : both ? 'Ask about both envelopes in private' : 'Catch the promoter alone'],
+    ['crew', starting ? 'Stay and help with pack-down' : it.v === 'widebay' ? 'Help with the last gear and ask afterwards' : 'Stay for pack-down and ask afterwards'],
     ...(hasCaseForPublic ? [['public', both ? 'Ask about the missing pay in front of everyone' : 'Ask what everyone is getting paid']] : []),
-    ...(both ? [['tonight', 'Ask about tonight and leave the old tab alone']] : [])
+    ...(!starting && both ? [['tonight', 'Ask about tonight and leave the old tab alone']] : [])
   ]) {
     const button = document.createElement('button');
     button.className = 'choice-btn';
@@ -25445,7 +25463,7 @@ function recapGoal(state) {
   if(q?.t==='circuit-war')return ['Choose your WAR tryout','Pick your opponent and read what you’ll be judged on. You can decline and stay on the locals.',where];
   if (state.res || q?.t==='res') return [q?.head || state.res.head,'Read the outcome of the choice you just made. Continue from there.',where];
   if (q?.t==='pay') return q.carny==='party'
-    ? ['After the show','The party pays regardless of this choice. Decide whether to head home, help the crew, or stay for photos.',where]
+    ? ['After the show','Decide whether to head home, help the crew, or stay for photos. The booking terms don’t change.',where]
     : ['Ask about your envelope','Choose how to approach the promoter. Money still owed won’t count towards your next trip.',where];
   if (q?.t==='collect') return ['Follow up on back pay','Compare the transfer with what you’d leave on the tab. You can go back without using a weeknight.',where];
   if (q?.t==='bout' || q?.t==='call') {
@@ -25485,7 +25503,7 @@ function recapGoal(state) {
   }[q?.t];
   if(live) return [...live,where];
   if (state.mode==='board' && state.mo?.offers.some(o=>o.reply==='kestrel-trial-return'))
-    return ['Work Pat’s paid return','Look for Kestrel’s return against Damian on the booking board. The $30 is paid after the match; budget fuel first.',where];
+    return ['Work Pat’s return date','Look for Kestrel’s unpaid return against Damian on the booking board. Budget fuel before accepting.',where];
   if (!f.hallMatchOnTape && f.missedKestrelShift && stage<=3) return ['Get another look at Kestrel','The original trial went to someone else. Work towards a later chance and a public match to show bookers.',where];
   if (step?.label==='Footage and photos') return ['Put together your first pitch','Send Kestrel a full practice match and a clear photo in your ring gear.',where];
   if (step?.label==='After Robby') return ['Decide what comes next','Choose what you want from wrestling now, and what you can still give it.',where];
@@ -25887,7 +25905,7 @@ function renderCareerPromotions(state,focus) {
       line(WEEKW[o.w]+' weekend · '+status,'promotion-meta');
       const extra=bookingExtra(o);
       const costs=(dueFare(o) ? fmt('mon',dueFare(o))+' upfront' : 'No cash due upfront')+(extra?' · '+fmt('mon',extra)+' extra on the day':'');
-      line(costs+' · '+(o.standby||o.traineeLead?'No pay promised':o.shedReturn?'$50 guaranteed after the match':o.carny==='party'?'$20 from the party':offerPayNote(v,o.held,o.reply)));
+      line(costs+' · '+(starterStoryUnpaid()?'Unpaid booking':o.standby||o.traineeLead?'No pay promised':o.shedReturn?'$50 guaranteed after the match':o.carny==='party'?'$20 from the party':offerPayNote(v,o.held,o.reply)));
       if(o.publicShow) line('This date is outdoors between acts. Make the comeback clear before the cameras and foot traffic move on.');
     } else {
       const active=recapStage(state)>=VENUES[v].stages[0] && recapStage(state)<=VENUES[v].stages[1];
