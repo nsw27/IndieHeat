@@ -16889,6 +16889,7 @@ function showBoutLayout(visible) {
     $('pinComicAside').hidden=true;
     $('vn').removeAttribute('data-payoff-strip');
     $('vn').removeAttribute('data-kickout-scramble');
+    $('vn').removeAttribute('data-bell-rhythm');
     $('exchangeCrowdPanel').hidden=true;
     $('matchCrowdPanel').hidden=true;
     $('matchPlateArt').hidden=true;
@@ -17082,6 +17083,7 @@ function bodyRead(b) {
   return bits.join(' ');
 }
 function ringsideCall(b) {
+  if(bellRhythm(b))return boutCue(b);
   if(b.coverOpener && !b.inRingInjury)return ({
     0:'You’ve already wrestled once. Give the front row a reason to watch, or keep enough breath for the finish.',
     1:'One exchange left before the finish. Build a reaction on the counter, or trade holds and get out clean.',
@@ -18076,7 +18078,7 @@ function matchMoveBeat(last, b) {
   if (move==='ground-elbow-drop') return 'elbow-drop';
   if (['reply-power-drag','reply-rope-drag','wrist-payoff-drag','shed-arm-drag','payoff-go-behind'].includes(move))return 'arm-drag';
   if(['shed-rally','shed-steal-back','payoff-cut-pose'].includes(move))return 'clothesline';
-  if (['reply-tech-line','reply-show-line'].includes(move))return 'clothesline';
+  if (['reply-tech-line','reply-show-line','bell-run-line','bell-show-line'].includes(move))return 'clothesline';
   if (move==='chest-chop' && motion==='strike')return 'chop';
   if (move==='pair-hot' && b?.tag?.hotRun==='ready' && motion==='tag') return 'clothesline';
   if (move==='pair-double' && motion==='strike' && b.tag?.legal==='johnny' && !b.drill) return 'robby-forearm';
@@ -18118,6 +18120,8 @@ function ringSpriteBeat(b,last,{animate,turn,quiet}={}) {
   if (last.motion==='rope-break' || last.move==='reply-rope-circle') return 'break';
   if (last.move==='rebound-send') return 'to-far-ropes';
   if (last.move==='rebound-catch') return 'rebound-catch';
+  if (last.move==='bell-sidestep') return 'to-far-ropes';
+  if (last.move==='bell-run-hold') return 'rebound-catch';
   if (last.move==='gabe-wait' || last.move==='shane-steal-focus' && last.motion==='lock') return 'walk-to-rope';
   if (last.move==='pair-hot-screen') return 'apron-screen';
   if (last.move==='pair-corner-slip') return 'tag-corner-slip';
@@ -20623,7 +20627,7 @@ function queueContinuousCall(it,button,receipt) {
     finishTyping();
     advanceBout(it,{receipt});
   };
-  const authored=it.b.kickoutScramble || ['scramble-cradle','scramble-wrist'].includes(last.move) || it.b.storySpot || it.b.carny || it.b.redgumPilot || it.b.interruptions || it.b.warTrial ||
+  const authored=last.move.startsWith('bell-') || it.b.kickoutScramble || ['scramble-cradle','scramble-wrist'].includes(last.move) || it.b.storySpot || it.b.carny || it.b.redgumPilot || it.b.interruptions || it.b.warTrial ||
     $('exchangePanel').dataset.reaction==='saltline-recall' && !$('exchangePanel').hidden;
   delayChallenge(button,next,FAST?40:authored?1500:560);
 }
@@ -20745,10 +20749,11 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   const leroy=daybreakShowdown(b) && !turn;
   const baseOpponentStance = b.drill ? pinnedOpponentStance(it) : team ? team.oppLegal :
     leroy ? LEROY_RING.ready : isRobby ? ROBBY_RING.ready : opponentArtwork(opponent,who,'n');
-  const rebound=b.reboundRun==='incoming'||['rebound-catch','rebound-clothesline','rebound-dropkick'].includes(last?.move);
+  const bellRebound=b.bellRoute==='power' && b.phase===1 && !last;
+  const rebound=bellRebound||b.reboundRun==='incoming'||['rebound-catch','rebound-clothesline','rebound-dropkick','bell-run-line','bell-run-hold'].includes(last?.move);
   const runningShane=rebound && opponent==='Shane Danger' ? OPPONENT_SELL_ART.shane : '';
-  art.toggleAttribute('data-rebound-clothesline',last?.move==='rebound-clothesline');
-  art.toggleAttribute('data-rebound-ready',b.reboundRun==='incoming' && !(animate && last?.move==='rebound-send'));
+  art.toggleAttribute('data-rebound-clothesline',['rebound-clothesline','bell-run-line'].includes(last?.move));
+  art.toggleAttribute('data-rebound-ready',bellRebound || b.reboundRun==='incoming' && !(animate && last?.move==='rebound-send'));
   art.toggleAttribute('data-rebound-wait-brace',art.hasAttribute('data-rebound-ready') && !circuitRingRoster() &&
     b.bushidoGear!==false && !!matchPoseReady['bushido-rebound-brake']?.aspect);
   if (leroy) {
@@ -20823,6 +20828,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     3:'Go home · Take the agreed win'
   });
   if (b.reboundRun==='incoming') STAGE_JOB[2]='Rebound · Choose the follow-through';
+  if(b.bellRoute || b.bellPace)STAGE_JOB[1]='Turnaround · The opening changes the match';
   if (kickIncidentMatch(b)) Object.assign(STAGE_JOB,{
     0:'Get the room watching',1:'Listen for the cue',3:'The agreed finish'
   });
@@ -21289,6 +21295,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   const crowdBar = $('crowdBar');
   crowdBar.hidden = !chant && (!last || ComicHud.crowdRead(b)[0]==='watch');
   $('crowdChant').textContent = chant;
+  $('vn').toggleAttribute('data-bell-rhythm', !turn && (bellRhythmMatch(b) || !!b.bellPace));
   $('vn').toggleAttribute('data-kickout-scramble', !turn && (kickoutScrambleCalls(b).length>0 ||
     ['scramble-cradle','scramble-wrist'].includes(last?.move)));
   $('vn').toggleAttribute('data-print-sheet', !b.drill && !b.tag && !turn && !last);
@@ -21302,10 +21309,18 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   reaction.toggleAttribute('data-tag-cut',tagCut);
   if(tagCut) $('resultSummary').before(reaction);
   else if($('practiceCoach').nextElementSibling!==reaction)$('practiceCoach').after(reaction);
-  setRingsideImage(crowdShot,crowdPath);
+  const bellCut=!last && !turn && bellRhythm(b);
+  const bellPortrait=bellCut && ({
+    'Rocco Steel':'assets/wrestlers/rocco-exchange-close.webp',
+    'Tex Wilde':'assets/wrestlers/tex-exchange-close.webp',
+    'Shane Danger':'assets/wrestlers/shane-ring-taunt-close.webp'
+  })[opponent];
+  setRingsideImage(crowdShot,bellPortrait||crowdPath);
   crowdShot.onerror=()=>{reaction.hidden=true;};
   reaction.hidden=!tagCut && !$('vn').hasAttribute('data-print-sheet');
-  reaction.querySelector('figcaption').textContent=tagCut?crowdMood.text:chant||(b.heat>=3?'The crowd’s with you!':'They’re watching…');
+  reaction.querySelector('figcaption').textContent=bellPortrait ? opponent+' · '+
+    (bellCut===BELL_RHYTHMS.power?'Rushes the opening':bellCut===BELL_RHYTHMS.wrist?'Reaches for the wrist':'Plays to the rail')
+    :tagCut?crowdMood.text:chant||(b.heat>=3?'The crowd’s with you!':'They’re watching…');
   const partyTieUp=b.carny==='party' && !b.drill && !b.tag && !b.mask && !b.heelLed && last?.move==='lock' && !result;
   const partyStrength=b.carny==='party' && !result && last?.move==='party-test-strength';
   setBirthdaySplash(it, partyOpen || partyTieUp || partyStrength, opponent, partyStrength);
@@ -21337,6 +21352,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   choices.removeAttribute('data-move-spread');
   choices.removeAttribute('data-browse-moves');
   const headline = last ? ringsideReaction(b) : ringsideCall(b);
+  choices.toggleAttribute('data-bell-response', !last && !turn && bellResponseCalls(b).length===2);
   $('matchPrompt').hidden = !!last && !turn;
   const read = !gabeComeback(b) && !pressureReply(b) && !shaneLiveRead(b) && canUseScoutedRead(b);
   $('matchPrompt').textContent = turn ? 'The winner gets first claim on a title shot.' : last ? '' : read ? {
@@ -21437,6 +21453,8 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
   if(['wrist-payoff-ride','scramble-wrist'].includes(last?.move) && !result)ringCue.textContent='WRIST CONTROL';
   if(last?.move==='scramble-cradle' && !result)ringCue.textContent='ROLL THROUGH · ONLY TWO!';
   if(!last && kickoutScrambleCalls(b).length)ringCue.textContent='COUNTER OPEN';
+  if(last?.move==='bell-run-line')ringCue.textContent='OFF THE REBOUND';
+  if(last?.move==='bell-show-line')ringCue.textContent='CAUGHT SHOWBOATING';
   if (last?.move==='pair-corner-slip' && !result)ringCue.textContent='HOLD SLIPPED · REF SEES THE TAG LANE';
   if (last?.move==='pair-hot-screen' && !result) ringCue.textContent='ROBBY SCREENS THE APRON · YOU STAY LEGAL';
   if(last?.kickoutStyle && !result)ringCue.textContent=({ropes:'SHOULDER UP · THEY ROLL TO THE ROPES',power:'SHOULDER UP · THEY POWER BACK',
@@ -21640,7 +21658,10 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     button.className = 'choice-btn';
     button.dataset.tactic = key==='play' && !earlyYardDrill(b) && !openingCrowdGain(b) ? 'safe' : key==='squeeze-ok' && b.wind<3 ? 'push' : Object.keys(MATCH_MOVE_TONES).find(tone => MATCH_MOVE_TONES[tone].includes(key)) || 'crowd';
     button.dataset.move = key;
-    const visual=({ 'scramble-cradle':'quick-cradle','scramble-wrist':'wrist-payoff-ride',
+    const visual=({ 'bell-sidestep':'rebound-send','bell-run-line':'rebound-clothesline','bell-run-hold':'rebound-catch',
+      'bell-bait-wrist':'lock','bell-wrist-two':'quick-cradle','bell-wrist-trade':'wrist-payoff-ride',
+      'bell-borrow-rail':'play','bell-show-line':'payoff-cut-pose','bell-show-share':'wrist-payoff-ride',
+      'scramble-cradle':'quick-cradle','scramble-wrist':'wrist-payoff-ride',
       'bushido-kick-two':'bushido-360','merc-slam-two':'merc-chokeslam','signature-cover-two':'take-two',
       'roster-signature':b.circuitSignature==='original'?'suplex':['crimson','robby'].includes(b.circuitSignature)?'technical-cover':'slam'})[key]||key;
     const shedArt={'shed-sell':'sell','shed-break':'ropes','shed-go-home':'technical-cover','shed-intercept':'chest-chop','shed-arm-drag':'opening-arm-drag','shed-rally':'rebound-clothesline','shed-steal-back':'rebound-clothesline','shed-counter':'chest-chop','shed-reset':'lock'};
@@ -21832,7 +21853,9 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         ...immediate.map(signed),wear,
         risk ? risk.chance+'% strain risk' : readout.breatherChance ? readout.breatherChance+'% slam risk' : '',
         regional ? INJURIES[regional.site].name+' strain' : '',
-        timing ? key==='give-two' && canEarnKickoutScramble(b) ? 'Clean TWO opens a counter' : 'Timed' : '',curfew==='missed'?'Misses curfew':curfew==='risk'?'Curfew at risk':''
+        timing ? key==='give-two' && canEarnKickoutScramble(b) ? 'Clean TWO opens a counter' : 'Timed' : '',
+        key==='bell-run-line'?'Straight to the near fall':['bell-show-line','bell-wrist-two'].includes(key)?'Straight to the booked finish':
+          ['bell-run-hold','bell-wrist-trade','bell-show-share'].includes(key)?'Keep the longer match':'',curfew==='missed'?'Misses curfew':curfew==='risk'?'Curfew at risk':''
       ].filter(Boolean) : bits;
       short.textContent=liveBits.join(' · ') || (b.phase===3 ? 'Match finish' : 'No extra cost');
       title.append(short);
@@ -22015,7 +22038,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
         return;
       }
       if (timingKind === 'nearfall') {
-        runNearFall(choices, quality => go({kind:'nearfall',quality}, quality !== 'untimed'), {underCover:key === 'give-two',it,cradle:['quick-cradle','signature-cover-two'].includes(key)});
+        runNearFall(choices, quality => go({kind:'nearfall',quality}, quality !== 'untimed'), {underCover:key === 'give-two',it,cradle:['quick-cradle','signature-cover-two','bell-wrist-two'].includes(key)});
         return;
       }
       if (timingKind === 'chop') {
@@ -22379,7 +22402,7 @@ function matchTimingKind(b,key) {
   if (key === 'slam' && liftChallengePlan(b)) return 'lift';
   if (chainChallengePlan(b,key)) return 'chain';
   if (key === 'booked' && (!bookedFinishReady(b) || nearRopes(b))) return '';
-  if (['give-two','take-two','quick-cradle','signature-cover-two'].includes(key)) return 'nearfall';
+  if (['give-two','take-two','quick-cradle','signature-cover-two','bell-wrist-two'].includes(key)) return 'nearfall';
   if (['slam','booked'].includes(key)) return 'timing';
   if (b.phase === 2 && key === 'flash') return 'clap';
   return '';
@@ -24669,6 +24692,10 @@ function validBout(it,state) {
     && (b.circuitSignature==null || state?.circuit && !b.drill && ['bushido','merc',...Object.keys(CIRCUIT_CLOSERS)].includes(b.circuitSignature))
     && (b.kickoutReply==null || (b.phase===3 || [2,4].includes(b.phase) && b.last?.kickoutStyle===b.kickoutReply) &&
       Object.hasOwn(KICKOUT_REPLIES,b.kickoutReply) && usesRingTrades(b) && !b.inRingInjury)
+    && (b.bellRoute==null || bellRhythmMatch(b) && Object.hasOwn(BELL_RHYTHMS,b.bellRoute) &&
+      (b.phase===1 && !b.last || b.phase===0 && b.last?.move===BELL_RHYTHMS[b.bellRoute].open[0]))
+    && (b.bellPace==null || !b.bellRoute && Object.hasOwn(BELL_RHYTHMS,b.bellPace) && [1,3,4].includes(b.phase) &&
+      (b.phase!==4 || b.bellPace==='power') && (b.phase!==1 || b.last?.move===BELL_RHYTHMS[b.bellPace].fast[0]))
     && (b.kickoutScramble==null || b.kickoutScramble===true && b.gaveNearFall===true &&
       kickoutScrambleMatch(b) && !nearRopes(b) && (b.phase===3 && !b.last || b.phase===4 && b.last?.move==='give-two'))
     && (b.signatureTwo==null || b.phase===3 && b.sixBeat && !b.tag && !b.drill && b.finish==='loss' && ['cover','spent'].includes(b.signatureTwo))

@@ -274,6 +274,8 @@ function resolveYardDrill(b,move,delivery,preview) {
 function boutPhaseOrder(b) {
   const lesson=earlyYardDrill(b);
   if(lesson)return [lesson.phase,3];
+  if(b.bellPace==='power')return [0,1,4,3];
+  if(['wrist','show'].includes(b.bellPace))return [0,1,3];
   if (b.redgumPilot || daybreakShowdown(b)) return [0,1,2,3];
   if (warRookieMatch(b)) return [0,1,3];
   if (hasTagPsychology(b) || b.tag && b.tagFullArc) return [0,1,5,6,2,3];
@@ -1073,6 +1075,8 @@ function canOpenGroundDrop(b,move,motion) {
         ['body-rebound','rebound-clothesline','rebound-dropkick','payoff-ropes','payoff-push','payoff-go-behind','payoff-cut-pose','wrist-payoff-drag'].includes(move)&&motion==='strike'));
 }
 function boutCue(b) {
+  const rhythm=bellRhythm(b);
+  if(rhythm && !b.last)return b.phase===0?rhythm.cue:rhythm.response;
   if(groundDropWindow(b)) return nearRopes(b)
     ? 'He’s down by the ropes. Pull him clear for a cover, stay on his wrist, or give him space and get your breath back.'
     : 'He’s down in the middle. Press the opening, keep control of his wrist, or give him space and get your breath back.';
@@ -1306,7 +1310,7 @@ function minimumContactWear(b,move,motion,result,playerLegal) {
   // Giving the near fall means taking the bump. Taking the ordinary
   // cover instead costs more breath, but not a fall of your own.
   if (motion==='near-you' || motion==='near-opp')
-    return ['pair-near-save','ground-press-cover','ground-centre-cover','quick-cradle','signature-cover-two','scramble-cradle'].includes(move) || move==='take-two' && motion==='near-opp' && !b.tag ? 0 : 1;
+    return ['pair-near-save','ground-press-cover','ground-centre-cover','quick-cradle','signature-cover-two','scramble-cradle','bell-wrist-two'].includes(move) || move==='take-two' && motion==='near-opp' && !b.tag ? 0 : 1;
   if (['turn-counter','cutoff','frame','heel-cutoff'].includes(move) && motion==='strike') return 1;
   return 0;
 }
@@ -1737,6 +1741,49 @@ const DAYBREAK_CALLS = {
   2:[['daybreak-kickout','Let the count get to two, then kick free'],['daybreak-rope','Get a boot on the rope and use the break']],
   3:[['daybreak-outwork','Outwrestle him in front of his crew'],['daybreak-stiff','Go stiff. Make it personal']]
 };
+// Some opponents dictate the first exchange. You can meet them on their
+// own terms and keep the long match, or use their opening to change its shape.
+const BELL_RHYTHMS=Object.freeze({
+  power:{
+    cue:'They lean forward before the bell has stopped ringing. They want to run you off your feet.',
+    response:'They hit the far ropes hard. Meet the rebound now, or catch the arm and slow the match down.',
+    open:['bell-sidestep','Send the charge into the ropes'],
+    fast:['bell-run-line','Catch the rebound with a clothesline'],
+    steady:['bell-run-hold','Catch the rebound in a standing hold']
+  },
+  wrist:{
+    cue:'They reach for the same wrist twice. They want to spend the opening on the mat.',
+    response:'They reach back in for your wrist. Roll through for a quick two, or let them reverse and settle into the match.',
+    open:['bell-bait-wrist','Let them take the wrist'],
+    fast:['bell-wrist-two','Roll their wristlock into a quick two'],
+    steady:['bell-wrist-trade','Trade the hold and let them lead']
+  },
+  show:{
+    cue:'They turn your way, then cup an ear to the front row. They want the first cheer to be theirs.',
+    response:'They turn their back to soak up the noise. Pull them back in before the pose gets old, or let the crowd answer again.',
+    open:['bell-borrow-rail','Get the front row to answer them'],
+    fast:['bell-show-line','Cut the pose off with a clothesline'],
+    steady:['bell-show-share','Share the chant and trade a hold']
+  }
+});
+function bellRhythmMatch(b) {
+  return b.sixBeat && b.format==='feature' && usesRingTrades(b) && !b.mask &&
+    !b.awardCard && !b.lastLocal && !b.trainingDebut && !b.finishSwerve && !b.reelPlan &&
+    !b.inRingInjury && !b.careerAccess?.restricted && !b.restricted && b.agreed!==false &&
+    !b.mediaBrief && !b.rematchPlan && !b.heelCut && !['curfew','camera'].includes(b.production) &&
+    ['win','loss'].includes(b.finish);
+}
+function bellRhythm(b) {
+  if(!bellRhythmMatch(b))return null;
+  if(b.phase===1 && Object.hasOwn(BELL_RHYTHMS,b.bellRoute))return BELL_RHYTHMS[b.bellRoute];
+  if(b.phase!==0 || b.wind<1)return null;
+  return BELL_RHYTHMS[b.caller==='bully'?'power':b.caller==='showboat'?'show':'wrist'];
+}
+function bellResponseCalls(b) {
+  const plan=b.phase===1 && bellRhythm(b);
+  if(!plan)return [];
+  return b.bellRoute==='show' && b.heat<2 || !b.wind ? [plan.steady] : [plan.fast,plan.steady];
+}
 function openingCrowdGain(b) { return b.heat<6 && (b.caller==='showboat' || b.ring==='cold'); }
 
 function boutOptions(b, {includeLocked = false} = {}) {
@@ -1814,6 +1861,8 @@ function boutOptions(b, {includeLocked = false} = {}) {
     const rows=moves.map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
     return includeLocked ? rows : rows.filter((row)=>!row[2].length).map(row=>row.slice(0,2));
   }
+  const bellCalls=bellResponseCalls(b);
+  if(bellCalls.length)return includeLocked?bellCalls.map(row=>[...row,[]]):bellCalls;
   const reply=pressureCalls(b);
   if(reply.length) {
     const rows=reply.map(([key,label])=>[key,label,matchMoveRequirements(b,key)]);
@@ -1821,6 +1870,8 @@ function boutOptions(b, {includeLocked = false} = {}) {
       : rows.filter(([, ,missing])=>!missing.length).map(row=>row.slice(0,2));
   }
   const options = [...storyWristCalls(b),...baseBoutOptions(b)];
+  const rhythm=b.phase===0 && bellRhythm(b);
+  if(rhythm) options.unshift(rhythm.open);
   if(quickCradleAvailable(b))options.unshift(['quick-cradle','Catch them in an inside cradle']);
   if(b.phase===6 && groundedWrestlingCalls(b) && (b.wind<6 || b.trust<4 || nearRopes(b)))
     options.unshift(['cut-wrist-switch','Reverse the hold into a hammerlock']);
@@ -1912,6 +1963,14 @@ function matchChoiceHint(b, key) {
     case 'war-give-the-nearfall': return 'Show the room Nate can pin you · Costs breath and Body';
     case 'war-cradle': return 'Nate wins by pinfall · No extra fall';
     case 'war-payoff': return 'Nate wins by pinfall · Pay off the opening · Costs one breath';
+    case 'bell-sidestep': return 'Send them running · Next call: meet the rebound or slow it down';
+    case 'bell-bait-wrist': return 'Start on the mat · Next call: quick cradle or trade holds';
+    case 'bell-borrow-rail': return 'Build crowd noise · Next call: cut in or share the chant';
+    case 'bell-run-line': return 'Costs Body and breath · Go straight to the near fall';
+    case 'bell-show-line': return 'Take the crowd while it’s loud · Go straight to the booked finish';
+    case 'bell-wrist-two': return 'Timely cover gets a bigger reaction · Then go to the booked finish';
+    case 'bell-run-hold': case 'bell-wrist-trade': case 'bell-show-share':
+      return 'Keep the longer match · Start the next stretch with more breath';
     case 'scramble-cradle': return b.finish==='win'
       ? 'Turn the kick-out into the booked three · No big fall'
       : 'Earn a believable two · You still owe them the booked fall';
@@ -2327,6 +2386,36 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     motion=result.won?'pin-win':'pin-loss';
     text=result.won ? 'Your opponent takes a simple cover and gives you the booked win without another fall.'
       : 'You call off the big spots and give your partner the booked pin from a simple hold.';
+  } else if(move==='bell-sidestep') {
+    b.bellRoute='power';b.position='centre';b.heat++;
+    text='They rush before the lock-up. You sidestep and let them take the far ropes. They’re already turning back.';
+  } else if(move==='bell-bait-wrist') {
+    b.bellRoute='wrist';b.position='centre';b.trust++;
+    text='You give them the wrist they were reaching for. They turn it over and drop to a knee. You can feel them reaching for the same grip again.';
+  } else if(move==='bell-borrow-rail') {
+    b.bellRoute='show';b.position='centre';b.heat+=2;
+    text='You point the front row back at them. The first row boos right over their pose. They turn their back to you to argue with one of the kids.';
+  } else if(move==='bell-run-line' || move==='bell-show-line' || move==='bell-wrist-two') {
+    const kind=b.bellRoute;delete b.bellRoute;
+    b.bellPace=kind;b.position='centre';b.wind--;
+    if(kind==='power') {
+      b.heat+=3;b.wear++;motion='strike';
+      text='You meet the rebound with a clothesline. They land flat and sell it. The room’s already up; you can go to the near fall without waiting for a second comeback.';
+    } else if(kind==='wrist') {
+      const clean=delivery?.kind==='nearfall' && delivery.quality==='hit';
+      b.heat+=clean?2:1;motion='near-opp';
+      text=clean?'You follow the wrist into a cradle. Two! Their shoulder comes up at the last instant. You’ve got the crowd without a big lift. Take it home.'
+        :'You turn the wrist into a cradle. They get a shoulder up at two. A few people clap. You’re already in the right place for the booked finish.';
+    } else {
+      b.heat+=2;b.trust--;motion='strike';
+      text='You cut the pose short with a clothesline. The front row gets the payoff right away. They weren’t ready for the call; you point to the ref and bring it home before they can turn back to the crowd.';
+    }
+  } else if(['bell-run-hold','bell-wrist-trade','bell-show-share'].includes(move)) {
+    delete b.bellRoute;b.position='centre';b.wind++;b.trust++;
+    if(move==='bell-run-hold')b.heat--;
+    text=move==='bell-run-hold'?'You catch them on the rebound without throwing them. They stop fighting the hold long enough for both of you to get a breath. There’s still time to build a comeback.'
+      : move==='bell-wrist-trade'?'You show the reversal, then let them take the hold back. A few people lean forward to see whether you can do it again.'
+      :'You clap them back in. They take the wrist instead of calling for another pose. You let the noise settle into the longer match.';
   } else if(move==='scramble-cradle') {
     b.wind--;b.position='centre';
     if(b.finish==='win') {
@@ -3626,7 +3715,10 @@ function wrestleBeat(b, move, {preview=false, random=Math.random, delivery=null}
     holdPhase=true;
     text+=' He’s still on the mat. You have time for one follow-up.';
   }
-  if(b.inRingInjury && b.kickoutScramble)delete b.kickoutScramble;
+  if(b.inRingInjury){
+    delete b.kickoutScramble;
+    delete b.bellRoute;
+  }
   b.echoMove = move === 'slam' && motion !== 'slam' ? 'missed-slam' : move;
   // Crowd streak: back-to-back exchanges that raise the crowd. It never changes the result, only the match rating.
   const streakBefore = b.streak || 0;
