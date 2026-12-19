@@ -256,7 +256,7 @@ const IndieController=(()=>{
     // When a replay removes the focused move, a repeated A must not
     // fall through to Pause. Menu and B still pause on demand.
     const watching=root.id==='kayfabe'?root.querySelector('#ktvControls[data-settling]'):
-      root.id==='play'&&root.querySelector('#vn.in-bout #choices button[data-primary=cont]:disabled');
+      root.id==='play'&&root.querySelector('#vn.in-bout #choices :is(button[data-primary=cont]:disabled,.live-ring-status)');
     if(watching&&(action==='previous'||action==='next'||action==='accept'&&
       !document.activeElement?.matches('#kayfabePauseBtn,#notebookBtn')))return;
     const active=prime(root);
@@ -318,6 +318,8 @@ const IndieController=(()=>{
     }
     if(horizontal&&root.id==='play'){
       const left=direction==='left';
+      if((action==='previous'||action==='next') &&
+        root.querySelector('#choices[data-call-deck=live] .match-call-heading')?.liveShift?.(left?-1:1))return;
       const drive=root.querySelector('.drive-arcade[data-live=true]');
       if(drive){drive.querySelector(left?'[aria-keyshortcuts^=ArrowLeft]':'[aria-keyshortcuts^=ArrowRight]')?.click();return;}
       const arrow=root.querySelector(left?'.move-slide-prev':'.move-slide-next');

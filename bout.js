@@ -238,7 +238,7 @@ function yardDrillTip(b) {
     ? 'Your partner gets the pin. Try the gold timing window, or take the simple cover and move on.'
     : 'Your partner gets the pin. Try the slow gold timing window, or use the simple cover.';
   return b.yardLesson==='opening'
-    ? 'Use the arrows to see both calls and what they do to the meters. Choose Move commits your call.'
+    ? 'Read what each move does, then select it to make the call.'
     : 'You’re near the ropes. Try reaching with quick taps, or let your partner lead and keep the finish simple.';
 }
 function resolveYardDrill(b,move,delivery,preview) {

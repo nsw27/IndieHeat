@@ -2064,7 +2064,7 @@
           <button id="circuitBtn" class="mode-panel" type="button" onclick="openCircuitMenu()" aria-labelledby="circuitModeName" aria-describedby="circuitModeDesc"><img alt="" data-menu-art="title-circuit"><span class="cover-mode-caption"><small>02 · The road</small><strong id="circuitModeName">The Circuit</strong><span id="circuitModeDesc">Pick a wrestler. Chase twelve headline shows.</span><b class="cover-mode-go" aria-hidden="true">›</b></span></button>
           <button id="kayfabeBtn" class="mode-panel" type="button" onclick="openKayfabe()" aria-labelledby="kayfabeModeName" aria-describedby="kayfabeModeDesc"><img alt="" data-menu-art="assets/entrances/venue-tv.webp"><span class="cover-mode-caption"><small>03 · On air</small><strong id="kayfabeModeName">Kayfabe</strong><span id="kayfabeModeDesc">Fight for the title in a season of wrestling TV.</span><b class="cover-mode-go" aria-hidden="true">›</b></span></button>
         </div>
-        <template id="aboutCopy"><p class="menu-hint">Pause / Save keeps your place. Choose Main menu to come back here. Use the arrows to browse moves, then Choose Move to commit. A planned loss can still be a good match and earn you Rep.</p><p class="menu-hint"><strong>Controller:</strong> Use the D-pad or left stick to browse. Open Controls to check or change Select, Back, Pause, and move browsing. Select a name field to open the on-screen keyboard.</p><p class="disclaimer">This is a work of fiction. It is inspired by real events, but it is not a documentary and it is not a factual account. Characters, names, places and details have been changed, combined or invented for the story. Any resemblance to real people or organisations is for storytelling and is not a claim about any real person.</p></template>
+        <template id="aboutCopy"><p class="menu-hint">Pause / Save keeps your place. Choose Main menu to come back here. Select a move to call it. Use More moves to see any others. A planned loss can still be a good match and earn you Rep.</p><p class="menu-hint"><strong>Controller:</strong> Use the D-pad or left stick to browse. Open Controls to check or change Select, Back, Pause, and move browsing. Select a name field to open the on-screen keyboard.</p><p class="disclaimer">This is a work of fiction. It is inspired by real events, but it is not a documentary and it is not a factual account. Characters, names, places and details have been changed, combined or invented for the story. Any resemblance to real people or organisations is for storytelling and is not a claim about any real person.</p></template>
         <div class="title-tools">
           <button id="savedRecapBtn" type="button" aria-haspopup="dialog" hidden>Career recap</button>
           <button id="saveFilesBtn" type="button" aria-haspopup="dialog">Save files</button>
@@ -13063,18 +13063,22 @@ function renderTapeStudy(it) {
 const CHALLENGE_PANEL = '.crossbody-beat,.timing-beat,.rope-beat,.clap-beat,.nearfall-beat,.hot-tag-beat,.five-count-beat,.promo-cam,.pack-beat,.tape-game,.reel-game,.merch-game,.canteen-game,.lift-game,.chain-game,.drive-arcade';
 const challengeJobs = new Set();
 let challengePausedAt = null, challengePauseTotal = 0;
+const pausedTVAnimations=new Set();
 function challengeNow() {
   return (challengePausedAt ?? performance.now()) - challengePauseTotal;
 }
-function delayChallenge(anchor, run, ms) {
-  const state = s, item = s.q?.[s.qi];
+function delayChallenge(anchor, run, ms, lane='play') {
+  const state = s, item = s.q?.[s.qi], tv=lane==='kayfabe' ? kayfabeRun : null;
   const job = {
-    active: () => anchor.isConnected && $('play').classList.contains('active') &&
-      s === state && s.q?.[s.qi] === item,
+    active: () => anchor.isConnected && $(lane).classList.contains('active') &&
+      (lane==='kayfabe' ? kayfabeRun===tv : s === state && s.q?.[s.qi] === item),
     run, due:challengeNow()+ms, timeout:null
   };
   challengeJobs.add(job);
-  armChallengeJob(job);
+  // TV builds the shot and its timing cues before mounting the new tableau.
+  if(lane==='kayfabe' && !anchor.isConnected)
+    queueMicrotask(()=>{if(challengeJobs.has(job))armChallengeJob(job);});
+  else armChallengeJob(job);
   return job;
 }
 function cancelChallengeJob(job) {
@@ -13087,23 +13091,35 @@ function armChallengeJob(job) {
   if (!job.active()) {cancelChallengeJob(job);return;}
   if (challengePausedAt !== null) return;
   job.timeout = setTimeout(() => {
-    if (document.hidden || $('careerNotebook').open) { syncChallengePause(); return; }
+    if (document.hidden || $('careerNotebook').open || $('kayfabePause').open) { syncChallengePause(); return; }
     cancelChallengeJob(job);
     if (job.active()) job.run();
   }, Math.max(0,job.due-challengeNow()));
 }
 function syncChallengePause() {
   const hidden=document.hidden;
-  const paused=hidden || $('careerNotebook').open, now=performance.now();
+  const paused=hidden || $('careerNotebook').open || $('kayfabePause').open, now=performance.now();
   document.body.toggleAttribute('data-challenge-hidden',hidden);
   if (paused && challengePausedAt===null) challengePausedAt=now;
   else if (!paused && challengePausedAt!==null) {
     challengePauseTotal+=now-challengePausedAt;
     challengePausedAt=null;
   } else return;
+  if(paused){
+    for(const animation of $('ktvContent').getAnimations({subtree:true})){
+      if(animation.id.startsWith('ktv-') && animation.playState==='running'){
+        animation.pause();pausedTVAnimations.add(animation);
+      }
+    }
+  }else{
+    for(const animation of pausedTVAnimations)
+      if(animation.effect?.target?.isConnected)animation.play();
+    pausedTVAnimations.clear();
+  }
   for (const job of challengeJobs) armChallengeJob(job);
 }
-new MutationObserver(syncChallengePause).observe($('careerNotebook'),{attributes:true,attributeFilter:['open']});
+const playPauseWatch=new MutationObserver(syncChallengePause);
+for(const id of ['careerNotebook','kayfabePause'])playPauseWatch.observe($(id),{attributes:true,attributeFilter:['open']});
 document.addEventListener('visibilitychange',syncChallengePause);
 function cancelChallengeJobs() {
   for (const job of challengeJobs) cancelChallengeJob(job);
@@ -20473,14 +20489,13 @@ function boutExchangeHoldMs(b,last,impact,beat,{animate,turn,kickout,ropeSave,co
   if(last.motion==='lock')return 880;
   return 0;
 }
-// Routine bookings play as a continuous scene. Keep authored matches and
-// practice on their deliberate teaching/story pace.
-function continuousMatch(it) {
-  const b=it.b, flags=new URLSearchParams(location.search);
-  return !flags.has('classic-match') && (!FAST || flags.has('live-match')) &&
-    it.w!=null && !!b.sixBeat && !b.tag && !b.drill && !b.mask && !b.rookie &&
-    !b.storySpot && !b.carny && !b.redgumPilot && !b.interruptions && !b.awardCard &&
-    !b.warTrial && !b.inRingInjury && !b.politics && ['standard','feature',null,undefined].includes(b.format);
+const matchFlowFlags=new URLSearchParams(location.search);
+const directMatchFlow=!matchFlowFlags.has('classic-match') && (!FAST || matchFlowFlags.has('live-match'));
+function continuousMatch() { return directMatchFlow; }
+function continuousHandoff(b,last) {
+  // The teaching receipt and safety warning are decisions, not dead time.
+  return directMatchFlow && !earlyYardDrill(b) && !(b.drill && b.tutorial) &&
+    !b.inRingInjury && !last.injuryAlert && !last.injuryPressure && !last.result;
 }
 function queueContinuousCall(it,button,receipt) {
   const last=it.b.last;
@@ -20500,7 +20515,8 @@ function queueContinuousCall(it,button,receipt) {
     finishTyping();
     advanceBout(it,{receipt});
   };
-  delayChallenge(button,next,FAST?40:480);
+  const authored=it.b.storySpot || it.b.carny || it.b.redgumPilot || it.b.interruptions || it.b.warTrial;
+  delayChallenge(button,next,FAST?40:authored?1500:560);
 }
 function mountLiveMatchCalls(box,heading,count,open,locked) {
   box.dataset.callDeck='live';
@@ -20515,7 +20531,9 @@ function mountLiveMatchCalls(box,heading,count,open,locked) {
       card.hidden=n<0;
       if(n>=0) {
         card.setAttribute('aria-keyshortcuts',String(n+1));
-        card.querySelector('.bout-key').textContent=String(n+1);
+        let key=card.querySelector('.bout-key');
+        if(!key) {key=document.createElement('kbd');key.className='bout-key';key.setAttribute('aria-hidden','true');card.prepend(key);}
+        key.textContent=String(n+1);
       } else card.removeAttribute('aria-keyshortcuts');
     }
     count.textContent=inspect?'Unavailable moves':page?('More calls · '+(page+1)+'/'+pages):'Pick a move as soon as you’re ready';
@@ -20541,6 +20559,14 @@ function mountLiveMatchCalls(box,heading,count,open,locked) {
     more.addEventListener('click',update);
     heading.append(detail);
   }
+  heading.liveShift=step=>{
+    if(inspect || !open.length)return false;
+    const visible=open.slice(page*3,page*3+3);
+    const at=visible.indexOf(document.activeElement);
+    const index=at<0 ? page*3+(step<0?visible.length-1:0) :
+      (page*3+at+step+open.length)%open.length;
+    page=Math.floor(index/3);draw();open[index].focus({preventScroll:true});return true;
+  };
   heading.append(more);draw();
 }
 function renderBout(it, animate = false, {countShown = false, autoRebound = false} = {}) {
@@ -21389,7 +21415,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       if(nextCall)nextCall.onclick=ev=>{
         if(nextCall.isConnected && ev.detail<=1)advanceBout(it,{receipt});
       };
-      if(animate && continuousMatch(it) && !last.injuryAlert)
+      if(animate && continuousHandoff(b,last))
         queueContinuousCall(it,nextCall,receipt);
     }
     if(pace)holdBoutExchange(it,choices.querySelector('button[data-primary=cont]'),pace);
@@ -21434,7 +21460,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       };
       choices.append(option);
     }
-    arrangeMatchCalls(choices);
+    arrangeMatchCalls(choices,continuousMatch());
     syncExchangeScore();updateBoutCamera();
     return;
   }
@@ -21469,7 +21495,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
       };
       choices.append(option);
     }
-    arrangeMatchCalls(choices);
+    arrangeMatchCalls(choices,continuousMatch());
     syncExchangeScore();updateBoutCamera();
     return;
   }
@@ -21762,7 +21788,7 @@ function renderBout(it, animate = false, {countShown = false, autoRebound = fals
     button.append(hint, title);
     button.onclick = () => {
       if (!button.isConnected || s.q?.[s.qi] !== it) return;
-      if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); return; }
+      if ((b.heelLed || b.faceCoach) && typing) { finishTyping(); if(!continuousMatch())return; }
       const timingKind = matchTimingKind(b,key);
       if(timingKind && ['carousel','live'].includes(choices.dataset.callDeck))choices.removeAttribute('data-call-deck');
       const go = (delivery, countShown = false, moveKey = key, autoRebound = false) => {
@@ -26243,6 +26269,13 @@ document.addEventListener('keydown', ev => {
     return;
   }
   if (document.querySelector('dialog[open]')) return;
+  if(directMatchFlow && $('kayfabe').classList.contains('active') && !ev.repeat &&
+     !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.isComposing && /^[1-9]$/.test(ev.key) &&
+     !ev.target?.closest?.('input,select,textarea,[contenteditable]')){
+    const call=$('ktvControls').querySelector('button[aria-keyshortcuts="'+ev.key+'"]:enabled');
+    if(call){ev.preventDefault();call.click();}
+    return;
+  }
   if(ev.key==='Escape' && $('circuitMenu').classList.contains('active')){ev.preventDefault();if(!ev.repeat)backFromCircuit();return;}
   if(ev.key==='Escape' && $('name').classList.contains('active') && identityPrompt!=='hood' && identityPrompt!=='face'){
     ev.preventDefault();if(!ev.repeat)backFromName();return;
@@ -27548,6 +27581,7 @@ function renderKayfabe(beat=null,meterBefore=null){
   panel.toggleAttribute('data-sacrifice',!!finish?.sacrifice);
   const el=(tag,klass,copy)=>{const node=document.createElement(tag);if(klass)node.className=klass;if(copy)node.textContent=copy;return node;};
   const pick=(caption,click)=>{const b=el('button','ktv-call',caption);b.type='button';b.onclick=click;return b;};
+  const later=(anchor,action,ms)=>delayChallenge(anchor,action,ms,'kayfabe');
   const step=(sound=[],nextBeat=null,before=null)=>{if(sound.length)playCues(sound);kayfabeSave(run);renderKayfabe(nextBeat,before);};
   const star=(key,side,pose='ready')=>{const a=KAYFABE_CAST[key],v=el('figure','ktv-star');v.dataset.corner=side;v.dataset.pose=pose;v.dataset.fighter=key;
     // These wide follow-throughs finish on the blue-side mat lane so
@@ -27755,9 +27789,9 @@ function renderKayfabe(beat=null,meterBefore=null){
     if(reckoningPlay){
       next.disabled=true;
       const active=()=>film.isConnected && run===kayfabeRun;
-      setTimeout(()=>{if(active())playCues(['clothesline']);},460);
-      setTimeout(()=>{if(active())playCues(['mat']);},810);
-      setTimeout(()=>{if(active())renderKayfabe();},1680);
+      later(film,()=>{if(active())playCues(['clothesline']);},460);
+      later(film,()=>{if(active())playCues(['mat']);},810);
+      later(film,()=>{if(active())renderKayfabe();},1680);
     }else next.focus({preventScroll:true});
     return;
   }
@@ -27984,10 +28018,10 @@ function renderKayfabe(beat=null,meterBefore=null){
       if(!reckoning)controls.append(next);
       if(animatedPin){
         next.disabled=true;if(fallout)fallout.disabled=true;
-        if(beat.sounds.length===3 || beat.cutoff)setTimeout(()=>{
+        if(beat.sounds.length===3 || beat.cutoff)later(table,()=>{
           if(table.isConnected)decision.lastElementChild.textContent='Two. The room holds its breath.';
         },Math.round(kayfabeCountAt(beat,1)*1000));
-        setTimeout(()=>{
+        later(table,()=>{
           if(!table.isConnected)return;
           if(beat.cutoff){renderKayfabe();return;}
           decision.querySelector('.ktv-tag').textContent=card.name+' · AFTER THE BELL';
@@ -28098,7 +28132,7 @@ function renderKayfabe(beat=null,meterBefore=null){
         liveStrip.textContent=counting?'Referee counting':'In the ring · Watch the exchange';
         liveStrip.hidden=false;
         if(counting && beat.shoulderAt){
-          const cueAt=(seconds,action)=>setTimeout(()=>{if(table.isConnected)action();},Math.round(seconds*1000));
+          const cueAt=(seconds,action)=>later(table,()=>{if(table.isConnected)action();},Math.round(seconds*1000));
           cueAt(kayfabeCountAt(beat,1),()=>{
             exchangeLine.textContent='Two. The referee’s hand comes up again.';
           });
@@ -28114,7 +28148,7 @@ function renderKayfabe(beat=null,meterBefore=null){
             exchangeLine.textContent=run.log;
           });
         }
-        setTimeout(()=>{
+        later(table,()=>{
           if(!table.isConnected)return;
           delete controls.dataset.settling;
           liveStrip.hidden=true;
@@ -28129,7 +28163,7 @@ function renderKayfabe(beat=null,meterBefore=null){
           if(document.activeElement===document.body)controls.querySelector('button:enabled')?.focus({preventScroll:true});
         },beat.ms);
       } else delete controls.dataset.settling;
-      for(const key of displayed){
+      for(const [index,key] of displayed.entries()){
         const label=(key==='signature'&&KAYFABE_SIGNATURE_LABELS[run.player])||KAYFABE_MOVES[key].label;
         const read=kayfabeTell(run);
         const call=pick(({pin:kayfabeRivalRope(run)?'Reset in the middle':label,stay:kayfabeChoices(run).length>1?'Stay down · Take the three':label,counter:read==='rush'?'Catch the charge':'Take the centre',hold:'Catch them in a hold',
@@ -28157,7 +28191,7 @@ function renderKayfabe(beat=null,meterBefore=null){
               const frame=panel.querySelector('.ktv-board[data-ring]');
               const cue=(sounds,delay=0)=>{
                 const play=()=>{if(frame?.isConnected)playCues(sounds);};
-                if(delay>0)setTimeout(play,Math.round(delay*1000));else play();
+                if(delay>0 && frame)later(frame,play,Math.round(delay*1000));else play();
               };
               if(nextBeat.kind==='pin'){
                 nextBeat.sounds.forEach((sound,i)=>cue([sound],quiet?i*.13:kayfabeCountAt(nextBeat,i)));
@@ -28177,7 +28211,13 @@ function renderKayfabe(beat=null,meterBefore=null){
         call.dataset.move=key;
         const pose=kayfabeCardPose(run,key);
         const copy=el('span','ktv-choice-copy');
-        copy.append(el('strong','ktv-choice-title',call.textContent));
+        const title=el('strong','ktv-choice-title',call.textContent);
+        if(directMatchFlow && index<9){
+          const n=String(index+1), keycap=el('kbd','ktv-ring-key',n);keycap.setAttribute('aria-hidden','true');
+          title.prepend(keycap,document.createTextNode(' '));
+          call.setAttribute('aria-keyshortcuts',n);
+        }
+        copy.append(title);
         call.replaceChildren(ComicHud.choiceSilhouette(pose),copy);
         const locked=key==='signature' && !!signatureLocked;
         if(locked){call.dataset.locked='';call.disabled=true;}
